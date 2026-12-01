@@ -241,6 +241,7 @@ impl SourceFileSelection {
             })?);
         let manifest =
             edition::read_directory(resolved.parent().expect("resolved file has a parent"))
+                .map(|captured| captured.manifest)
                 .map_err(LoadFailure::into_diagnostic)?;
         Ok(Self {
             path: resolved,
@@ -578,37 +579,44 @@ impl Project {
         Self::load_detailed_with_policy(root, policy).map_err(LoadFailure::into_diagnostic)
     }
 
+    /// Load the project and append warnings from each manifest it captures.
+    /// Successfully captured manifests can report warnings on a failed load.
+    pub fn load_with_policy_and_warnings(
+        root: &Path,
+        policy: SourcePolicy,
+        warnings: &mut Vec<Diagnostic>,
+    ) -> Result<Self, Diagnostic> {
+        Self::load_reporting(root, policy, Some(warnings)).map_err(LoadFailure::into_diagnostic)
+    }
+
     pub(crate) fn load_detailed_with_policy(
         root: &Path,
         policy: SourcePolicy,
     ) -> Result<Self, LoadFailure> {
+        Self::load_reporting(root, policy, None)
+    }
+
+    fn load_reporting(
+        root: &Path,
+        policy: SourcePolicy,
+        warnings: Option<&mut Vec<Diagnostic>>,
+    ) -> Result<Self, LoadFailure> {
         let budget = SourceBudget { policy, used: 0 };
         budget.allowance(root)?;
         let root = fs::canonicalize(root).map_err(|failure| io_error(root, failure))?;
-        Self::load_resolved(&root, policy)
-    }
-
-    // A qrate selection already has a canonical base and a checked relative
-    // suffix. Re-canonicalizing it would erase a replacement symlink (#192).
-    fn load_resolved(root: &Path, policy: SourcePolicy) -> Result<Self, LoadFailure> {
         let directory =
-            source_file::open_directory(root).map_err(|failure| io_error(root, failure))?;
-        Self::load_anchored(root, &directory, policy)
+            source_file::open_directory(&root).map_err(|failure| io_error(&root, failure))?;
+        Self::load_anchored_with_manifest(&root, &directory, policy, None, warnings)
     }
 
-    fn load_anchored(
-        root: &Path,
-        directory: &fs::File,
-        policy: SourcePolicy,
-    ) -> Result<Self, LoadFailure> {
-        Self::load_anchored_with_manifest(root, directory, policy, None)
-    }
-
+    // A qrate has a canonical base and checked relative suffix. Re-resolving
+    // the resulting path could erase a replacement link (#192).
     fn load_anchored_with_manifest(
         root: &Path,
         directory: &fs::File,
         policy: SourcePolicy,
         selected: Option<Arc<EditionManifest>>,
+        warnings: Option<&mut Vec<Diagnostic>>,
     ) -> Result<Self, LoadFailure> {
         let mut budget = SourceBudget { policy, used: 0 };
         budget.allowance(root)?;
@@ -630,8 +638,14 @@ impl Project {
         let root = root.to_path_buf();
         edition::check_bundled()?;
         let mut files = Vec::new();
-        let mut edition_context =
-            collect_qli_files(&root, directory, &mut budget, &mut files, selected)?;
+        let mut edition_context = collect_qli_files(
+            &root,
+            directory,
+            &mut budget,
+            &mut files,
+            selected,
+            warnings,
+        )?;
         files.sort_by(|a, b| a.0.cmp(&b.0));
 
         let mut collection = source::Builder::default();
@@ -822,6 +836,7 @@ fn collect_qli_files(
     budget: &mut SourceBudget,
     files: &mut Vec<(PathBuf, String)>,
     selected: Option<Arc<EditionManifest>>,
+    mut warnings: Option<&mut Vec<Diagnostic>>,
 ) -> Result<ProjectEdition, LoadFailure> {
     struct Directory {
         path: PathBuf,
@@ -836,27 +851,24 @@ fn collect_qli_files(
         budget: &mut SourceBudget,
         entries_used: &mut u64,
         inherited: Option<Arc<EditionManifest>>,
+        warnings: Option<&mut Vec<Diagnostic>>,
     ) -> Result<Directory, LoadFailure> {
-        let manifest = match edition::read_anchored(&path, &anchor)? {
-            Some(manifest) => {
-                budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
-                Arc::new(manifest)
+        let mut captured = edition::read_anchored(&path, &anchor)?;
+        if captured.is_none() && inherited.is_none() && root {
+            captured = Some(edition::read_directory(path.parent().unwrap_or(&path))?);
+        }
+        let manifest = if let Some(captured) = captured {
+            let manifest = &captured.manifest;
+            budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
+            if let Some(warnings) = warnings {
+                warnings.extend(manifest::warnings_for(&captured));
             }
-            None => match &inherited {
-                Some(manifest) => Arc::clone(manifest),
-                None if root => {
-                    let manifest = edition::read_directory(path.parent().unwrap_or(&path))?;
-                    budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
-                    Arc::new(manifest)
-                }
-                None => {
-                    return Err(error(
-                        &path,
-                        Span::default(),
-                        "missing inherited edition context",
-                    ));
-                }
-            },
+            Arc::new(captured.manifest)
+        } else {
+            inherited
+                .as_ref()
+                .cloned()
+                .ok_or_else(|| error(&path, Span::default(), "missing inherited edition context"))?
         };
         if inherited
             .as_ref()
@@ -902,6 +914,7 @@ fn collect_qli_files(
         budget,
         &mut entries_used,
         selected.clone(),
+        warnings.as_deref_mut(),
     )?;
     let selected = selected.unwrap_or_else(|| Arc::clone(&directory.manifest));
     let mut sources = BTreeMap::new();
@@ -935,6 +948,7 @@ fn collect_qli_files(
                     budget,
                     &mut entries_used,
                     Some(inherited),
+                    warnings.as_deref_mut(),
                 )?);
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qli") => {
@@ -946,6 +960,17 @@ fn collect_qli_files(
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qlt") => {
                 sources.insert(path, Arc::clone(&directory.manifest));
+            }
+            source_file::Kind::Other
+                if path
+                    .extension()
+                    .is_some_and(|ext| ext == "qli" || ext == "qlt") =>
+            {
+                return Err(error(
+                    &path,
+                    Span::default(),
+                    "source must be a regular file",
+                ));
             }
             _ => {}
         }

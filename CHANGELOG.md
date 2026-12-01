@@ -14,6 +14,9 @@ development milestones from the scope of their evidence.
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
+- Use each captured manifest for both project loading and CLI warnings.
+  Report keys in nested and qrate-selecting manifests (#191, #787).
+- Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
 - Use `Qlirgo.toml` in new projects and for bundled std. Accept `Qargo.toml`
   for existing projects and reject any dual manifests with different bytes (#349).
 - Bind native replies to one versioned request, and share source and artifact

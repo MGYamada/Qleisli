@@ -295,13 +295,14 @@ A manifest with the additional top-level key `unused = true` is accepted. On
 message:
 
 ```text
-unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qargo may reject unsupported metadata)
+unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)
 ```
 
 > **Implementation note.** `parse_manifest` in
 > `src/frontend/project/edition.rs` checks the schema version and the edition.
-> `manifest_warnings` in `src/frontend/project/manifest.rs` reports the
-> unknown keys. The CLI prints a warning to standard error. With
+> Project discovery uses the same parsed table to find unknown keys in
+> every captured manifest, including the manifest that selects a qrate's
+> source root. The CLI prints the warnings to standard error. With
 > `--format=json` it reports the warning as a diagnostic record with the code
 > `project` and the severity `"warning"`.
 
@@ -348,7 +349,9 @@ Rules:
   request. It does not reread the selecting manifest.
 - A fresh selection sees an explicit edit of the manifest.
 - Discovery captures each nested manifest. It associates the manifest with
-  the original paths of its `.qli` and `.qlt` files.
+  the original paths of its `.qli` and `.qlt` files. A nondirectory entry
+  with either extension must be a regular file. Otherwise the loader
+  reports `project` at that path.
 - Project preparation rejects a changed root or a changed module inventory
   that has no matching captured context.
 - The in-memory constructor `Project::from_modules` requires an explicit

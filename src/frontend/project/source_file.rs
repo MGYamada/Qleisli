@@ -550,7 +550,8 @@ mod tests {
                     used: 0
                 },
                 &mut discovered,
-                None
+                None,
+                None,
             )
             .is_ok()
         );
@@ -646,7 +647,8 @@ mod tests {
                     used: 0
                 },
                 &mut discovered,
-                None
+                None,
+                None,
             )
             .is_ok()
         );

@@ -70,6 +70,80 @@ fn unused_manifest_warnings_are_host_independent_and_located() {
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn project_commands_warn_for_nested_and_qrate_selecting_manifests() {
+    const CLEAN: &str = "schema-version=2\n[qrate]\nedition='2026'\n";
+    const NOISY: &str =
+        "schema-version=2\nunused=true\n[qrate]\nedition='2026'\n[dependencies]\nfoo='1'\n";
+    for qrate in [false, true] {
+        let root = SourceRoot::new("observe fn main() -> Bit { measure_z(h(init0())) }");
+        let warning_path = if qrate {
+            root.write("Qargo.toml", &format!("{NOISY}[source]\nroot='src'\n"));
+            fs::create_dir(root.0.join("src")).unwrap();
+            fs::rename(root.0.join("main.qli"), root.0.join("src/main.qli")).unwrap();
+            root.write("src/Qlirgo.toml", CLEAN);
+            "../Qargo.toml"
+        } else {
+            fs::create_dir(root.0.join("sub")).unwrap();
+            root.write("sub/lib.qli", "pub fn helper() -> Bit { 1 }");
+            root.write("sub/Qlirgo.toml", NOISY);
+            "sub/Qlirgo.toml"
+        };
+        for command in ["check", "run", "sample", "emit-ir"] {
+            for json in [false, true] {
+                let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+                cli.arg(command).arg(&root.0);
+                if qrate {
+                    cli.arg("--qrate");
+                }
+                if command == "sample" {
+                    cli.args(["--shots=1", "--seed=0"]);
+                }
+                if command == "emit-ir" {
+                    let output = if json { "json.qirf" } else { "text.qirf" };
+                    cli.arg(format!("--output={}", root.0.join(output).display()));
+                }
+                if json {
+                    cli.arg("--format=json");
+                }
+                let output = cli.output().unwrap();
+                assert!(
+                    output.status.success(),
+                    "{command} {qrate} {json}: {output:?}"
+                );
+                let text =
+                    String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap();
+                for key in ["dependencies", "unused"] {
+                    assert_eq!(
+                        text.matches(&format!("unused manifest key `{key}`"))
+                            .count(),
+                        1,
+                        "{text}"
+                    );
+                }
+                if json {
+                    assert_eq!(text.matches(r#""severity":"warning""#).count(), 2, "{text}");
+                    assert_eq!(
+                        text.matches(&format!(r#""path":"{warning_path}""#)).count(),
+                        2,
+                        "{text}"
+                    );
+                } else {
+                    assert_eq!(
+                        text.matches("warning: unused manifest key").count(),
+                        2,
+                        "{text}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 fn emit(root: &SourceRoot, destination: &Path) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_qleisli"))
         .args(["emit-proposal", "--entry=main::f"])

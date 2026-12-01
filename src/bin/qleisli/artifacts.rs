@@ -98,9 +98,10 @@ pub(super) fn execute(
     options: &Options,
     input: &super::source_commands::Input,
     json: bool,
+    warnings: &mut Vec<Diagnostic>,
 ) -> Result<Success, Failure> {
     if options.command == "emit-ir" {
-        let project = input.load_project()?;
+        let project = input.load_project(warnings)?;
         let kernel = options.kernel(project.edition())?;
         let output = options.output.as_ref().expect("parsed output path");
         let label = output

@@ -49,8 +49,9 @@ version-1 object:
 
 Rules:
 
-- When `outcome` is `"error"`, `diagnostics` holds the one error that stopped
-  the command.
+- When `outcome` is `"error"`, the first entry of `diagnostics` is the error
+  that stopped the command. On the project route, warnings from manifests
+  captured before the error follow that entry.
 - When `outcome` is `"ok"` on the project route, `diagnostics` holds the
   warnings of the run, each with severity `"warning"`. It may be empty.
 - On the project route, the process exits with status 2 for the code `usage`
