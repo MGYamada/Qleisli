@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 from urllib.request import Request, urlopen
 
 
@@ -49,6 +50,32 @@ def git(root: Path, *args: str) -> bytes:
         ["git", "--no-replace-objects", *args], cwd=root, check=True,
         capture_output=True,
     ).stdout
+
+
+def committed_numstat(root: Path, base: str, head: str, *paths: str) -> bytes:
+    """Count exact Git objects with content-based text and binary detection."""
+    objects = os.fsdecode(git(
+        root, "rev-parse", "--path-format=absolute", "--git-path", "objects",
+    ).removesuffix(b"\n"))
+    if not os.path.isabs(objects):
+        raise ValueError("Git did not report an absolute object directory")
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                       GIT_ATTR_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0")
+    # An empty bare repository has no checkout, index, committed HEAD, or
+    # per-repository attributes. Only the source repository's objects are shared.
+    with tempfile.TemporaryDirectory(prefix="qleisli-numstat-") as directory:
+        subprocess.run(
+            ["git", "init", "--bare", "--quiet", "--template=", "--object-format=sha1"],
+            cwd=directory, env=environment, check=True, capture_output=True,
+        )
+        return subprocess.run(
+            ["git", "--no-replace-objects", "-c", f"core.attributesFile={os.devnull}",
+             "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
+             "--diff-algorithm=myers", "--ignore-submodules=none", base, head, "--", *paths],
+            cwd=directory, env={**environment, "GIT_OBJECT_DIRECTORY": objects},
+            check=True, capture_output=True,
+        ).stdout
 
 
 def exact_commit(root: Path, value: str) -> str:
@@ -100,9 +127,7 @@ def count_diff(root: Path, base: str, head: str) -> dict:
     if len(bases) != 1:
         raise ValueError("a unique available merge base is required")
     merge_base = exact_commit(root, bases[0])
-    data = git(root, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff",
-               "--no-textconv", "--diff-algorithm=myers", "--ignore-submodules=none",
-               merge_base, head, "--")
+    data = committed_numstat(root, merge_base, head)
     return dict(base=base, head=head, merge_base=merge_base,
                 numstat_sha256=hashlib.sha256(data).hexdigest(), **parse_numstat(data))
 
