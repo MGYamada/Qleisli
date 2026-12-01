@@ -1,0 +1,1 @@
+pub observe fn kick(q: Q<Bit>) -> Q<Bit> { z(q) }

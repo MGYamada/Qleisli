@@ -1,0 +1,2 @@
+isometry fn read() -> Bit { measure_z(h(init0())) }
+observe fn main() -> Bit { read() }

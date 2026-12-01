@@ -39,7 +39,8 @@ impl Command {
         };
         self.policy = outcome.policy;
         self.diagnostic = outcome.result.as_ref().err().map(|error| match error {
-            Failure::Source(error) | Failure::Simulation(error) => error.code,
+            Failure::Source(error) => error.diagnostic.code,
+            Failure::Simulation(error) => error.code,
             Failure::Artifact(error) => error.code,
         });
     }

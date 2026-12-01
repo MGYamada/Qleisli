@@ -1,0 +1,40 @@
+{
+  "recorded_utc": "2026-12-01T07:25:17.995639+00:00",
+  "command": [
+    "/private/tmp/qleisli-721-effects.iegaL3GE/target/debug/qleisli",
+    "check",
+    "/private/tmp/qleisli-721-effects.iegaL3GE/tests/fixtures/authoring_sessions/effect-diagnostics-v030/attempt-01/isometry",
+    "--lean-kernel=/Users/masa/git/Qleisli/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "working_directory": "/private/tmp/qleisli-721-effects.iegaL3GE",
+  "exit_code": 1,
+  "stdout_utf8": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"effect\",\"severity\":\"error\",\"message\":\"body effect `Observe` exceeds asserted `Isometry` effect of `read`.\",\"primary\":{\"path\":\"main.qli\",\"start\":28,\"end\":49,\"line\":1,\"column\":29},\"related\":[]}],\"result\":null}\n",
+  "stderr_utf8": "",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "effect",
+        "severity": "error",
+        "message": "body effect `Observe` exceeds asserted `Isometry` effect of `read`.",
+        "primary": {
+          "path": "main.qli",
+          "start": 28,
+          "end": 49,
+          "line": 1,
+          "column": 29
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "binary_sha256": {
+    "cli": "f52d922dac637f7b18b8faaab9568350f674e51a34cbc8ec15d5457d6b6c5d5d",
+    "kernel": "0fcb56ae4470941333bc6bb1b43579a1b48172771e3f60e1a4e51c6ef50b3cf1"
+  }
+}

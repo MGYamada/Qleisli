@@ -702,7 +702,7 @@ fn execute(options: &Options) -> Result<String> {
             prepared.payload()?,
         )
         .map_err(|error| match error {
-            super::artifacts::Failure::Source(error) => Failure::from(error),
+            super::artifacts::Failure::Source(error) => Failure::from(error.diagnostic),
             super::artifacts::Failure::Artifact(error) => Failure::from(error),
         })?;
         "{\"status\":\"untrusted-proposal\"}".into()

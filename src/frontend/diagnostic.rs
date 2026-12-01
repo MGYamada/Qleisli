@@ -159,6 +159,22 @@ pub struct Diagnostic {
     pub boundary: Option<DiagnosticBoundary>,
 }
 
+/// A project diagnostic with the source location of an associated declaration.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DiagnosticWithRelated {
+    pub diagnostic: Diagnostic,
+    pub declaration: Option<Box<SourceLocation>>,
+}
+
+impl From<Diagnostic> for DiagnosticWithRelated {
+    fn from(diagnostic: Diagnostic) -> Self {
+        Self {
+            diagnostic,
+            declaration: None,
+        }
+    }
+}
+
 impl Diagnostic {
     pub(crate) fn from_compile(error: CompileError) -> Self {
         let code = error.code.as_str();

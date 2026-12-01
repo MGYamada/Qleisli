@@ -47,7 +47,7 @@ use std::sync::Arc;
 
 use super::ast::*;
 use super::check::{self, Interface, SourceError, SourceLimits, StaticKind};
-use super::diagnostic::{Diagnostic, coordinates};
+use super::diagnostic::{Diagnostic, DiagnosticWithRelated, SourceLocation, coordinates};
 use super::project::{Project, SourcePolicy};
 use super::resolve::{DefId, PrimitiveId, Target};
 use crate::AcceptedProgram;
@@ -835,9 +835,17 @@ impl Project {
         &self,
         kernel: &crate::interchange::native::Kernel,
     ) -> Result<ProjectCheckReport, Diagnostic> {
+        self.check_report_with_related(kernel)
+            .map_err(|failure| failure.diagnostic)
+    }
+
+    /// Check the project and retain declaration locations for source diagnostics.
+    pub fn check_report_with_related(
+        &self,
+        kernel: &crate::interchange::native::Kernel,
+    ) -> Result<ProjectCheckReport, DiagnosticWithRelated> {
         let (kernel, decisions) = kernel.recording();
-        let result = process_loaded_project_details(&self.root, self, false, Some(&kernel))
-            .map_err(Diagnostic::from_compile)?;
+        let result = self.prepare_for_command(false, &kernel)?;
         Ok(ProjectCheckReport::new(result, decisions.summary()))
     }
 
@@ -846,11 +854,38 @@ impl Project {
         &self,
         kernel: &crate::interchange::native::Kernel,
     ) -> Result<AcceptedProgram, Diagnostic> {
-        Ok(
-            process_loaded_project_with_kernel(&self.root, self, true, Some(kernel))
-                .map_err(Diagnostic::from_compile)?
-                .expect("required entry was compiled"),
+        self.compile_with_related(kernel)
+            .map_err(|failure| failure.diagnostic)
+    }
+
+    /// Compile the project and retain declaration locations for source diagnostics.
+    pub fn compile_with_related(
+        &self,
+        kernel: &crate::interchange::native::Kernel,
+    ) -> Result<AcceptedProgram, DiagnosticWithRelated> {
+        Ok(self
+            .prepare_for_command(true, kernel)?
+            .entry
+            .expect("required entry was compiled"))
+    }
+
+    fn prepare_for_command(
+        &self,
+        require_entry: bool,
+        kernel: &crate::interchange::native::Kernel,
+    ) -> Result<ProjectResult, DiagnosticWithRelated> {
+        let mut declaration = None;
+        process_loaded_project_recording(
+            &self.root,
+            self,
+            require_entry,
+            Some(kernel),
+            &mut declaration,
         )
+        .map_err(|error| DiagnosticWithRelated {
+            diagnostic: Diagnostic::from_compile(error),
+            declaration,
+        })
     }
 }
 
@@ -1053,25 +1088,44 @@ fn prepare_untrusted_source_test<'ast>(
     })
 }
 
+#[cfg(test)]
 fn prepare_original_source<'ast>(
     root: &Path,
     project: &'ast Project,
 ) -> Result<PreparedSource<'ast>, CompileError> {
+    prepare_original_source_recording(root, project, &mut None)
+}
+
+fn prepare_original_source_recording<'ast>(
+    root: &Path,
+    project: &'ast Project,
+    related: &mut Option<Box<SourceLocation>>,
+) -> Result<PreparedSource<'ast>, CompileError> {
     validate_original_edition(project)?;
     // Public Project fields can be mutated by a caller. Reconstruct the entire
     // original judgment and occurrence association on every operation.
-    prepare_borrowed_originals(project.into(), SourceLimits::finite()).map_err(|mut error| {
-        if error.path == project.root {
-            error.path = root.to_owned();
-        }
-        error
-    })
+    prepare_borrowed_originals_recording(project.into(), SourceLimits::finite(), related).map_err(
+        |mut error| {
+            if error.path == project.root {
+                error.path = root.to_owned();
+            }
+            error
+        },
+    )
 }
 
 fn prepare_borrowed_originals(
     originals: Originals<'_>,
     limits: SourceLimits,
 ) -> Result<PreparedSource<'_>, CompileError> {
+    prepare_borrowed_originals_recording(originals, limits, &mut None)
+}
+
+fn prepare_borrowed_originals_recording<'ast>(
+    originals: Originals<'ast>,
+    limits: SourceLimits,
+    related: &mut Option<Box<SourceLocation>>,
+) -> Result<PreparedSource<'ast>, CompileError> {
     let (source, (occurrences, interface_naturals)) = check::program_with_sources(
         originals
             .modules()
@@ -1088,7 +1142,23 @@ fn prepare_borrowed_originals(
             )
         },
     )
-    .map_err(|error| originals.error(error))?;
+    .map_err(|error| {
+        *related = error
+            .related_declaration
+            .as_deref()
+            .and_then(|(name, span)| {
+                let module = originals.module(name)?;
+                let path = module.path?.to_path_buf();
+                let (line, column) = coordinates(module.source, *span);
+                Some(Box::new(SourceLocation {
+                    path,
+                    span: *span,
+                    line,
+                    column,
+                }))
+            });
+        originals.error(error)
+    })?;
     Ok(PreparedSource {
         checked: source,
         occurrences,
@@ -1102,11 +1172,21 @@ fn process_loaded_project_details(
     require_entry: bool,
     kernel: Option<&crate::interchange::native::Kernel>,
 ) -> Result<ProjectResult, CompileError> {
+    process_loaded_project_recording(root, project, require_entry, kernel, &mut None)
+}
+
+fn process_loaded_project_recording(
+    root: &Path,
+    project: &Project,
+    require_entry: bool,
+    kernel: Option<&crate::interchange::native::Kernel>,
+    related: &mut Option<Box<SourceLocation>>,
+) -> Result<ProjectResult, CompileError> {
     let PreparedSource {
         checked: source,
         occurrences,
         interface_naturals,
-    } = prepare_original_source(root, project)?;
+    } = prepare_original_source_recording(root, project, related)?;
     let declarations: BTreeMap<_, _> = source
         .resolution
         .declarations()

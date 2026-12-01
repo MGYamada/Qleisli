@@ -74,15 +74,26 @@ fn effect_errors_locate_the_strongest_cause_and_name_both_effects() {
         let root = SourceRoot::new(source);
         let error = check_project_diagnostic(&root.0).unwrap_err();
         assert_eq!(error.code, "effect", "{error:?}");
-        assert!(
-            error.message.contains(&format!("body effect `{derived}`")),
+        if cause == "init0()" {
+            assert_eq!(
+                error.message,
+                "`std::state::init0` is publicly `Isometry`. This call requires `Unitary`."
+            );
+        } else {
+            assert!(
+                error.message.contains(&format!("body effect `{derived}`")),
+                "{error:?}"
+            );
+            assert!(
+                error.message.contains(&format!("asserted `{asserted}`")),
+                "{error:?}"
+            );
+        }
+        assert_eq!(
+            error.message.contains("\"externally unitary\" is not supported"),
+            asserted == "Unitary" && cause != "init0()",
             "{error:?}"
         );
-        assert!(
-            error.message.contains(&format!("asserted `{asserted}`")),
-            "{error:?}"
-        );
-        assert!(error.message.contains("\"externally unitary\" is not supported"));
         assert!(!error.message.contains("github.com"));
         let location = error.primary.unwrap();
         let start = source.rfind(cause).unwrap();
@@ -125,12 +136,18 @@ fn imported_effects_point_to_the_callers_call_in_text_and_json() {
         assert_eq!(output.status.code(), Some(1));
         let text = String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap();
         assert!(
-            text.contains("body effect `Observe` exceeds asserted `Isometry`"),
+            text.contains("`helper::strong` is publicly `Observe`. This call requires `Isometry`."),
             "{text}"
         );
         if json {
             assert!(text.contains("\"path\":\"main.qli\""), "{text}");
             assert!(text.contains("\"line\":3,\"column\":25"), "{text}");
+            assert!(text.contains("\"related\":[{\"message\":\"checked public effect declared here\",\"location\":{\"path\":\"helper.qli\""), "{text}");
+        } else {
+            assert!(
+                text.contains("helper.qli:2:25: note: checked public effect declared here"),
+                "{text}"
+            );
         }
     }
     root.write("main.qli", &source.replace("isometry fn", "observe fn"));
