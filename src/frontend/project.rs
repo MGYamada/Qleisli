@@ -366,10 +366,14 @@ pub(crate) struct LoadFailure {
 }
 
 impl LoadFailure {
+    pub(crate) fn diagnostic_coordinates(&self) -> Option<(usize, usize)> {
+        // Path/I/O failures use the empty span at the start of the file.
+        self.coordinates
+            .or_else(|| (self.error.span == Span::default()).then_some((1, 1)))
+    }
+
     pub(crate) fn into_diagnostic(self) -> Diagnostic {
-        // Path/I/O failures have no decoded source. Keep their file identity
-        // with the documented empty span, at the start of the file.
-        let (line, column) = self.coordinates.unwrap_or((1, 1));
+        let coordinates = self.diagnostic_coordinates();
         Diagnostic {
             counterexample: None,
             boundary: None,
@@ -385,7 +389,7 @@ impl LoadFailure {
             } else {
                 self.error.message
             },
-            primary: Some(SourceLocation {
+            primary: coordinates.map(|(line, column)| SourceLocation {
                 path: self.error.path,
                 span: self.error.span,
                 line,
@@ -407,9 +411,8 @@ fn located_error(
     message: impl Into<String>,
 ) -> LoadFailure {
     let mut failure = error(path, span, message);
-    let (line, column) = coordinates(source, span);
     failure.code = code;
-    failure.coordinates = Some((line, column));
+    failure.coordinates = coordinates(source, span);
     failure
 }
 
@@ -423,6 +426,19 @@ fn error(path: &Path, span: Span, message: impl Into<String>) -> LoadFailure {
         },
         coordinates: None,
         code: "project",
+    }
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::{Path, Span, located_error};
+
+    #[test]
+    fn an_invalid_span_does_not_become_a_location_at_the_start_of_the_file() {
+        for span in [Span::new(1, 2), Span::new(3, 3)] {
+            let failure = located_error(Path::new("main.qli"), "β", span, "parse", "invalid span");
+            assert_eq!(failure.into_diagnostic().primary, None);
+        }
     }
 }
 
