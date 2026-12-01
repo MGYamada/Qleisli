@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Count PR and fixture text changes from committed blobs independently of Git
+  attributes (#789).
+
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
 - Select full proof validation when either retained Lean reduction file

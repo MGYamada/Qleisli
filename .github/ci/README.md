@@ -90,8 +90,10 @@ PRs with **1,000,000 or more added plus deleted text lines** are forbidden. The
 human-authorized exception is only the existing `MGYamada/Qleisli#307`; it does
 not cover later PRs, branches or repositories. `scripts/check_pr_size.py` counts
 the exact event head against the unique merge base of its exact base/head,
-using Git `--numstat -z --no-renames`: a move counts as deletion plus addition.
-Binary records are reported separately; this is not a file-byte limit. The
+using Git `--numstat -z --no-renames`. A move counts as deletion plus addition.
+Both size gates read the compared objects through an empty bare repository.
+Git detects text and binary from the blobs without candidate, checkout, local,
+user, or system attributes. Binary records are reported separately. The
 first `changes` check binds repository/PR number, merge ref and both merge
 parents to the workflow context, rejects missing/malformed/shallow data, and
 runs before suite selection. Failure of `changes` fails the existing required

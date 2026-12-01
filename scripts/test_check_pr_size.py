@@ -119,6 +119,40 @@ class GitBoundPolicy(unittest.TestCase):
         (self.root / "changed").write_text("uncommitted\n" * 7)
         self.assertEqual(size.count_diff(self.root, self.base, self.head)["changed_lines"], 9)
 
+    def test_numstat_uses_blob_types_with_checkout_local_and_committed_attributes(self):
+        expected = size.count_diff(self.root, self.base, self.head)
+        attributes = "* -diff\nbinary diff\n"
+
+        # Use a small test limit with the same policy predicate as the full cap.
+        with patch("check_pr_size.LIMIT", expected["changed_lines"]):
+            config = self.root / "configured-attributes"
+            self.git("config", "core.attributesFile", str(config))
+            for path in (self.root / ".gitattributes", self.root / ".git/info/attributes", config):
+                with self.subTest(path=path):
+                    path.write_text(attributes)
+                    counted = size.count_diff(self.root, self.base, self.head)
+                    self.assertEqual(counted, expected)
+                    self.assertEqual(size.policy_result(counted)["status"], "forbidden")
+                    path.unlink()
+
+            self.git("checkout", "--quiet", "--detach", self.head)
+            (self.root / ".gitattributes").write_text(attributes)
+            self.git("add", ".gitattributes")
+            self.git("commit", "--quiet", "-m", "record display attributes")
+            head = self.git("rev-parse", "HEAD")
+            with patch.dict(os.environ, {"GIT_ATTR_SOURCE": head}):
+                counted = size.count_diff(self.root, self.base, head)
+            self.assertEqual(counted["changed_lines"], expected["changed_lines"] + 2)
+            self.assertEqual(counted["binary_files"], expected["binary_files"])
+            self.assertEqual(size.policy_result(counted)["status"], "forbidden")
+
+    def test_numstat_reads_objects_shared_by_a_linked_worktree(self):
+        expected = size.count_diff(self.root, self.base, self.head)
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory) / "linked checkout"
+            self.git("worktree", "add", "--quiet", "--detach", str(checkout), self.head)
+            self.assertEqual(size.count_diff(checkout, self.base, self.head), expected)
+
     def test_merge_base_omits_changes_only_on_the_base_branch(self):
         self.git("checkout", "--quiet", "--detach", self.base)
         (self.root / "base-only").write_text("not a PR addition\n")
