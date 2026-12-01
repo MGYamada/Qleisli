@@ -32,6 +32,7 @@ struct SourceSite {
     module: Option<String>,
     span: Span,
     path: Option<PathBuf>,
+    coordinates: Option<(usize, usize)>,
 }
 struct Failure {
     code: String,
@@ -65,6 +66,7 @@ impl Failure {
             ),
             span: root.span(),
             path: None,
+            coordinates: None,
         }));
         failure
     }
@@ -79,6 +81,30 @@ impl Failure {
         failure.message = failure.text.clone();
         failure
     }
+    fn locate(&mut self, program: &ParsedProgram) {
+        if let Some(site) = &mut self.site
+            && site.coordinates.is_none()
+            && let Some(module) = site.module.as_deref()
+            && site.span != Span::default()
+            && let Some(location) = program.source_location(module, site.span)
+        {
+            site.path = Some(location.path);
+            site.coordinates = Some((location.line, location.column));
+        }
+    }
+
+    fn located_text(&self) -> Option<String> {
+        let site = self.site.as_ref()?;
+        let (line, column) = site.coordinates?;
+        let path = site.path.as_deref()?.to_string_lossy();
+        Some(format!(
+            "{}:{line}:{column}: {}: {}",
+            path.escape_debug(),
+            self.code,
+            self.message
+        ))
+    }
+
     fn diagnostic(&self, options: Option<&Options>) -> String {
         let primary = self.site.as_ref().map(|site| {
             let path = site.path.as_deref().and_then(Path::to_str).or_else(|| {
@@ -90,9 +116,7 @@ impl Failure {
                     })
                     .and_then(|p| p.to_str())
             });
-            // The loader reports original byte spans but not original line/column
-            // coordinates on failure. Never reread files or invent coordinates.
-            format!(
+            let primary = format!(
                 "{{\"module\":{},\"path\":{},\"start\":{},\"end\":{}}}",
                 site.module
                     .as_deref()
@@ -101,7 +125,13 @@ impl Failure {
                 path.map(quoted).unwrap_or_else(|| "null".into()),
                 site.span.start,
                 site.span.end
-            )
+            );
+            match site.coordinates {
+                Some((line, column)) => {
+                    fields(primary, &format!("\"line\":{line},\"column\":{column}"))
+                }
+                None => primary,
+            }
         });
         let related = self.pointer.as_ref().map(|pointer| {
             format!(
@@ -125,11 +155,14 @@ impl From<compile::Error> for Failure {
             code: error.code().into(),
             message: error.message().into(),
             text: error.to_string(),
-            site: error.module().map(|module| {
+            site: (error.module().is_some() || error.location().is_some()).then(|| {
                 Box::new(SourceSite {
-                    module: Some(module.into()),
+                    module: error.module().map(str::to_owned),
                     span: error.span(),
-                    path: None,
+                    path: error.location().map(|location| location.path.clone()),
+                    coordinates: error
+                        .location()
+                        .map(|location| (location.line, location.column)),
                 })
             }),
             pointer: None,
@@ -159,6 +192,7 @@ impl From<Diagnostic> for Failure {
                 module: None,
                 span: location.span,
                 path: Some(location.path),
+                coordinates: Some((location.line, location.column)),
             })
         });
         failure
@@ -281,8 +315,7 @@ fn width(ty: &SourceType) -> usize {
         ty.fields().iter().map(width).sum()
     }
 }
-fn prepare(options: &Options) -> Result<PreparedIr> {
-    let program = ParsedProgram::load(options.modules.clone())?;
+fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
     fn bindings(
         program: &ParsedProgram,
         values: &std::collections::BTreeMap<String, String>,
@@ -308,7 +341,7 @@ fn prepare(options: &Options) -> Result<PreparedIr> {
                 OperationBinding::with_types(
                     definition.clone(),
                     bindings(
-                        &program,
+                        program,
                         &options.op_types.get(name).cloned().unwrap_or_default(),
                     )?,
                     options.op_ns.get(name).cloned().unwrap_or_default(),
@@ -320,7 +353,7 @@ fn prepare(options: &Options) -> Result<PreparedIr> {
         && options.ir_profile != IrProfile::Hierarchy
         && options.request.is_none()
         && options.provider.is_none();
-    let types = bindings(&program, &options.types)?;
+    let types = bindings(program, &options.types)?;
     let instantiation = if typed {
         program.instantiate_runtime_with_types(
             &options.entry,
@@ -694,7 +727,15 @@ fn fields(mut object: String, extra: &str) -> String {
     object
 }
 fn execute(options: &Options) -> Result<String> {
-    let prepared = prepare(options)?;
+    let program = ParsedProgram::load(options.modules.clone())?;
+    execute_loaded(options, &program).map_err(|mut error| {
+        error.locate(&program);
+        error
+    })
+}
+
+fn execute_loaded(options: &Options, program: &ParsedProgram) -> Result<String> {
+    let prepared = prepare(options, program)?;
     let emitted = options.command == "emit-proposal";
     let result = if emitted {
         super::artifacts::write_new(
@@ -772,7 +813,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             } else {
-                eprintln!("{}", error.text);
+                eprintln!("{}", error.located_text().as_deref().unwrap_or(&error.text));
             }
             status
         }

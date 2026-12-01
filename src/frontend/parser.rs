@@ -127,6 +127,13 @@ struct Parser {
     remaining_import_prefix_bytes: usize,
 }
 
+fn misplaced_yield(span: Span) -> ParseError {
+    ParseError {
+        message: "`yield` must be the final statement of a static fold body. Use the final expression to return a value from a nested block.".into(),
+        span,
+    }
+}
+
 impl Parser {
     fn nested<T>(
         &mut self,
@@ -1248,10 +1255,8 @@ impl Parser {
                 });
                 continue;
             }
-            let yielded = fold && self.word("yield");
-            if yielded {
-                self.bump();
-            }
+            let yield_token = (fold && self.word("yield")).then(|| self.bump());
+            let yielded = yield_token.is_some();
             let empty_yield = yielded && self.at(&TokenKind::RBrace);
             let expr = if empty_yield {
                 Expr {
@@ -1281,9 +1286,11 @@ impl Parser {
                 });
                 continue;
             }
-            if yielded {
+            if let Some(yield_token) = yield_token {
                 self.consume(&TokenKind::Semicolon);
-                let close = self.expect(&TokenKind::RBrace)?;
+                let close = self
+                    .expect(&TokenKind::RBrace)
+                    .map_err(|_| misplaced_yield(yield_token.span))?;
                 return Ok(Block {
                     implicit_result: empty_yield,
                     statements,
@@ -1303,6 +1310,12 @@ impl Parser {
                     message: "static fold requires yield".into(),
                     span: expr.span,
                 });
+            }
+            if !self.at(&TokenKind::RBrace)
+                && matches!(&expr.kind, ExprKind::Name(name)
+                    if name.text == "yield" && name.span == expr.span)
+            {
+                return Err(misplaced_yield(expr.span));
             }
             let close = self.expect(&TokenKind::RBrace)?;
             return Ok(Block {

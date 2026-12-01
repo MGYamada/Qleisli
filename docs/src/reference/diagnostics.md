@@ -96,7 +96,7 @@ the route.
 | `path` | The file, relative to the source root, with `/` separators | The file, or `null` |
 | `module` | Absent | The module name, or `null` |
 | `start`, `end` | The half-open byte span in the original source | The same |
-| `line`, `column` | One-based coordinates of `start` | Absent |
+| `line`, `column` | One-based coordinates of `start` | The same, when the location has coordinates |
 
 Rules:
 
@@ -107,13 +107,10 @@ Rules:
 - The project route does not report a location whose file has no label
   relative to the source root. The record then has `primary` equal to `null`
   and the code `project`.
-- On the selected-entry route, a failure does not always name a file itself.
-  Where it names none, `path` comes from the `--module` binding of the module.
-  It is `null` when neither names one.
-
-> **Implementation note.** The selected-entry loader reports the original byte
-> span of a failure and no line or column. The CLI does not reread the file to
-> compute them.
+- On the selected-entry route, the loader computes coordinates from the original
+  retained bytes. A missing manifest names the manifest path that was searched.
+  When a failure supplies only a module name, `path` comes from its `--module`
+  binding if available. Unavailable coordinates are omitted.
 
 ## Codes
 
