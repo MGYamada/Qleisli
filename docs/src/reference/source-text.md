@@ -93,9 +93,11 @@ Rules:
 ### Native check modes
 
 The implementation notes and the status section of this chapter refer to
-four modes of the native checker. Each mode has a short name:
+four obligations. The compiler passes the selector inside a
+[verification request](execution-view.md#the-native-reply) to
+`--verify-request`.
 
-| Short name | Mode of the native checker | Request | Specified in |
+| Short name | Obligation selector | Request | Specified in |
 | --- | --- | --- | --- |
 | **ordinary-v2 check** | `--ordinary-root-check` | `qleisli.ordinary-root-request` version 2, profile `finite-ordinary-root-v2` | [Ordinary input/result requests](production-boundary.md#ordinary-inputresult-requests) |
 | **runtime-v2 check** | `--runtime-root-check` | `qleisli.runtime-root-request` version 2, profile `finite-runtime-root-v2` | [Mixed runtime root requests](production-boundary.md#mixed-runtime-root-requests) |

@@ -114,7 +114,9 @@ caller to supply it.
 You have stated a meaning, supplied two implementations and seen the
 checker reject a third. The
 [bundled contract example](https://github.com/MGYamada/Qleisli/tree/main/examples/operation_contracts)
-does the same for an operation defined by a phase.
+does the same for an operation defined by a phase. See
+[Diagonal phases](../reference/checked-operations.md#diagonal-phases)
+for the result type and bit order that `phase_by` uses.
 [Checked operations](../reference/checked-operations.md) gives the rules for
 `checked_op` and `meaning`, and
 [Operation access](../reference/functional-boundary.md#operation-access)

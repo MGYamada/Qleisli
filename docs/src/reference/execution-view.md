@@ -10,17 +10,18 @@ checks, and it compares the two descriptions as exact bytes.
 
 This chapter specifies the formats of that comparison:
 
-- The **QLV3 envelope** is the frame of every external request to the native
-  checker. It carries an original payload, at most two views and proposed
-  alias indices.
+- The **QLV3 envelope** carries an original payload, at most two views and
+  proposed alias indices. The compiler sends it inside a
+  [verification request](#the-native-reply) for an obligation that uses this
+  envelope.
 - **QDV1** is the byte encoding of one view. QDV1 describes decoded data. It
   is separate from the QIRF artifact version and from the version of the
   native request and reply.
 - A **scope** is the check that an envelope requests: 0 (`inspection`),
   1 (`execution`) or 2 (`caller`).
-- A **mode** is one dispatch argument of the native checker, such as
-  `--runtime-root-check`. It selects which checker reads the original payload
-  and which view record the comparison expects.
+- A **mode** is a typed obligation selected inside the verification request.
+  The selector `--runtime-root-check`, for example, determines how the
+  checker reads the original payload and which view record it expects.
 - A **walker** is the code that reads typed data and derives a view from it.
   Rust and the native checker each have their own walkers.
 
@@ -33,9 +34,8 @@ and the view that each mode compares.
 ## The QLV3 envelope
 
 The envelope puts the parts of one request into one frame: the original
-payload, the views and the alias indices. A request to the native
-checker is one QLV3 envelope. Its seven header fields are four magic bytes and
-six `u32` values. Integers are little endian.
+payload, the views and the alias indices. Its seven header fields are four
+magic bytes and six `u32` values. Integers are little endian.
 
 | Offset | Size in bytes | Field |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ each actual retained evidence alias against its proposed entry index.
 
 Each mode permits a fixed set of scopes and compares one view record:
 
-| Mode | Scopes | View record |
+| Obligation selector | Scopes | View record |
 | --- | --- | --- |
 | `--qirf-native` | 0, 1, 2 | [`finite-graph`](#the-finite-graph-view); in scope 2 also [`caller-origin`](#the-caller-view) |
 | `--qirf-contract` | 0, 1, 2 | [`native-contract`](#the-contract-view); in scope 2 also `caller-origin` |
@@ -174,7 +174,7 @@ version-4 reply and refuses the former native mode command arguments.
 
 The claim and the payload depend on the mode:
 
-| Claim | Mode arguments | Payload fields, in order |
+| Claim | Obligation selectors | Payload fields, in order |
 | --- | --- | --- |
 | `accepted` | `--qirf-native` | exact work, request-presence flag (`0` or `1`) |
 | `accepted` | `--qirf-contract`, `--carrier-pure-check`, `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-check`, `--qmatch-source-v5-check` | exact work, the constant flag `1` |

@@ -119,6 +119,28 @@ Rules:
   dependency cycle is an error.
 - The checker checks every declared Meaning, including an unused one.
 
+### Diagonal phases
+
+A `phase_by(f)` body specifies a diagonal Meaning. Its domain and codomain
+are the same ordered basis tree `A`. The function supplies one phase for
+each basis state.
+
+Rules:
+
+- `f` must resolve to a classical function with one argument of type `A`
+  and result type `(Bit, (Bit, Bit))`.
+- For an input `x`, the returned `(b0, (b1, b2))` sends `|x⟩` to
+  `ζ₈^(b0 + 2*b1 + 4*b2) |x⟩`, where `ζ₈ = exp(2πi/8)`. The first
+  leaf `b0` is the least significant exponent bit. The basis state and
+  axis order are preserved.
+
+| Meaning | Function input | Returned phase bits |
+| --- | --- | --- |
+| Z | `b: Bit` | `(0, (0, b))` |
+| S | `b: Bit` | `(0, (b, 0))` |
+| T | `b: Bit` | `(b, (0, 0))` |
+| CZ | `(a, b): (Bit, Bit)` | `(0, (0, a and b))` |
+
 ### Composition
 
 A `compose` body specifies one Meaning followed by another. For
