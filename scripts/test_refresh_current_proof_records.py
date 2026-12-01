@@ -195,7 +195,7 @@ class MaintenanceRefusalTests(unittest.TestCase):
                 "refs/heads/codex/beta-215-inline-coherent-arms",
                 "refs/heads/codex/beta-76-original-static-fold",
                 "refs/heads/codex/beta-29-original-access", "refs/heads/codex/review-679",
-                "refs/heads/codex/qleisli-030-stable")
+                "refs/heads/codex/qleisli-030-stable", "refs/heads/codex/function-evidence-diagnostics")
         self.assertEqual(maintenance.HOSTED_REFS, frozenset(refs))
         workflow = "MGYamada/Qleisli/.github/workflows/current-proof-records.yml@"
         for ref in refs:
