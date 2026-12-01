@@ -261,7 +261,7 @@ impl PreparedIr {
 
 fn read(path: &Path) -> Result<Vec<u8>> {
     let mut bytes = vec![];
-    std::fs::File::open(path)
+    super::artifacts::open_regular(path)
         .map_err(|e| Failure::new("io", e.to_string()))?
         .take((16 << 20) + 1)
         .read_to_end(&mut bytes)

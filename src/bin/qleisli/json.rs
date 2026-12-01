@@ -264,13 +264,13 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
             Err(diagnostic)
         }
     };
+    let warnings = warnings
+        .iter()
+        .map(|warning| located_diagnostic_json(&root, warning, "warning"))
+        .collect::<Vec<_>>()
+        .join(",");
     let (document, status) = match result {
         Ok(result) => {
-            let warnings = warnings
-                .iter()
-                .map(|warning| located_diagnostic_json(&root, warning, "warning"))
-                .collect::<Vec<_>>()
-                .join(",");
             let document = format!(
                 "{{\"format\":\"qleisli.result\",\"version\":1,\"command\":{},\"outcome\":\"ok\",\"diagnostics\":[{warnings}],\"result\":{result}}}\n",
                 quoted(&command)
@@ -279,7 +279,7 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
         }
         Err(error) => {
             let status = if error.code == "usage" { 2 } else { 1 };
-            let diagnostic = match artifact_pointer {
+            let mut diagnostic = match artifact_pointer {
                 None => diagnostic_json(&root, &error),
                 Some(pointer) => artifact_diagnostic_with_counterexample_json(
                     error.code,
@@ -288,6 +288,10 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
                     error.counterexample.as_deref(),
                 ),
             };
+            if !warnings.is_empty() {
+                diagnostic.push(',');
+                diagnostic.push_str(&warnings);
+            }
             (
                 envelope(&command, Some(&diagnostic), "null"),
                 ExitCode::from(status),

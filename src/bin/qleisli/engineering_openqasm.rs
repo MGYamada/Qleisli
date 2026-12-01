@@ -1,8 +1,6 @@
 //! Literal canonical target-byte reports, distinct from exact acceptance.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use std::ffi::OsString;
-use std::fs::File;
-use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -11,7 +9,9 @@ use qleisli::interchange::engineering_openqasm::{
     EngineeringOpenQasmReport, RESOURCE_MODEL, check_serialized_with_kernel,
 };
 
-use super::engineering::{Options, checker_text, error, fail_for_command, parse, read};
+use super::engineering::{
+    Options, checker_text, error, fail_for_command, parse, read, read_bounded,
+};
 use super::json::{artifact_diagnostic_json, envelope, quoted};
 
 const COMMAND: &str = "engineering compare-openqasm3";
@@ -25,19 +25,11 @@ fn execute(options: Options) -> Result<EngineeringOpenQasmReport, Error> {
 }
 
 fn read_target(path: &Path) -> Result<Vec<u8>, Error> {
-    let mut bytes = Vec::new();
-    File::open(path)
-        .map_err(|e| error("io", format!("{}: {e}", path.display())))?
-        .take(1025)
-        .read_to_end(&mut bytes)
-        .map_err(|e| error("io", e.to_string()))?;
-    if bytes.is_empty() || bytes.len() > 1024 {
-        return Err(error(
-            "limit",
-            "canonical OpenQASM target requires 1..1024 bytes",
-        ));
-    }
-    Ok(bytes)
+    read_bounded(
+        path,
+        1024,
+        "canonical OpenQASM target requires 1..1024 bytes",
+    )
 }
 
 fn json_report(report: &EngineeringOpenQasmReport) -> Result<String, Error> {

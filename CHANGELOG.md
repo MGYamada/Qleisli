@@ -16,6 +16,10 @@ development milestones from the scope of their evidence.
 - Document the native verification request and the `phase_by` encoding
   (#708, #720).
 - Record the stable release changes under their release heading (#715).
+- Use each captured manifest for both project loading and CLI warnings.
+  Report keys in nested and qrate-selecting manifests (#191, #787).
+- Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
+- Reject nonregular artifact and request paths before CLI reads (#761).
 
 ## 0.3.0 — 2026-11-22
 
