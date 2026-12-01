@@ -537,7 +537,7 @@ impl Parser {
                     }
                 }
                 let ty = if kind == FnKind::Classical {
-                    self.basis_type()?
+                    self.classical_signature_type()?
                 } else {
                     self.ty()?
                 };
@@ -565,7 +565,7 @@ impl Parser {
                 kind: TypeKind::Named(name),
             }
         } else if kind == FnKind::Classical {
-            self.basis_type()?
+            self.classical_signature_type()?
         } else {
             self.ty()?
         };
@@ -1065,6 +1065,28 @@ impl Parser {
             });
         }
         self.tuple_type(false)
+    }
+
+    fn classical_signature_type(&mut self) -> Result<Type, ParseError> {
+        fn first_owner(ty: &Type) -> Option<Span> {
+            match &ty.kind {
+                TypeKind::Q(_) => Some(ty.span),
+                TypeKind::Tuple(fields) => fields.iter().find_map(first_owner),
+                TypeKind::Unit | TypeKind::Bit | TypeKind::Bits(_) | TypeKind::Named(_) => None,
+            }
+        }
+
+        // Parse a complete type first so the diagnostic can highlight the
+        // entire quantum owner, including a type nested in a tuple.
+        let ty = self.ty()?;
+        if let Some(span) = first_owner(&ty) {
+            return Err(ParseError {
+                span,
+                message: "a `classical fn` cannot take or return quantum owners. Use `unitary fn`, `isometry fn`, or `observe fn`."
+                    .into(),
+            });
+        }
+        Ok(ty)
     }
 
     fn basis_type(&mut self) -> Result<Type, ParseError> {

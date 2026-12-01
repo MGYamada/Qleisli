@@ -23,6 +23,8 @@ development milestones from the scope of their evidence.
   Report keys in nested and qrate-selecting manifests (#191, #787).
 - Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
 - Reject nonregular artifact and request paths before CLI reads (#761).
+- Format negative terms in exact scalar diagnostics with subtraction (#724).
+- Highlight the full quantum type rejected by a classical signature (#723).
 
 ## 0.3.0 — 2026-11-22
 
