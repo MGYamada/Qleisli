@@ -1,7 +1,7 @@
 //! Filesystem adapter only. The library importer never resolves source labels.
 use super::check_report::ArtifactReport;
 use super::options::Options;
-use qleisli::frontend::diagnostic::Diagnostic;
+use qleisli::frontend::diagnostic::{Diagnostic, DiagnosticWithRelated};
 use qleisli::interchange;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -9,11 +9,16 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(super) enum Failure {
-    Source(Diagnostic),
+    Source(DiagnosticWithRelated),
     Artifact(interchange::Error),
 }
 impl From<Diagnostic> for Failure {
     fn from(error: Diagnostic) -> Self {
+        Self::Source(error.into())
+    }
+}
+impl From<DiagnosticWithRelated> for Failure {
+    fn from(error: DiagnosticWithRelated) -> Self {
         Self::Source(error)
     }
 }
@@ -23,13 +28,14 @@ impl From<interchange::Error> for Failure {
     }
 }
 fn io_error(error: impl std::fmt::Display) -> Failure {
-    Failure::Source(Diagnostic {
+    Diagnostic {
         counterexample: None,
         boundary: None,
         code: "project",
         message: error.to_string(),
         primary: None,
-    })
+    }
+    .into()
 }
 fn is_regular(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
@@ -157,7 +163,7 @@ pub(super) fn execute(
         let label = output
             .to_str()
             .ok_or_else(|| io_error("output path is not valid UTF-8"))?;
-        let program = project.compile_with_kernel(&kernel)?;
+        let program = project.compile_with_related(&kernel)?;
         let report = ArtifactReport::new(&program);
         if json {
             // JSON cannot name a non-UTF-8 checker faithfully. Refuse before

@@ -218,16 +218,20 @@ fn resolved_user_defaults_keep_ordinary_bodies_and_explicit_preparation() {
 
 #[test]
 fn false_unitary_assertions_cannot_hide_default_named_preparation() {
-    for (source, marker) in [
+    for (source, marker, expected, explains_unitarity) in [
         (
             "use std::state::init0; unitary fn default()->Q<Bit>{init0()}\n\
              pub isometry fn client()->Q<Bit>{default()}",
             "init0()",
+            "`std::state::init0` is publicly `Isometry`. This call requires `Unitary`.",
+            false,
         ),
         (
             "use std::state::init0; fn default()->Q<Bit>{init0()}\n\
              pub unitary fn client()->Q<Bit>{default()}",
             "default()",
+            "body effect `Isometry` exceeds asserted `Unitary`",
+            true,
         ),
     ] {
         let message = shared_rejection(
@@ -235,14 +239,16 @@ fn false_unitary_assertions_cannot_hide_default_named_preparation() {
             "effect",
             "effect",
             at(source, marker, 0, marker.len()),
-            "body effect `Isometry` exceeds asserted `Unitary`",
+            expected,
         );
-        assert!(
+        assert_eq!(
             message.contains("Semantic error: \"externally unitary\" is not supported"),
+            explains_unitarity,
             "{message}"
         );
-        assert!(
+        assert_eq!(
             message.contains("cannot override the effect inferred from the body"),
+            explains_unitarity,
             "{message}"
         );
         assert!(!message.contains("github.com"), "{message}");

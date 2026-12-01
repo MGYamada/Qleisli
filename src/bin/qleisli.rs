@@ -174,14 +174,28 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
             "check result",
         ),
         Err(source_commands::Failure::Source(error)) => {
-            if error.code == "usage" {
-                eprintln!("{}", error.message);
+            let diagnostic = error.diagnostic;
+            if diagnostic.code == "usage" {
+                eprintln!("{}", diagnostic.message);
                 return ExitCode::from(2);
             }
-            if error.code == "doc" {
-                print_diagnostic(format_args!("{}: {}", source_root.display(), error.message));
+            if diagnostic.code == "doc" {
+                print_diagnostic(format_args!(
+                    "{}: {}",
+                    source_root.display(),
+                    diagnostic.message
+                ));
             } else {
-                report(source_root, error);
+                report(source_root, diagnostic);
+                if let Some(location) = error.declaration {
+                    print_diagnostic(format_args!(
+                        "{}:{}:{}: note: {}",
+                        location.path.display(),
+                        location.line,
+                        location.column,
+                        source_commands::PUBLIC_EFFECT_DECLARATION,
+                    ));
+                }
             }
             ExitCode::FAILURE
         }

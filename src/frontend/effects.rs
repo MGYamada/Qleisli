@@ -125,10 +125,19 @@ pub(super) fn unitary_required(context: &str) -> String {
 
 pub(super) fn assertion_error(name: &str, kind: FnKind, inferred: Effect) -> String {
     let asserted = assertion(kind).expect("failed source effect assertion");
-    format!(
-        "body effect `{inferred:?}` exceeds asserted `{asserted:?}` effect of `{name}`. \
-         {EXTERNAL_UNITARY_UNSUPPORTED}"
-    )
+    let message =
+        format!("body effect `{inferred:?}` exceeds asserted `{asserted:?}` effect of `{name}`");
+    if asserted == Effect::Unitary {
+        unitary_required(&message)
+    } else {
+        format!("{message}.")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct EffectOrigin {
+    pub span: Span,
+    pub public_callee: Option<DefId>,
 }
 
 /// Typed local rules and actual ordinary calls. Names/type widths alone add
@@ -233,12 +242,15 @@ impl BodyEffects {
         resolution: &Resolution,
         facts: &BTreeMap<DefId, FunctionEffect>,
         mut charge: impl FnMut(Span, usize) -> Result<(), E>,
-    ) -> Result<Option<(Effect, bool, Span)>, E> {
+    ) -> Result<Option<(Effect, bool, EffectOrigin)>, E> {
         let owner_module = resolution.declaration(owner).module;
         let context = EffectContext::Module(owner_module);
         let mut inferred = self.local;
         let mut quantum = self.quantum;
-        let mut origin = self.origin;
+        let mut origin = EffectOrigin {
+            span: self.origin,
+            public_callee: None,
+        };
         for (callee, span) in &self.calls {
             charge(*span, 2)?;
             if *callee == owner {
@@ -250,7 +262,8 @@ impl BodyEffects {
             let Some(fact) = facts.get(callee) else {
                 return Ok(None);
             };
-            let callee_quantum = if resolution.declaration(*callee).module == owner_module {
+            let same_module = resolution.declaration(*callee).module == owner_module;
+            let callee_quantum = if same_module {
                 fact.uses_quantum()
             } else {
                 // An explicit checked public effect permits quantum work even
@@ -262,7 +275,10 @@ impl BodyEffects {
             quantum |= callee_quantum || effect != Effect::Unitary;
             if effect > inferred {
                 inferred = effect;
-                origin = *span;
+                origin = EffectOrigin {
+                    span: *span,
+                    public_callee: (!same_module).then_some(*callee),
+                };
             }
         }
         Ok(Some((inferred, quantum, origin)))
@@ -476,16 +492,20 @@ mod tests {
         let mut body = BodyEffects::new(span);
         body.mark_quantum();
         body.call(id, span);
+        let origin = EffectOrigin {
+            span,
+            public_callee: None,
+        };
         assert_eq!(
             body.inferred_from(id, &resolution, &BTreeMap::new(), |_, _| Ok::<(), ()>(()))
                 .unwrap(),
-            Some((Effect::Unitary, true, span))
+            Some((Effect::Unitary, true, origin))
         );
         body.add(Effect::Observe, span);
         assert_eq!(
             body.inferred_from(id, &resolution, &BTreeMap::new(), |_, _| Ok::<(), ()>(()))
                 .unwrap(),
-            Some((Effect::Observe, true, span))
+            Some((Effect::Observe, true, origin))
         );
         body.call(other, span);
         assert_eq!(

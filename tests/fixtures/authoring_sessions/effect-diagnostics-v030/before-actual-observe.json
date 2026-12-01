@@ -1,0 +1,40 @@
+{
+  "recorded_utc": "2026-12-01T07:24:34.220378+00:00",
+  "command": [
+    "/Users/masa/git/Qleisli/target/release/qleisli",
+    "check",
+    "/private/tmp/qleisli-721-effects.iegaL3GE/tests/fixtures/authoring_sessions/effect-diagnostics-v030/attempt-01/actual-observe",
+    "--lean-kernel=/Users/masa/git/Qleisli/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "working_directory": "/private/tmp/qleisli-721-effects.iegaL3GE",
+  "exit_code": 1,
+  "stdout_utf8": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"effect\",\"severity\":\"error\",\"message\":\"body effect `Observe` exceeds asserted `Unitary` effect of `read`. Semantic error: \\\"externally unitary\\\" is not supported; an external unitarity claim cannot override the effect inferred from the body\",\"primary\":{\"path\":\"main.qli\",\"start\":27,\"end\":48,\"line\":1,\"column\":28},\"related\":[]}],\"result\":null}\n",
+  "stderr_utf8": "",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "effect",
+        "severity": "error",
+        "message": "body effect `Observe` exceeds asserted `Unitary` effect of `read`. Semantic error: \"externally unitary\" is not supported; an external unitarity claim cannot override the effect inferred from the body",
+        "primary": {
+          "path": "main.qli",
+          "start": 27,
+          "end": 48,
+          "line": 1,
+          "column": 28
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "binary_sha256": {
+    "cli": "bfbc5ac04e1744b6bb16638105b1f7a3085552a131fabd242cec52cec44b798a",
+    "kernel": "0fcb56ae4470941333bc6bb1b43579a1b48172771e3f60e1a4e51c6ef50b3cf1"
+  }
+}

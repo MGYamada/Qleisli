@@ -41,6 +41,9 @@ development milestones from the scope of their evidence.
   their input path and diagnostic code (#772).
 - Retain placement verification trace entries when the packet header cannot be
   read and record the resulting diagnostic (#717).
+- Report a cross-module call's checked public effect and required caller
+  effect, with a related declaration location when available. Keep the
+  unitarity explanation specific to Unitary assertions and requirements (#721).
 
 ## 0.3.0 — 2026-11-22
 

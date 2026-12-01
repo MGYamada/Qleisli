@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use qleisli::frontend::compile::ProjectCheckReport;
-use qleisli::frontend::diagnostic::Diagnostic;
+use qleisli::frontend::diagnostic::{Diagnostic, DiagnosticWithRelated};
 use qleisli::frontend::project::{Project, QrateSource, SourcePolicy};
 use qleisli::sim::{
     ExactZeroUnavailable, Sample, SimulationError, SimulationLimits, run_closed,
@@ -82,16 +82,24 @@ pub(super) enum Success {
 }
 
 pub(super) enum Failure {
-    Source(Diagnostic),
+    Source(DiagnosticWithRelated),
     Artifact(qleisli::interchange::Error),
     Simulation(Diagnostic),
 }
 
 impl From<Diagnostic> for Failure {
     fn from(error: Diagnostic) -> Self {
+        Self::Source(error.into())
+    }
+}
+
+impl From<DiagnosticWithRelated> for Failure {
+    fn from(error: DiagnosticWithRelated) -> Self {
         Self::Source(error)
     }
 }
+
+pub(super) const PUBLIC_EFFECT_DECLARATION: &str = "checked public effect declared here";
 
 fn execute(
     options: &Options,
@@ -109,9 +117,11 @@ fn execute(
             primary: None,
         })?;
     if options.command == "check" {
-        return Ok(Success::Checked(project.check_report_with_kernel(&kernel)?));
+        return Ok(Success::Checked(
+            project.check_report_with_related(&kernel)?,
+        ));
     }
-    let program = project.compile_with_kernel(&kernel)?;
+    let program = project.compile_with_related(&kernel)?;
     if options.command == "sample" {
         let seed = options.seed.expect("parsed sample seed");
         let (shots, execution_steps) =
@@ -154,7 +164,7 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
             command,
             policy: None,
             warnings: Vec::new(),
-            result: Err(Failure::Source(failure("usage", super::options::USAGE))),
+            result: Err(failure("usage", super::options::USAGE).into()),
         };
     };
     let mut root = options.path.clone();
