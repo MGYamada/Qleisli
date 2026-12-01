@@ -46,6 +46,8 @@ development milestones from the scope of their evidence.
   unitarity explanation specific to Unitary assertions and requirements (#721).
 - Bound grouped-import prefix expansion across an entire source collection and
   report the member that exceeds the shared allowance (#754).
+- Report invalid function evidence ports, effects and identities separately
+  from capacity failures in native diagnostics (#784).
 
 ## 0.3.0 — 2026-11-22
 

@@ -106,9 +106,15 @@ def reconstruct (dependencies : List Dependency) (program : Program) : WorkM Mat
 
 def checkEntry (before : List Receipt) (input : Input) (binding : Binding) : WorkM Receipt := do
   guard (same input binding) .request
-  guard (Raw.Function.identityValid input.identity) .limit
+  Raw.Function.checkIdentity input.identity
   exactWork (Exact.charge (Raw.Function.identityBytes input.identity))
-  guard (preflight input.signature input.implementation && preflight input.signature input.specification) .limit
+  Raw.Function.guardClassified
+      (preflight input.signature input.implementation && preflight input.signature input.specification) fun _ =>
+    let compatible (program : Program) :=
+      Raw.Function.unaryInterface input.signature program.effect program.inputs program.outputs &&
+        program.classicalInputs.isEmpty && program.classicalOutputs.isEmpty
+    if compatible input.implementation && compatible input.specification then .limit
+    else .invalid
   let height := depth before input
   guard (height ≤ 32) .limit
   let dependencies := before.map Receipt.dependency
