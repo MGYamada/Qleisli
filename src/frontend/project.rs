@@ -430,19 +430,6 @@ fn error(path: &Path, span: Span, message: impl Into<String>) -> LoadFailure {
     }
 }
 
-#[cfg(test)]
-mod location_tests {
-    use super::{Path, Span, located_error};
-
-    #[test]
-    fn an_invalid_span_does_not_become_a_location_at_the_start_of_the_file() {
-        for span in [Span::new(1, 2), Span::new(3, 3)] {
-            let failure = located_error(Path::new("main.qli"), "β", span, "parse", "invalid span");
-            assert_eq!(failure.into_diagnostic().primary, None);
-        }
-    }
-}
-
 fn io_error(path: &Path, failure: std::io::Error) -> LoadFailure {
     error(path, Span::default(), failure.to_string())
 }
@@ -1085,4 +1072,17 @@ fn check_declarations(module: &Source) -> Result<(), LoadFailure> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::{Path, Span, located_error};
+
+    #[test]
+    fn an_invalid_span_does_not_become_a_location_at_the_start_of_the_file() {
+        for span in [Span::new(1, 2), Span::new(3, 3)] {
+            let failure = located_error(Path::new("main.qli"), "β", span, "parse", "invalid span");
+            assert_eq!(failure.into_diagnostic().primary, None);
+        }
+    }
 }
