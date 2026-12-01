@@ -416,6 +416,11 @@ Rules:
   effects and its source and body obligations.
 - An imported declaration keeps its canonical module and declaration name.
   Imports add no runtime action and no verification privilege.
+- Grouped imports share an expansion limit across all modules loaded together,
+  including bundled modules. At most 65,536 prefix identifiers and 1 MiB of
+  prefix name bytes may be copied by grouping. Exceeding either allowance is a
+  `limit` diagnostic at the import member whose expansion exceeded it. Parsing
+  a standalone module uses the same limits for that module.
 - Visibility is checked before use. A private declaration cannot be imported
   from another module or selected as a host entry. Cross-module imports and
   host-selected entries require public visibility.

@@ -44,6 +44,8 @@ development milestones from the scope of their evidence.
 - Report a cross-module call's checked public effect and required caller
   effect, with a related declaration location when available. Keep the
   unitarity explanation specific to Unitary assertions and requirements (#721).
+- Bound grouped-import prefix expansion across an entire source collection and
+  report the member that exceeds the shared allowance (#754).
 
 ## 0.3.0 — 2026-11-22
 

@@ -242,7 +242,8 @@ impl ParsedProgram {
                 )
                 .in_module(&name));
             }
-            let module = Source::local(name.clone(), path, source, ParsePolicy::ExplicitModules)
+            let module = collection
+                .parse_local(name.clone(), path, source, ParsePolicy::ExplicitModules)
                 .map_err(Self::collection_error)?;
             collection.insert(module).map_err(|duplicate| {
                 Error::new(
@@ -266,7 +267,8 @@ impl ParsedProgram {
                     "source exceeds 64 KiB per module or 1 MiB aggregate including std",
                 ));
             }
-            let module = Source::bundled(bundled, ParsePolicy::ExplicitModules)
+            let module = collection
+                .parse_bundled(bundled, ParsePolicy::ExplicitModules)
                 .map_err(Self::collection_error)?;
             collection.insert(module).map_err(|duplicate| {
                 Error::new(
