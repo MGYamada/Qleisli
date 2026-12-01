@@ -1,8 +1,5 @@
 # Changelog
 
-**Unreleased security update.** Build the Python package with setuptools 84.1.0
-to address [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w).
-
 Versions follow the versioning and compatibility policy.
 The [VM plan](https://github.com/MGYamada/Qleisli/issues/276) and fixture records distinguish
 development milestones from the scope of their evidence.
@@ -14,14 +11,24 @@ development milestones from the scope of their evidence.
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
+- Document the native verification request and the `phase_by` encoding
+  (#708, #720).
+- Record the stable release changes under their release heading (#715).
+
+## 0.3.0 — 2026-11-22
+
+Tagged stable snapshot for edition 2026. The two admitted QLV1 guarantees
+retain their recorded scopes. The broader QS, PR, quantitative RS and
+exactness obligations remain open.
+
+- Build the Python package with setuptools 84.1.0 to address
+  [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w).
 - Use `Qlirgo.toml` in new projects and for bundled std. Accept `Qargo.toml`
   for existing projects and reject any dual manifests with different bytes (#349).
 - Bind native replies to one versioned request, and share source and artifact
   CLI decisions between text and JSON (#622).
 - Require exact candidate companion checks and a successful earlier pre-tag
   record for formal release readiness (#698).
-
-
 - Export typed workspace programs to OpenQASM from the Python CLI and report
   malformed Rust interop results as structured host errors (#692, #694).
 - Keep representable subnormal branch probabilities and normalize the
