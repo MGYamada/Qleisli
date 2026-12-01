@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Count PR and fixture text changes from committed blobs independently of Git
   attributes (#789).
+- Keep the historical qmatch source-coupling catalog in the complete source
+  archive to keep the registry package within its publication size limit.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
