@@ -1019,9 +1019,8 @@ fn text_and_json_preserve_utf8_crlf_migration_locations_in_both_clis() {
                         .unwrap()
                         .replace('\\', "\\\\")
                         .replace('"', "\\\"");
-                    // The selected transport reports bytes; it does not invent coordinates.
                     format!(
-                        "\"primary\":{{\"module\":\"main\",\"path\":\"{path}\",\"start\":{start},\"end\":{end}}}"
+                        "\"primary\":{{\"module\":\"main\",\"path\":\"{path}\",\"start\":{start},\"end\":{end},\"line\":3,\"column\":9}}"
                     )
                 } else {
                     format!(
@@ -1033,11 +1032,7 @@ fn text_and_json_preserve_utf8_crlf_migration_locations_in_both_clis() {
                 assert!(output.stdout.is_empty(), "{output:?}");
                 let text = String::from_utf8(output.stderr).unwrap();
                 retirement(&text);
-                if selected {
-                    assert!(text.contains(&format!("main:{start}..{end}:")), "{text}");
-                } else {
-                    assert!(text.contains("main.qli:3:9: parse:"), "{text}");
-                }
+                assert!(text.contains("main.qli:3:9: parse:"), "{text}");
             }
         }
     }
