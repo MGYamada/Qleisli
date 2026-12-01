@@ -762,7 +762,7 @@ impl Lowerer<'_, '_> {
 mod tests {
     use super::*;
     use crate::frontend::project::{ModuleOrigin, SourceModule};
-    use crate::frontend::source::{Builder, BundledRegistry, ParsePolicy, Source};
+    use crate::frontend::source::{Builder, BundledRegistry, ParsePolicy};
 
     #[test]
     fn computed_snapshot_charges_structural_circuits_in_nested_branches() {
@@ -942,27 +942,24 @@ mod tests {
     fn project_source(text: &str) -> Project {
         crate::frontend::project::check_bundled_manifest().unwrap();
         let mut builder = Builder::default();
-        builder
-            .insert(
-                Source::local(
-                    "main".into(),
-                    Some(PathBuf::from("main.qli")),
-                    text.into(),
-                    ParsePolicy::Project,
-                )
+        let main = builder
+            .parse_local(
+                "main".into(),
+                Some(PathBuf::from("main.qli")),
+                text.into(),
+                ParsePolicy::Project,
+            )
+            .unwrap_or_else(|failure| {
+                panic!("ordinary source {} at {:?}", failure.name, failure.span())
+            });
+        builder.insert(main).unwrap();
+        for bundled in BundledRegistry::sources() {
+            let source = builder
+                .parse_bundled(bundled, ParsePolicy::Project)
                 .unwrap_or_else(|failure| {
                     panic!("ordinary source {} at {:?}", failure.name, failure.span())
-                }),
-            )
-            .unwrap();
-        for bundled in BundledRegistry::sources() {
-            builder
-                .insert(
-                    Source::bundled(bundled, ParsePolicy::Project).unwrap_or_else(|failure| {
-                        panic!("ordinary source {} at {:?}", failure.name, failure.span())
-                    }),
-                )
-                .unwrap();
+                });
+            builder.insert(source).unwrap();
         }
         let modules = builder
             .finish()

@@ -11,6 +11,8 @@ development milestones from the scope of their evidence.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
+- Bound grouped-import prefix expansion across an entire source collection and
+  report the member that exceeds the shared allowance (#754).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).

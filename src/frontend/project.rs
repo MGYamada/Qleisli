@@ -637,7 +637,8 @@ impl Project {
         let mut collection = source::Builder::default();
         for (path, source) in files {
             let name = local_module_name(&root, &path)?;
-            let parsed = Source::local(name, Some(path), source, ParsePolicy::Project)
+            let parsed = collection
+                .parse_local(name, Some(path), source, ParsePolicy::Project)
                 .map_err(collection_error)?;
             check_declarations(&parsed)?;
             collection.insert(parsed).map_err(|name| {
@@ -647,8 +648,9 @@ impl Project {
 
         for bundled in BundledRegistry::sources() {
             budget.charge(Path::new(bundled.path()), bundled.text().len() as u64)?;
-            let parsed =
-                Source::bundled(bundled, ParsePolicy::Project).map_err(collection_error)?;
+            let parsed = collection
+                .parse_bundled(bundled, ParsePolicy::Project)
+                .map_err(collection_error)?;
             check_declarations(&parsed)?;
             collection.insert(parsed).map_err(|name| {
                 error(&root, Span::default(), format!("duplicate module `{name}`"))
@@ -1013,6 +1015,9 @@ fn collection_error(failure: source::Failure) -> LoadFailure {
     let (code, message) = match failure.kind {
         source::FailureKind::ReservedModule => {
             ("project", "local modules cannot occupy `std`".into())
+        }
+        source::FailureKind::Parse(error) if error.is_import_expansion_limit() => {
+            ("limit", error.message)
         }
         source::FailureKind::Parse(error) => ("parse", format!("parse error: {}", error.message)),
     };
