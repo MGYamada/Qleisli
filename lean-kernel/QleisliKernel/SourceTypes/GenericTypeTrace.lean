@@ -1328,18 +1328,21 @@ private def evaluator {sources owner name} (definition : Definition sources owne
       for (value,field) in values.zip reference.fields do
         GenericValues.expect state value (← typedNominal state field.basis)
       let value ← typedNominal state reference.nominal.query.basis
-      let rows ← NaturalRows.typeRead sources owner state.prepared.helpers [] (written.typeTokens.map (·.text))
-        reference.nominal.query
+      let rows ← NaturalRows.recordTypeRead sources owner state.prepared.helpers []
+        (written.typeTokens.map (·.text)) reference.nominal.query reference.origin reference.definition
+        reference.definitionRead reference.exactType
       pure {result with value,rows := result.rows ++ rows}
     | .projection written receiver =>
       let result ← next state scope environment receiver
       let code ← ordinaryCode result.value
       let .fixed (.record origin _) :: _ := code | throw .request
-      let fields ← MemberFields.readOriginalFields sources origin.moduleName origin.declarationName
-      let reference ← SourceNominal.readProjection sources owner fields.original.basis written
-      GenericValues.expect state result.value (← typedNominal state fields.original.basis)
+      let fields ← NaturalAffine.witness (MemberFields.readOriginalFields sources origin.moduleName origin.declarationName)
+      let reference ← SourceNominal.readOriginalProjection sources owner origin fields.val
+        (by with_reducible exact fields.property) written
+      GenericValues.expect state result.value (← typedNominal state fields.val.original.basis)
       let value ← typedNominal state reference.field.basis
-      let rows ← NaturalRows.nominalOrigins sources state.prepared.helpers fields.original.basis
+      let rows ← NaturalRows.recordOrigins sources state.prepared.helpers reference.origin reference.definition
+        reference.definitionRead
       pure {result with value,rows := result.rows ++ rows}
     | .bitIndex _ _ _ _ _ _ index _ receiver =>
       let result ← next state scope environment receiver

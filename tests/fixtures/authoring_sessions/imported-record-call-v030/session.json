@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#650 ordinary-root verification of a named record crossing a module boundary",
+  "author": "MGYamada supplied the beta source and described the stable experiment. Codex reconstructed the stable program and authored the controls.",
+  "project_version": "0.3.0",
+  "baseline_commit": "0f2fb6839b7176de641d3b078e9d2686d91b316a",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Retain the reported named-record isometry calls and controls, including an independently reconstructed Bell-pair teleportation example.",
+      "sha256": {
+        "beta-original/helper.qli": "160ac5dc93c9386d2c817290108076c3c657537c6ada6a3a2fb1f1ed1b01a36e",
+        "beta-original/main.qli": "01155068d5adff2ec63c7bbcbb0452784d82f2ee01e5e39836861657026be123",
+        "beta-small/helper.qli": "160ac5dc93c9386d2c817290108076c3c657537c6ada6a3a2fb1f1ed1b01a36e",
+        "beta-small/main.qli": "cdeaaa193555b93e5334c56058ea243a4446a65140b8d0309c5cd3d3ac222c29",
+        "measured-local/main.qli": "178452e6fc7340f2397cd3192f347c5edaf7f1279c93de3a8a76ba89c422f7eb",
+        "measured-record/helper.qli": "160ac5dc93c9386d2c817290108076c3c657537c6ada6a3a2fb1f1ed1b01a36e",
+        "measured-record/main.qli": "ab99f00c03c41ba3b7d6b5f95159e10b1a918368c607bdb73e7e8baff5f23b7b",
+        "measured-tuple/helper.qli": "5c3672f711cd35f8b53853427fa968e2280bcf021097d562af5bcbf4304a9850",
+        "measured-tuple/main.qli": "1ef2333fe8a7ec66edc6fc0ce25aaeb0b2432c08c4ee2d92cc08a87cff01c3c1",
+        "teleport-cross-bits/corrections.qli": "4fd16a15b4160c60a088912365fda0836b34563b4a30b7a4dd874d8e1858eba9",
+        "teleport-cross-bits/main.qli": "709b5c6d1a92116b51df774b37a7a5077de7aee4c95c532471e49a43f6d18c37",
+        "teleport-cross-record/corrections.qli": "bcf64485d32a43cd2a6974e9cf8d5df334fbc86cb107c0a20bdd34e58bfbf3d4",
+        "teleport-cross-record/main.qli": "157ec5b55f85c953b7e9a39c36087371948fa0848ce34f60ae4a066ef4c84162",
+        "teleport-local-record/main.qli": "b268baa8a19cc27e7ccad42328ffce68dcaaa70dfc0953a12d9d2105307cdd7e"
+      },
+      "manifest_sha256": {
+        "attempt-01/beta-original/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/beta-small/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/measured-local/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/measured-record/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/measured-tuple/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/teleport-cross-bits/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/teleport-cross-record/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/teleport-local-record/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-beta-original.json",
+        "before-beta-small.json",
+        "before-measured-record.json",
+        "before-measured-local.json",
+        "before-measured-tuple.json",
+        "before-teleport-cross-record.json",
+        "before-teleport-local-record.json",
+        "before-teleport-cross-bits.json",
+        "after-beta-original.json",
+        "after-beta-small.json",
+        "after-measured-record.json",
+        "after-measured-local.json",
+        "after-measured-tuple.json",
+        "after-teleport-cross-record.json",
+        "after-teleport-local-record.json",
+        "after-teleport-cross-bits.json"
+      ]
+    }
+  ]
+}

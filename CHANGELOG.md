@@ -14,6 +14,8 @@ development milestones from the scope of their evidence.
 - Read block-valued ordinary match scrutinees in the native original-source
   checker and reuse checked callee declarations so the reported parity
   feed-forward program fits the existing work budget (#651).
+- Reuse checked record declarations during field projection and source
+  dependency collection for ordinary cross-module calls (#650).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).

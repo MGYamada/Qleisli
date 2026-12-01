@@ -558,8 +558,9 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
         Finite.exactWork (Exact.charge (32*((values.map valueFields).sum+
           Raw.OwnerFlow.fields [⟨0,reference.nominal.query.basis⟩]+1)*(reference.fields.length+1)))
         let value ← adapt (SourceRuntimeNominalValue.construct reference values)
-        let typeRows ← NaturalRows.typeRead sources owner naturals.helpers.val scope
-          (written.typeTokens.map (·.text)) reference.nominal.query
+        let typeRows ← NaturalRows.recordTypeRead sources owner naturals.helpers.val scope
+          (written.typeTokens.map (·.text)) reference.nominal.query reference.origin reference.definition
+          reference.definitionRead reference.exactType
         return (← outcome environment value remaining allocated consumed ordinal events (rows ++ typeRows),context)
       | .projection written receiver =>
         let (result,context) ← recurse naturals held scope nextOrdinal environment receiver context
@@ -568,7 +569,8 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
         Finite.exactWork (Exact.charge (32*(valueFields result.value+
           Raw.OwnerFlow.fields [⟨0,reference.field.basis⟩]+1)*(reference.definition.fields.length+1)))
         let value ← adapt (SourceRuntimeNominalValue.project reference expression)
-        let typeRows ← NaturalRows.nominalOrigins sources naturals.helpers.val basis
+        let typeRows ← NaturalRows.recordOrigins sources naturals.helpers.val reference.origin reference.definition
+          reference.definitionRead
         return (← outcome environment value result.remaining result.allocated result.consumed
           result.nextOrdinal result.tracedEvents (result.staticRows ++ typeRows),context)
       | .bitIndex _ _ _ _ _ _ index _ receiver =>

@@ -1628,6 +1628,10 @@ types goes through, and what is unfinished.
   declaration and parsed body to the same original source. Each concrete
   application still checks its arguments, types, effects and ownership, and
   contributes only the source rows reached from that application.
+- Record construction and projection can reuse the checked original record
+  declaration to retain its source row. The reader checks each written field
+  and its visibility and follows the original field-width dependencies and
+  nested nominal origins.
 - An explicit Rust carrier adapter checks without executing. It uses the same
   complete judgment and source lowering to check an exact logical matrix
   that is requested independently. Its sealed typed result grants no

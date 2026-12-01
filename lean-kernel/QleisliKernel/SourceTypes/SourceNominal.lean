@@ -142,6 +142,22 @@ structure Projection (sources : Sources) (caller : String) (basis : Basis)
   named : field.member.name.text = written.member.text
   accessible : MemberFields.VisibleFrom caller origin field.member
 
+private def selectProjection {sources caller basis tokens origin names tail}
+    (written : SourceNominalSyntax.Projection tokens) (record : basis = .record origin names :: tail)
+    (definition : MemberFields.Record) (definitionRead : MemberFields.OriginalRead sources origin definition) :
+    WorkM (Projection sources caller basis written) := do
+  if exactType : definition.original.basis = basis then
+    let index := (definition.fields.map (·.member.name.text)).idxOf written.member.text
+    match selected : definition.fields[index]? with
+    | none => throw .request
+    | some field =>
+      if named : field.member.name.text = written.member.text then
+        if accessible : field.member.isPublic = true ∨ caller = origin.moduleName then
+          return ⟨origin,names,tail,record,definition,definitionRead,exactType,index,field,selected,named,accessible⟩
+        else throw .request
+      else throw .request
+  else throw .request
+
 def readProjection (sources : Sources) (caller : String) (basis : Basis)
     {tokens : List LocatedToken} (written : SourceNominalSyntax.Projection tokens) :
     WorkM (Projection sources caller basis written) := do
@@ -150,18 +166,20 @@ def readProjection (sources : Sources) (caller : String) (basis : Basis)
   | .record origin names :: tail =>
     let definition ← NaturalAffine.witness
       (MemberFields.readOriginalFields sources origin.moduleName origin.declarationName)
-    if exactType : definition.val.original.basis = basis then
-      let index := (definition.val.fields.map (·.member.name.text)).idxOf written.member.text
-      match selected : definition.val.fields[index]? with
-      | none => throw .request
-      | some field =>
-        if named : field.member.name.text = written.member.text then
-          if accessible : field.member.isPublic = true ∨ caller = origin.moduleName then
-            return ⟨origin,names,tail,rfl,definition.val,by with_reducible exact definition.property,
-              by simpa only [record] using exactType,index,field,selected,named,accessible⟩
-          else throw .request
-        else throw .request
-    else throw .request
+    selectProjection written (basis := .record origin names :: tail) rfl definition.val
+      (by with_reducible exact definition.property)
   | _ => throw .request
+
+/-- Reuse the exact declaration scan that recovered a symbolic receiver's basis.
+Field selection and caller visibility are checked at this projection occurrence. -/
+def readOriginalProjection (sources : Sources) (caller : String) (origin : Origin)
+    (definition : MemberFields.Record) (read : MemberFields.OriginalRead sources origin definition)
+    {tokens : List LocatedToken} (written : SourceNominalSyntax.Projection tokens) :
+    WorkM (Projection sources caller definition.original.basis written) := do
+  exactWork (Exact.charge (32*(typeFields definition.original.basis+written.member.text.utf8ByteSize+1)))
+  have facts := (MemberFields.originalRead_facts read).1
+  have reindexed : MemberFields.OriginalRead sources definition.original.origin definition := by
+    simpa only [MemberFields.OriginalRead,facts.original.moduleNameExact,facts.original.declarationNameExact] using read
+  selectProjection written facts.wholeTree definition reindexed
 
 end QleisliKernel.SourceTypes.SourceNominal

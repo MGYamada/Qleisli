@@ -258,6 +258,47 @@ fn imported_enum_parity_feed_forward_fits_the_native_work_budget() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn named_record_calls_fit_the_native_work_budget() {
+    let projects = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/imported-record-call-v030/attempt-01");
+    for (cases, expected) in [
+        (&["beta-original"][..], &["101"][..]),
+        (&["beta-small"][..], &["1"][..]),
+        (
+            &["measured-record", "measured-local", "measured-tuple"][..],
+            &["000", "011", "101", "110"][..],
+        ),
+        (
+            &[
+                "teleport-cross-record",
+                "teleport-local-record",
+                "teleport-cross-bits",
+            ][..],
+            &["0000", "0100", "1000", "1100"][..],
+        ),
+    ] {
+        for case in cases {
+            let program = compile_project(&projects.join(case))
+                .unwrap_or_else(|error| panic!("{case}: {error}"));
+            let distribution = run_closed(&program, SimulationLimits::default()).unwrap();
+            assert_eq!(
+                distribution.len(),
+                expected.len(),
+                "{case}: {distribution:?}"
+            );
+            for bits in expected {
+                let flags: Vec<_> = bits.bytes().map(|bit| bit == b'1').collect();
+                probability(&distribution, &flags, 1.0 / expected.len() as f64);
+            }
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn imported_enum_verification_leaves_unused_dependencies_out_of_provenance() {
     let source = "
         use named::Action;
