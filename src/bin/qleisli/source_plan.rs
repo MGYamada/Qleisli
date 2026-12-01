@@ -82,11 +82,16 @@ impl Failure {
         failure
     }
     fn locate(&mut self, program: &ParsedProgram) {
-        if let Some(site) = &mut self.site
-            && site.coordinates.is_none()
-            && let Some(module) = site.module.as_deref()
-            && site.span != Span::default()
-            && let Some(location) = program.source_location(module, site.span)
+        let Some(site) = self.site.as_mut() else {
+            return;
+        };
+        if site.coordinates.is_some() || site.span == Span::default() {
+            return;
+        }
+        if let Some(location) = site
+            .module
+            .as_deref()
+            .and_then(|module| program.source_location(module, site.span))
         {
             site.path = Some(location.path);
             site.coordinates = Some((location.line, location.column));
