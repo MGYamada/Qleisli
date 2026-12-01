@@ -9,6 +9,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Format negative terms in exact scalar diagnostics with subtraction (#724).
+- Highlight the full quantum type rejected by a classical signature (#723).
+
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
 - Define a weekly Claude Managed Agents adversarial review of `main` under
