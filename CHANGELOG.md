@@ -15,6 +15,8 @@ development milestones from the scope of their evidence.
   source or splits a character (#716).
 - Report selected-entry source locations from the retained bytes, name the
   searched manifest on refusal, and diagnose a misplaced static-fold `yield` (#726).
+- Escape control characters in CLI text diagnostics, including paths and
+  file names embedded in diagnostic messages (#762).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).

@@ -297,7 +297,7 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
     match std::io::stdout().lock().write_all(document.as_bytes()) {
         Ok(()) => status,
         Err(error) => {
-            eprintln!("could not write JSON result: {error}");
+            super::print_diagnostic(format_args!("could not write JSON result: {error}"));
             ExitCode::FAILURE
         }
     }

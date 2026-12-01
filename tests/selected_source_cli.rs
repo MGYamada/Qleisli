@@ -1145,10 +1145,7 @@ fn selected_diagnostics_locate_retained_parse_and_name_errors() {
         assert!(!output.status.success());
         let text = String::from_utf8(output.stderr).unwrap();
         assert!(
-            text.starts_with(&format!(
-                "{}:3:{column}: {code}: ",
-                path.to_string_lossy().escape_debug()
-            )),
+            text.starts_with(&format!("{}:3:{column}: {code}: ", path.display())),
             "{text}"
         );
     }
@@ -1255,7 +1252,7 @@ fn unsupported_method_receivers_keep_text_json_spans_before_native_dispatch() {
                 let (_, line) = source[..start].rsplit_once('\n').unwrap();
                 assert!(text.starts_with(&format!(
                     "{}:2:{}: parse: ",
-                    path.to_string_lossy().escape_debug(),
+                    path.display(),
                     line.chars().count() + 1
                 )));
             }

@@ -300,7 +300,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
     match std::io::stdout().lock().write_all(document.as_bytes()) {
         Ok(()) => status,
         Err(e) => {
-            eprintln!("could not write connection result: {e}");
+            super::print_diagnostic(format_args!("could not write connection result: {e}"));
             ExitCode::FAILURE
         }
     }

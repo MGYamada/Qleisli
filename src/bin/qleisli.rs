@@ -34,11 +34,24 @@ mod source_plan;
 #[path = "qleisli/verification_trace.rs"]
 mod verification_trace;
 
+fn print_diagnostic(message: impl std::fmt::Display) {
+    let text = message.to_string();
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_control() {
+            escaped.extend(character.escape_unicode());
+        } else {
+            escaped.push(character);
+        }
+    }
+    eprintln!("{escaped}");
+}
+
 fn write_stdout(bytes: &[u8], description: &str) -> ExitCode {
     match std::io::stdout().lock().write_all(bytes) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("could not write {description}: {error}");
+            print_diagnostic(format_args!("could not write {description}: {error}"));
             ExitCode::FAILURE
         }
     }
@@ -46,16 +59,21 @@ fn write_stdout(bytes: &[u8], description: &str) -> ExitCode {
 
 fn report(root: &std::path::Path, error: Diagnostic) {
     if let Some(p) = error.primary {
-        eprintln!(
+        print_diagnostic(format_args!(
             "{}:{}:{}: {}: {}",
             p.path.display(),
             p.line,
             p.column,
             error.code,
             error.message
-        );
+        ));
     } else {
-        eprintln!("{}: {}: {}", root.display(), error.code, error.message);
+        print_diagnostic(format_args!(
+            "{}: {}: {}",
+            root.display(),
+            error.code,
+            error.message
+        ));
     }
 }
 
@@ -135,7 +153,7 @@ fn run(args: &[std::ffi::OsString], trace: &mut verification_trace::Command) -> 
 fn render_text(outcome: source_commands::Outcome) -> ExitCode {
     let source_root = &outcome.root;
     for warning in outcome.warnings {
-        eprintln!("warning: {}", warning.message);
+        print_diagnostic(format_args!("warning: {}", warning.message));
     }
     match outcome.result {
         Ok(source_commands::Success::Artifact(artifacts::Success::Emitted(path, report))) => {
@@ -148,7 +166,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
             write_stdout(markdown.as_bytes(), "documentation")
         }
         Err(source_commands::Failure::Artifact(error)) => {
-            eprintln!("{error}");
+            print_diagnostic(error);
             ExitCode::FAILURE
         }
         Ok(source_commands::Success::Checked(checks)) => write_stdout(
@@ -161,7 +179,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
                 return ExitCode::from(2);
             }
             if error.code == "doc" {
-                eprintln!("{}: {}", source_root.display(), error.message);
+                print_diagnostic(format_args!("{}: {}", source_root.display(), error.message));
             } else {
                 report(source_root, error);
             }
@@ -188,10 +206,10 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
             let exact_zeros = match exact_zeros {
                 Some(Ok(zeros)) => Some(zeros),
                 Some(Err(reason)) => {
-                    eprintln!(
+                    print_diagnostic(format_args!(
                         "{}: exact-zero classification unavailable: {reason}",
                         source_root.display()
-                    );
+                    ));
                     None
                 }
                 None => None,
@@ -220,7 +238,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
             write_stdout(text.as_bytes(), "distribution")
         }
         Err(source_commands::Failure::Simulation(error)) => {
-            eprintln!("{}", error.message);
+            print_diagnostic(error.message);
             ExitCode::FAILURE
         }
     }

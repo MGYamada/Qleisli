@@ -96,10 +96,10 @@ impl Failure {
     fn located_text(&self) -> Option<String> {
         let site = self.site.as_ref()?;
         let (line, column) = site.coordinates?;
-        let path = site.path.as_deref()?.to_string_lossy();
+        let path = site.path.as_deref()?;
         Some(format!(
             "{}:{line}:{column}: {}: {}",
-            path.escape_debug(),
+            path.display(),
             self.code,
             self.message
         ))
@@ -812,8 +812,10 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
                 {
                     return ExitCode::FAILURE;
                 }
+            } else if error.code == "usage" {
+                eprintln!("{}", options::USAGE);
             } else {
-                eprintln!("{}", error.located_text().as_deref().unwrap_or(&error.text));
+                super::print_diagnostic(error.located_text().as_deref().unwrap_or(&error.text));
             }
             status
         }

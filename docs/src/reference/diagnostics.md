@@ -86,6 +86,9 @@ Rules:
 - A selected-entry diagnostic has an empty `related` array, or one such
   pointer note.
 
+Text errors and warnings escape control characters in paths and message text as
+`\u{...}`.
+
 ## Locations
 
 A location names the original source bytes of the failure. Its fields depend on
