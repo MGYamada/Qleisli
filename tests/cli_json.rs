@@ -740,7 +740,16 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     let external_tools = "qargo/qlippy/qlifmt/qlidoc";
     assert_eq!(historical.matches(external_tools).count(), 1);
     assert_eq!(historical.matches("Qargo.toml").count(), 1);
+    let project_shots = "  Project --shots: 1..1000000; --seed: 0..18446744073709551615 (decimal, no leading zeros).\n";
+    assert_eq!(historical.matches(project_shots).count(), 1);
     let usage = historical
+        .replace(
+            project_shots,
+            concat!(
+                "  Project and interop accept --shots=1..1000000 and --seed=0..18446744073709551615 (decimal, no leading zeros).\n",
+                "  Raw sampling also limits execution to 1000000 steps per shot and 10000000 steps per request.\n",
+            ),
+        )
         .replace(external_tools, "qlirgo/qlinties/qlifmt/qlidoc")
         .replace("Qargo.toml", "Qlirgo.toml")
         .replace(retired, "")
@@ -814,7 +823,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn json_runtime_limit_does_not_emit_a_partial_distribution() {
+fn runtime_limit_reports_text_and_json_without_a_partial_distribution() {
     let mut source = String::from("use std::state::init0;  observe fn main() -> Unit {");
     for i in 0..17 {
         source.push_str(&format!("let q{i} = init0();"));
@@ -824,6 +833,17 @@ fn json_runtime_limit_does_not_emit_a_partial_distribution() {
     }
     source.push_str("() }");
     let root = SourceRoot::new(&source);
+    let text = cli(&["run".as_ref(), root.0.as_os_str()]);
+    assert_eq!(text.status.code(), Some(1));
+    assert!(text.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(text.stderr).unwrap(),
+        format!(
+            "{}: limit: simulation requires 17 qubits; limit is 16\n",
+            root.0.display()
+        )
+    );
+
     let output = cli(&["run".as_ref(), root.0.as_os_str(), "--format=json".as_ref()]);
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());

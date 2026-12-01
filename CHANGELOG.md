@@ -17,6 +17,9 @@ development milestones from the scope of their evidence.
   searched manifest on refusal, and diagnose a misplaced static-fold `yield` (#726).
 - Escape control characters in CLI text diagnostics, including paths and
   file names embedded in diagnostic messages (#762).
+- Report the aggregate sampling work budget and completed shots on exhaustion,
+  document the Raw sampling and run limits, and prefix text run errors with
+  their input path and diagnostic code (#772).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).

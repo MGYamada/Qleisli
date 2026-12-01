@@ -60,7 +60,8 @@ selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::
   --request=PATH or --qpe-provider=PATH lock the hierarchy route.
   --basis=N is hierarchy run/sample quantum input; Raw requires a closed source entry.
   Selected-source samples are bounded to 1024 shots. emit-proposal is untrusted.
-  Project --shots: 1..1000000; --seed: 0..18446744073709551615 (decimal, no leading zeros).
+  Project and interop accept --shots=1..1000000 and --seed=0..18446744073709551615 (decimal, no leading zeros).
+  Raw sampling also limits execution to 1000000 steps per shot and 10000000 steps per request.
   doc produces Markdown text; verify-ir does not accept source-options.
 discovery: qleisli help ecosystem introduces language/tools without a project/kernel.
   QLT: mathematical tests; QDB: failure/obligation navigation; QCP: circuit/resource profiling.

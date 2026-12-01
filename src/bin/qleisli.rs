@@ -238,7 +238,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
             write_stdout(text.as_bytes(), "distribution")
         }
         Err(source_commands::Failure::Simulation(error)) => {
-            print_diagnostic(error.message);
+            report(source_root, error);
             ExitCode::FAILURE
         }
     }
