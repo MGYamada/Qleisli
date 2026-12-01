@@ -108,14 +108,16 @@ fn load_on_small_stack(root: &Path) -> Result<Project, ProjectError> {
 
 #[test]
 fn grouped_import_expansion_is_bounded_across_project_modules() {
+    use std::fmt::Write as _;
+
     let root = TempRoot::new();
     let names = (0..128)
         .map(|index| format!("item{index}"))
         .collect::<Vec<_>>();
-    let support = names
-        .iter()
-        .map(|name| format!("pub classical fn {name}() -> Unit {{ () }}\n"))
-        .collect::<String>();
+    let mut support = String::new();
+    for name in &names {
+        writeln!(support, "pub classical fn {name}() -> Unit {{ () }}").unwrap();
+    }
     root.write("support.qli", &support);
     let grouped = format!("use support::{{{}}};", names.join(", "));
     for index in 0..511 {
