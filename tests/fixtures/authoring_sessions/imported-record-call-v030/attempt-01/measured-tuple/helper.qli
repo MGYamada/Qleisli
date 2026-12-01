@@ -1,0 +1,8 @@
+pub isometry fn cook(msg: (Bit, Bit)) -> Q<Bit> {
+    let (a,b) = msg;
+    if a {
+        if b { init0() } else { x(init0()) }
+    } else {
+        if b { x(init0()) } else { init0() }
+    }
+}

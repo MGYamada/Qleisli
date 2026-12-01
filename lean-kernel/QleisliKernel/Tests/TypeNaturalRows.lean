@@ -29,6 +29,26 @@ private def rows (scope : List String) : Option (List String) :=
 #guard rows [] = some ["carrier","helper_alias","main","sizes"]
 #guard rows ["one"] = some ["carrier","helper_alias","main","sizes"]
 
+private def retainedRowsAgree (sources : Sources) (owner name : String) : Option Bool :=
+  let budget := 10000000
+  let action : WorkM Bool := do
+    let helpers ← NaturalHelpers.prepare sources
+    let definition ← NaturalAffine.witness (MemberFields.readOriginalFields sources owner name)
+    let original := definition.val.original
+    let origin : Origin := ⟨owner,name,original.origin.source⟩
+    let (fresh,left) := (NaturalRows.nominalOrigins sources helpers original.basis).run budget
+    let (retained,remaining) := (NaturalRows.recordOrigins sources helpers origin definition.val
+      (by with_reducible exact definition.property)).run budget
+    match fresh,retained with
+    | .ok first,.ok second => return first == second && left < remaining
+    | _,_ => return false
+  (action.run budget).1.toOption
+
+-- Reusing the outer declaration keeps its field-width paths and those of nested records.
+#guard retainedRowsAgree sources "carrier" "Box" = some true
+#guard retainedRowsAgree (sources.push
+  ("outer","#![no_implicit_prelude] use carrier::Box; pub struct Nest{inner:Box}")) "outer" "Nest" = some true
+
 -- Unused host Basis actuals retain all original field helper routes.
 #guard
   (((do

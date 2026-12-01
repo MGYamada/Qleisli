@@ -25,6 +25,11 @@ development milestones from the scope of their evidence.
 - Reject nonregular artifact and request paths before CLI reads (#761).
 - Format negative terms in exact scalar diagnostics with subtraction (#724).
 - Highlight the full quantum type rejected by a classical signature (#723).
+- Read block-valued ordinary match scrutinees in the native original-source
+  checker and reuse checked callee declarations so the reported parity
+  feed-forward program fits the existing work budget (#651).
+- Reuse checked record declarations during field projection and source
+  dependency collection for ordinary cross-module calls (#650).
 
 ## 0.3.0 — 2026-11-22
 
