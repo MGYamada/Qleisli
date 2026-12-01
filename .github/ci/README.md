@@ -426,7 +426,11 @@ source/runtime preservation claim.
 | --- | --- | --- |
 | `tests` | Ordinary known implementation/test changes; explicit manual tests | Native kernel build, source/compiled policy and Audit, all native positive/negative/differential comparisons; registry source identity and policy tests. |
 | `model` | Changed mathematical proofs or normative contracts | Tests plus Mathlib package build and compiled declaration audit. |
-| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
+| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, retained reduction or equivalence files, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
+
+A change to a file compiled by the retained reduction and equivalence replay
+selects `full`. That includes `lean-kernel/Tests.lean` and
+`tests/fixtures/hierarchical_prepared_v030/Current.lean`.
 
 Both platform bundle jobs forward this same lane to `package_lean_kernel.py`.
 `tests`/`model` build from a fresh copy, audit every native declaration and run
