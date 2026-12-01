@@ -30,7 +30,7 @@ def identity (artifact : Artifact) (entry : Entry) : WorkM Semantics.Function.Id
   guard (Raw.unique entry.sources && entry.sources.all (· < artifact.sources.size))
   let identity : Semantics.Function.Identity := ⟨entry.implementationName,entry.specificationName,
     entry.sources.map (fun index => artifact.sources[index]?.getD ("",""))⟩
-  guard (Raw.Function.identityValid identity) .limit
+  Raw.Function.checkIdentity identity
   return identity
 
 /-- The independent meaning is the entire mathematical table, not a name or

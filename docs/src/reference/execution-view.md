@@ -221,6 +221,9 @@ Rules:
 - An error from the finite decoder of a hierarchy mode keeps its
   classification. A malformed or noncanonical finite description is `format`,
   a capacity failure is `limit` and a failed finite equation is `contract`.
+- Finite function evidence reports a mismatched port, non-unitary effect or
+  malformed evidence identity as `invalid_ir`. Finite profile size bounds
+  continue to report `limit`.
 - When `--openqasm-placement-check` rejects a whole packet, the reply keeps
   the ordinary error framing.
 - The host uses a valid located form only for diagnostics. The host returns a
