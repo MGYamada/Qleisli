@@ -29,23 +29,26 @@ structure OriginalSetup {sources owner name} (signature : Signature sources owne
   tree : SourceSyntax.Tree signature.original.occurrence.body
   parsed : SourceSyntax.read (signature.original.occurrence.body.length+1) 0 true
     signature.original.occurrence.body = .ok tree
+  reachable : Option (RuntimeGenericAnalysis.Reachable sources)
   generic : RuntimeGenericAnalysis.Checked signature.original
   genericRead : ∃ before after,
-    (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue).run before = (.ok generic,after)
+    (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue reachable).run before =
+      (.ok generic,after)
 
-private def readOriginalSetup {sources owner name} (signature : Signature sources owner name) :
+private def readOriginalSetup {sources owner name} (signature : Signature sources owner name)
+    (reachable : Option (RuntimeGenericAnalysis.Reachable sources)) :
     Finite.WorkM (OriginalSetup signature) := do
   let tokens := signature.original.occurrence.body
   match parsed : SourceSyntax.read (tokens.length+1) 0 true tokens with
   | .error _ => throw .request
   | .ok tree =>
     let generic ← NaturalAffine.witness
-      (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue)
-    return ⟨tree,parsed,generic.val,by with_reducible exact generic.property⟩
+      (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue reachable)
+    return ⟨tree,parsed,reachable,generic.val,by with_reducible exact generic.property⟩
 
 def originalSetup {sources owner name signature} (summary : @Summary sources owner name signature) :
     OriginalSetup signature :=
-  ⟨summary.tree,summary.parsed,summary.generic,summary.genericRead⟩
+  ⟨summary.tree,summary.parsed,summary.reachable,summary.generic,summary.genericRead⟩
 
 private def callFrame {sources owner name} (signature : Signature sources owner name) : SourceCallStack.Frame :=
   ⟨owner,name,signature.arguments.naturals,!signature.original.parsedHeader.ordinaryOnly⟩
@@ -185,7 +188,7 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
           -- Classification uses the original resolved name. Primitive and
           -- opaque-formal applications retain their separate unary Op rule.
           if (QuantumSignature.candidateResolution candidate).isSome then
-            let bound ← readTargetWithWritten signature naturals written.base.2 candidate
+            let bound ← readTargetWithWritten signature naturals written.base.2 candidate (reachable := generic.reachable?)
             let target := bound.target
             let (values,remaining,allocated,consumed,ordinal,events,rows,context) ←
               readArguments lookup.context
@@ -288,7 +291,7 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
             return (← outcome callFrame value remaining (allocated ++ new) (consumed ++ used) after
               (events ++ Events.single (.local (.primitive event))) rows,context)
         | none =>
-          let target ← readTarget signature naturals written candidate access
+          let target ← readTarget signature naturals written candidate access generic.reachable?
           if matched : values.map typeOf = target.signature.parameters.map (·.tree) then
             let _ ← SourceRecursion.read generic scope call.call.callee target.signature.original
             let child ← readCallee target.signature
@@ -846,10 +849,11 @@ private def closeDeclared {sources owner name} (signature : Signature sources ow
 /-- Original guarded decrease is checked at each self-call occurrence before
 this concrete specialization stack. Mutual and repeated instances refuse;
 the existing depth capacity is independent of a caller expression's tokens. -/
-def readNestedTraced (sources : Sources) : (fuel : Nat) → (active : List SourceCallStack.Frame) →
+private def readNestedTracedUsing (sources : Sources) : (fuel : Nat) → (active : List SourceCallStack.Frame) →
     {owner name : String} → (signature : Signature sources owner name) →
-    Option (OriginalSetup signature) → Finite.WorkM (Traced signature) :=
-  Nat.rec (fun _ {_ _} _ _ => throw .limit) (fun _ previous active {_ _} signature provided => do
+    Option (OriginalSetup signature) → Option (RuntimeGenericAnalysis.Reachable sources) →
+    Finite.WorkM (Traced signature) :=
+  Nat.rec (fun _ {_ _} _ _ _ => throw .limit) (fun _ previous active {_ _} signature provided reachable => do
     let frame := callFrame signature
     let _ ← SourceCallStack.read active frame
     let tokens := signature.original.occurrence.body
@@ -870,7 +874,7 @@ def readNestedTraced (sources : Sources) : (fuel : Nat) → (active : List Sourc
           Finite.guard (initial.all fun cell => !signature.staticNames.contains cell.name) .request
           let setup ← match provided with
             | some setup => pure setup
-            | none => readOriginalSetup signature
+            | none => readOriginalSetup signature reachable
           let tree := setup.tree
           let generic := setup.generic
           Finite.guard (!signature.original.parsedHeader.ordinaryOnly || !generic.quantumUse) .request
@@ -885,7 +889,7 @@ def readNestedTraced (sources : Sources) : (fuel : Nat) → (active : List Sourc
           let computed ← SourceComputedBindings.prepare signature.instantiation generic.computedObligations
           let naturals ← signature.naturals
           let (result,_) ← evalWithReader signature generic basis computed
-            (fun callee => previous (frame :: active) callee none)
+            (fun callee => previous (frame :: active) callee none generic.reachable?)
             (tokens.length+1) naturals [] (signature.staticNames ++ initial.map (·.name))
             nextOwner initial tree {}
           let result ← closeDeclared signature parameterValues result
@@ -927,7 +931,7 @@ def readNestedTraced (sources : Sources) : (fuel : Nat) → (active : List Sourc
                         let staticRows ← SourceTrace.retainStaticRows (generic.sourceRows ++ result.staticRows)
                         let summary : Summary signature :=
                           ⟨patterns,parameters,parameterValues,nextOwner,nextOrdinary,valuesRead,
-                          initial,seeded,tree,setup.parsed,generic,setup.genericRead,
+                          initial,seeded,tree,setup.parsed,setup.reachable,generic,setup.genericRead,
                           originalAsserted.down,basis,computed,result.value,result.remaining,result.allocated,
                           result.consumed,result.nextOrdinal,issued,ordinalCount,complete,balanced,typed,
                           inferredEffect result.events,asserted,quantumUse signature result.events,publicQuantum,
@@ -940,6 +944,11 @@ def readNestedTraced (sources : Sources) : (fuel : Nat) → (active : List Sourc
               else throw .request
             else throw .request
           else throw .request)
+
+def readNestedTraced (sources : Sources) (fuel : Nat) (active : List SourceCallStack.Frame)
+    {owner name : String} (signature : Signature sources owner name)
+    (setup : Option (OriginalSetup signature)) : Finite.WorkM (Traced signature) :=
+  readNestedTracedUsing sources fuel active signature setup none
 
 def readNestedWithSetup (sources : Sources) (fuel : Nat) (active : List SourceCallStack.Frame)
     {owner name : String} (signature : Signature sources owner name)

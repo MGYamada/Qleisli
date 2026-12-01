@@ -61,15 +61,11 @@ structure Environment (sources : Sources) (owner name : String) (arguments : Arg
   actuals : ∀ argument ∈ arguments.bases,Actual sources argument
   operationNames : operationsMatch numeric.original arguments = true
 
-/-- Type preparation retains operation descriptions as unresolved obligations.
-It checks their complete names, never their ports, paths or actual bodies.
-Only the separate original-operation graph checker discharges those duties. -/
-def prepareWithObligations (sources : Sources) (owner name : String) (arguments : Arguments)
-    (originals : Option (OrdinarySignature.Originals sources) := none)
-    (helpers : Option (NaturalHelpers.Checked sources) := none) :
+private def prepareWithObligationsUsing {sources owner name} (arguments : Arguments)
+    (read : WorkM (StaticNatural.Prepared sources owner name ["0"])) :
     WorkM (Environment sources owner name arguments) := do
   guard (arguments.bases.length+arguments.naturals.length+arguments.operations.length ≤ 32) .limit
-  let numeric ← StaticNatural.prepare sources owner name ["0"] originals helpers
+  let numeric ← read
   if operations : operationsMatch numeric.original arguments = true then
     exactWork (Exact.charge ((arguments.bases.map (fun a => a.1.utf8ByteSize+1)).sum*
       (numeric.original.header.formals.length+1)+1))
@@ -79,6 +75,25 @@ def prepareWithObligations (sources : Sources) (owner name : String) (arguments 
       return ⟨numeric,closed,matched,actuals.property,operations⟩
     else throw .request
   else throw .request
+
+/-- Type preparation retains operation descriptions as unresolved obligations.
+It checks their complete names, never their ports, paths or actual bodies.
+Only the separate original-operation graph checker discharges those duties. -/
+def prepareWithObligations (sources : Sources) (owner name : String) (arguments : Arguments)
+    (originals : Option (OrdinarySignature.Originals sources) := none)
+    (helpers : Option (NaturalHelpers.Checked sources) := none) :
+    WorkM (Environment sources owner name arguments) :=
+  prepareWithObligationsUsing arguments (StaticNatural.prepare sources owner name ["0"] originals helpers)
+
+/-- A checked source application already read the target header and the exact
+helper environment for these sources. Reuse them before closing every actual
+and retaining the separate operation obligations. -/
+def prepareOriginalWithObligations {sources owner name} (original : StaticHeaders.Original sources owner name)
+    (arguments : Arguments) (helpers : NaturalHelpers.Checked sources)
+    (originals : Option (OrdinarySignature.Originals sources) := none) :
+    WorkM (Environment sources owner name arguments) :=
+  prepareWithObligationsUsing arguments (do
+    return (← StaticNatural.prepareOriginalWithHelpers original ["0"] helpers originals).prepared)
 
 /-- Existing type-only runtime routes retain their closed-operation boundary.
 They cannot silently accept unresolved operation formals or descriptors. -/

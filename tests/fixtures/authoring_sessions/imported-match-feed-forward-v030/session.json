@@ -25,7 +25,10 @@
       "observations": [
         "before-original.json",
         "before-same-module.json",
-        "before-bit-conditional.json"
+        "before-bit-conditional.json",
+        "verified-run-original.json",
+        "verified-run-same-module.json",
+        "verified-run-bit-conditional.json"
       ]
     }
   ]

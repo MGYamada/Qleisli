@@ -1623,6 +1623,11 @@ types goes through, and what is unfinished.
   reader for additional type provenance. The reader keeps resolved original
   type paths and checks nominal declarations and member visibility. The v5
   source check also checks the original body.
+- Ordinary runtime calls can reuse symbolic body and effect checks for
+  declarations already reached from the checked root. Reuse binds the
+  declaration and parsed body to the same original source. Each concrete
+  application still checks its arguments, types, effects and ownership, and
+  contributes only the source rows reached from that application.
 - An explicit Rust carrier adapter checks without executing. It uses the same
   complete judgment and source lowering to check an exact logical matrix
   that is requested independently. Its sealed typed result grants no

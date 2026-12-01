@@ -236,6 +236,49 @@ fn imported_enum_match_uses_a_conditional_scrutinee_after_measurement() {
     probability(&root.run(), &[true, true], 1.0);
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn imported_enum_parity_feed_forward_fits_the_native_work_budget() {
+    let projects = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/imported-match-feed-forward-v030/attempt-01");
+    for project in ["original", "same-module", "bit-conditional"] {
+        let program = compile_project(&projects.join(project))
+            .unwrap_or_else(|error| panic!("{project}: {error}"));
+        let distribution = run_closed(&program, SimulationLimits::default()).unwrap();
+        probability(&distribution, &[true, false, false], 1.0);
+        assert!((distribution.values().sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn imported_enum_verification_leaves_unused_dependencies_out_of_provenance() {
+    let source = "
+        use named::Action;
+        observe fn main() -> Bit {
+            let action = if measure_z(x(init0())) { Action::Flip } else { Action::Keep };
+            let q = init0();
+            let q = match action { Action::Flip => x(q), Action::Keep => q };
+            measure_z(q)
+        }
+    ";
+    for unused in [
+        "fn unused() -> Bit { installed::ordinary() }",
+        "use installed::ordinary;",
+    ] {
+        let root = SourceRoot::new(&format!("{source}{unused}"));
+        root.write("named.qli", "pub enum Action { Keep, Flip }");
+        root.write("installed.qli", "pub fn ordinary() -> Bit { 0 }");
+        probability(&root.run(), &[true], 1.0);
+    }
+}
+
 #[test]
 fn derived_routines_cannot_bypass_ownership_effect_or_basis_type_checks() {
     let imports = "use std::state::init0; use std::measurement::parity_zz; use std::transform::hadamard2; use std::measurement::measure_x;";

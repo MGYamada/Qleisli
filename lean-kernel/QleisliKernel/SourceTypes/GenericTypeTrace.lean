@@ -1422,12 +1422,17 @@ def readBody (sources : Sources) (owner name : String)
     (helpers : Option (NaturalHelpers.Checked sources) := none)
     (originals : Option (OrdinarySignature.Originals sources) := none)
     (modules : Option (SourceModules.Prepared sources) := none)
-    (meanings : Option (SourceMeaning.Prepared sources) := none) : WorkM (BodyRecord sources) := do
+    (meanings : Option (SourceMeaning.Prepared sources) := none) :
+    WorkM {body : BodyRecord sources // body.Parsed} := do
   let definition ← readDefinition sources owner name helpers originals modules meanings
   let tokens := definition.original.envelope.occurrence.body
-  let tree ← adapt (SourceSyntax.read (tokens.length+1) 0 true tokens)
-  let result ← NaturalAffine.witness (checkTree definition tree)
-  pure ⟨owner,name,definition,none,tree,result.val,by with_reducible exact result.property⟩
+  match parsed : SourceSyntax.read (tokens.length+1) 0 true tokens with
+  | .error _ => throw .request
+  | .ok tree =>
+    let result ← NaturalAffine.witness (checkTree definition tree)
+    let body : BodyRecord sources :=
+      ⟨owner,name,definition,none,tree,result.val,by with_reducible exact result.property⟩
+    pure ⟨body,parsed⟩
 
 /-- A retained row needs no second key search. Parsing and symbolic evaluation
 still run here with the same exact-context table as the call reader. -/
@@ -1448,26 +1453,30 @@ def readBodyPrepared {sources context} (prepared : @PreparedDefinitions sources 
     (owner name : String) : WorkM {body : BodyRecord sources // body.Parsed} := do
   readBodyDefinition prepared (← lookupDefinition prepared owner name)
 
-def discover (sources : Sources) (fuel : Nat) (pending : List DefId) (visited : List (BodyRecord sources))
+def discover (sources : Sources) (fuel : Nat) (pending : List DefId) (root : BodyRecord sources)
     (helpers : Option (NaturalHelpers.Checked sources) := none)
     (originals : Option (OrdinarySignature.Originals sources) := none)
     (modules : Option (SourceModules.Prepared sources) := none)
-    (meanings : Option (SourceMeaning.Prepared sources) := none) : WorkM (List (BodyRecord sources)) :=
+    (meanings : Option (SourceMeaning.Prepared sources) := none) :
+    WorkM (List {body : BodyRecord sources // body.Parsed}) :=
+  let step := fun pending (visited : List {body : BodyRecord sources // body.Parsed}) => do
+    exactWork (Exact.charge (16*((pending.map fun (owner,name) => owner.utf8ByteSize+name.utf8ByteSize+1).sum+
+      root.owner.utf8ByteSize+root.name.utf8ByteSize+1+
+      (visited.map fun body => body.val.owner.utf8ByteSize+body.val.name.utf8ByteSize+1).sum+1)))
   (Nat.rec
-    (motive := fun _ => List DefId → List (BodyRecord sources) → WorkM (List (BodyRecord sources)))
-    (fun (pending : List DefId) (visited : List (BodyRecord sources)) =>
-      if pending.isEmpty then pure visited else throw .limit)
-    (fun (_ : Nat)
-        (next : List DefId → List (BodyRecord sources) → WorkM (List (BodyRecord sources)))
-        (pending : List DefId) (visited : List (BodyRecord sources)) => do
-      exactWork (Exact.charge (16*((pending.map fun (owner,name) => owner.utf8ByteSize+name.utf8ByteSize+1).sum+
-        (visited.map fun body => body.owner.utf8ByteSize+body.name.utf8ByteSize+1).sum+1)))
+    (motive := fun _ => List DefId → List {body : BodyRecord sources // body.Parsed} →
+      WorkM (List {body : BodyRecord sources // body.Parsed}))
+    (fun pending visited => if pending.isEmpty then pure visited else throw .limit)
+    (fun _ next pending visited => do
+      step pending visited
       match pending with
       | [] => pure visited
       | (owner,name) :: rest =>
-        if visited.any (fun body => body.id == (owner,name)) then next rest visited else
+        if root.id == (owner,name) || visited.any (fun body => body.val.id == (owner,name)) then
+          next rest visited
+        else do
           let body ← readBody sources owner name helpers originals modules meanings
-          next (rest ++ body.outcome.references) (visited ++ [body])) fuel) pending visited
+          next (rest ++ body.val.outcome.references) (visited ++ [body])) fuel) pending []
 
 def effectEntries {sources} (records : List (BodyRecord sources)) : List Entry := records.map (·.entry)
 
@@ -1677,15 +1686,18 @@ def Root.record {sources owner name original tree} (root : @Root sources owner n
 
 structure Checked {sources owner name} (original : OrdinarySignature.Original sources owner name) where
   tree : SourceSyntax.Tree original.occurrence.body
+  canonical : Option (PLift (SourceSyntax.read (original.occurrence.body.length+1) 0 true
+    original.occurrence.body = .ok tree))
   root : Root original tree
   helpers : NaturalHelpers.Checked sources
   originals : Option (OrdinarySignature.Originals sources)
   modules : Option (SourceModules.Prepared sources)
   meanings : Option (SourceMeaning.Prepared sources)
   records : List (BodyRecord sources)
-  discovered : ∃ before after,
+  discovered : ∃ (descendants : List {body : BodyRecord sources // body.Parsed}) (before after : Nat),
     (discover sources ((sources.toList.map fun row => row.2.utf8ByteSize+1).sum+1)
-      root.outcome.references [root.record] (some helpers) originals modules meanings).run before = (.ok records,after)
+      root.outcome.references root.record (some helpers) originals modules meanings).run before = (.ok descendants,after) ∧
+    records = root.record :: descendants.map Subtype.val
   all : AllInferred records records
   inferred : Inferred records root.record
 
@@ -1713,7 +1725,9 @@ def readOriginalWithTree {sources owner name}
     (providedHelpers : Option (NaturalHelpers.Checked sources) := none)
     (originals : Option (OrdinarySignature.Originals sources) := none)
     (modules : Option (SourceModules.Prepared sources) := none)
-    (meanings : Option (SourceMeaning.Prepared sources) := none) : WorkM (Checked original) := do
+    (meanings : Option (SourceMeaning.Prepared sources) := none)
+    (canonical : Option (PLift (SourceSyntax.read (original.occurrence.body.length+1) 0 true
+      original.occurrence.body = .ok tree)) := none) : WorkM (Checked original) := do
   match parsed : StaticHeaders.parse original.parsedHeader with
   | .error _ => throw .request
   | .ok header =>
@@ -1723,28 +1737,37 @@ def readOriginalWithTree {sources owner name}
     have same : definition.val.original.envelope = original := congrArg (fun h => h.envelope) definition.property
     let result ← NaturalAffine.witness (checkTree definition.val (originalTree definition.val same tree))
     let root : Root original tree := ⟨definition.val,same,result.val,by with_reducible exact result.property⟩
-    let records ← NaturalAffine.witness (discover sources ((sources.toList.map fun row => row.2.utf8ByteSize+1).sum+1)
-      root.outcome.references [root.record] (some helpers) originals modules meanings)
-    checkCycles records.val
-    let prepared ← SourceEffectClosure.prepare (effectEntries records.val)
+    let descendants ← NaturalAffine.witness (discover sources
+      ((sources.toList.map fun row => row.2.utf8ByteSize+1).sum+1)
+      root.outcome.references root.record (some helpers) originals modules meanings)
+    exactWork (Exact.charge descendants.val.length)
+    let records := root.record :: descendants.val.map Subtype.val
+    checkCycles records
+    let prepared ← SourceEffectClosure.prepare (effectEntries records)
     let cohort ← SourceEffectClosure.readCohort prepared
-    let cells : SourceEffectClosure.Closures prepared (records.val.map BodyRecord.id) :=
-      effectEntryIds records.val ▸ cohort.closures
-    let all ← inferAllCohort records.val prepared cohort records.val cells
+    let cells : SourceEffectClosure.Closures prepared (records.map BodyRecord.id) :=
+      effectEntryIds records ▸ cohort.closures
+    let all ← inferAllCohort records prepared cohort records cells
     let selected ← SourceEffectClosure.lookup cohort root.record.id
-    let inferred ← inferClosure records.val prepared (some cohort) root.record selected.value
-    pure ⟨tree,root,helpers,originals,modules,meanings,records.val,by with_reducible exact records.property,all,inferred⟩
+    let inferred ← inferClosure records prepared (some cohort) root.record selected.value
+    pure ⟨tree,canonical,root,helpers,originals,modules,meanings,records,
+      by
+        obtain ⟨before,after,ran⟩ := descendants.property
+        exact ⟨descendants.val,before,after,by with_reducible exact ran,rfl⟩,
+      all,inferred⟩
 
 def readWithTree {sources owner name original}
     (instantiation : @StaticInstantiation.Checked sources owner name original)
     (tree : SourceSyntax.Tree original.occurrence.body)
     (modules : Option (SourceModules.Prepared sources) := none)
-    (meanings : Option (SourceMeaning.Prepared sources) := none) : WorkM (Checked original) :=
+    (meanings : Option (SourceMeaning.Prepared sources) := none)
+    (canonical : Option (PLift (SourceSyntax.read (original.occurrence.body.length+1) 0 true
+      original.occurrence.body = .ok tree)) := none) : WorkM (Checked original) :=
   match instantiation with
-  | .closed _ => readOriginalWithTree original tree none none modules meanings
+  | .closed _ => readOriginalWithTree original tree none none modules meanings canonical
   | .static _ environment _ =>
     readOriginalWithTree original tree (some ⟨environment.numeric.helpers,environment.numeric.helpersPrepared⟩)
-      environment.numeric.originals modules meanings
+      environment.numeric.originals modules meanings canonical
 
 def readOriginal {sources owner name} (original : OrdinarySignature.Original sources owner name)
     (modules : Option (SourceModules.Prepared sources) := none)

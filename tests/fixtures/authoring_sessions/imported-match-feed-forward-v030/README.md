@@ -15,15 +15,22 @@ The [same-module enum](attempt-01/same-module/main.qli) and
 both produced `100` with probability 1
 ([same-module result](before-same-module.json), [Bit result](before-bit-conditional.json)).
 Their manifests and the retained enum module are in the corresponding
-project directories. The native integration test in [algorithms.rs](../../../algorithms.rs) uses a
-reduced source with measurement and one data owner. Its complete run checks the
-first parser repair independently of the full parity example's work capacity.
+project directories. The native integration tests cover a reduced program with
+one data owner, all three complete parity programs and two controls with
+unused dependencies. [Native integration tests](../../../algorithms.rs)
 The [session manifest](session.json) binds the original source bytes and historical observations.
 
 The syntax reader formerly split the match at the conditional's first brace.
 After the split moves to the final arm block, original source reconstruction
 succeeds. The full parity command then stops at the existing exact-work limit.
 A whole-module catalogue experiment reduced that work and ran the parity
-case, but rejected already accepted programs whose unused declarations
-referred to source rows absent from the checked artifact. That experiment was
-discarded. The original parity case remains open.
+case. It also rejected accepted programs whose unused declarations referred
+to source rows absent from the checked artifact, so it was discarded.
+
+Reusing checked callee declarations reached from the root kept the complete
+ordinary-root request at 16,026,475 work within its 20,000,000 budget. The
+same CLI with the rebuilt verifier returned `100` with probability 1 for
+each unchanged program. The two unused-dependency controls also passed.
+[Original result](verified-run-original.json),
+[same-module result](verified-run-same-module.json),
+[Bit result](verified-run-bit-conditional.json).
