@@ -1150,7 +1150,7 @@ fn prepare_borrowed_originals_recording<'ast>(
             .and_then(|(name, span)| {
                 let module = originals.module(name)?;
                 let path = module.path?.to_path_buf();
-                let (line, column) = coordinates(module.source, *span);
+                let (line, column) = coordinates(module.source, *span)?;
                 Some(Box::new(SourceLocation {
                     path,
                     span: *span,
