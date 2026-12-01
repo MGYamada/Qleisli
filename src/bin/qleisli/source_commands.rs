@@ -168,7 +168,11 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
         if json && root.to_str().is_none() {
             return Err(failure("project", "source root is not valid UTF-8").into());
         }
-        let input = if json { input.canonicalize() } else { input };
+        let input = if json && options.command != "verify-ir" {
+            input.canonicalize()
+        } else {
+            input
+        };
         root = input.path().to_owned();
         if json && root.to_str().is_none() {
             return Err(failure("project", "source root is not valid UTF-8").into());

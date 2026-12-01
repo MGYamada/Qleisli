@@ -17,6 +17,7 @@ development milestones from the scope of their evidence.
 - Use each captured manifest for both project loading and CLI warnings.
   Report keys in nested and qrate-selecting manifests (#191, #787).
 - Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
+- Reject nonregular artifact and request paths before CLI reads (#761).
 - Use `Qlirgo.toml` in new projects and for bundled std. Accept `Qargo.toml`
   for existing projects and reject any dual manifests with different bytes (#349).
 - Bind native replies to one versioned request, and share source and artifact

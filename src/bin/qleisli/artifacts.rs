@@ -4,7 +4,7 @@ use super::options::Options;
 use qleisli::frontend::diagnostic::Diagnostic;
 use qleisli::interchange;
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -31,12 +31,62 @@ fn io_error(error: impl std::fmt::Display) -> Failure {
         primary: None,
     })
 }
+fn is_regular(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return false;
+        }
+    }
+    metadata.is_file()
+}
+
+pub(super) fn open_regular(path: &Path) -> io::Result<File> {
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact input must be a regular, non-symlink file",
+        )
+    };
+    if !is_regular(&fs::symlink_metadata(path)?) {
+        return Err(invalid());
+    }
+    // Inspect the descriptor after opening as the entry can change after
+    // the path check. A Unix open must also finish when it encounters a FIFO.
+    #[cfg(unix)]
+    let file = {
+        use rustix::fs::{Mode, OFlags, open};
+        File::from(open(
+            path,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        )?)
+    };
+    #[cfg(windows)]
+    let file = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)?
+    };
+    #[cfg(not(any(unix, windows)))]
+    let file = File::open(path)?;
+    if !is_regular(&file.metadata()?) {
+        return Err(invalid());
+    }
+    Ok(file)
+}
+
 fn read(path: &Path) -> Result<Vec<u8>, Failure> {
     if path.to_str().is_none() {
         return Err(io_error("artifact path is not valid UTF-8"));
     }
     let mut bytes = Vec::new();
-    File::open(path)
+    open_regular(path)
         .map_err(io_error)?
         .take((16 << 20) + 1)
         .read_to_end(&mut bytes)

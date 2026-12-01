@@ -484,6 +484,19 @@ The forbidden escalations include these:
 
 Each claimed artifact needs its own applicable checking and correspondence.
 
+## Input files for artifact commands
+
+Artifact and request paths name regular files. The CLI refuses a symlink,
+directory or special entry at the final path component. This rule covers
+`verify-ir`, engineering comparison inputs and requests, `interop` files,
+and request files for selected-entry commands. `interop` also accepts
+`-` to read a QASM or QIRF stream from standard input.
+
+> **Implementation note.** On Unix the CLI opens these files with
+> `O_NOFOLLOW` and `O_NONBLOCK` and verifies each descriptor's file type
+> before reading. On Windows it opens the final entry directly and refuses
+> reparse points.
+
 ## Canonical std and the selected toolchain
 
 The **canonical std** is the standard-library qrate that an official Qleisli
