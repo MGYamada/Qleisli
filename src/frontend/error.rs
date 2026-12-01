@@ -1,5 +1,5 @@
 //! Shared preparation diagnostics; profile-specific conversions stay in adapters.
-use super::ast::Span;
+use super::{ast::Span, diagnostic::SourceLocation};
 use std::fmt;
 
 pub(super) type Result<T> = std::result::Result<T, Error>;
@@ -12,6 +12,7 @@ pub struct Error {
     pub(super) span: Span,
     pub(super) message: String,
     pub(super) boundary: Option<super::diagnostic::DiagnosticBoundary>,
+    pub(super) location: Option<Box<SourceLocation>>,
 }
 impl Error {
     pub(in crate::frontend) fn new(
@@ -25,6 +26,7 @@ impl Error {
             span,
             message: message.into(),
             boundary: None,
+            location: None,
         }
     }
     pub(super) fn in_module(mut self, module: &str) -> Self {
@@ -33,6 +35,16 @@ impl Error {
         }
         self
     }
+    pub(super) fn with_location(mut self, location: Option<SourceLocation>) -> Self {
+        self.location = location.map(Box::new);
+        self
+    }
+
+    /// Location validated against the retained original bytes.
+    pub fn location(&self) -> Option<&SourceLocation> {
+        self.location.as_deref()
+    }
+
     pub fn code(&self) -> &str {
         self.code
     }

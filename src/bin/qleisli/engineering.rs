@@ -219,7 +219,7 @@ pub(super) fn fail_for_command(failure: Error, json: bool, command: &str) -> Exi
             "engineering diagnostic",
         );
     } else {
-        eprintln!("{failure}");
+        super::print_diagnostic(failure);
     }
     ExitCode::FAILURE
 }

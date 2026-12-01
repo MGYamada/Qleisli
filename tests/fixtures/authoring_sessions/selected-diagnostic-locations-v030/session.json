@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#726 selected-entry diagnostics",
+  "author": "Codex assistant; informed repository maintenance, no external model invoked",
+  "project_version": "0.3.0",
+  "baseline_commit": "0f2fb6839b7176de641d3b078e9d2686d91b316a",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Isolate a parser refusal, a name-resolution refusal, a missing manifest and a misplaced yield.",
+      "sha256": {
+        "manifest/main.qli": "5c2d15da4900e537cfec83be52c36928401c8e9578c5df43bb677111afb0ef3e",
+        "name/main.qli": "155fa435fe9da5b483659419a6751287ec4af3303b282e91b4ac72d943fb6a0f",
+        "parse/main.qli": "911494c091b606bb83eb666fe7cc8df1fd4e84a94b96e4790245581fd8d3b53e",
+        "yield/main.qli": "6ad103052c2e66e20966c6cee0a0335673ec86dd75a51c7dd2d06b4694ca4d64"
+      },
+      "manifest_sha256": {
+        "attempt-01/name/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/parse/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/yield/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-manifest.json",
+        "before-name.json",
+        "before-parse.json",
+        "before-yield.json"
+      ]
+    }
+  ]
+}

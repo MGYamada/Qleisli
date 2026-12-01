@@ -108,7 +108,8 @@ pub struct CompileError {
     pub code: ErrorCode,
     pub path: PathBuf,
     pub span: Span,
-    /// One-based Unicode character coordinates; `span` remains byte based.
+    /// One-based Unicode character coordinates, or zero when unavailable.
+    /// The span remains byte based.
     pub line: usize,
     pub column: usize,
     pub message: String,
@@ -120,15 +121,11 @@ pub struct CompileError {
 
 impl fmt::Display for CompileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}:{}:{}: {:?}: {}",
-            self.path.display(),
-            self.line,
-            self.column,
-            self.code,
-            self.message
-        )
+        write!(f, "{}", self.path.display())?;
+        if self.line != 0 && self.column != 0 {
+            write!(f, ":{}:{}", self.line, self.column)?;
+        }
+        write!(f, ": {:?}: {}", self.code, self.message)
     }
 }
 
@@ -310,7 +307,7 @@ impl<'a> Compiler<'a> {
         message: impl Into<String>,
     ) -> CompileError {
         let source = self.originals.module(module).expect("original module");
-        let (line, column) = coordinates(source.source, span);
+        let (line, column) = coordinates(source.source, span).unwrap_or((0, 0));
         CompileError {
             counterexample: None,
             boundary: None,
@@ -349,12 +346,16 @@ impl<'a> Compiler<'a> {
             MAX_WORK
         };
         if amount > ceiling.saturating_sub(*work) {
-            let (line, column) = coordinates(
+            let request_site = coordinates(
                 self.originals
                     .module(module)
                     .expect("original module")
                     .source,
                 span,
+            )
+            .map_or_else(
+                || module.to_owned(),
+                |(line, column)| format!("{module}:{line}:{column}"),
             );
             let (owner, location, context) = match &self.checking {
                 Some(key) => (
@@ -370,7 +371,7 @@ impl<'a> Compiler<'a> {
                 ErrorCode::Limit,
                 format!(
                     "source expansion exceeds the project-wide work limit of {ceiling}{context}; \
-                    {} units used, {amount} requested at {module}:{line}:{column}; \
+                    {} units used, {amount} requested at {request_site}; \
                     each declaration is checked and each call is expanded separately",
                     *work
                 ),
@@ -667,7 +668,7 @@ fn process_project(
     require_entry: bool,
 ) -> Result<Option<AcceptedProgram>, CompileError> {
     let project = Project::load_detailed(root).map_err(|failure| {
-        let (line, column) = failure.coordinates.unwrap_or((1, 1));
+        let (line, column) = failure.diagnostic_coordinates().unwrap_or((0, 0));
         CompileError {
             counterexample: None,
             boundary: None,
@@ -939,7 +940,7 @@ struct PreparedSource<'ast> {
 
 fn validate_original_edition(project: &Project) -> Result<(), CompileError> {
     project.validate_edition_context().map_err(|failure| {
-        let (line, column) = failure.coordinates.unwrap_or((1, 1));
+        let (line, column) = failure.diagnostic_coordinates().unwrap_or((0, 0));
         CompileError {
             counterexample: None,
             boundary: None,
@@ -1316,7 +1317,7 @@ fn source_error<'a>(
         .map_or_else(
             || (root.to_path_buf(), 1, 1),
             |(name, module)| {
-                let (line, column) = coordinates(module.source, error.span);
+                let (line, column) = coordinates(module.source, error.span).unwrap_or((0, 0));
                 (
                     module
                         .path

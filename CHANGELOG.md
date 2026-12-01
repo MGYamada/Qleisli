@@ -30,6 +30,15 @@ development milestones from the scope of their evidence.
   feed-forward program fits the existing work budget (#651).
 - Reuse checked record declarations during field projection and source
   dependency collection for ordinary cross-module calls (#650).
+- Omit source coordinates when a diagnostic span falls outside its original UTF-8
+  source or splits a character (#716).
+- Report selected-entry source locations from the retained bytes, name the
+  searched manifest on refusal, and diagnose a misplaced static-fold `yield` (#726).
+- Escape control characters in CLI text diagnostics, including paths and
+  file names embedded in diagnostic messages (#762).
+- Report the aggregate sampling work budget and completed shots on exhaustion,
+  document the Raw sampling and run limits, and prefix text run errors with
+  their input path and diagnostic code (#772).
 
 ## 0.3.0 — 2026-11-22
 

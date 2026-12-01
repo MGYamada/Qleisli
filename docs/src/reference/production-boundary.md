@@ -1888,10 +1888,16 @@ annotation of exact zeros.
 - Closed-project `run` reports a numerical reference distribution. Text uses
   scientific notation with twelve digits after the decimal point. JSON retains
   numeric probabilities under the output range policy.
+- Closed-project `run` limits live state-vector axes to 16 qubits, the retained
+  ensemble to 65,536 components and the total retained amplitudes across the
+  ensemble to 1,048,576 complex cells. Its execution budget is 1,000,000 steps,
+  shared across components. This counts IR visits, expanded circuit steps and
+  copied metadata entries.
 - Reset and discard trace out the last quantum axis by summing both hidden
-  outcome weights. Visible measurements retain every numerically positive
-  outcome, including rare events and floating-point residues. These rows
-  count toward the ensemble limits.
+  outcome weights. Visible measurements can produce multiple ensemble
+  components for the same final output. Every numerically positive component,
+  including rare events and floating-point residues, counts toward the
+  ensemble limits. The number of final output rows can be much smaller.
 - Sampling uses the numerical execution model. A small floating-point residue
   can appear at a mathematically zero outcome.
 - For project-mode text `run`, `--show-exact-zeros` appends `[exact zero]` to
