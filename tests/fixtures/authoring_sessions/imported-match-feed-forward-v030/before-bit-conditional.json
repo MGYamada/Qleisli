@@ -1,0 +1,37 @@
+{
+  "recorded_utc": "2026-12-01T06:09:18.081269+00:00",
+  "command": [
+    "/Users/masa/git/Qleisli/target/release/qleisli",
+    "run",
+    "/private/tmp/qleisli-651-trace.60D0wrhh/tests/fixtures/authoring_sessions/imported-match-feed-forward-v030/attempt-01/bit-conditional",
+    "--lean-kernel=/Users/masa/git/Qleisli/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "working_directory": "/private/tmp/qleisli-651-trace.60D0wrhh",
+  "exit_code": 0,
+  "stdout_utf8": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[true,false,false],\"probability\":1}]}}\n",
+  "stderr_utf8": "",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "distribution": [
+        {
+          "bits": [
+            true,
+            false,
+            false
+          ],
+          "probability": 1
+        }
+      ]
+    }
+  },
+  "binary_sha256": {
+    "cli": "bfbc5ac04e1744b6bb16638105b1f7a3085552a131fabd242cec52cec44b798a",
+    "kernel": "0fcb56ae4470941333bc6bb1b43579a1b48172771e3f60e1a4e51c6ef50b3cf1"
+  }
+}

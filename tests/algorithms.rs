@@ -213,6 +213,29 @@ fn parity_measurement_keeps_coherence_within_each_parity_sector() {
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn imported_enum_match_uses_a_conditional_scrutinee_after_measurement() {
+    let root = SourceRoot::new(
+        "
+        use named::Action;
+        observe fn main() -> (Bit, Bit) {
+            let s = measure_z(x(init0()));
+            let q = init0();
+            let q = match if s { Action::Flip } else { Action::Keep } {
+                Action::Keep => q,
+                Action::Flip => x(q)
+            };
+            (s, measure_z(q))
+        }",
+    );
+    root.write("named.qli", "pub enum Action { Keep, Flip }");
+    probability(&root.run(), &[true, true], 1.0);
+}
+
 #[test]
 fn derived_routines_cannot_bypass_ownership_effect_or_basis_type_checks() {
     let imports = "use std::state::init0; use std::measurement::parity_zz; use std::transform::hadamard2; use std::measurement::measure_x;";

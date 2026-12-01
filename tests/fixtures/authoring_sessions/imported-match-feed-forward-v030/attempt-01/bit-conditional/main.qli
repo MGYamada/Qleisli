@@ -1,0 +1,8 @@
+use std::measurement::parity_zz;
+use named::Action;
+
+observe fn main() -> (Bit,(Bit,Bit)) {
+    let ((a,b),s) = parity_zz(x(init0()),init0());
+    let a = if s { x(a) } else { a };
+    (s,(measure_z(a),measure_z(b)))
+}

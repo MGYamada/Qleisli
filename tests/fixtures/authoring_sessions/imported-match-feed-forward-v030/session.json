@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#651 native rejection of an imported enum match in parity feed-forward",
+  "author": "MGYamada supplied the original source; Codex ran the local reproduction and controls",
+  "project_version": "0.3.0",
+  "baseline_commit": "0f2fb6839b7176de641d3b078e9d2686d91b316a",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the reported program and the two accepted controls before the checker changes.",
+      "sha256": {
+        "bit-conditional/main.qli": "8a57050a6eb26d3a3dce5fdcd81cc81d9ce6a694352e937cd8706e73d2b59912",
+        "bit-conditional/named.qli": "7b3e942e51ae47f2e6f102827e094ee5a2b3a4abf9719cbb2b1a1bb33f2d3dfd",
+        "original/main.qli": "266da15485d70cf07f058e5a664b67e8877f053a6e664bbae35e35d9d0fcdcbd",
+        "original/named.qli": "7b3e942e51ae47f2e6f102827e094ee5a2b3a4abf9719cbb2b1a1bb33f2d3dfd",
+        "same-module/main.qli": "ebf3c7bfa115053b71796c053effdad0f7b2dd04aabf76b69580261f3b48e2ec"
+      },
+      "manifest_sha256": {
+        "bit-conditional/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "original/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "same-module/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-original.json",
+        "before-same-module.json",
+        "before-bit-conditional.json"
+      ]
+    }
+  ]
+}

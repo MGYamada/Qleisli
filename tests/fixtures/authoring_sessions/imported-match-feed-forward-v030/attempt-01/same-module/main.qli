@@ -1,0 +1,11 @@
+use std::measurement::parity_zz;
+pub enum Action { Keep, Flip }
+
+observe fn main() -> (Bit,(Bit,Bit)) {
+    let ((a,b),s) = parity_zz(x(init0()),init0());
+    let a = match if s { Action::Flip } else { Action::Keep } {
+        Action::Keep => a,
+        Action::Flip => x(a)
+    };
+    (s,(measure_z(a),measure_z(b)))
+}

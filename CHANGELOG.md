@@ -11,6 +11,8 @@ development milestones from the scope of their evidence.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
+- Read block-valued ordinary match scrutinees in the native original-source
+  checker, preserving the exact arm and delimiter spans (#651).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
