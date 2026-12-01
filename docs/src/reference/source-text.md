@@ -1633,7 +1633,7 @@ types goes through, and what is unfinished.
 - Ordinary runtime calls can reuse symbolic body and effect checks for
   declarations already reached from the checked root. Reuse binds the
   declaration and parsed body to the same original source. Each concrete
-  application still checks its arguments, types, effects and ownership, and
+  application checks its own arguments, types, effects and ownership, and
   contributes only the source rows reached from that application.
 - Record construction and projection can reuse the checked original record
   declaration to retain its source row. The reader checks each written field
