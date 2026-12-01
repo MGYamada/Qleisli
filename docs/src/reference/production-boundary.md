@@ -2027,8 +2027,10 @@ includes the command route, the source-byte policy when selected by the
 ordinary command engine, and the product and protocol identities. For each
 native invocation it records the subject and request hashes, obligation,
 edition, scope, and outcome or diagnostic ID. The trace reports at most 128
-native invocations and counts any further invocations in `omitted`. Source
-text, file names and diagnostic messages are excluded from this record.
+native invocations and counts any further invocations in `omitted`. A malformed
+placement header leaves the subject hash, edition, and scope as `null`.
+The entry retains the request hash, obligation, and outcome or diagnostic ID.
+Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.
 
