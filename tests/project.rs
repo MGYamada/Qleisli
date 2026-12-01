@@ -107,6 +107,38 @@ fn load_on_small_stack(root: &Path) -> Result<Project, ProjectError> {
 }
 
 #[test]
+fn grouped_import_expansion_is_bounded_across_project_modules() {
+    let root = TempRoot::new();
+    let names = (0..128)
+        .map(|index| format!("item{index}"))
+        .collect::<Vec<_>>();
+    let support = names
+        .iter()
+        .map(|name| format!("pub classical fn {name}() -> Unit {{ () }}\n"))
+        .collect::<String>();
+    root.write("support.qli", &support);
+    let grouped = format!("use support::{{{}}};", names.join(", "));
+    for index in 0..511 {
+        root.write(&format!("m{index:04}.qli"), &grouped);
+    }
+    let project = Project::load_with_policy(root.path(), Default::default()).unwrap();
+    assert_eq!(project.module("m0510").unwrap().imports.len(), 128);
+    drop(project);
+
+    let last = "use support::{item0};";
+    root.write("m0511.qli", &grouped);
+    root.write("m0512.qli", last);
+    let error = Project::load_with_policy(root.path(), Default::default())
+        .map(|_| ())
+        .expect_err("one extra grouped import exceeds the project-wide expansion limit");
+    assert_eq!(error.code, "limit");
+    assert!(error.message.contains("65536 copied identifiers"));
+    let primary = error.primary.expect("original import location");
+    assert!(primary.path.ends_with("m0512.qli"));
+    assert_eq!(&last[primary.span.start..primary.span.end], "item0");
+}
+
+#[test]
 fn bell_module_and_bundled_imports_resolve() {
     let root = TempRoot::new();
     root.write(
