@@ -52,8 +52,8 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, 'scripts')
           import refresh_current_proof_records as maintenance
-          maintenance.hosted_context(os.environ['SOURCE_COMMIT'], os.environ)
-          report = maintenance.cumulative(os.environ['SOURCE_COMMIT'])
+          hosted = maintenance.hosted_context(os.environ['SOURCE_COMMIT'], os.environ)
+          report = maintenance.cumulative(os.environ['SOURCE_COMMIT'], ref=hosted['GITHUB_REF'])
           (Path(os.environ['RUNNER_TEMP']) / 'proof-cumulative.json').write_bytes(maintenance.encoded(report))
           PY
           python3 -B scripts/test_refresh_current_proof_records.py

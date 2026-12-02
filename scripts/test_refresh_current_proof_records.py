@@ -92,6 +92,16 @@ class MaintenanceRefusalTests(unittest.TestCase):
             whole.return_value = dict(status="forbidden")
             with self.assertRaises(ValueError):
                 maintenance.cumulative(head)
+            whole.return_value = dict(status="allowed")
+            counted.return_value = dict(base=maintenance.FOLLOW_UP_BASE, head=head,
+                                        merge_base=maintenance.FOLLOW_UP_BASE)
+            report = maintenance.cumulative(head, ref=maintenance.FOLLOW_UP_REF)
+            counted.assert_called_with(maintenance.ROOT, maintenance.FOLLOW_UP_BASE, head)
+            references.assert_called_with(maintenance.ROOT, maintenance.FOLLOW_UP_BASE, head)
+            self.assertEqual(report["base"], maintenance.FOLLOW_UP_BASE)
+            counted.return_value["merge_base"] = maintenance.BASE
+            with self.assertRaisesRegex(ValueError, "head must include the checked main base"):
+                maintenance.cumulative(head, ref=maintenance.FOLLOW_UP_REF)
 
     def test_actual_lean_version_requires_exact_pinned_version_line(self):
         maintenance.lean_version(b"Lean (version 4.30.0, x86_64-unknown-linux-gnu, commit reviewed, Release)\n")

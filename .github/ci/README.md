@@ -148,7 +148,10 @@ for an exact clean checkout of `codex/beta-finite-adts`,
 `codex/beta-70-30-integration`, `codex/beta-30-structural-resources`,
 `codex/beta-215-inline-coherent-arms`, `codex/beta-76-original-static-fold`,
 `codex/beta-29-original-access`, `codex/review-679`,
-`codex/qleisli-030-stable` or `codex/rinf-scalar-pilot`.
+`codex/qleisli-030-stable` or `codex/v031-follow-up`.
+The cumulative comparison for `codex/v031-follow-up` uses the checked `main`
+commit `38553188dac398f8fe449357c097e6c6a6f0d096` and requires that commit to
+be an ancestor. The standard change and fixture budgets apply to this diff.
 The selected branch and workflow source must agree. On pushes, the producer
 first records the schema and scoped-guarantee source identity checks. Matching
 records finish this bootstrap workflow at that point. Stale records and manual
