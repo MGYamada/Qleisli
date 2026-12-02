@@ -23,6 +23,8 @@ development milestones from the scope of their evidence.
   Prove exact dyadic coefficient normalization, uniqueness and idempotence,
   exact phase ordering, and the nonzero phase-key exponent bound. Check Rust
   phase comparison and validation against the same exact rules.
+  Prove that the extracted Rust denominator cancellation preserves the exact
+  dyadic value and leaves an odd numerator whenever the denominator remains.
   Prove that public addition with either empty operand preserves the support
   and applies the output term limit in both implementations.
   Prove the extracted Rust merge steps, including coefficient error propagation

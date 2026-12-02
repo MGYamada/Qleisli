@@ -47,6 +47,11 @@ model and the independent production Lean scalar before checking the proofs.
   preserves the exact numerator. The extracted validator agrees with the
   canonical zero, odd numerator and open half-turn rules proved for the Lean
   phase validator.
+- `Denominator.lean` proves that each extracted cancellation step removes
+  its requested power of two exactly when the exponent and numerator admit
+  it. It checks the seven calls used by Rust addition for every nonzero
+  signed 128-bit numerator and unsigned 32-bit exponent. They preserve the
+  dyadic value and leave an odd numerator whenever the denominator remains.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both
