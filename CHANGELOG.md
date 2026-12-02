@@ -89,6 +89,9 @@ development milestones from the scope of their evidence.
   Match the extracted legacy dyadic constructor to Lean on exact reduction,
   canonical zero and the denominator capacity check. Verify the extracted
   four-coordinate constructor against those Lean reductions.
+  Prove full Rust and Lean R₃ inverse correspondence on mapped canonical
+  sparse scalars with bounded coefficient exponents, including absence,
+  intermediate capacity refusals and the final dyadic coordinates.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

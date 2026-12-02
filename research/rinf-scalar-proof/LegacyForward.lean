@@ -273,7 +273,8 @@ private theorem scaled_legacy_even (numerator : Int) (shift : Nat) (positive : 0
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : shift ≠ 0)
   rw [Int.pow_succ, ← Int.mul_assoc, Int.mul_emod_left]
 
-private theorem aligned_legacy_basis_canonical (left right : RInfScalar.Coefficient)
+/-- Aligned sums and differences are canonical for unequal scales or two integer inputs. -/
+theorem aligned_legacy_basis_canonical (left right : RInfScalar.Coefficient)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical)
     (separate : ¬ (left.exponent = right.exponent ∧ left.exponent ≠ 0)) :
     let common := max left.exponent right.exponent

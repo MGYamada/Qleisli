@@ -147,6 +147,11 @@ model and the independent production Lean scalar before checking the proofs.
 - `LegacyReversePack.lean` checks the extracted Rust four-coordinate constructor.
   It matches the result of applying the Lean reducer in the same order,
   including capacity refusal at any coordinate.
+- `LegacyReverse.lean` proves correspondence of the public Rust and Lean
+  inverses on mapped canonical sparse scalars within the coefficient exponent
+  limit. It covers outside support, the early unequal-exponent guard, signed
+  alignment and arithmetic bounds, exact inverse coordinates and key order,
+  and the final checks after reducing all four dyadics.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

@@ -1013,7 +1013,8 @@ private theorem legacyInput_value (input result : Coefficient)
   · contradiction
   · exact legacyCoordinate_value _ _ _ computed
 
-private def LegacyCoordinates.mapM (f : Coefficient → Except Error Coefficient)
+/-- Apply the same coordinate check in the fixed legacy basis order. -/
+def LegacyCoordinates.mapM (f : Coefficient → Except Error Coefficient)
     (input : LegacyCoordinates) : Except Error LegacyCoordinates := do
   return ⟨← f input.a, ← f input.b, ← f input.c, ← f input.d⟩
 
@@ -1188,18 +1189,54 @@ def legacyInverseCoordinates (a u c v : Coefficient) : LegacyCoordinates :=
   let vAligned := alignLegacyCoordinate v exponent
   ⟨a, ⟨uAligned - vAligned, exponent + 1⟩, c, ⟨uAligned + vAligned, exponent + 1⟩⟩
 
-private def checkedLegacyBasis (terms : List Term) : Except Error LegacyCoordinates := do
-  let coordinate := legacyBasisCoefficient terms
-  let (a, u, c, v) := (coordinate 0, coordinate 1, coordinate 2, coordinate 3)
+/-- Check the exact inverse basis calculation and the four resulting dyadics. -/
+def legacyInverseReference (a u c v : Coefficient) : Except Error LegacyCoordinates := do
   let exponent := max u.exponent v.exponent
   if u.exponent ≠ v.exponent ∧ exponent ≥ maxLegacyExponent then throw .capacity
   (legacyInverseCoordinates a u c v).mapM (fun value => legacyCoordinate value.numerator value.exponent)
+
+/-- The inverse guard uses the exponent limit before aligning unequal scales. -/
+theorem legacyInverseReference_of_guard (a u c v : Coefficient)
+    (guard : u.exponent ≠ v.exponent ∧ 126 ≤ max u.exponent v.exponent) :
+    legacyInverseReference a u c v = .error .capacity := by
+  have rejected : u.exponent ≠ v.exponent ∧ maxLegacyExponent ≤ max u.exponent v.exponent := guard
+  unfold legacyInverseReference
+  dsimp only
+  split
+  · rfl
+  · rename_i clear
+    exact False.elim (clear rejected)
+
+/-- Outside the early guard the inverse checks the four exact coordinates in order. -/
+theorem legacyInverseReference_of_clear (a u c v : Coefficient)
+    (clear : ¬ (u.exponent ≠ v.exponent ∧ 126 ≤ max u.exponent v.exponent)) :
+    legacyInverseReference a u c v =
+      (legacyInverseCoordinates a u c v).mapM (fun value => legacyCoordinate value.numerator value.exponent) := by
+  have available : ¬ (u.exponent ≠ v.exponent ∧ maxLegacyExponent ≤ max u.exponent v.exponent) := clear
+  unfold legacyInverseReference
+  dsimp only
+  split
+  · rename_i blocked
+    exact False.elim (available blocked)
+  · rfl
+
+private def checkedLegacyBasis (terms : List Term) : Except Error LegacyCoordinates :=
+  let coordinate := legacyBasisCoefficient terms
+  legacyInverseReference (coordinate 0) (coordinate 1) (coordinate 2) (coordinate 3)
 
 /-- Recover legacy coordinates, or return absence when a phase is outside the legacy basis. -/
 def checkedToLegacy (scalar : Scalar) : Except Error (Option LegacyCoordinates) :=
   if scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) then
     (checkedLegacyBasis scalar.terms).map some
   else .ok none
+
+/-- On supported phases the public inverse uses the independent four-slot calculations. -/
+theorem checkedToLegacy_supported (scalar : Scalar)
+    (supported : scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) = true) :
+    checkedToLegacy scalar =
+      let coordinate := legacyBasisCoefficient scalar.terms
+      (legacyInverseReference (coordinate 0) (coordinate 1) (coordinate 2) (coordinate 3)).map some := by
+  simp only [checkedToLegacy, supported, ite_true, checkedLegacyBasis]
 
 /-- The inverse reports absence precisely for support outside the four legacy phases. -/
 theorem checkedToLegacy_none_iff (scalar : Scalar) :
@@ -1235,7 +1272,7 @@ theorem checkedToLegacy_values (scalar : Scalar) (result : LegacyCoordinates)
         simpa [conversion, Except.map] using computed
       injection same with equality
       subst coordinates
-      unfold checkedLegacyBasis at conversion
+      unfold checkedLegacyBasis legacyInverseReference at conversion
       dsimp only at conversion
       split at conversion
       · contradiction
@@ -1803,6 +1840,28 @@ private theorem normalize_agrees_with_reduction (sum : Int) (exponent : Nat)
         rw [← exactExponent, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
       _ = sum * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
 
+/-- The only refusal from a legacy coordinate is its storage capacity. -/
+theorem legacyCoordinate_error (numerator : Int) (exponent : Nat) (error : Error)
+    (rejected : legacyCoordinate numerator exponent = .error error) : error = .capacity := by
+  unfold legacyCoordinate at rejected
+  dsimp only at rejected
+  split at rejected
+  · exact (Except.error.inj rejected).symm
+  · cases rejected
+
+/-- A canonical numerator outside signed 128 bits cannot shrink in the legacy reducer. -/
+theorem legacyCoordinate_capacity_of_canonical (value : Coefficient) (canonical : value.Canonical)
+    (wide : ¬ (-((2 : Int) ^ 127) ≤ value.numerator ∧ value.numerator < (2 : Int) ^ 127)) :
+    legacyCoordinate value.numerator value.exponent = .error .capacity := by
+  unfold legacyCoordinate
+  rw [normalize_of_canonical _ _ canonical]
+  have outside : legacyNumeratorFits value.numerator = false := by
+    apply Bool.eq_false_iff.mpr
+    intro fits
+    simp only [legacyNumeratorFits, Bool.and_eq_true] at fits
+    exact wide ⟨of_decide_eq_true fits.1, of_decide_eq_true fits.2⟩
+  simp [outside] <;> rfl
+
 /-- A machine-sized exact reduction fixes the result of the production legacy coordinate check. -/
 theorem legacyCoordinate_of_reduction (numerator : Int) (exponent : Nat) (value : Coefficient)
     (bound : numerator.natAbs < 2 ^ 128)
@@ -2125,6 +2184,11 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedFromLegacy_terms
 #print axioms checkedFromLegacy_valid_terms
 #print axioms checkedFromLegacy_canonical
+#print axioms checkedToLegacy_supported
+#print axioms legacyInverseReference_of_guard
+#print axioms legacyInverseReference_of_clear
+#print axioms legacyCoordinate_error
+#print axioms legacyCoordinate_capacity_of_canonical
 #print axioms checkedToLegacy_none_iff
 #print axioms checkedToLegacy_values
 #print axioms legacyCoordinate_of_reduction

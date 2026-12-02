@@ -404,7 +404,16 @@ impl SparseScalar {
         let Some(coordinates) = self.legacy_basis_coordinates() else {
             return Ok(None);
         };
-        let [a, (u, u_exponent), c, (v, v_exponent)] = coordinates;
+        let [a, u, c, v] = coordinates;
+        Self::from_legacy_inverse_basis(a, u, c, v)
+    }
+
+    fn from_legacy_inverse_basis(
+        a: (i128, u32),
+        (u, u_exponent): (i128, u32),
+        c: (i128, u32),
+        (v, v_exponent): (i128, u32),
+    ) -> Result<Option<Exact>, ScalarError> {
         let exponent = u_exponent.max(v_exponent);
         if u_exponent != v_exponent && exponent >= MAX_DENOMINATOR_BITS {
             // Unequal canonical exponents give odd aligned numerators for
