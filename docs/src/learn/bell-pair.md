@@ -18,16 +18,18 @@ Save the following function as `bell-lab/main.qli`.
 
 ```qli
 observe fn main() -> (Bit, Bit) {
-    let (left, right) = cnot(h(init0()), init0());
-    (measure_z(left), measure_z(right))
+    let control = h(init0());
+    let target = init0();
+    let (control, target) = cnot(control, target);
+    (measure_z(control), measure_z(target))
 }
 ```
 
-Read the arguments to `cnot` from left to right. The first qubit is in an
-equal superposition and the second starts at zero. A controlled-NOT
-flips the second qubit on the component where the first is one. It takes
-the two input owners and returns two output owners, which the pattern
-binds to `left` and `right`.
+`cnot` takes the control first and the target second. Here the control is in
+an equal superposition and the target starts at zero. A controlled-NOT flips
+the target on the component where the control is one. The returned pair has
+the same order, so the pattern binds the first owner to `control` and the
+second to `target`.
 
 ```sh
 qleisli check bell-lab
@@ -41,8 +43,8 @@ The joint state determines how their measurements are correlated.
 
 ## Try two independent preparations
 
-Replace the first line inside `main` with
-`let (left, right) = (h(init0()), h(init0()));`. Keep the two measurement
+Replace the three `let` lines inside `main` with
+`let (control, target) = (h(init0()), h(init0()));`. Keep the two measurement
 calls and run the project again. Each individual bit has equal chances
 of being zero or one. This time all four pairs, including `01` and
 `10`, have probability one quarter. Look at pairs when you want to

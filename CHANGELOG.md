@@ -26,6 +26,8 @@ development milestones from the scope of their evidence.
 - Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
 - Reject nonregular artifact and request paths before CLI reads (#761).
 - Format negative terms in exact scalar diagnostics with subtraction (#724).
+- Name CNOT's control and target in the API reference and show their return
+  order in the Bell-pair lesson (#713).
 - Highlight the full quantum type rejected by a classical signature (#723).
 - Read block-valued ordinary match scrutinees in the native original-source
   checker and reuse checked callee declarations so the reported parity

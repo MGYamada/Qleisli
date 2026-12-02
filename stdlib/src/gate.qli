@@ -49,8 +49,9 @@ pub unitary fn controlled_phase[const j: Nat, const k: Nat](a: Q<Bit>, b: Q<Bit>
 }
 
 /// Exact controlled bit flip, derived from the ordinary X provider.
-pub unitary fn cnot(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
-    controlled(x)(a,b)
+/// Takes the control first and the target second. Returns the owners in that same order.
+pub unitary fn cnot(control: Q<Bit>, target: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    controlled(x)(control,target)
 }
 
 /// Packed CNOT: preserve the first axis and flip the second iff the first is one.
