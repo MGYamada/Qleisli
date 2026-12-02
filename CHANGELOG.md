@@ -106,6 +106,8 @@ development milestones from the scope of their evidence.
   all term fields in order for each support within the term limit.
   Prove exact Rust decoder framing and header parsing through the
   handoff of the stripped message, cursor and count to the payload reader.
+  Prove the extracted Rust payload loop against the row model, including
+  count, previous phase, first error and remaining data checks.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

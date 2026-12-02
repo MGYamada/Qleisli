@@ -520,14 +520,15 @@ theorem extracted_decode_wire_prefix (wire : Slice U8) (post : WireAnswer → Pr
     (onError : ∀ error, wirePrefixModel wire.val = .error error → post (.Err error))
     (onTerms : ∀ (body : Slice U8) (cursor count : Usize),
       wirePrefixModel wire.val = .ok (body.val, cursor.val, count.val) →
-      decode_terms body cursor count ⦃ post ⦄) :
+      body.length < Usize.max → decode_terms body cursor count ⦃ post ⦄) :
     decode_wire wire ⦃ post ⦄ := by
   apply extracted_decode_wire_framing wire post
   · intro error refused
     exact onError error (by simp [wirePrefixModel, refused, Except.bind])
   · intro body framed
     unfold decodeRustBody
-    apply spec_bind (extracted_parse_wire_header body (wire_body_room wire body framed))
+    have room := wire_body_room wire body framed
+    apply spec_bind (extracted_parse_wire_header body room)
     intro header parsed
     cases header with
     | Err error =>
@@ -540,7 +541,7 @@ theorem extracted_decode_wire_prefix (wire : Slice U8) (post : WireAnswer → Pr
       rcases header with ⟨cursor, count⟩
       change Except.ok (cursor.val, count.val) = wireHeaderModel body.val at parsed
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-      exact onTerms body cursor count (by simp [wirePrefixModel, framed, ← parsed, Except.bind, Except.map])
+      exact onTerms body cursor count (by simp [wirePrefixModel, framed, ← parsed, Except.bind, Except.map]) room
 
 private theorem wire_without_last : (Slice.len zeroWireBytes - 1#usize : Result Usize) =
     .ok 18#usize := by

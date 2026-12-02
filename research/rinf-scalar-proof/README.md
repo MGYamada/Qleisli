@@ -190,6 +190,12 @@ model and the independent production Lean scalar before checking the proofs.
   locates delimiters with an exact cursor rule, compares the version bytes
   and decodes the bounded count. Its handoff gives the payload reader the
   exact stripped bytes, cursor and count.
+- `WirePayload.lean` checks the extracted row loop against the message model
+  given a corresponding row parser. It consumes the declared number of
+  rows, carries the previous phase, propagates the first row error and
+  rejects trailing data. The composition theorem connects this loop to
+  the proved framing and header handoff. The concrete row correspondence
+  remains to be proved.
 - `WireDecode.lean` also proves the extracted Rust decoder accepts the canonical
   UTF-8 bytes `rinfty-sparse-v1\n0\n`, including its framing, version and decimal
   count, and returns empty support. `WireSuccess.lean` proves the encoder emits
