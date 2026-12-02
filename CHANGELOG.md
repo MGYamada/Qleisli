@@ -85,7 +85,8 @@ development milestones from the scope of their evidence.
   Prove that the extracted Rust phase lookup selects the same R₃ basis slots
   as Lean and that the public inverse returns absence for outside support.
   Match the extracted legacy dyadic constructor to Lean on exact reduction,
-  canonical zero and the denominator capacity check.
+  canonical zero and the denominator capacity check. Verify the extracted
+  four-coordinate constructor against those Lean reductions.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

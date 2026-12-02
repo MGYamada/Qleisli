@@ -142,6 +142,9 @@ model and the independent production Lean scalar before checking the proofs.
   constructor to the production Lean coordinate reducer. It checks canonical
   zero, exact cancellation of powers of two and the exponent limit after
   reduction for every machine-sized input.
+- `LegacyReversePack.lean` checks the extracted Rust four-coordinate constructor.
+  It matches the result of applying the Lean reducer in the same order,
+  including capacity refusal at any coordinate.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
