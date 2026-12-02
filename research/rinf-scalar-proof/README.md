@@ -88,6 +88,11 @@ model and the independent production Lean scalar before checking the proofs.
   after cancellation, and typed capacity errors through the 4,096-term
   limit. The Rust implementation appends with `Vec::push` at the end because
   the pinned Aeneas model of `Vec::insert` requires an existing index.
+- `MultiplicationCorrespondence.lean` matches the complete extracted Rust
+  and production Lean products on corresponding supports with bounded
+  coefficient exponents. It checks empty supports, both traversal loops,
+  the live support invariant, and the equivalence between the Rust
+  division guard and the Lean term-pair count.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both

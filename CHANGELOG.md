@@ -55,6 +55,8 @@ development milestones from the scope of their evidence.
   signed coefficient product, normalization, and typed capacity errors.
   Prove matching sparse insertion positions, coefficient updates,
   cancellations, and capacity refusals when accumulating one product.
+  Prove that the complete Rust and Lean products agree, including the
+  term-pair limit and the live support bound.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

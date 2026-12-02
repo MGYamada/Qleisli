@@ -107,7 +107,10 @@ errors from narrowing the normalized numerator or bounding its exponent.
 The accumulation proof matches one product insertion, coefficient update,
 cancellation, or typed refusal in the two executable implementations.
 It checks that the binary searches return the same insertion index.
-The correspondence proof for the complete multiplication loops remains open.
+The complete multiplication proof follows both traversals for corresponding
+supports with bounded coefficient exponents. It matches their ordered
+output terms and typed refusals, including the Rust division guard for the
+term-pair limit and the support bound at each successful accumulation.
 Sparse basis uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked

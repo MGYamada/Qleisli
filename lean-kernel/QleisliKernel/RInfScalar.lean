@@ -12,7 +12,7 @@ inductive Error where
 private def wireVersion := "rinfty-sparse-v1"
 private def maxExponent := 1000000
 def maxTerms := 4096
-private def maxProductPairs := 1000000
+def maxProductPairs := 1000000
 private def maxWireBytes := 256 * 1024
 private def signedLimit : Int := 2 ^ 63
 private def unsignedLimit : Nat := 2 ^ 64
@@ -681,16 +681,78 @@ def accumulateProduct (terms : Array Term) (term : Term) : Except Error (Array T
   let within := (productPosition_within terms term.phase 0 terms.size (Nat.le_refl _) (Nat.zero_le _)).2
   accumulateProductAt terms term position within
 
+/-- A successful accumulation stays within the live support limit. -/
+theorem accumulateProduct_support_bound (terms result : Array Term) (term : Term)
+    (bounded : terms.size ≤ maxTerms) (computed : accumulateProduct terms term = .ok result) :
+    result.size ≤ maxTerms := by
+  have inserted {index : Nat} (within : index ≤ terms.size)
+      (computed : ((if terms.size = maxTerms then .error .capacity
+        else .ok (terms.insertIdx index term within)) : Except Error (Array Term)) = .ok result) :
+      result.size ≤ maxTerms := by
+    split at computed
+    · cases computed
+    · cases computed
+      rw [Array.size_insertIdx]
+      omega
+  unfold accumulateProduct accumulateProductAt at computed
+  dsimp only at computed
+  split at computed
+  · rename_i present
+    split at computed
+    · generalize coefficientAddReference _ _ = combined at computed
+      cases combined with
+      | error error => cases computed
+      | ok coefficient =>
+        cases coefficient with
+        | none =>
+          cases computed
+          rw [Array.size_eraseIdx]
+          omega
+        | some coefficient =>
+          cases computed
+          simpa only [Array.size_set] using bounded
+    · exact inserted _ computed
+  · exact inserted _ computed
+
+/-- Accumulate one left term against the right support in order. -/
+def multiplyRowReference (terms : Array Term) (left : Term) : List Term → Except Error (Array Term)
+  | [] => .ok terms
+  | right :: rest =>
+    match termProductReference left right with
+    | .error error => .error error
+    | .ok none => multiplyRowReference terms left rest
+    | .ok (some product) =>
+      match accumulateProduct terms product with
+      | .error error => .error error
+      | .ok next => multiplyRowReference next left rest
+
+/-- Accumulate the product one left term at a time. -/
+def multiplySupportsReference (terms : Array Term) (right : List Term) :
+    List Term → Except Error (Array Term)
+  | [] => .ok terms
+  | left :: rest =>
+    match multiplyRowReference terms left right with
+    | .error error => .error error
+    | .ok next => multiplySupportsReference next right rest
+
 /-- Multiply and accumulate term pairs in their canonical operand order. -/
-def checkedMul (left right : Scalar) : Except Error Scalar := do
-  if left.terms.isEmpty || right.terms.isEmpty then return zero
-  if left.terms.length * right.terms.length > maxProductPairs then throw .capacity
-  let mut terms := #[]
-  for a in left.terms do
-    for b in right.terms do
-      if let some product ← termProductReference a b then
-        terms ← accumulateProduct terms product
-  return ⟨terms.toList⟩
+def checkedMul (left right : Scalar) : Except Error Scalar :=
+  if left.terms.isEmpty || right.terms.isEmpty then .ok zero
+  else if left.terms.length * right.terms.length > maxProductPairs then .error .capacity
+  else (multiplySupportsReference #[] right.terms left.terms).map (fun terms => ⟨terms.toList⟩)
+
+/-- The checked entry point uses the guarded sparse traversal. -/
+theorem checkedMul_terms (left right : Scalar) :
+    (checkedMul left right).map Scalar.terms =
+      if left.terms.isEmpty || right.terms.isEmpty then .ok []
+      else if left.terms.length * right.terms.length > maxProductPairs then .error .capacity
+      else (multiplySupportsReference #[] right.terms left.terms).map Array.toList := by
+  unfold checkedMul
+  split
+  · rfl
+  split
+  · rfl
+  · cases multiplySupportsReference #[] right.terms left.terms <;> rfl
 
 private def unsigned (field : String) : Except Error Nat := do
   if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then
@@ -1369,6 +1431,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms normalizedCoefficientReference_spec
 #print axioms productPosition_within
 #print axioms productPosition_eq_of_partition
+#print axioms accumulateProduct_support_bound
+#print axioms checkedMul_terms
 #print axioms phaseReductionReference_spec
 #print axioms checkedPhase_terms
 #print axioms checkedAdd_single_phase
