@@ -44,9 +44,117 @@ private def phaseOrder (a b : Phase) : Ordering :=
       compare (a.numerator <<< (exponent - a.exponent)) (b.numerator <<< (exponent - b.exponent))
     | order => order
 
+private theorem log2_mul_pow_two {numerator : Nat} (nonzero : numerator ≠ 0) (shift : Nat) :
+    (numerator * 2 ^ shift).log2 = numerator.log2 + shift := by
+  induction shift with
+  | zero => simp
+  | succ shift ih =>
+    have shifted : numerator * 2 ^ shift ≠ 0 :=
+      Nat.mul_ne_zero nonzero (Nat.ne_of_gt (Nat.two_pow_pos _))
+    rw [Nat.pow_succ, ← Nat.mul_assoc, Nat.mul_comm (numerator * 2 ^ shift),
+      Nat.log2_two_mul shifted, ih, Nat.add_assoc]
+
+private theorem log2_lt_implies_lt {left right : Nat} (leftNonzero : left ≠ 0)
+    (rightNonzero : right ≠ 0) (leading : left.log2 < right.log2) : left < right :=
+  Nat.lt_of_lt_of_le ((Nat.log2_lt leftNonzero).1 leading) (Nat.log2_self_le rightNonzero)
+
+private theorem phase_order_aligned (left right : Phase) :
+    let exponent := max left.exponent right.exponent
+    phaseOrder left right =
+      compare (left.numerator * 2 ^ (exponent - left.exponent))
+        (right.numerator * 2 ^ (exponent - right.exponent)) := by
+  let e := max left.exponent right.exponent
+  let a := left.numerator * 2 ^ (e - left.exponent)
+  let b := right.numerator * 2 ^ (e - right.exponent)
+  change phaseOrder left right = compare a b
+  have scaled_nonzero (phase : Phase) (n : phase.numerator ≠ 0) :
+      phase.numerator * 2 ^ (e - phase.exponent) ≠ 0 :=
+    Nat.mul_ne_zero n (Nat.ne_of_gt (Nat.two_pow_pos _))
+  by_cases leftZero : left.numerator = 0
+  · by_cases rightZero : right.numerator = 0
+    · simp [phaseOrder, a, b, leftZero, rightZero]
+    · have bPos : 0 < b := Nat.pos_of_ne_zero (scaled_nonzero _ rightZero)
+      simp [phaseOrder, a, leftZero, Nat.compare_eq_lt.2 bPos,
+        Nat.compare_eq_lt.2 (Nat.pos_of_ne_zero rightZero)]
+  by_cases rightZero : right.numerator = 0
+  · have aPos : 0 < a := Nat.pos_of_ne_zero (scaled_nonzero _ leftZero)
+    simp [phaseOrder, b, rightZero, Nat.compare_eq_gt.2 aPos,
+      Nat.compare_eq_gt.2 (Nat.pos_of_ne_zero leftZero)]
+  unfold phaseOrder
+  simp only [leftZero, rightZero, beq_iff_eq, Bool.or_eq_true, false_or, ite_false]
+  let leftLeading : Int := Int.ofNat left.numerator.log2 - Int.ofNat left.exponent
+  let rightLeading : Int := Int.ofNat right.numerator.log2 - Int.ofNat right.exponent
+  change (match compare leftLeading rightLeading with
+    | .eq => compare (left.numerator <<< (e - left.exponent)) (right.numerator <<< (e - right.exponent))
+    | order => order) = compare a b
+  have leftLog : (a.log2 : Int) = leftLeading + Int.ofNat e := by
+    dsimp [a, leftLeading]
+    rw [log2_mul_pow_two leftZero]
+    have le : left.exponent ≤ e := Nat.le_max_left _ _
+    omega
+  have rightLog : (b.log2 : Int) = rightLeading + Int.ofNat e := by
+    dsimp [b, rightLeading]
+    rw [log2_mul_pow_two rightZero]
+    have le : right.exponent ≤ e := Nat.le_max_right _ _
+    omega
+  cases order : compare leftLeading rightLeading with
+  | eq => simp [a, b, Nat.shiftLeft_eq]
+  | lt =>
+    have leads := Int.compare_eq_lt.1 order
+    have log : a.log2 < b.log2 := Int.ofNat_lt.mp (by
+      rw [leftLog, rightLog]
+      exact Int.add_lt_add_right leads _)
+    exact (Nat.compare_eq_lt.2 (log2_lt_implies_lt
+      (left := a) (right := b) (scaled_nonzero _ leftZero) (scaled_nonzero _ rightZero) log)).symm
+  | gt =>
+    have leads := Int.compare_eq_gt.1 order
+    have log : b.log2 < a.log2 := Int.ofNat_lt.mp (by
+      rw [rightLog, leftLog]
+      exact Int.add_lt_add_right leads _)
+    exact (Nat.compare_eq_gt.2 (log2_lt_implies_lt
+      (left := b) (right := a) (scaled_nonzero _ rightZero) (scaled_nonzero _ leftZero) log)).symm
+
+/-- The leading-position comparator orders exact dyadic phase values. -/
+private theorem phase_order_exact (left right : Phase) :
+    phaseOrder left right =
+      compare (left.numerator * 2 ^ right.exponent) (right.numerator * 2 ^ left.exponent) := by
+  rw [phase_order_aligned]
+  let e := max left.exponent right.exponent
+  let factor := min left.exponent right.exponent
+  have leftSplit : e - left.exponent + factor = right.exponent := by dsimp [e, factor]; omega
+  have rightSplit : e - right.exponent + factor = left.exponent := by dsimp [e, factor]; omega
+  change compare (left.numerator * 2 ^ (e - left.exponent))
+    (right.numerator * 2 ^ (e - right.exponent)) = _
+  have scaleLeft : left.numerator * 2 ^ right.exponent =
+      left.numerator * 2 ^ (e - left.exponent) * 2 ^ factor := by
+    rw [Nat.mul_assoc, ← Nat.pow_add, leftSplit]
+  have scaleRight : right.numerator * 2 ^ left.exponent =
+      right.numerator * 2 ^ (e - right.exponent) * 2 ^ factor := by
+    rw [Nat.mul_assoc, ← Nat.pow_add, rightSplit]
+  rw [scaleLeft, scaleRight]
+  simp [Nat.compare_eq_ite_lt, Nat.mul_lt_mul_right (Nat.two_pow_pos factor)]
+
 private def Phase.valid (phase : Phase) : Bool :=
   if phase.numerator == 0 then phase.exponent == 0
   else phase.numerator % 2 == 1 && phase.numerator.log2 + 1 < phase.exponent
+
+/-- The validation rule checks the exact open half-turn interval for nonzero keys. -/
+private theorem Phase.valid_iff (phase : Phase) :
+    phase.valid = true ↔
+      if phase.numerator = 0 then phase.exponent = 0
+      else phase.numerator % 2 = 1 ∧ phase.numerator < 2 ^ (phase.exponent - 1) := by
+  by_cases zero : phase.numerator = 0
+  · simp [Phase.valid, zero]
+  · have log : phase.numerator.log2 + 1 < phase.exponent ↔
+        phase.numerator.log2 < phase.exponent - 1 := by omega
+    simp [Phase.valid, zero, log, Nat.log2_lt zero]
+
+private theorem Phase.valid_nonzero_exponent (phase : Phase) (valid : phase.valid = true)
+    (nonzero : phase.numerator ≠ 0) : 2 ≤ phase.exponent := by
+  have half := ((Phase.valid_iff phase).1 valid)
+  simp only [nonzero, ite_false] at half
+  have log := (Nat.log2_lt nonzero).2 half.2
+  omega
 
 private def Coefficient.valid (coefficient : Coefficient) : Bool :=
   coefficient.numerator != 0 && (coefficient.exponent == 0 || coefficient.numerator % 2 != 0)
@@ -91,6 +199,165 @@ private theorem normalize_value (fuel : Nat) (numerator : Int) (exponent : Nat) 
     · exact ⟨0, by simp [normalize_succ, zero, integer, even],
         by simp [normalize_succ, zero, integer, even]⟩
 
+/-- Canonical dyadic coefficients use exponent zero for integers and odd numerators otherwise. -/
+private def Coefficient.Canonical (value : Coefficient) : Prop :=
+  value.exponent = 0 ∨ value.numerator % 2 ≠ 0
+
+/-- Equality of dyadic values by cross multiplication of their positive denominators. -/
+private def Coefficient.SameValue (left right : Coefficient) : Prop :=
+  left.numerator * (2 : Int) ^ right.exponent =
+    right.numerator * (2 : Int) ^ left.exponent
+
+private theorem normalize_nonzero_canonical (fuel : Nat) (numerator : Int) (exponent : Nat)
+    (nonzero : numerator ≠ 0) (bound : numerator.natAbs < 2 ^ fuel) :
+    (normalize fuel numerator exponent).Canonical := by
+  induction fuel generalizing numerator exponent with
+  | zero => omega
+  | succ fuel ih =>
+    by_cases integer : exponent = 0
+    · simp [normalize_succ, nonzero, integer, Coefficient.Canonical]
+    by_cases even : numerator % 2 = 0
+    · simp only [normalize_succ, nonzero, integer, even, ite_false, ite_true]
+      apply ih
+      · omega
+      · rw [Int.natAbs_ediv_of_dvd (Int.dvd_iff_emod_eq_zero.mpr even)]
+        change numerator.natAbs / 2 < 2 ^ fuel
+        exact (Nat.div_lt_iff_lt_mul (by decide)).2 (by simpa [Nat.pow_succ] using bound)
+    · simp [normalize_succ, nonzero, integer, even, Coefficient.Canonical]
+
+private theorem normalize_canonical (fuel : Nat) (numerator : Int) (exponent : Nat)
+    (bound : numerator.natAbs < 2 ^ (fuel + 1)) :
+    (normalize (fuel + 1) numerator exponent).Canonical := by
+  by_cases zero : numerator = 0
+  · simp [normalize_succ, zero, Coefficient.Canonical]
+  · exact normalize_nonzero_canonical _ _ _ zero bound
+
+private theorem normalize_of_canonical (fuel : Nat) (value : Coefficient)
+    (canonical : value.Canonical) :
+    normalize fuel value.numerator value.exponent = value := by
+  cases value with
+  | mk n e =>
+    cases fuel with
+    | zero => rfl
+    | succ fuel =>
+      rcases canonical with integer | odd
+      · change e = 0 at integer
+        subst e
+        by_cases zero : n = 0
+        · simp [normalize_succ, zero]
+        · simp [normalize_succ, zero]
+      · change n % 2 ≠ 0 at odd
+        have nonzero : n ≠ 0 := by omega
+        by_cases integer : e = 0
+        · simp [normalize_succ, nonzero, integer]
+        · simp [normalize_succ, nonzero, integer, odd]
+
+private theorem normalize_idempotent (fuel nextFuel : Nat) (numerator : Int) (exponent : Nat)
+    (bound : numerator.natAbs < 2 ^ (fuel + 1)) :
+    let value := normalize (fuel + 1) numerator exponent
+    normalize nextFuel value.numerator value.exponent = value :=
+  normalize_of_canonical _ _ (normalize_canonical fuel numerator exponent bound)
+
+private theorem normalize_same_value (fuel : Nat) (numerator : Int) (exponent : Nat) :
+    (normalize fuel numerator exponent).SameValue ⟨numerator, exponent⟩ := by
+  let value := normalize fuel numerator exponent
+  obtain ⟨shift, denominator, scaled⟩ := normalize_value fuel numerator exponent
+  change value.exponent + shift = exponent at denominator
+  change value.numerator * (2 : Int) ^ shift = numerator at scaled
+  change value.numerator * (2 : Int) ^ exponent = numerator * (2 : Int) ^ value.exponent
+  calc
+    value.numerator * (2 : Int) ^ exponent =
+        value.numerator * ((2 : Int) ^ shift * (2 : Int) ^ value.exponent) := by
+      rw [← denominator, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
+    _ = numerator * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
+
+private theorem Coefficient.same_value_align {left right : Coefficient}
+    (ordered : right.exponent ≤ left.exponent) (same : left.SameValue right) :
+    left.numerator = right.numerator * (2 : Int) ^ (left.exponent - right.exponent) := by
+  apply Int.eq_of_mul_eq_mul_right (Int.ne_of_gt (Int.pow_pos (by decide : 0 < (2 : Int))))
+  calc
+    left.numerator * (2 : Int) ^ right.exponent = right.numerator * (2 : Int) ^ left.exponent := same
+    _ = right.numerator * (2 : Int) ^ (left.exponent - right.exponent) *
+        (2 : Int) ^ right.exponent := by
+      rw [Int.mul_assoc, ← Int.pow_add, Nat.sub_add_cancel ordered]
+
+private theorem Coefficient.canonical_exp_le {left right : Coefficient}
+    (canonical : left.Canonical) (same : left.SameValue right) :
+    left.exponent ≤ right.exponent := by
+  by_cases ordered : left.exponent ≤ right.exponent
+  · exact ordered
+  exfalso
+  have greater : right.exponent < left.exponent := Nat.lt_of_not_ge ordered
+  have aligned := Coefficient.same_value_align (Nat.le_of_lt greater) same
+  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.sub_pos_of_lt greater))
+  have even : left.numerator % 2 = 0 := by
+    rw [aligned, hk, Int.pow_succ, ← Int.mul_assoc, Int.mul_emod_left]
+  rcases canonical with integer | odd
+  · omega
+  · exact odd even
+
+private theorem Coefficient.canonical_eq_iff_same_value (left right : Coefficient)
+    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
+    left = right ↔ left.SameValue right := by
+  constructor
+  · rintro rfl
+    rfl
+  · intro same
+    have exponents := Nat.le_antisymm (Coefficient.canonical_exp_le leftCanonical same)
+      (Coefficient.canonical_exp_le rightCanonical (Eq.symm same))
+    have numerators := Coefficient.same_value_align (Nat.le_of_eq exponents.symm) same
+    have numEq : left.numerator = right.numerator := by simpa [exponents] using numerators
+    cases left
+    cases right
+    congr
+
+/-- Every signed dyadic value has exactly one canonical coefficient pair. -/
+private theorem Coefficient.exists_unique_canonical (source : Coefficient) :
+    ∃ result : Coefficient, result.Canonical ∧ result.SameValue source ∧
+      ∀ other : Coefficient, other.Canonical → other.SameValue source → other = result := by
+  let fuel := source.numerator.natAbs.log2
+  let result := normalize (fuel + 1) source.numerator source.exponent
+  have canonical : result.Canonical := normalize_canonical _ _ _ Nat.lt_log2_self
+  have preserved : result.SameValue source := by
+    cases source
+    exact normalize_same_value _ _ _
+  refine ⟨result, canonical, preserved, ?_⟩
+  intro other otherCanonical same
+  apply (Coefficient.canonical_eq_iff_same_value other result otherCanonical canonical).2
+  change other.numerator * (2 : Int) ^ result.exponent =
+    result.numerator * (2 : Int) ^ other.exponent
+  apply Int.eq_of_mul_eq_mul_right
+    (Int.ne_of_gt (Int.pow_pos (m := source.exponent) (by decide : 0 < (2 : Int))))
+  calc
+    other.numerator * (2 : Int) ^ result.exponent * (2 : Int) ^ source.exponent =
+        other.numerator * (2 : Int) ^ source.exponent * (2 : Int) ^ result.exponent := Int.mul_right_comm _ _ _
+    _ = source.numerator * (2 : Int) ^ other.exponent * (2 : Int) ^ result.exponent :=
+      congrArg (· * (2 : Int) ^ result.exponent) same
+    _ = source.numerator * (2 : Int) ^ result.exponent * (2 : Int) ^ other.exponent := Int.mul_right_comm _ _ _
+    _ = result.numerator * (2 : Int) ^ source.exponent * (2 : Int) ^ other.exponent :=
+      congrArg (· * (2 : Int) ^ other.exponent) preserved.symm
+    _ = result.numerator * (2 : Int) ^ other.exponent * (2 : Int) ^ source.exponent := Int.mul_right_comm _ _ _
+
+private theorem aligned_add_bound (left right : Int) (leftShift rightShift : Nat)
+    (leftFits : coefficientFits left = true) (rightFits : coefficientFits right = true)
+    (leftShiftFits : leftShift ≤ 63) (rightShiftFits : rightShift ≤ 63) :
+    (left * 2 ^ leftShift + right * 2 ^ rightShift).natAbs < 2 ^ 128 := by
+  have signed (value : Int) (fits : coefficientFits value = true) : value.natAbs ≤ 2 ^ 63 := by
+    change (decide (-((2 : Int) ^ 63) ≤ value) && decide (value < (2 : Int) ^ 63)) = true at fits
+    have lower := of_decide_eq_true (Bool.and_eq_true_iff.mp fits).1
+    have upper := of_decide_eq_true (Bool.and_eq_true_iff.mp fits).2
+    omega
+  have shifted (value : Int) (shift : Nat) (fits : coefficientFits value = true)
+      (within : shift ≤ 63) : (value * 2 ^ shift).natAbs ≤ 2 ^ 126 := by
+    rw [Int.natAbs_mul, Int.natAbs_pow]
+    change value.natAbs * 2 ^ shift ≤ 2 ^ 63 * 2 ^ 63
+    exact Nat.mul_le_mul (signed value fits) (Nat.pow_le_pow_right Nat.zero_lt_two within)
+  calc
+    _ ≤ (left * 2 ^ leftShift).natAbs + (right * 2 ^ rightShift).natAbs := Int.natAbs_add_le _ _
+    _ ≤ 2 ^ 126 + 2 ^ 126 := Nat.add_le_add (shifted left leftShift leftFits leftShiftFits)
+      (shifted right rightShift rightFits rightShiftFits)
+    _ < 2 ^ 128 := by decide
+
 private def Coefficient.add (a b : Coefficient) : Except Error (Option Coefficient) := do
   let exponent := max a.exponent b.exponent
   let sa := exponent - a.exponent
@@ -101,6 +368,43 @@ private def Coefficient.add (a b : Coefficient) : Except Error (Option Coefficie
   if sum.numerator == 0 then return none
   if !coefficientFits sum.numerator || !sum.valid then throw .capacity
   return some sum
+
+/-- For bounded inputs, the parity check cannot reject a normalized nonzero sum. -/
+private theorem Coefficient.add_of_fits (left right : Coefficient)
+    (leftFits : coefficientFits left.numerator = true) (rightFits : coefficientFits right.numerator = true) :
+    left.add right =
+      let exponent := max left.exponent right.exponent
+      let leftShift := exponent - left.exponent
+      let rightShift := exponent - right.exponent
+      if leftShift > 63 || rightShift > 63 then .error .capacity
+      else
+        let sum := normalize 128 (left.numerator * 2 ^ leftShift + right.numerator * 2 ^ rightShift) exponent
+        if sum.numerator = 0 then .ok none
+        else if coefficientFits sum.numerator then .ok (some sum)
+        else .error .capacity := by
+  unfold Coefficient.add
+  dsimp only
+  split
+  · rfl
+  · rename_i shifts
+    simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, Nat.not_lt] at shifts
+    let exp := max left.exponent right.exponent
+    let value := normalize 128
+      (left.numerator * 2 ^ (exp - left.exponent) + right.numerator * 2 ^ (exp - right.exponent)) exp
+    have canonical : value.Canonical :=
+      normalize_canonical 127 _ _ (aligned_add_bound _ _ _ _ leftFits rightFits shifts.1 shifts.2)
+    change (show Except Error (Option Coefficient) from do
+      if value.numerator == 0 then return none
+      if !coefficientFits value.numerator || !value.valid then throw .capacity
+      return some value) = (if value.numerator = 0 then _ else _)
+    by_cases zero : value.numerator = 0
+    · simp [zero, pure, Except.pure]
+    · have valid : value.valid = true := by
+        rcases canonical with int | odd
+        · simp [Coefficient.valid, zero, int]
+        · simp [Coefficient.valid, zero, odd]
+      cases coefficientFits value.numerator <;>
+        simp [zero, valid, bind, Except.bind, pure, Except.pure] <;> rfl
 
 private theorem Coefficient.add_value (a b c : Coefficient)
     (h : a.add b = .ok (some c)) :
@@ -228,5 +532,13 @@ def checkedAdd (a b : Scalar) : Except Error Scalar := do
   let terms ← merge a.terms b.terms
   if terms.length > maxTerms then throw .capacity
   return ⟨terms⟩
+
+#print axioms phase_order_exact
+#print axioms Phase.valid_iff
+#print axioms Phase.valid_nonzero_exponent
+#print axioms normalize_idempotent
+#print axioms normalize_same_value
+#print axioms Coefficient.exists_unique_canonical
+#print axioms Coefficient.add_of_fits
 
 end QleisliKernel.RInfScalar

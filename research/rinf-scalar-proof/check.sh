@@ -66,8 +66,17 @@ lean_check "$proof/WireSuccess.lean"
 awk '
   / depends on axioms: / {
     sub(/^.* depends on axioms: \[/, "")
-    sub(/\]$/, "")
-    count = split($0, assumptions, ", ")
+    names = $0
+    while (names !~ /\]$/ && (getline > 0)) {
+      sub(/^[[:space:]]+/, "")
+      names = names " " $0
+    }
+    if (!sub(/\]$/, "", names)) {
+      print "Incomplete axiom audit: " names
+      failed = 1
+      next
+    }
+    count = split(names, assumptions, ", ")
     for (i = 1; i <= count; i++) {
       name = assumptions[i]
       if (name != "propext" && name != "Classical.choice" && name != "Quot.sound") {

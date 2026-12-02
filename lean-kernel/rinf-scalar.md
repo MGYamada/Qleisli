@@ -27,7 +27,16 @@ so the shift depends on numerator width.
 
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.
-The proofs apply to the Lean implementation in `QleisliKernel/RInfScalar.lean`.
+The same implementation proves that normalization preserves dyadic value by
+cross multiplication, returns the unique canonical coefficient when given
+enough steps, and leaves a canonical result unchanged on subsequent runs.
+The 128-step bound suffices for every pair of signed 64-bit numerators shifted
+by at most 63 bits. The phase validation theorem equates the executable
+leading-bit check with the exact half-turn interval and derives the minimum
+exponent of a nonzero key. The optimized phase comparator agrees with exact
+comparison by cross multiplication for arbitrary numerators and exponents.
+These proofs cover coefficients and individual phase keys. Sparse basis
+uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked
 default features and the entry `exact_scalar::add_coefficients`. Aeneas
