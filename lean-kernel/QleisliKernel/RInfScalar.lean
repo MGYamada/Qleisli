@@ -460,6 +460,22 @@ private theorem normalize_canonical (fuel : Nat) (numerator : Int) (exponent : N
   · simp [normalize_succ, zero, Coefficient.Canonical]
   · exact normalize_nonzero_canonical _ _ _ zero bound
 
+private theorem normalize_canonical_of_exponent (fuel : Nat) (numerator : Int) (exponent : Nat)
+    (within : exponent ≤ fuel) : (normalize fuel numerator exponent).Canonical := by
+  induction fuel generalizing numerator exponent with
+  | zero =>
+    have integer : exponent = 0 := by omega
+    simp [normalize_zero, Coefficient.Canonical, integer]
+  | succ fuel ih =>
+    by_cases zero : numerator = 0
+    · simp [normalize_succ, zero, Coefficient.Canonical]
+    by_cases integer : exponent = 0
+    · simp [normalize_succ, zero, integer, Coefficient.Canonical]
+    by_cases even : numerator % 2 = 0
+    · simp only [normalize_succ, zero, integer, even, ite_false, ite_true]
+      exact ih _ _ (by omega)
+    · simp [normalize_succ, zero, integer, even, Coefficient.Canonical]
+
 private theorem normalize_of_canonical (fuel : Nat) (value : Coefficient)
     (canonical : value.Canonical) :
     normalize fuel value.numerator value.exponent = value := by
@@ -565,6 +581,38 @@ private def Coefficient.finish (value : Coefficient) : Except Error (Option Coef
 def normalizedCoefficientReference (numerator : Int) (exponent : Nat) :
     Except Error (Option Coefficient) :=
   (normalize 128 numerator exponent).finish
+
+private theorem coefficient_same_value_trans {left middle right : Coefficient}
+    (first : left.SameValue middle) (second : middle.SameValue right) : left.SameValue right := by
+  change left.numerator * (2 : Int) ^ right.exponent = right.numerator * (2 : Int) ^ left.exponent
+  apply Int.eq_of_mul_eq_mul_right
+    (Int.ne_of_gt (Int.pow_pos (m := middle.exponent) (by decide : 0 < (2 : Int))))
+  calc
+    left.numerator * (2 : Int) ^ right.exponent * (2 : Int) ^ middle.exponent =
+        left.numerator * (2 : Int) ^ middle.exponent * (2 : Int) ^ right.exponent :=
+      Int.mul_right_comm _ _ _
+    _ = middle.numerator * (2 : Int) ^ left.exponent * (2 : Int) ^ right.exponent :=
+      congrArg (· * (2 : Int) ^ right.exponent) first
+    _ = middle.numerator * (2 : Int) ^ right.exponent * (2 : Int) ^ left.exponent :=
+      Int.mul_right_comm _ _ _
+    _ = right.numerator * (2 : Int) ^ middle.exponent * (2 : Int) ^ left.exponent :=
+      congrArg (· * (2 : Int) ^ left.exponent) second
+    _ = right.numerator * (2 : Int) ^ left.exponent * (2 : Int) ^ middle.exponent :=
+      Int.mul_right_comm _ _ _
+
+/-- The normalization budget covers every dyadic with at most 128 denominator bits. -/
+theorem normalizedCoefficientReference_sameValue (left right : Coefficient)
+    (leftWithin : left.exponent ≤ 128) (rightWithin : right.exponent ≤ 128)
+    (same : left.SameValue right) :
+    normalizedCoefficientReference left.numerator left.exponent =
+      normalizedCoefficientReference right.numerator right.exponent := by
+  unfold normalizedCoefficientReference
+  congr 1
+  apply (Coefficient.canonical_eq_iff_same_value _ _
+    (normalize_canonical_of_exponent _ _ _ leftWithin)
+    (normalize_canonical_of_exponent _ _ _ rightWithin)).mpr
+  apply coefficient_same_value_trans (normalize_same_value 128 left.numerator left.exponent)
+  exact coefficient_same_value_trans same (Eq.symm (normalize_same_value 128 right.numerator right.exponent))
 
 private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
     Except Error (Option Coefficient) := do
@@ -925,6 +973,33 @@ private theorem legacyCoordinate_value (numerator : Int) (exponent : Nat) (resul
     subst result
     exact normalize_same_value 128 numerator exponent
 
+/-- A canonical dyadic that fits the legacy signed numerator and denominator limits. -/
+def LegacyCoordinateValid (value : Coefficient) : Prop :=
+  -((2 : Int) ^ 127) ≤ value.numerator ∧ value.numerator < (2 : Int) ^ 127 ∧
+    value.exponent ≤ 126 ∧ value.Canonical
+
+/-- All four coordinates satisfy the legacy executable representation contract. -/
+structure LegacyCoordinates.Valid (legacy : LegacyCoordinates) : Prop where
+  a : LegacyCoordinateValid legacy.a
+  b : LegacyCoordinateValid legacy.b
+  c : LegacyCoordinateValid legacy.c
+  d : LegacyCoordinateValid legacy.d
+
+private theorem legacyInput_valid (coordinate : Coefficient) (valid : LegacyCoordinateValid coordinate) :
+    legacyInput coordinate = .ok coordinate := by
+  obtain ⟨lower, upper, exponent, canonical⟩ := valid
+  have fits : legacyNumeratorFits coordinate.numerator = true := by
+    unfold legacyNumeratorFits
+    have lt : decide (coordinate.numerator < legacySignedLimit) = true := decide_eq_true upper
+    have le : decide (-legacySignedLimit ≤ coordinate.numerator) = true := decide_eq_true lower
+    rw [le, lt]
+    rfl
+  have within : ¬coordinate.exponent > maxLegacyExponent := by
+    change ¬ coordinate.exponent > 126
+    omega
+  simp [legacyInput, legacyCoordinate, normalize_of_canonical _ _ canonical, fits, within,
+    pure, Except.pure] <;> rfl
+
 private theorem legacyInput_value (input result : Coefficient)
     (computed : legacyInput input = .ok result) : result.SameValue input := by
   unfold legacyInput at computed
@@ -996,6 +1071,22 @@ theorem checkedFromLegacy_terms (legacy : LegacyCoordinates) (result : Scalar)
       refine ⟨coordinates, LegacyCoordinates.mapM_value _ legacyInput_value _ _ normalized, narrowed, output, ?_⟩
       cases computed
       rfl
+
+/-- The forward path uses the exact supplied coordinates when they satisfy the legacy contract. -/
+theorem checkedFromLegacy_valid_terms (legacy : LegacyCoordinates) (valid : legacy.Valid) :
+    (checkedFromLegacy legacy).map Scalar.terms =
+      ((legacyBasisTerms legacy).mapM (fun term =>
+        (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+          (Option.map (Term.mk term.phase)))).map (List.filterMap id) := by
+  have normalized : legacy.mapM legacyInput = .ok legacy := by
+    cases legacy
+    simp [LegacyCoordinates.mapM, legacyInput_valid _ valid.a, legacyInput_valid _ valid.b,
+      legacyInput_valid _ valid.c, legacyInput_valid _ valid.d, bind, Except.bind, pure, Except.pure]
+  unfold checkedFromLegacy
+  simp only [normalized, bind, Except.bind]
+  cases (legacyBasisTerms legacy).mapM (fun term =>
+      (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+        (Option.map (Term.mk term.phase))) <;> rfl
 
 private theorem narrowedLegacyTerms_properties (terms : List Term) (narrowed : List (Option Term))
     (ordered : terms.Pairwise (fun left right => phaseOrder left.phase right.phase = .lt))
@@ -1964,6 +2055,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms Coefficient.exists_unique_canonical
 #print axioms Coefficient.combine_of_fits
 #print axioms normalizedCoefficientReference_value
+#print axioms normalizedCoefficientReference_sameValue
 #print axioms Term.checkedNeg_coordinates
 #print axioms termNegReference_spec
 #print axioms checkedNeg_terms
@@ -1977,6 +2069,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms accumulateProduct_support_bound
 #print axioms checkedMul_terms
 #print axioms checkedFromLegacy_terms
+#print axioms checkedFromLegacy_valid_terms
 #print axioms checkedFromLegacy_canonical
 #print axioms checkedToLegacy_none_iff
 #print axioms checkedToLegacy_values

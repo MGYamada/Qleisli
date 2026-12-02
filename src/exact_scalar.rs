@@ -318,6 +318,17 @@ impl Term {
     }
 }
 
+fn append_legacy_term(
+    mut terms: Vec<Term>,
+    phase: Phase,
+    (numerator, exponent): (i128, u32),
+) -> Result<Vec<Term>, ScalarError> {
+    if let Some(coefficient) = finish_coefficient(numerator, exponent)? {
+        terms.push(Term { phase, coefficient });
+    }
+    Ok(terms)
+}
+
 /// A finite, phase-sorted sequence with nonzero canonical coefficients.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SparseScalar(Vec<Term>);
@@ -351,19 +362,19 @@ impl SparseScalar {
     pub fn checked_from_legacy(value: Exact) -> Result<Self, ScalarError> {
         let [a, (b, b_exponent), c, (d, d_exponent)] = value.dyadics();
         let (sum, difference, exponent) = legacy_basis_coefficients(b, b_exponent, d, d_exponent)?;
-        let coordinates = [a, (sum, exponent), c, (difference, exponent)];
-        let mut terms = Vec::new();
-        let mut index = 0;
-        while index < coordinates.len() {
-            let (numerator, exponent) = coordinates[index];
-            if let Some(coefficient) = finish_coefficient(numerator, exponent)? {
-                terms.push(Term {
-                    phase: LEGACY_PHASES[index],
-                    coefficient,
-                });
-            }
-            index += 1;
-        }
+        Self::from_legacy_basis(a, (sum, exponent), c, (difference, exponent))
+    }
+
+    fn from_legacy_basis(
+        a: (i128, u32),
+        u: (i128, u32),
+        c: (i128, u32),
+        v: (i128, u32),
+    ) -> Result<Self, ScalarError> {
+        let terms = append_legacy_term(Vec::new(), LEGACY_PHASES[0], a)?;
+        let terms = append_legacy_term(terms, LEGACY_PHASES[1], u)?;
+        let terms = append_legacy_term(terms, LEGACY_PHASES[2], c)?;
+        let terms = append_legacy_term(terms, LEGACY_PHASES[3], v)?;
         Ok(Self(terms))
     }
 

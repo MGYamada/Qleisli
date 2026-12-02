@@ -290,6 +290,7 @@ def KernelLegacyBasisValue (legacy : QleisliKernel.RInfScalar.LegacyCoordinates)
     (answer : core.result.Result (I128 × I128 × U32) ScalarError) : Prop :=
   match answer with
   | .Ok (sum, difference, exponent) =>
+    exponent.val ≤ max legacy.b.exponent legacy.d.exponent ∧
     ∃ first third : QleisliKernel.RInfScalar.Term,
       (QleisliKernel.RInfScalar.legacyBasisTerms legacy)[1]? = some first ∧
       (QleisliKernel.RInfScalar.legacyBasisTerms legacy)[3]? = some third ∧
@@ -315,7 +316,7 @@ theorem extracted_legacy_basis_agrees_with_kernel
     let left := b.val * (2 : Int) ^ (common - bExponent.val)
     let right := d.val * (2 : Int) ^ (common - dExponent.val)
     obtain ⟨within, sumValue, differenceValue⟩ := exactValue
-    exact ⟨⟨⟨1, 3⟩, ⟨left + right, common⟩⟩, ⟨⟨3, 3⟩, ⟨right - left, common⟩⟩, rfl, rfl,
+    exact ⟨within, ⟨⟨1, 3⟩, ⟨left + right, common⟩⟩, ⟨⟨3, 3⟩, ⟨right - left, common⟩⟩, rfl, rfl,
       scaled_same_value _ _ _ _ within sumValue, scaled_same_value _ _ _ _ within differenceValue⟩
 
 #print axioms extracted_legacy_alignment

@@ -75,6 +75,9 @@ complex evaluation. When both conversions succeed, either round trip restores
 the exact input coordinates.
 The extracted Rust basis arithmetic gives the same two wide dyadic values
 as the Lean forward conversion before narrowing.
+On well-formed inputs, every successful extracted Rust forward conversion
+produces the same canonical term list as Lean. The four-term packing stage
+also agrees on the typed narrowing error.
 
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.

@@ -79,6 +79,8 @@ development milestones from the scope of their evidence.
   both coordinate round trips when the conversions succeed.
   Verify extracted Rust alignment, checked wide sums and differences, and
   the two changed R₃ coordinates before sparse narrowing.
+  Prove that successful extracted Rust forward R₃ conversion produces the
+  production Lean term list, including zero removal and phase order.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

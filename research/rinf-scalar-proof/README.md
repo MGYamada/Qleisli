@@ -127,6 +127,12 @@ model and the independent production Lean scalar before checking the proofs.
   numerator in half before adding or subtracting and still preserve the full
   dyadic value. The extracted forward basis arithmetic agrees with the two
   changed production Lean coordinates on success.
+- `LegacyForward.lean` relates the extracted reads of all four legacy
+  coordinates to their stored dyadics. It proves that the fixed-width
+  appender matches Lean's normalization, removal of zero terms, phase order
+  and typed narrowing errors. Every successful extracted public forward
+  conversion on well-formed legacy coordinates yields exactly the same
+  stored terms as the production Lean conversion.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
