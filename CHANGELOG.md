@@ -98,6 +98,8 @@ development milestones from the scope of their evidence.
   and vector, and connect the executed Rust equality comparison to it.
   Characterize the actual Lean unsigned and signed wire field readers by
   the exact printed decimal spelling and their machine word ranges.
+  Prove both round trips for the production Lean wire codec, including
+  exact reconstruction of accepted bytes and the bounds on a full support.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

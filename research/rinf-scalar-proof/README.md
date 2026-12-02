@@ -166,6 +166,10 @@ model and the independent production Lean scalar before checking the proofs.
   `signed_eq_ok_iff` give both directions of exact decimal acceptance.
   They bind the actual string parser to the byte length, word range and
   unique spelling, including rejection of leading zeroes and negative zero.
+- The production Lean theorem `decode_eq_ok_iff` characterizes acceptance
+  through the actual codec. Every accepted string is recovered exactly by
+  encoding its result. Every canonical support within the word, exponent
+  and term limits encodes within the byte limit and decodes to that support.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

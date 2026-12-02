@@ -172,6 +172,8 @@ def main : IO Unit := do
   expectError (checkedMul full full) .capacity
   for wire in ["rinfty-sparse-v1\n0", "rinfty-sparse-v1\n0\r\n", "rinfty-sparse-v1\n00\n",
       "rinfty-sparse-v1\n0\n\n", "rinfty-sparse-v1\n1\n", "rinfty-sparse-v1\n1\n0 0 -0 0\n",
+      "rinfty-sparse-v1\n1\n 0 0 1 0\n", "rinfty-sparse-v1\n1\n0  0 1 0\n",
+      "rinfty-sparse-v1\n1\n0 0 1 0 \n", "rinfty-sparse-v1\n1\n0 0 1\t0\n",
       "rinfty-sparse-v1\n1\n0 0 2 1\n", "rinfty-sparse-v1\n1\n0 2 1 0\n",
       "rinfty-sparse-v1\n1\n1 1 1 0\n", "rinfty-sparse-v1\n1\n2 4 1 0\n",
       "rinfty-sparse-v1\n2\n3 4 1 0\n5 5 1 0\n", "rinfty-sparse-v1\n2\n1 3 1 0\n1 3 -1 0\n"] do

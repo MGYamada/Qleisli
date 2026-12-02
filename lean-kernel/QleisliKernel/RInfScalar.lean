@@ -1714,11 +1714,149 @@ private def validateWireTerm (phase : Phase) (coefficient : Coefficient) : Excep
   else if !phase.valid || !coefficient.valid then .error .invalidWire
   else .ok ⟨phase, coefficient⟩
 
+private def splitWireFields (field : String) (separator : Char) : List String :=
+  (field.split separator).toList.map String.Slice.copy
+
+/-- A single-character split preserves the original message, including empty fields. -/
+private theorem rejoin_wire_fields (field : String) (separator : Char) :
+    String.intercalate (String.singleton separator) (splitWireFields field separator) = field := by
+  apply String.toList_inj.mp
+  simp only [splitWireFields, String.toList_intercalate, String.toList_singleton,
+    String.toList_split_char, List.map_map, Function.comp_def, String.toList_ofList]
+  change [separator].intercalate ((field.toList.splitOn separator).map id) = field.toList
+  rw [List.map_id, List.intercalate_splitOn]
+
+/-- Joining fields and then splitting is exact when no field contains the separator. -/
+private theorem split_joined_fields (fields : List String) (separator : Char)
+    (nonempty : fields ≠ []) (safe : ∀ field ∈ fields, separator ∉ field.toList) :
+    splitWireFields (String.intercalate (String.singleton separator) fields) separator = fields := by
+  simp only [splitWireFields, String.toList_split_intercalate safe, nonempty, ite_false]
+
+private theorem wire_endsWith_singleton (body : String) (c : Char) :
+    (body ++ String.singleton c).endsWith c = true :=
+  String.endsWith_char_iff_exists_append.mpr ⟨body, rfl⟩
+
+private theorem wire_dropEnd_singleton (body : String) (c : Char) :
+    ((body ++ String.singleton c).dropEnd 1).toString = body := by
+  apply String.toList_inj.mp
+  have dropped := String.toList_copy_dropEnd (s := body ++ String.singleton c) (n := 1)
+  change ((body ++ String.singleton c).dropEnd 1).toString.toList =
+    (body ++ String.singleton c).toList.take ((body ++ String.singleton c).toList.length - 1) at dropped
+  rw [dropped]
+  simp
+
+private theorem wire_recover_suffix (wire : String) (c : Char)
+    (ending : wire.endsWith c = true) :
+    (wire.dropEnd 1).toString ++ String.singleton c = wire := by
+  obtain ⟨body, rfl⟩ := String.endsWith_char_iff_exists_append.mp ending
+  rw [wire_dropEnd_singleton]
+
 private def parseTerm (line : String) : Except Error Term := do
-  let [phaseNum, phaseExp, coeffNum, coeffExp] := line.splitOn " " | throw .invalidWire
+  let [phaseNum, phaseExp, coeffNum, coeffExp] := splitWireFields line ' ' | throw .invalidWire
   let phase := ⟨← unsigned phaseNum, ← unsigned phaseExp⟩
   let coeff := ⟨← signed coeffNum, ← unsigned coeffExp⟩
   validateWireTerm phase coeff
+
+private def wireTermFields (term : Term) : List String :=
+  [toString term.phase.numerator, toString term.phase.exponent,
+    toString term.coefficient.numerator, toString term.coefficient.exponent]
+
+private def renderWireTerm (term : Term) : String :=
+  String.intercalate (String.singleton ' ') (wireTermFields term)
+
+structure WireTermValid (term : Term) : Prop where
+  phaseNumerator : term.phase.numerator < 2 ^ 64
+  exponents : max term.phase.exponent term.coefficient.exponent ≤ 1000000
+  coefficient : -((2 : Int) ^ 63) ≤ term.coefficient.numerator ∧ term.coefficient.numerator < (2 : Int) ^ 63
+  phaseCanonical : term.phase.valid = true
+  coefficientCanonical : term.coefficient.valid = true
+
+private theorem numeric_digits_exclude (n : Nat) (delim : Char) (notDigit : delim.isDigit = false) :
+    delim ∉ (toString n).toList := by
+  intro member
+  have impossible := (WireDecimal.print_is_canonical_decimal n).valid delim member
+  rw [notDigit] at impossible
+  contradiction
+
+private theorem signed_digits_exclude (n : Int) (delim : Char) (notDigit : delim.isDigit = false)
+    (notSign : delim ≠ '-') : delim ∉ (toString n).toList := by
+  cases n with
+  | ofNat magnitude => exact numeric_digits_exclude _ _ notDigit
+  | negSucc smaller =>
+    change delim ∉ ("-" ++ toString (smaller + 1)).toList
+    simp only [String.toList_append, List.mem_append]
+    exact fun found => found.elim (fun sign => notSign (List.mem_singleton.mp sign))
+      (numeric_digits_exclude _ _ notDigit)
+
+private theorem split_rendered_wire_term (term : Term) :
+    splitWireFields (renderWireTerm term) ' ' = wireTermFields term := by
+  unfold renderWireTerm
+  apply split_joined_fields
+  · simp [wireTermFields]
+  · intro field member
+    simp only [wireTermFields, List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl | rfl | rfl
+    · exact numeric_digits_exclude _ _ (by decide)
+    · exact numeric_digits_exclude _ _ (by decide)
+    · exact signed_digits_exclude _ _ (by decide) (by decide)
+    · exact numeric_digits_exclude _ _ (by decide)
+
+private theorem validateWireTerm_eq_ok_iff (phase : Phase) (coefficient : Coefficient) (term : Term) :
+    validateWireTerm phase coefficient = .ok term ↔
+      term = ⟨phase, coefficient⟩ ∧ max phase.exponent coefficient.exponent ≤ 1000000 ∧
+        phase.valid = true ∧ coefficient.valid = true := by
+  unfold validateWireTerm maxExponent
+  by_cases fits : max phase.exponent coefficient.exponent ≤ 1000000
+  · have notWide : ¬ 1000000 < max phase.exponent coefficient.exponent := Nat.not_lt_of_ge fits
+    simp only [notWide, ite_false, fits, true_and]
+    cases phase.valid <;> cases coefficient.valid <;> simp [eq_comm]
+  · have wide : 1000000 < max phase.exponent coefficient.exponent := Nat.lt_of_not_ge fits
+    simp [wide, fits]
+
+/-- The actual line reader accepts exactly a canonical term's rendering and preserves the term. -/
+theorem parseTerm_eq_ok_iff (line : String) (term : Term) :
+    parseTerm line = .ok term ↔ line = renderWireTerm term ∧ WireTermValid term := by
+  constructor
+  · intro parsed
+    unfold parseTerm at parsed
+    split at parsed
+    · rename_i phaseNum phaseExp coeffNum coeffExp fields
+      cases numerator : unsigned phaseNum with
+      | error error => simp [numerator, bind, Except.bind] at parsed
+      | ok p =>
+        cases exponent : unsigned phaseExp with
+        | error error => simp [numerator, exponent, bind, Except.bind] at parsed
+        | ok e =>
+          cases coefficient : signed coeffNum with
+          | error error => simp [numerator, exponent, coefficient, bind, Except.bind] at parsed
+          | ok n =>
+            cases scale : unsigned coeffExp with
+            | error error => simp [numerator, exponent, coefficient, scale, bind, Except.bind] at parsed
+            | ok k =>
+              simp only [numerator, exponent, coefficient, scale, bind, Except.bind] at parsed
+              obtain ⟨rfl, exponentLimit, validPhase, validCoefficient⟩ :=
+                (validateWireTerm_eq_ok_iff _ _ term).mp parsed
+              obtain ⟨pField, pFits⟩ := (unsigned_eq_ok_iff _ _).mp numerator
+              have eField := ((unsigned_eq_ok_iff _ _).mp exponent).1
+              obtain ⟨nField, nFits⟩ := (signed_eq_ok_iff _ _).mp coefficient
+              have kField := ((unsigned_eq_ok_iff _ _).mp scale).1
+              refine ⟨?_, ⟨pFits, exponentLimit, nFits, validPhase, validCoefficient⟩⟩
+              have rebuilt := rejoin_wire_fields line ' '
+              rw [fields, pField, eField, nField, kField] at rebuilt
+              exact rebuilt.symm
+    · cases parsed
+  · rintro ⟨rfl, valid⟩
+    have numerator := (unsigned_eq_ok_iff _ _).mpr ⟨rfl, valid.phaseNumerator⟩
+    have pBound := Nat.le_trans (Nat.le_max_left _ _) valid.exponents
+    have exponent := (unsigned_eq_ok_iff _ _).mpr ⟨rfl, show term.phase.exponent < 2 ^ 64 by omega⟩
+    have coefficient := (signed_eq_ok_iff _ _).mpr ⟨rfl, valid.coefficient⟩
+    have kBound := Nat.le_trans (Nat.le_max_right _ _) valid.exponents
+    have scale := (unsigned_eq_ok_iff _ _).mpr ⟨rfl, show term.coefficient.exponent < 2 ^ 64 by omega⟩
+    unfold parseTerm
+    rw [split_rendered_wire_term]
+    simp only [wireTermFields, numerator, exponent, coefficient, scale, bind, Except.bind]
+    exact (validateWireTerm_eq_ok_iff _ _ _).mpr ⟨by cases term; rfl, valid.exponents,
+      valid.phaseCanonical, valid.coefficientCanonical⟩
 
 private def parseTermsStep (reversed : List Term) (line : String) : Except Error (List Term) :=
   match parseTerm line with
@@ -1743,41 +1881,8 @@ private theorem phaseOrder_lt_trans (first middle last : Phase)
   rw [phaseOrder_numeratorAtLevel _ _ level firstFits lastFits]
   exact Nat.compare_eq_lt.mpr (Nat.lt_trans (Nat.compare_eq_lt.mp left) (Nat.compare_eq_lt.mp right))
 
-private theorem validateWireTerm_valid (phase : Phase) (coefficient : Coefficient) (term : Term)
-    (parsed : validateWireTerm phase coefficient = .ok term) :
-    term.phase.valid = true ∧ term.coefficient.valid = true := by
-  unfold validateWireTerm at parsed
-  split at parsed
-  · cases parsed
-  · split at parsed
-    · cases parsed
-    · rename_i accepted
-      cases parsed
-      simpa [Bool.or_eq_true] using accepted
-
-private theorem parseTerm_valid (line : String) (term : Term) (parsed : parseTerm line = .ok term) :
-    term.phase.valid = true ∧ term.coefficient.valid = true := by
-  unfold parseTerm at parsed
-  split at parsed
-  · rename_i phaseNum phaseExp coeffNum coeffExp fields
-    cases numerator : unsigned phaseNum with
-    | error error => simp [numerator, bind, Except.bind] at parsed
-    | ok p =>
-      cases exponent : unsigned phaseExp with
-      | error error => simp [numerator, exponent, bind, Except.bind] at parsed
-      | ok e =>
-        cases coefficient : signed coeffNum with
-        | error error => simp [numerator, exponent, coefficient, bind, Except.bind] at parsed
-        | ok n =>
-          cases scale : unsigned coeffExp with
-          | error error => simp [numerator, exponent, coefficient, scale, bind, Except.bind] at parsed
-          | ok k =>
-            simp only [numerator, exponent, coefficient, scale, bind, Except.bind] at parsed
-            exact validateWireTerm_valid _ _ term parsed
-  · cases parsed
-
 private def ReversedCanonical (terms : List Term) : Prop :=
-  (∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true) ∧
+  (∀ term ∈ terms, WireTermValid term) ∧
     terms.Pairwise (fun later earlier => phaseOrder earlier.phase later.phase = .lt)
 
 private theorem parseTermsStep_canonical (line : String) (input output : List Term)
@@ -1793,7 +1898,7 @@ private theorem parseTermsStep_canonical (line : String) (input output : List Te
       cases parsed
       refine ⟨fun earlier found => ?_, List.pairwise_cons.mpr ⟨?_, canonical.2⟩⟩
       · rcases List.mem_cons.mp found with rfl | member
-        · exact parseTerm_valid line _ actual
+        · exact ((parseTerm_eq_ok_iff line _).mp actual).2
         · exact canonical.1 earlier member
       · cases input with
         | nil => simp
@@ -1821,8 +1926,9 @@ private theorem parseTerms_fold_canonical (lines : List String) (input output : 
       simp only [step, bind, Except.bind] at parsed
       exact ih next (parseTermsStep_canonical line input next canonical step) parsed
 
-private theorem parseTerms_canonical (lines : List String) (terms : List Term)
-    (parsed : parseTerms lines = .ok terms) : (Scalar.mk terms).Canonical := by
+private theorem parseTerms_checked (lines : List String) (terms : List Term)
+    (parsed : parseTerms lines = .ok terms) :
+    (Scalar.mk terms).Canonical ∧ ∀ term ∈ terms, WireTermValid term := by
   unfold parseTerms at parsed
   cases folded : lines.foldlM parseTermsStep [] with
   | error error => simp [folded, Except.map] at parsed
@@ -1830,18 +1936,53 @@ private theorem parseTerms_canonical (lines : List String) (terms : List Term)
     simp only [folded, Except.map] at parsed
     cases parsed
     have canonical := parseTerms_fold_canonical lines [] reversed (by simp [ReversedCanonical]) folded
-    exact ⟨fun term found => canonical.1 term (List.mem_reverse.mp found),
-      List.pairwise_reverse.mpr canonical.2⟩
+    have valid term (found : term ∈ reversed.reverse) :=
+      canonical.1 term (List.mem_reverse.mp found)
+    exact ⟨⟨fun term found => ⟨(valid term found).phaseCanonical, (valid term found).coefficientCanonical⟩,
+      List.pairwise_reverse.mpr canonical.2⟩, valid⟩
 
-private def decodeLines (wire : String) : Except Error (List String) := do
-  if wire.utf8ByteSize > maxWireBytes then throw .capacity
-  if !wire.endsWith "\n" then throw .invalidWire
-  let version :: countField :: lines := (wire.dropEnd 1).toString.splitOn "\n" | throw .invalidWire
-  if version != wireVersion then throw .invalidWire
-  let count ← unsigned countField
-  if count > maxTerms then throw .capacity
-  if lines.length != count then throw .invalidWire
-  return lines
+private theorem parseTerms_fold_rendered (lines : List String) (input output : List Term)
+    (parsed : lines.foldlM parseTermsStep input = .ok output) :
+    output.reverse.map renderWireTerm = input.reverse.map renderWireTerm ++ lines := by
+  induction lines generalizing input with
+  | nil =>
+    cases parsed
+    simp
+  | cons line rest ih =>
+    rw [List.foldlM_cons] at parsed
+    cases one : parseTerm line with
+    | error failure => simp [parseTermsStep, one, bind, Except.bind] at parsed
+    | ok term =>
+      by_cases disorder : input.head?.any
+          (fun previous => phaseOrder previous.phase term.phase != .lt) = true
+      · simp [parseTermsStep, one, disorder, bind, Except.bind] at parsed
+      · simp only [parseTermsStep, one, disorder, bind, Except.bind] at parsed
+        have spelling := ((parseTerm_eq_ok_iff line term).mp one).1
+        rw [ih (term :: input) parsed, List.reverse_cons, List.map_append]
+        simp [spelling]
+
+private theorem parseTerms_rendered (lines : List String) (terms : List Term)
+    (parsed : parseTerms lines = .ok terms) :
+    terms.map renderWireTerm = lines := by
+  unfold parseTerms at parsed
+  cases folded : lines.foldlM parseTermsStep [] with
+  | error failure => simp [folded, Except.map] at parsed
+  | ok reversed =>
+    simp only [folded, Except.map] at parsed
+    cases parsed
+    simpa using parseTerms_fold_rendered lines [] reversed folded
+
+private def decodeLines (wire : String) : Except Error (List String) :=
+  if wire.utf8ByteSize > maxWireBytes then .error .capacity
+  else if !wire.endsWith '\n' then .error .invalidWire
+  else match splitWireFields (wire.dropEnd 1).toString '\n' with
+    | version :: countField :: lines =>
+      if version != wireVersion then .error .invalidWire
+      else (unsigned countField).bind fun count =>
+        if count > maxTerms then .error .capacity
+        else if lines.length != count then .error .invalidWire
+        else .ok lines
+    | _ => .error .invalidWire
 
 def decode (wire : String) : Except Error Scalar := do
   let lines ← decodeLines wire
@@ -1853,24 +1994,246 @@ theorem decode_refuses_oversized (wire : String) (oversized : 256 * 1024 < wire.
   have limit : maxWireBytes < wire.utf8ByteSize := oversized
   simp [decode, decodeLines, limit, bind, Except.bind] <;> rfl
 
+private theorem decode_parts (wire : String) (scalar : Scalar) (decoded : decode wire = .ok scalar) :
+    ∃ lines, decodeLines wire = .ok lines ∧ parseTerms lines = .ok scalar.terms := by
+  cases framing : decodeLines wire with
+  | error failure => simp [decode, framing, bind, Except.bind] at decoded
+  | ok lines =>
+    cases payload : parseTerms lines with
+    | error failure => simp [decode, framing, payload, bind, Except.bind] at decoded
+    | ok terms =>
+      have result : Scalar.mk terms = scalar := by
+        simpa [decode, framing, payload, bind, Except.bind, pure, Except.pure] using decoded
+      subst scalar
+      exact ⟨lines, rfl, payload⟩
+
 /-- Every successful decode produces a canonical stored term list. -/
 theorem decode_canonical (wire : String) (scalar : Scalar) (decoded : decode wire = .ok scalar) :
     scalar.Canonical := by
-  cases framing : decodeLines wire with
-  | error error => simp [decode, framing, bind, Except.bind] at decoded
-  | ok lines =>
-    cases payload : parseTerms lines with
-    | error error => simp [decode, framing, payload, bind, Except.bind] at decoded
-    | ok terms =>
-      have equality : Scalar.mk terms = scalar := by
-        simpa [decode, framing, payload, bind, Except.bind, pure, Except.pure] using decoded
-      rw [← equality]
-      exact parseTerms_canonical lines terms payload
+  obtain ⟨lines, _, payload⟩ := decode_parts wire scalar decoded
+  simpa using (parseTerms_checked lines scalar.terms payload).1
+
+private def wireFields (scalar : Scalar) : List String :=
+  wireVersion :: toString scalar.terms.length :: scalar.terms.map renderWireTerm
 
 def encode (scalar : Scalar) : String :=
-  let header := s!"{wireVersion}\n{scalar.terms.length}\n"
-  String.join (header :: scalar.terms.map fun ⟨phase, coeff⟩ =>
-    s!"{phase.numerator} {phase.exponent} {coeff.numerator} {coeff.exponent}\n")
+  String.join ((wireFields scalar).map (· ++ "\n"))
+
+private theorem join_wire_lines (first : String) (rest : List String) :
+    String.join ((first :: rest).map (· ++ "\n")) =
+      String.intercalate (String.singleton '\n') (first :: rest) ++ String.singleton '\n' := by
+  induction rest generalizing first with
+  | nil => simp
+  | cons next rest ih =>
+    rw [List.map_cons, String.join_cons, String.intercalate_cons_cons, ih]
+    simp only [String.append_assoc]
+    rfl
+
+private theorem decodeLines_rendered (wire : String) (lines : List String)
+    (parsed : decodeLines wire = .ok lines) :
+    (wire = String.intercalate (String.singleton '\n') (wireVersion :: toString lines.length :: lines)
+      ++ String.singleton '\n') ∧ lines.length ≤ maxTerms := by
+  unfold decodeLines at parsed
+  split at parsed
+  · cases parsed
+  · split at parsed
+    · cases parsed
+    · rename_i ending
+      have lf : wire.endsWith '\n' = true := by simpa using ending
+      split at parsed
+      · rename_i version countField rest fields
+        split at parsed
+        · cases parsed
+        · rename_i versionMatches
+          have versionOk : version = wireVersion := by simpa [bne_iff_ne] using versionMatches
+          cases readCount : unsigned countField with
+          | error failure => simp [readCount, Except.bind] at parsed
+          | ok count =>
+            simp only [readCount, Except.bind] at parsed
+            split at parsed
+            · cases parsed
+            · rename_i countBound
+              split at parsed
+              · cases parsed
+              · rename_i lengthMatches
+                have lengthOk : rest.length = count := by simpa [bne_iff_ne] using lengthMatches
+                have countSpelling := ((unsigned_eq_ok_iff countField count).mp readCount).1
+                have equalLines : rest = lines := Except.ok.inj parsed
+                subst lines
+                refine ⟨?_, lengthOk ▸ Nat.ge_of_not_lt countBound⟩
+                rw [← wire_recover_suffix wire '\n' lf,
+                  ← rejoin_wire_fields (wire.dropEnd 1).toString '\n', fields,
+                  versionOk, countSpelling, lengthOk]
+      · cases parsed
+
+/-- Successful decoding preserves every byte of the canonical message. -/
+theorem encode_of_decode (wire : String) (scalar : Scalar) (decoded : decode wire = .ok scalar) :
+    encode scalar = wire := by
+  obtain ⟨lines, framing, payload⟩ := decode_parts wire scalar decoded
+  have rendered := parseTerms_rendered lines scalar.terms payload
+  have lengthEq : scalar.terms.length = lines.length := by
+    simpa using congrArg List.length rendered
+  simp only [encode, wireFields, join_wire_lines]
+  rw [lengthEq, rendered]
+  exact (decodeLines_rendered wire lines framing).1.symm
+
+private theorem parseTerms_fold_encoded (terms input : List Term)
+    (valid : ∀ term ∈ terms, WireTermValid term)
+    (ordered : (input.reverse ++ terms).Pairwise (fun a b => phaseOrder a.phase b.phase = .lt)) :
+    (terms.map renderWireTerm).foldlM parseTermsStep input = .ok (terms.reverse ++ input) := by
+  induction terms generalizing input with
+  | nil => rfl
+  | cons term rest ih =>
+    have rendered : parseTerm (renderWireTerm term) = .ok term :=
+      (parseTerm_eq_ok_iff _ _).mpr ⟨rfl, valid term (by simp)⟩
+    have step : parseTermsStep input (renderWireTerm term) = .ok (term :: input) := by
+      cases input with
+      | nil => simp [parseTermsStep, rendered]
+      | cons previous tail =>
+        have before := (List.pairwise_append.mp ordered).2.2 previous (by simp) term (by simp)
+        simp [parseTermsStep, rendered, before]
+    have nextOrdered : ((term :: input).reverse ++ rest).Pairwise
+        (fun a b => phaseOrder a.phase b.phase = .lt) := by
+      simpa using ordered
+    have folded := ih (term :: input)
+      (fun later member => valid later (List.mem_cons_of_mem term member)) nextOrdered
+    simp only [List.map_cons, List.foldlM_cons, step, bind, Except.bind, folded, List.reverse_cons,
+      List.append_assoc, List.singleton_append]
+
+private theorem parseTerms_encoded (scalar : Scalar)
+    (valid : ∀ term ∈ scalar.terms, WireTermValid term)
+    (canonical : scalar.Canonical) :
+    parseTerms (scalar.terms.map renderWireTerm) = .ok scalar.terms := by
+  have ordered : (([] : List Term).reverse ++ scalar.terms).Pairwise
+      (fun a b => phaseOrder a.phase b.phase = .lt) := by
+    simpa using canonical.2
+  simp [parseTerms, parseTerms_fold_encoded scalar.terms [] valid ordered, Except.map]
+
+private theorem decimal_byte_bound (n digits : Nat) (positive : 0 < digits) (fits : n < 10 ^ digits) :
+    (toString n).utf8ByteSize ≤ digits := by
+  rw [Nat.toString_eq_ofList_toDigits, WireDecimal.utf8_size_of_decimal_digits _
+    (WireDecimal.decimal_print_canonical n).valid]
+  exact (Nat.length_toDigits_le_iff (by decide : 1 < 10) positive).mpr fits
+
+private theorem signed_byte_bound (n : Int) (fits : n.natAbs < 2 ^ 64) :
+    (toString n).utf8ByteSize ≤ 21 := by
+  cases n with
+  | ofNat magnitude =>
+    exact Nat.le_trans (WireDecimal.print_decimal_capacity magnitude fits) (by decide)
+  | negSucc smaller =>
+    change ("-" ++ toString (smaller + 1)).utf8ByteSize ≤ 21
+    rw [String.utf8ByteSize_append]
+    have bytes := WireDecimal.print_decimal_capacity (smaller + 1) fits
+    change 1 + (toString (smaller + 1)).utf8ByteSize ≤ 21
+    omega
+
+private theorem renderedTerm_byte_bound (term : Term) (valid : WireTermValid term) :
+    (renderWireTerm term).utf8ByteSize ≤ 58 := by
+  have p := WireDecimal.print_decimal_capacity _ valid.phaseNumerator
+  have phaseBound := Nat.le_trans (Nat.le_max_left _ _) valid.exponents
+  have coeffBound := Nat.le_trans (Nat.le_max_right _ _) valid.exponents
+  have e := decimal_byte_bound term.phase.exponent 7 (by decide) (by omega)
+  have k := decimal_byte_bound term.coefficient.exponent 7 (by decide) (by omega)
+  obtain ⟨lower, upper⟩ := valid.coefficient
+  have n := signed_byte_bound term.coefficient.numerator (by omega)
+  simp only [renderWireTerm, wireTermFields, String.intercalate_cons_cons, String.intercalate_singleton,
+    String.utf8ByteSize_append]
+  change ((toString term.phase.numerator).utf8ByteSize + 1 +
+    ((toString term.phase.exponent).utf8ByteSize + 1 +
+      ((toString term.coefficient.numerator).utf8ByteSize + 1 +
+        (toString term.coefficient.exponent).utf8ByteSize))) ≤ 58
+  omega
+
+private theorem renderedTerm_excludes_lf (term : Term) : '\n' ∉ (renderWireTerm term).toList := by
+  simp only [renderWireTerm, wireTermFields, String.intercalate_cons_cons, String.intercalate_singleton,
+    String.toList_append, List.mem_append]
+  have natural (n : Nat) := numeric_digits_exclude n '\n' (by decide)
+  have signedNumerator := signed_digits_exclude term.coefficient.numerator '\n' (by decide) (by decide)
+  have space : '\n' ∉ (String.singleton ' ').toList := by decide
+  simp only [not_or]
+  exact ⟨⟨natural _, space⟩, ⟨⟨natural _, space⟩, ⟨⟨signedNumerator, space⟩, natural _⟩⟩⟩
+
+private theorem renderedTerms_byte_bound (terms : List Term) (valid : ∀ term ∈ terms, WireTermValid term) :
+    (String.join (terms.map fun term => renderWireTerm term ++ "\n")).utf8ByteSize ≤ 59 * terms.length := by
+  induction terms with
+  | nil => decide
+  | cons term rest ih =>
+    have first := renderedTerm_byte_bound term (valid term (by simp))
+    have other := ih (fun later member => valid later (List.mem_cons_of_mem term member))
+    simp only [List.map_cons, String.join_cons, String.utf8ByteSize_append, List.length_cons]
+    change (renderWireTerm term).utf8ByteSize + 1 +
+      (String.join (rest.map fun term => renderWireTerm term ++ "\n")).utf8ByteSize ≤ 59 * (rest.length + 1)
+    omega
+
+private theorem encode_byte_bound (scalar : Scalar) (capacity : scalar.terms.length ≤ maxTerms)
+    (valid : ∀ term ∈ scalar.terms, WireTermValid term) : (encode scalar).utf8ByteSize ≤ maxWireBytes := by
+  have termBytes := renderedTerms_byte_bound scalar.terms valid
+  have lengthBound : scalar.terms.length ≤ 4096 := capacity
+  have countBytes := WireDecimal.print_decimal_capacity scalar.terms.length (by omega)
+  simp only [encode, wireFields, List.map_cons, String.join_cons, String.utf8ByteSize_append,
+    List.map_map, Function.comp_def]
+  change 16 + 1 + ((toString scalar.terms.length).utf8ByteSize + 1 +
+    (String.join (scalar.terms.map fun term => renderWireTerm term ++ "\n")).utf8ByteSize) ≤ 256 * 1024
+  omega
+
+private theorem split_encoded_body (scalar : Scalar) :
+    splitWireFields ((encode scalar).dropEnd 1).toString '\n' = wireFields scalar := by
+  have encoded : encode scalar =
+      String.intercalate (String.singleton '\n') (wireFields scalar) ++ String.singleton '\n' :=
+    join_wire_lines wireVersion _
+  rw [encoded, wire_dropEnd_singleton, split_joined_fields]
+  · simp [wireFields]
+  · intro field member
+    simp only [wireFields, List.mem_cons, List.mem_map] at member
+    rcases member with rfl | rfl | ⟨term, _, rfl⟩
+    · decide
+    · exact numeric_digits_exclude scalar.terms.length '\n' (by decide)
+    · exact renderedTerm_excludes_lf term
+
+private theorem decodeLines_encoded (scalar : Scalar) (capacity : scalar.terms.length ≤ maxTerms)
+    (valid : ∀ term ∈ scalar.terms, WireTermValid term) :
+    decodeLines (encode scalar) = .ok (scalar.terms.map renderWireTerm) := by
+  have bytes := Nat.not_lt_of_ge (encode_byte_bound scalar capacity valid)
+  have countFits : scalar.terms.length < 2 ^ 64 := by
+    have bound : scalar.terms.length ≤ 4096 := capacity
+    omega
+  have count := (unsigned_eq_ok_iff _ scalar.terms.length).mpr ⟨rfl, countFits⟩
+  have encoded : encode scalar =
+      String.intercalate (String.singleton '\n') (wireFields scalar) ++ String.singleton '\n' :=
+    join_wire_lines wireVersion _
+  have ending : (encode scalar).endsWith '\n' = true := by
+    rw [encoded]
+    exact wire_endsWith_singleton _ _
+  unfold decodeLines
+  rw [split_encoded_body]
+  simp only [bytes, ite_false, ending, Bool.not_true, Bool.false_eq_true, wireFields,
+    bne_self_eq_false, count, Except.bind, Nat.not_lt_of_ge capacity, List.length_map]
+
+/-- Every scalar in the canonical bounded wire profile decodes from its encoding exactly. -/
+theorem decode_encode (scalar : Scalar) (capacity : scalar.terms.length ≤ maxTerms)
+    (valid : ∀ term ∈ scalar.terms, WireTermValid term) (canonical : scalar.Canonical) :
+    decode (encode scalar) = .ok scalar := by
+  have framing := decodeLines_encoded scalar capacity valid
+  have payload := parseTerms_encoded scalar valid canonical
+  cases scalar
+  simp only [decode, framing, payload, bind, Except.bind, pure, Except.pure]
+
+/-- Wire acceptance is exactly the canonical rendering of a scalar in the bounded profile. -/
+theorem decode_eq_ok_iff (wire : String) (scalar : Scalar) :
+    decode wire = .ok scalar ↔
+      wire = encode scalar ∧ scalar.terms.length ≤ maxTerms ∧ scalar.Canonical ∧
+        ∀ term ∈ scalar.terms, WireTermValid term := by
+  constructor
+  · intro decoded
+    obtain ⟨lines, framing, payload⟩ := decode_parts wire scalar decoded
+    have rendered := parseTerms_rendered lines scalar.terms payload
+    have lengthEq : scalar.terms.length = lines.length := by
+      simpa using congrArg List.length rendered
+    obtain ⟨canonical, valid⟩ := parseTerms_checked lines scalar.terms payload
+    exact ⟨(encode_of_decode wire scalar decoded).symm,
+      lengthEq.symm ▸ (decodeLines_rendered wire lines framing).2, by simpa using canonical, valid⟩
+  · rintro ⟨rfl, capacity, canonical, valid⟩
+    exact decode_encode scalar capacity valid canonical
 
 private structure MergeState where
   left : List Term
@@ -2599,6 +2962,10 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms legacyCoordinate_of_reduction
 #print axioms unsigned_eq_ok_iff
 #print axioms signed_eq_ok_iff
+#print axioms parseTerm_eq_ok_iff
+#print axioms encode_of_decode
+#print axioms decode_encode
+#print axioms decode_eq_ok_iff
 #print axioms decode_canonical
 #print axioms decode_refuses_oversized
 #print axioms phaseReductionReference_spec
