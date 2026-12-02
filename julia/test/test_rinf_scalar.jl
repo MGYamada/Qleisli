@@ -31,6 +31,17 @@ end
         @test encode_rinf(b) == right
         @test encode_rinf(a + b) == expected
         @test encode_rinf(b + a) == expected
+        negative = read(joinpath(fixtures, "negative-left.wire"), String)
+        difference = read(joinpath(fixtures, "left-minus-right.wire"), String)
+        @test encode_rinf(-a) == negative
+        @test encode_rinf(a - b) == difference
+        @test encode_rinf(-(-a)) == left
+        @test b - a == -(a - b)
+        minimum = S(typemin(Int64))
+        @test minimum - minimum == zero(S)
+        @test encode_rinf(-minimum) == "rinfty-sparse-v1\n1\n0 0 9223372036854775808 0\n"
+        last = s(0, 0, typemax(Int64), 1)
+        @test encode_rinf(last - (-last)) == "rinfty-sparse-v1\n1\n0 0 9223372036854775807 0\n"
     end
     @testset "Issue boundary cases and constructor invariants" begin
         for (n,k,en,ek) in [(0,5,0,0),(2,0,2,0),(8,2,2,0),(6,2,3,1),(-8,2,-2,0),(-6,2,-3,1)]

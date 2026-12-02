@@ -19,6 +19,48 @@ fn canonical_addition_matches_the_reference_bytes() {
 }
 
 #[test]
+fn canonical_negation_and_subtraction_match_the_reference_bytes() {
+    let a = SparseScalar::decode(include_str!("fixtures/rinf_scalar/left.wire")).unwrap();
+    let b = SparseScalar::decode(include_str!("fixtures/rinf_scalar/right.wire")).unwrap();
+    let negative = a.checked_neg().unwrap();
+    assert_eq!(
+        negative.encode(),
+        include_str!("fixtures/rinf_scalar/negative-left.wire")
+    );
+    assert_eq!(negative.checked_neg().unwrap(), a);
+    let difference = a.checked_sub(&b).unwrap();
+    assert_eq!(
+        difference.encode(),
+        include_str!("fixtures/rinf_scalar/left-minus-right.wire")
+    );
+    assert_eq!(
+        b.checked_sub(&a).unwrap(),
+        difference.checked_neg().unwrap()
+    );
+}
+
+#[test]
+fn subtraction_checks_the_aligned_difference_before_narrowing() {
+    let zero = SparseScalar::decode("rinfty-sparse-v1\n0\n").unwrap();
+    let min = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 -9223372036854775808 0\n").unwrap();
+    let one = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 1 0\n").unwrap();
+    let tiny = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 1 4096\n").unwrap();
+    let last = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 9223372036854775807 1\n").unwrap();
+    assert_eq!(zero.checked_neg().unwrap(), zero);
+    assert_eq!(min.checked_neg(), Err(ScalarError::Capacity));
+    assert_eq!(zero.checked_sub(&min), Err(ScalarError::Capacity));
+    assert_eq!(min.checked_sub(&min).unwrap(), zero);
+    assert_eq!(min.checked_sub(&zero).unwrap(), min);
+    assert_eq!(one.checked_sub(&tiny), Err(ScalarError::Capacity));
+    assert_eq!(
+        last.checked_sub(&last.checked_neg().unwrap())
+            .unwrap()
+            .encode(),
+        "rinfty-sparse-v1\n1\n0 0 9223372036854775807 0\n"
+    );
+}
+
+#[test]
 fn narrowing_checks_the_normalized_sum() {
     let last = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 9223372036854775807 1\n").unwrap();
     let twice = last.checked_add(&last).unwrap();
@@ -125,4 +167,11 @@ fn ordered_merge_measures_the_support_after_cancellation() {
     let update = SparseScalar::decode("rinfty-sparse-v1\n2\n0 0 1 0\n8191 14 -1 0\n").unwrap();
     assert_eq!(full.checked_add(&update).unwrap().encode(), expected);
     assert_eq!(update.checked_add(&full).unwrap().encode(), expected);
+    assert_eq!(full.checked_sub(&only_new_term), Err(ScalarError::Capacity));
+    assert_eq!(
+        full.checked_sub(&update.checked_neg().unwrap())
+            .unwrap()
+            .encode(),
+        expected
+    );
 }

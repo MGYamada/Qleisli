@@ -210,7 +210,8 @@ theorem extracted_coefficient_addition (left right : Coefficient) :
         intro result answer
         rw [gap, ite_eq_right noGap, ← exactSum]
         exact answer
-      simpa only [Std.bind_assoc, finishAlignedSum, normalizeDenominator, finishCoefficient, lift, Std.bind_ok]
+      simpa only [Std.bind_assoc, finish_coefficient, finishAlignedSum, normalizeDenominator,
+        finishCoefficient, lift, Std.bind_ok]
         using computed
 
 #print axioms extracted_signed_alignment_sum

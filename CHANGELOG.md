@@ -39,6 +39,8 @@ development milestones from the scope of their evidence.
   specification. Bound successful output by the combined input support.
   Relate the complete Rust and Lean adders throughout the bounded input
   domain, matching exact output coordinates and typed errors.
+  Add bounded negation and subtraction and match their canonical bytes with
+  Julia. Subtract before narrowing so identical signed minima cancel.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

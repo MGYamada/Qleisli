@@ -1,8 +1,8 @@
-# Sparse exact scalar addition
+# Sparse exact scalar arithmetic
 
 The [Julia scalar reference](../julia/src/RInfScalar.jl) at commit
 `c94fbe9436a3c21a317c5df2dd03e48043c6f754` defines the `rinfty-sparse-v1` bytes.
-The three files are deterministic fixtures with no random input. The existing
+The wire fixtures are deterministic. The existing
 Julia suite retains seed `339`. CI pins Julia 1.13.1, Lean 4.30.0 and the pinned
 primary Rust toolchain, with an independent Rust MSRV lane.
 
@@ -17,13 +17,25 @@ wire refusal.
 
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
-exponents through 1,000,000. Alignment in addition is bounded by 63 bits for
-nonzero inputs at the same phase. An unequal exponent gives the term at the
-larger exponent an odd numerator. A gap of at least 64 bits then forces an odd
-sum outside `i64` even after the maximum possible cancellation. At equal
-exponents the normalization happens before the final numerator capacity check.
+exponents through 1,000,000. Alignment in addition and subtraction is bounded
+by 63 bits for nonzero inputs at the same phase. An unequal exponent gives
+the term at the larger exponent an odd numerator. A gap of at least 64 bits
+then forces an odd sum or difference outside `i64` even after the maximum
+possible cancellation. At equal exponents the normalization happens before
+the final numerator capacity check.
 Phase ordering only aligns quantities with the same leading binary position,
 so the shift depends on numerator width.
+
+Negation keeps each phase and exponent and returns the typed capacity error
+for the signed minimum coefficient. Subtraction aligns matching coefficients
+and normalizes their difference before narrowing to `i64`. Identical signed
+minima therefore cancel. An unmatched right coefficient is negated using
+the same bounded operation, and the term limit applies after cancellation.
+Rust, Lean and Julia check the canonical
+[negation](../tests/fixtures/rinf_scalar/negative-left.wire) and
+[difference](../tests/fixtures/rinf_scalar/left-minus-right.wire) wire fixtures.
+Julia's BigInt reference represents the positive value of the signed minimum
+where Rust and Lean return a capacity error.
 
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.

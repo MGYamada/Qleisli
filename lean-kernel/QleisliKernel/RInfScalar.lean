@@ -358,16 +358,26 @@ private theorem aligned_add_bound (left right : Int) (leftShift rightShift : Nat
       (shifted right rightShift rightFits rightShiftFits)
     _ < 2 ^ 128 := by decide
 
-private def Coefficient.add (a b : Coefficient) : Except Error (Option Coefficient) := do
+private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
+    Except Error (Option Coefficient) := do
   let exponent := max a.exponent b.exponent
   let sa := exponent - a.exponent
   let sb := exponent - b.exponent
   if sa > 63 || sb > 63 then throw .capacity
   -- Signed 64-bit numerators shifted by at most 63 bits fit the 128-step budget.
-  let sum := normalize 128 (a.numerator * 2 ^ sa + b.numerator * 2 ^ sb) exponent
-  if sum.numerator == 0 then return none
-  if !coefficientFits sum.numerator || !sum.valid then throw .capacity
-  return some sum
+  let value := normalize 128 (op (a.numerator * 2 ^ sa) (b.numerator * 2 ^ sb)) exponent
+  if value.numerator == 0 then return none
+  if !coefficientFits value.numerator || !value.valid then throw .capacity
+  return some value
+
+private def Coefficient.add := Coefficient.combine (· + ·)
+
+private def Coefficient.sub := Coefficient.combine (· - ·)
+
+private def Term.checkedNeg (term : Term) : Except Error Term := do
+  let numerator := -term.coefficient.numerator
+  if !coefficientFits numerator then throw .capacity
+  return { term with coefficient := { term.coefficient with numerator } }
 
 /-- For bounded inputs, the parity check cannot reject a normalized nonzero sum. -/
 private theorem Coefficient.add_of_fits (left right : Coefficient)
@@ -382,7 +392,7 @@ private theorem Coefficient.add_of_fits (left right : Coefficient)
         if sum.numerator = 0 then .ok none
         else if coefficientFits sum.numerator then .ok (some sum)
         else .error .capacity := by
-  unfold Coefficient.add
+  unfold Coefficient.add Coefficient.combine
   dsimp only
   split
   · rfl
@@ -406,14 +416,14 @@ private theorem Coefficient.add_of_fits (left right : Coefficient)
       cases coefficientFits value.numerator <;>
         simp [zero, valid, bind, Except.bind, pure, Except.pure] <;> rfl
 
-private theorem Coefficient.add_value (a b c : Coefficient)
-    (h : a.add b = .ok (some c)) :
+private theorem Coefficient.combine_value (op : Int → Int → Int) (a b c : Coefficient)
+    (h : a.combine op b = .ok (some c)) :
     let e := max a.exponent b.exponent
     ∃ shift : Nat, c.exponent + shift = e ∧
       c.numerator * (2 : Int) ^ shift =
-        a.numerator * 2 ^ (e - a.exponent) + b.numerator * 2 ^ (e - b.exponent) ∧
+        op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) ∧
       (c.exponent ≠ 0 → c.numerator % 2 ≠ 0) := by
-  simp only [Coefficient.add] at h
+  simp only [Coefficient.combine] at h
   split at h
   · contradiction
   · simp only [bind, Except.bind, pure, Except.pure] at h
@@ -426,32 +436,43 @@ private theorem Coefficient.add_value (a b c : Coefficient)
         injection h with h
         subst c
         obtain ⟨shift, hexp, hnum⟩ := normalize_value 128
-          (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent) +
-           b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent))
+          (op (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent))
+              (b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent)))
           (max a.exponent b.exponent)
         refine ⟨shift, hexp, hnum, ?_⟩
         intro noninteger even
         exact valid (by simp [Coefficient.valid, noninteger, even])
 
-private theorem Coefficient.add_zero (a b : Coefficient)
-    (h : a.add b = .ok none) :
+private theorem Coefficient.combine_zero (op : Int → Int → Int) (a b : Coefficient)
+    (h : a.combine op b = .ok none) :
     let e := max a.exponent b.exponent
-    a.numerator * 2 ^ (e - a.exponent) + b.numerator * 2 ^ (e - b.exponent) = 0 := by
-  simp only [Coefficient.add] at h
+    op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) = 0 := by
+  simp only [Coefficient.combine] at h
   split at h
   · contradiction
   · simp only [bind, Except.bind, pure, Except.pure] at h
     split at h
     · rename_i zero
       obtain ⟨shift, _, hnum⟩ := normalize_value 128
-        (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent) +
-         b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent))
+        (op (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent))
+            (b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent)))
         (max a.exponent b.exponent)
       simp only [beq_iff_eq] at zero
       simpa [zero] using hnum.symm
     · split at h
       · contradiction
       · simp at h
+
+private theorem Term.checkedNeg_coordinates {term result : Term}
+    (h : term.checkedNeg = .ok result) :
+    result.phase = term.phase ∧ result.coefficient.exponent = term.coefficient.exponent ∧
+      result.coefficient.numerator = -term.coefficient.numerator := by
+  simp only [Term.checkedNeg] at h
+  split at h
+  · contradiction
+  · simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+    subst result
+    exact ⟨rfl, rfl, rfl⟩
 
 structure Scalar where
   private mk ::
@@ -510,19 +531,24 @@ private structure MergeState where
   reversed : List Term
   right : List Term
 
-private def merge_step (_ : Nat) (state : MergeState) : Except Error (ForInStep MergeState) :=
+private def mergeStep (combine : Coefficient → Coefficient → Except Error (Option Coefficient))
+    (rightOnly : Term → Except Error Term) (state : MergeState) : Except Error (ForInStep MergeState) :=
   let ⟨left, reversed, right⟩ := state
   match left, right with
   | [], _ | _, [] => .ok (.done state)
   | a :: as, b :: bs =>
     match phaseOrder a.phase b.phase with
     | .lt => .ok (.yield ⟨as, a :: reversed, right⟩)
-    | .gt => .ok (.yield ⟨left, b :: reversed, bs⟩)
+    | .gt => do
+      let term ← rightOnly b
+      return .yield ⟨left, term :: reversed, bs⟩
     | .eq => do
-      let coefficient ← a.coefficient.add b.coefficient
+      let coefficient ← combine a.coefficient b.coefficient
       match coefficient with
       | none => .ok (.yield ⟨as, reversed, bs⟩)
       | some value => .ok (.yield ⟨as, ⟨a.phase, value⟩ :: reversed, bs⟩)
+
+private def merge_step (_ : Nat) := mergeStep Coefficient.add Except.ok
 
 private def finish_merge (state : MergeState) : List Term :=
   state.reversed.reverse ++ state.left ++ state.right
@@ -560,21 +586,21 @@ private theorem merge_loop_eq (indices : List Nat) (left right reversed : List T
     rw [List.length_cons]
     cases left with
     | nil =>
-      simp [merge_step, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+      simp [merge_step, mergeStep, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
     | cons a as =>
       cases right with
       | nil =>
-        simp [merge_step, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+        simp [merge_step, mergeStep, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
       | cons b bs =>
         cases order : phaseOrder a.phase b.phase with
         | lt =>
-          simp only [List.forIn_cons, merge_step, order, bind, Except.bind,
+          simp only [List.forIn_cons, merge_step, mergeStep, order, bind, Except.bind,
             mergeReference, ← phase_order_exact]
           rw [ih]
           cases mergeReference remaining.length as (b :: bs) <;>
             simp [Except.map, List.reverse_cons, List.append_assoc]
         | gt =>
-          simp only [List.forIn_cons, merge_step, order, bind, Except.bind,
+          simp only [List.forIn_cons, merge_step, mergeStep, order, bind, Except.bind, pure, Except.pure,
             mergeReference, ← phase_order_exact]
           rw [ih]
           cases mergeReference remaining.length (a :: as) bs <;>
@@ -582,17 +608,17 @@ private theorem merge_loop_eq (indices : List Nat) (left right reversed : List T
         | eq =>
           cases addition : a.coefficient.add b.coefficient with
           | error error =>
-            simp [merge_step, mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
+            simp [merge_step, mergeStep, mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
           | ok coefficient =>
             cases coefficient with
             | none =>
-              simp only [List.forIn_cons, merge_step, order, coefficientAddReference, addition, bind, Except.bind,
+              simp only [List.forIn_cons, merge_step, mergeStep, order, coefficientAddReference, addition, bind, Except.bind,
                 pure, Except.pure, Option.toList, List.map_nil, List.nil_append,
                 mergeReference, ← phase_order_exact]
               rw [ih]
               cases mergeReference remaining.length as bs <;> rfl
             | some coefficient =>
-              simp only [List.forIn_cons, merge_step, order, coefficientAddReference, addition, bind, Except.bind,
+              simp only [List.forIn_cons, merge_step, mergeStep, order, coefficientAddReference, addition, bind, Except.bind,
                 pure, Except.pure, Option.toList, List.map_cons, List.map_nil, List.cons_append,
                 List.nil_append, mergeReference, ← phase_order_exact]
               rw [ih]
@@ -608,13 +634,26 @@ private theorem merge_eq_reference (left right : List Term) :
   cases mergeReference (left.length + right.length) left right <;> rfl
 
 private theorem merge_empty_left (right : List Term) : merge [] right = .ok right := by
-  cases right <;> simp [merge, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
+  cases right <;> simp [merge, merge_step, mergeStep, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
 
 private theorem merge_empty_right (left : List Term) : merge left [] = .ok left := by
-  cases left <;> simp [merge, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
+  cases left <;> simp [merge, merge_step, mergeStep, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
 
 def checkedAdd (a b : Scalar) : Except Error Scalar := do
   let terms ← merge a.terms b.terms
+  if terms.length > maxTerms then throw .capacity
+  return ⟨terms⟩
+
+/-- Reverse each coefficient's sign while preserving the sorted support. -/
+def checkedNeg (scalar : Scalar) : Except Error Scalar :=
+  (scalar.terms.mapM Term.checkedNeg).map Scalar.mk
+
+/-- Subtract equal-phase coefficients before normalization and narrowing. -/
+def checkedSub (left right : Scalar) : Except Error Scalar := do
+  let state ← forIn ([:left.terms.length + right.terms.length] : Std.Legacy.Range)
+    (⟨left.terms, [], right.terms⟩ : MergeState) (fun _ => mergeStep Coefficient.sub Term.checkedNeg)
+  let remaining ← state.right.mapM Term.checkedNeg
+  let terms := finish_merge { state with right := remaining }
   if terms.length > maxTerms then throw .capacity
   return ⟨terms⟩
 
@@ -643,10 +682,10 @@ private theorem merge_single_phase (phase : Phase) (left right : Coefficient) :
   unfold merge
   cases addition : left.add right with
   | error failure =>
-    simp [same, addition, merge_step, List.range'_succ, bind, Except.bind, Except.map]
+    simp [same, addition, merge_step, mergeStep, List.range'_succ, bind, Except.bind, Except.map]
   | ok coeff =>
     cases coeff <;>
-      simp [same, addition, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure,
+      simp [same, addition, merge_step, mergeStep, finish_merge, List.range'_succ, bind, Except.bind, pure,
         Except.pure, Except.map]
 
 theorem checkedAdd_single_phase_result (left right : Scalar) (phase : Phase)
@@ -878,6 +917,9 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms normalize_same_value
 #print axioms Coefficient.exists_unique_canonical
 #print axioms Coefficient.add_of_fits
+#print axioms Coefficient.combine_value
+#print axioms Coefficient.combine_zero
+#print axioms Term.checkedNeg_coordinates
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec

@@ -88,6 +88,27 @@ fn add_coefficients(
     // values fits i128, including when the input signs differ.
     let numerator =
         (i128::from(left.numerator) << left_shift) + (i128::from(right.numerator) << right_shift);
+    finish_coefficient(numerator, exponent)
+}
+
+fn subtract_coefficients(
+    left: Coefficient,
+    right: Coefficient,
+) -> Result<Option<Coefficient>, ScalarError> {
+    let exponent = left.exponent.max(right.exponent);
+    let left_shift = exponent - left.exponent;
+    let right_shift = exponent - right.exponent;
+    if left_shift > 63 || right_shift > 63 {
+        return Err(ScalarError::Capacity);
+    }
+    // Each shifted magnitude is at most 2^126. At least one shift is
+    // zero, so the difference fits i128 even at the signed endpoints.
+    let numerator =
+        (i128::from(left.numerator) << left_shift) - (i128::from(right.numerator) << right_shift);
+    finish_coefficient(numerator, exponent)
+}
+
+fn finish_coefficient(numerator: i128, exponent: u32) -> Result<Option<Coefficient>, ScalarError> {
     if numerator == 0 {
         return Ok(None);
     }
@@ -113,6 +134,16 @@ fn add_coefficients(
 struct Term {
     phase: Phase,
     coefficient: Coefficient,
+}
+
+impl Term {
+    fn checked_neg(mut self) -> Result<Self, ScalarError> {
+        if self.coefficient.numerator == i64::MIN {
+            return Err(ScalarError::Capacity);
+        }
+        self.coefficient.numerator = -self.coefficient.numerator;
+        Ok(self)
+    }
 }
 
 /// A finite, phase-sorted sequence with nonzero canonical coefficients.
@@ -162,6 +193,60 @@ impl SparseScalar {
         }
         terms.extend_from_slice(&self.0[left_index..]);
         terms.extend_from_slice(&other.0[right_index..]);
+        if terms.len() > MAX_TERMS {
+            return Err(ScalarError::Capacity);
+        }
+        Ok(Self(terms))
+    }
+
+    /// Reverse each coefficient's sign, preserving the ordered support.
+    pub fn checked_neg(&self) -> Result<Self, ScalarError> {
+        let mut terms = Vec::new();
+        let mut index = 0;
+        while index < self.0.len() {
+            terms.push(self.0[index].checked_neg()?);
+            index += 1;
+        }
+        Ok(Self(terms))
+    }
+
+    /// Subtract equal-phase coefficients before normalization and narrowing.
+    pub fn checked_sub(&self, other: &Self) -> Result<Self, ScalarError> {
+        let mut terms = Vec::new();
+        let mut left_index = 0;
+        let mut right_index = 0;
+        while right_index < other.0.len() {
+            let right = other.0[right_index];
+            let order = if left_index < self.0.len() {
+                self.0[left_index].phase.cmp(&right.phase)
+            } else {
+                Ordering::Greater
+            };
+            match order {
+                Ordering::Less => {
+                    terms.push(self.0[left_index]);
+                    left_index += 1;
+                }
+                Ordering::Greater => {
+                    terms.push(right.checked_neg()?);
+                    right_index += 1;
+                }
+                Ordering::Equal => {
+                    let left = self.0[left_index];
+                    if let Some(coefficient) =
+                        subtract_coefficients(left.coefficient, right.coefficient)?
+                    {
+                        terms.push(Term {
+                            phase: left.phase,
+                            coefficient,
+                        });
+                    }
+                    left_index += 1;
+                    right_index += 1;
+                }
+            }
+        }
+        terms.extend_from_slice(&self.0[left_index..]);
         if terms.len() > MAX_TERMS {
             return Err(ScalarError::Capacity);
         }
