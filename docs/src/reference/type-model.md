@@ -1857,11 +1857,14 @@ The private `CheckedSourceMeanings` collection:
 - Source `ctrl` can coexist with Meaning requests on Selected Raw through the
   exact sector gate. Finite equations and their sector replay share the budget
   of the caller.
-- Expanded closed audit roots check every original request in their own
-  concrete graph, requests in unused bodies included. All original control
-  obligations must retain concrete call coverage.
-- Unclosed generics, erased call intervals and symbolic inverse or control
-  bodies that contain source `ctrl` are rejected.
+- Expanded closed audit roots check original requests in their concrete graph,
+  including requests in unused bodies. Selected Raw checks the original body of
+  each `qfor static`. A fold body whose visits all contain zero iterations
+  discharges occurrence coverage for the control calls inside it. Executed
+  calls use their ordered ports for the six-bit sector limit.
+- Control obligations outside verified empty fold bodies require concrete call
+  coverage. Unclosed generics and symbolic inverse or control bodies that
+  contain source `ctrl` are rejected.
 - The selected-entry commands use the same all-binding gate. A native failure
   cannot select another profile. For a refined source, `emit-proposal` needs
   the native checker for these binding checks, and its output is an untrusted

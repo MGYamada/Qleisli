@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Check the original selected Raw GHZ control interval from Issue #725",
+  "author": "Original issue reporter; curated and evaluated by Codex",
+  "project_version": "0.3.0",
+  "baseline_commit": "39735ae2ca61f466f0a2b36520b53ebfb41286d9",
+  "context": "context.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the unchanged first GHZ program.",
+      "sha256": {
+        "ghz.qli": "9e4c7acb6f3eb39b737dd0e1076295d6a6451bc3a9d48cd106248d71d6b65bf6"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "observations/selected-1-before.json",
+        "observations/selected-7-before.json"
+      ]
+    }
+  ]
+}

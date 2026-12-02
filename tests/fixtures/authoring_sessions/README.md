@@ -52,6 +52,10 @@ refusal and the three bounded phase/entanglement distributions.
 The [recursive register study](recursive-register-check-v030/README.md) retains
 the reported 11-bit program and its original project work-limit diagnostic.
 
+The [selected Raw GHZ control study](selected-ctrl-register-v030/README.md)
+retains the original Issue #725 program and the first zero-iteration and
+whole-register width refusals.
+
 The [nested coherent arm study](inline-coherent-adjoint-v030/README.md)
 preserves the first source and the native refusal for the primitive adjoint in
 its named arm helper.
