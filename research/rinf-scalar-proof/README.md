@@ -73,6 +73,10 @@ model and the independent production Lean scalar before checking the proofs.
   input lengths fits in a machine word, the extracted addition returns the
   same terms or typed error. In particular, the input limit of 4,096 terms
   per operand suffices.
+- `SingletonAddition.lean` relates the extracted Rust `checked_add` and
+  production Lean `checkedAdd` on mapped singleton supports with an equal
+  phase. Canonical coefficient uniqueness gives the same terms, including
+  an empty result for cancellation, or the same typed capacity refusal.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

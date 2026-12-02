@@ -567,6 +567,53 @@ theorem extracted_checked_add_returns_at_capacity (left right : SparseScalar)
   apply extracted_checked_add_returns
   omega
 
+private def singleton_coefficients (phase : Phase) :
+    RInfScalarResearch.CoefficientAnswer → ReferenceAnswer
+  | .Ok coefficient => .Ok (coefficient.toList.map (Term.mk phase))
+  | .Err error => .Err error
+
+private theorem reference_single_phase (phase : Phase) (a b : Coefficient)
+    (outcome : RInfScalarResearch.CoefficientAnswer)
+    (coefficients : add_coefficients a b = .ok outcome) :
+    referenceMerge 2 [⟨phase, a⟩] [⟨phase, b⟩] [] =
+      .ok (singleton_coefficients phase outcome) := by
+  have same : phaseCompare phase phase = .eq := Nat.compare_eq_eq.2 rfl
+  have cap : MAX_TERMS.val = 4096 := by
+    unfold MAX_TERMS
+    scalar_tac
+  cases outcome with
+  | Err error => simp [referenceMerge, mergeStep, same, coefficients, Std.bind_ok, pure, singleton_coefficients]
+  | Ok coeff =>
+    cases coeff <;>
+      simp [referenceMerge, mergeStep, same, coefficients, Std.bind_ok, pure, singleton_coefficients,
+        referenceFinish, cap]
+
+/-- On equal-phase singleton supports the Rust merge either retains the
+coefficient adder's nonzero result or propagates its zero result or refusal. -/
+theorem extracted_checked_add_single_phase (left right : SparseScalar) (phase : Phase) (a b : Coefficient)
+    (leftTerms : left.val = [⟨phase, a⟩]) (rightTerms : right.val = [⟨phase, b⟩])
+    (outcome : RInfScalarResearch.CoefficientAnswer)
+    (coefficients : add_coefficients a b = .ok outcome) :
+    SparseScalar.checked_add left right ⦃ produced =>
+      match outcome, produced with
+      | .Ok coefficient, .Ok terms => terms.val = coefficient.toList.map (Term.mk phase)
+      | .Err expected, .Err actual => actual = expected
+      | _, _ => False ⦄ := by
+  have size : left.length + right.length = 2 := by
+    change left.val.length + right.val.length = 2
+    rw [leftTerms, rightTerms]
+    rfl
+  have fits : left.length + right.length ≤ Usize.max := by
+    rw [size]
+    scalar_tac
+  have reference : referenceMerge (left.length + right.length) left.val right.val [] =
+      .ok (singleton_coefficients phase outcome) := by
+    rw [size, leftTerms, rightTerms]
+    exact reference_single_phase phase a b outcome coefficients
+  apply spec_mono (extracted_checked_add_matches_reference left right fits _ reference)
+  intro produced observed
+  cases outcome <;> cases produced <;> exact observed
+
 #print axioms extracted_add_empty_left
 #print axioms extracted_add_empty_right
 #print axioms extracted_add_empty_left_refuses
@@ -577,3 +624,4 @@ theorem extracted_checked_add_returns_at_capacity (left right : SparseScalar)
 #print axioms extracted_checked_add_matches_reference
 #print axioms extracted_checked_add_returns
 #print axioms extracted_checked_add_returns_at_capacity
+#print axioms extracted_checked_add_single_phase

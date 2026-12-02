@@ -555,6 +555,118 @@ private theorem checkedAdd_empty_right (left right : Scalar) (empty : right.term
   · simp [checkedAdd, empty, merge_empty_right, tooMany, bind, Except.bind] <;> rfl
   · simp [checkedAdd, empty, merge_empty_right, tooMany, bind, Except.bind, pure, Except.pure]
 
+private theorem merge_single_phase (phase : Phase) (left right : Coefficient) :
+    merge [⟨phase, left⟩] [⟨phase, right⟩] =
+      (left.add right).map (fun coeff => coeff.toList.map (Term.mk phase)) := by
+  have same : phaseOrder phase phase = .eq := by
+    rw [phase_order_exact]
+    exact Nat.compare_eq_eq.2 rfl
+  unfold merge
+  cases addition : left.add right with
+  | error failure =>
+    simp [same, addition, List.range'_succ, bind, Except.bind, pure, Except.pure] <;> rfl
+  | ok coeff =>
+    cases coeff <;> simp [same, addition, List.range'_succ, bind, Except.bind, pure, Except.pure] <;> rfl
+
+private theorem checkedAdd_single_phase_result (left right : Scalar) (phase : Phase)
+    (a b : Coefficient) (leftTerms : left.terms = [⟨phase, a⟩]) (rightTerms : right.terms = [⟨phase, b⟩]) :
+    (checkedAdd left right).map Scalar.terms =
+      (a.add b).map (fun coeff => coeff.toList.map (Term.mk phase)) := by
+  unfold checkedAdd
+  rw [leftTerms, rightTerms, merge_single_phase]
+  cases addition : a.add b with
+  | error failure => rfl
+  | ok coeff => cases coeff <;> cbv
+
+private theorem normalize_agrees_with_reduction (sum : Int) (exponent : Nat)
+    (bound : sum.natAbs < 2 ^ 128) (value : Coefficient)
+    (reduced : ∃ removed : Nat,
+      value.exponent + removed = exponent ∧ value.numerator * (2 : Int) ^ removed = sum)
+    (canonical : value.exponent = 0 ∨ ¬ (2 : Int) ∣ value.numerator) :
+    normalize 128 sum exponent = value := by
+  obtain ⟨answer, _, _, unique⟩ := Coefficient.exists_unique_canonical ⟨sum, exponent⟩
+  apply (unique _ (normalize_canonical 127 _ _ bound) (normalize_same_value 128 _ _)).trans
+  apply Eq.symm
+  apply unique value
+  · rcases canonical with integer | odd
+    · exact Or.inl integer
+    · exact Or.inr (fun even => odd (Int.dvd_iff_emod_eq_zero.mpr even))
+  · obtain ⟨removed, exactExponent, scaled⟩ := reduced
+    change value.numerator * (2 : Int) ^ exponent = sum * (2 : Int) ^ value.exponent
+    calc
+      value.numerator * (2 : Int) ^ exponent =
+          value.numerator * ((2 : Int) ^ removed * (2 : Int) ^ value.exponent) := by
+        rw [← exactExponent, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
+      _ = sum * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
+
+/-- On singleton supports with an equal phase, the public Lean addition either
+refuses the exponent gap, removes a zero sum, or uses the canonical dyadic
+coefficient if its numerator fits. -/
+theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coefficient)
+    (leftTerms : left.terms = [⟨phase, a⟩]) (rightTerms : right.terms = [⟨phase, b⟩])
+    (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
+    (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
+    let exponent := max a.exponent b.exponent
+    let sa := exponent - a.exponent
+    let sb := exponent - b.exponent
+    let sum := a.numerator * (2 : Int) ^ sa + b.numerator * (2 : Int) ^ sb
+    let observed := (checkedAdd left right).map Scalar.terms
+    if sa > 63 ∨ sb > 63 then observed = .error .capacity
+    else if sum = 0 then observed = .ok []
+    else ∀ coefficient : Coefficient,
+      (∃ removed : Nat,
+        coefficient.exponent + removed = exponent ∧
+          coefficient.numerator * (2 : Int) ^ removed = sum) →
+      (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
+      observed =
+        if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
+        then .ok [⟨phase, coefficient⟩] else .error .capacity := by
+  dsimp only
+  rw [checkedAdd_single_phase_result left right phase a b leftTerms rightTerms]
+  have signed (value : Int) :
+      coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
+    simp only [coefficientFits, signedLimit, Bool.and_eq_true]
+    exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
+      fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
+  rw [Coefficient.add_of_fits a b ((signed _).2 leftFits) ((signed _).2 rightFits)]
+  simp only [Bool.or_eq_true, decide_eq_true_eq]
+  split
+  · rfl
+  · rename_i within
+    have fits : max a.exponent b.exponent - a.exponent ≤ 63 ∧
+        max a.exponent b.exponent - b.exponent ≤ 63 := by
+      simpa only [not_or, Nat.not_lt] using within
+    let e := max a.exponent b.exponent
+    let sum := a.numerator * (2 : Int) ^ (e - a.exponent) + b.numerator * (2 : Int) ^ (e - b.exponent)
+    have bound : sum.natAbs < 2 ^ 128 :=
+      aligned_add_bound _ _ _ _ ((signed _).2 leftFits) ((signed _).2 rightFits) fits.1 fits.2
+    have normalizedNonzero (nonzero : sum ≠ 0) :
+        (normalize 128 sum e).numerator ≠ 0 := by
+      intro zero
+      obtain ⟨_, _, scaled⟩ := normalize_value 128 sum e
+      rw [zero, Int.zero_mul] at scaled
+      exact nonzero scaled.symm
+    let observed := (if (normalize 128 sum e).numerator = 0 then .ok none
+      else if coefficientFits (normalize 128 sum e).numerator
+        then .ok (some (normalize 128 sum e)) else .error .capacity :
+        Except Error (Option Coefficient)).map (fun coeff => coeff.toList.map (Term.mk phase))
+    change if sum = 0 then observed = .ok []
+      else ∀ coefficient : Coefficient,
+        (∃ removed : Nat, coefficient.exponent + removed = e ∧
+          coefficient.numerator * (2 : Int) ^ removed = sum) →
+        (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
+        observed =
+          if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
+          then .ok [⟨phase, coefficient⟩] else .error .capacity
+    by_cases zero : sum = 0
+    · simp only [zero, ite_true, observed]
+      rfl
+    · simp only [zero, ite_false, observed, normalizedNonzero zero]
+      intro coefficient reduced canonical
+      rw [normalize_agrees_with_reduction sum e bound coefficient reduced canonical]
+      simp only [signed]
+      split <;> rfl
+
 #print axioms phase_order_exact
 #print axioms Phase.valid_iff
 #print axioms Phase.valid_nonzero_exponent
@@ -564,5 +676,6 @@ private theorem checkedAdd_empty_right (left right : Scalar) (empty : right.term
 #print axioms Coefficient.add_of_fits
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
+#print axioms checkedAdd_single_phase
 
 end QleisliKernel.RInfScalar

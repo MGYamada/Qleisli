@@ -41,6 +41,8 @@ are in range and preserve all bits.
 The Rust and Lean scalar addition proofs also cover either empty operand.
 The original support is returned through 4,096 terms, and a larger support
 returns the typed capacity error.
+The two public adders also agree on corresponding singleton supports with
+the same phase, including cancellation and capacity refusal.
 These proofs cover coefficients and individual phase keys. Sparse basis
 uniqueness and denotation in the complex embedding remain open.
 
