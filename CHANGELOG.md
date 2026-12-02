@@ -18,7 +18,8 @@ development milestones from the scope of their evidence.
 - Add bounded sparse exact scalar addition and canonical wire checks across
   Rust, Lean and the independent Julia reference (#339). Check both the
   canonical zero-wire round trip and normalization at the signed numerator
-  limit in the extracted Rust model and the production Lean implementations.
+  limit in the extracted Rust model and the production Lean implementation.
+  Replay the extraction proofs in a dedicated GitHub Actions job.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

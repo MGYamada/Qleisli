@@ -21,6 +21,12 @@ Run from a Qleisli checkout with committed production sources.
 bash research/rinf-scalar-proof/check.sh
 ```
 
+The [GitHub Actions workflow](../../.github/workflows/rinf-scalar-proof.yml)
+runs the same check on changes to the scalar or its build inputs. It builds
+Charon from the exact upstream commit and checks the SHA-256 of the Linux
+Aeneas release. The research job uses its own Rust and Lean toolchains, while
+production CI runs the Mathlib-free scalar with the repository's normal Lean pin.
+
 The script records the checkout, source blob IDs and tool versions. It extracts
 the production Rust functions `add_coefficients`, `encode_wire` and `decode_wire`,
 then compiles the generated Lean and the independent production scalar with
