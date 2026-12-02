@@ -1,0 +1,90 @@
+{
+  "command": [
+    "/Users/masa/git/Qleisli/target/debug/qleisli",
+    "run",
+    "--format=json",
+    "--entry=experiment::bernstein_vazirani",
+    "--module=oracle=tests/fixtures/authoring_sessions/bits-corpus-v031/first/oracle.qli",
+    "--module=query=tests/fixtures/authoring_sessions/bits-corpus-v031/first/query.qli",
+    "--module=experiment=tests/fixtures/authoring_sessions/bits-corpus-v031/first/experiment.qli",
+    "--nat=n=3",
+    "--nat=first=1",
+    "--nat=end=3",
+    "--lean-kernel=lean-kernel/.lake/build/bin/qleisli-kernel"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-02T10:36:15.943029+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "measured_bits": 3,
+      "residual_bits": 0,
+      "branches": [
+        [
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            6.12323399573677e-17
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            0.0,
+            6.123233995736769e-17
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          [
+            1.0000000000000002,
+            -1.2246467991473537e-16
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "verification": {
+        "scope": "producer-consistency",
+        "request_origin": "producer",
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "entry": "experiment::bernstein_vazirani",
+      "ir_profile": "hierarchy",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "raw_stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"measured_bits\":3,\"residual_bits\":0,\"branches\":[[[0.0, 0.0]], [[0.0, 0.0]], [[0.0, 6.12323399573677e-17]], [[0.0, 0.0]], [[0.0, 6.123233995736769e-17]], [[0.0, 0.0]], [[1.0000000000000002, -1.2246467991473537e-16]], [[0.0, 0.0]]],\"verification\":{\"scope\":\"producer-consistency\",\"request_origin\":\"producer\",\"source_meaning_verified\":false},\"execution_authority\":\"checked-produced-ir\",\"entry\":\"experiment::bernstein_vazirani\",\"ir_profile\":\"hierarchy\",\"source_check_scope\":\"all-supplied-module-declarations\",\"native_check_scope\":\"selected-specialization\"}}\n",
+  "raw_stderr": ""
+}

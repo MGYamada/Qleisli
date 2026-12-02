@@ -1453,9 +1453,13 @@ class RepositoryMigrationTests(unittest.TestCase):
         import re
         data = json.loads((fixtures.ROOT / fixtures.CONST_MAP).read_text())
         entries = fixtures._file_entries(data, "const parameter")
-        expected = {p.relative_to(fixtures.ROOT).as_posix() for p in
-                    (fixtures.ROOT / "corpus/sized").rglob("*.qli")
-                    if "qualtran_qft" not in p.parts}
+        # The migration covers the original sized inventory. New corpus
+        # sources begin with const and have no before-source to migrate.
+        baseline_path = fixtures.ROOT / "tests/fixtures/verification_v022/corpus-manifest.json"
+        baseline = json.loads(baseline_path.read_text())
+        historical = baseline["sized_experiments"] + baseline["sized_local_compositions"]
+        expected = {"corpus/" + item["file"] for item in historical
+                    if "qualtran_qft" not in Path(item["file"]).parts}
         destinations = set()
         for entry in entries.values():
             before = fixtures.ROOT / entry["before_path"]

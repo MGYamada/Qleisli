@@ -15,6 +15,9 @@ development milestones from the scope of their evidence.
 
 - Select full proof validation when either retained Lean reduction file
   changes (#792).
+- Expand the sized corpus with a shared Bernstein–Vazirani query, interval
+  parity oracles and ordered `Bits<n>` readout. Document bit registers as the
+  basis for future corpus additions.
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).

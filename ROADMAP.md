@@ -101,6 +101,16 @@ Current development version is `0.3.0-beta`; selecting it and completing the
 documentation cleanup do not complete the type-system specification or its
 implementation/proof gates.
 
+## v0.3.1: corpus expansion with bit registers
+
+Expand the executable [corpus](corpus/README.md#register-representation-in-qli-translations)
+using `Bits<n>` for classical bit registers and `Q<Bits<n>>` for quantum
+registers. Reuse size-parameterized source across widths where the checked
+contract applies. Compare small systems with independent semantic oracles and
+build larger instances structurally within the supported profiles. The
+[Bernstein–Vazirani family](corpus/sized/katas_bernstein_vazirani/README.md)
+adds an interval parity oracle, a coherent query and measured readout.
+
 ## v0.5.0: Qleisli Soundness Theorem and community foundation
 
 **Adopted target, 2026-09-29:** prove the **Qleisli Soundness Theorem** in Lean

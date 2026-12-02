@@ -152,12 +152,20 @@ images, datasets or imported dependencies were brought into the corpus.
 
 ### Register representation in QLI translations
 
-When migrating the active `.qli` corpus translations, use `Bits<n>` for
-classical bit registers and `Q<Bits<n>>` for quantum bit registers in the
-v0.3 language. Keep each logical register intact across calls and use
-explicit bit extraction or insertion where the algorithm addresses individual
-bits. Keep tuples for distinct values and registers. `Bit`, `Bits<1>` and
-`Bits<0>` have distinct types and ownership behavior.
+Starting with v0.3.1, expand the active `.qli` corpus around `Bits<n>` for
+classical bit registers and `Q<Bits<n>>` for quantum bit registers. Use these
+types in new translations of register algorithms and when migrating existing
+ones. Prefer one size-parameterized body where the algorithm and its checked
+contracts apply across widths. Keep each logical register intact across calls
+and use explicit bit extraction or insertion where the algorithm addresses
+individual bits. Keep tuples for distinct values and registers. `Bit`,
+`Bits<1>` and `Bits<0>` have distinct types and ownership behavior.
+
+Validate semantics on small systems and build larger instances structurally
+within the supported profiles. The shared
+[Bernstein–Vazirani translation](sized/katas_bernstein_vazirani/README.md)
+exercises coherent parity, register-width specialization and ordered
+measurement into `Bits<n>`.
 
 Migrate one case at a time. Preserve the bit and register order, exact phase,
 owner returns, workspace restoration and observation contract. Compare the
