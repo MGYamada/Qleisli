@@ -10,7 +10,7 @@ set_option autoImplicit false
 noncomputable section
 
 open QPTL.DyadicCyclotomic
-open QleisliKernel.RInfScalar (Scalar checkedAdd checkedMul checkedConj)
+open QleisliKernel.RInfScalar (Scalar LegacyCoordinates checkedFromLegacy checkedFromLegacy_canonical checkedAdd checkedMul checkedConj)
 
 local notation "D" => dyadicRationals
 
@@ -119,6 +119,21 @@ theorem bridge_evaluation (legacy : Coordinates) :
   rw [← eighthRoot_difference] at rootSum ⊢
   linear_combination (coefficientToComplex (legacy 3)) * rootSum
 
+/-- Embed the four executable dyadics in the unbounded legacy model. -/
+def ofExecutableCoordinates (value : LegacyCoordinates) : Coordinates :=
+  ![coefficient value.a.numerator value.a.exponent, coefficient value.b.numerator value.b.exponent,
+    coefficient value.c.numerator value.c.exponent, coefficient value.d.numerator value.d.exponent]
+
+/-- The executable forward conversion commutes with the proved legacy evaluator. -/
+theorem checkedFromLegacy_evaluation (legacy : LegacyCoordinates) (result : Scalar)
+    (computed : checkedFromLegacy legacy = .ok result) :
+    RInfScalarDenotation.evaluation result = evaluation (ofExecutableCoordinates legacy) := by
+  rw [checkedFromLegacy_basis_evaluation legacy result computed, ← bridge_evaluation]
+  change _ = complexEvaluation 2 ((levelBasis 2).equivFun.symm
+    (toBasisCoordinates (ofExecutableCoordinates legacy)))
+  rw [basisCoordinates_evaluation]
+  simp [Fin.sum_univ_four, toBasisCoordinates, ofExecutableCoordinates, coefficientEvaluation]
+
 theorem evaluation_injective : Function.Injective evaluation := by
   intro left right equal
   apply bridge.injective
@@ -163,6 +178,16 @@ theorem sparseToLegacy_evaluation (scalar : Scalar) (canonical : scalar.Canonica
     evaluation (sparseToLegacy scalar canonical within) = RInfScalarDenotation.evaluation scalar := by
   rw [← bridge_evaluation, sparseToLegacy, LinearEquiv.apply_symm_apply,
     RInfScalarDenotation.atLevel_evaluation]
+
+/-- The canonical mathematical inverse recovers the original four dyadic values. -/
+theorem checkedFromLegacy_coordinates (legacy : LegacyCoordinates) (result : Scalar)
+    (computed : checkedFromLegacy legacy = .ok result) :
+    let admissible := checkedFromLegacy_canonical legacy result computed
+    sparseToLegacy result admissible.1 admissible.2 = ofExecutableCoordinates legacy := by
+  dsimp only
+  apply evaluation_injective
+  rw [sparseToLegacy_evaluation]
+  exact checkedFromLegacy_evaluation legacy result computed
 
 /-- The multiplicative identity in the legacy coordinate layout. -/
 def legacyOne : Coordinates := ![1, 0, 0, 0]
@@ -323,6 +348,8 @@ theorem sparseToLegacy_conj (scalar result : Scalar) (canonical : scalar.Canonic
 
 #print axioms coordinateEquiv
 #print axioms bridge_evaluation
+#print axioms checkedFromLegacy_evaluation
+#print axioms checkedFromLegacy_coordinates
 #print axioms includeB3_injective
 #print axioms inclusion_evaluation
 #print axioms sparseToLegacy_evaluation

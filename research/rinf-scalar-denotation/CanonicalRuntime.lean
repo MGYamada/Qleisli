@@ -43,7 +43,8 @@ private theorem asScalar_canonical (scalar : Scalar) (canonical : scalar.Canonic
   unfold asScalar
   apply QPTL.RInfScalar.ofTerms_canonical
 
-private noncomputable def coefficientEvaluation (value : Coefficient) : ℂ :=
+/-- Embed a production dyadic coefficient in the fixed complex field. -/
+noncomputable def coefficientEvaluation (value : Coefficient) : ℂ :=
   coefficientToComplex (coefficient value.numerator value.exponent)
 
 private noncomputable def termEvaluation (term : Term) : ℂ :=
@@ -797,6 +798,103 @@ theorem checkedMul_evaluation (left right result : Scalar) (multiplied : checked
         rw [terms, multiplySupports_evaluation _ _ _ _ support]
         simp [evaluateTerms]
 
+private theorem normalizedTerms_evaluation (terms : List Term) (narrowed : List (Option Term))
+    (computed : terms.mapM (fun term =>
+      (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+        (Option.map (Term.mk term.phase))) = .ok narrowed) :
+    evaluateTerms (narrowed.filterMap id) = evaluateTerms terms := by
+  let narrow (term : Term) :=
+    (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+      (Option.map (Term.mk term.phase))
+  change terms.mapM narrow = .ok narrowed at computed
+  induction terms generalizing narrowed with
+  | nil =>
+    have empty : [] = narrowed := Except.ok.inj computed
+    subst narrowed
+    rfl
+  | cons term terms ih =>
+    rw [List.mapM_cons] at computed
+    cases coefficient : normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent with
+    | error error =>
+      have first : narrow term = .error error := by simp [narrow, coefficient, Except.map]
+      simp [first, bind, Except.bind] at computed
+    | ok value =>
+      have first : narrow term = .ok (value.map (Term.mk term.phase)) := by
+        simp [narrow, coefficient, Except.map]
+      simp only [first, bind, Except.bind] at computed
+      cases tail : terms.mapM narrow with
+      | error error => rw [tail] at computed; contradiction
+      | ok output =>
+        have head : evaluateTerms (value.toList.map (Term.mk term.phase)) = termEvaluation term := by
+          rw [evaluateTerms_coefficient, normalizedCoefficient_evaluation _ _ _ coefficient,
+            termEvaluation, coefficientEvaluation_eq]
+        have filtered : ((value.map (Term.mk term.phase)) :: output).filterMap id =
+            value.toList.map (Term.mk term.phase) ++ output.filterMap id := by
+          cases value <;> rfl
+        rw [tail] at computed
+        have combined : (value.map (Term.mk term.phase)) :: output = narrowed := Except.ok.inj computed
+        subst narrowed
+        rw [filtered, evaluateTerms_append, head, ih _ tail, evaluateTerms_cons]
+
+private theorem coefficientEvaluation_sameValue (left right : Coefficient) (same : left.SameValue right) :
+    coefficientEvaluation left = coefficientEvaluation right := by
+  rw [coefficientEvaluation_eq, coefficientEvaluation_eq]
+  apply (div_eq_div_iff (two_pow_ne_zero _) (two_pow_ne_zero _)).2
+  exact_mod_cast same
+
+private theorem legacyBasisTerms_evaluation (legacy : LegacyCoordinates) :
+    evaluateTerms (legacyBasisTerms legacy) = coefficientEvaluation legacy.a +
+      (coefficientEvaluation legacy.b + coefficientEvaluation legacy.d) * complexRoot 2 +
+      coefficientEvaluation legacy.c * complexRoot 2 ^ 2 +
+      (coefficientEvaluation legacy.d - coefficientEvaluation legacy.b) * complexRoot 2 ^ 3 := by
+  let exponent := max legacy.b.exponent legacy.d.exponent
+  let b := legacy.b.numerator * (2 : Int) ^ (exponent - legacy.b.exponent)
+  let d := legacy.d.numerator * (2 : Int) ^ (exponent - legacy.d.exponent)
+  have bValue : (b : ℂ) / (2 : ℂ) ^ exponent = coefficientEvaluation legacy.b := by
+    simpa only [b, Int.cast_mul, Int.cast_pow, Int.cast_ofNat] using
+      (coefficientEvaluation_aligned legacy.b exponent (le_max_left _ _)).symm
+  have dValue : (d : ℂ) / (2 : ℂ) ^ exponent = coefficientEvaluation legacy.d := by
+    simpa only [d, Int.cast_mul, Int.cast_pow, Int.cast_ofNat] using
+      (coefficientEvaluation_aligned legacy.d exponent (le_max_right _ _)).symm
+  have sumValue : coefficientEvaluation ⟨b + d, exponent⟩ =
+      coefficientEvaluation legacy.b + coefficientEvaluation legacy.d := by
+    rw [coefficientEvaluation_eq]
+    change ((b + d : Int) : ℂ) / (2 : ℂ) ^ exponent = _
+    rw [Int.cast_add, add_div, bValue, dValue]
+  have differenceValue : coefficientEvaluation ⟨d - b, exponent⟩ =
+      coefficientEvaluation legacy.d - coefficientEvaluation legacy.b := by
+    rw [coefficientEvaluation_eq]
+    change ((d - b : Int) : ℂ) / (2 : ℂ) ^ exponent = _
+    rw [Int.cast_sub, sub_div, dValue, bValue]
+  have atZero : phaseEvaluation (asPhase ⟨0, 0⟩) = 1 := by
+    simp [asPhase, phaseEvaluation]
+  have atEighth : phaseEvaluation (asPhase ⟨1, 3⟩) = complexRoot 2 := by
+    rw [show complexRoot 2 = complexRoot 2 ^ (1 : Nat) by rw [pow_one]]
+    exact phaseEvaluation_atLevel (asPhase ⟨1, 3⟩) 2 (by decide)
+  have atQuarter : phaseEvaluation (asPhase ⟨1, 2⟩) = complexRoot 2 ^ 2 :=
+    phaseEvaluation_atLevel (asPhase ⟨1, 2⟩) 2 (by decide)
+  have atThreeEighths : phaseEvaluation (asPhase ⟨3, 3⟩) = complexRoot 2 ^ 3 :=
+    phaseEvaluation_atLevel (asPhase ⟨3, 3⟩) 2 (by decide)
+  change evaluateTerms [⟨⟨0, 0⟩, legacy.a⟩, ⟨⟨1, 3⟩, ⟨b + d, exponent⟩⟩,
+    ⟨⟨1, 2⟩, legacy.c⟩, ⟨⟨3, 3⟩, ⟨d - b, exponent⟩⟩] = _
+  simp only [evaluateTerms_cons, termEvaluation, atZero, atEighth, atQuarter, atThreeEighths,
+    sumValue, differenceValue, mul_one]
+  have empty : evaluateTerms [] = 0 := rfl
+  rw [empty]
+  ring
+
+/-- Successful production conversion evaluates at the four exact legacy basis coordinates. -/
+theorem checkedFromLegacy_basis_evaluation (legacy : LegacyCoordinates) (result : Scalar)
+    (computed : checkedFromLegacy legacy = .ok result) :
+    evaluation result = coefficientEvaluation legacy.a +
+      (coefficientEvaluation legacy.b + coefficientEvaluation legacy.d) * complexRoot 2 +
+      coefficientEvaluation legacy.c * complexRoot 2 ^ 2 +
+      (coefficientEvaluation legacy.d - coefficientEvaluation legacy.b) * complexRoot 2 ^ 3 := by
+  obtain ⟨normalized, same, narrowed, converted, terms⟩ := checkedFromLegacy_terms legacy result computed
+  rw [evaluation, terms, normalizedTerms_evaluation _ _ converted, legacyBasisTerms_evaluation,
+    coefficientEvaluation_sameValue _ _ same.a, coefficientEvaluation_sameValue _ _ same.b,
+    coefficientEvaluation_sameValue _ _ same.c, coefficientEvaluation_sameValue _ _ same.d]
+
 private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
     scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
   unfold scalarEvaluation evaluation evaluateTerms
@@ -855,5 +953,6 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms checkedPhase_evaluation
 #print axioms checkedConj_evaluation
 #print axioms checkedMul_evaluation
+#print axioms checkedFromLegacy_basis_evaluation
 
 end RInfScalarDenotation

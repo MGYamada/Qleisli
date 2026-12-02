@@ -67,6 +67,9 @@ denominator exponent limit. The forward conversion checks the sparse signed
 [shared boundary fixture](../tests/fixtures/rinf_scalar/legacy-r3-wide.wire)
 has an aligned sum of `2^127` before normalization and round-trips exactly
 in Rust, Lean and Julia.
+The production Lean forward conversion returns a canonical list in the four
+phases on every success. Its complex evaluation equals the input's legacy
+evaluation, and the mathematical inverse recovers the four input dyadic values.
 
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.

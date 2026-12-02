@@ -73,6 +73,8 @@ development milestones from the scope of their evidence.
   and agreement with successful production Lean operations in the four-phase basis.
   Convert legacy coordinates in both Rust and Lean and compare the canonical
   bytes with Julia, including a sum of 2^127 before reduction.
+  Prove that successful production Lean forward conversion returns canonical
+  terms and preserves the original four dyadic values under the inverse model.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

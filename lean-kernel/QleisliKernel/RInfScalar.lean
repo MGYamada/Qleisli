@@ -668,6 +668,20 @@ theorem normalizedCoefficientReference_value (numerator : Int) (exponent : Nat)
       subst result
       exact normalize_value 128 numerator exponent
 
+private theorem normalizedCoefficientReference_some_valid (numerator : Int) (exponent : Nat)
+    (result : Coefficient) (computed : normalizedCoefficientReference numerator exponent = .ok (some result)) :
+    result.valid = true := by
+  simp only [normalizedCoefficientReference, Coefficient.finish, bind, Except.bind, pure, Except.pure] at computed
+  split at computed
+  · cases computed
+  · split at computed
+    · contradiction
+    · rename_i accepted
+      cases computed
+      cases valid : (normalize 128 numerator exponent).valid with
+      | false => simp [valid] at accepted
+      | true => rfl
+
 /-- Successful coefficient addition preserves the aligned numerator, with zero represented by absence. -/
 theorem coefficientAddReference_value (left right : Coefficient) (result : Option Coefficient)
     (added : coefficientAddReference left right = .ok result) :
@@ -892,20 +906,166 @@ private def legacyInput (coordinate : Coefficient) : Except Error Coefficient :=
 private def alignLegacyCoordinate (coordinate : Coefficient) (exponent : Nat) : Int :=
   coordinate.numerator * (2 : Int) ^ (exponent - coordinate.exponent)
 
+/-- Coordinate-wise exact equality without requiring a canonical spelling. -/
+structure LegacyCoordinates.SameValue (left right : LegacyCoordinates) : Prop where
+  a : left.a.SameValue right.a
+  b : left.b.SameValue right.b
+  c : left.c.SameValue right.c
+  d : left.d.SameValue right.d
+
+private theorem legacyCoordinate_value (numerator : Int) (exponent : Nat) (result : Coefficient)
+    (computed : legacyCoordinate numerator exponent = .ok result) :
+    result.SameValue ⟨numerator, exponent⟩ := by
+  unfold legacyCoordinate at computed
+  dsimp only at computed
+  split at computed
+  · contradiction
+  · have same := Except.ok.inj computed
+    subst result
+    exact normalize_same_value 128 numerator exponent
+
+private theorem legacyInput_value (input result : Coefficient)
+    (computed : legacyInput input = .ok result) : result.SameValue input := by
+  unfold legacyInput at computed
+  split at computed
+  · contradiction
+  · exact legacyCoordinate_value _ _ _ computed
+
+/-- The legacy change of basis with wide coefficients before sparse narrowing. -/
+def legacyBasisTerms (legacy : LegacyCoordinates) : List Term :=
+  let exponent := max legacy.b.exponent legacy.d.exponent
+  let b := alignLegacyCoordinate legacy.b exponent
+  let d := alignLegacyCoordinate legacy.d exponent
+  let coefficients := [legacy.a, ⟨b + d, exponent⟩, legacy.c, ⟨d - b, exponent⟩]
+  (legacyPhases.toList.zip coefficients).map (fun (phase, coefficient) => ⟨phase, coefficient⟩)
+
 /-- Change legacy coordinates to the four canonical powers of the eighth root. -/
 def checkedFromLegacy (legacy : LegacyCoordinates) : Except Error Scalar := do
   let a ← legacyInput legacy.a
   let b ← legacyInput legacy.b
   let c ← legacyInput legacy.c
   let d ← legacyInput legacy.d
-  let exponent := max b.exponent d.exponent
-  let bAligned := alignLegacyCoordinate b exponent
-  let dAligned := alignLegacyCoordinate d exponent
-  let coordinates := [a, ⟨bAligned + dAligned, exponent⟩, c, ⟨dAligned - bAligned, exponent⟩]
-  let terms ← (legacyPhases.toList.zip coordinates).mapM fun (phase, coefficient) =>
-    (normalizedCoefficientReference coefficient.numerator coefficient.exponent).map
-      (Option.map (Term.mk phase))
+  let terms ← (legacyBasisTerms ⟨a, b, c, d⟩).mapM fun term =>
+    (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+      (Option.map (Term.mk term.phase))
   return ⟨terms.filterMap id⟩
+
+/-- The actual conversion preserves all four input dyadics before narrowing the basis terms. -/
+theorem checkedFromLegacy_terms (legacy : LegacyCoordinates) (result : Scalar)
+    (computed : checkedFromLegacy legacy = .ok result) :
+    ∃ normalized : LegacyCoordinates, normalized.SameValue legacy ∧
+      ∃ narrowed : List (Option Term),
+        (legacyBasisTerms normalized).mapM (fun term =>
+          (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+            (Option.map (Term.mk term.phase))) = .ok narrowed ∧
+        result.terms = narrowed.filterMap id := by
+  unfold checkedFromLegacy at computed
+  cases first : legacyInput legacy.a with
+  | error error => simp [first, bind, Except.bind] at computed
+  | ok a =>
+    cases second : legacyInput legacy.b with
+    | error error => simp [first, second, bind, Except.bind] at computed
+    | ok b =>
+      cases third : legacyInput legacy.c with
+      | error error => simp [first, second, third, bind, Except.bind] at computed
+      | ok c =>
+        cases fourth : legacyInput legacy.d with
+        | error error => simp [first, second, third, fourth, bind, Except.bind] at computed
+        | ok d =>
+          simp only [first, second, third, fourth, bind, Except.bind] at computed
+          cases output : (legacyBasisTerms ⟨a, b, c, d⟩).mapM (fun term =>
+              (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+                (Option.map (Term.mk term.phase))) with
+          | error error => simp [output] at computed
+          | ok narrowed =>
+            simp only [output, pure, Except.pure] at computed
+            refine ⟨⟨a, b, c, d⟩, ⟨legacyInput_value _ _ first, legacyInput_value _ _ second,
+              legacyInput_value _ _ third, legacyInput_value _ _ fourth⟩, narrowed, output, ?_⟩
+            cases computed
+            rfl
+
+private theorem narrowedLegacyTerms_properties (terms : List Term) (narrowed : List (Option Term))
+    (ordered : terms.Pairwise (fun left right => phaseOrder left.phase right.phase = .lt))
+    (computed : terms.mapM (fun term =>
+      (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+        (Option.map (Term.mk term.phase))) = .ok narrowed) :
+    (∀ output ∈ narrowed.filterMap id, output.coefficient.valid = true ∧
+      ∃ input ∈ terms, output.phase = input.phase) ∧
+    (narrowed.filterMap id).Pairwise (fun left right => phaseOrder left.phase right.phase = .lt) := by
+  let narrow (term : Term) := (normalizedCoefficientReference term.coefficient.numerator
+    term.coefficient.exponent).map (Option.map (Term.mk term.phase))
+  change terms.mapM narrow = .ok narrowed at computed
+  induction terms generalizing narrowed with
+  | nil =>
+    have empty : [] = narrowed := Except.ok.inj computed
+    subst narrowed
+    simp
+  | cons term terms ih =>
+    have order := List.pairwise_cons.mp ordered
+    rw [List.mapM_cons] at computed
+    cases coefficient : normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent with
+    | error error =>
+      have first : narrow term = .error error := by simp [narrow, coefficient, Except.map]
+      simp [first, bind, Except.bind] at computed
+    | ok value =>
+      have first : narrow term = .ok (value.map (Term.mk term.phase)) := by simp [narrow, coefficient, Except.map]
+      simp only [first, bind, Except.bind] at computed
+      cases tail : terms.mapM narrow with
+      | error error => rw [tail] at computed; contradiction
+      | ok output =>
+        rw [tail] at computed
+        have combined : value.map (Term.mk term.phase) :: output = narrowed := Except.ok.inj computed
+        subst narrowed
+        have retained := ih output order.2 tail
+        cases value with
+        | none =>
+          refine ⟨?_, retained.2⟩
+          intro actual member
+          obtain ⟨valid, input, found, phase⟩ := retained.1 actual member
+          exact ⟨valid, input, List.mem_cons_of_mem _ found, phase⟩
+        | some value =>
+          let firstTerm : Term := ⟨term.phase, value⟩
+          change (∀ actual ∈ firstTerm :: output.filterMap id, _) ∧
+            (firstTerm :: output.filterMap id).Pairwise _
+          refine ⟨?_, List.pairwise_cons.mpr ⟨?_, retained.2⟩⟩
+          · intro actual member
+            rcases List.mem_cons.mp member with rfl | later
+            · exact ⟨normalizedCoefficientReference_some_valid _ _ _ coefficient, term,
+                List.mem_cons_self, rfl⟩
+            · obtain ⟨valid, input, found, phase⟩ := retained.1 actual later
+              exact ⟨valid, input, List.mem_cons_of_mem _ found, phase⟩
+          · intro actual later
+            obtain ⟨_, input, found, phase⟩ := retained.1 actual later
+            change phaseOrder term.phase actual.phase = .lt
+            rw [phase]
+            exact order.1 input found
+
+/-- Every successful forward conversion stores canonical terms in the four legacy phases. -/
+theorem checkedFromLegacy_canonical (legacy : LegacyCoordinates) (result : Scalar)
+    (computed : checkedFromLegacy legacy = .ok result) :
+    result.Canonical ∧ (∀ term ∈ result.terms, term.phase.exponent ≤ 3) := by
+  obtain ⟨normalized, _, narrowed, converted, resultTerms⟩ := checkedFromLegacy_terms legacy result computed
+  have phases : (legacyBasisTerms normalized).map Term.phase =
+      [⟨0, 0⟩, ⟨1, 3⟩, ⟨1, 2⟩, ⟨3, 3⟩] := rfl
+  have ordered : (legacyBasisTerms normalized).Pairwise (fun left right => phaseOrder left.phase right.phase = .lt) := by
+    have orderedPhases : ((legacyBasisTerms normalized).map Term.phase).Pairwise
+        (fun left right => phaseOrder left right = .lt) := by
+      rw [phases]
+      decide
+    exact List.pairwise_map.mp orderedPhases
+  obtain ⟨valid, increasing⟩ := narrowedLegacyTerms_properties _ narrowed ordered converted
+  have all : ∀ term ∈ result.terms, term.phase.valid = true ∧ term.coefficient.valid = true ∧ term.phase.exponent ≤ 3 := by
+    intro term member
+    rw [resultTerms] at member
+    obtain ⟨coefficient, original, found, phase⟩ := valid term member
+    have basis : original.phase ∈ (legacyBasisTerms normalized).map Term.phase :=
+      List.mem_map.mpr ⟨original, found, rfl⟩
+    rw [phases] at basis
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at basis
+    rw [phase]
+    rcases basis with equal | equal | equal | equal <;> rw [equal] <;> exact ⟨by decide, coefficient, by decide⟩
+  exact ⟨⟨fun term found => ⟨(all term found).1, (all term found).2.1⟩,
+    resultTerms.symm ▸ increasing⟩, fun term found => (all term found).2.2⟩
 
 /-- Recover legacy coordinates, or return absence when a phase is outside the legacy basis. -/
 def checkedToLegacy (scalar : Scalar) : Except Error (Option LegacyCoordinates) := do
@@ -1751,6 +1911,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms productPosition_eq_of_partition
 #print axioms accumulateProduct_support_bound
 #print axioms checkedMul_terms
+#print axioms checkedFromLegacy_terms
+#print axioms checkedFromLegacy_canonical
 #print axioms decode_canonical
 #print axioms decode_refuses_oversized
 #print axioms phaseReductionReference_spec
