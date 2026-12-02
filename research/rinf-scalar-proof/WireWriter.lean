@@ -1,4 +1,5 @@
 import DecimalWriter
+import SingletonAddition
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -218,6 +219,150 @@ theorem extracted_encode_wire (terms : Slice Term) (bounded : terms.length ≤ 4
   simp only [bytes, newline, version, wireBytes, List.map_append, List.map_singleton]
   rfl
 
+def utf8Values (text : String) : List Nat :=
+  text.toUTF8.data.toList.map UInt8.toNat
+
+private theorem utf8_ascii (characters : List Char) (allAscii : ∀ c ∈ characters, c.toNat < 128) :
+    characters.utf8Encode.data.toList.map UInt8.toNat = characters.map Char.toNat := by
+  induction characters with
+  | nil => rfl
+  | cons char rest ih =>
+    have small := allAscii char (by simp)
+    have characterSize : char.utf8Size = 1 := by
+      have bits : char.val ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; exact Nat.le_of_lt_succ small
+      simp [Char.utf8Size, bits]
+    have encoded := String.utf8EncodeChar_eq_singleton characterSize
+    have value : char.val.toUInt8.toNat = char.toNat := by
+      rw [UInt32.toNat_toUInt8]
+      exact Nat.mod_eq_of_lt (Nat.lt_trans small (by decide))
+    have remainder := ih (fun c member => allAscii c (List.mem_cons_of_mem char member))
+    simp only [List.utf8Encode, List.flatMap_cons, encoded, List.toList_data_toByteArray,
+      List.singleton_append, List.map_cons, value]
+    exact congrArg (List.cons char.toNat)
+      (by simpa only [List.utf8Encode, List.toList_data_toByteArray] using remainder)
+
+private theorem utf8_unsigned_decimal (magnitude : Nat) :
+    utf8Values (toString magnitude) = (Nat.toDigits 10 magnitude).map Char.toNat := by
+  rw [Nat.toString_eq_ofList_toDigits]
+  change (Nat.toDigits 10 magnitude).utf8Encode.data.toList.map UInt8.toNat = _
+  apply utf8_ascii
+  intro c member
+  have decimal := Nat.isDigit_of_mem_toDigits (by decide : 0 < 10) (by decide : 10 ≤ 10) member
+  simp only [Char.isDigit, Bool.and_eq_true, decide_eq_true_eq] at decimal
+  change 48 ≤ c.toNat ∧ c.toNat ≤ 57 at decimal
+  omega
+
+private theorem utf8_values_append (left right : String) :
+    utf8Values (left ++ right) = utf8Values left ++ utf8Values right := by
+  simp only [utf8Values, String.toUTF8_eq_toByteArray, String.toByteArray_append,
+    ByteArray.toList_data_append, List.map_append]
+
+private theorem utf8_signed_decimal (value : Int) :
+    utf8Values (toString value) =
+      signBytes value ++ (Nat.toDigits 10 value.natAbs).map Char.toNat := by
+  cases value with
+  | ofNat magnitude =>
+    change utf8Values (toString magnitude) =
+      (if (magnitude : Int) < 0 then [45] else []) ++ (Nat.toDigits 10 magnitude).map Char.toNat
+    rw [ite_eq_right (by omega), List.nil_append]
+    exact utf8_unsigned_decimal magnitude
+  | negSucc predecessor =>
+    change utf8Values ("-" ++ toString (predecessor + 1)) =
+      (if Int.negSucc predecessor < 0 then [45] else []) ++ (Nat.toDigits 10 (predecessor + 1)).map Char.toNat
+    rw [ite_eq_left (by omega), utf8_values_append, utf8_unsigned_decimal (predecessor + 1)]
+    rfl
+
+private def termText (term : QleisliKernel.RInfScalar.Term) : String :=
+  String.intercalate (String.singleton ' ')
+    [toString term.phase.numerator, toString term.phase.exponent,
+      toString term.coefficient.numerator, toString term.coefficient.exponent]
+
+private theorem term_bytes_eq_lean (term : Term) :
+    termWireBytes term = utf8Values (termText (toKernelTerm term) ++ "\n") := by
+  simp only [termText, String.intercalate_cons_cons, String.intercalate_singleton, utf8_values_append,
+    toKernelTerm, toKernelPhase, toKernelCoefficient, utf8_signed_decimal, termWireBytes, fieldBytes]
+  rw [show utf8Values (String.singleton ' ') = [32] by rfl,
+    show utf8Values "\n" = [10] by rfl]
+  simp only [utf8_unsigned_decimal, List.append_assoc]
+
+private theorem term_lines_eq_lean (terms : List Term) :
+    terms.flatMap termWireBytes =
+      utf8Values (String.join (terms.map (fun term => termText (toKernelTerm term) ++ "\n"))) := by
+  induction terms with
+  | nil => rfl
+  | cons term rest ih =>
+    rw [List.flatMap_cons, List.map_cons, String.join_cons, utf8_values_append, ← ih, term_bytes_eq_lean]
+
+/-- The canonical encoder model writes exactly the UTF-8 bytes of the actual
+Lean encoder applied to the same Rust term fields. -/
+theorem rust_wire_bytes_eq_lean (terms : List Term) (scalar : QleisliKernel.RInfScalar.Scalar)
+    (sameTerms : scalar.terms = terms.map toKernelTerm) :
+    wireBytes terms = utf8Values (QleisliKernel.RInfScalar.encode scalar) := by
+  change wireBytes terms = utf8Values (String.join
+    (("rinfty-sparse-v1" :: toString scalar.terms.length :: scalar.terms.map termText).map (· ++ "\n")))
+  rw [sameTerms]
+  simp only [List.length_map, List.map_cons, List.map_map, Function.comp_def,
+    String.join_cons, utf8_values_append]
+  rw [← term_lines_eq_lean]
+  unfold wireBytes fieldBytes
+  rw [show utf8Values "rinfty-sparse-v1" = VERSION_BYTES.val.map (fun byte => byte.val) by
+    unfold VERSION_BYTES
+    rfl,
+    show utf8Values "\n" = [10] by rfl, utf8_unsigned_decimal]
+  simp only [List.append_assoc]
+
+theorem extracted_encode_matches_lean (terms : Slice Term) (bounded : terms.length ≤ 4096)
+    (scalar : QleisliKernel.RInfScalar.Scalar) (sameTerms : scalar.terms = terms.val.map toKernelTerm) :
+    encode_wire terms ⦃ bytes => bytes.val.map (fun byte => byte.val) =
+      utf8Values (QleisliKernel.RInfScalar.encode scalar) ⦄ := by
+  apply spec_mono (extracted_encode_wire terms bounded)
+  intro bytes written
+  rw [written, rust_wire_bytes_eq_lean terms.val scalar sameTerms]
+
+def rustWireByteArray (bytes : Vec U8) : ByteArray :=
+  (bytes.val.map (fun byte => UInt8.ofNat byte.val)).toByteArray
+
+private theorem rust_wire_array_eq (bytes : Vec U8) (text : String)
+    (same : bytes.val.map (fun byte => byte.val) = utf8Values text) :
+    rustWireByteArray bytes = text.toUTF8 := by
+  apply ByteArray.ext
+  apply Array.toList_inj.mp
+  rw [rustWireByteArray, List.toList_data_toByteArray]
+  apply (List.map_injective_iff (f := UInt8.toNat)).2 (fun _ _ => UInt8.toNat_inj.mp)
+  unfold utf8Values at same
+  rw [← same]
+  simp only [List.map_map, Function.comp_def]
+  apply List.map_congr_left
+  intro byte _
+  change byte.val % 256 = byte.val
+  exact Nat.mod_eq_of_lt byte.hmax
+
+private theorem from_utf8_encoding (text : String) :
+    String.fromUTF8? text.toUTF8 = some text := by
+  simp only [String.toUTF8_eq_toByteArray, String.fromUTF8?]
+  rw [dite_eq_left text.isValidUTF8]
+  cases text
+  rfl
+
+/-- Transporting an extracted Rust wire to Lean recovers the corresponding
+canonical Lean scalar through Lean's actual UTF-8 reader and decoder. -/
+theorem extracted_rust_encode_lean_decode (terms : Slice Term) (scalar : QleisliKernel.RInfScalar.Scalar)
+    (sameTerms : scalar.terms = terms.val.map toKernelTerm)
+    (bounded : scalar.terms.length ≤ QleisliKernel.RInfScalar.maxTerms) (canonical : scalar.Canonical)
+    (valid : ∀ term ∈ scalar.terms, QleisliKernel.RInfScalar.WireTermValid term) :
+    encode_wire terms ⦃ bytes =>
+      (match String.fromUTF8? (rustWireByteArray bytes) with
+       | some text => QleisliKernel.RInfScalar.decode text
+       | none => .error .invalidWire) = .ok scalar ⦄ := by
+  have within : terms.length ≤ 4096 := by
+    simpa only [sameTerms, List.length_map, QleisliKernel.RInfScalar.maxTerms] using bounded
+  apply spec_mono (extracted_encode_matches_lean terms within scalar sameTerms)
+  intro bytes written
+  rw [rust_wire_array_eq bytes _ written, from_utf8_encoding]
+  exact QleisliKernel.RInfScalar.decode_encode scalar bounded valid canonical
+
 #print axioms extracted_encode_wire
+#print axioms extracted_encode_matches_lean
+#print axioms extracted_rust_encode_lean_decode
 
 end RInfScalarResearch

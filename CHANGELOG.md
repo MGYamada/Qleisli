@@ -110,6 +110,8 @@ development milestones from the scope of their evidence.
   count, previous phase, first error and remaining data checks.
   Relate the complete extracted Rust decoder to the byte model, including
   the four word fields, canonical terms, and exact phase ordering.
+  Prove byte equality between the Rust and Lean encoders and recover the
+  corresponding canonical Lean scalar from Rust's actual wire output.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

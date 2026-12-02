@@ -184,7 +184,10 @@ model and the independent production Lean scalar before checking the proofs.
 - `WireWriter.lean` checks the complete extracted byte encoder for every
   support of at most 4,096 terms. It writes the version and length and
   preserves the four exact fields, signed numerator and order of every row
-  in the byte model. The empty-support round trip uses this general theorem.
+  in the byte model. For a Lean scalar with the same terms, the emitted
+  bytes equal its production encoding. Lean's UTF-8 reader and scalar
+  decoder recover that Lean scalar for the canonical bounded profile.
+  The empty-support round trip also uses the general encoder theorem.
 - `WireDecode.lean` proves the actual Rust decoder agrees with the framing
   and header model for every input. It checks the byte limit and final LF,
   locates delimiters with an exact cursor rule, compares the version bytes
