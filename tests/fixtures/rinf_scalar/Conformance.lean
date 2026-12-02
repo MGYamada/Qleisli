@@ -35,8 +35,17 @@ def main : IO Unit := do
   expectError (checkedAdd twice one) .capacity
   let tiny ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 1 4096\n")
   expectError (checkedAdd one tiny) .capacity
+  let smallest ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 1 1000000\n")
+  let doubled ← requireOk (checkedAdd smallest smallest)
+  require (encode doubled == "rinfty-sparse-v1\n1\n0 0 1 999999\n") "Wrong large-exponent sum"
   let minimum ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 -9223372036854775808 0\n")
   expectError (checkedAdd minimum minimum) .capacity
+  let support (coefficient : Nat) := String.join
+    ("rinfty-sparse-v1\n4096\n" :: (List.range 4096).map (fun index =>
+      s!"{index * 2 + 1} 14 {coefficient} 0\n"))
+  let full ← requireOk (decode (support 1))
+  let fullSum ← requireOk (checkedAdd full full)
+  require (encode fullSum == support 2) "Wrong sum at the support limit"
   for wire in ["rinfty-sparse-v1\n0", "rinfty-sparse-v1\n0\r\n", "rinfty-sparse-v1\n00\n",
       "rinfty-sparse-v1\n0\n\n", "rinfty-sparse-v1\n1\n", "rinfty-sparse-v1\n1\n0 0 -0 0\n",
       "rinfty-sparse-v1\n1\n0 0 2 1\n", "rinfty-sparse-v1\n1\n0 2 1 0\n",
