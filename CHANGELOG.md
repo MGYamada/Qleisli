@@ -23,6 +23,8 @@ development milestones from the scope of their evidence.
 - Check the reported recursive register preparation and readout through 12
   bits within the existing project work limit, retaining Lean-checked Raw
   bodies across identical specializations within one compilation (#748).
+- Charge hierarchical control reconstruction for each leaf's input bytes
+  before decoding it (#759).
 
 
 - Export typed workspace programs to OpenQASM from the Python CLI and report

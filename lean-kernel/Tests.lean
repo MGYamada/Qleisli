@@ -2158,3 +2158,32 @@ private def nativePreparation (slots : Option (Array Json)) : WorkM Protocol.Qma
 #guard ((nativePreparation (some #[inlineSlot 20 1 63])).run 1000000).1.isOk
 
 end QleisliKernel.Tests.InlineBodyTransport
+
+namespace QleisliKernel.Tests.HierarchyControlLeafWork
+
+open QleisliKernel.Hierarchical
+
+private def one : Artifact.Side := ⟨#[⟨0,#[.bit],#[0]⟩],#[]⟩
+
+private def program : ByteArray :=
+  let identity := r#"
+    {"format":"qleisli.finite-ir","version":1,"profile":"finite-v0","sources":[],"evidence":[],"root":0,
+     "root_interface":{"input":{"tag":"bit"},"output":{"tag":"bit"}},"programs":[{
+       "quantum_inputs":[{"token":0,"wires":[0],"shape":{"bits":1}}],"classical_inputs":[],
+       "operations":[],"quantum_outputs":[0],"classical_outputs":[],"declared_effect":"unitary"}]}
+  "#
+  ByteArray.mk (Array.replicate (128 * 1024) 32) ++ identity.toUTF8
+
+private def hierarchy (occurrences : Nat) : Artifact.Artifact :=
+  ⟨#[⟨⟨one,one⟩,.unitary,.leaf program⟩,
+    ⟨⟨one,one⟩,.unitary,.sequence (Array.replicate occurrences 0)⟩],#[],#[],#[],⟨1,0⟩⟩
+
+private def control (occurrences : Nat) : Except QleisliKernel.Finite.Error Semantics.Exact.Matrix :=
+  ((Protocol.HierarchicalFinite.checkControl (hierarchy occurrences) ⟨1,#[#[.bit]],#[true]⟩).run
+    (2 * program.size)).1
+
+#guard (hierarchy 128).definitions.all (NodeTyping.conditions (hierarchy 128))
+#guard (control 1).isOk
+#guard match control 128 with | .error (.arithmetic .workLimit) => true | _ => false
+
+end QleisliKernel.Tests.HierarchyControlLeafWork
