@@ -48,6 +48,8 @@ development milestones from the scope of their evidence.
   against the Julia reference.
   Prove Rust–Lean correspondence for these constructors and conjugation,
   including exact half-turn remainders and typed capacity errors.
+  Multiply sparse scalars in Rust and Lean with exact half-turn reduction,
+  cancellation, and checked capacity. Compare the result bytes with Julia.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

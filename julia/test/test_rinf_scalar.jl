@@ -64,6 +64,25 @@ end
         @test conj(rinf_phase(1, 4096)) == s((big(1) << 4095) - 1, 4096, -1)
         @test conj(s(1, 3, typemin(Int64))) == s(3, 3, big(1) << 63)
     end
+    @testset "Shared canonical multiplication wire fixture" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        a = decode_rinf(read(joinpath(fixtures, "product-left.wire"), String))
+        b = decode_rinf(read(joinpath(fixtures, "product-right.wire"), String))
+        product = read(joinpath(fixtures, "product.wire"), String)
+        @test encode_rinf(a * b) == product
+        @test encode_rinf(b * a) == product
+        @test a * one(S) == a
+        @test zero(S) * a == a * zero(S) == zero(S)
+        root = rinf_phase(1, 4096)
+        @test root * root == rinf_phase(1, 4095)
+        @test root * rinf_phase(1, 3) == rinf_phase((big(1) << 4093) + 1, 4096)
+        large_numerator = big(typemax(UInt64))
+        @test encode_rinf(rinf_phase(large_numerator, 65) * rinf_phase(large_numerator, 128)) ==
+            "rinfty-sparse-v1\n1\n9223372036854775807 128 -1 0\n"
+        @test s(0, 0, typemax(Int64), 1) * S(2) == S(typemax(Int64))
+        @test s(1, 2, big(1) << 62) * s(1, 2, 2) == S(typemin(Int64))
+        @test s(0, 0, 1, 1_000_000) * S(2) == s(0, 0, 1, 999_999)
+    end
     @testset "Issue boundary cases and constructor invariants" begin
         for (n,k,en,ek) in [(0,5,0,0),(2,0,2,0),(8,2,2,0),(6,2,3,1),(-8,2,-2,0),(-6,2,-3,1)]
             c=D(n,k)

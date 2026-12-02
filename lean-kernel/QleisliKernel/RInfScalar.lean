@@ -12,6 +12,7 @@ inductive Error where
 private def wireVersion := "rinfty-sparse-v1"
 private def maxExponent := 1000000
 private def maxTerms := 4096
+private def maxProductPairs := 1000000
 private def maxWireBytes := 256 * 1024
 private def signedLimit : Int := 2 ^ 63
 private def unsignedLimit : Nat := 2 ^ 64
@@ -199,6 +200,24 @@ def phaseReductionReference := Phase.reduceSigned
 theorem phaseReductionReference_zero (exponent : Nat) :
     phaseReductionReference 0 exponent = .ok (⟨0, 0⟩, false) := by
   rfl
+
+/-- Combine two phase keys by aligning their dyadic exponents and reducing their sum. -/
+def phaseProductReference (left right : Phase) : Except Error (Phase × Bool) :=
+  if left.numerator = 0 then .ok (right, false)
+  else if right.numerator = 0 then .ok (left, false)
+  else
+    let exponent := max left.exponent right.exponent
+    let leftShift := exponent - left.exponent
+    let rightShift := exponent - right.exponent
+    if leftShift > 63 ∨ rightShift > 63 then .error .capacity
+    else
+      let numerator := (left.numerator <<< leftShift) + (right.numerator <<< rightShift)
+      if numerator < 2 ^ 127 then
+        phaseReductionReference (Int.ofNat numerator) exponent
+      else if exponent ≤ 128 then
+        -- The signed representative differs by an integral number of turns.
+        phaseReductionReference (Int.ofNat numerator - (2 : Int) ^ 128) exponent
+      else .error .capacity
 
 private theorem normalize_zero (n : Int) (e : Nat) : normalize 0 n e = ⟨n, e⟩ := rfl
 
@@ -401,6 +420,11 @@ private theorem aligned_operation_bound (op : Int → Int → Int) (bounded : Bo
       (shifted right rightShift rightFits rightShiftFits)
     _ < 2 ^ 128 := by decide
 
+private def Coefficient.finish (value : Coefficient) : Except Error (Option Coefficient) := do
+  if value.numerator == 0 then return none
+  if !coefficientFits value.numerator || !value.valid then throw .capacity
+  return some value
+
 private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
     Except Error (Option Coefficient) := do
   let exponent := max a.exponent b.exponent
@@ -408,10 +432,7 @@ private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
   let sb := exponent - b.exponent
   if sa > 63 || sb > 63 then throw .capacity
   -- Signed 64-bit numerators shifted by at most 63 bits fit the 128-step budget.
-  let value := normalize 128 (op (a.numerator * 2 ^ sa) (b.numerator * 2 ^ sb)) exponent
-  if value.numerator == 0 then return none
-  if !coefficientFits value.numerator || !value.valid then throw .capacity
-  return some value
+  (normalize 128 (op (a.numerator * 2 ^ sa) (b.numerator * 2 ^ sb)) exponent).finish
 
 private def Coefficient.add := Coefficient.combine (· + ·)
 
@@ -427,6 +448,15 @@ private def Term.checkedConj (term : Term) : Except Error Term := do
   let reflected := { term with phase }
   if negative then reflected.checkedNeg else .ok reflected
 
+private def Term.checkedMul (left right : Term) : Except Error (Option Term) := do
+  let (phase, negative) ← phaseProductReference left.phase right.phase
+  let product := left.coefficient.numerator * right.coefficient.numerator
+  let numerator := if negative then -product else product
+  let value := normalize 128 numerator (left.coefficient.exponent + right.coefficient.exponent)
+  let some coefficient ← value.finish | return none
+  if coefficient.exponent > maxExponent then throw .capacity
+  return some ⟨phase, coefficient⟩
+
 /-- For bounded inputs, the parity check cannot reject a normalized nonzero result. -/
 private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded : BoundedOperation op)
     (left right : Coefficient)
@@ -441,7 +471,7 @@ private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded 
         if sum.numerator = 0 then .ok none
         else if coefficientFits sum.numerator then .ok (some sum)
         else .error .capacity := by
-  unfold Coefficient.combine
+  unfold Coefficient.combine Coefficient.finish
   dsimp only
   split
   · rfl
@@ -473,7 +503,7 @@ private theorem Coefficient.combine_value (op : Int → Int → Int) (a b c : Co
       c.numerator * (2 : Int) ^ shift =
         op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) ∧
       (c.exponent ≠ 0 → c.numerator % 2 ≠ 0) := by
-  simp only [Coefficient.combine] at h
+  simp only [Coefficient.combine, Coefficient.finish] at h
   split at h
   · contradiction
   · simp only [bind, Except.bind, pure, Except.pure] at h
@@ -497,7 +527,7 @@ private theorem Coefficient.combine_zero (op : Int → Int → Int) (a b : Coeff
     (h : a.combine op b = .ok none) :
     let e := max a.exponent b.exponent
     op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) = 0 := by
-  simp only [Coefficient.combine] at h
+  simp only [Coefficient.combine, Coefficient.finish] at h
   split at h
   · contradiction
   · simp only [bind, Except.bind, pure, Except.pure] at h
@@ -552,6 +582,39 @@ def checkedConj (scalar : Scalar) : Except Error Scalar :=
   | first :: rest =>
     if first.phase.numerator == 0 then (rest.reverse.mapM Term.checkedConj).map (⟨first :: ·⟩)
     else (scalar.terms.reverse.mapM Term.checkedConj).map Scalar.mk
+
+private def accumulateProduct (terms : Array Term) (term : Term) : Except Error (Array Term) := do
+  let mut lower := 0
+  let mut upper := terms.size
+  for _ in ([:terms.size] : Std.Legacy.Range) do
+    if lower ≥ upper then break
+    let middle := lower + (upper - lower) / 2
+    let some existing := terms[middle]? | throw .capacity
+    if phaseOrder existing.phase term.phase == .lt then
+      lower := middle + 1
+    else
+      upper := middle
+  if within : lower < terms.size then
+    let existing := terms[lower]
+    if phaseOrder existing.phase term.phase == .eq then
+      let coefficient ← existing.coefficient.add term.coefficient
+      return match coefficient with
+      | some coefficient => terms.set lower { existing with coefficient } within
+      | none => terms.eraseIdx lower within
+  if terms.size == maxTerms then throw .capacity
+  if within : lower ≤ terms.size then return terms.insertIdx lower term within
+  throw .capacity
+
+/-- Multiply and accumulate term pairs in their canonical operand order. -/
+def checkedMul (left right : Scalar) : Except Error Scalar := do
+  if left.terms.isEmpty || right.terms.isEmpty then return zero
+  if left.terms.length * right.terms.length > maxProductPairs then throw .capacity
+  let mut terms := #[]
+  for a in left.terms do
+    for b in right.terms do
+      if let some product ← a.checkedMul b then
+        terms ← accumulateProduct terms product
+  return ⟨terms.toList⟩
 
 private def unsigned (field : String) : Except Error Nat := do
   if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then

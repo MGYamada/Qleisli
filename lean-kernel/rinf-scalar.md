@@ -48,6 +48,16 @@ The [signed phase](../tests/fixtures/rinf_scalar/phase-negative.wire) and
 [conjugation](../tests/fixtures/rinf_scalar/conjugation-output.wire) fixtures
 match byte for byte across the three implementations.
 
+Multiplication accumulates the pair products in canonical operand order. It
+applies the half-turn sign to each wide coefficient product before reducing
+the denominator and narrowing. A nonzero phase alignment gap above 63 bits
+leaves an odd numerator beyond the `u64` phase-key limit. The accumulator
+removes cancelling terms and stores at most 4,096 live terms. The bounded
+operation allows at most 1,000,000 pairs and checks phase and coefficient
+capacity at each pair and accumulation step. The
+[product fixture](../tests/fixtures/rinf_scalar/product.wire) checks exact
+cancellation across Rust, Lean and Julia.
+
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.
 The same implementation proves that normalization preserves dyadic value by

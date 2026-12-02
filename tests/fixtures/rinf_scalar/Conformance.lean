@@ -46,9 +46,44 @@ private def checkSignedPhaseAndConjugation (fixtures : System.FilePath) : IO Uni
     let scalar ← requireOk (decode wire)
     expectError (checkedConj scalar) .capacity
 
+private def checkMultiplication (fixtures : System.FilePath) : IO Unit := do
+  let a ← requireOk (decode (← IO.FS.readFile (fixtures / "product-left.wire")))
+  let b ← requireOk (decode (← IO.FS.readFile (fixtures / "product-right.wire")))
+  let product ← IO.FS.readFile (fixtures / "product.wire")
+  require (encode (← requireOk (checkedMul a b)) == product) "Wrong canonical product"
+  require (encode (← requireOk (checkedMul b a)) == product) "Wrong reversed product"
+  require ((← requireOk (checkedMul a one)) == a) "Product with one changed the operand"
+  require ((← requireOk (checkedMul zero a)) == zero) "Wrong left zero product"
+  require ((← requireOk (checkedMul a zero)) == zero) "Wrong right zero product"
+  let root ← requireOk (checkedPhase 1 4096)
+  let rootSquared ← requireOk (checkedPhase 1 4095)
+  require ((← requireOk (checkedMul root root)) == rootSquared) "Wrong square of the large root"
+  let coarse ← requireOk (checkedPhase 1 3)
+  expectError (checkedMul root coarse) .capacity
+  let nearHalf ← requireOk (checkedPhase 18446744073709551615 65)
+  let fine ← requireOk (checkedPhase 18446744073709551615 128)
+  let tooFine ← requireOk (checkedPhase 18446744073709551615 129)
+  require (encode (← requireOk (checkedMul nearHalf fine)) == "rinfty-sparse-v1\n1\n9223372036854775807 128 -1 0\n")
+    "Wrong exact half-turn reduction at the signed-width boundary"
+  expectError (checkedMul nearHalf tooFine) .capacity
+  let half ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 9223372036854775807 1\n")
+  let two ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 2 0\n")
+  require (encode (← requireOk (checkedMul half two)) == "rinfty-sparse-v1\n1\n0 0 9223372036854775807 0\n")
+    "Product was narrowed before denominator reduction"
+  let quarter ← requireOk (decode "rinfty-sparse-v1\n1\n1 2 4611686018427387904 0\n")
+  let twiceI ← requireOk (decode "rinfty-sparse-v1\n1\n1 2 2 0\n")
+  require (encode (← requireOk (checkedMul quarter twiceI)) == "rinfty-sparse-v1\n1\n0 0 -9223372036854775808 0\n")
+    "Product was narrowed before applying the half-turn sign"
+  let smallest ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 1 1000000\n")
+  let oneHalf ← requireOk (decode "rinfty-sparse-v1\n1\n0 0 1 1\n")
+  expectError (checkedMul smallest oneHalf) .capacity
+  require (encode (← requireOk (checkedMul smallest two)) == "rinfty-sparse-v1\n1\n0 0 1 999999\n")
+    "Wrong product at the coefficient exponent limit"
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
   checkSignedPhaseAndConjugation fixtures
+  checkMultiplication fixtures
   let left ← IO.FS.readFile (fixtures / "left.wire")
   let right ← IO.FS.readFile (fixtures / "right.wire")
   let expected ← IO.FS.readFile (fixtures / "sum.wire")
@@ -99,6 +134,10 @@ def main : IO Unit := do
   let updatedWire := String.join ("rinfty-sparse-v1\n4096\n0 0 1 0\n" ::
     (List.range 4095).map (fun index => s!"{index * 2 + 1} 14 1 0\n"))
   require (encode updated == updatedWire) "Wrong difference at the support limit"
+  require ((← requireOk (checkedMul full one)) == full) "Wrong product at the support limit"
+  let distinct ← requireOk (decode "rinfty-sparse-v1\n2\n0 0 1 0\n1 15 1 0\n")
+  expectError (checkedMul full distinct) .capacity
+  expectError (checkedMul full full) .capacity
   for wire in ["rinfty-sparse-v1\n0", "rinfty-sparse-v1\n0\r\n", "rinfty-sparse-v1\n00\n",
       "rinfty-sparse-v1\n0\n\n", "rinfty-sparse-v1\n1\n", "rinfty-sparse-v1\n1\n0 0 -0 0\n",
       "rinfty-sparse-v1\n1\n0 0 2 1\n", "rinfty-sparse-v1\n1\n0 2 1 0\n",

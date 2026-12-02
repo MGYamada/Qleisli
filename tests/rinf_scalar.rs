@@ -107,6 +107,61 @@ fn conjugation_reuses_signed_phase_reduction_and_preserves_order() {
 }
 
 #[test]
+fn multiplication_accumulates_exactly_and_removes_cancelling_terms() {
+    let left =
+        SparseScalar::decode(include_str!("fixtures/rinf_scalar/product-left.wire")).unwrap();
+    let right =
+        SparseScalar::decode(include_str!("fixtures/rinf_scalar/product-right.wire")).unwrap();
+    let product = include_str!("fixtures/rinf_scalar/product.wire");
+    assert_eq!(left.checked_mul(&right).unwrap().encode(), product);
+    assert_eq!(right.checked_mul(&left).unwrap().encode(), product);
+    let one = SparseScalar::one();
+    let zero = SparseScalar::zero();
+    assert_eq!(left.checked_mul(&one).unwrap(), left);
+    assert_eq!(zero.checked_mul(&left).unwrap(), zero);
+    assert_eq!(left.checked_mul(&zero).unwrap(), zero);
+
+    let root = SparseScalar::checked_phase(1, 4096).unwrap();
+    assert_eq!(
+        root.checked_mul(&root).unwrap(),
+        SparseScalar::checked_phase(1, 4095).unwrap()
+    );
+    let coarse = SparseScalar::checked_phase(1, 3).unwrap();
+    assert_eq!(root.checked_mul(&coarse), Err(ScalarError::Capacity));
+    let near_half = SparseScalar::checked_phase(u64::MAX as i128, 65).unwrap();
+    let fine = SparseScalar::checked_phase(u64::MAX as i128, 128).unwrap();
+    assert_eq!(
+        near_half.checked_mul(&fine).unwrap().encode(),
+        "rinfty-sparse-v1\n1\n9223372036854775807 128 -1 0\n"
+    );
+    let too_fine = SparseScalar::checked_phase(u64::MAX as i128, 129).unwrap();
+    assert_eq!(near_half.checked_mul(&too_fine), Err(ScalarError::Capacity));
+}
+
+#[test]
+fn multiplication_narrows_after_sign_and_coefficient_normalization() {
+    let half = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 9223372036854775807 1\n").unwrap();
+    let two = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 2 0\n").unwrap();
+    assert_eq!(
+        half.checked_mul(&two).unwrap().encode(),
+        "rinfty-sparse-v1\n1\n0 0 9223372036854775807 0\n"
+    );
+    let quarter = SparseScalar::decode("rinfty-sparse-v1\n1\n1 2 4611686018427387904 0\n").unwrap();
+    let twice_i = SparseScalar::decode("rinfty-sparse-v1\n1\n1 2 2 0\n").unwrap();
+    assert_eq!(
+        quarter.checked_mul(&twice_i).unwrap().encode(),
+        "rinfty-sparse-v1\n1\n0 0 -9223372036854775808 0\n"
+    );
+    let smallest = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 1 1000000\n").unwrap();
+    let one_half = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 1 1\n").unwrap();
+    assert_eq!(smallest.checked_mul(&one_half), Err(ScalarError::Capacity));
+    assert_eq!(
+        smallest.checked_mul(&two).unwrap().encode(),
+        "rinfty-sparse-v1\n1\n0 0 1 999999\n"
+    );
+}
+
+#[test]
 fn subtraction_checks_the_aligned_difference_before_narrowing() {
     let zero = SparseScalar::decode("rinfty-sparse-v1\n0\n").unwrap();
     let min = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 -9223372036854775808 0\n").unwrap();
@@ -241,4 +296,11 @@ fn ordered_merge_measures_the_support_after_cancellation() {
             .encode(),
         expected
     );
+    assert_eq!(full.checked_mul(&SparseScalar::one()).unwrap(), full);
+    let distinct_factor = SparseScalar::decode("rinfty-sparse-v1\n2\n0 0 1 0\n1 15 1 0\n").unwrap();
+    assert_eq!(
+        full.checked_mul(&distinct_factor),
+        Err(ScalarError::Capacity)
+    );
+    assert_eq!(full.checked_mul(&full), Err(ScalarError::Capacity));
 }

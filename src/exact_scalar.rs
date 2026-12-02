@@ -6,6 +6,7 @@ use std::cmp::Ordering;
 const VERSION_BYTES: &[u8] = b"rinfty-sparse-v1";
 const MAX_EXPONENT: u32 = 1_000_000;
 const MAX_TERMS: usize = 4096;
+const MAX_PRODUCT_PAIRS: usize = 1_000_000;
 const MAX_WIRE_BYTES: usize = 256 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -74,6 +75,31 @@ impl Phase {
             }
         };
         Ok((phase, negative))
+    }
+
+    fn multiply(left: Self, right: Self) -> Result<(Self, bool), ScalarError> {
+        if left.numerator == 0 {
+            return Ok((right, false));
+        }
+        if right.numerator == 0 {
+            return Ok((left, false));
+        }
+        let exponent = left.exponent.max(right.exponent);
+        let left_shift = exponent - left.exponent;
+        let right_shift = exponent - right.exponent;
+        if left_shift > 63 || right_shift > 63 {
+            // The coarse key stays at least one coarse step below the half
+            // turn. The fine odd numerator cannot reach it or cancel any bits.
+            return Err(ScalarError::Capacity);
+        }
+        let numerator =
+            ((left.numerator as u128) << left_shift) + ((right.numerator as u128) << right_shift);
+        if numerator > i128::MAX as u128 && exponent > 128 {
+            return Err(ScalarError::Capacity);
+        }
+        // A wrapped signed value differs by a whole number of turns when
+        // the denominator divides 2^128.
+        Self::reduce_signed(numerator as i128, exponent)
     }
 }
 
@@ -201,6 +227,22 @@ impl Term {
         } else {
             Ok(reflected)
         }
+    }
+
+    fn checked_mul(self, other: Self) -> Result<Option<Self>, ScalarError> {
+        let (phase, negative) = Phase::multiply(self.phase, other.phase)?;
+        let product =
+            i128::from(self.coefficient.numerator) * i128::from(other.coefficient.numerator);
+        // Apply the half-turn sign while the product still has its full width.
+        let numerator = if negative { -product } else { product };
+        let exponent = self.coefficient.exponent + other.coefficient.exponent;
+        let Some(coefficient) = finish_coefficient(numerator, exponent)? else {
+            return Ok(None);
+        };
+        if coefficient.exponent > MAX_EXPONENT {
+            return Err(ScalarError::Capacity);
+        }
+        Ok(Some(Self { phase, coefficient }))
     }
 }
 
@@ -352,6 +394,69 @@ impl SparseScalar {
         }
         Ok(Self(terms))
     }
+
+    /// Multiply and accumulate term pairs in their canonical operand order.
+    pub fn checked_mul(&self, other: &Self) -> Result<Self, ScalarError> {
+        if self.0.is_empty() || other.0.is_empty() {
+            return Ok(Self::zero());
+        }
+        if self.0.len() > MAX_PRODUCT_PAIRS / other.0.len() {
+            return Err(ScalarError::Capacity);
+        }
+        let mut terms = Vec::new();
+        let mut left = 0;
+        while left < self.0.len() {
+            terms = multiply_row(terms, self.0[left], &other.0)?;
+            left += 1;
+        }
+        Ok(Self(terms))
+    }
+}
+
+fn multiply_row(
+    mut terms: Vec<Term>,
+    left: Term,
+    right: &[Term],
+) -> Result<Vec<Term>, ScalarError> {
+    let mut index = 0;
+    while index < right.len() {
+        if let Some(product) = left.checked_mul(right[index])? {
+            terms = accumulate_product(terms, product)?;
+        }
+        index += 1;
+    }
+    Ok(terms)
+}
+
+fn accumulate_product(mut terms: Vec<Term>, term: Term) -> Result<Vec<Term>, ScalarError> {
+    let mut lower = 0;
+    let mut upper = terms.len();
+    while lower < upper {
+        let middle = lower + (upper - lower) / 2;
+        if terms[middle].phase < term.phase {
+            lower = middle + 1;
+        } else {
+            upper = middle;
+        }
+    }
+    if lower < terms.len() {
+        let current = terms[lower];
+        if let Ordering::Equal = current.phase.cmp(&term.phase) {
+            if let Some(coefficient) = add_coefficients(current.coefficient, term.coefficient)? {
+                terms[lower].coefficient = coefficient;
+                return Ok(terms);
+            }
+            let mut remaining = Vec::new();
+            remaining.extend_from_slice(&terms[..lower]);
+            remaining.extend_from_slice(&terms[lower + 1..]);
+            return Ok(remaining);
+        }
+    }
+    if terms.len() == MAX_TERMS {
+        return Err(ScalarError::Capacity);
+    }
+    terms.insert(lower, term);
+    Ok(terms)
 }
 
 fn encode_wire(terms: &[Term]) -> Vec<u8> {
