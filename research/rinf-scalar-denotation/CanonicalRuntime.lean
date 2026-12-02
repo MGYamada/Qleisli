@@ -69,7 +69,15 @@ theorem evaluation_eq_iff_terms (left right : Scalar)
     asScalar_terms, asScalar_terms]
   exact (List.map_injective_iff.mpr asTerm_injective).eq_iff
 
+/-- Successful wire reads inherit exact complex equality of their stored terms. -/
+theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left right : Scalar)
+    (leftDecoded : decode leftWire = .ok left) (rightDecoded : decode rightWire = .ok right) :
+    evaluation left = evaluation right ↔ left.terms = right.terms :=
+  evaluation_eq_iff_terms left right
+    (decode_canonical leftWire left leftDecoded) (decode_canonical rightWire right rightDecoded)
+
 #print axioms evaluation_eq_iff_terms
+#print axioms decoded_evaluation_eq_iff_terms
 #print axioms evaluation_one
 
 end RInfScalarDenotation

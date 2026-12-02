@@ -24,9 +24,7 @@ theorem extracted_and_lean_refuse_oversized_wire (wire : Slice U8) (text : Strin
   refine ⟨?_, ?_⟩
   · have large : 262144 < wire.length := sameSize ▸ oversized
     simp [decode_wire, maxWireBytes, large]
-  · unfold QleisliKernel.RInfScalar.decode
-    rw (config := { transparency := .all }) [ite_eq_left oversized]
-    rfl
+  · exact QleisliKernel.RInfScalar.decode_refuses_oversized text oversized
 
 /-- The extracted reader rejects missing framing as an ordinary Rust error. -/
 theorem extracted_decode_refuses_empty_wire :

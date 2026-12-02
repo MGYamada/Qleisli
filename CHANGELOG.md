@@ -63,6 +63,8 @@ development milestones from the scope of their evidence.
   complex equality. Expose the unbounded exact ring for QPTL coefficients.
   Relate complex equality to equality of the stored canonical terms and
   check zero and one against the production Lean scalar.
+  Prove that every successful Lean wire decode preserves the canonical
+  dyadic and phase invariants, including strict phase order.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
