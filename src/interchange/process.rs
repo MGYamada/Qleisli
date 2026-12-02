@@ -189,6 +189,8 @@ fn invoke_raw<T>(
     let deadline = Instant::now() + timeout;
     #[cfg(unix)]
     let (bytes, written) = {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+
         for fd in [
             &stdin as &dyn std::os::fd::AsFd,
             &stdout as &dyn std::os::fd::AsFd,
@@ -248,10 +250,32 @@ fn invoke_raw<T>(
             if eof && stdin.is_none() {
                 break (bytes, written);
             }
-            if Instant::now() >= deadline {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
                 return Err(Error::limit("Lean native checker timed out; no fallback"));
             }
-            std::thread::sleep(Duration::from_millis(1));
+            // Some Unix backends convert poll timeouts to a signed millisecond count.
+            let timeout = Timespec::try_from(remaining.min(Duration::from_secs(60)))
+                .expect("bounded native pipe poll timeout");
+            let readable = PollFd::new(&stdout, PollFlags::IN);
+            let ready = match (&stdin, eof) {
+                (Some(pipe), false) => poll(
+                    &mut [readable, PollFd::new(pipe, PollFlags::OUT)],
+                    Some(&timeout),
+                ),
+                (Some(pipe), true) => {
+                    poll(&mut [PollFd::new(pipe, PollFlags::OUT)], Some(&timeout))
+                }
+                (None, _) => poll(&mut [readable], Some(&timeout)),
+            };
+            if let Err(error) = ready {
+                if error != rustix::io::Errno::INTR {
+                    return Err(Error::new(
+                        "io",
+                        format!("native pipe wait failed: {error}"),
+                    ));
+                }
+            }
         }
     };
     // Other platforms retain the existing process/pipe trust assumption. Their

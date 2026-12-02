@@ -9,6 +9,8 @@ development milestones from the scope of their evidence.
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).
+- Wait for native checker pipe readiness on Unix to reduce transport overhead
+  while retaining per-request verification (#274).
 - Count PR and fixture text changes from committed blobs independently of Git
   attributes (#789).
 - Lower the whole-PR text change threshold to 250,000 lines after the
