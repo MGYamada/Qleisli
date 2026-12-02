@@ -1,12 +1,13 @@
 # Sparse exact scalar addition
 
-The [Julia scalar reference](../../../julia/src/RInfScalar.jl) at commit
+The [Julia scalar reference](../julia/src/RInfScalar.jl) at commit
 `c94fbe9436a3c21a317c5df2dd03e48043c6f754` defines the `rinfty-sparse-v1` bytes.
 The three files are deterministic fixtures with no random input. The existing
 Julia suite retains seed `339`. CI pins Julia 1.13.1, Lean 4.30.0 and the pinned
 primary Rust toolchain, with an independent Rust MSRV lane.
 
-Both compiled implementations decode `left.wire` and `right.wire`, check the
+Both compiled implementations decode [left.wire](../tests/fixtures/rinf_scalar/left.wire)
+and [right.wire](../tests/fixtures/rinf_scalar/right.wire), check the
 original bytes after encoding, then add the scalars and produce `sum.wire` in
 either operand order. The inputs cover an integer coefficient, a cancelling
 pair, unequal phases with the same leading binary position, and a single phase
