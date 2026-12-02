@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-14022088.js";
+            window.path_to_searchindex_js = "../searchindex-1e6a7cfa.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -301,12 +301,10 @@ authorize a different meaning. The
 <a href="primitive-boundary.html">primitive inventory and current limitations</a> separate
 this policy from the source cutover and from the open proof obligations and
 profile obligations of that cutover.</p>
-<p>Three Qleisli tools are planned: QLT, the Qleisli Testsuite; QDB, the Qleisli
-Debugger; and QCP, the Qleisli Circuit Profiler. They and qargo, qlidoc and
-other tools are subordinate interfaces. They may expose programs, facts,
-diagnostics or evidence. They cannot adopt interpretations, waive proof,
-create a parallel acceptance path or weaken accepted meaning. Their
-implementation is later work. This chapter installs none of those tools.
+<p>The <a href="packages-and-artifacts.html#observation-tools">analysis tool boundary</a>
+defines how QLT, QDB and QCP expose observations, diagnostics and evidence.
+It also assigns QPTL’s role as the mathematical foundation for QDB. The
+independent checker retains authority for acceptance in all three workflows.
 mdBook is the separate build environment for the documentation. It creates no
 language authority and no API-introspection authority.</p>
 <h3 id="inference-and-explicit-discovery"><a class="header" href="#inference-and-explicit-discovery">Inference and explicit discovery</a></h3>

@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-14022088.js";
+            window.path_to_searchindex_js = "searchindex-1e6a7cfa.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-43209a69.js"></script>
@@ -472,15 +472,17 @@ cp bit-lab/Qlirgo.toml bell-lab/Qlirgo.toml
 </code></pre>
 <p>Save the following function as <code>bell-lab/main.qli</code>.</p>
 <pre><code class="language-qli">observe fn main() -&gt; (Bit, Bit) {
-    let (left, right) = cnot(h(init0()), init0());
-    (measure_z(left), measure_z(right))
+    let control = h(init0());
+    let target = init0();
+    let (control, target) = cnot(control, target);
+    (measure_z(control), measure_z(target))
 }
 </code></pre>
-<p>Read the arguments to <code>cnot</code> from left to right. The first qubit is in an
-equal superposition and the second starts at zero. A controlled-NOT
-flips the second qubit on the component where the first is one. It takes
-the two input owners and returns two output owners, which the pattern
-binds to <code>left</code> and <code>right</code>.</p>
+<p><code>cnot</code> takes the control first and the target second. Here the control is in
+an equal superposition and the target starts at zero. A controlled-NOT flips
+the target on the component where the control is one. The returned pair has
+the same order, so the pattern binds the first owner to <code>control</code> and the
+second to <code>target</code>.</p>
 <pre><code class="language-sh">qleisli check bell-lab
 qleisli run bell-lab
 </code></pre>
@@ -489,8 +491,8 @@ to <code>00</code> and one half to <code>11</code>. Before measurement the two q
 entangled Bell pair. The two names tell you which qubit each operation uses.
 The joint state determines how their measurements are correlated.</p>
 <h2 id="try-two-independent-preparations"><a class="header" href="#try-two-independent-preparations">Try two independent preparations</a></h2>
-<p>Replace the first line inside <code>main</code> with
-<code>let (left, right) = (h(init0()), h(init0()));</code>. Keep the two measurement
+<p>Replace the three <code>let</code> lines inside <code>main</code> with
+<code>let (control, target) = (h(init0()), h(init0()));</code>. Keep the two measurement
 calls and run the project again. Each individual bit has equal chances
 of being zero or one. This time all four pairs, including <code>01</code> and
 <code>10</code>, have probability one quarter. Look at pairs when you want to
@@ -3772,15 +3774,61 @@ cannot change what the declared program denotes.</li>
 <p>For example, a doc comment that says “exact Fourier transform” is not a
 Fourier equation and not a proof.</p>
 <h3 id="observation-tools"><a class="header" href="#observation-tools">Observation tools</a></h3>
-<p>QLT is a surface for observing and testing a program. It is external to the
-program.</p>
-<p>Rules:</p>
-<ul>
-<li>QLT permits a bounded inspection of amplitudes or of cost. That inspection
-does not become a <code>.qli</code> primitive that inspects live coherent state or a
-program’s own denotation.</li>
-<li>QDB, QCP and other analyses cannot upgrade acceptance.</li>
-</ul>
+<p>Core defines the types, ownership, effects, coefficient domains and exact
+meaning of <code>.qli</code>. Its independent checker uses those rules across all
+analysis profiles and target realizations. The suite designs assign the
+following responsibilities.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>Responsibility</th></tr>
+</thead>
+<tbody>
+<tr><td>QLT, the Qleisli Testsuite</td><td>Reproducible NISQ-style simulation and bounded behavioral tests, including exact finite reference calculations. The testing APIs are available through <code>.qlt</code>. <code>.qli</code> source has access to its ordinary language and library interfaces.</td></tr>
+<tr><td>QDB, the Qleisli Debugger</td><td>FTQC-oriented mathematical diagnosis and proof navigation. Its Lean 4 and mathlib proof model connects obligations, witnesses and counterexamples to the source and IR.</td></tr>
+<tr><td>QCP, the Qleisli Circuit Profiler</td><td>Inspection of a compiled logical circuit or target artifact. It reports resources and the evidence for any claimed bound under a selected profile.</td></tr>
+<tr><td>QPTL, the Qleisli Proof &amp; Tactic Library</td><td>A standalone Lean 4 library of Qleisli-owned quantum mathematics and proof automation used by QDB. Its direct library dependency is mathlib.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-text">Core (.qli) -&gt; exact meaning and independently checked evidence
+               |                 |                         |
+               v                 v                         v
+           QLT tests      QDB proof obligations       QCP artifacts
+                                 |
+                                 v
+                           QPTL theorems and tactics
+</code></pre>
+<p>Each workflow records the analysis implementation and profile, the exact
+artifact and evidence identities, and the inputs or assumptions needed to
+reproduce the result.</p>
+<ol>
+<li><strong>Test a checked program.</strong> A <code>.qlt</code> test chooses a simulation or finite
+evaluation profile and an independent reference. It records the program
+identity, inputs, reference and sampling seed where applicable. A failure
+can supply QDB with a reproducible witness to investigate. A passing test
+establishes the observation stated by that test.</li>
+<li><strong>Diagnose an obligation.</strong> QDB translates a checked <code>.qli</code> definition or
+IR artifact and its exact <code>qontract</code> into Lean obligations. It records the
+source and artifact identities and the proof model. QPTL supplies reusable
+mathematical definitions, theorems and tactics. The first prover targets
+are <code>unitary_equiv</code> for exact operator equality, including phase, and
+proof-producing induction over the static parameter <code>const N: Nat</code>.
+The Lean kernel checks the resulting proof. Core checks any evidence
+submitted for acceptance at its independent boundary.</li>
+<li><strong>Inspect a compiled circuit.</strong> QCP selects a circuit or target profile
+and names the artifact, cost model and assumptions. A QLT assertion can
+consume an identified metric, and QDB can follow its source-to-circuit
+provenance. An independently checked realization or resource certificate
+carries the premises for its claim. A profile estimate carries its own
+assurance level.</li>
+</ol>
+<p>The workflows allow logical analysis without physical hardware. Reports
+distinguish <code>passed</code>, <code>failed</code>,
+<code>unsupported</code>, <code>inconclusive</code>, <code>missing evidence</code> and
+<code>resource budget exceeded</code>. The independent checker decides source acceptance.
+A guarantee about realization or resources requires independently validated
+evidence for the reported artifact and profile.</p>
 <h3 id="generated-source"><a class="header" href="#generated-source">Generated source</a></h3>
 <p>Some source is written by a program and not by a person. A generator may
 produce <code>.qli</code> source or typed program structure.</p>
@@ -12235,7 +12283,7 @@ fresh-zero meter.</li>
 <tr><td><code>std::gate::sdg</code></td><td><code>pub unitary fn sdg(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>S†, as <code>adjoint(s)</code></td></tr>
 <tr><td><code>std::gate::t</code></td><td><code>pub unitary fn t(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T, exactly <code>diag(1, exp(i*pi/4))</code>. The body controls the scalar phase on a fresh <code>Q&lt;Unit&gt;</code> owner and explicitly consumes that owner. It adds no physical wire.</td></tr>
 <tr><td><code>std::gate::tdg</code></td><td><code>pub unitary fn tdg(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T†, as <code>adjoint(t)</code></td></tr>
-<tr><td><code>std::gate::cnot</code></td><td><code>pub unitary fn cnot(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary controlled X. The first owner is the control. The outputs keep their order, with phase +1.</td></tr>
+<tr><td><code>std::gate::cnot</code></td><td><code>pub unitary fn cnot(control: Q&lt;Bit&gt;, target: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary controlled X with phase +1. The arguments and returned owners both follow control, then target.</td></tr>
 <tr><td><code>std::gate::toffoli</code></td><td><code>pub unitary fn toffoli(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;, c: Q&lt;Bit&gt;) -&gt; ((Q&lt;Bit&gt;,Q&lt;Bit&gt;),Q&lt;Bit&gt;)</code></td><td>Ordinary control of a packed CNOT. Both controls keep their basis labels. The target flips if and only if both controls are one, with phase +1 and no additional physical wire.</td></tr>
 <tr><td><code>std::gate::controlled_phase</code></td><td><code>pub unitary fn controlled_phase[const j: Nat, const k: Nat](a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary control of <code>phase[j,k]</code>: exactly <code>diag(1,1,1,exp(2*pi*i*j/2^k))</code> in control/target order. The concrete coefficient and profile conditions of the phase provider apply.</td></tr>
 <tr><td><code>std::gate::swap</code></td><td><code>pub unitary fn swap(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Two-Bit SWAP with exact phase +1, as three ordinary CNOT calls that keep their controlled-X work. The output wires keep their original order. A target gate cost requires a checked realization.</td></tr>
@@ -12572,6 +12620,24 @@ synthesis with at most one clean ancilla for <code>2^n × 2^n</code> unitary mat
 grants no arbitrary dirty workspace, and it does not verify the output of a
 particular compiler. See the
 <a href="https://arxiv.org/html/1212.0506v3#S2">original theorem</a>.</p>
+<h2 id="a-shared-language-for-nisq-and-ftqc"><a class="header" href="#a-shared-language-for-nisq-and-ftqc">A shared language for NISQ and FTQC</a></h2>
+<p>Qleisli uses the same source types, effects and exact meanings for noisy
+intermediate-scale quantum (NISQ) and fault-tolerant quantum computing
+(FTQC). The v1 design goal is that moving a program across hardware regimes
+requires a suitable realization of the same program. Its quantum ownership,
+ancilla cleanup obligations and constitutional guarantees apply in both regimes.
+See the <a href="#v1-algorithm-goals">v1 algorithm goals</a>.</p>
+<p>Consider the <a href="#building-a-bell-pair">Bell-pair program</a>. A realization on a
+noisy device must account for that device’s available gates, connectivity and
+readout. A fault-tolerant realization may instead encode the two logical owners
+in an error-correcting code. Both routes start from the same ordered outcomes
+and the same exact instrument. Each route carries evidence for its own
+artifact, encoding and target assumptions. An engineering claim about a noisy
+realization states its metric, bound and assumptions separately.</p>
+<p>The compiler may choose different decompositions and schedules for the two
+targets. Resource estimates count the actual operations and workspace of the
+chosen realization. Their costs, constraints and available optimizations can
+differ even when their source meaning is identical.</p>
 <h2 id="observing-instruments-on-a-target"><a class="header" href="#observing-instruments-on-a-target">Observing instruments on a target</a></h2>
 <p>This section states what a target artifact owes to a program that measures.
 The <a href="#instruments-and-ordinary-feed-forward">source instrument judgment</a>
@@ -14435,6 +14501,9 @@ guarantee discharge.</p>
 identify proposed standard-library APIs. The shared goal is to express the
 algorithms in ordinary checked Qleisli where possible and to verify and count
 operations from the program’s structure as instances grow.</p>
+<p>The six goals specify a stable source meaning. A move between noisy and
+fault-tolerant hardware calls for new target evidence and resource accounting
+for that meaning. See <a href="#a-shared-language-for-nisq-and-ftqc">A shared language for NISQ and FTQC</a>.</p>
 <h2 id="prime-factorization"><a class="header" href="#prime-factorization">Prime factorization</a></h2>
 <p><code>std::arithmetic::prime_factorize&lt;N&gt;</code> targets integers greater than one that
 fit in <code>N</code> bits. A successful result represents the prime factors with their
@@ -15016,12 +15085,10 @@ authorize a different meaning. The
 <a href="#primitive-boundary-and-admission">primitive inventory and current limitations</a> separate
 this policy from the source cutover and from the open proof obligations and
 profile obligations of that cutover.</p>
-<p>Three Qleisli tools are planned: QLT, the Qleisli Testsuite; QDB, the Qleisli
-Debugger; and QCP, the Qleisli Circuit Profiler. They and qargo, qlidoc and
-other tools are subordinate interfaces. They may expose programs, facts,
-diagnostics or evidence. They cannot adopt interpretations, waive proof,
-create a parallel acceptance path or weaken accepted meaning. Their
-implementation is later work. This chapter installs none of those tools.
+<p>The <a href="#observation-tools">analysis tool boundary</a>
+defines how QLT, QDB and QCP expose observations, diagnostics and evidence.
+It also assigns QPTL’s role as the mathematical foundation for QDB. The
+independent checker retains authority for acceptance in all three workflows.
 mdBook is the separate build environment for the documentation. It creates no
 language authority and no API-introspection authority.</p>
 <h3 id="inference-and-explicit-discovery"><a class="header" href="#inference-and-explicit-discovery">Inference and explicit discovery</a></h3>

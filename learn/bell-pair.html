@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-14022088.js";
+            window.path_to_searchindex_js = "../searchindex-1e6a7cfa.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -191,15 +191,17 @@ cp bit-lab/Qlirgo.toml bell-lab/Qlirgo.toml
 </code></pre>
 <p>Save the following function as <code>bell-lab/main.qli</code>.</p>
 <pre><code class="language-qli">observe fn main() -&gt; (Bit, Bit) {
-    let (left, right) = cnot(h(init0()), init0());
-    (measure_z(left), measure_z(right))
+    let control = h(init0());
+    let target = init0();
+    let (control, target) = cnot(control, target);
+    (measure_z(control), measure_z(target))
 }
 </code></pre>
-<p>Read the arguments to <code>cnot</code> from left to right. The first qubit is in an
-equal superposition and the second starts at zero. A controlled-NOT
-flips the second qubit on the component where the first is one. It takes
-the two input owners and returns two output owners, which the pattern
-binds to <code>left</code> and <code>right</code>.</p>
+<p><code>cnot</code> takes the control first and the target second. Here the control is in
+an equal superposition and the target starts at zero. A controlled-NOT flips
+the target on the component where the control is one. The returned pair has
+the same order, so the pattern binds the first owner to <code>control</code> and the
+second to <code>target</code>.</p>
 <pre><code class="language-sh">qleisli check bell-lab
 qleisli run bell-lab
 </code></pre>
@@ -208,8 +210,8 @@ to <code>00</code> and one half to <code>11</code>. Before measurement the two q
 entangled Bell pair. The two names tell you which qubit each operation uses.
 The joint state determines how their measurements are correlated.</p>
 <h2 id="try-two-independent-preparations"><a class="header" href="#try-two-independent-preparations">Try two independent preparations</a></h2>
-<p>Replace the first line inside <code>main</code> with
-<code>let (left, right) = (h(init0()), h(init0()));</code>. Keep the two measurement
+<p>Replace the three <code>let</code> lines inside <code>main</code> with
+<code>let (control, target) = (h(init0()), h(init0()));</code>. Keep the two measurement
 calls and run the project again. Each individual bit has equal chances
 of being zero or one. This time all four pairs, including <code>01</code> and
 <code>10</code>, have probability one quarter. Look at pairs when you want to

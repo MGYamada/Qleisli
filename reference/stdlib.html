@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-14022088.js";
+            window.path_to_searchindex_js = "../searchindex-1e6a7cfa.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -507,7 +507,7 @@ fresh-zero meter.</li>
 <tr><td><code>std::gate::sdg</code></td><td><code>pub unitary fn sdg(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>S†, as <code>adjoint(s)</code></td></tr>
 <tr><td><code>std::gate::t</code></td><td><code>pub unitary fn t(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T, exactly <code>diag(1, exp(i*pi/4))</code>. The body controls the scalar phase on a fresh <code>Q&lt;Unit&gt;</code> owner and explicitly consumes that owner. It adds no physical wire.</td></tr>
 <tr><td><code>std::gate::tdg</code></td><td><code>pub unitary fn tdg(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T†, as <code>adjoint(t)</code></td></tr>
-<tr><td><code>std::gate::cnot</code></td><td><code>pub unitary fn cnot(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary controlled X. The first owner is the control. The outputs keep their order, with phase +1.</td></tr>
+<tr><td><code>std::gate::cnot</code></td><td><code>pub unitary fn cnot(control: Q&lt;Bit&gt;, target: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary controlled X with phase +1. The arguments and returned owners both follow control, then target.</td></tr>
 <tr><td><code>std::gate::toffoli</code></td><td><code>pub unitary fn toffoli(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;, c: Q&lt;Bit&gt;) -&gt; ((Q&lt;Bit&gt;,Q&lt;Bit&gt;),Q&lt;Bit&gt;)</code></td><td>Ordinary control of a packed CNOT. Both controls keep their basis labels. The target flips if and only if both controls are one, with phase +1 and no additional physical wire.</td></tr>
 <tr><td><code>std::gate::controlled_phase</code></td><td><code>pub unitary fn controlled_phase[const j: Nat, const k: Nat](a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary control of <code>phase[j,k]</code>: exactly <code>diag(1,1,1,exp(2*pi*i*j/2^k))</code> in control/target order. The concrete coefficient and profile conditions of the phase provider apply.</td></tr>
 <tr><td><code>std::gate::swap</code></td><td><code>pub unitary fn swap(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Two-Bit SWAP with exact phase +1, as three ordinary CNOT calls that keep their controlled-X work. The output wires keep their original order. A target gate cost requires a checked realization.</td></tr>
