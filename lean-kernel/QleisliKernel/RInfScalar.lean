@@ -647,52 +647,26 @@ private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded 
       cases coefficientFits value.numerator <;>
         simp [zero, valid, bind, Except.bind, pure, Except.pure] <;> rfl
 
-private theorem Coefficient.combine_value (op : Int → Int → Int) (a b c : Coefficient)
-    (h : a.combine op b = .ok (some c)) :
-    let e := max a.exponent b.exponent
-    ∃ shift : Nat, c.exponent + shift = e ∧
-      c.numerator * (2 : Int) ^ shift =
-        op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) ∧
-      (c.exponent ≠ 0 → c.numerator % 2 ≠ 0) := by
-  simp only [Coefficient.combine, normalizedCoefficientReference, Coefficient.finish] at h
-  split at h
-  · contradiction
-  · simp only [bind, Except.bind, pure, Except.pure] at h
-    split at h
-    · simp at h
-    · split at h
-      · contradiction
-      · rename_i valid
-        injection h with h
-        injection h with h
-        subst c
-        obtain ⟨shift, hexp, hnum⟩ := normalize_value 128
-          (op (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent))
-              (b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent)))
-          (max a.exponent b.exponent)
-        refine ⟨shift, hexp, hnum, ?_⟩
-        intro noninteger even
-        exact valid (by simp [Coefficient.valid, noninteger, even])
-
-private theorem Coefficient.combine_zero (op : Int → Int → Int) (a b : Coefficient)
-    (h : a.combine op b = .ok none) :
-    let e := max a.exponent b.exponent
-    op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) = 0 := by
-  simp only [Coefficient.combine, normalizedCoefficientReference, Coefficient.finish] at h
-  split at h
-  · contradiction
-  · simp only [bind, Except.bind, pure, Except.pure] at h
-    split at h
-    · rename_i zero
-      obtain ⟨shift, _, hnum⟩ := normalize_value 128
-        (op (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent))
-            (b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent)))
-        (max a.exponent b.exponent)
-      simp only [beq_iff_eq] at zero
-      simpa [zero] using hnum.symm
-    · split at h
-      · contradiction
-      · simp at h
+/-- Successful narrowing preserves the exact dyadic value, with zero represented by absence. -/
+theorem normalizedCoefficientReference_value (numerator : Int) (exponent : Nat)
+    (result : Option Coefficient) (computed : normalizedCoefficientReference numerator exponent = .ok result) :
+    match result with
+    | none => numerator = 0
+    | some coefficient => ∃ shift, coefficient.exponent + shift = exponent ∧
+        coefficient.numerator * (2 : Int) ^ shift = numerator := by
+  simp only [normalizedCoefficientReference, Coefficient.finish, bind, Except.bind, pure, Except.pure] at computed
+  split at computed
+  · rename_i zero
+    have same := Except.ok.inj computed
+    subst result
+    obtain ⟨_, _, recovered⟩ := normalize_value 128 numerator exponent
+    simp only [beq_iff_eq] at zero
+    simpa [zero] using recovered.symm
+  · split at computed
+    · contradiction
+    · have same := Except.ok.inj computed
+      subst result
+      exact normalize_value 128 numerator exponent
 
 /-- Successful coefficient addition preserves the aligned numerator, with zero represented by absence. -/
 theorem coefficientAddReference_value (left right : Coefficient) (result : Option Coefficient)
@@ -704,11 +678,10 @@ theorem coefficientAddReference_value (left right : Coefficient) (result : Optio
     | none => sum = 0
     | some coefficient => ∃ shift, coefficient.exponent + shift = exponent ∧
         coefficient.numerator * (2 : Int) ^ shift = sum := by
-  cases result with
-  | none => exact Coefficient.combine_zero (· + ·) left right added
-  | some coefficient =>
-    obtain ⟨shift, exponent, numerator, _⟩ := Coefficient.combine_value (· + ·) left right coefficient added
-    exact ⟨shift, exponent, numerator⟩
+  simp only [coefficientAddReference, Coefficient.add, Coefficient.combine, bind, Except.bind] at added
+  split at added
+  · contradiction
+  · cases result <;> exact normalizedCoefficientReference_value _ _ _ added
 
 private theorem Term.checkedNeg_coordinates {term result : Term}
     (h : term.checkedNeg = .ok result) :
@@ -1708,8 +1681,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms normalize_same_value
 #print axioms Coefficient.exists_unique_canonical
 #print axioms Coefficient.combine_of_fits
-#print axioms Coefficient.combine_value
-#print axioms Coefficient.combine_zero
+#print axioms normalizedCoefficientReference_value
 #print axioms Term.checkedNeg_coordinates
 #print axioms termNegReference_spec
 #print axioms checkedNeg_terms

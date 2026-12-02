@@ -514,6 +514,289 @@ theorem checkedConj_evaluation (scalar result : Scalar) (conjugated : checkedCon
       rw [← evaluateTerms_reverse (first :: rest)]
       exact conjugatedTerms_evaluation _ _ computed.symm
 
+private theorem dyadicPhase_add (left right : Int) (exponent : Nat) :
+    dyadicPhase (left + right) exponent = dyadicPhase left exponent * dyadicPhase right exponent := by
+  simp only [dyadicPhase, Int.cast_add, add_div, mul_add, Complex.exp_add]
+
+private theorem phaseEvaluation_aligned (phase : Phase) (exponent : Nat)
+    (fits : phase.exponent ≤ exponent) :
+    phaseEvaluation (asPhase phase) =
+      dyadicPhase (Int.ofNat (phase.numerator <<< (exponent - phase.exponent))) exponent := by
+  have value := coefficientEvaluation_aligned ⟨Int.ofNat phase.numerator, phase.exponent⟩ exponent fits
+  rw [coefficientEvaluation_eq] at value
+  have cast (numerator : Nat) : (Int.ofNat numerator : ℂ) = (numerator : ℂ) :=
+    Int.cast_natCast numerator
+  simpa only [phaseEvaluation, asPhase, dyadicPhase, Nat.shiftLeft_eq, cast, Nat.cast_mul,
+    Nat.cast_pow, Nat.cast_ofNat] using
+    congrArg (fun turn => Complex.exp (2 * Real.pi * Complex.I * turn)) value
+
+private theorem dyadicPhase_sub_full_turns (numerator : Int) (exponent : Nat) (fits : exponent ≤ 128) :
+    dyadicPhase (numerator - (2 : Int) ^ 128) exponent = dyadicPhase numerator exponent := by
+  let turns : Int := (2 : Int) ^ (128 - exponent)
+  have scaled : (2 : Int) ^ 128 = (2 : Int) ^ exponent * turns := by
+    simp only [turns, ← pow_add, Nat.add_sub_of_le fits]
+  have quotient : (((2 : Int) ^ 128 : Int) : ℂ) / (2 : ℂ) ^ exponent = (turns : ℂ) := by
+    apply (div_eq_iff (two_pow_ne_zero _)).2
+    rw [scaled]
+    push_cast
+    ring
+  have period : dyadicPhase (-((2 : Int) ^ 128)) exponent = 1 := by
+    unfold dyadicPhase
+    rw [Int.cast_neg, neg_div, quotient, ← Int.cast_neg, mul_comm]
+    exact Complex.exp_int_mul_two_pi_mul_I (-turns)
+  rw [sub_eq_add_neg, dyadicPhase_add, period, mul_one]
+
+private theorem phaseProduct_evaluation (left right phase : Phase) (negative : Bool)
+    (computed : phaseProductReference left right = .ok (phase, negative)) :
+    phaseEvaluation (asPhase left) * phaseEvaluation (asPhase right) =
+      (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
+  unfold phaseProductReference at computed
+  split at computed
+  · rename_i zero
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj computed)
+    simp [phaseEvaluation, asPhase, zero]
+  · split at computed
+    · rename_i zero
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj computed)
+      simp [phaseEvaluation, asPhase, zero]
+    · dsimp only at computed
+      split at computed
+      · contradiction
+      · let exponent := max left.exponent right.exponent
+        let numerator := (left.numerator <<< (exponent - left.exponent)) +
+          (right.numerator <<< (exponent - right.exponent))
+        have combined : dyadicPhase (Int.ofNat numerator) exponent =
+            phaseEvaluation (asPhase left) * phaseEvaluation (asPhase right) := by
+          rw [phaseEvaluation_aligned left exponent (le_max_left _ _),
+            phaseEvaluation_aligned right exponent (le_max_right _ _), ← dyadicPhase_add]
+          rfl
+        change (if numerator < 2 ^ 127 then phaseReductionReference (Int.ofNat numerator) exponent
+          else if exponent ≤ 128 then phaseReductionReference (Int.ofNat numerator - (2 : Int) ^ 128) exponent
+          else .error .capacity) = .ok (phase, negative) at computed
+        rw [← combined]
+        split at computed
+        · exact phaseReduction_evaluation _ _ phase negative computed
+        · split at computed
+          · rename_i fits
+            rw [← dyadicPhase_sub_full_turns _ _ fits]
+            exact phaseReduction_evaluation _ _ phase negative computed
+          · contradiction
+
+private theorem normalizedCoefficient_evaluation (numerator : Int) (exponent : Nat)
+    (result : Option Coefficient) (computed : normalizedCoefficientReference numerator exponent = .ok result) :
+    result.elim 0 coefficientEvaluation = (numerator : ℂ) / (2 : ℂ) ^ exponent := by
+  have value := normalizedCoefficientReference_value numerator exponent result computed
+  cases result with
+  | none =>
+    change numerator = 0 at value
+    simp [value]
+  | some coefficient =>
+    obtain ⟨shift, hexponent, recovered⟩ := value
+    have fits : coefficient.exponent ≤ exponent := by omega
+    have offset : exponent - coefficient.exponent = shift := by omega
+    have cast : (coefficient.numerator : ℂ) * (2 : ℂ) ^ shift = (numerator : ℂ) := by
+      exact_mod_cast recovered
+    change coefficientEvaluation coefficient = _
+    rw [coefficientEvaluation_aligned coefficient exponent fits, offset, cast]
+
+private theorem termFromProductCoefficient_evaluation (phase : Phase) (coefficient : Option Coefficient)
+    (result : Option Term) (stored : termFromProductCoefficient phase coefficient = .ok result) :
+    evaluateTerms result.toList = coefficient.elim 0 coefficientEvaluation * phaseEvaluation (asPhase phase) := by
+  cases coefficient with
+  | none =>
+    have empty : none = result := Except.ok.inj stored
+    simp [← empty, evaluateTerms]
+  | some value =>
+    simp only [termFromProductCoefficient] at stored
+    split at stored
+    · contradiction
+    · have same := Except.ok.inj stored
+      subst result
+      simp [evaluateTerms, termEvaluation]
+
+private theorem termProduct_evaluation (left right : Term) (result : Option Term)
+    (computed : termProductReference left right = .ok result) :
+    evaluateTerms result.toList = termEvaluation left * termEvaluation right := by
+  unfold termProductReference at computed
+  cases phases : phaseProductReference left.phase right.phase with
+  | error error => simp [phases, bind, Except.bind] at computed
+  | ok answer =>
+    obtain ⟨phase, negative⟩ := answer
+    let exponent := left.coefficient.exponent + right.coefficient.exponent
+    let product := left.coefficient.numerator * right.coefficient.numerator
+    let numerator := if negative then -product else product
+    simp only [phases, bind, Except.bind] at computed
+    change (normalizedCoefficientReference numerator exponent).bind
+      (termFromProductCoefficient phase) = .ok result at computed
+    cases normalized : normalizedCoefficientReference numerator exponent with
+    | error error => simp [normalized, Except.bind] at computed
+    | ok coefficient =>
+      simp only [normalized, Except.bind] at computed
+      have phaseValue := phaseProduct_evaluation left.phase right.phase phase negative phases
+      have coefficientValue := normalizedCoefficient_evaluation numerator exponent coefficient normalized
+      have productValue : (numerator : ℂ) / (2 : ℂ) ^ exponent =
+          (if negative then -1 else 1) *
+            (coefficientEvaluation left.coefficient * coefficientEvaluation right.coefficient) := by
+        cases negative <;>
+          simp [numerator, product, exponent, coefficientEvaluation_eq, pow_add, div_mul_div_comm, neg_div]
+      rw [termFromProductCoefficient_evaluation _ _ _ computed, coefficientValue, productValue]
+      rw [mul_comm (if negative then (-1 : ℂ) else 1), mul_assoc, ← phaseValue]
+      unfold termEvaluation
+      ring
+
+private theorem evaluateTerms_insertIdx (terms : List Term) (term : Term) (index : Nat)
+    (within : index ≤ terms.length) :
+    evaluateTerms (terms.insertIdx index term) = evaluateTerms terms + termEvaluation term := by
+  induction terms generalizing index with
+  | nil =>
+    have atStart : index = 0 := by simpa using within
+    subst index
+    simp [List.insertIdx_zero, evaluateTerms]
+  | cons first rest ih =>
+    cases index with
+    | zero => simp [List.insertIdx_zero, evaluateTerms_cons, add_comm]
+    | succ index =>
+      have inRest : index ≤ rest.length := by simpa using within
+      rw [List.insertIdx_succ_cons, evaluateTerms_cons, ih index inRest, evaluateTerms_cons, add_assoc]
+
+private theorem evaluateTerms_at (terms : List Term) (index : Nat) (present : index < terms.length) :
+    evaluateTerms terms = evaluateTerms (terms.take index) +
+      (termEvaluation terms[index] + evaluateTerms (terms.drop (index + 1))) := by
+  have parts : terms.take index ++ terms[index] :: terms.drop (index + 1) = terms := by
+    rw [← List.drop_eq_getElem_cons present, List.take_append_drop]
+  calc
+    evaluateTerms terms = evaluateTerms (terms.take index ++ terms[index] :: terms.drop (index + 1)) :=
+      congrArg evaluateTerms parts.symm
+    _ = _ := by rw [evaluateTerms_append, evaluateTerms_cons]
+
+private theorem accumulateProductAt_evaluation (terms result : Array Term) (term : Term) (position : Nat)
+    (within : position ≤ terms.size) (accumulated : accumulateProductAt terms term position within = .ok result) :
+    evaluateTerms result.toList = evaluateTerms terms.toList + termEvaluation term := by
+  have inserted (success : ((if terms.size = maxTerms then .error .capacity
+      else .ok (terms.insertIdx position term within)) : Except Error (Array Term)) = .ok result) :
+      evaluateTerms result.toList = evaluateTerms terms.toList + termEvaluation term := by
+    split at success
+    · contradiction
+    · have same := Except.ok.inj success
+      subst result
+      rw [Array.toList_insertIdx]
+      exact evaluateTerms_insertIdx terms.toList term position (by simpa using within)
+  unfold accumulateProductAt at accumulated
+  dsimp only at accumulated
+  split at accumulated
+  · rename_i present
+    split at accumulated
+    · rename_i samePhase
+      let existing := terms[position]
+      have phaseValue : phaseEvaluation (asPhase existing.phase) = phaseEvaluation (asPhase term.phase) := by
+        apply phaseEvaluation_eq_of_compare_eq
+        rw [← phase_order_exact]
+        exact samePhase
+      change (coefficientAddReference existing.coefficient term.coefficient).map _ = .ok result at accumulated
+      cases addition : coefficientAddReference existing.coefficient term.coefficient with
+      | error error => simp [addition, Except.map] at accumulated
+      | ok coefficient =>
+        have combined : coefficient.elim 0 coefficientEvaluation * phaseEvaluation (asPhase existing.phase) =
+            termEvaluation existing + termEvaluation term := by
+          rw [addedCoefficient_evaluation _ _ _ addition]
+          simp only [termEvaluation, ← phaseValue, add_mul]
+        have presentInList : position < terms.toList.length := by simpa using present
+        have before := evaluateTerms_at terms.toList position presentInList
+        rw [Array.getElem_toList] at before
+        cases coefficient with
+        | none =>
+          simp only [addition, Except.map] at accumulated
+          have same := Except.ok.inj accumulated
+          subst result
+          have canceled : termEvaluation existing + termEvaluation term = 0 := by simpa using combined.symm
+          rw [Array.toList_eraseIdx, List.eraseIdx_eq_take_drop_succ, before, evaluateTerms_append]
+          change _ = evaluateTerms (terms.toList.take position) +
+            (termEvaluation existing + evaluateTerms (terms.toList.drop (position + 1))) + termEvaluation term
+          linear_combination -canceled
+        | some coefficient =>
+          simp only [addition, Except.map] at accumulated
+          have same := Except.ok.inj accumulated
+          subst result
+          have replaced : termEvaluation { existing with coefficient } =
+              termEvaluation existing + termEvaluation term := combined
+          rw [Array.toList_set, List.set_eq_take_append_cons_drop, if_pos presentInList,
+            evaluateTerms_append, evaluateTerms_cons, replaced, before]
+          ring
+    · exact inserted accumulated
+  · exact inserted accumulated
+
+private theorem accumulateProduct_evaluation (terms result : Array Term) (term : Term)
+    (accumulated : accumulateProduct terms term = .ok result) :
+    evaluateTerms result.toList = evaluateTerms terms.toList + termEvaluation term :=
+  accumulateProductAt_evaluation terms result term _ _ accumulated
+
+private theorem multiplyRow_evaluation (left : Term) (right : List Term) (terms result : Array Term)
+    (computed : multiplyRowReference terms left right = .ok result) :
+    evaluateTerms result.toList = evaluateTerms terms.toList + termEvaluation left * evaluateTerms right := by
+  induction right generalizing terms result with
+  | nil =>
+    have same : terms = result := Except.ok.inj computed
+    simp [← same, evaluateTerms]
+  | cons first rest ih =>
+    cases product : termProductReference left first with
+    | error error => simp [multiplyRowReference, product] at computed
+    | ok productTerm =>
+      have evaluated := termProduct_evaluation left first productTerm product
+      cases productTerm with
+      | none =>
+        have canceled : termEvaluation left * termEvaluation first = 0 := by
+          simpa [evaluateTerms] using evaluated.symm
+        simp only [multiplyRowReference, product] at computed
+        rw [ih _ _ computed, evaluateTerms_cons, mul_add, canceled, zero_add]
+      | some term =>
+        cases next : accumulateProduct terms term with
+        | error error => simp [multiplyRowReference, product, next] at computed
+        | ok updated =>
+          simp only [multiplyRowReference, product, next] at computed
+          have meaning : termEvaluation term = termEvaluation left * termEvaluation first := by
+            simpa [evaluateTerms] using evaluated
+          rw [ih _ _ computed, accumulateProduct_evaluation _ _ _ next, meaning, evaluateTerms_cons]
+          ring
+
+private theorem multiplySupports_evaluation (left right : List Term) (terms result : Array Term)
+    (computed : multiplySupportsReference terms right left = .ok result) :
+    evaluateTerms result.toList = evaluateTerms terms.toList + evaluateTerms left * evaluateTerms right := by
+  induction left generalizing terms result with
+  | nil =>
+    have same : terms = result := Except.ok.inj computed
+    simp [← same, evaluateTerms]
+  | cons first rest ih =>
+    cases row : multiplyRowReference terms first right with
+    | error error => simp [multiplySupportsReference, row] at computed
+    | ok updated =>
+      simp only [multiplySupportsReference, row] at computed
+      rw [ih _ _ computed, multiplyRow_evaluation _ _ _ _ row, evaluateTerms_cons]
+      ring
+
+/-- Successful production sparse multiplication denotes the complex product. -/
+theorem checkedMul_evaluation (left right result : Scalar) (multiplied : checkedMul left right = .ok result) :
+    evaluation result = evaluation left * evaluation right := by
+  have terms := checkedMul_terms left right
+  rw [multiplied] at terms
+  unfold evaluation
+  by_cases empty : (left.terms.isEmpty || right.terms.isEmpty) = true
+  · simp only [empty, if_true, Except.map, Except.ok.injEq] at terms
+    have either : left.terms.isEmpty = true ∨ right.terms.isEmpty = true := by
+      simpa only [Bool.or_eq_true] using empty
+    rcases either with emptyLeft | emptyRight
+    · have zero : left.terms = [] := List.isEmpty_iff.mp emptyLeft
+      simp [terms, zero, evaluateTerms]
+    · have zero : right.terms = [] := List.isEmpty_iff.mp emptyRight
+      simp [terms, zero, evaluateTerms]
+  · by_cases limit : left.terms.length * right.terms.length > maxProductPairs
+    · simp [empty, limit, Except.map] at terms
+    · cases support : multiplySupportsReference #[] right.terms left.terms with
+      | error error => simp [empty, limit, support, Except.map] at terms
+      | ok product =>
+        simp [empty, limit, support, Except.map] at terms
+        rw [terms, multiplySupports_evaluation _ _ _ _ support]
+        simp [evaluateTerms]
+
 private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
     scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
   unfold scalarEvaluation evaluation evaluateTerms
@@ -544,5 +827,6 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms checkedSub_evaluation
 #print axioms checkedPhase_evaluation
 #print axioms checkedConj_evaluation
+#print axioms checkedMul_evaluation
 
 end RInfScalarDenotation
