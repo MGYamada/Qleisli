@@ -1,4 +1,4 @@
-import ExtractedWire
+import WireDecode
 import QleisliKernel.RInfScalar
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
@@ -110,5 +110,23 @@ theorem extracted_encodes_zero_wire :
   simp [third_bytes, second_bytes, first_bytes, start, header_bytes]
   cbv
 
+/-- The extracted Rust codec round-trips empty support using the actual wire bytes. -/
+theorem extracted_roundtrips_zero_wire :
+    (do
+      let bytes ← encode_wire (Slice.new Term)
+      decode_wire bytes.deref) ⦃ scalar => scalar = .Ok (alloc.vec.Vec.new Term) ⦄ := by
+  apply spec_bind extracted_encodes_zero_wire
+  intro bytes canonical
+  have agreed : bytes.deref = zeroWireBytes := by
+    apply Slice.ext
+    simp only [alloc.vec.Vec.deref, Slice.from_val]
+    apply (List.map_injective_iff (f := fun (byte : U8) => byte.val)).2
+    · intro a b same
+      exact (UScalar.eq_equiv a b).2 same
+    · exact canonical.trans zero_wire_bytes_agree.symm
+  rw [agreed, extracted_decodes_zero_wire]
+  simp only [spec_ok]
+
+#print axioms extracted_roundtrips_zero_wire
 #print axioms extracted_encodes_zero_wire
 #print axioms lean_roundtrips_zero_wire

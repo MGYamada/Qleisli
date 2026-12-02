@@ -63,17 +63,22 @@ mkdir -p "$output/QleisliKernel"
 LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}" "$LAKE" -d "$AENEAS_LEAN" env \
   lean -DwarningAsError=true research/rinf-scalar-proof/WireRefusal.lean
 LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}" "$LAKE" -d "$AENEAS_LEAN" env \
+  lean -DwarningAsError=true -R research/rinf-scalar-proof \
+  -o "$output/WireDecode.olean" research/rinf-scalar-proof/WireDecode.lean
+LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}" "$LAKE" -d "$AENEAS_LEAN" env \
   lean -DwarningAsError=true research/rinf-scalar-proof/WireSuccess.lean
 ```
 
 `WireRefusal.lean` checks an agreement on the typed capacity refusal for every
 oversized input of equal byte length and proves that missing framing on an
-empty input returns the Rust malformed-wire error. `WireSuccess.lean` proves
-that the extracted Rust encoder terminates on an empty support and returns
-the canonical UTF-8 bytes `rinfty-sparse-v1\n0\n`. The independent Lean
-decoder returns an empty support and its encoder reproduces the wire exactly.
-The extracted wire roots and the checked theorems depend only on the standard axioms
-`propext`, `Classical.choice` and `Quot.sound`. Successful Rust decoding,
-general byte equivalence and public string wrapper correspondence remain open.
+empty input returns the Rust malformed-wire error. `WireDecode.lean` proves
+that the extracted Rust decoder accepts the canonical UTF-8 bytes
+`rinfty-sparse-v1\n0\n` and returns an empty support. The proof covers the
+framing, version, decimal count and empty term loop. `WireSuccess.lean` shows
+that the extracted encoder emits those bytes and that feeding its output to
+the extracted decoder returns the original empty support. The independent Lean
+codec accepts and reproduces the same wire. The extracted wire roots and the
+checked theorems depend only on `propext`, `Classical.choice` and `Quot.sound`.
+General byte equivalence and public string wrapper correspondence remain open.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
