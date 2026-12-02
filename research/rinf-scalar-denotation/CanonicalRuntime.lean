@@ -803,6 +803,22 @@ private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canoni
   rw [asScalar_terms, List.map_map]
   rfl
 
+/-- Read the production terms in a shared finite-level quotient. -/
+noncomputable def atLevel (scalar : Scalar) (level : Nat) (canonical : scalar.Canonical)
+    (within : ∀ term ∈ scalar.terms, term.phase.exponent ≤ level + 1) : Level level :=
+  scalarAtLevel (asScalar scalar canonical) level (by
+    intro term member
+    rw [asScalar_terms] at member
+    obtain ⟨original, found, rfl⟩ := List.mem_map.mp member
+    exact ⟨(canonical.validTerms original found).1, within original found⟩)
+
+/-- Finite-level interpretation preserves the actual production complex evaluation. -/
+theorem atLevel_evaluation (scalar : Scalar) (level : Nat) (canonical : scalar.Canonical)
+    (within : ∀ term ∈ scalar.terms, term.phase.exponent ≤ level + 1) :
+    complexEvaluation level (atLevel scalar level canonical within) = evaluation scalar := by
+  unfold atLevel
+  rw [scalarEvaluation_atLevel, evaluation_asScalar]
+
 /-- On canonical inputs, complex evaluation reflects the actual production term list. -/
 theorem evaluation_eq_iff_terms (left right : Scalar)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
@@ -832,6 +848,7 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms beq_iff_evaluation_eq
 #print axioms decoded_evaluation_eq_iff_terms
 #print axioms evaluation_one
+#print axioms atLevel_evaluation
 #print axioms checkedNeg_evaluation
 #print axioms checkedAdd_evaluation
 #print axioms checkedSub_evaluation

@@ -69,6 +69,8 @@ development milestones from the scope of their evidence.
   subtraction, multiplication, and conjugation preserve their exact complex
   meanings. Prove that the production Boolean comparison decides exact complex
   equality for canonical inputs. Check these proofs in the QPTL audit.
+  Prove the legacy R₃ coordinate isomorphism, its exact inclusion into R∞,
+  and agreement with successful production Lean operations in the four-phase basis.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

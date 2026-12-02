@@ -42,9 +42,16 @@ def check_runtime_scalar_denotation(kernel: Path):
         search = [str(scratch)]
         if existing := os.environ.get("LEAN_PATH"):
             search.append(existing)
+        environment = os.environ | {"LEAN_PATH": os.pathsep.join(search)}
+        proof_dir = Path("research/rinf-scalar-denotation")
         subprocess.run(
-            [*LEAN, "research/rinf-scalar-denotation/CanonicalRuntime.lean"],
-            cwd=repository, env=os.environ | {"LEAN_PATH": os.pathsep.join(search)}, check=True,
+            [*LEAN, "-R", str(proof_dir), "-o", str(scratch / "CanonicalRuntime.olean"),
+             str(proof_dir / "CanonicalRuntime.lean")],
+            cwd=repository, env=environment, check=True,
+        )
+        subprocess.run(
+            [*LEAN, str(proof_dir / "LegacyR3.lean")],
+            cwd=repository, env=environment, check=True,
         )
 
 

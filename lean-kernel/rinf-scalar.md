@@ -129,6 +129,14 @@ construction, negation, addition, subtraction, multiplication, and conjugation
 denotes the corresponding complex operation. The multiplication proof
 covers whole-turn reduction, coefficient cancellation, and both support loops.
 
+The [legacy R₃ proof](../research/rinf-scalar-denotation/LegacyR3.lean)
+relates `a + b√2 + i(c + d√2)` to the four coefficients in the
+`1, ζ₈, ζ₈², ζ₈³` basis. The coordinate maps are mutually inverse over the
+dyadics, and inclusion into R∞ preserves the exact complex value. The legacy
+multiplication model uses the coordinate indices and sign rules of Rust
+`Exact::mul`. Evaluation injectivity connects the legacy operations to
+successful production Lean operations on canonical terms in the four-phase basis.
+
 The Rust extraction experiment uses the actual Cargo library with its locked
 default features and extracts its `exact_scalar` module. Aeneas
 `nightly-2026.11.08-c5eb4a2` pins Charon commit
@@ -150,7 +158,8 @@ The extraction workflow records the checked commit, build configuration,
 and tool versions. The experiment checks the behavior of the extracted Rust
 functions and the compiled Lean scalar at this scope. The verification owner
 and checked operation coverage must be recorded in #339. General wire round
-trips, the proved R₃ bridge, and total representation equivalence remain open.
+trips, bounded R₃ conversions and their corpus regressions, and total
+representation equivalence remain open.
 
 The scalar component produces values and typed errors. Existing production
 acceptance continues to go through the current native checker. This fixture
