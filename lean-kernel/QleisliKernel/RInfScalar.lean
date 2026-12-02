@@ -1017,9 +1017,8 @@ def decode (wire : String) : Except Error Scalar := do
 /-- The decoder rejects oversized input before parsing any fields. -/
 theorem decode_refuses_oversized (wire : String) (oversized : 256 * 1024 < wire.utf8ByteSize) :
     decode wire = .error .capacity := by
-  unfold decode decodeLines
-  simp only [show maxWireBytes < wire.utf8ByteSize from oversized, if_true]
-  rfl
+  have limit : maxWireBytes < wire.utf8ByteSize := oversized
+  simp [decode, decodeLines, limit, bind, Except.bind] <;> rfl
 
 /-- Every successful decode produces a canonical stored term list. -/
 theorem decode_canonical (wire : String) (scalar : Scalar) (decoded : decode wire = .ok scalar) :
