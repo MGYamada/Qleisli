@@ -301,6 +301,129 @@ theorem checkedSub_evaluation (left right result : Scalar)
       rw [computed]
       exact subtractedTerms_evaluation _ _ _ _ reference
 
+private noncomputable def dyadicPhase (numerator : Int) (exponent : Nat) : ℂ :=
+  Complex.exp (2 * Real.pi * Complex.I * ((numerator : ℂ) / (2 : ℂ) ^ exponent))
+
+private theorem dyadicPhase_integer (numerator : Int) : dyadicPhase numerator 0 = 1 := by
+  simpa [dyadicPhase, mul_comm] using Complex.exp_int_mul_two_pi_mul_I numerator
+
+private theorem exp_half_turns (turns : Int) :
+    Complex.exp ((turns : ℂ) * (Real.pi * Complex.I)) =
+      if turns % 2 != 0 then -1 else 1 := by
+  have split : (turns : ℂ) = ((turns / 2 : Int) : ℂ) * 2 + ((turns % 2 : Int) : ℂ) := by
+    exact_mod_cast (Int.emod_add_ediv_mul turns 2).symm.trans (Int.add_comm _ _)
+  rw [show (turns : ℂ) * (Real.pi * Complex.I) =
+      ((turns / 2 : Int) : ℂ) * (2 * Real.pi * Complex.I) +
+        ((turns % 2 : Int) : ℂ) * (Real.pi * Complex.I) by rw [split]; ring,
+    Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, one_mul]
+  by_cases even : turns % 2 = 0
+  · simp [even]
+  · have odd : turns % 2 = 1 := by omega
+    simp [odd, Complex.exp_pi_mul_I]
+
+private theorem dyadicPhase_half_turns (numerator : Int) (exponent : Nat) (positive : exponent ≠ 0) :
+    let half := (2 : Int) ^ (exponent - 1)
+    dyadicPhase numerator exponent = (if (numerator / half) % 2 != 0 then -1 else 1) *
+      dyadicPhase (numerator % half) exponent := by
+  let half := (2 : Int) ^ (exponent - 1)
+  have halfValue : (half : ℂ) / (2 : ℂ) ^ exponent = 1 / 2 := by
+    have scaled : (2 : ℂ) ^ exponent = (2 : ℂ) ^ (exponent - 1) * 2 := by
+      rw [← pow_succ, Nat.sub_add_cancel (Nat.one_le_iff_ne_zero.mpr positive)]
+    rw [scaled]
+    simp only [half, Int.cast_pow, Int.cast_ofNat]
+    field_simp [two_pow_ne_zero]
+  have split : (numerator : ℂ) = ((numerator % half : Int) : ℂ) +
+      ((numerator / half : Int) : ℂ) * (half : ℂ) := by
+    exact_mod_cast (Int.emod_add_ediv_mul numerator half).symm
+  change dyadicPhase numerator exponent = _
+  unfold dyadicPhase
+  rw [show 2 * Real.pi * Complex.I * ((numerator : ℂ) / (2 : ℂ) ^ exponent) =
+      ((numerator / half : Int) : ℂ) * (Real.pi * Complex.I) +
+        2 * Real.pi * Complex.I * (((numerator % half : Int) : ℂ) / (2 : ℂ) ^ exponent) by
+    rw [split, add_div, mul_div_assoc, halfValue]
+    ring, Complex.exp_add, exp_half_turns]
+
+private theorem phaseFromRemainder_evaluation (remainder exponent : Nat) (negative : Bool)
+    (phase : Phase) (sign : Bool)
+    (stored : phaseFromRemainder remainder exponent negative = .ok (phase, sign)) :
+    dyadicPhase remainder exponent = phaseEvaluation (asPhase phase) ∧ sign = negative := by
+  unfold phaseFromRemainder at stored
+  split at stored
+  · contradiction
+  · have coordinates := Except.ok.inj stored
+    have phaseEq := congrArg Prod.fst coordinates
+    have signEq := congrArg Prod.snd coordinates
+    simp only at phaseEq signEq
+    subst phase
+    refine ⟨?_, signEq.symm⟩
+    by_cases zero : remainder = 0
+    · simp [zero, phase_zero_coordinates, dyadicPhase, phaseEvaluation, asPhase]
+    · simp [zero, dyadicPhase, phaseEvaluation, asPhase]
+
+private theorem phaseReductionSpec_evaluation (numerator : Int) (exponent : Nat)
+    (phase : Phase) (negative : Bool)
+    (reduced : phaseReductionSpec numerator exponent = .ok (phase, negative)) :
+    dyadicPhase numerator exponent = (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
+  unfold phaseReductionSpec at reduced
+  split at reduced
+  · rename_i integer
+    have stored : (Except.ok (⟨0, 0⟩, false) : Except Error (Phase × Bool)) = .ok (phase, negative) := reduced
+    obtain ⟨rfl, rfl⟩ : (⟨0, 0⟩ : Phase) = phase ∧ false = negative := by
+      simpa only [Except.ok.injEq, Prod.mk.injEq] using stored
+    simp [integer, dyadicPhase_integer, phaseEvaluation, asPhase]
+  · rename_i fractional
+    split at reduced
+    · contradiction
+    · split at reduced
+      · let half := (2 : Int) ^ (exponent - 1)
+        obtain ⟨evaluation, sign⟩ := phaseFromRemainder_evaluation
+          (numerator % half).toNat exponent ((numerator / half) % 2 != 0) phase negative reduced
+        have halfNonzero : half ≠ 0 := pow_ne_zero _ (by decide)
+        rw [Int.toNat_of_nonneg (Int.emod_nonneg numerator halfNonzero)] at evaluation
+        exact (dyadicPhase_half_turns numerator exponent fractional).trans (by rw [evaluation, sign])
+      · split at reduced
+        · contradiction
+        · rename_i nonnegative
+          obtain ⟨evaluation, rfl⟩ := phaseFromRemainder_evaluation numerator.toNat
+            exponent false phase negative reduced
+          rw [Int.toNat_of_nonneg (show 0 ≤ numerator by omega)] at evaluation
+          simpa using evaluation
+
+private theorem phaseReduction_evaluation (numerator : Int) (exponent : Nat)
+    (phase : Phase) (negative : Bool)
+    (reduced : phaseReductionReference numerator exponent = .ok (phase, negative)) :
+    dyadicPhase numerator exponent = (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
+  obtain ⟨normalized, ⟨shift, hexponent, hvalue⟩, answer⟩ :=
+    phaseReductionReference_normalized numerator exponent phase negative reduced
+  have fraction : (normalized.numerator : ℂ) / (2 : ℂ) ^ normalized.exponent =
+      (numerator : ℂ) / (2 : ℂ) ^ exponent := by
+    have fits : normalized.exponent ≤ exponent := by omega
+    have offset : exponent - normalized.exponent = shift := by omega
+    rw [← coefficientEvaluation_eq normalized, coefficientEvaluation_aligned normalized exponent fits, offset]
+    have cast : (normalized.numerator : ℂ) * (2 : ℂ) ^ shift = (numerator : ℂ) := by
+      exact_mod_cast hvalue
+    rw [cast]
+  calc
+    dyadicPhase numerator exponent = dyadicPhase normalized.numerator normalized.exponent := by
+      unfold dyadicPhase
+      rw [fraction]
+    _ = _ := phaseReductionSpec_evaluation _ _ phase negative answer
+
+/-- Successful signed phase construction denotes the exact complex root at that dyadic coordinate. -/
+theorem checkedPhase_evaluation (numerator : Int) (exponent : Nat) (result : Scalar)
+    (created : checkedPhase numerator exponent = .ok result) :
+    evaluation result = Complex.exp (2 * Real.pi * Complex.I * ((numerator : ℂ) / (2 : ℂ) ^ exponent)) := by
+  have terms := checkedPhase_terms numerator exponent
+  rw [created] at terms
+  cases reduced : phaseReductionReference numerator exponent with
+  | error error => simp [reduced, Except.map] at terms
+  | ok answer =>
+    obtain ⟨phase, negative⟩ := answer
+    simp [reduced, Except.map] at terms
+    change evaluateTerms result.terms = dyadicPhase numerator exponent
+    rw [terms, phaseReduction_evaluation _ _ _ _ reduced]
+    cases negative <;> simp [evaluateTerms, termEvaluation, coefficientEvaluation_eq]
+
 private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
     scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
   unfold scalarEvaluation evaluation evaluateTerms
@@ -329,5 +452,6 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms checkedNeg_evaluation
 #print axioms checkedAdd_evaluation
 #print axioms checkedSub_evaluation
+#print axioms checkedPhase_evaluation
 
 end RInfScalarDenotation

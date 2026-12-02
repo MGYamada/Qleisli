@@ -419,6 +419,23 @@ private theorem normalize_value (fuel : Nat) (numerator : Int) (exponent : Nat) 
     · exact ⟨0, by simp [normalize_succ, zero, integer, even],
         by simp [normalize_succ, zero, integer, even]⟩
 
+/-- The input to successful phase reduction has the same value as the normalized dyadic fraction. -/
+theorem phaseReductionReference_normalized (numerator : Int) (exponent : Nat)
+    (phase : Phase) (negative : Bool)
+    (reduced : phaseReductionReference numerator exponent = .ok (phase, negative)) :
+    ∃ value : Coefficient, (∃ shift, value.exponent + shift = exponent ∧
+      value.numerator * (2 : Int) ^ shift = numerator) ∧
+      phaseReductionSpec value.numerator value.exponent = .ok (phase, negative) := by
+  by_cases zero : numerator = 0
+  · subst numerator
+    exact ⟨⟨0, 0⟩, ⟨exponent, by simp, by simp⟩, by
+      rw [phaseReductionReference_zero] at reduced
+      exact reduced⟩
+  · unfold phaseReductionReference Phase.reduceSigned at reduced
+    split at reduced
+    · contradiction
+    · exact ⟨normalize 128 numerator exponent, normalize_value 128 numerator exponent, reduced⟩
+
 private theorem normalize_nonzero_canonical (fuel : Nat) (numerator : Int) (exponent : Nat)
     (nonzero : numerator ≠ 0) (bound : numerator.natAbs < 2 ^ fuel) :
     (normalize fuel numerator exponent).Canonical := by
