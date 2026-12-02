@@ -221,6 +221,86 @@ theorem checkedAdd_evaluation (left right result : Scalar)
       rw [computed]
       exact mergedTerms_evaluation _ _ _ _ reference
 
+private theorem subtractedCoefficient_evaluation (left right : Coefficient) (result : Option Coefficient)
+    (subtracted : coefficientSubReference left right = .ok result) :
+    result.elim 0 coefficientEvaluation = coefficientEvaluation left - coefficientEvaluation right := by
+  rw [coefficientSubReference_eq_add_neg] at subtracted
+  have evaluated := addedCoefficient_evaluation _ _ _ subtracted
+  simpa [coefficientEvaluation_eq, neg_div, sub_eq_add_neg] using evaluated
+
+private theorem subtractedTerms_evaluation (fuel : Nat) (left right result : List Term)
+    (subtracted : subtractReference fuel left right = .ok result) :
+    evaluateTerms result = evaluateTerms left - evaluateTerms right := by
+  induction fuel generalizing left right result with
+  | zero =>
+    cases negated : right.mapM termNegReference with
+    | error error => simp [subtractReference, negated, Except.map] at subtracted
+    | ok negative =>
+      simp [subtractReference, negated, Except.map] at subtracted
+      subst result
+      rw [evaluateTerms_append, negatedTerms_evaluation _ _ negated, sub_eq_add_neg]
+  | succ fuel ih =>
+    cases left with
+    | nil =>
+      simpa [evaluateTerms] using negatedTerms_evaluation right result subtracted
+    | cons a as =>
+      cases right with
+      | nil =>
+        have terms : a :: as = result := Except.ok.inj subtracted
+        simp [← terms, evaluateTerms]
+      | cons b bs =>
+        cases order : compare (a.phase.numerator * 2 ^ b.phase.exponent)
+            (b.phase.numerator * 2 ^ a.phase.exponent) with
+        | lt =>
+          cases tail : subtractReference fuel as (b :: bs) with
+          | error error => simp [subtractReference, order, tail, Except.map] at subtracted
+          | ok terms =>
+            simp [subtractReference, order, tail, Except.map] at subtracted
+            subst result
+            rw [evaluateTerms_cons a terms, ih _ _ _ tail, evaluateTerms_cons a as, add_sub_assoc]
+        | gt =>
+          cases negated : termNegReference b with
+          | error error => simp [subtractReference, order, negated, bind, Except.bind] at subtracted
+          | ok negative =>
+            cases tail : subtractReference fuel (a :: as) bs with
+            | error error => simp [subtractReference, order, negated, tail, bind, Except.bind, Except.map] at subtracted
+            | ok terms =>
+              simp [subtractReference, order, negated, tail, bind, Except.bind, Except.map] at subtracted
+              subst result
+              rw [evaluateTerms_cons negative terms, termNeg_evaluation _ _ negated, ih _ _ _ tail,
+                evaluateTerms_cons b bs]
+              ring
+        | eq =>
+          cases difference : coefficientSubReference a.coefficient b.coefficient with
+          | error error => simp [subtractReference, order, difference, bind, Except.bind] at subtracted
+          | ok coefficient =>
+            cases tail : subtractReference fuel as bs with
+            | error error =>
+              simp [subtractReference, order, difference, tail, bind, Except.bind] at subtracted
+            | ok terms =>
+              simp [subtractReference, order, difference, tail, bind, Except.bind, pure, Except.pure] at subtracted
+              subst result
+              rw [evaluateTerms_append, evaluateTerms_coefficient, ih _ _ _ tail,
+                subtractedCoefficient_evaluation _ _ _ difference, evaluateTerms_cons, evaluateTerms_cons]
+              simp only [termEvaluation, ← phaseEvaluation_eq_of_compare_eq _ _ order]
+              ring
+
+/-- Successful production sparse subtraction denotes complex subtraction. -/
+theorem checkedSub_evaluation (left right result : Scalar)
+    (subtracted : checkedSub left right = .ok result) :
+    evaluation result = evaluation left - evaluation right := by
+  have computed := checkedSub_eq_reference left right
+  rw [subtracted] at computed
+  cases reference : subtractReference (left.terms.length + right.terms.length) left.terms right.terms with
+  | error error => simp [reference, Except.map, Except.bind] at computed
+  | ok terms =>
+    by_cases limit : terms.length > maxTerms
+    · simp [reference, limit, Except.map, Except.bind] at computed
+    · simp [reference, limit, Except.map, Except.bind] at computed
+      change evaluateTerms result.terms = _
+      rw [computed]
+      exact subtractedTerms_evaluation _ _ _ _ reference
+
 private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
     scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
   unfold scalarEvaluation evaluation evaluateTerms
@@ -248,5 +328,6 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms evaluation_one
 #print axioms checkedNeg_evaluation
 #print axioms checkedAdd_evaluation
+#print axioms checkedSub_evaluation
 
 end RInfScalarDenotation

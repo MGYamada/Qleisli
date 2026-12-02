@@ -1090,6 +1090,13 @@ private def merge (left right : List Term) : Except Error (List Term) :=
 def coefficientSubReference (left right : Coefficient) : Except Error (Option Coefficient) :=
   left.sub right
 
+/-- Subtraction changes the sign of the aligned wide numerator before normalization. -/
+theorem coefficientSubReference_eq_add_neg (left right : Coefficient) :
+    coefficientSubReference left right =
+      coefficientAddReference left { right with numerator := -right.numerator } := by
+  unfold coefficientSubReference coefficientAddReference Coefficient.sub Coefficient.add Coefficient.combine
+  simp [Int.neg_mul, Int.sub_eq_add_neg]
+
 -- Proof-only specification for the merge loop. Each recursive call consumes
 -- one step of fuel and at least one input term.
 def mergeReference : Nat → List Term → List Term → Except Error (List Term)
