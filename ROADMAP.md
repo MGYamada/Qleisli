@@ -181,6 +181,16 @@ Future QLT, QDB and QCP work is tracked in Issues
 [#50](https://github.com/MGYamada/Qleisli/issues/50),
 [#51](https://github.com/MGYamada/Qleisli/issues/51) and
 [#103](https://github.com/MGYamada/Qleisli/issues/103).
+The [analysis suite reference](docs/src/reference/packages-and-artifacts.md#observation-tools)
+defines the four names and the Core boundary. The tooling milestones depend
+on the shared artifact identity and analysis envelope
+[#105](https://github.com/MGYamada/Qleisli/issues/105) and
+[#106](https://github.com/MGYamada/Qleisli/issues/106).
+The evidence and release boundaries follow
+[#169](https://github.com/MGYamada/Qleisli/issues/169),
+[#230](https://github.com/MGYamada/Qleisli/issues/230),
+[#280](https://github.com/MGYamada/Qleisli/issues/280) and
+[#281](https://github.com/MGYamada/Qleisli/issues/281).
 Capabilities and evidence must be specified and reviewed before future syntax
 or library APIs are adopted.
 Historical development reports are available in Git history and published tags;
