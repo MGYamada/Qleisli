@@ -1,0 +1,4 @@
+use regs::init_zero;
+use regs::measure_bits;
+
+observe fn main() -> Bits<11> { measure_bits[11](init_zero[11]()) }

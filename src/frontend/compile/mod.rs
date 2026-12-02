@@ -49,7 +49,7 @@ use super::ast::*;
 use super::check::{self, Interface, SourceError, SourceLimits, StaticKind};
 use super::diagnostic::{Diagnostic, coordinates};
 use super::project::{Project, SourcePolicy};
-use super::resolve::{DefId, PrimitiveId, Target};
+use super::resolve::{DefId, PrimitiveId, Target, locals::NodeId};
 use crate::AcceptedProgram;
 
 const MAX_BITS: usize = 12;
@@ -277,6 +277,8 @@ struct Compiler<'a> {
     >,
     instances: Vec<instances::Record>,
     concrete_context: instances::Context,
+    dormant_static_spans: BTreeMap<NodeId, Span>,
+    dormant_sites_by_owner: Option<BTreeMap<Key, Arc<dormant::DormantSites>>>,
     work: usize,
     checking: Option<Key>,
     exact_work: crate::contract::exact::Budget,
@@ -1189,6 +1191,8 @@ fn process_loaded_project_details(
         providers: BTreeMap::new(),
         instances: vec![],
         concrete_context: instances::Context::default(),
+        dormant_static_spans: BTreeMap::new(),
+        dormant_sites_by_owner: None,
         work: 0,
         checking: None,
         exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),
@@ -1497,6 +1501,8 @@ mod snapshot_tests {
             providers: BTreeMap::new(),
             instances: vec![],
             concrete_context: instances::Context::default(),
+            dormant_static_spans: BTreeMap::new(),
+            dormant_sites_by_owner: None,
             work: 0,
             checking: None,
             exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),

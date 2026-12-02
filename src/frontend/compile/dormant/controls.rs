@@ -36,7 +36,7 @@ impl<'a> Compiler<'a> {
 
     pub(super) fn check_dormant_controls_inner(
         &mut self,
-        owner_filter: Option<Key>,
+        sites: Option<&DormantSites>,
         replay_mixed_control: bool,
     ) -> Result<(), CompileError> {
         let Some((&first, declaration)) = self.declarations.first_key_value() else {
@@ -44,12 +44,10 @@ impl<'a> Compiler<'a> {
         };
         let root_span = declaration.span;
         let root_module = self.dormant_module(first, root_span)?;
-        for ordinal in 0..self.source.obligations.len() {
+        for ordinal in dormant_ordinals(self.source.obligations.len(), sites) {
             self.charge(&root_module, root_span, 4)?;
             let obligation = &self.source.obligations[ordinal];
-            if !matches!(obligation.kind, check::ObligationKind::ControlSectors)
-                || owner_filter.is_some_and(|owner| owner != obligation.definition)
-            {
+            if !matches!(obligation.kind, check::ObligationKind::ControlSectors) {
                 continue;
             }
             let (owner, span) = (obligation.definition, obligation.span);

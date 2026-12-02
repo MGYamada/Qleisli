@@ -712,6 +712,10 @@ impl AcceptedProgram {
     pub fn qmatch_source_checked(&self) -> bool {
         self.source_body_scope() == Some(super::qmatch::v5::PROFILE)
     }
+    pub(crate) fn has_raw_execution_check(&self) -> bool {
+        self.native.mode() == "--qirf-native"
+            && self.native.context.scope() == super::native_packet::Scope::Execution
+    }
     pub fn edition(&self) -> Edition {
         self.native.edition()
     }
