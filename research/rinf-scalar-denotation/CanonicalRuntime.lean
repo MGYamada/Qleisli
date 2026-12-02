@@ -424,6 +424,96 @@ theorem checkedPhase_evaluation (numerator : Int) (exponent : Nat) (result : Sca
     rw [terms, phaseReduction_evaluation _ _ _ _ reduced]
     cases negative <;> simp [evaluateTerms, termEvaluation, coefficientEvaluation_eq]
 
+private theorem conjugate_dyadicPhase (numerator : Int) (exponent : Nat) :
+    (starRingEnd ℂ) (dyadicPhase numerator exponent) = dyadicPhase (-numerator) exponent := by
+  unfold dyadicPhase
+  rw [← Complex.exp_conj]
+  congr 1
+  simp [map_div₀, map_ofNat, neg_div]
+
+private theorem conjugate_coefficientEvaluation (value : Coefficient) :
+    (starRingEnd ℂ) (coefficientEvaluation value) = coefficientEvaluation value := by
+  simp [coefficientEvaluation_eq, map_div₀, map_ofNat]
+
+private theorem termConj_evaluation (term result : Term) (conjugated : termConjReference term = .ok result) :
+    termEvaluation result = (starRingEnd ℂ) (termEvaluation term) := by
+  rw [termConjReference_reduction] at conjugated
+  let numerator : Int := -Int.ofNat term.phase.numerator
+  change (phaseReductionReference numerator term.phase.exponent).bind _ = .ok result at conjugated
+  cases reduced : phaseReductionReference numerator term.phase.exponent with
+  | error error =>
+    rw [reduced] at conjugated
+    contradiction
+  | ok answer =>
+    rw [reduced] at conjugated
+    obtain ⟨phase, negative⟩ := answer
+    have signed := phaseReduction_evaluation (-Int.ofNat term.phase.numerator) _ _ _ reduced
+    rw [← conjugate_dyadicPhase] at signed
+    have meaning : (starRingEnd ℂ) (phaseEvaluation (asPhase term.phase)) =
+        (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
+      simpa only [phaseEvaluation, asPhase, dyadicPhase, Int.cast_ofNat] using signed
+    have reflected : (starRingEnd ℂ) (termEvaluation term) =
+        (if negative then -1 else 1) * termEvaluation { term with phase } := by
+      simp only [termEvaluation, map_mul, conjugate_coefficientEvaluation, meaning]
+      ring
+    cases negative with
+    | false =>
+      change Except.ok ({ term with phase } : Term) = .ok result at conjugated
+      have same := Except.ok.inj conjugated
+      subst result
+      simp [reflected]
+    | true =>
+      change termNegReference { term with phase } = .ok result at conjugated
+      rw [termNeg_evaluation _ _ conjugated]
+      simp [reflected]
+
+private theorem conjugatedTerms_evaluation (terms result : List Term)
+    (conjugated : terms.mapM termConjReference = .ok result) :
+    evaluateTerms result = (starRingEnd ℂ) (evaluateTerms terms) := by
+  induction terms generalizing result with
+  | nil =>
+    have empty : [] = result := Except.ok.inj conjugated
+    simp [← empty, evaluateTerms]
+  | cons term terms ih =>
+    cases head : termConjReference term with
+    | error error => simp [List.mapM_cons, head, bind, Except.bind] at conjugated
+    | ok reflected =>
+      cases tail : terms.mapM termConjReference with
+      | error error => simp [List.mapM_cons, head, tail, bind, Except.bind] at conjugated
+      | ok rest =>
+        simp [List.mapM_cons, head, tail, bind, Except.bind, pure, Except.pure] at conjugated
+        subst result
+        simp only [evaluateTerms_cons, termConj_evaluation _ _ head, ih _ tail, map_add]
+
+private theorem evaluateTerms_reverse (terms : List Term) :
+    evaluateTerms terms.reverse = evaluateTerms terms := by
+  rw [evaluateTerms, List.map_reverse, List.sum_reverse]
+  rfl
+
+/-- Successful production conjugation denotes complex conjugation. -/
+theorem checkedConj_evaluation (scalar result : Scalar) (conjugated : checkedConj scalar = .ok result) :
+    evaluation result = (starRingEnd ℂ) (evaluation scalar) := by
+  have computed := checkedConj_terms scalar
+  rw [conjugated] at computed
+  change evaluateTerms result.terms = (starRingEnd ℂ) (evaluateTerms scalar.terms)
+  cases terms : scalar.terms with
+  | nil =>
+    simp [terms, Except.map] at computed
+    simp [computed, evaluateTerms]
+  | cons first rest =>
+    by_cases zero : first.phase.numerator = 0
+    · cases tail : rest.reverse.mapM termConjReference with
+      | error error => simp [terms, zero, tail, Except.map] at computed
+      | ok reflected =>
+        simp [terms, zero, tail, Except.map] at computed
+        have real : (starRingEnd ℂ) (termEvaluation first) = termEvaluation first := by
+          simp [termEvaluation, phaseEvaluation, asPhase, zero, conjugate_coefficientEvaluation]
+        rw [computed, evaluateTerms_cons first reflected, evaluateTerms_cons first rest, map_add, real,
+          conjugatedTerms_evaluation _ _ tail, evaluateTerms_reverse]
+    · simp only [terms, zero, if_false, Except.map] at computed
+      rw [← evaluateTerms_reverse (first :: rest)]
+      exact conjugatedTerms_evaluation _ _ computed.symm
+
 private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
     scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
   unfold scalarEvaluation evaluation evaluateTerms
@@ -453,5 +543,6 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms checkedAdd_evaluation
 #print axioms checkedSub_evaluation
 #print axioms checkedPhase_evaluation
+#print axioms checkedConj_evaluation
 
 end RInfScalarDenotation
