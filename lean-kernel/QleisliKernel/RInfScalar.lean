@@ -701,14 +701,124 @@ theorem checkedNeg_terms (scalar : Scalar) :
   unfold checkedNeg termNegReference
   cases scalar.terms.mapM Term.checkedNeg <;> rfl
 
+private def subtract_step (_ : Nat) := mergeStep Coefficient.sub Term.checkedNeg
+
+private def finish_subtract (state : MergeState) : Except Error (List Term) := do
+  let right ← state.right.mapM termNegReference
+  return finish_merge { state with right }
+
+private def subtract (left right : List Term) : Except Error (List Term) := do
+  let state ← forIn ([:left.length + right.length] : Std.Legacy.Range)
+    (⟨left, [], right⟩ : MergeState) subtract_step
+  finish_subtract state
+
 /-- Subtract equal-phase coefficients before normalization and narrowing. -/
 def checkedSub (left right : Scalar) : Except Error Scalar := do
-  let state ← forIn ([:left.terms.length + right.terms.length] : Std.Legacy.Range)
-    (⟨left.terms, [], right.terms⟩ : MergeState) (fun _ => mergeStep Coefficient.sub Term.checkedNeg)
-  let remaining ← state.right.mapM Term.checkedNeg
-  let terms := finish_merge { state with right := remaining }
+  let terms ← subtract left.terms right.terms
   if terms.length > maxTerms then throw .capacity
   return ⟨terms⟩
+
+/-- List specification of subtraction, with exact phase comparisons and lazy sign reversal. -/
+def subtractReference : Nat → List Term → List Term → Except Error (List Term)
+  | 0, left, right => (right.mapM termNegReference).map (left ++ ·)
+  | _ + 1, [], right => right.mapM termNegReference
+  | _ + 1, left, [] => .ok left
+  | fuel + 1, a :: as, b :: bs =>
+    match compare (a.phase.numerator * 2 ^ b.phase.exponent)
+        (b.phase.numerator * 2 ^ a.phase.exponent) with
+    | .lt => (subtractReference fuel as (b :: bs)).map (a :: ·)
+    | .gt => do
+      let negative ← termNegReference b
+      (subtractReference fuel (a :: as) bs).map (negative :: ·)
+    | .eq => do
+      let coefficient ← coefficientSubReference a.coefficient b.coefficient
+      let tail ← subtractReference fuel as bs
+      return coefficient.toList.map (Term.mk a.phase) ++ tail
+
+private theorem subtract_loop_eq (indices : List Nat) (left right reversed : List Term) :
+    (forIn indices (⟨left, reversed, right⟩ : MergeState) subtract_step).bind finish_subtract =
+      (subtractReference indices.length left right).map (reversed.reverse ++ ·) := by
+  induction indices generalizing left right reversed with
+  | nil =>
+    cases negated : right.mapM termNegReference <;>
+      simp [subtractReference, finish_subtract, finish_merge, Except.map, bind, Except.bind,
+        pure, Except.pure, List.append_assoc, negated]
+  | cons index remaining ih =>
+    simp only [Except.bind] at ih
+    rw [List.length_cons]
+    cases left with
+    | nil =>
+      cases negated : right.mapM termNegReference <;>
+        simp [subtract_step, mergeStep, subtractReference, finish_subtract, finish_merge,
+          Except.map, bind, Except.bind, pure, Except.pure, negated]
+    | cons a as =>
+      cases right with
+      | nil =>
+        simp [subtract_step, mergeStep, subtractReference, finish_subtract, finish_merge,
+          Except.map, bind, Except.bind, pure, Except.pure]
+      | cons b bs =>
+        cases order : phaseOrder a.phase b.phase with
+        | lt =>
+          simp only [List.forIn_cons, subtract_step, mergeStep, order, bind, Except.bind,
+            subtractReference, ← phase_order_exact]
+          rw [ih]
+          cases subtractReference remaining.length as (b :: bs) <;>
+            simp [Except.map, List.reverse_cons, List.append_assoc]
+        | gt =>
+          cases negation : termNegReference b with
+          | error error =>
+            have executable : b.checkedNeg = .error error := negation
+            simp [subtract_step, mergeStep, subtractReference, ← phase_order_exact, order,
+              executable, negation, bind, Except.bind, Except.map]
+          | ok negative =>
+            have executable : b.checkedNeg = .ok negative := negation
+            simp only [List.forIn_cons, subtract_step, mergeStep, order, executable, negation,
+              bind, Except.bind, pure, Except.pure, subtractReference, ← phase_order_exact]
+            rw [ih]
+            cases subtractReference remaining.length (a :: as) bs <;>
+              simp [Except.map, List.reverse_cons, List.append_assoc]
+        | eq =>
+          cases difference : a.coefficient.sub b.coefficient with
+          | error error =>
+            simp [subtract_step, mergeStep, subtractReference, coefficientSubReference,
+              ← phase_order_exact, order, difference, bind, Except.bind, Except.map]
+          | ok coefficient =>
+            cases coefficient with
+            | none =>
+              simp only [List.forIn_cons, subtract_step, mergeStep, order, coefficientSubReference,
+                difference, bind, Except.bind, pure, Except.pure, Option.toList, List.map_nil,
+                List.nil_append, subtractReference, ← phase_order_exact]
+              rw [ih]
+              cases subtractReference remaining.length as bs <;> rfl
+            | some coefficient =>
+              simp only [List.forIn_cons, subtract_step, mergeStep, order, coefficientSubReference,
+                difference, bind, Except.bind, pure, Except.pure, Option.toList, List.map_cons,
+                List.map_nil, List.cons_append, List.nil_append, subtractReference, ← phase_order_exact]
+              rw [ih]
+              cases subtractReference remaining.length as bs <;>
+                simp [Except.map, List.reverse_cons, List.append_assoc]
+
+private theorem subtract_eq_reference (left right : List Term) :
+    subtract left right = subtractReference (left.length + right.length) left right := by
+  unfold subtract
+  change (forIn ([:left.length + right.length] : Std.Legacy.Range)
+    (⟨left, [], right⟩ : MergeState) subtract_step).bind finish_subtract = _
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', subtract_loop_eq]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
+    List.length_range', List.reverse_nil, List.nil_append]
+  cases subtractReference (left.length + right.length) left right <;> rfl
+
+/-- Public subtraction uses the list specification and checks capacity after cancellation. -/
+theorem checkedSub_eq_reference (left right : Scalar) :
+    (checkedSub left right).map Scalar.terms =
+      (subtractReference (left.terms.length + right.terms.length) left.terms right.terms).bind
+        (fun terms => if terms.length > maxTerms then .error .capacity else .ok terms) := by
+  unfold checkedSub
+  rw [subtract_eq_reference]
+  cases subtractReference (left.terms.length + right.terms.length) left.terms right.terms with
+  | error error => rfl
+  | ok terms => by_cases full : terms.length > maxTerms <;>
+    simp [full, bind, Except.bind, Except.map, pure, Except.pure] <;> rfl
 
 /-- Adding empty support on the left retains the right terms when they fit. -/
 private theorem checkedAdd_empty_left (left right : Scalar) (empty : left.terms = []) :
@@ -998,6 +1108,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms coefficientSubReference_spec
 #print axioms checkedAdd_single_phase
 #print axioms checkedAdd_eq_reference
+#print axioms checkedSub_eq_reference
 #print axioms checkedAdd_support_bound
 
 end QleisliKernel.RInfScalar
