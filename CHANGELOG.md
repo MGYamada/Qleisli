@@ -59,6 +59,8 @@ development milestones from the scope of their evidence.
   term-pair limit and the live support bound.
   Mirror the sparse Lean coordinates in QPTL and prove the finite dyadic
   quotient basis, complex embedding, and finite-level scalar evaluation.
+  Prove the unbounded dyadic basis and reflect sparse coordinates through
+  complex equality. Expose the unbounded exact ring for QPTL coefficients.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

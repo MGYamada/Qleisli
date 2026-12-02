@@ -96,6 +96,12 @@ properties. Lean checks the resulting proof.
   mirror the marked block in the production Lean scalar and the repository
   audit compares both copies.
 
+  For matrices whose coefficients may come from different levels,
+  `DyadicCyclotomic.scalarInRInfinity` interprets sparse coefficients in the
+  unbounded exact ring. Its basis consists of the reduced phases in the
+  half-turn interval. Equality in the complex embedding reflects equality
+  of the finitely supported dyadic coordinate maps.
+
 - `QPTL.isometry_of_square` transfers isometry from a physical map to its
   logical map along two isometric encodings. Its premise is mathlib's
   `CommSq logical encodeIn encodeOut physical`, an exact equality
