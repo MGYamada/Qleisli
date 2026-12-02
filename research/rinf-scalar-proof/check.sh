@@ -79,6 +79,7 @@ lean_check "$proof/WireRefusal.lean"
 lean_check -R "$proof" -o "$output/DecimalReader.olean" "$proof/DecimalReader.lean"
 lean_check -R "$proof" -o "$output/WireDecode.olean" "$proof/WireDecode.lean"
 lean_check -R "$proof" -o "$output/DecimalWriter.olean" "$proof/DecimalWriter.lean"
+lean_check -R "$proof" -o "$output/WireWriter.olean" "$proof/WireWriter.lean"
 lean_check "$proof/WireSuccess.lean"
 
 awk '

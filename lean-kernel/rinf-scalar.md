@@ -173,8 +173,10 @@ normalization produces a canonical coefficient, and narrowing detects when the
 normalized numerator exceeds signed 64 bits. An exponent gap of at least 64 also returns the typed
 capacity error. The production Lean codec round-trips every scalar in the
 bounded wire profile and reconstructs every accepted message exactly. The
-extracted Rust byte codec round-trips the canonical empty scalar. Its
-decimal field proofs cover writing, reading and typed field refusals.
+extracted Rust encoder writes the complete byte model for every support
+within the term limit. The extracted Rust byte codec round-trips the
+canonical empty scalar. Its decimal field proofs cover writing, reading
+and typed field refusals.
 [Proof and reproduction](../research/rinf-scalar-proof/README.md).
 
 The extraction workflow records the checked commit, build configuration,

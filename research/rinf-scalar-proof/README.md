@@ -181,6 +181,10 @@ model and the independent production Lean scalar before checking the proofs.
 - `DecimalWriter.lean` proves that the extracted Rust field writer appends
   the canonical decimal digits and separator for every `u64` value when
   there is room for the bytes. Its proof traces both extracted writer loops.
+- `WireWriter.lean` checks the complete extracted byte encoder for every
+  support of at most 4,096 terms. It writes the version and length and
+  preserves the four exact fields, signed numerator and order of every row
+  in the byte model. The empty-support round trip uses this general theorem.
 - `WireDecode.lean` proves the extracted Rust decoder accepts the canonical
   UTF-8 bytes `rinfty-sparse-v1\n0\n`, including its framing, version and decimal
   count, and returns empty support. `WireSuccess.lean` proves the encoder emits
