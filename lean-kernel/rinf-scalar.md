@@ -70,6 +70,9 @@ in Rust, Lean and Julia.
 The production Lean forward conversion returns a canonical list in the four
 phases on every success. Its complex evaluation equals the input's legacy
 evaluation, and the mathematical inverse recovers the four input dyadic values.
+For a canonical sparse input, the executable Lean inverse also preserves the
+complex evaluation. When both conversions succeed, either round trip restores
+the exact input coordinates.
 
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.
@@ -171,8 +174,8 @@ The extraction workflow records the checked commit, build configuration,
 and tool versions. The experiment checks the behavior of the extracted Rust
 functions and the compiled Lean scalar at this scope. The verification owner
 and checked operation coverage must be recorded in #339. General wire round
-trips, correspondence proofs for the executable R₃ conversions, and total
-representation equivalence remain open.
+trips, Rust–Lean correspondence for the executable R₃ conversions, and
+total representation equivalence remain open.
 
 The scalar component produces values and typed errors. Existing production
 acceptance continues to go through the current native checker. This fixture

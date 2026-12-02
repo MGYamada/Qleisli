@@ -75,6 +75,8 @@ development milestones from the scope of their evidence.
   bytes with Julia, including a sum of 2^127 before reduction.
   Prove that successful production Lean forward conversion returns canonical
   terms and preserves the original four dyadic values under the inverse model.
+  Check the production Lean inverse against the legacy evaluator and prove
+  both coordinate round trips when the conversions succeed.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

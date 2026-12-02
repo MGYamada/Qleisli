@@ -887,7 +887,8 @@ structure LegacyCoordinates where
   d : Coefficient
   deriving BEq, Repr
 
-private def legacyPhases : Vector Phase 4 := #v[Phase.zero, ⟨1, 3⟩, ⟨1, 2⟩, ⟨3, 3⟩]
+/-- The four ordered phase keys of the legacy basis. -/
+def legacyPhases : Vector Phase 4 := #v[Phase.zero, ⟨1, 3⟩, ⟨1, 2⟩, ⟨3, 3⟩]
 private def legacySignedLimit : Int := 2 ^ 127
 private def maxLegacyExponent := 126
 
@@ -931,6 +932,31 @@ private theorem legacyInput_value (input result : Coefficient)
   · contradiction
   · exact legacyCoordinate_value _ _ _ computed
 
+private def LegacyCoordinates.mapM (f : Coefficient → Except Error Coefficient)
+    (input : LegacyCoordinates) : Except Error LegacyCoordinates := do
+  return ⟨← f input.a, ← f input.b, ← f input.c, ← f input.d⟩
+
+private theorem LegacyCoordinates.mapM_value (f : Coefficient → Except Error Coefficient)
+    (preserves : ∀ input result, f input = .ok result → result.SameValue input)
+    (input result : LegacyCoordinates) (computed : input.mapM f = .ok result) :
+    result.SameValue input := by
+  unfold LegacyCoordinates.mapM at computed
+  cases first : f input.a with
+  | error error => simp [first, bind, Except.bind] at computed
+  | ok a =>
+    cases second : f input.b with
+    | error error => simp [first, second, bind, Except.bind] at computed
+    | ok b =>
+      cases third : f input.c with
+      | error error => simp [first, second, third, bind, Except.bind] at computed
+      | ok c =>
+        cases fourth : f input.d with
+        | error error => simp [first, second, third, fourth, bind, Except.bind] at computed
+        | ok d =>
+          simp only [first, second, third, fourth, bind, Except.bind, pure, Except.pure] at computed
+          cases computed
+          exact ⟨preserves _ _ first, preserves _ _ second, preserves _ _ third, preserves _ _ fourth⟩
+
 /-- The legacy change of basis with wide coefficients before sparse narrowing. -/
 def legacyBasisTerms (legacy : LegacyCoordinates) : List Term :=
   let exponent := max legacy.b.exponent legacy.d.exponent
@@ -941,11 +967,8 @@ def legacyBasisTerms (legacy : LegacyCoordinates) : List Term :=
 
 /-- Change legacy coordinates to the four canonical powers of the eighth root. -/
 def checkedFromLegacy (legacy : LegacyCoordinates) : Except Error Scalar := do
-  let a ← legacyInput legacy.a
-  let b ← legacyInput legacy.b
-  let c ← legacyInput legacy.c
-  let d ← legacyInput legacy.d
-  let terms ← (legacyBasisTerms ⟨a, b, c, d⟩).mapM fun term =>
+  let normalized ← legacy.mapM legacyInput
+  let terms ← (legacyBasisTerms normalized).mapM fun term =>
     (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
       (Option.map (Term.mk term.phase))
   return ⟨terms.filterMap id⟩
@@ -960,29 +983,19 @@ theorem checkedFromLegacy_terms (legacy : LegacyCoordinates) (result : Scalar)
             (Option.map (Term.mk term.phase))) = .ok narrowed ∧
         result.terms = narrowed.filterMap id := by
   unfold checkedFromLegacy at computed
-  cases first : legacyInput legacy.a with
-  | error error => simp [first, bind, Except.bind] at computed
-  | ok a =>
-    cases second : legacyInput legacy.b with
-    | error error => simp [first, second, bind, Except.bind] at computed
-    | ok b =>
-      cases third : legacyInput legacy.c with
-      | error error => simp [first, second, third, bind, Except.bind] at computed
-      | ok c =>
-        cases fourth : legacyInput legacy.d with
-        | error error => simp [first, second, third, fourth, bind, Except.bind] at computed
-        | ok d =>
-          simp only [first, second, third, fourth, bind, Except.bind] at computed
-          cases output : (legacyBasisTerms ⟨a, b, c, d⟩).mapM (fun term =>
-              (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
-                (Option.map (Term.mk term.phase))) with
-          | error error => simp [output] at computed
-          | ok narrowed =>
-            simp only [output, pure, Except.pure] at computed
-            refine ⟨⟨a, b, c, d⟩, ⟨legacyInput_value _ _ first, legacyInput_value _ _ second,
-              legacyInput_value _ _ third, legacyInput_value _ _ fourth⟩, narrowed, output, ?_⟩
-            cases computed
-            rfl
+  cases normalized : legacy.mapM legacyInput with
+  | error error => simp [normalized, bind, Except.bind] at computed
+  | ok coordinates =>
+    simp only [normalized, bind, Except.bind] at computed
+    cases output : (legacyBasisTerms coordinates).mapM (fun term =>
+        (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
+          (Option.map (Term.mk term.phase))) with
+    | error error => simp [output] at computed
+    | ok narrowed =>
+      simp only [output, pure, Except.pure] at computed
+      refine ⟨coordinates, LegacyCoordinates.mapM_value _ legacyInput_value _ _ normalized, narrowed, output, ?_⟩
+      cases computed
+      rfl
 
 private theorem narrowedLegacyTerms_properties (terms : List Term) (narrowed : List (Option Term))
     (ordered : terms.Pairwise (fun left right => phaseOrder left.phase right.phase = .lt))
@@ -1067,20 +1080,72 @@ theorem checkedFromLegacy_canonical (legacy : LegacyCoordinates) (result : Scala
   exact ⟨⟨fun term found => ⟨(all term found).1, (all term found).2.1⟩,
     resultTerms.symm ▸ increasing⟩, fun term found => (all term found).2.2⟩
 
-/-- Recover legacy coordinates, or return absence when a phase is outside the legacy basis. -/
-def checkedToLegacy (scalar : Scalar) : Except Error (Option LegacyCoordinates) := do
-  if !scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) then return none
-  let coordinate (index : Fin 4) :=
-    ((scalar.terms.find? (fun term => term.phase == legacyPhases[index])).map Term.coefficient).getD ⟨0, 0⟩
+/-- Read one coordinate in the four-phase basis, using zero for an absent term. -/
+def legacyBasisCoefficient (terms : List Term) (index : Fin 4) : Coefficient :=
+  ((terms.find? (fun term => term.phase == legacyPhases[index])).map Term.coefficient).getD ⟨0, 0⟩
+
+/-- Compute the exact inverse basis change before reducing the four dyadics. -/
+def legacyInverseCoordinates (a u c v : Coefficient) : LegacyCoordinates :=
+  let exponent := max u.exponent v.exponent
+  let uAligned := alignLegacyCoordinate u exponent
+  let vAligned := alignLegacyCoordinate v exponent
+  ⟨a, ⟨uAligned - vAligned, exponent + 1⟩, c, ⟨uAligned + vAligned, exponent + 1⟩⟩
+
+private def checkedLegacyBasis (terms : List Term) : Except Error LegacyCoordinates := do
+  let coordinate := legacyBasisCoefficient terms
   let (a, u, c, v) := (coordinate 0, coordinate 1, coordinate 2, coordinate 3)
   let exponent := max u.exponent v.exponent
   if u.exponent ≠ v.exponent ∧ exponent ≥ maxLegacyExponent then throw .capacity
-  let uAligned := alignLegacyCoordinate u exponent
-  let vAligned := alignLegacyCoordinate v exponent
-  return some ⟨← legacyCoordinate a.numerator a.exponent,
-    ← legacyCoordinate (uAligned - vAligned) (exponent + 1),
-    ← legacyCoordinate c.numerator c.exponent,
-    ← legacyCoordinate (uAligned + vAligned) (exponent + 1)⟩
+  (legacyInverseCoordinates a u c v).mapM (fun value => legacyCoordinate value.numerator value.exponent)
+
+/-- Recover legacy coordinates, or return absence when a phase is outside the legacy basis. -/
+def checkedToLegacy (scalar : Scalar) : Except Error (Option LegacyCoordinates) :=
+  if scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) then
+    (checkedLegacyBasis scalar.terms).map some
+  else .ok none
+
+/-- The inverse reports absence precisely for support outside the four legacy phases. -/
+theorem checkedToLegacy_none_iff (scalar : Scalar) :
+    checkedToLegacy scalar = .ok none ↔
+      scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) = false := by
+  unfold checkedToLegacy
+  split
+  · rename_i supported
+    constructor
+    · intro missing
+      cases value : checkedLegacyBasis scalar.terms <;> simp [value, Except.map] at missing
+    · intro no
+      rw [supported] at no
+      contradiction
+  · rename_i unsupported
+    rw [Bool.eq_false_iff.mpr unsupported]
+    simp
+
+/-- Successful inverse conversion preserves the exact inverse basis coordinates. -/
+theorem checkedToLegacy_values (scalar : Scalar) (result : LegacyCoordinates)
+    (computed : checkedToLegacy scalar = .ok (some result)) :
+    scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) = true ∧
+      let coordinate := legacyBasisCoefficient scalar.terms
+      result.SameValue (legacyInverseCoordinates (coordinate 0) (coordinate 1) (coordinate 2) (coordinate 3)) := by
+  unfold checkedToLegacy at computed
+  split at computed
+  · rename_i supported
+    refine ⟨supported, ?_⟩
+    cases conversion : checkedLegacyBasis scalar.terms with
+    | error error => simp [conversion, Except.map] at computed
+    | ok coordinates =>
+      have same : some coordinates = some result := by
+        simpa [conversion, Except.map] using computed
+      injection same with equality
+      subst coordinates
+      unfold checkedLegacyBasis at conversion
+      dsimp only at conversion
+      split at conversion
+      · contradiction
+      · exact LegacyCoordinates.mapM_value _
+          (fun input value success => legacyCoordinate_value input.numerator input.exponent value success)
+          _ _ conversion
+  · cases computed
 
 private def unsigned (field : String) : Except Error Nat := do
   if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then
@@ -1913,6 +1978,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedMul_terms
 #print axioms checkedFromLegacy_terms
 #print axioms checkedFromLegacy_canonical
+#print axioms checkedToLegacy_none_iff
+#print axioms checkedToLegacy_values
 #print axioms decode_canonical
 #print axioms decode_refuses_oversized
 #print axioms phaseReductionReference_spec

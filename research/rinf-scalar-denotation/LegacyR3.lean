@@ -10,7 +10,7 @@ set_option autoImplicit false
 noncomputable section
 
 open QPTL.DyadicCyclotomic
-open QleisliKernel.RInfScalar (Scalar LegacyCoordinates checkedFromLegacy checkedFromLegacy_canonical checkedAdd checkedMul checkedConj)
+open QleisliKernel.RInfScalar (Scalar LegacyCoordinates checkedFromLegacy checkedFromLegacy_canonical checkedToLegacy checkedAdd checkedMul checkedConj)
 
 local notation "D" => dyadicRationals
 
@@ -124,21 +124,48 @@ def ofExecutableCoordinates (value : LegacyCoordinates) : Coordinates :=
   ![coefficient value.a.numerator value.a.exponent, coefficient value.b.numerator value.b.exponent,
     coefficient value.c.numerator value.c.exponent, coefficient value.d.numerator value.d.exponent]
 
-/-- The executable forward conversion commutes with the proved legacy evaluator. -/
-theorem checkedFromLegacy_evaluation (legacy : LegacyCoordinates) (result : Scalar)
-    (computed : checkedFromLegacy legacy = .ok result) :
-    RInfScalarDenotation.evaluation result = evaluation (ofExecutableCoordinates legacy) := by
-  rw [checkedFromLegacy_basis_evaluation legacy result computed, ← bridge_evaluation]
+private theorem legacyBasisEvaluation_agrees (legacy : LegacyCoordinates) :
+    legacyBasisEvaluation legacy = evaluation (ofExecutableCoordinates legacy) := by
+  rw [← bridge_evaluation]
   change _ = complexEvaluation 2 ((levelBasis 2).equivFun.symm
     (toBasisCoordinates (ofExecutableCoordinates legacy)))
   rw [basisCoordinates_evaluation]
-  simp [Fin.sum_univ_four, toBasisCoordinates, ofExecutableCoordinates, coefficientEvaluation]
+  simp [Fin.sum_univ_four, toBasisCoordinates, ofExecutableCoordinates, legacyBasisEvaluation,
+    coefficientEvaluation]
+
+/-- The executable forward conversion commutes with the proved legacy evaluator. -/
+theorem checkedFromLegacy_evaluation (legacy : LegacyCoordinates) (result : Scalar)
+    (computed : checkedFromLegacy legacy = .ok result) :
+    RInfScalarDenotation.evaluation result = evaluation (ofExecutableCoordinates legacy) :=
+  (checkedFromLegacy_basis_evaluation legacy result computed).trans (legacyBasisEvaluation_agrees legacy)
+
+/-- The executable inverse conversion commutes with the proved legacy evaluator. -/
+theorem checkedToLegacy_evaluation (scalar : Scalar) (result : LegacyCoordinates)
+    (canonical : scalar.Canonical) (computed : checkedToLegacy scalar = .ok (some result)) :
+    RInfScalarDenotation.evaluation scalar = evaluation (ofExecutableCoordinates result) :=
+  (checkedToLegacy_basis_evaluation scalar result canonical computed).trans (legacyBasisEvaluation_agrees result)
 
 theorem evaluation_injective : Function.Injective evaluation := by
   intro left right equal
   apply bridge.injective
   apply complexEvaluation_injective 2
   simpa only [bridge_evaluation] using equal
+
+/-- Both successful executable conversions recover all four original dyadic values. -/
+theorem checkedLegacy_roundtrip (legacy recovered : LegacyCoordinates) (scalar : Scalar)
+    (forward : checkedFromLegacy legacy = .ok scalar)
+    (backward : checkedToLegacy scalar = .ok (some recovered)) :
+    ofExecutableCoordinates recovered = ofExecutableCoordinates legacy := by
+  apply evaluation_injective
+  rw [← checkedToLegacy_evaluation scalar recovered (checkedFromLegacy_canonical legacy scalar forward).1 backward,
+    checkedFromLegacy_evaluation legacy scalar forward]
+
+/-- The successful reverse round trip restores the original canonical sparse coordinates. -/
+theorem checkedLegacy_sparse_roundtrip (input output : Scalar) (legacy : LegacyCoordinates)
+    (canonical : input.Canonical) (backward : checkedToLegacy input = .ok (some legacy))
+    (forward : checkedFromLegacy legacy = .ok output) : output.terms = input.terms := by
+  apply (evaluation_eq_iff_terms output input (checkedFromLegacy_canonical legacy output forward).1 canonical).mp
+  rw [checkedFromLegacy_evaluation legacy output forward, ← checkedToLegacy_evaluation input legacy canonical backward]
 
 private theorem levelTwo_mem_rInfinity (value : Level 2) : complexEvaluation 2 value ∈ rInfinity := by
   have inRange := RingHom.mem_range_self (complexEvaluation 2) value
@@ -349,6 +376,9 @@ theorem sparseToLegacy_conj (scalar result : Scalar) (canonical : scalar.Canonic
 #print axioms coordinateEquiv
 #print axioms bridge_evaluation
 #print axioms checkedFromLegacy_evaluation
+#print axioms checkedToLegacy_evaluation
+#print axioms checkedLegacy_roundtrip
+#print axioms checkedLegacy_sparse_roundtrip
 #print axioms checkedFromLegacy_coordinates
 #print axioms includeB3_injective
 #print axioms inclusion_evaluation

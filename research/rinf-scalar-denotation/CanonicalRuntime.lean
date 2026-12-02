@@ -11,6 +11,8 @@ set_option autoImplicit false
 
 open QleisliKernel.RInfScalar QPTL.DyadicCyclotomic
 
+deriving instance ReflBEq, LawfulBEq for Phase, Coefficient, Term, Scalar
+
 private def asPhase (phase : Phase) : QPTL.RInfScalar.Phase :=
   ⟨phase.numerator, phase.exponent⟩
 
@@ -842,11 +844,30 @@ private theorem coefficientEvaluation_sameValue (left right : Coefficient) (same
   apply (div_eq_div_iff (two_pow_ne_zero _) (two_pow_ne_zero _)).2
   exact_mod_cast same
 
+/-- Evaluate legacy dyadics after their exact change of basis. -/
+noncomputable def legacyBasisEvaluation (legacy : LegacyCoordinates) : ℂ :=
+  coefficientEvaluation legacy.a +
+    (coefficientEvaluation legacy.b + coefficientEvaluation legacy.d) * complexRoot 2 +
+    coefficientEvaluation legacy.c * complexRoot 2 ^ 2 +
+    (coefficientEvaluation legacy.d - coefficientEvaluation legacy.b) * complexRoot 2 ^ 3
+
+private theorem legacyBasisEvaluation_sameValue (left right : LegacyCoordinates)
+    (same : left.SameValue right) : legacyBasisEvaluation left = legacyBasisEvaluation right := by
+  unfold legacyBasisEvaluation
+  rw [coefficientEvaluation_sameValue _ _ same.a, coefficientEvaluation_sameValue _ _ same.b,
+    coefficientEvaluation_sameValue _ _ same.c, coefficientEvaluation_sameValue _ _ same.d]
+
+private theorem legacyPhase_evaluation (index : Fin 4) :
+    phaseEvaluation (asPhase legacyPhases[index]) = complexRoot 2 ^ index.val := by
+  have within : (asPhase legacyPhases[index]).exponent ≤ 2 + 1 := by
+    fin_cases index <;> decide
+  have power : (asPhase legacyPhases[index]).numeratorAtLevel 2 = index.val := by
+    fin_cases index <;> decide
+  rw [phaseEvaluation_atLevel _ _ within, power]
+
 private theorem legacyBasisTerms_evaluation (legacy : LegacyCoordinates) :
-    evaluateTerms (legacyBasisTerms legacy) = coefficientEvaluation legacy.a +
-      (coefficientEvaluation legacy.b + coefficientEvaluation legacy.d) * complexRoot 2 +
-      coefficientEvaluation legacy.c * complexRoot 2 ^ 2 +
-      (coefficientEvaluation legacy.d - coefficientEvaluation legacy.b) * complexRoot 2 ^ 3 := by
+    evaluateTerms (legacyBasisTerms legacy) = legacyBasisEvaluation legacy := by
+  unfold legacyBasisEvaluation
   let exponent := max legacy.b.exponent legacy.d.exponent
   let b := legacy.b.numerator * (2 : Int) ^ (exponent - legacy.b.exponent)
   let d := legacy.d.numerator * (2 : Int) ^ (exponent - legacy.d.exponent)
@@ -866,19 +887,13 @@ private theorem legacyBasisTerms_evaluation (legacy : LegacyCoordinates) :
     rw [coefficientEvaluation_eq]
     change ((d - b : Int) : ℂ) / (2 : ℂ) ^ exponent = _
     rw [Int.cast_sub, sub_div, dValue, bValue]
-  have atZero : phaseEvaluation (asPhase ⟨0, 0⟩) = 1 := by
-    simp [asPhase, phaseEvaluation]
-  have atEighth : phaseEvaluation (asPhase ⟨1, 3⟩) = complexRoot 2 := by
-    rw [show complexRoot 2 = complexRoot 2 ^ (1 : Nat) by rw [pow_one]]
-    exact phaseEvaluation_atLevel (asPhase ⟨1, 3⟩) 2 (by decide)
-  have atQuarter : phaseEvaluation (asPhase ⟨1, 2⟩) = complexRoot 2 ^ 2 :=
-    phaseEvaluation_atLevel (asPhase ⟨1, 2⟩) 2 (by decide)
-  have atThreeEighths : phaseEvaluation (asPhase ⟨3, 3⟩) = complexRoot 2 ^ 3 :=
-    phaseEvaluation_atLevel (asPhase ⟨3, 3⟩) 2 (by decide)
-  change evaluateTerms [⟨⟨0, 0⟩, legacy.a⟩, ⟨⟨1, 3⟩, ⟨b + d, exponent⟩⟩,
-    ⟨⟨1, 2⟩, legacy.c⟩, ⟨⟨3, 3⟩, ⟨d - b, exponent⟩⟩] = _
-  simp only [evaluateTerms_cons, termEvaluation, atZero, atEighth, atQuarter, atThreeEighths,
-    sumValue, differenceValue, mul_one]
+  change evaluateTerms [⟨legacyPhases[(0 : Fin 4)], legacy.a⟩,
+    ⟨legacyPhases[(1 : Fin 4)], ⟨b + d, exponent⟩⟩, ⟨legacyPhases[(2 : Fin 4)], legacy.c⟩,
+    ⟨legacyPhases[(3 : Fin 4)], ⟨d - b, exponent⟩⟩] = _
+  have two : (2 : Fin 4).val = 2 := rfl
+  have three : (3 : Fin 4).val = 3 := rfl
+  simp only [evaluateTerms_cons, termEvaluation, legacyPhase_evaluation, sumValue, differenceValue,
+    Fin.val_zero, Fin.val_one, two, three, pow_zero, pow_one, mul_one]
   have empty : evaluateTerms [] = 0 := rfl
   rw [empty]
   ring
@@ -886,14 +901,118 @@ private theorem legacyBasisTerms_evaluation (legacy : LegacyCoordinates) :
 /-- Successful production conversion evaluates at the four exact legacy basis coordinates. -/
 theorem checkedFromLegacy_basis_evaluation (legacy : LegacyCoordinates) (result : Scalar)
     (computed : checkedFromLegacy legacy = .ok result) :
-    evaluation result = coefficientEvaluation legacy.a +
-      (coefficientEvaluation legacy.b + coefficientEvaluation legacy.d) * complexRoot 2 +
-      coefficientEvaluation legacy.c * complexRoot 2 ^ 2 +
-      (coefficientEvaluation legacy.d - coefficientEvaluation legacy.b) * complexRoot 2 ^ 3 := by
+    evaluation result = legacyBasisEvaluation legacy := by
   obtain ⟨normalized, same, narrowed, converted, terms⟩ := checkedFromLegacy_terms legacy result computed
   rw [evaluation, terms, normalizedTerms_evaluation _ _ converted, legacyBasisTerms_evaluation,
-    coefficientEvaluation_sameValue _ _ same.a, coefficientEvaluation_sameValue _ _ same.b,
-    coefficientEvaluation_sameValue _ _ same.c, coefficientEvaluation_sameValue _ _ same.d]
+    legacyBasisEvaluation_sameValue _ _ same]
+
+private theorem legacyPhase_injective : Function.Injective (fun index : Fin 4 => legacyPhases[index]) := by
+  intro left right equal
+  fin_cases left <;> fin_cases right <;> (first | rfl | cases equal)
+
+private theorem legacyBasisCoefficient_absent (terms : List Term) (index : Fin 4)
+    (absent : ∀ term ∈ terms, term.phase ≠ legacyPhases[index]) :
+    legacyBasisCoefficient terms index = ⟨0, 0⟩ := by
+  have none : terms.find? (fun term => term.phase == legacyPhases[index]) = none :=
+    List.find?_eq_none.mpr (fun term member same => absent term member (beq_iff_eq.mp same))
+  unfold legacyBasisCoefficient
+  rw [none]
+  rfl
+
+private theorem terms_evaluation_at_legacy_basis (terms : List Term)
+    (supported : ∀ term ∈ terms, ∃ index : Fin 4, legacyPhases[index] = term.phase)
+    (ordered : terms.Pairwise (fun left right => phaseOrder left.phase right.phase = .lt)) :
+    evaluateTerms terms =
+      ∑ index : Fin 4, coefficientEvaluation (legacyBasisCoefficient terms index) * complexRoot 2 ^ index.val := by
+  classical
+  induction terms with
+  | nil => simp [evaluateTerms, legacyBasisCoefficient, coefficientEvaluation_eq]
+  | cons term rest ih =>
+    obtain ⟨index, key⟩ := supported term List.mem_cons_self
+    obtain ⟨before, restOrdered⟩ := List.pairwise_cons.mp ordered
+    have restSupported : ∀ other ∈ rest, ∃ atIndex : Fin 4, legacyPhases[atIndex] = other.phase :=
+      fun other found => supported other (List.mem_cons_of_mem _ found)
+    have missing : legacyBasisCoefficient rest index = ⟨0, 0⟩ := by
+      apply legacyBasisCoefficient_absent
+      intro other found duplicate
+      have impossible := before other found
+      rw [phase_order_exact, duplicate, key] at impossible
+      simp at impossible
+    have lookup (atIndex : Fin 4) :
+        coefficientEvaluation (legacyBasisCoefficient (term :: rest) atIndex) * complexRoot 2 ^ atIndex.val =
+          (if atIndex = index then termEvaluation term else 0) +
+            coefficientEvaluation (legacyBasisCoefficient rest atIndex) * complexRoot 2 ^ atIndex.val := by
+      by_cases equal : atIndex = index
+      · subst atIndex
+        have first : legacyBasisCoefficient (term :: rest) index = term.coefficient := by
+          unfold legacyBasisCoefficient
+          rw [List.find?_cons_of_pos (p := fun candidate : Term => candidate.phase == legacyPhases[index])
+            (a := term) (beq_iff_eq.mpr key.symm)]
+          rfl
+        have termValue : termEvaluation term =
+            coefficientEvaluation term.coefficient * complexRoot 2 ^ index.val := by
+          unfold termEvaluation
+          rw [← key, legacyPhase_evaluation index]
+        have zeroValue : coefficientEvaluation ⟨0, 0⟩ = 0 := by simp [coefficientEvaluation_eq]
+        rw [first, missing, if_pos rfl, termValue, zeroValue, zero_mul, add_zero]
+      · have different : ¬(term.phase == legacyPhases[atIndex]) := by
+          intro same
+          apply equal
+          apply legacyPhase_injective
+          exact (beq_iff_eq.mp same).symm.trans key.symm
+        have retained : legacyBasisCoefficient (term :: rest) atIndex = legacyBasisCoefficient rest atIndex := by
+          unfold legacyBasisCoefficient
+          rw [List.find?_cons_of_neg (p := fun candidate : Term => candidate.phase == legacyPhases[atIndex])
+            (a := term) different]
+        rw [retained, if_neg equal, zero_add]
+    rw [evaluateTerms_cons, ih restSupported restOrdered]
+    simp [lookup, Finset.sum_add_distrib]
+
+private theorem legacyBasisEvaluation_inverse (a u c v : Coefficient) :
+    legacyBasisEvaluation (legacyInverseCoordinates a u c v) =
+      coefficientEvaluation a + coefficientEvaluation u * complexRoot 2 +
+      coefficientEvaluation c * complexRoot 2 ^ 2 + coefficientEvaluation v * complexRoot 2 ^ 3 := by
+  let exponent := max u.exponent v.exponent
+  let first := u.numerator * (2 : Int) ^ (exponent - u.exponent)
+  let third := v.numerator * (2 : Int) ^ (exponent - v.exponent)
+  have uValue : (first : ℂ) / (2 : ℂ) ^ exponent = coefficientEvaluation u := by
+    simpa only [first, Int.cast_mul, Int.cast_pow, Int.cast_ofNat] using
+      (coefficientEvaluation_aligned u exponent (le_max_left _ _)).symm
+  have vValue : (third : ℂ) / (2 : ℂ) ^ exponent = coefficientEvaluation v := by
+    simpa only [third, Int.cast_mul, Int.cast_pow, Int.cast_ofNat] using
+      (coefficientEvaluation_aligned v exponent (le_max_right _ _)).symm
+  have difference : coefficientEvaluation ⟨first - third, exponent + 1⟩ =
+      (coefficientEvaluation u - coefficientEvaluation v) / 2 := by
+    rw [coefficientEvaluation_eq]
+    change ((first - third : Int) : ℂ) / (2 : ℂ) ^ (exponent + 1) = _
+    rw [Int.cast_sub, pow_succ, ← div_div, sub_div, uValue, vValue]
+  have sum : coefficientEvaluation ⟨first + third, exponent + 1⟩ =
+      (coefficientEvaluation u + coefficientEvaluation v) / 2 := by
+    rw [coefficientEvaluation_eq]
+    change ((first + third : Int) : ℂ) / (2 : ℂ) ^ (exponent + 1) = _
+    rw [Int.cast_add, pow_succ, ← div_div, add_div, uValue, vValue]
+  change coefficientEvaluation a + (coefficientEvaluation ⟨first - third, exponent + 1⟩ +
+    coefficientEvaluation ⟨first + third, exponent + 1⟩) * complexRoot 2 +
+    coefficientEvaluation c * complexRoot 2 ^ 2 + (coefficientEvaluation ⟨first + third, exponent + 1⟩ -
+    coefficientEvaluation ⟨first - third, exponent + 1⟩) * complexRoot 2 ^ 3 = _
+  rw [difference, sum]
+  ring
+
+/-- Successful production inverse conversion retains the complex value of the canonical sparse list. -/
+theorem checkedToLegacy_basis_evaluation (scalar : Scalar) (result : LegacyCoordinates)
+    (canonical : scalar.Canonical) (computed : checkedToLegacy scalar = .ok (some result)) :
+    evaluation scalar = legacyBasisEvaluation result := by
+  obtain ⟨supported, same⟩ := checkedToLegacy_values scalar result computed
+  have inBasis : ∀ term ∈ scalar.terms, ∃ index : Fin 4, legacyPhases[index] = term.phase := by
+    intro term member
+    have listed : term.phase ∈ legacyPhases.toList :=
+      List.contains_iff_mem.mp (List.all_eq_true.mp supported term member)
+    obtain ⟨index, within, equal⟩ := Vector.mem_iff_getElem.mp (Vector.mem_toList_iff.mp listed)
+    exact ⟨⟨index, within⟩, equal⟩
+  dsimp only at same
+  rw [evaluation, terms_evaluation_at_legacy_basis _ inBasis canonical.increasing,
+    legacyBasisEvaluation_sameValue _ _ same, legacyBasisEvaluation_inverse]
+  simp [Fin.sum_univ_four]
 
 private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
     scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
@@ -926,8 +1045,6 @@ theorem evaluation_eq_iff_terms (left right : Scalar)
     asScalar_terms, asScalar_terms]
   exact (List.map_injective_iff.mpr asTerm_injective).eq_iff
 
-deriving instance ReflBEq, LawfulBEq for Phase, Coefficient, Term, Scalar
-
 /-- The production Boolean comparison decides exact complex equality on canonical scalars. -/
 theorem beq_iff_evaluation_eq (left right : Scalar)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
@@ -954,5 +1071,6 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
 #print axioms checkedConj_evaluation
 #print axioms checkedMul_evaluation
 #print axioms checkedFromLegacy_basis_evaluation
+#print axioms checkedToLegacy_basis_evaluation
 
 end RInfScalarDenotation
