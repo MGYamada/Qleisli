@@ -120,6 +120,16 @@ impl Compiler<'_> {
                     ));
                 }
                 BodyState::Ready(body) => {
+                    let copy = Self::accepted_copy_work(&instance, body);
+                    if body.has_raw_execution_check() {
+                        // A previous use checked this exact immutable Raw
+                        // body in execution scope within this compilation.
+                        self.charge(module, span, copy)?;
+                        let BodyState::Ready(body) = &self.instances[record].bodies[profile] else {
+                            unreachable!()
+                        };
+                        return Ok(body.clone());
+                    }
                     let raw = body.raw();
                     let transport = crate::frontend::raw_state::operations_size(&raw.operations)
                         .saturating_add(raw.classical_inputs.len())
@@ -128,13 +138,13 @@ impl Compiler<'_> {
                         .saturating_add(total_size(
                             raw.quantum_inputs.iter().map(|port| port.wires.len() + 3),
                         ));
-                    let work = Self::accepted_copy_work(&instance, body).saturating_add(transport);
+                    let work = copy.saturating_add(transport);
                     self.charge(module, span, work)?;
                     let BodyState::Ready(body) = &self.instances[record].bodies[profile] else {
                         unreachable!()
                     };
-                    // A Ready key does not replace this occurrence's actual
-                    // native Raw/body gate, including nested evidence/arms.
+                    // A caller-scope decision does not supply the execution
+                    // check of the same original graph and nested evidence.
                     let checked = self.kernel.check_program(body).map_err(|error| {
                         self.error(
                             module,
@@ -150,6 +160,12 @@ impl Compiler<'_> {
                     self.exact_work
                         .charge(checked.native_exact_work())
                         .map_err(|error| self.op_error(module, span, error.into()))?;
+                    if checked.program().has_raw_execution_check() {
+                        let execution = checked.into_program();
+                        self.instances[record].bodies[profile] =
+                            BodyState::Ready(execution.clone());
+                        return Ok(execution);
+                    }
                     return Ok(body.clone());
                 }
                 BodyState::Unprepared => {}

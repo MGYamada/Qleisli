@@ -93,6 +93,50 @@ fn unused_closed_empty_register_root_is_checked_without_polluting_a_bit_client()
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn recursive_register_check_has_bounded_native_decision_growth_through_twelve_bits() {
+    let original = include_str!(
+        "fixtures/authoring_sessions/recursive-register-check-v030/attempt-01/main.qli"
+    );
+    let root = SourceRoot::new(original);
+    root.write(
+        "regs.qli",
+        include_str!(
+            "fixtures/authoring_sessions/recursive-register-check-v030/attempt-01/regs.qli"
+        ),
+    );
+    root.write(
+        "Qargo.toml",
+        include_str!(
+            "fixtures/authoring_sessions/recursive-register-check-v030/attempt-01/Qargo.toml"
+        ),
+    );
+    let kernel = Kernel::selected(qleisli::edition::Edition::E2026).unwrap();
+    let mut previous = None;
+    for width in [0usize, 6, 11, 12] {
+        root.write("main.qli", &original.replace("11", &width.to_string()));
+        let report = check_project_report_with_kernel(&root.0, SourcePolicy::Legacy, &kernel)
+            .unwrap_or_else(|error| panic!("{width} bits: {error:?}"));
+        let native = report.native_decisions();
+        assert!(native.complete());
+        assert_eq!(report.concrete_local_roots(), 1);
+        if let Some((previous_width, decisions)) = previous {
+            // The reported recursion adds four new packets per bit. Allow
+            // extra independent checks without permitting cubic revisits.
+            assert!(
+                native.decisions() <= decisions + 8 * (width - previous_width),
+                "{width} bits: {} native decisions after {decisions} at {previous_width} bits",
+                native.decisions(),
+            );
+        }
+        previous = Some((width, native.decisions()));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn ordinary_empty_register_constructor_classical_calls_and_branch_results_keep_their_type() {
     let source = "
         classical fn empty_label()->Bits<0>{empty_bits()}

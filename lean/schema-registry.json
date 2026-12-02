@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.30.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "66778eca25866734a641faadd5cca0356e0a6e79893b2d67c9146fdf5ed8e372",
+    "sha256": "1ed62ba3b81c194346aca330b1f8b8c3ae3c140086c02c1e598bbde242c96f31",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -488,7 +488,7 @@
       "lean-kernel/QleisliKernel/Hierarchical/CircuitTrace.lean": "e49fd5bf36d066ba57807172694ceb77bc875c4bb8615e1810bf76884933f179",
       "lean-kernel/QleisliKernel/Hierarchical/Conditional.lean": "338f2ce44d148487f66f1285d073fa5b2f897175f9c003106a674a0ad1bc5f68",
       "lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean": "7033a440fe9b6937830a50695888c75d68c6bd5b016cf31308a6decdc586d662",
-      "lean-kernel/QleisliKernel/Hierarchical/ControlAccess.lean": "70450435283c5982729c9f165ef121f6be17145b75972380f0df2ef0f1171642",
+      "lean-kernel/QleisliKernel/Hierarchical/ControlAccess.lean": "c6bee2bc74038b1d783327a0c73ffba0d7e9f9034cc1baaea666e79af9adb39d",
       "lean-kernel/QleisliKernel/Hierarchical/Derivation.lean": "1e8dcfd29a23771ffd6b3bdd4231e657fa50010dbd1f723ff8987ab5a554d7b8",
       "lean-kernel/QleisliKernel/Hierarchical/Finite.lean": "fba456800ab757a88e6d65f5e4e5af8024df434b9b7e8d6423bcf5c4d8e2cf0b",
       "lean-kernel/QleisliKernel/Hierarchical/FiniteBinding.lean": "7c25ccbb102ec975f0d90b0fa340f80173039a4c9df9c18522dee00ce65255e0",
@@ -1111,7 +1111,7 @@
       "lean-kernel/QleisliKernel/Uniform.lean": "644f331214214fa975b16ddb3672759acb5e7c922d4a540bcde8cae2140fa809",
       "lean-kernel/QleisliKernel/WorkLimit.lean": "d2e27dca03973333a0f880b729e465f406d362bc8a04cb32cd5ada843a929e33",
       "lean-kernel/QleisliKernel.lean": "efeb18d5d0b6f83788e3652f9dc7d899e580158f715d33ea8be6d416bd2822c5",
-      "lean-kernel/Tests.lean": "8c465ac385322057c5a72192fe56bf7655cd3e389a48e6c5010c4e09267cc429",
+      "lean-kernel/Tests.lean": "c326a7080fb8b1be9106187186bebe5043546fd92e06ce7cd7ebc14002a134a1",
       "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28",
       "lean-kernel/lakefile.toml": "2b6e323eefba8aeb0b8f0ec107947a382fd80f4ab3f5530bf252cabecfce326a",
       "lean-kernel/lean-toolchain": "54727eec5cba149c18842e6deb5c41b369d66455c93ce135d7d5347c782b2325",

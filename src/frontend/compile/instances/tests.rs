@@ -149,6 +149,54 @@ fn unused_basis_actuals_are_bounded_and_full_instances_remain_distinct() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn a_closed_raw_body_reuses_only_its_execution_checked_view() {
+    let project = project("unitary fn hold[const n:Nat](q:Q<Unit>)->Q<Unit>{q}");
+    let mut compiler = super::super::snapshot_tests::compiler(&project);
+    let (kernel, decisions) = compiler.kernel.recording();
+    compiler.kernel = kernel;
+    let key = compiler.source.resolution.qualified("main::hold").unwrap();
+    let span = compiler.declarations[&key].span;
+    let formal = compiler.source.interfaces[&key].statics[0].key.clone();
+    let instance = compiler
+        .prepare_instance(
+            key,
+            BTreeMap::new(),
+            BTreeMap::from([(formal, 2)]),
+            BTreeMap::new(),
+            "main",
+            span,
+        )
+        .unwrap();
+
+    let caller = compiler
+        .materialize_instance(Arc::clone(&instance), "main", span)
+        .unwrap();
+    assert!(!caller.has_raw_execution_check());
+    let caller_decisions = decisions.summary().decisions();
+    let execution = compiler
+        .materialize_instance(Arc::clone(&instance), "main", span)
+        .unwrap();
+    assert!(execution.has_raw_execution_check());
+    assert_eq!(execution.artifact(), caller.artifact());
+    assert_eq!(execution.request(), caller.request());
+    let execution_decisions = decisions.summary().decisions();
+    assert_eq!(execution_decisions, caller_decisions + 1);
+
+    let before_work = compiler.work;
+    let reused = compiler
+        .materialize_instance(instance, "main", span)
+        .unwrap();
+    assert!(reused.has_raw_execution_check());
+    assert!(std::ptr::eq(reused.raw(), execution.raw()));
+    assert_eq!(decisions.summary().decisions(), execution_decisions);
+    assert!(compiler.work > before_work);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn nested_context_and_fold_index_restore_without_refunding_work() {
     // This is the original zero-qubit fold form retained in the first study.
     let project = project(

@@ -1,0 +1,18 @@
+use std::state::init0;
+use std::structure::empty;
+use std::structure::consume_empty;
+
+pub isometry fn init_zero[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 { empty() } else {
+        let rest = init_zero[n-1]();
+        put_bit[n,0](init0(), rest)
+    }
+}
+
+pub observe fn measure_bits[const n: Nat](q: Q<Bits<n>>) -> Bits<n> {
+    if static n == 0 { let () = consume_empty(q); empty_bits() } else {
+        let (bit,rest) = take_bit[n,0](q);
+        let first = measure_z(bit);
+        prepend_bit[n-1](first, measure_bits[n-1](rest))
+    }
+}

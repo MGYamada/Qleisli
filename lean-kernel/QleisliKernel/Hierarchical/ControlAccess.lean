@@ -59,7 +59,11 @@ private def phase (interface : Interface) (target j k bits : Nat) : WorkM Matrix
 private def bodyAction (leaf : LeafReader) (definition : Definition)
     (child : Nat → WorkM Matrix) (bits : Nat) : WorkM Matrix :=
   match definition.body with
-  | .leaf bytes => leaf bytes definition.interface
+  | .leaf bytes => do
+    -- The artifact bounds the stored leaf once. Each actual reader invocation
+    -- scans the original bytes again, including through repeated graph edges.
+    exactWork (Exact.charge bytes.size)
+    leaf bytes definition.interface
   | .rewire map => route bits map.axes.toList
   | .structural _ => route bits (Structural.axisMap definition.interface)
   | .sequence children => do

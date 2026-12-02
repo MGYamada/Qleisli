@@ -1,0 +1,35 @@
+{
+  "recorded_utc": "2026-12-02T05:29:34.777153+00:00",
+  "command": [
+    "/private/tmp/qleisli-804-followup-distribution-target/debug/qleisli",
+    "check",
+    "/private/tmp/qleisli-748-repro-r3opt61n/width-11",
+    "--format=json",
+    "--lean-kernel=/private/tmp/qleisli-bug-bundle.es85z39x/lean-kernel/.lake/build/bin/qleisli-kernel"
+  ],
+  "exit_code": 1,
+  "stdout_utf8": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"limit\",\"severity\":\"error\",\"message\":\"source expansion exceeds the project-wide work limit of 1000000 while checking regs::measure_bits; 1000000 units used, 4 requested at main:4:1; each declaration is checked and each call is expanded separately\",\"primary\":{\"path\":\"regs.qli\",\"start\":266,\"end\":551,\"line\":12,\"column\":1},\"related\":[]}],\"result\":null}\n",
+  "stderr_utf8": "",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "limit",
+        "severity": "error",
+        "message": "source expansion exceeds the project-wide work limit of 1000000 while checking regs::measure_bits; 1000000 units used, 4 requested at main:4:1; each declaration is checked and each call is expanded separately",
+        "primary": {
+          "path": "regs.qli",
+          "start": 266,
+          "end": 551,
+          "line": 12,
+          "column": 1
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}
