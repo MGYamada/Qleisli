@@ -1,0 +1,156 @@
+/-
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+-/
+import QPTL.DyadicCyclotomic
+
+/-! Faithfulness of the complex evaluation on stored canonical term lists. -/
+namespace QPTL.DyadicCyclotomic
+
+open RInfScalar
+
+noncomputable section
+
+private def coefficientValue (value : Coefficient) : dyadicRationals :=
+  coefficient value.numerator value.exponent
+
+private theorem coefficientValue_ne_zero (value : Coefficient) (valid : value.valid = true) :
+    coefficientValue value ≠ 0 := by
+  intro zero
+  have rational := congrArg (fun value : dyadicRationals => (value : ℚ)) zero
+  change (value.numerator : ℚ) / (2 : ℚ) ^ value.exponent = 0 at rational
+  have numerator : (value.numerator : ℚ) = 0 :=
+    (div_eq_zero_iff.mp rational).resolve_right (by positivity)
+  exact (value.valid_parts valid).1 (by exact_mod_cast numerator)
+
+private theorem coefficientValue_injective (left right : Coefficient)
+    (leftValid : left.valid = true) (rightValid : right.valid = true)
+    (equal : coefficientValue left = coefficientValue right) : left = right := by
+  have rational := congrArg (fun value : dyadicRationals => (value : ℚ)) equal
+  change (left.numerator : ℚ) / (2 : ℚ) ^ left.exponent =
+    (right.numerator : ℚ) / (2 : ℚ) ^ right.exponent at rational
+  apply (Coefficient.canonical_eq_iff_same_value left right
+    (left.valid_parts leftValid).2 (right.valid_parts rightValid).2).mpr
+  change left.numerator * (2 : ℤ) ^ right.exponent = right.numerator * (2 : ℤ) ^ left.exponent
+  exact_mod_cast (div_eq_div_iff (by positivity) (by positivity)).mp rational
+
+private def earlier (left right : Term) : Prop :=
+  phaseOrder left.phase right.phase = .lt
+
+private theorem earlier_asymmetric {a b : Term} (ordered : earlier a b) (reversed : earlier b a) : False := by
+  have swapped := phaseOrder_swap a.phase b.phase
+  change phaseOrder a.phase b.phase = .lt at ordered
+  change phaseOrder b.phase a.phase = .lt at reversed
+  rw [ordered, reversed] at swapped
+  cases swapped
+
+private theorem earlier_phase_ne {a b : Term} (ordered : earlier a b) : a.phase ≠ b.phase := by
+  intro equal
+  exact earlier_asymmetric ordered (by simpa [earlier, equal] using ordered)
+
+private theorem earlier_nodup {terms : List Term} (ordered : terms.Pairwise earlier) : terms.Nodup :=
+  ordered.imp fun order equal => earlier_phase_ne order (congrArg Term.phase equal)
+
+private def valueAt (phase : Phase) (terms : List Term) : dyadicRationals := by
+  classical
+  exact (terms.map fun term => if term.phase = phase then coefficientValue term.coefficient else 0).sum
+
+private theorem scalarCoordinates_apply (scalar : Scalar)
+    (valid : ∀ term ∈ scalar.terms, term.phase.valid = true) (phase : CanonicalPhase) :
+    scalarCoordinates scalar valid phase = valueAt phase.val scalar.terms := by
+  classical
+  unfold scalarCoordinates valueAt
+  change Finsupp.applyAddHom phase _ = _
+  rw [map_list_sum, List.map_map]
+  apply congrArg List.sum
+  rw [← List.attach_map_val (l := scalar.terms)]
+  apply List.map_congr_left
+  intro term _
+  let key : CanonicalPhase := ⟨term.val.phase, valid term.val term.property⟩
+  change Finsupp.single key (coefficientValue term.val.coefficient) phase =
+    if term.val.phase = phase.val then coefficientValue term.val.coefficient else 0
+  rw [Finsupp.single_apply]
+  by_cases same : term.val.phase = phase.val
+  · rw [if_pos (Subtype.ext same : key = phase), if_pos same]
+  · have different : key ≠ phase := fun equal => same (congrArg Subtype.val equal)
+    rw [if_neg different, if_neg same]
+
+private theorem valueAt_absent (phase : Phase) (terms : List Term)
+    (absent : ∀ term ∈ terms, term.phase ≠ phase) : valueAt phase terms = 0 := by
+  classical
+  induction terms with
+  | nil => rfl
+  | cons head tail ih =>
+    have different := absent head List.mem_cons_self
+    have rest := ih fun term member => absent term (List.mem_cons_of_mem _ member)
+    simpa only [valueAt, List.map_cons, List.sum_cons, if_neg different, zero_add] using rest
+
+private theorem valueAt_present (term : Term) (terms : List Term)
+    (ordered : terms.Pairwise earlier) (member : term ∈ terms) :
+    valueAt term.phase terms = coefficientValue term.coefficient := by
+  classical
+  induction terms with
+  | nil => simp at member
+  | cons head tail ih =>
+    obtain ⟨earlierThanTail, tailOrder⟩ := List.pairwise_cons.mp ordered
+    rcases List.mem_cons.mp member with equal | inTail
+    · subst term
+      have omitted := valueAt_absent head.phase tail fun other found =>
+        (earlier_phase_ne (earlierThanTail other found)).symm
+      change (if head.phase = head.phase then coefficientValue head.coefficient else 0) +
+        valueAt head.phase tail = coefficientValue head.coefficient
+      rw [if_pos rfl, omitted, add_zero]
+    · have different := earlier_phase_ne (earlierThanTail term inTail)
+      simpa only [valueAt, List.map_cons, List.sum_cons, if_neg different, zero_add] using ih tailOrder inTail
+
+private theorem member_from_coordinates (left right : Scalar)
+    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical)
+    (equal : scalarCoordinates left (fun term found => (leftCanonical.validTerms term found).1) =
+      scalarCoordinates right (fun term found => (rightCanonical.validTerms term found).1)) :
+    left.terms ⊆ right.terms := by
+  intro term member
+  let phase : CanonicalPhase := ⟨term.phase, (leftCanonical.validTerms term member).1⟩
+  have agree : scalarCoordinates left _ phase = scalarCoordinates right _ phase :=
+    congrArg (fun coordinates => coordinates phase) equal
+  rw [scalarCoordinates_apply, scalarCoordinates_apply] at agree
+  have leftValue := valueAt_present term left.terms leftCanonical.increasing member
+  change valueAt term.phase left.terms = valueAt term.phase right.terms at agree
+  have present : ∃ other ∈ right.terms, other.phase = term.phase := by
+    by_contra missing
+    have zero : valueAt term.phase right.terms = 0 := valueAt_absent _ _ fun other found same =>
+      missing ⟨other, found, same⟩
+    exact coefficientValue_ne_zero term.coefficient (leftCanonical.validTerms term member).2
+      (leftValue.symm.trans (agree.trans zero))
+  obtain ⟨other, found, samePhase⟩ := present
+  have rightValue := valueAt_present other right.terms rightCanonical.increasing found
+  rw [samePhase] at rightValue
+  have sameCoefficient := coefficientValue_injective term.coefficient other.coefficient
+    (leftCanonical.validTerms term member).2 (rightCanonical.validTerms other found).2
+    (leftValue.symm.trans (agree.trans rightValue))
+  have sameTerm : term = other := congrArg₂ Term.mk samePhase.symm sameCoefficient
+  rwa [sameTerm]
+
+/-- Complex equality is exact equality of the stored lists for canonical sparse scalars. -/
+theorem scalarEvaluation_eq_iff_terms (left right : Scalar)
+    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
+    scalarEvaluation left = scalarEvaluation right ↔ left.terms = right.terms := by
+  constructor
+  · intro evaluation
+    have coordinates := (scalarEvaluation_eq_iff_sparseCoordinates left right
+      (fun term member => (leftCanonical.validTerms term member).1)
+      (fun term member => (rightCanonical.validTerms term member).1)).mp evaluation
+    have perm : left.terms.Perm right.terms :=
+      (List.perm_ext_iff_of_nodup (earlier_nodup leftCanonical.increasing)
+        (earlier_nodup rightCanonical.increasing)).mpr fun _ =>
+          ⟨fun member => member_from_coordinates left right leftCanonical rightCanonical coordinates member,
+           fun member => member_from_coordinates right left rightCanonical leftCanonical coordinates.symm member⟩
+    exact List.Perm.eq_of_pairwise
+      (fun _ _ _ _ forwards backwards => (earlier_asymmetric forwards backwards).elim)
+      leftCanonical.increasing rightCanonical.increasing perm
+  · intro same
+    unfold scalarEvaluation
+    rw [same]
+
+#print axioms scalarEvaluation_eq_iff_terms
+
+end
+end QPTL.DyadicCyclotomic

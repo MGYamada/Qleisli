@@ -10,5 +10,6 @@ import QPTL.Control
 import QPTL.Determinant
 import QPTL.CoefficientDomain
 import QPTL.DyadicCyclotomic
+import QPTL.RInfCanonical
 import QPTL.CleanMarginal
 import QPTL.Tactic

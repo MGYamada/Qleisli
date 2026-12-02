@@ -12,11 +12,7 @@ ROOT = Path(__file__).resolve().parent
 LEAN = ["lean", "-DwarningAsError=true"]
 
 
-def check_rinf_scalar_mirror():
-    kernel = ROOT.parent / "lean-kernel/QleisliKernel/RInfScalar.lean"
-    if not kernel.is_file():
-        return
-
+def check_rinf_scalar_mirror(kernel: Path):
     def mirrored_block(path):
         source = path.read_text(encoding="utf-8")
         begin = "-- BEGIN QPTL RInfScalar mirror\n"
@@ -33,8 +29,30 @@ def check_rinf_scalar_mirror():
         raise SystemExit("QPTL's RInfScalar mirror differs from the production Lean definitions")
 
 
+def check_runtime_scalar_denotation(kernel: Path):
+    repository = ROOT.parent
+    with tempfile.TemporaryDirectory(prefix="qptl-runtime-scalar-") as directory:
+        scratch = Path(directory)
+        compiled = scratch / "QleisliKernel/RInfScalar.olean"
+        compiled.parent.mkdir()
+        subprocess.run(
+            [*LEAN, "-R", "lean-kernel", "-o", str(compiled), str(kernel.relative_to(repository))],
+            cwd=repository, check=True,
+        )
+        search = [str(scratch)]
+        if existing := os.environ.get("LEAN_PATH"):
+            search.append(existing)
+        subprocess.run(
+            [*LEAN, "research/rinf-scalar-denotation/CanonicalRuntime.lean"],
+            cwd=repository, env=os.environ | {"LEAN_PATH": os.pathsep.join(search)}, check=True,
+        )
+
+
 def main():
-    check_rinf_scalar_mirror()
+    kernel = ROOT.parent / "lean-kernel/QleisliKernel/RInfScalar.lean"
+    if kernel.is_file():
+        check_rinf_scalar_mirror(kernel)
+        check_runtime_scalar_denotation(kernel)
     subprocess.run([*LEAN, "Audit.lean"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(prefix="qptl-audit-") as directory:
         scratch = Path(directory)

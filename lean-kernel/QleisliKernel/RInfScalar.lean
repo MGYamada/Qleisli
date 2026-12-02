@@ -44,6 +44,28 @@ def phaseOrder (a b : Phase) : Ordering :=
       compare (a.numerator <<< (exponent - a.exponent)) (b.numerator <<< (exponent - b.exponent))
     | order => order
 
+/-- Reversing the operands reverses the exact phase order. -/
+theorem phaseOrder_swap (a b : Phase) : (phaseOrder a b).swap = phaseOrder b a := by
+  unfold phaseOrder
+  rw [Bool.or_comm (b.numerator == 0) (a.numerator == 0)]
+  split
+  · exact Nat.compare_swap _ _
+  · let left := (Int.ofNat a.numerator.log2) - a.exponent
+    let right := (Int.ofNat b.numerator.log2) - b.exponent
+    let aligned (x y : Phase) :=
+      let exponent := max x.exponent y.exponent
+      compare (x.numerator <<< (exponent - x.exponent)) (y.numerator <<< (exponent - y.exponent))
+    change (match compare left right with | .eq => aligned a b | order => order).swap =
+      match compare right left with | .eq => aligned b a | order => order
+    rw [← Int.compare_swap left right]
+    cases compare left right with
+    | lt => rfl
+    | gt => rfl
+    | eq =>
+      dsimp only [aligned]
+      rw [Nat.max_comm b.exponent a.exponent]
+      exact Nat.compare_swap _ _
+
 def Phase.valid (phase : Phase) : Bool :=
   if phase.numerator == 0 then phase.exponent == 0
   else phase.numerator % 2 == 1 && phase.numerator.log2 + 1 < phase.exponent
@@ -114,6 +136,59 @@ theorem Phase.exists_common_level (phases : List Phase)
 def Coefficient.valid (coefficient : Coefficient) : Bool :=
   coefficient.numerator != 0 && (coefficient.exponent == 0 || coefficient.numerator % 2 != 0)
 
+/-- Canonical dyadic coefficients use exponent zero for integers and odd numerators otherwise. -/
+def Coefficient.Canonical (value : Coefficient) : Prop :=
+  value.exponent = 0 ∨ value.numerator % 2 ≠ 0
+
+/-- Equality of dyadic values by cross multiplication of their positive denominators. -/
+def Coefficient.SameValue (left right : Coefficient) : Prop :=
+  left.numerator * (2 : Int) ^ right.exponent =
+    right.numerator * (2 : Int) ^ left.exponent
+
+theorem Coefficient.valid_parts (value : Coefficient) (valid : value.valid = true) :
+    value.numerator ≠ 0 ∧ value.Canonical := by
+  simpa [Coefficient.valid, Coefficient.Canonical] using valid
+
+private theorem Coefficient.same_value_align {left right : Coefficient}
+    (ordered : right.exponent ≤ left.exponent) (same : left.SameValue right) :
+    left.numerator = right.numerator * (2 : Int) ^ (left.exponent - right.exponent) := by
+  apply Int.eq_of_mul_eq_mul_right (Int.ne_of_gt (Int.pow_pos (by decide : 0 < (2 : Int))))
+  calc
+    left.numerator * (2 : Int) ^ right.exponent = right.numerator * (2 : Int) ^ left.exponent := same
+    _ = right.numerator * (2 : Int) ^ (left.exponent - right.exponent) *
+        (2 : Int) ^ right.exponent := by
+      rw [Int.mul_assoc, ← Int.pow_add, Nat.sub_add_cancel ordered]
+
+private theorem Coefficient.canonical_exp_le {left right : Coefficient}
+    (canonical : left.Canonical) (same : left.SameValue right) :
+    left.exponent ≤ right.exponent := by
+  by_cases ordered : left.exponent ≤ right.exponent
+  · exact ordered
+  exfalso
+  have greater : right.exponent < left.exponent := Nat.lt_of_not_ge ordered
+  have aligned := Coefficient.same_value_align (Nat.le_of_lt greater) same
+  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.sub_pos_of_lt greater))
+  have even : left.numerator % 2 = 0 := by
+    rw [aligned, hk, Int.pow_succ, ← Int.mul_assoc, Int.mul_emod_left]
+  rcases canonical with integer | odd
+  · omega
+  · exact odd even
+
+theorem Coefficient.canonical_eq_iff_same_value (left right : Coefficient)
+    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
+    left = right ↔ left.SameValue right := by
+  constructor
+  · rintro rfl
+    rfl
+  · intro same
+    have exponents := Nat.le_antisymm (Coefficient.canonical_exp_le leftCanonical same)
+      (Coefficient.canonical_exp_le rightCanonical (Eq.symm same))
+    have numerators := Coefficient.same_value_align (Nat.le_of_eq exponents.symm) same
+    have numEq : left.numerator = right.numerator := by simpa [exponents] using numerators
+    cases left
+    cases right
+    congr
+
 private def Phase.zero : Phase := ⟨0, 0⟩
 
 structure Scalar where
@@ -129,6 +204,23 @@ private def phaseTerm (phase : Phase) (negative : Bool) : Scalar :=
 def one : Scalar := phaseTerm .zero false
 
 theorem one_terms : one.terms = [⟨⟨0, 0⟩, ⟨1, 0⟩⟩] := rfl
+
+/-- A stored list of valid nonzero terms in strictly increasing phase order. -/
+structure Scalar.Canonical (scalar : Scalar) : Prop where
+  validTerms : ∀ term ∈ scalar.terms, term.phase.valid = true ∧ term.coefficient.valid = true
+  increasing : scalar.terms.Pairwise (fun left right => phaseOrder left.phase right.phase = .lt)
+
+theorem zero_canonical : zero.Canonical :=
+  ⟨by simp [zero], by simp [zero]⟩
+
+theorem one_canonical : one.Canonical := by
+  constructor
+  · rw [one_terms]
+    intro term member
+    have same := List.mem_singleton.mp member
+    subst term
+    decide
+  · simp [one_terms]
 -- END QPTL RInfScalar mirror
 
 private def coefficientFits (n : Int) : Bool := -signedLimit ≤ n && n < signedLimit
@@ -327,15 +419,6 @@ private theorem normalize_value (fuel : Nat) (numerator : Int) (exponent : Nat) 
     · exact ⟨0, by simp [normalize_succ, zero, integer, even],
         by simp [normalize_succ, zero, integer, even]⟩
 
-/-- Canonical dyadic coefficients use exponent zero for integers and odd numerators otherwise. -/
-private def Coefficient.Canonical (value : Coefficient) : Prop :=
-  value.exponent = 0 ∨ value.numerator % 2 ≠ 0
-
-/-- Equality of dyadic values by cross multiplication of their positive denominators. -/
-private def Coefficient.SameValue (left right : Coefficient) : Prop :=
-  left.numerator * (2 : Int) ^ right.exponent =
-    right.numerator * (2 : Int) ^ left.exponent
-
 private theorem normalize_nonzero_canonical (fuel : Nat) (numerator : Int) (exponent : Nat)
     (nonzero : numerator ≠ 0) (bound : numerator.natAbs < 2 ^ fuel) :
     (normalize fuel numerator exponent).Canonical := by
@@ -398,46 +481,6 @@ private theorem normalize_same_value (fuel : Nat) (numerator : Int) (exponent : 
         value.numerator * ((2 : Int) ^ shift * (2 : Int) ^ value.exponent) := by
       rw [← denominator, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
     _ = numerator * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
-
-private theorem Coefficient.same_value_align {left right : Coefficient}
-    (ordered : right.exponent ≤ left.exponent) (same : left.SameValue right) :
-    left.numerator = right.numerator * (2 : Int) ^ (left.exponent - right.exponent) := by
-  apply Int.eq_of_mul_eq_mul_right (Int.ne_of_gt (Int.pow_pos (by decide : 0 < (2 : Int))))
-  calc
-    left.numerator * (2 : Int) ^ right.exponent = right.numerator * (2 : Int) ^ left.exponent := same
-    _ = right.numerator * (2 : Int) ^ (left.exponent - right.exponent) *
-        (2 : Int) ^ right.exponent := by
-      rw [Int.mul_assoc, ← Int.pow_add, Nat.sub_add_cancel ordered]
-
-private theorem Coefficient.canonical_exp_le {left right : Coefficient}
-    (canonical : left.Canonical) (same : left.SameValue right) :
-    left.exponent ≤ right.exponent := by
-  by_cases ordered : left.exponent ≤ right.exponent
-  · exact ordered
-  exfalso
-  have greater : right.exponent < left.exponent := Nat.lt_of_not_ge ordered
-  have aligned := Coefficient.same_value_align (Nat.le_of_lt greater) same
-  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.sub_pos_of_lt greater))
-  have even : left.numerator % 2 = 0 := by
-    rw [aligned, hk, Int.pow_succ, ← Int.mul_assoc, Int.mul_emod_left]
-  rcases canonical with integer | odd
-  · omega
-  · exact odd even
-
-private theorem Coefficient.canonical_eq_iff_same_value (left right : Coefficient)
-    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
-    left = right ↔ left.SameValue right := by
-  constructor
-  · rintro rfl
-    rfl
-  · intro same
-    have exponents := Nat.le_antisymm (Coefficient.canonical_exp_le leftCanonical same)
-      (Coefficient.canonical_exp_le rightCanonical (Eq.symm same))
-    have numerators := Coefficient.same_value_align (Nat.le_of_eq exponents.symm) same
-    have numEq : left.numerator = right.numerator := by simpa [exponents] using numerators
-    cases left
-    cases right
-    congr
 
 /-- Every signed dyadic value has exactly one canonical coefficient pair. -/
 private theorem Coefficient.exists_unique_canonical (source : Coefficient) :

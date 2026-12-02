@@ -100,7 +100,9 @@ properties. Lean checks the resulting proof.
   `DyadicCyclotomic.scalarInRInfinity` interprets sparse coefficients in the
   unbounded exact ring. Its basis consists of the reduced phases in the
   half-turn interval. Equality in the complex embedding reflects equality
-  of the finitely supported dyadic coordinate maps.
+  of the finitely supported dyadic coordinate maps. For canonical scalars,
+  it also reflects equality of the stored term lists. The repository audit
+  checks the latter result against the production Lean scalar.
 
 - `QPTL.isometry_of_square` transfers isometry from a physical map to its
   logical map along two isometric encodings. Its premise is mathlib's

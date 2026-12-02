@@ -61,6 +61,8 @@ development milestones from the scope of their evidence.
   quotient basis, complex embedding, and finite-level scalar evaluation.
   Prove the unbounded dyadic basis and reflect sparse coordinates through
   complex equality. Expose the unbounded exact ring for QPTL coefficients.
+  Relate complex equality to equality of the stored canonical terms and
+  check zero and one against the production Lean scalar.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
