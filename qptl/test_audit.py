@@ -12,7 +12,29 @@ ROOT = Path(__file__).resolve().parent
 LEAN = ["lean", "-DwarningAsError=true"]
 
 
+def check_rinf_scalar_mirror():
+    kernel = ROOT.parent / "lean-kernel/QleisliKernel/RInfScalar.lean"
+    if not kernel.is_file():
+        return
+
+    def mirrored_block(path):
+        source = path.read_text(encoding="utf-8")
+        begin = "-- BEGIN QPTL RInfScalar mirror\n"
+        end = "-- END QPTL RInfScalar mirror\n"
+        if source.count(begin) != 1 or source.count(end) != 1:
+            raise SystemExit(f"{path}: expected one marked RInfScalar mirror")
+        _, _, after_begin = source.partition(begin)
+        body, found, _ = after_begin.partition(end)
+        if not found or not body.strip():
+            raise SystemExit(f"{path}: missing RInfScalar mirror content")
+        return body
+
+    if mirrored_block(kernel) != mirrored_block(ROOT / "QPTL/RInfScalar.lean"):
+        raise SystemExit("QPTL's RInfScalar mirror differs from the production Lean definitions")
+
+
 def main():
+    check_rinf_scalar_mirror()
     subprocess.run([*LEAN, "Audit.lean"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(prefix="qptl-audit-") as directory:
         scratch = Path(directory)

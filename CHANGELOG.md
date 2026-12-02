@@ -57,6 +57,8 @@ development milestones from the scope of their evidence.
   cancellations, and capacity refusals when accumulating one product.
   Prove that the complete Rust and Lean products agree, including the
   term-pair limit and the live support bound.
+  Mirror the sparse Lean coordinates in QPTL and prove the finite dyadic
+  quotient basis, complex embedding, and finite-level scalar evaluation.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

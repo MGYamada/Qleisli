@@ -17,6 +17,7 @@ private def maxWireBytes := 256 * 1024
 private def signedLimit : Int := 2 ^ 63
 private def unsignedLimit : Nat := 2 ^ 64
 
+-- BEGIN QPTL RInfScalar mirror
 structure Phase where
   numerator : Nat
   exponent : Nat
@@ -32,8 +33,6 @@ structure Term where
   coefficient : Coefficient
   deriving BEq, Repr
 
-private def coefficientFits (n : Int) : Bool := -signedLimit ≤ n && n < signedLimit
-
 def phaseOrder (a b : Phase) : Ordering :=
   if a.numerator == 0 || b.numerator == 0 then compare a.numerator b.numerator
   else
@@ -44,6 +43,95 @@ def phaseOrder (a b : Phase) : Ordering :=
       let exponent := max a.exponent b.exponent
       compare (a.numerator <<< (exponent - a.exponent)) (b.numerator <<< (exponent - b.exponent))
     | order => order
+
+def Phase.valid (phase : Phase) : Bool :=
+  if phase.numerator == 0 then phase.exponent == 0
+  else phase.numerator % 2 == 1 && phase.numerator.log2 + 1 < phase.exponent
+
+/-- The validation rule checks the exact open half-turn interval for nonzero keys. -/
+theorem Phase.valid_iff (phase : Phase) :
+    phase.valid = true ↔
+      if phase.numerator = 0 then phase.exponent = 0
+      else phase.numerator % 2 = 1 ∧ phase.numerator < 2 ^ (phase.exponent - 1) := by
+  by_cases zero : phase.numerator = 0
+  · simp [Phase.valid, zero]
+  · have log : phase.numerator.log2 + 1 < phase.exponent ↔
+        phase.numerator.log2 < phase.exponent - 1 := by omega
+    simp [Phase.valid, zero, log, Nat.log2_lt zero]
+
+private theorem Phase.valid_nonzero_exponent (phase : Phase) (valid : phase.valid = true)
+    (nonzero : phase.numerator ≠ 0) : 2 ≤ phase.exponent := by
+  have half := ((Phase.valid_iff phase).1 valid)
+  simp only [nonzero, ite_false] at half
+  have log := (Nat.log2_lt nonzero).2 half.2
+  omega
+
+/-- The numerator of a phase over the common denominator `2 ^ (level + 1)`. -/
+def Phase.numeratorAtLevel (phase : Phase) (level : Nat) : Nat :=
+  phase.numerator * 2 ^ (level + 1 - phase.exponent)
+
+/-- Changing the denominator preserves the exact dyadic coordinate. -/
+theorem Phase.numeratorAtLevel_value (phase : Phase) (level : Nat) (fits : phase.exponent ≤ level + 1) :
+    phase.numeratorAtLevel level * 2 ^ phase.exponent = phase.numerator * 2 ^ (level + 1) := by
+  rw [Phase.numeratorAtLevel, Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel fits]
+
+/-- Rescaling a canonical phase keeps its numerator strictly below the half turn. -/
+theorem Phase.numeratorAtLevel_lt (phase : Phase) (level : Nat)
+    (valid : phase.valid = true) (fits : phase.exponent ≤ level + 1) :
+    phase.numeratorAtLevel level < 2 ^ level := by
+  unfold Phase.numeratorAtLevel
+  by_cases zero : phase.numerator = 0
+  · simp [zero, Nat.two_pow_pos]
+  have half := (Phase.valid_iff phase).1 valid
+  simp only [zero, ite_false] at half
+  have positive := Phase.valid_nonzero_exponent phase valid zero
+  have indices : phase.exponent - 1 + (level + 1 - phase.exponent) = level := by omega
+  calc
+    _ < 2 ^ (phase.exponent - 1) * 2 ^ (level + 1 - phase.exponent) :=
+      Nat.mul_lt_mul_of_pos_right half.2 (Nat.two_pow_pos _)
+    _ = _ := by rw [← Nat.pow_add, indices]
+
+/-- Any finite set of canonical phases fits in a common finite-level basis. -/
+theorem Phase.exists_common_level (phases : List Phase)
+    (valid : ∀ phase ∈ phases, phase.valid = true) :
+    ∃ level : Nat, ∀ phase ∈ phases,
+      phase.exponent ≤ level + 1 ∧ phase.numeratorAtLevel level < 2 ^ level := by
+  have bounded : ∃ level : Nat, ∀ phase ∈ phases, phase.exponent ≤ level + 1 := by
+    clear valid
+    induction phases with
+    | nil => exact ⟨0, by simp⟩
+    | cons head rest ih =>
+      obtain ⟨tailLevel, tailBound⟩ := ih
+      refine ⟨max head.exponent tailLevel, fun phase found => ?_⟩
+      rcases List.mem_cons.mp found with equal | member
+      · subst phase
+        exact Nat.le_succ_of_le (Nat.le_max_left _ _)
+      · exact Nat.le_trans (tailBound phase member) (Nat.succ_le_succ (Nat.le_max_right _ _))
+  obtain ⟨level, fits⟩ := bounded
+  exact ⟨level, fun phase member => ⟨fits phase member,
+    Phase.numeratorAtLevel_lt phase level (valid phase member) (fits phase member)⟩⟩
+
+def Coefficient.valid (coefficient : Coefficient) : Bool :=
+  coefficient.numerator != 0 && (coefficient.exponent == 0 || coefficient.numerator % 2 != 0)
+
+private def Phase.zero : Phase := ⟨0, 0⟩
+
+structure Scalar where
+  private mk ::
+  terms : List Term
+  deriving BEq, Repr
+
+def zero : Scalar := ⟨[]⟩
+
+private def phaseTerm (phase : Phase) (negative : Bool) : Scalar :=
+  ⟨[⟨phase, ⟨if negative then -1 else 1, 0⟩⟩]⟩
+
+def one : Scalar := phaseTerm .zero false
+
+theorem one_terms : one.terms = [⟨⟨0, 0⟩, ⟨1, 0⟩⟩] := rfl
+-- END QPTL RInfScalar mirror
+
+private def coefficientFits (n : Int) : Bool := -signedLimit ≤ n && n < signedLimit
 
 private theorem log2_mul_pow_two {numerator : Nat} (nonzero : numerator ≠ 0) (shift : Nat) :
     (numerator * 2 ^ shift).log2 = numerator.log2 + shift := by
@@ -135,30 +223,20 @@ theorem phase_order_exact (left right : Phase) :
   rw [scaleLeft, scaleRight]
   simp [Nat.compare_eq_ite_lt, Nat.mul_lt_mul_right (Nat.two_pow_pos factor)]
 
-private def Phase.valid (phase : Phase) : Bool :=
-  if phase.numerator == 0 then phase.exponent == 0
-  else phase.numerator % 2 == 1 && phase.numerator.log2 + 1 < phase.exponent
-
-/-- The validation rule checks the exact open half-turn interval for nonzero keys. -/
-private theorem Phase.valid_iff (phase : Phase) :
-    phase.valid = true ↔
-      if phase.numerator = 0 then phase.exponent = 0
-      else phase.numerator % 2 = 1 ∧ phase.numerator < 2 ^ (phase.exponent - 1) := by
-  by_cases zero : phase.numerator = 0
-  · simp [Phase.valid, zero]
-  · have log : phase.numerator.log2 + 1 < phase.exponent ↔
-        phase.numerator.log2 < phase.exponent - 1 := by omega
-    simp [Phase.valid, zero, log, Nat.log2_lt zero]
-
-private theorem Phase.valid_nonzero_exponent (phase : Phase) (valid : phase.valid = true)
-    (nonzero : phase.numerator ≠ 0) : 2 ≤ phase.exponent := by
-  have half := ((Phase.valid_iff phase).1 valid)
-  simp only [nonzero, ite_false] at half
-  have log := (Nat.log2_lt nonzero).2 half.2
-  omega
-
-private def Coefficient.valid (coefficient : Coefficient) : Bool :=
-  coefficient.numerator != 0 && (coefficient.exponent == 0 || coefficient.numerator % 2 != 0)
+/-- Phase order agrees with the natural order at every common level. -/
+theorem phaseOrder_numeratorAtLevel (left right : Phase) (level : Nat)
+    (leftFits : left.exponent ≤ level + 1) (rightFits : right.exponent ≤ level + 1) :
+    phaseOrder left right = compare (left.numeratorAtLevel level) (right.numeratorAtLevel level) := by
+  let exponent := max left.exponent right.exponent
+  have within : exponent ≤ level + 1 := Nat.max_le.mpr ⟨leftFits, rightFits⟩
+  have scaled (phase : Phase) (fits : phase.exponent ≤ exponent) :
+      phase.numeratorAtLevel level =
+        (phase.numerator * 2 ^ (exponent - phase.exponent)) * 2 ^ (level + 1 - exponent) := by
+    rw [Phase.numeratorAtLevel, Nat.mul_assoc, ← Nat.pow_add]
+    congr 2
+    omega
+  rw [phase_order_aligned, scaled left (Nat.le_max_left _ _), scaled right (Nat.le_max_right _ _)]
+  simp [exponent, Nat.compare_eq_ite_lt, Nat.mul_lt_mul_right (Nat.two_pow_pos _)]
 
 private def normalize (fuel : Nat) (numerator : Int) (exponent : Nat) : Coefficient :=
   Nat.rec (motive := fun _ => Int → Nat → Coefficient) (fun n e => ⟨n, e⟩)
@@ -167,8 +245,6 @@ private def normalize (fuel : Nat) (numerator : Int) (exponent : Nat) : Coeffici
       else if e = 0 then ⟨n, 0⟩
       else if n % 2 = 0 then next (n / 2) (e - 1)
       else ⟨n, e⟩) fuel numerator exponent
-
-private def Phase.zero : Phase := ⟨0, 0⟩
 
 theorem phase_zero_coordinates : Phase.zero = ⟨0, 0⟩ := rfl
 
@@ -570,20 +646,6 @@ private theorem Term.checkedNeg_coordinates {term result : Term}
     injection h with h
     subst result
     exact ⟨rfl, rfl, rfl⟩
-
-structure Scalar where
-  private mk ::
-  terms : List Term
-  deriving BEq, Repr
-
-def zero : Scalar := ⟨[]⟩
-
-private def phaseTerm (phase : Phase) (negative : Bool) : Scalar :=
-  ⟨[⟨phase, ⟨if negative then -1 else 1, 0⟩⟩]⟩
-
-def one : Scalar := phaseTerm .zero false
-
-theorem one_terms : one.terms = [⟨⟨0, 0⟩, ⟨1, 0⟩⟩] := rfl
 
 /-- Construct the exponential of a signed dyadic turn. -/
 def checkedPhase (numerator : Int) (exponent : Nat) : Except Error Scalar := do
@@ -1415,6 +1477,10 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms phase_order_exact
 #print axioms Phase.valid_iff
 #print axioms Phase.valid_nonzero_exponent
+#print axioms Phase.numeratorAtLevel_lt
+#print axioms Phase.numeratorAtLevel_value
+#print axioms phaseOrder_numeratorAtLevel
+#print axioms Phase.exists_common_level
 #print axioms normalize_idempotent
 #print axioms normalize_same_value
 #print axioms Coefficient.exists_unique_canonical

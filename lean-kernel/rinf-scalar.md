@@ -111,7 +111,13 @@ The complete multiplication proof follows both traversals for corresponding
 supports with bounded coefficient exponents. It matches their ordered
 output terms and typed refusals, including the Rust division guard for the
 term-pair limit and the support bound at each successful accumulation.
-Sparse basis uniqueness and denotation in the complex embedding remain open.
+The phase coordinates fit in a common finite-level basis and retain their
+order and exact dyadic value under rescaling. QPTL mirrors these coordinates
+and constructs the finite-level quotient over the dyadic rationals. The
+monic quotient has a power basis, and its evaluation into the fixed complex
+field is injective. Matching a sparse QPTL coefficient to its finite-level
+image preserves its complex value. Unbounded sparse-coordinate uniqueness
+and preservation by the executable scalar operations remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked
 default features and extracts its `exact_scalar` module. Aeneas

@@ -80,6 +80,22 @@ properties. Lean checks the resulting proof.
 
 ## Working with encodings and coherent sums
 
+- Use `QPTL.RInfScalar.ofTerms` to supply a canonical sparse exact coefficient.
+  For example, this coefficient represents the positive eighth root.
+
+  ```lean
+  import QPTL
+
+  def eighthTurn : QPTL.RInfScalar.Scalar :=
+    QPTL.RInfScalar.ofTerms [⟨⟨1, 3⟩, ⟨1, 0⟩⟩] (by decide) (by simp)
+  ```
+
+  `QPTL.DyadicCyclotomic.scalarAtLevel` interprets a coefficient in the exact
+  quotient ring at a common level. `scalarEvaluation_atLevel` identifies its
+  image with direct sparse complex evaluation. The coordinate definitions
+  mirror the marked block in the production Lean scalar and the repository
+  audit compares both copies.
+
 - `QPTL.isometry_of_square` transfers isometry from a physical map to its
   logical map along two isometric encodings. Its premise is mathlib's
   `CommSq logical encodeIn encodeOut physical`, an exact equality
