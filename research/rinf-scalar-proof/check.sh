@@ -58,6 +58,8 @@ lean_check -R "$proof" -o "$output/CoefficientAddition.olean" "$proof/Coefficien
 lean_check -R "$proof" -o "$output/PhaseOrder.olean" "$proof/PhaseOrder.lean"
 lean_check -R "$proof" -o "$output/Merge.olean" "$proof/Merge.lean"
 lean_check -R "$proof" -o "$output/SingletonAddition.olean" "$proof/SingletonAddition.lean"
+lean_check -R "$proof" -o "$output/ScalarModel.olean" "$proof/ScalarModel.lean"
+lean_check "$proof/ExecutableRepresentation.lean"
 lean_check -R "$proof" -o "$output/LegacyForward.olean" "$proof/LegacyForward.lean"
 lean_check -R "$proof" -o "$output/LegacyReverseSupport.olean" "$proof/LegacyReverseSupport.lean"
 lean_check -R "$proof" -o "$output/LegacyReverseDyadic.olean" "$proof/LegacyReverseDyadic.lean"

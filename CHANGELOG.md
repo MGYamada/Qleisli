@@ -92,6 +92,10 @@ development milestones from the scope of their evidence.
   Prove full Rust and Lean R₃ inverse correspondence on mapped canonical
   sparse scalars with bounded coefficient exponents, including absence,
   intermediate capacity refusals and the final dyadic coordinates.
+  Prove the total type equivalence of the unbounded canonical Rust model
+  and production Lean scalars, with exact complex evaluation and equality.
+  Prove the corresponding storage equivalence for the actual Rust words
+  and vector, and connect the executed Rust equality comparison to it.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

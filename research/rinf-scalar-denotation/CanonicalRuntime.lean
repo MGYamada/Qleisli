@@ -3,6 +3,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 -/
 import QleisliKernel.RInfScalar
 import QPTL.RInfCanonical
+import ScalarModel
 
 /-! Compare the actual production scalar with the QPTL exact coefficient model. -/
 namespace RInfScalarDenotation
@@ -1059,6 +1060,41 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
   evaluation_eq_iff_terms left right
     (decode_canonical leftWire left leftDecoded) (decode_canonical rightWire right rightDecoded)
 
+/-- The unbounded canonical Rust model and production Lean scalar are equivalent types. -/
+noncomputable def rustLeanEquiv : RInfScalarModel.CanonicalRust ≃ RInfScalarModel.CanonicalLean where
+  toFun := RInfScalarModel.toKernel
+  invFun := RInfScalarModel.fromKernel
+  left_inv := RInfScalarModel.fromKernel_toKernel
+  right_inv := RInfScalarModel.toKernel_fromKernel
+
+/-- Evaluate the model by its exact dyadic coefficients and fixed complex phase embeddings. -/
+noncomputable def rustModelEvaluation (model : RInfScalarModel.CanonicalRust) : ℂ :=
+  (model.val.map fun term =>
+    coefficientToComplex (coefficient term.coefficient.numerator term.coefficient.exponent) *
+      phaseEvaluation ⟨term.phase.numerator, term.phase.exponent⟩).sum
+
+/-- Both representations give the same exact complex number. -/
+theorem rustLeanEquiv_evaluation (model : RInfScalarModel.CanonicalRust) :
+    evaluation (rustLeanEquiv model).val = rustModelEvaluation model := by
+  change evaluation (RInfScalarModel.toKernel model).val = rustModelEvaluation model
+  unfold evaluation rustModelEvaluation evaluateTerms
+  rw [RInfScalarModel.toKernel_terms, List.map_map]
+  rfl
+
+/-- The fixed complex embedding also reflects equality of the unbounded Rust model. -/
+theorem rustModelEvaluation_eq_iff (left right : RInfScalarModel.CanonicalRust) :
+    rustModelEvaluation left = rustModelEvaluation right ↔ left = right := by
+  rw [← rustLeanEquiv_evaluation left, ← rustLeanEquiv_evaluation right, evaluation_eq_iff_terms
+    (rustLeanEquiv left).val (rustLeanEquiv right).val (rustLeanEquiv left).property (rustLeanEquiv right).property]
+  constructor
+  · intro same
+    exact rustLeanEquiv.injective (Subtype.ext (Scalar.eq_of_terms_eq same))
+  · intro same
+    exact congrArg (fun model => (rustLeanEquiv model).val.terms) same
+
+#print axioms rustLeanEquiv
+#print axioms rustLeanEquiv_evaluation
+#print axioms rustModelEvaluation_eq_iff
 #print axioms evaluation_eq_iff_terms
 #print axioms beq_iff_evaluation_eq
 #print axioms decoded_evaluation_eq_iff_terms

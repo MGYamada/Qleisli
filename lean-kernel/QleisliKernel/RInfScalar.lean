@@ -223,6 +223,20 @@ theorem one_canonical : one.Canonical := by
   · simp [one_terms]
 -- END QPTL RInfScalar mirror
 
+/-- A canonical term list is realized by the production scalar type. -/
+theorem Scalar.exists_canonical_terms (terms : List Term)
+    (valid : ∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true)
+    (ordered : terms.Pairwise (fun left right => phaseOrder left.phase right.phase = .lt)) :
+    ∃ scalar : Scalar, scalar.terms = terms ∧ scalar.Canonical :=
+  ⟨⟨terms⟩, rfl, ⟨valid, ordered⟩⟩
+
+/-- Stored terms determine the production scalar exactly. -/
+theorem Scalar.eq_of_terms_eq {left right : Scalar} (same : left.terms = right.terms) : left = right := by
+  cases left
+  cases right
+  cases same
+  rfl
+
 private def coefficientFits (n : Int) : Bool := -signedLimit ≤ n && n < signedLimit
 
 private theorem log2_mul_pow_two {numerator : Nat} (nonzero : numerator ≠ 0) (shift : Nat) :

@@ -152,6 +152,16 @@ model and the independent production Lean scalar before checking the proofs.
   limit. It covers outside support, the early unequal-exponent guard, signed
   alignment and arithmetic bounds, exact inverse coordinates and key order,
   and the final checks after reducing all four dyadics.
+- `ScalarModel.lean` states the Rust storage invariants over exact integer
+  fields. The two total maps identify every canonical model support with the
+  corresponding production Lean scalar. The QPTL-backed proof checks the
+  complex evaluation of this equivalence and reflects equality.
+  [Denotation proof](../rinf-scalar-denotation/CanonicalRuntime.lean)
+- `ExecutableRepresentation.lean` reads and reconstructs the actual extracted
+  Rust words and vector under the shared storage limits. The maps preserve
+  every term, its order and all four fields. The extracted Rust equality
+  operation decides exact equality of the corresponding production Lean
+  scalars in this profile.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
