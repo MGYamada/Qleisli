@@ -179,6 +179,17 @@ theorem extracted_legacy_half_sum_and_difference (left right : I128)
   change sum.val * 2 = left.val + right.val ∧ difference.val * 2 = right.val - left.val
   constructor <;> omega
 
+/-- Both aligned numerators and both changed coordinates fit the Rust intermediate. -/
+def LegacyAlignmentFits (left : Int) (leftExponent : Nat) (right : Int) (rightExponent : Nat) : Prop :=
+  let exponent := max leftExponent rightExponent
+  let leftShift := exponent - leftExponent
+  let rightShift := exponent - rightExponent
+  let scaledLeft := left * (2 : Int) ^ leftShift
+  let scaledRight := right * (2 : Int) ^ rightShift
+  (leftShift < 127 ∧ FitsLegacyNumerator scaledLeft) ∧
+    (rightShift < 127 ∧ FitsLegacyNumerator scaledRight) ∧
+    (FitsLegacyNumerator (scaledLeft + scaledRight) ∧ FitsLegacyNumerator (scaledRight - scaledLeft))
+
 /-- The two changed coordinates before sparse narrowing, expressed at the common input scale. -/
 def LegacyBasisValue (left : Int) (leftExponent : Nat) (right : Int) (rightExponent : Nat)
     (answer : core.result.Result (I128 × I128 × U32) ScalarError) : Prop :=
@@ -190,7 +201,9 @@ def LegacyBasisValue (left : Int) (leftExponent : Nat) (right : Int) (rightExpon
     outputExponent.val ≤ exponent ∧
       sum.val * (2 : Int) ^ (exponent - outputExponent.val) = scaledLeft + scaledRight ∧
       difference.val * (2 : Int) ^ (exponent - outputExponent.val) = scaledRight - scaledLeft
-  | .Err error => error = .Capacity
+  | .Err error => error = .Capacity ∧
+    ¬ (leftExponent = rightExponent ∧ leftExponent ≠ 0) ∧
+    ¬ LegacyAlignmentFits left leftExponent right rightExponent
 
 /-- The actual Rust change of basis returns the exact wide dyadics or a typed capacity error. -/
 theorem extracted_legacy_basis_coefficients (left : I128) (leftExponent : U32)
@@ -232,9 +245,26 @@ theorem extracted_legacy_basis_coefficients (left : I128) (leftExponent : U32)
       simp only [LegacyBasisValue, ← maxLeft, ← maxRight, max_self, Nat.sub_self,
         pow_zero, mul_one, offset, pow_one]
       exact ⟨within, scaled.1, scaled.2⟩
+    case' isFalse integral =>
+      have separate : ¬ (leftExponent.val = rightExponent.val ∧ leftExponent.val ≠ 0) := by
+        intro ⟨same, nonzero⟩
+        have exponentNonzero : exponent.val ≠ 0 := by omega
+        have notZero : exponent ≠ 0#u32 := by
+          intro zero
+          apply exponentNonzero
+          rw [zero]
+          decide
+        exact integral (bne_iff_ne.mpr notZero)
+  case' isFalse unequal =>
+    have separate : ¬ (leftExponent.val = rightExponent.val ∧ leftExponent.val ≠ 0) := by
+      intro ⟨same, _⟩
+      exact unequal (UScalar.eq_equiv _ _ |>.mpr same)
   all_goals
     apply spec_bind (U32.sub_spec (x := exponent) (y := leftExponent) leftWithin)
     intro leftShift leftShiftValue
+    have leftScale : leftShift.val = max leftExponent.val rightExponent.val - leftExponent.val := by
+      rw [← exponentValue]
+      exact leftShiftValue.1
     apply spec_bind (extracted_legacy_alignment left leftShift)
     intro leftAligned leftAnswer
     split at leftAnswer
@@ -243,6 +273,9 @@ theorem extracted_legacy_basis_coefficients (left : I128) (leftExponent : U32)
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
       apply spec_bind (U32.sub_spec (x := exponent) (y := rightExponent) rightWithin)
       intro rightShift rightShiftValue
+      have rightScale : rightShift.val = max leftExponent.val rightExponent.val - rightExponent.val := by
+        rw [← exponentValue]
+        exact rightShiftValue.1
       apply spec_bind (extracted_legacy_alignment right rightShift)
       intro rightAligned rightAnswer
       split at rightAnswer
@@ -258,21 +291,40 @@ theorem extracted_legacy_basis_coefficients (left : I128) (leftExponent : U32)
           change (Result.ok (.Ok (sum, difference, exponent))) ⦃
             LegacyBasisValue left.val leftExponent.val right.val rightExponent.val ⦄
           rw [spec_ok]
-          have leftScale : leftShift.val = exponent.val - leftExponent.val := leftShiftValue.1
-          have rightScale : rightShift.val = exponent.val - rightExponent.val := rightShiftValue.1
           simp only [LegacyBasisValue, ← exponentValue, Nat.sub_self, pow_zero, mul_one, Nat.le_refl, true_and]
-          rw [← leftScale, ← rightScale, ← leftValue, ← rightValue]
+          rw [exponentValue, ← leftScale, ← rightScale, ← leftValue, ← rightValue]
           exact ⟨sumValue, differenceValue⟩
         next =>
+          rename_i failed
+          have notFits : ¬ LegacyAlignmentFits left.val leftExponent.val right.val rightExponent.val := by
+            intro fits
+            apply failed
+            rw [leftValue, rightValue, leftScale, rightScale]
+            exact fits.2.2
           rw [exactCoordinates]
-          simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, spec_ok, LegacyBasisValue]
+          simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, spec_ok,
+            LegacyBasisValue, separate, notFits]
       next =>
+        rename_i failed
+        have notFits : ¬ LegacyAlignmentFits left.val leftExponent.val right.val rightExponent.val := by
+          intro fits
+          apply failed
+          rw [rightScale]
+          exact fits.2.1
         rw [rightAnswer]
-        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, spec_ok, LegacyBasisValue]
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, spec_ok,
+          LegacyBasisValue, separate, notFits]
     next =>
+      rename_i failed
+      have notFits : ¬ LegacyAlignmentFits left.val leftExponent.val right.val rightExponent.val := by
+        intro fits
+        apply failed
+        rw [leftScale]
+        exact fits.1
       rw [leftAnswer]
       simp [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, spec_ok, LegacyBasisValue]
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, spec_ok,
+        LegacyBasisValue, separate, notFits]
 
 private theorem scaled_same_value (numerator reference : Int) (exponent common : Nat)
     (within : exponent ≤ common)
@@ -296,9 +348,11 @@ def KernelLegacyBasisValue (legacy : QleisliKernel.RInfScalar.LegacyCoordinates)
       (QleisliKernel.RInfScalar.legacyBasisTerms legacy)[3]? = some third ∧
       (⟨sum.val, exponent.val⟩ : QleisliKernel.RInfScalar.Coefficient).SameValue first.coefficient ∧
       (⟨difference.val, exponent.val⟩ : QleisliKernel.RInfScalar.Coefficient).SameValue third.coefficient
-  | .Err error => error = .Capacity
+  | .Err error => error = .Capacity ∧
+    ¬ (legacy.b.exponent = legacy.d.exponent ∧ legacy.b.exponent ≠ 0) ∧
+    ¬ LegacyAlignmentFits legacy.b.numerator legacy.b.exponent legacy.d.numerator legacy.d.exponent
 
-/-- The extracted Rust basis change agrees with the production Lean wide coordinates on success. -/
+/-- The extracted Rust basis change gives the Lean wide coordinates or the exact failed alignment conditions. -/
 theorem extracted_legacy_basis_agrees_with_kernel
     (a c : QleisliKernel.RInfScalar.Coefficient)
     (b : I128) (bExponent : U32) (d : I128) (dExponent : U32)

@@ -126,13 +126,15 @@ model and the independent production Lean scalar before checking the proofs.
   and differences. It proves that the equal-scale odd branch can split each
   numerator in half before adding or subtracting and still preserve the full
   dyadic value. The extracted forward basis arithmetic agrees with the two
-  changed production Lean coordinates on success.
+  changed production Lean coordinates on success and identifies each failed
+  signed alignment or arithmetic bound.
 - `LegacyForward.lean` relates the extracted reads of all four legacy
   coordinates to their stored dyadics. It proves that the fixed-width
   appender matches Lean's normalization, removal of zero terms, phase order
-  and typed narrowing errors. Every successful extracted public forward
-  conversion on well-formed legacy coordinates yields exactly the same
-  stored terms as the production Lean conversion.
+  and typed narrowing errors. On well-formed legacy coordinates the
+  extracted public forward conversion and production Lean return the same
+  stored terms or the same capacity error, including when signed Rust
+  intermediates overflow before narrowing.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

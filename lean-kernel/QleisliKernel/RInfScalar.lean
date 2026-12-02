@@ -1840,6 +1840,49 @@ private theorem coefficient_fits_iff (value : Int) :
   exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
     fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
 
+private theorem coefficient_finish_of_canonical (value : Coefficient) (canonical : value.Canonical) :
+    value.finish =
+      if value.numerator = 0 then .ok none
+      else if -((2 : Int) ^ 63) ≤ value.numerator ∧ value.numerator < (2 : Int) ^ 63
+      then .ok (some value) else .error .capacity := by
+  by_cases zero : value.numerator = 0
+  · simp [Coefficient.finish, zero, pure, Except.pure]
+  · simp only [zero, ite_false]
+    have valid : value.valid = true := by
+      rcases canonical with integer | odd
+      · simp [Coefficient.valid, zero, integer]
+      · simp [Coefficient.valid, zero, odd]
+    split
+    · rename_i signed
+      have fits := (coefficient_fits_iff _).2 signed
+      unfold Coefficient.finish
+      simp [zero, valid, fits] <;> rfl
+    · rename_i unsigned
+      have noFit : coefficientFits value.numerator = false :=
+        Bool.eq_false_iff.mpr (fun fits => unsigned ((coefficient_fits_iff _).1 fits))
+      unfold Coefficient.finish
+      simp [zero, noFit] <;> rfl
+
+/-- Canonical wide coefficients need only the zero and signed capacity checks. -/
+theorem normalizedCoefficientReference_of_canonical (value : Coefficient) (canonical : value.Canonical) :
+    normalizedCoefficientReference value.numerator value.exponent =
+      if value.numerator = 0 then .ok none
+      else if -((2 : Int) ^ 63) ≤ value.numerator ∧ value.numerator < (2 : Int) ^ 63
+      then .ok (some value) else .error .capacity := by
+  unfold normalizedCoefficientReference
+  rw [normalize_of_canonical _ _ canonical, coefficient_finish_of_canonical _ canonical]
+
+/-- Narrowing can only refuse a coefficient for capacity. -/
+theorem normalizedCoefficientReference_error (numerator : Int) (exponent : Nat) (error : Error)
+    (rejected : normalizedCoefficientReference numerator exponent = .error error) : error = .capacity := by
+  simp only [normalizedCoefficientReference, Coefficient.finish, bind, Except.bind, pure, Except.pure] at rejected
+  split at rejected
+  · cases rejected
+  · split at rejected
+    · cases rejected
+      rfl
+    · cases rejected
+
 /-- All wide inputs within the normalization budget give their exact canonical coefficient or a typed refusal. -/
 theorem normalizedCoefficientReference_spec (numerator : Int) (exponent : Nat)
     (bound : numerator.natAbs < 2 ^ 128) :
@@ -1857,22 +1900,11 @@ theorem normalizedCoefficientReference_spec (numerator : Int) (exponent : Nat)
       obtain ⟨_, _, scaled⟩ := reduced
       rw [impossible, Int.zero_mul] at scaled
       exact zero scaled.symm
-    have valid : coefficient.valid = true := by
+    have canonicalParts : coefficient.Canonical := by
       rcases canonical with integer | odd
-      · simp [Coefficient.valid, nonzero, integer]
-      · have parity : coefficient.numerator % 2 ≠ 0 := fun even =>
-          odd (Int.dvd_iff_emod_eq_zero.mpr even)
-        simp [Coefficient.valid, nonzero, parity]
-    split
-    · rename_i signed
-      have fits := (coefficient_fits_iff _).2 signed
-      unfold Coefficient.finish
-      simp [nonzero, valid, fits] <;> rfl
-    · rename_i unsigned
-      have noFit : coefficientFits coefficient.numerator = false :=
-        Bool.eq_false_iff.mpr (fun fits => unsigned ((coefficient_fits_iff _).1 fits))
-      unfold Coefficient.finish
-      simp [nonzero, noFit] <;> rfl
+      · exact Or.inl integer
+      · exact Or.inr (fun even => odd (Int.dvd_iff_emod_eq_zero.mpr even))
+    simp only [coefficient_finish_of_canonical _ canonicalParts, nonzero, ite_false]
 
 /-- Exact alignment, canonical reduction, and typed capacity behavior of a coefficient operation. -/
 def CoefficientOperationSpec (op : Int → Int → Int) (a b : Coefficient)
@@ -2063,6 +2095,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec
 #print axioms coefficientSubReference_spec
+#print axioms normalizedCoefficientReference_of_canonical
+#print axioms normalizedCoefficientReference_error
 #print axioms normalizedCoefficientReference_spec
 #print axioms productPosition_within
 #print axioms productPosition_eq_of_partition

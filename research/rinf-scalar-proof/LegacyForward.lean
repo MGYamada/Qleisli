@@ -238,15 +238,128 @@ private theorem extracted_legacy_dyadics (legacy : RustLegacy) :
   rw [aValue, bValue, cValue, dValue]
   rfl
 
-/-- Every successful public Rust forward conversion has the exact production Lean stored terms. -/
+private theorem narrowLegacyTerm_error (term : RInfScalar.Term) (error : RInfScalar.Error)
+    (rejected : narrowLegacyTerm term = .error error) : error = .capacity := by
+  unfold narrowLegacyTerm at rejected
+  cases narrowed : RInfScalar.normalizedCoefficientReference term.coefficient.numerator
+      term.coefficient.exponent with
+  | ok coefficient => simp [narrowed, Except.map] at rejected
+  | error refusal =>
+    rw [narrowed] at rejected
+    have same : refusal = error := Except.error.inj rejected
+    rw [← same]
+    exact RInfScalar.normalizedCoefficientReference_error _ _ _ narrowed
+
+private theorem narrowLegacyTerms_capacity (terms : List RInfScalar.Term)
+    (bad : ∃ term ∈ terms, narrowLegacyTerm term = .error .capacity) :
+    terms.mapM narrowLegacyTerm = .error .capacity := by
+  induction terms with
+  | nil => simp at bad
+  | cons head tail ih =>
+    rw [List.mapM_cons]
+    cases narrowed : narrowLegacyTerm head with
+    | error error =>
+      have capacity := narrowLegacyTerm_error head error narrowed
+      simp [capacity, Bind.bind, Except.bind]
+    | ok coefficient =>
+      obtain ⟨term, member, refused⟩ := bad
+      rcases List.mem_cons.mp member with same | inTail
+      · rw [same, narrowed] at refused
+        cases refused
+      · simp [Bind.bind, Except.bind, ih ⟨term, inTail, refused⟩]
+
+private theorem scaled_legacy_even (numerator : Int) (shift : Nat) (positive : 0 < shift) :
+    (numerator * (2 : Int) ^ shift) % 2 = 0 := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : shift ≠ 0)
+  rw [Int.pow_succ, ← Int.mul_assoc, Int.mul_emod_left]
+
+private theorem aligned_legacy_basis_canonical (left right : RInfScalar.Coefficient)
+    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical)
+    (separate : ¬ (left.exponent = right.exponent ∧ left.exponent ≠ 0)) :
+    let common := max left.exponent right.exponent
+    let b := left.numerator * (2 : Int) ^ (common - left.exponent)
+    let d := right.numerator * (2 : Int) ^ (common - right.exponent)
+    (⟨b + d, common⟩ : RInfScalar.Coefficient).Canonical ∧
+      (⟨d - b, common⟩ : RInfScalar.Coefficient).Canonical := by
+  dsimp only
+  by_cases equal : left.exponent = right.exponent
+  · have integral : left.exponent = 0 := by
+      by_contra nonzero
+      exact separate ⟨equal, nonzero⟩
+    simp [RInfScalar.Coefficient.Canonical, ← equal, integral]
+  · by_cases order : left.exponent < right.exponent
+    · rw [max_eq_right (Nat.le_of_lt order), Nat.sub_self, pow_zero, mul_one]
+      have bEven := scaled_legacy_even left.numerator (right.exponent - left.exponent) (by omega)
+      have dOdd : right.numerator % 2 = 1 := by
+        change right.exponent = 0 ∨ right.numerator % 2 ≠ 0 at rightCanonical
+        omega
+      constructor <;> apply Or.inr
+      · rw [Int.add_emod, bEven, dOdd]
+        decide
+      · rw [Int.sub_emod, dOdd, bEven]
+        decide
+    · have order' : right.exponent < left.exponent := by omega
+      rw [max_eq_left (Nat.le_of_lt order'), Nat.sub_self, pow_zero, mul_one]
+      have dEven := scaled_legacy_even right.numerator (left.exponent - right.exponent) (by omega)
+      have bOdd : left.numerator % 2 = 1 := by
+        change left.exponent = 0 ∨ left.numerator % 2 ≠ 0 at leftCanonical
+        omega
+      constructor <;> apply Or.inr
+      · rw [Int.add_emod, bOdd, dEven]
+        decide
+      · rw [Int.sub_emod, dEven, bOdd]
+        decide
+
+private theorem lean_legacy_basis_capacity (legacy : RInfScalar.LegacyCoordinates) (valid : legacy.Valid)
+    (separate : ¬ (legacy.b.exponent = legacy.d.exponent ∧ legacy.b.exponent ≠ 0))
+    (cannotAlign : ¬ LegacyAlignmentFits legacy.b.numerator legacy.b.exponent legacy.d.numerator legacy.d.exponent) :
+    (RInfScalar.checkedFromLegacy legacy).map RInfScalar.Scalar.terms = .error .capacity := by
+  let common := max legacy.b.exponent legacy.d.exponent
+  let b := legacy.b.numerator * (2 : Int) ^ (common - legacy.b.exponent)
+  let d := legacy.d.numerator * (2 : Int) ^ (common - legacy.d.exponent)
+  let first : RInfScalar.Term := ⟨⟨1, 3⟩, ⟨b + d, common⟩⟩
+  let third : RInfScalar.Term := ⟨⟨3, 3⟩, ⟨d - b, common⟩⟩
+  have basis : RInfScalar.legacyBasisTerms legacy =
+      [⟨⟨0, 0⟩, legacy.a⟩, first, ⟨⟨1, 2⟩, legacy.c⟩, third] := rfl
+  have bBound := valid.b.2.2.1
+  have dBound := valid.d.2.2.1
+  have commonBound : common ≤ 126 := max_le bBound dBound
+  have tooWide : ¬ (FitsCoefficient (b + d) ∧ FitsCoefficient (d - b)) := by
+    intro ⟨⟨sumLow, sumHigh⟩, ⟨differenceLow, differenceHigh⟩⟩
+    apply cannotAlign
+    change (common - legacy.b.exponent < 127 ∧ FitsLegacyNumerator b) ∧
+      (common - legacy.d.exponent < 127 ∧ FitsLegacyNumerator d) ∧
+      (FitsLegacyNumerator (b + d) ∧ FitsLegacyNumerator (d - b))
+    simp only [FitsLegacyNumerator, I128.min_eq, I128.max_eq]
+    exact ⟨⟨by omega, by constructor <;> omega⟩, ⟨by omega, by constructor <;> omega⟩,
+      ⟨by constructor <;> omega, by constructor <;> omega⟩⟩
+  have canonical := aligned_legacy_basis_canonical legacy.b legacy.d valid.b.2.2.2 valid.d.2.2.2 separate
+  have reject (term : RInfScalar.Term) (normal : term.coefficient.Canonical)
+      (wide : ¬ FitsCoefficient term.coefficient.numerator) :
+      narrowLegacyTerm term = .error .capacity := by
+    have nonzero : term.coefficient.numerator ≠ 0 := by
+      intro zero
+      apply wide
+      rw [zero]
+      decide
+    unfold narrowLegacyTerm
+    rw [RInfScalar.normalizedCoefficientReference_of_canonical _ normal, ite_eq_right nonzero, ite_eq_right wide]
+    rfl
+  have refused : ∃ term ∈ RInfScalar.legacyBasisTerms legacy, narrowLegacyTerm term = .error .capacity := by
+    by_cases sumFits : FitsCoefficient (b + d)
+    · exact ⟨third, by simp [basis], reject third canonical.2 (fun fits => tooWide ⟨sumFits, fits⟩)⟩
+    · exact ⟨first, by simp [basis], reject first canonical.1 sumFits⟩
+  rw [RInfScalar.checkedFromLegacy_valid_terms legacy valid]
+  change ((RInfScalar.legacyBasisTerms legacy).mapM narrowLegacyTerm).map (List.filterMap id) = _
+  rw [narrowLegacyTerms_capacity _ refused]
+  rfl
+
+/-- The public Rust and Lean forward conversions return the same terms or the same capacity error. -/
 theorem extracted_checked_from_legacy_agrees (legacy : RustLegacy)
     (valid : (toKernelLegacy legacy).Valid) :
     SparseScalar.checked_from_legacy legacy ⦃ result =>
-      match result with
-      | .Ok scalar =>
-        (RInfScalar.checkedFromLegacy (toKernelLegacy legacy)).map RInfScalar.Scalar.terms =
-          .ok (scalar.val.map toKernelTerm)
-      | .Err _ => True ⦄ := by
+      (RInfScalar.checkedFromLegacy (toKernelLegacy legacy)).map RInfScalar.Scalar.terms =
+        toKernelResult result ⦄ := by
   unfold SparseScalar.checked_from_legacy
   apply spec_bind (extracted_legacy_dyadics legacy)
   intro coordinates parts
@@ -275,17 +388,15 @@ theorem extracted_checked_from_legacy_agrees (legacy : RustLegacy)
   intro basis changed
   cases basis with
   | Err error =>
+    obtain ⟨rfl, separate, cannotAlign⟩ := changed
+    have expected := lean_legacy_basis_capacity (toKernelLegacy legacy) valid separate cannotAlign
     simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, spec_ok]
+      core.convert.FromSame.from, spec_ok, toKernelResult, toKernelError, expected]
   | Ok result =>
     obtain ⟨sum, difference, exponent⟩ := result
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-    apply spec_mono (pack_changed_legacy_basis (toKernelLegacy legacy) valid a c rfl rfl _ _ _ changed)
-    intro answer same
-    cases answer with
-    | Ok scalar => exact same
-    | Err error => trivial
+    exact pack_changed_legacy_basis (toKernelLegacy legacy) valid a c rfl rfl _ _ _ changed
 
 #print axioms extracted_append_legacy_term
 #print axioms packKernelLegacyTerms_eq
