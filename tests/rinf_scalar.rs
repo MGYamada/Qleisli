@@ -1,6 +1,86 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use qleisli::contract::exact::Exact;
 use qleisli::exact_scalar::{ScalarError, SparseScalar};
 use std::fmt::Write;
+
+#[test]
+fn legacy_coordinates_match_the_reference_wires_in_both_directions() {
+    let half_wide = 1i128 << 126;
+    let sample = Exact::new([-6, 20, 7, -2], 3).unwrap();
+    let wide = Exact::new([0, half_wide - 1, 0, half_wide + 1], 126).unwrap();
+    for (legacy, wire) in [
+        (sample, include_str!("fixtures/rinf_scalar/legacy-r3.wire")),
+        (
+            wide,
+            include_str!("fixtures/rinf_scalar/legacy-r3-wide.wire"),
+        ),
+    ] {
+        let sparse = SparseScalar::checked_from_legacy(legacy).unwrap();
+        assert_eq!(sparse.encode(), wire);
+        let parsed = SparseScalar::decode(wire).unwrap();
+        assert_eq!(parsed.checked_to_legacy(), Ok(Some(legacy)));
+        assert_eq!(
+            SparseScalar::checked_from_legacy(legacy.neg().unwrap()).unwrap(),
+            sparse.checked_neg().unwrap()
+        );
+    }
+}
+
+#[test]
+fn legacy_phase_corpus_preserves_exact_operations() {
+    let convert = |value| SparseScalar::checked_from_legacy(value).unwrap();
+    let mut corpus = (0..8).map(Exact::phase).collect::<Vec<_>>();
+    corpus.extend([Exact::zero(), Exact::inv_sqrt2()]);
+    for &left in &corpus {
+        let sparse_left = convert(left);
+        assert_eq!(sparse_left.checked_to_legacy(), Ok(Some(left)));
+        assert_eq!(
+            sparse_left.checked_conj().unwrap(),
+            convert(left.conjugate().unwrap())
+        );
+        for &right in &corpus {
+            let sparse_right = convert(right);
+            assert_eq!(
+                sparse_left.checked_add(&sparse_right).unwrap(),
+                convert(left.add(right).unwrap())
+            );
+            assert_eq!(
+                sparse_left.checked_mul(&sparse_right).unwrap(),
+                convert(left.mul(right).unwrap())
+            );
+        }
+    }
+}
+
+#[test]
+fn legacy_bridge_checks_capacity_after_normalization() {
+    let reduced = Exact::new([2, 0, 0, 0], 127).unwrap();
+    let sparse = SparseScalar::checked_from_legacy(reduced).unwrap();
+    assert_eq!(sparse.checked_to_legacy(), Ok(Some(reduced)));
+    let shared = SparseScalar::decode("rinfty-sparse-v1\n2\n1 3 1 126\n3 3 1 126\n").unwrap();
+    assert_eq!(
+        shared.checked_to_legacy(),
+        Ok(Some(Exact::new([0, 0, 0, 1], 126).unwrap()))
+    );
+    assert_eq!(
+        SparseScalar::checked_from_legacy(Exact::integer(1i128 << 63)),
+        Err(ScalarError::Capacity)
+    );
+    for wire in [
+        "rinfty-sparse-v1\n1\n1 3 1 126\n",
+        "rinfty-sparse-v1\n1\n0 0 1 1000000\n",
+        "rinfty-sparse-v1\n2\n1 3 4611686018427387904 0\n3 3 1 125\n",
+    ] {
+        let sparse = SparseScalar::decode(wire).unwrap();
+        assert_eq!(sparse.checked_to_legacy(), Err(ScalarError::Capacity));
+    }
+    assert_eq!(
+        SparseScalar::checked_phase(1, 4)
+            .unwrap()
+            .checked_to_legacy(),
+        Ok(None)
+    );
+}
 
 #[test]
 fn canonical_addition_matches_the_reference_bytes() {

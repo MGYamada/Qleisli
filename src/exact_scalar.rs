@@ -1,6 +1,7 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 //! Bounded sparse exact coefficients and their canonical transfer format.
 
+use crate::contract::exact::{Exact, MAX_DENOMINATOR_BITS};
 use std::cmp::Ordering;
 
 const VERSION_BYTES: &[u8] = b"rinfty-sparse-v1";
@@ -20,6 +21,22 @@ struct Phase {
     numerator: u64,
     exponent: u32,
 }
+
+const LEGACY_PHASES: [Phase; 4] = [
+    Phase::ZERO,
+    Phase {
+        numerator: 1,
+        exponent: 3,
+    },
+    Phase {
+        numerator: 1,
+        exponent: 2,
+    },
+    Phase {
+        numerator: 3,
+        exponent: 3,
+    },
+];
 
 impl Phase {
     const ZERO: Self = Self {
@@ -203,6 +220,11 @@ fn finish_coefficient(numerator: i128, exponent: u32) -> Result<Option<Coefficie
     }))
 }
 
+fn align_legacy_coefficient(numerator: i128, shift: u32) -> Result<i128, ScalarError> {
+    let factor = 2_i128.checked_pow(shift).ok_or(ScalarError::Capacity)?;
+    numerator.checked_mul(factor).ok_or(ScalarError::Capacity)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Term {
     phase: Phase,
@@ -273,6 +295,65 @@ impl SparseScalar {
         let mut scalar = Self::zero();
         scalar.0.push(Term { phase, coefficient });
         scalar
+    }
+
+    /// Change the legacy coordinates to powers of the eighth root of unity.
+    pub fn checked_from_legacy(value: Exact) -> Result<Self, ScalarError> {
+        let [a, (b, b_exponent), c, (d, d_exponent)] = value.dyadics();
+        let exponent = b_exponent.max(d_exponent);
+        let (sum, difference, exponent) = if b_exponent == d_exponent && exponent != 0 {
+            // Both canonical numerators are odd. Remove the shared factor
+            // of two before forming either wide sum, including at i128's edge.
+            let sum = b / 2 + d / 2 + (b % 2 + d % 2) / 2;
+            let difference = d / 2 - b / 2 + (d % 2 - b % 2) / 2;
+            (sum, difference, exponent - 1)
+        } else {
+            let b = align_legacy_coefficient(b, exponent - b_exponent)?;
+            let d = align_legacy_coefficient(d, exponent - d_exponent)?;
+            let sum = b.checked_add(d).ok_or(ScalarError::Capacity)?;
+            let difference = d.checked_sub(b).ok_or(ScalarError::Capacity)?;
+            (sum, difference, exponent)
+        };
+
+        let mut terms = Vec::new();
+        for (phase, (numerator, exponent)) in
+            LEGACY_PHASES
+                .into_iter()
+                .zip([a, (sum, exponent), c, (difference, exponent)])
+        {
+            if let Some(coefficient) = finish_coefficient(numerator, exponent)? {
+                terms.push(Term { phase, coefficient });
+            }
+        }
+        Ok(Self(terms))
+    }
+
+    /// Recover the legacy coordinates. Returns `None` for support outside the four legacy phases.
+    pub fn checked_to_legacy(&self) -> Result<Option<Exact>, ScalarError> {
+        let mut coordinates = [(0, 0); 4];
+        for term in &self.0 {
+            let Some(index) = LEGACY_PHASES.iter().position(|phase| *phase == term.phase) else {
+                return Ok(None);
+            };
+            coordinates[index] = (
+                i128::from(term.coefficient.numerator),
+                term.coefficient.exponent,
+            );
+        }
+        let [a, (u, u_exponent), c, (v, v_exponent)] = coordinates;
+        let exponent = u_exponent.max(v_exponent);
+        if u_exponent != v_exponent && exponent >= MAX_DENOMINATOR_BITS {
+            // Unequal canonical exponents give odd aligned numerators for
+            // both the sum and difference. The inverse adds one denominator bit.
+            return Err(ScalarError::Capacity);
+        }
+        let u = align_legacy_coefficient(u, exponent - u_exponent)?;
+        let v = align_legacy_coefficient(v, exponent - v_exponent)?;
+        let b = u.checked_sub(v).ok_or(ScalarError::Capacity)?;
+        let d = u.checked_add(v).ok_or(ScalarError::Capacity)?;
+        Exact::from_dyadics([a, (b, exponent + 1), c, (d, exponent + 1)])
+            .map(Some)
+            .map_err(|_| ScalarError::Capacity)
     }
 
     /// Decode only the canonical ASCII encoding, with an LF ending each line.

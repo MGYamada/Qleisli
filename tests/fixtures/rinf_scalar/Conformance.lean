@@ -80,10 +80,42 @@ private def checkMultiplication (fixtures : System.FilePath) : IO Unit := do
   require (encode (← requireOk (checkedMul smallest two)) == "rinfty-sparse-v1\n1\n0 0 1 999999\n")
     "Wrong product at the coefficient exponent limit"
 
+private def checkLegacyBridge (fixtures : System.FilePath) : IO Unit := do
+  let sample : LegacyCoordinates := ⟨⟨-3, 2⟩, ⟨5, 1⟩, ⟨7, 3⟩, ⟨-1, 2⟩⟩
+  let midpoint : Int := 2 ^ 126
+  let wide : LegacyCoordinates := ⟨⟨0, 0⟩, ⟨midpoint - 1, 126⟩, ⟨0, 0⟩, ⟨midpoint + 1, 126⟩⟩
+  for (legacy, file) in [(sample, "legacy-r3.wire"), (wide, "legacy-r3-wide.wire")] do
+    let wire ← IO.FS.readFile (fixtures / file)
+    let converted ← requireOk (checkedFromLegacy legacy)
+    require (encode converted == wire) "Wrong exact legacy change of basis"
+    let decoded ← requireOk (decode wire)
+    require ((← requireOk (checkedToLegacy decoded)) == some legacy) "Legacy coordinates failed to round trip"
+    let opposite : LegacyCoordinates :=
+      { a := { legacy.a with numerator := -legacy.a.numerator }
+        b := { legacy.b with numerator := -legacy.b.numerator }
+        c := { legacy.c with numerator := -legacy.c.numerator }
+        d := { legacy.d with numerator := -legacy.d.numerator } }
+    require ((← requireOk (checkedFromLegacy opposite)) == (← requireOk (checkedNeg converted)))
+      "Legacy change of basis lost its exact sign"
+  let reduced : LegacyCoordinates := ⟨⟨1, 126⟩, ⟨0, 0⟩, ⟨0, 0⟩, ⟨0, 0⟩⟩
+  let reducible ← requireOk (checkedFromLegacy { reduced with a := ⟨2, 127⟩ })
+  require ((← requireOk (checkedToLegacy reducible)) == some reduced) "Legacy input was checked before reduction"
+  let shared ← requireOk (decode "rinfty-sparse-v1\n2\n1 3 1 126\n3 3 1 126\n")
+  require ((← requireOk (checkedToLegacy shared)) == some ⟨⟨0, 0⟩, ⟨0, 0⟩, ⟨0, 0⟩, ⟨1, 126⟩⟩)
+    "Legacy output was checked before reduction"
+  expectError (checkedFromLegacy { reduced with a := ⟨2 ^ 63, 0⟩ }) .capacity
+  for wire in ["rinfty-sparse-v1\n1\n1 3 1 126\n", "rinfty-sparse-v1\n1\n0 0 1 1000000\n",
+      "rinfty-sparse-v1\n2\n1 3 4611686018427387904 0\n3 3 1 125\n"] do
+    let sparse ← requireOk (decode wire)
+    expectError (checkedToLegacy sparse) .capacity
+  let outside ← requireOk (checkedPhase 1 4)
+  require ((← requireOk (checkedToLegacy outside)).isNone) "Accepted a phase outside the legacy basis"
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
   checkSignedPhaseAndConjugation fixtures
   checkMultiplication fixtures
+  checkLegacyBridge fixtures
   let left ← IO.FS.readFile (fixtures / "left.wire")
   let right ← IO.FS.readFile (fixtures / "right.wire")
   let expected ← IO.FS.readFile (fixtures / "sum.wire")

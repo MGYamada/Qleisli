@@ -58,6 +58,16 @@ capacity at each pair and accumulation step. The
 [product fixture](../tests/fixtures/rinf_scalar/product.wire) checks exact
 cancellation across Rust, Lean and Julia.
 
+Rust and Lean convert the legacy four dyadics to the ordered phases
+`0, 1/8, 1/4, 3/8` and recover the legacy coordinates from those phases.
+The inverse returns absence for a phase outside this basis and a capacity
+error for a result outside the legacy signed 128-bit numerator or 126-bit
+denominator exponent limit. The forward conversion checks the sparse signed
+64-bit limit after reducing each coordinate. The
+[shared boundary fixture](../tests/fixtures/rinf_scalar/legacy-r3-wide.wire)
+has an aligned sum of `2^127` before normalization and round-trips exactly
+in Rust, Lean and Julia.
+
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.
 The same implementation proves that normalization preserves dyadic value by
@@ -158,7 +168,7 @@ The extraction workflow records the checked commit, build configuration,
 and tool versions. The experiment checks the behavior of the extracted Rust
 functions and the compiled Lean scalar at this scope. The verification owner
 and checked operation coverage must be recorded in #339. General wire round
-trips, bounded R₃ conversions and their corpus regressions, and total
+trips, correspondence proofs for the executable R₃ conversions, and total
 representation equivalence remain open.
 
 The scalar component produces values and typed errors. Existing production

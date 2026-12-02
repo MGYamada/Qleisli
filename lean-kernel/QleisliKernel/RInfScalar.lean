@@ -865,6 +865,63 @@ theorem checkedMul_terms (left right : Scalar) :
   · rfl
   · cases multiplySupportsReference #[] right.terms left.terms <;> rfl
 
+/-- The legacy dyadic coordinates in `a, b, c, d` order. -/
+structure LegacyCoordinates where
+  a : Coefficient
+  b : Coefficient
+  c : Coefficient
+  d : Coefficient
+  deriving BEq, Repr
+
+private def legacyPhases : Vector Phase 4 := #v[Phase.zero, ⟨1, 3⟩, ⟨1, 2⟩, ⟨3, 3⟩]
+private def legacySignedLimit : Int := 2 ^ 127
+private def maxLegacyExponent := 126
+
+private def legacyNumeratorFits (numerator : Int) : Bool :=
+  -legacySignedLimit ≤ numerator && numerator < legacySignedLimit
+
+private def legacyCoordinate (numerator : Int) (exponent : Nat) : Except Error Coefficient := do
+  let value := normalize 128 numerator exponent
+  if value.exponent > maxLegacyExponent || !legacyNumeratorFits value.numerator then throw .capacity
+  return value
+
+private def legacyInput (coordinate : Coefficient) : Except Error Coefficient := do
+  if !legacyNumeratorFits coordinate.numerator then throw .capacity
+  legacyCoordinate coordinate.numerator coordinate.exponent
+
+private def alignLegacyCoordinate (coordinate : Coefficient) (exponent : Nat) : Int :=
+  coordinate.numerator * (2 : Int) ^ (exponent - coordinate.exponent)
+
+/-- Change legacy coordinates to the four canonical powers of the eighth root. -/
+def checkedFromLegacy (legacy : LegacyCoordinates) : Except Error Scalar := do
+  let a ← legacyInput legacy.a
+  let b ← legacyInput legacy.b
+  let c ← legacyInput legacy.c
+  let d ← legacyInput legacy.d
+  let exponent := max b.exponent d.exponent
+  let bAligned := alignLegacyCoordinate b exponent
+  let dAligned := alignLegacyCoordinate d exponent
+  let coordinates := [a, ⟨bAligned + dAligned, exponent⟩, c, ⟨dAligned - bAligned, exponent⟩]
+  let terms ← (legacyPhases.toList.zip coordinates).mapM fun (phase, coefficient) =>
+    (normalizedCoefficientReference coefficient.numerator coefficient.exponent).map
+      (Option.map (Term.mk phase))
+  return ⟨terms.filterMap id⟩
+
+/-- Recover legacy coordinates, or return absence when a phase is outside the legacy basis. -/
+def checkedToLegacy (scalar : Scalar) : Except Error (Option LegacyCoordinates) := do
+  if !scalar.terms.all (fun term => legacyPhases.toList.contains term.phase) then return none
+  let coordinate (index : Fin 4) :=
+    ((scalar.terms.find? (fun term => term.phase == legacyPhases[index])).map Term.coefficient).getD ⟨0, 0⟩
+  let (a, u, c, v) := (coordinate 0, coordinate 1, coordinate 2, coordinate 3)
+  let exponent := max u.exponent v.exponent
+  if u.exponent ≠ v.exponent ∧ exponent ≥ maxLegacyExponent then throw .capacity
+  let uAligned := alignLegacyCoordinate u exponent
+  let vAligned := alignLegacyCoordinate v exponent
+  return some ⟨← legacyCoordinate a.numerator a.exponent,
+    ← legacyCoordinate (uAligned - vAligned) (exponent + 1),
+    ← legacyCoordinate c.numerator c.exponent,
+    ← legacyCoordinate (uAligned + vAligned) (exponent + 1)⟩
+
 private def unsigned (field : String) : Except Error Nat := do
   if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then
     throw .invalidWire

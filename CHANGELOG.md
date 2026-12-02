@@ -71,6 +71,8 @@ development milestones from the scope of their evidence.
   equality for canonical inputs. Check these proofs in the QPTL audit.
   Prove the legacy R₃ coordinate isomorphism, its exact inclusion into R∞,
   and agreement with successful production Lean operations in the four-phase basis.
+  Convert legacy coordinates in both Rust and Lean and compare the canonical
+  bytes with Julia, including a sum of 2^127 before reduction.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

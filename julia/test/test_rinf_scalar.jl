@@ -21,6 +21,18 @@ function invariants(x)
 end
 
 @testset "RInfScalar: exact regression and independent reference" begin
+    @testset "Shared legacy coordinate fixtures" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        midpoint = big(1) << 126
+        sample = (-3//4, 5//2, 7//8, -1//4)
+        wide = (0, (midpoint - 1)//midpoint, 0, (midpoint + 1)//midpoint)
+        for (coordinates, file) in ((sample, "legacy-r3.wire"), (wide, "legacy-r3-wide.wire"))
+            wire = read(joinpath(fixtures, file), String)
+            @test encode_rinf(from_r3(coordinates...)) == wire
+            @test q.(to_r3(decode_rinf(wire))) == coordinates
+        end
+    end
+
     @testset "Shared Rust and Lean wire fixture" begin
         fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
         left = read(joinpath(fixtures, "left.wire"), String)
