@@ -677,6 +677,22 @@ private theorem Coefficient.combine_zero (op : Int → Int → Int) (a b : Coeff
       · contradiction
       · simp at h
 
+/-- Successful coefficient addition preserves the aligned numerator, with zero represented by absence. -/
+theorem coefficientAddReference_value (left right : Coefficient) (result : Option Coefficient)
+    (added : coefficientAddReference left right = .ok result) :
+    let exponent := max left.exponent right.exponent
+    let sum := left.numerator * (2 : Int) ^ (exponent - left.exponent) +
+      right.numerator * (2 : Int) ^ (exponent - right.exponent)
+    match result with
+    | none => sum = 0
+    | some coefficient => ∃ shift, coefficient.exponent + shift = exponent ∧
+        coefficient.numerator * (2 : Int) ^ shift = sum := by
+  cases result with
+  | none => exact Coefficient.combine_zero (· + ·) left right added
+  | some coefficient =>
+    obtain ⟨shift, exponent, numerator, _⟩ := Coefficient.combine_value (· + ·) left right coefficient added
+    exact ⟨shift, exponent, numerator⟩
+
 private theorem Term.checkedNeg_coordinates {term result : Term}
     (h : term.checkedNeg = .ok result) :
     result.phase = term.phase ∧ result.coefficient.exponent = term.coefficient.exponent ∧
@@ -1163,6 +1179,13 @@ def checkedNeg (scalar : Scalar) : Except Error Scalar :=
 
 /-- The term operation used by public sign reversal. -/
 def termNegReference (term : Term) : Except Error Term := term.checkedNeg
+
+/-- A successful term sign reversal negates the numerator at the same phase and exponent. -/
+theorem termNegReference_coordinates {term result : Term}
+    (negated : termNegReference term = .ok result) :
+    result.phase = term.phase ∧ result.coefficient.exponent = term.coefficient.exponent ∧
+      result.coefficient.numerator = -term.coefficient.numerator :=
+  Term.checkedNeg_coordinates negated
 
 /-- The term operation used by public conjugation. -/
 def termConjReference (term : Term) : Except Error Term := term.checkedConj
