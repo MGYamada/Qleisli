@@ -52,6 +52,11 @@ model and the independent production Lean scalar before checking the proofs.
   it. It checks the seven calls used by Rust addition for every nonzero
   signed 128-bit numerator and unsigned 32-bit exponent. They preserve the
   dyadic value and leave an odd numerator whenever the denominator remains.
+- `CoefficientAddition.lean` connects the exact signed shifts and sum,
+  denominator cancellation, and checked narrowing in the extracted
+  `add_coefficients` function. For every pair of machine coefficients it
+  characterizes the zero result, the exact canonical nonzero sum, and typed
+  refusal for an exponent gap or an out-of-range normalized numerator.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both

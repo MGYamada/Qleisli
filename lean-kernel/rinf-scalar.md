@@ -52,11 +52,13 @@ default features and extracts its `exact_scalar` module. Aeneas
 the version planned in #469. The production checker still uses Lean 4.30.0.
 Explicit divisibility and narrowing checks keep the extracted arithmetic free
 of opaque declarations for integer conversion or trailing-zero counts.
-The extraction experiment proves that an exponent gap of at least 64 returns
-the typed capacity error in both operand orders. It checks exact integer
-normalization, normalization before narrowing, and the typed refusal when the
-normalized numerator exceeds signed 64 bits. The extracted Rust byte codec
-and production Lean codec both round-trip the canonical empty scalar.
+For every pair of machine coefficients, the extracted Rust coefficient adder
+returns the canonical dyadic sum, drops a zero result, or returns the typed
+capacity error. The proof checks that the signed shifts and sum fit,
+normalization produces a canonical coefficient, and narrowing detects when the
+normalized numerator exceeds signed 64 bits. An exponent gap of at least 64 also returns the typed
+capacity error. The extracted Rust byte codec and production Lean codec both
+round-trip the canonical empty scalar.
 [Proof and reproduction](../research/rinf-scalar-proof/README.md).
 
 The extraction workflow records the checked commit, build configuration,
