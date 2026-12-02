@@ -408,6 +408,11 @@ fn selected_control_checks_unused_closed_bodies_without_changing_the_entry() {
         "unitary fn oracle[const N:Nat](q:Q<Bit>)->Q<Bit>{z(ctrl q);q}
          unitary fn unused(q:Q<Bit>)->Q<Bit>{oracle[1](q)}
          unitary fn other(q:Q<Bit>)->Q<Bit>{oracle[2](q)}",
+        "unitary fn oracle[const N:Nat](q:Q<Bit>)->Q<Bit>{
+             qfor static i in 0..N carry r=q{z(ctrl r);yield r;}
+         }
+         unitary fn unused(q:Q<Bit>)->Q<Bit>{oracle[0](q)}
+         unitary fn other(q:Q<Bit>)->Q<Bit>{oracle[1](q)}",
     ] {
         let text = format!("use std::gate::z;{unused}{ordinary}");
         let parsed = selected(&text);
@@ -471,30 +476,55 @@ fn selected_control_checks_unused_closed_bodies_without_changing_the_entry() {
 fn selected_control_audit_keeps_original_generic_branch_and_meaning_obligations() {
     use qleisli::contract::{DEFAULT_EXACT_WORK, exact::Budget};
     for (body, code) in [
-        ("unitary fn unused[const N:Nat](q:Q<Bit>)->Q<Bit>{z(ctrl q);q}", "unsupported"),
-        ("unitary fn unused(q:Q<Bit>)->Q<Bit>{z(ctrl q);q}
-          unitary fn bad(q:Q<Bit>)->Q<Bit>{h(ctrl q);q}", "contract"),
-        ("unitary fn oracle[const N:Nat](q:Q<Bit>)->Q<Bit>{h(ctrl q);q}
-          unitary fn unused(q:Q<Bit>)->Q<Bit>{oracle[1](q)}", "contract"),
-        ("unitary fn oracle[const N:Nat](q:Q<Bit>)->Q<Bit>{qfor static i in 0..N carry r=q{z(ctrl r);yield r;}}
-          unitary fn unused(q:Q<Bit>)->Q<Bit>{oracle[0](q)}
-          unitary fn other(q:Q<Bit>)->Q<Bit>{oracle[1](q)}", "unsupported"),
-        ("unitary fn unused(q:Q<Bit>)->Q<Bit>{if static 0==0 {q}else{z(ctrl q);q}}", "unsupported"),
-        ("classical fn flip(b:Bit)->Bit{not b}
+        (
+            "unitary fn unused[const N:Nat](q:Q<Bit>)->Q<Bit>{z(ctrl q);q}",
+            "unsupported",
+        ),
+        (
+            "unitary fn unused(q:Q<Bit>)->Q<Bit>{z(ctrl q);q}
+          unitary fn bad(q:Q<Bit>)->Q<Bit>{h(ctrl q);q}",
+            "contract",
+        ),
+        (
+            "unitary fn oracle[const N:Nat](q:Q<Bit>)->Q<Bit>{h(ctrl q);q}
+          unitary fn unused(q:Q<Bit>)->Q<Bit>{oracle[1](q)}",
+            "contract",
+        ),
+        (
+            "unitary fn unused(q:Q<Bit>)->Q<Bit>{if static 0==0 {q}else{z(ctrl q);q}}",
+            "unsupported",
+        ),
+        (
+            "classical fn flip(b:Bit)->Bit{not b}
           meaning Flip:Bit=permutation_by(flip);
           unitary fn identity(q:Q<Bit>)->Q<Bit>{q}
-          unitary fn unused(q:Q<Bit>)->Q<Bit>{z(ctrl q);adjoint(checked_op(identity,Flip))(q)}", "contract"),
+          unitary fn unused(q:Q<Bit>)->Q<Bit>{z(ctrl q);adjoint(checked_op(identity,Flip))(q)}",
+            "contract",
+        ),
     ] {
         let text = format!("use std::gate::z;{body}pub unitary fn main(q:Q<Bit>)->Q<Bit>{{q}}");
-        let source = selected(&text).instantiate("main::main", BTreeMap::new(), BTreeMap::new())
-            .unwrap().elaborate().unwrap();
-        let error = source.lower_raw_with_kernel(&Kernel::selected(qleisli::edition::Edition::E2026).unwrap(), &mut Budget::new(DEFAULT_EXACT_WORK)).unwrap_err();
+        let source = selected(&text)
+            .instantiate("main::main", BTreeMap::new(), BTreeMap::new())
+            .unwrap()
+            .elaborate()
+            .unwrap();
+        let error = source
+            .lower_raw_with_kernel(
+                &Kernel::selected(qleisli::edition::Edition::E2026).unwrap(),
+                &mut Budget::new(DEFAULT_EXACT_WORK),
+            )
+            .unwrap_err();
         assert_eq!(error.code(), code, "{text}: {error}");
         if body.contains("checked_op(identity,Flip)") {
             assert!(error.message().contains("original Meaning"), "{error}");
         } else {
             assert_eq!(error.module(), Some("main"));
-            assert!(["h(ctrl ", "z(ctrl "].iter().any(|prefix| text[error.span().start..error.span().end].starts_with(prefix)), "{error}");
+            assert!(
+                ["h(ctrl ", "z(ctrl "]
+                    .iter()
+                    .any(|prefix| text[error.span().start..error.span().end].starts_with(prefix)),
+                "{error}"
+            );
         }
     }
     let parsed = ParsedProgram::parse(
@@ -577,6 +607,15 @@ fn selected_control_requires_checker_and_one_bounded_budget() {
 #[test]
 fn selected_control_cannot_erase_inactive_original_calls_or_bad_zero_power_providers() {
     use qleisli::contract::{DEFAULT_EXACT_WORK, exact::Budget};
+    let empty = checked_raw(
+        "pub unitary fn main(q:Q<Bit>)->Q<Bit>{
+             qfor static i in 0..0 carry r=q {h(ctrl r);yield r;}
+         }",
+        "main::main",
+    );
+    let identity = checked_raw("pub unitary fn main(q:Q<Bit>)->Q<Bit>{q}", "main::main");
+    assert_eq!(empty.raw(), identity.raw());
+
     for (body, code) in [
         (
             "unitary fn unused(q:Q<Bit>)->Q<Bit>{h(ctrl q);q}pub unitary fn main(q:Q<Bit>)->Q<Bit>{q}",
@@ -584,10 +623,6 @@ fn selected_control_cannot_erase_inactive_original_calls_or_bad_zero_power_provi
         ),
         (
             "pub unitary fn main(q:Q<Bit>)->Q<Bit>{if static 0==0 {q}else{h(ctrl q);q}}",
-            "unsupported",
-        ),
-        (
-            "pub unitary fn main(q:Q<Bit>)->Q<Bit>{qfor static i in 0..0 carry r=q {h(ctrl r);yield r;}}",
             "unsupported",
         ),
         (
@@ -604,7 +639,7 @@ fn selected_control_cannot_erase_inactive_original_calls_or_bad_zero_power_provi
         ),
         (
             "unitary fn oracle[const N:Nat](q:Q<Bit>)->Q<Bit>{qfor static i in 0..N carry r=q {h(ctrl r);yield r;}}pub unitary fn main(q:Q<Bit>)->Q<Bit>{let q=oracle[0](q);oracle[1](q)}",
-            "unsupported",
+            "contract",
         ),
     ] {
         let text = format!("use std::gate::z;{body}");

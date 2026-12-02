@@ -168,7 +168,28 @@ impl Kernel {
         axes: &[usize],
         budget: &mut crate::contract::exact::Budget,
     ) -> Result<NativeChecked> {
-        let (proposal, caller) = super::super::encode_caller(raw, None, Encoder::new(Version::V2))?;
+        let width = raw
+            .quantum_inputs
+            .iter()
+            .map(|port| port.wires.len())
+            .sum::<usize>();
+        let max_bits = crate::contract::MAX_CONTRACT_BITS;
+        if width > max_bits {
+            return Err(Error::new(
+                "limit",
+                format!(
+                    "ctrl call has {width} input bits. Exact sector checking supports up to {max_bits} bits"
+                ),
+            ));
+        }
+        let with_input_width = |mut error: Error| {
+            if error.code == "limit" {
+                error.message = format!("ctrl call has {width} input bits. {}", error.message);
+            }
+            error
+        };
+        let (proposal, caller) = super::super::encode_caller(raw, None, Encoder::new(Version::V2))
+            .map_err(with_input_width)?;
         let mut encoder = Encoder::new(Version::V2);
         let request = json::encode(&Value::object([
             ("format", Value::String("qleisli.native-contract".into())),
@@ -180,7 +201,8 @@ impl Kernel {
                     signatures
                         .iter()
                         .map(|signature| signature.write(&mut encoder))
-                        .collect::<Result<_>>()?,
+                        .collect::<Result<_>>()
+                        .map_err(with_input_width)?,
                 ),
             ),
             (
@@ -191,25 +213,29 @@ impl Kernel {
                         .collect(),
                 ),
             ),
-        ]))?;
-        let checked = self.check_bound(
-            &proposal,
-            Some(&request),
-            "--qirf-contract",
-            |prepared| {
-                view::complete(
-                    Request::ControlOwners(signatures, axes),
-                    prepared.graph(),
-                    None,
-                )
-            },
-            Some(&caller),
-        )?;
+        ]))
+        .map_err(with_input_width)?;
+        let checked = self
+            .check_bound(
+                &proposal,
+                Some(&request),
+                "--qirf-contract",
+                |prepared| {
+                    view::complete(
+                        Request::ControlOwners(signatures, axes),
+                        prepared.graph(),
+                        None,
+                    )
+                },
+                Some(&caller),
+            )
+            .map_err(with_input_width)?;
         let accepted = checked.program().native.as_ref().clone();
         budget
             .charge(accepted.exact_work())
             .map_err(crate::contract::ContractError::from)
-            .map_err(super::super::contract_error)?;
+            .map_err(super::super::contract_error)
+            .map_err(with_input_width)?;
         Ok(accepted)
     }
 

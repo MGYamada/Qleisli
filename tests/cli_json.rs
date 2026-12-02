@@ -1025,3 +1025,127 @@ fn terminal_workspace_failure_locates_the_original_specialization() {
         assert!(result.contains("\"result\":null"), "{result}");
     }
 }
+
+fn selected_control_run(root: &SourceRoot) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    command
+        .current_dir(&root.0)
+        .args([
+            "run",
+            "--entry=main::main",
+            "--ir-profile=raw",
+            "--format=json",
+        ])
+        .arg(format!(
+            "--module=main={}",
+            root.0.join("main.qli").display()
+        ));
+    command
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_raw_control_uses_the_call_ports_of_a_ghz_register() {
+    let root = SourceRoot::new(include_str!(
+        "fixtures/authoring_sessions/selected-ctrl-register-v030/attempt-01/ghz.qli"
+    ));
+    for width in [1, 2, 7, 8] {
+        let output = selected_control_run(&root)
+            .arg(format!("--nat=n={width}"))
+            .output()
+            .unwrap();
+        let json = String::from_utf8(output.stdout).unwrap();
+        assert!(output.status.success(), "{width}: {json}");
+        for bit in ["false", "true"] {
+            let outcome = vec![bit; width].join(",");
+            assert!(json.contains(&format!("\"bits\":[{outcome}]")), "{json}");
+        }
+        let probabilities = json
+            .split("\"probability\":")
+            .skip(1)
+            .map(|tail| {
+                tail.split([',', '}'])
+                    .next()
+                    .unwrap()
+                    .trim()
+                    .parse::<f64>()
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(probabilities.len(), 2, "{json}");
+        assert!(
+            probabilities.iter().all(|p| (p - 0.5).abs() < 1e-14),
+            "{json}"
+        );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn zero_iterations_on_one_visit_do_not_exempt_a_later_active_control_call() {
+    let root = SourceRoot::new(
+        "pub unitary fn f[const n:Nat](q: Q<Bit>) -> Q<Bit> {
+            qfor static outer in 0..n carry r = q {
+                let s = qfor static inner in 0..outer carry s = r {
+                    h(ctrl s);
+                    yield s;
+                };
+                yield s;
+            }
+        }
+        pub observe fn main[const n:Nat]() -> Bit { measure_z(f[n](init0())) }",
+    );
+    let empty = selected_control_run(&root)
+        .arg("--nat=n=1")
+        .output()
+        .unwrap();
+    assert!(empty.status.success(), "{empty:?}");
+    let active = selected_control_run(&root)
+        .arg("--nat=n=2")
+        .output()
+        .unwrap();
+    assert_eq!(active.status.code(), Some(1), "{active:?}");
+    let json = String::from_utf8(active.stdout).unwrap();
+    assert!(json.contains("\"code\":\"contract\""), "{json}");
+    assert!(json.contains("\"line\":4"), "{json}");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn wide_control_call_reports_the_same_limited_width_at_the_call_in_both_routes() {
+    let ghz =
+        include_str!("fixtures/authoring_sessions/selected-ctrl-register-v030/attempt-01/ghz.qli");
+    let (definitions, _) = ghz.split_once("pub unitary fn ghz").unwrap();
+    let source = format!(
+        "{definitions}pub unitary fn identity(q: Q<Bits<7>>) -> Q<Bits<7>> {{ q }}
+        pub observe fn main() -> Bits<7> {{
+            let q = zeros[7]();
+            identity(ctrl q);
+            read[7](q)
+        }}"
+    );
+    let line = source
+        .lines()
+        .position(|line| line.contains("identity(ctrl q)"))
+        .unwrap()
+        + 1;
+    let root = SourceRoot::new(&source);
+    let selected = selected_control_run(&root).output().unwrap();
+    let project = cli(&["run".as_ref(), root.0.as_os_str(), "--format=json".as_ref()]);
+    for output in [selected, project] {
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let json = String::from_utf8(output.stdout).unwrap();
+        assert!(json.contains("\"code\":\"limit\""), "{json}");
+        assert!(json.contains("ctrl call has 7 input bits"), "{json}");
+        assert!(json.contains(&format!("\"line\":{line}")), "{json}");
+    }
+}

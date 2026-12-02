@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check Selected Raw `ctrl` on its concrete call ports and retain original
+  checking of zero-iteration fold bodies. Report the call width on a sector
+  limit in both source routes (#725).
 - Count PR and fixture text changes from committed blobs independently of Git
   attributes (#789).
 - Keep the historical qmatch source-coupling catalog in the complete source
