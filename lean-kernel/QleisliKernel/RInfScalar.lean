@@ -167,6 +167,24 @@ private def normalize (fuel : Nat) (numerator : Int) (exponent : Nat) : Coeffici
       else if n % 2 = 0 then next (n / 2) (e - 1)
       else ⟨n, e⟩) fuel numerator exponent
 
+private def Phase.zero : Phase := ⟨0, 0⟩
+
+private def Phase.reduceSigned (numerator : Int) (exponent : Nat) : Except Error (Phase × Bool) := do
+  if numerator < -((2 : Int) ^ 127) || numerator ≥ (2 : Int) ^ 127 then throw .capacity
+  if numerator == 0 then return (.zero, false)
+  let reduced := normalize 128 numerator exponent
+  if reduced.exponent == 0 then return (.zero, false)
+  if reduced.exponent > maxExponent then throw .capacity
+  let (remainder, negative) ←
+    if reduced.exponent ≤ 128 then
+      let half := (2 : Int) ^ (reduced.exponent - 1)
+      pure (reduced.numerator % half, (reduced.numerator / half) % 2 != 0)
+    else if reduced.numerator < 0 then throw .capacity
+    else pure (reduced.numerator, false)
+  if remainder.toNat ≥ unsignedLimit then throw .capacity
+  let phase := if remainder == 0 then Phase.zero else ⟨remainder.toNat, reduced.exponent⟩
+  return (phase, negative)
+
 private theorem normalize_zero (n : Int) (e : Nat) : normalize 0 n e = ⟨n, e⟩ := rfl
 
 private theorem normalize_succ (fuel : Nat) (n : Int) (e : Nat) :
@@ -389,6 +407,11 @@ private def Term.checkedNeg (term : Term) : Except Error Term := do
   if !coefficientFits numerator then throw .capacity
   return { term with coefficient := { term.coefficient with numerator } }
 
+private def Term.checkedConj (term : Term) : Except Error Term := do
+  let (phase, negative) ← Phase.reduceSigned (-Int.ofNat term.phase.numerator) term.phase.exponent
+  let reflected := { term with phase }
+  if negative then reflected.checkedNeg else .ok reflected
+
 /-- For bounded inputs, the parity check cannot reject a normalized nonzero result. -/
 private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded : BoundedOperation op)
     (left right : Coefficient)
@@ -492,6 +515,26 @@ structure Scalar where
   private mk ::
   terms : List Term
   deriving BEq, Repr
+
+def zero : Scalar := ⟨[]⟩
+
+private def phaseTerm (phase : Phase) (negative : Bool) : Scalar :=
+  ⟨[⟨phase, ⟨if negative then -1 else 1, 0⟩⟩]⟩
+
+def one : Scalar := phaseTerm .zero false
+
+/-- Construct the exponential of a signed dyadic turn. -/
+def checkedPhase (numerator : Int) (exponent : Nat) : Except Error Scalar := do
+  let (phase, negative) ← Phase.reduceSigned numerator exponent
+  return phaseTerm phase negative
+
+/-- Conjugate into the same half-turn basis. Reflection reverses nonzero keys. -/
+def checkedConj (scalar : Scalar) : Except Error Scalar :=
+  match scalar.terms with
+  | [] => .ok scalar
+  | first :: rest =>
+    if first.phase.numerator == 0 then (rest.reverse.mapM Term.checkedConj).map (⟨first :: ·⟩)
+    else (scalar.terms.reverse.mapM Term.checkedConj).map Scalar.mk
 
 private def unsigned (field : String) : Except Error Nat := do
   if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then

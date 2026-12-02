@@ -43,6 +43,9 @@ development milestones from the scope of their evidence.
   Julia. Subtract before narrowing so identical signed minima cancel.
   Prove Rust–Lean correspondence for scalar negation and subtraction, including
   the output term limit after cancellation.
+  Construct zero, one and signed dyadic phases in the bounded scalar core.
+  Reuse half-turn reduction for conjugation and check the canonical bytes
+  against the Julia reference.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

@@ -40,6 +40,73 @@ fn canonical_negation_and_subtraction_match_the_reference_bytes() {
 }
 
 #[test]
+fn signed_phase_reduces_before_applying_capacity() {
+    let one = SparseScalar::one();
+    let zero = SparseScalar::zero();
+    assert_eq!(zero.encode(), "rinfty-sparse-v1\n0\n");
+    assert_eq!(one.encode(), "rinfty-sparse-v1\n1\n0 0 1 0\n");
+    assert_eq!(SparseScalar::checked_phase(0, u32::MAX).unwrap(), one);
+    assert_eq!(SparseScalar::checked_phase(i128::MIN, 127).unwrap(), one);
+    assert_eq!(SparseScalar::checked_phase(-1, 0).unwrap(), one);
+    assert_eq!(
+        SparseScalar::checked_phase(-1, 1).unwrap(),
+        one.checked_neg().unwrap()
+    );
+    for (numerator, exponent) in [(-3, 5), (-6, 6), (29, 5), (-35, 5)] {
+        assert_eq!(
+            SparseScalar::checked_phase(numerator, exponent)
+                .unwrap()
+                .encode(),
+            include_str!("fixtures/rinf_scalar/phase-negative.wire")
+        );
+    }
+    assert_eq!(
+        SparseScalar::checked_phase(i128::MIN + 1, 128)
+            .unwrap()
+            .encode(),
+        "rinfty-sparse-v1\n1\n1 128 -1 0\n"
+    );
+    assert_eq!(
+        SparseScalar::checked_phase(2, 1_000_001).unwrap().encode(),
+        "rinfty-sparse-v1\n1\n1 1000000 1 0\n"
+    );
+    for (numerator, exponent) in [(-1, 4096), (1, 1_000_001), (i128::MIN + 1, 129)] {
+        assert_eq!(
+            SparseScalar::checked_phase(numerator, exponent),
+            Err(ScalarError::Capacity)
+        );
+    }
+}
+
+#[test]
+fn conjugation_reuses_signed_phase_reduction_and_preserves_order() {
+    let input =
+        SparseScalar::decode(include_str!("fixtures/rinf_scalar/conjugation-input.wire")).unwrap();
+    let conjugate = input.checked_conj().unwrap();
+    assert_eq!(
+        conjugate.encode(),
+        include_str!("fixtures/rinf_scalar/conjugation-output.wire")
+    );
+    assert_eq!(conjugate.checked_conj().unwrap(), input);
+    let zero = SparseScalar::zero();
+    assert_eq!(zero.checked_conj().unwrap(), zero);
+    let positive = SparseScalar::checked_phase(3, 5).unwrap();
+    assert_eq!(
+        positive.checked_conj().unwrap(),
+        SparseScalar::checked_phase(-3, 5).unwrap()
+    );
+    for wire in [
+        "rinfty-sparse-v1\n1\n1 4096 1 0\n",
+        "rinfty-sparse-v1\n1\n1 3 -9223372036854775808 0\n",
+    ] {
+        assert_eq!(
+            SparseScalar::decode(wire).unwrap().checked_conj(),
+            Err(ScalarError::Capacity)
+        );
+    }
+}
+
+#[test]
 fn subtraction_checks_the_aligned_difference_before_narrowing() {
     let zero = SparseScalar::decode("rinfty-sparse-v1\n0\n").unwrap();
     let min = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 -9223372036854775808 0\n").unwrap();

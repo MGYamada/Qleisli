@@ -37,6 +37,17 @@ Rust, Lean and Julia check the canonical
 Julia's BigInt reference represents the positive value of the signed minimum
 where Rust and Lean return a capacity error.
 
+Signed phase construction accepts a signed 128-bit numerator. It reduces
+the dyadic exponent before checking the canonical key's limits. The remainder
+in a half turn determines the phase key, and the quotient's parity determines
+the coefficient's sign. Conjugation passes each nonzero phase's negative
+numerator through that reduction. It reverses the order of the nonzero keys
+and preserves the zero-phase coefficient. A reflected key or coefficient can
+exceed the bounded representation and then returns the capacity error.
+The [signed phase](../tests/fixtures/rinf_scalar/phase-negative.wire) and
+[conjugation](../tests/fixtures/rinf_scalar/conjugation-output.wire) fixtures
+match byte for byte across the three implementations.
+
 The executable Lean coefficient addition preserves the exact dyadic sum on
 successful results, including the zero result. A nonzero result is canonical.
 The same implementation proves that normalization preserves dyadic value by

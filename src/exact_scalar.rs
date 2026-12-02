@@ -21,6 +21,11 @@ struct Phase {
 }
 
 impl Phase {
+    const ZERO: Self = Self {
+        numerator: 0,
+        exponent: 0,
+    };
+
     fn valid(self) -> bool {
         if self.numerator == 0 {
             return self.exponent == 0;
@@ -31,6 +36,44 @@ impl Phase {
 
     fn leading_position(self) -> i64 {
         (u64::BITS - self.numerator.leading_zeros()) as i64 - self.exponent as i64
+    }
+
+    fn reduce_signed(numerator: i128, exponent: u32) -> Result<(Self, bool), ScalarError> {
+        if numerator == 0 {
+            return Ok((Self::ZERO, false));
+        }
+        let (numerator, exponent) = normalize_denominator(numerator, exponent);
+        if exponent == 0 {
+            return Ok((Self::ZERO, false));
+        }
+        if exponent > MAX_EXPONENT {
+            return Err(ScalarError::Capacity);
+        }
+        let (remainder, negative) = if exponent <= 128 {
+            // The low exponent - 1 bits are the Euclidean remainder. The next
+            // bit gives the half-turn quotient's parity, including for negatives.
+            let mask = i128::MAX >> (128 - exponent);
+            (numerator & mask, (numerator >> (exponent - 1)) % 2 != 0)
+        } else {
+            // The half-period is at least 2^128. A negative numerator would
+            // leave a remainder of at least 2^127, outside the phase key.
+            if numerator < 0 {
+                return Err(ScalarError::Capacity);
+            }
+            (numerator, false)
+        };
+        if remainder > u64::MAX as i128 {
+            return Err(ScalarError::Capacity);
+        }
+        let phase = if remainder == 0 {
+            Self::ZERO
+        } else {
+            Self {
+                numerator: remainder as u64,
+                exponent,
+            }
+        };
+        Ok((phase, negative))
     }
 }
 
@@ -108,10 +151,7 @@ fn subtract_coefficients(
     finish_coefficient(numerator, exponent)
 }
 
-fn finish_coefficient(numerator: i128, exponent: u32) -> Result<Option<Coefficient>, ScalarError> {
-    if numerator == 0 {
-        return Ok(None);
-    }
+fn normalize_denominator(numerator: i128, exponent: u32) -> (i128, u32) {
     // A nonzero i128 has at most 127 factors of two. Cancel the binary
     // digits of min(exponent, valuation) from greatest to least.
     let pair = cancel_denominator_bits((numerator, exponent), 64);
@@ -120,7 +160,14 @@ fn finish_coefficient(numerator: i128, exponent: u32) -> Result<Option<Coefficie
     let pair = cancel_denominator_bits(pair, 8);
     let pair = cancel_denominator_bits(pair, 4);
     let pair = cancel_denominator_bits(pair, 2);
-    let (numerator, exponent) = cancel_denominator_bits(pair, 1);
+    cancel_denominator_bits(pair, 1)
+}
+
+fn finish_coefficient(numerator: i128, exponent: u32) -> Result<Option<Coefficient>, ScalarError> {
+    if numerator == 0 {
+        return Ok(None);
+    }
+    let (numerator, exponent) = normalize_denominator(numerator, exponent);
     if numerator < i64::MIN as i128 || numerator > i64::MAX as i128 {
         return Err(ScalarError::Capacity);
     }
@@ -144,6 +191,17 @@ impl Term {
         self.coefficient.numerator = -self.coefficient.numerator;
         Ok(self)
     }
+
+    fn checked_conj(self) -> Result<Self, ScalarError> {
+        let (phase, negative) =
+            Phase::reduce_signed(-i128::from(self.phase.numerator), self.phase.exponent)?;
+        let reflected = Self { phase, ..self };
+        if negative {
+            reflected.checked_neg()
+        } else {
+            Ok(reflected)
+        }
+    }
 }
 
 /// A finite, phase-sorted sequence with nonzero canonical coefficients.
@@ -151,6 +209,30 @@ impl Term {
 pub struct SparseScalar(Vec<Term>);
 
 impl SparseScalar {
+    pub fn zero() -> Self {
+        Self(Vec::new())
+    }
+
+    pub fn one() -> Self {
+        Self::phase_term(Phase::ZERO, false)
+    }
+
+    /// Construct the exponential of a signed dyadic turn.
+    pub fn checked_phase(numerator: i128, exponent: u32) -> Result<Self, ScalarError> {
+        let (phase, negative) = Phase::reduce_signed(numerator, exponent)?;
+        Ok(Self::phase_term(phase, negative))
+    }
+
+    fn phase_term(phase: Phase, negative: bool) -> Self {
+        let coefficient = Coefficient {
+            numerator: if negative { -1 } else { 1 },
+            exponent: 0,
+        };
+        let mut scalar = Self::zero();
+        scalar.0.push(Term { phase, coefficient });
+        scalar
+    }
+
     /// Decode only the canonical ASCII encoding, with an LF ending each line.
     pub fn decode(wire: &str) -> Result<Self, ScalarError> {
         decode_wire(wire.as_bytes())
@@ -249,6 +331,24 @@ impl SparseScalar {
         terms.extend_from_slice(&self.0[left_index..]);
         if terms.len() > MAX_TERMS {
             return Err(ScalarError::Capacity);
+        }
+        Ok(Self(terms))
+    }
+
+    /// Conjugate into the same half-turn basis.
+    pub fn checked_conj(&self) -> Result<Self, ScalarError> {
+        let mut terms = Vec::new();
+        let mut index = self.0.len();
+        let first_nonzero = if index != 0 && self.0[0].phase.numerator == 0 {
+            terms.push(self.0[0]);
+            1
+        } else {
+            0
+        };
+        // On nonzero phase keys, reflection about the half turn reverses order.
+        while index > first_nonzero {
+            index -= 1;
+            terms.push(self.0[index].checked_conj()?);
         }
         Ok(Self(terms))
     }

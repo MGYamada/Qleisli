@@ -17,8 +17,38 @@ private def expectError {α : Type} (result : Except Error α) (expected : Error
   | .ok _ => throw (IO.userError "Scalar operation unexpectedly succeeded")
   | .error error => require (error == expected) s!"Unexpected scalar error: {repr error}"
 
+private def checkSignedPhaseAndConjugation (fixtures : System.FilePath) : IO Unit := do
+  let phaseWire ← IO.FS.readFile (fixtures / "phase-negative.wire")
+  require (encode zero == "rinfty-sparse-v1\n0\n") "Wrong constructed zero"
+  require (encode one == "rinfty-sparse-v1\n1\n0 0 1 0\n") "Wrong constructed one"
+  require ((← requireOk (checkedPhase 0 4294967295)) == one) "Wrong zero phase"
+  require ((← requireOk (checkedPhase (-(2 ^ 127)) 127)) == one) "Wrong signed integer phase"
+  require ((← requireOk (checkedPhase (-1) 0)) == one) "Wrong integral turn"
+  require ((← requireOk (checkedPhase (-1) 1)) == (← requireOk (checkedNeg one))) "Wrong half turn"
+  for (numerator, exponent) in [(-3, 5), (-6, 6), (29, 5), (-35, 5)] do
+    require (encode (← requireOk (checkedPhase numerator exponent)) == phaseWire) "Wrong signed phase"
+  require (encode (← requireOk (checkedPhase (-(2 ^ 127) + 1) 128)) == "rinfty-sparse-v1\n1\n1 128 -1 0\n")
+    "Wrong phase at the signed input limit"
+  require (encode (← requireOk (checkedPhase 2 1000001)) == "rinfty-sparse-v1\n1\n1 1000000 1 0\n")
+    "Phase exponent checked before reduction"
+  expectError (checkedPhase (-1) 4096) .capacity
+  expectError (checkedPhase 1 1000001) .capacity
+  expectError (checkedPhase (-(2 ^ 127) + 1) 129) .capacity
+  expectError (checkedPhase (2 ^ 127) 128) .capacity
+  let input ← IO.FS.readFile (fixtures / "conjugation-input.wire")
+  let expected ← IO.FS.readFile (fixtures / "conjugation-output.wire")
+  let original ← requireOk (decode input)
+  let conjugate ← requireOk (checkedConj original)
+  require (encode conjugate == expected) "Wrong canonical conjugation"
+  require ((← requireOk (checkedConj conjugate)) == original) "Double conjugation changed the input"
+  require ((← requireOk (checkedConj zero)) == zero) "Conjugation changed empty support"
+  for wire in ["rinfty-sparse-v1\n1\n1 4096 1 0\n", "rinfty-sparse-v1\n1\n1 3 -9223372036854775808 0\n"] do
+    let scalar ← requireOk (decode wire)
+    expectError (checkedConj scalar) .capacity
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
+  checkSignedPhaseAndConjugation fixtures
   let left ← IO.FS.readFile (fixtures / "left.wire")
   let right ← IO.FS.readFile (fixtures / "right.wire")
   let expected ← IO.FS.readFile (fixtures / "sum.wire")

@@ -243,7 +243,7 @@ private theorem coefficient_operation {machine : I128 → I128 → Result I128}
         intro result answer
         rw [gap, ite_eq_right noGap, ← exactSum]
         exact answer
-      simpa only [Std.bind_assoc, finish_coefficient, finishAlignedSum, normalizeDenominator,
+      simpa only [Std.bind_assoc, finish_coefficient, finishAlignedSum, normalize_denominator, normalizeDenominator,
         finishCoefficient, lift, Std.bind_ok]
         using computed
 

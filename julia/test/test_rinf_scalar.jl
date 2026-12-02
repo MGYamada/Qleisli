@@ -43,6 +43,27 @@ end
         last = s(0, 0, typemax(Int64), 1)
         @test encode_rinf(last - (-last)) == "rinfty-sparse-v1\n1\n0 0 9223372036854775807 0\n"
     end
+    @testset "Shared signed phase and conjugation wire fixtures" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        expected = read(joinpath(fixtures, "phase-negative.wire"), String)
+        for (numerator, exponent) in [(-3, 5), (-6, 6), (29, 5), (-35, 5)]
+            @test encode_rinf(rinf_phase(numerator, exponent)) == expected
+        end
+        @test encode_rinf(zero(S)) == "rinfty-sparse-v1\n0\n"
+        @test encode_rinf(one(S)) == "rinfty-sparse-v1\n1\n0 0 1 0\n"
+        @test rinf_phase(-1, 0) == one(S)
+        @test rinf_phase(-1, 1) == -one(S)
+        @test encode_rinf(rinf_phase(typemin(Int128) + 1, 128)) == "rinfty-sparse-v1\n1\n1 128 -1 0\n"
+        @test encode_rinf(rinf_phase(2, 1_000_001)) == "rinfty-sparse-v1\n1\n1 1000000 1 0\n"
+        input = read(joinpath(fixtures, "conjugation-input.wire"), String)
+        output = read(joinpath(fixtures, "conjugation-output.wire"), String)
+        original = decode_rinf(input)
+        @test encode_rinf(conj(original)) == output
+        @test encode_rinf(conj(decode_rinf(output))) == input
+        @test conj(zero(S)) == zero(S)
+        @test conj(rinf_phase(1, 4096)) == s((big(1) << 4095) - 1, 4096, -1)
+        @test conj(s(1, 3, typemin(Int64))) == s(3, 3, big(1) << 63)
+    end
     @testset "Issue boundary cases and constructor invariants" begin
         for (n,k,en,ek) in [(0,5,0,0),(2,0,2,0),(8,2,2,0),(6,2,3,1),(-8,2,-2,0),(-6,2,-3,1)]
             c=D(n,k)
