@@ -16,8 +16,9 @@ development milestones from the scope of their evidence.
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
 - Add bounded sparse exact scalar addition and canonical wire checks across
-  Rust, Lean and the independent Julia reference (#339). Prove the canonical
-  zero-wire round trip for the extracted Rust and production Lean codecs.
+  Rust, Lean and the independent Julia reference (#339). Check both the
+  canonical zero-wire round trip and normalization at the signed numerator
+  limit in the extracted Rust model and the production Lean implementations.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

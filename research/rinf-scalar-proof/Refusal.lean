@@ -40,3 +40,5 @@ theorem extracted_add_refuses_exponent_gap (left right : Coefficient)
   · have h' := overflow.resolve_left h
     simp [add_coefficients, lift, hexponent, u32_sub_ok _ _ hleft,
       u32_sub_ok _ _ hright, u32_difference, h']
+
+#print axioms extracted_add_refuses_exponent_gap

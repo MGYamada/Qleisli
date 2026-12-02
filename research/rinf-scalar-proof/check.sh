@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+
+: "${CHARON:?Set CHARON to the pinned Charon executable}"
+: "${AENEAS:?Set AENEAS to the pinned Aeneas executable}"
+: "${LAKE:?Set LAKE to the Lean 4.35.0 Lake executable}"
+: "${AENEAS_LEAN:?Set AENEAS_LEAN to the prepared Aeneas Lean backend}"
+
+proof=research/rinf-scalar-proof
+scalar=lean-kernel/QleisliKernel/RInfScalar.lean
+rust_source=src/exact_scalar.rs
+cd "$(git rev-parse --show-toplevel)"
+
+charon_toolchain=$("$CHARON" toolchain-version)
+aeneas_release=$("$AENEAS" -version)
+rust_version=$(rustc -Vv)
+lean_version=$("$LAKE" -d "$AENEAS_LEAN" env lean --version)
+if [[ "$charon_toolchain" != nightly-2026-09-17 ||
+      "$aeneas_release" != 'aeneas nightly-2026.11.08-c5eb4a2' ||
+      "$rust_version" != *'commit-hash: 923c95cdf5ba65cea505aa2ea829f578e1506ed8'* ||
+      "$lean_version" != 'Lean (version 4.35.0, '* ]]; then
+  printf '%s\n' 'The scalar experiment requires the toolchains pinned in its README.' >&2
+  exit 1
+fi
+
+# Bind the reported commit to the inputs of the locked Cargo build.
+git diff --exit-code HEAD -- Cargo.toml Cargo.lock build.rs src "$scalar"
+printf 'Source commit %s\n' "$(git rev-parse HEAD)"
+for file in Cargo.toml Cargo.lock build.rs "$rust_source" "$scalar"; do
+  printf 'Source blob %s %s\n' "$(git hash-object "$file")" "$file"
+done
+printf 'Cargo profile: library, default features, locked offline dependencies\n'
+printf '%s\n' "$("$CHARON" version)" "$charon_toolchain" "$aeneas_release" "$rust_version" "$lean_version"
+
+output=$(mktemp -d)
+trap 'rm -rf -- "$output"' EXIT
+export LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}"
+sysroot=$(rustc --print sysroot)
+
+lean_check() {
+  "$LAKE" -d "$AENEAS_LEAN" env lean -DwarningAsError=true "$@" | tee -a "$output/lean.log"
+}
+
+extract() {
+  local model=$1
+  shift
+  "$CHARON" cargo --preset=aeneas --sysroot "$sysroot" \
+    "$@" --dest-file "$output/$model.llbc" -- --lib --locked --offline
+  "$AENEAS" -backend lean -namespace RustScalar -abort-on-error -no-progress-bar \
+    -dest "$output" "$output/$model.llbc"
+  lean_check -R "$output" -o "$output/$model.olean" "$output/$model.lean"
+}
+
+extract ExtractedAdd --start-from crate::exact_scalar::add_coefficients
+extract ExtractedWire --start-from crate::exact_scalar::encode_wire \
+  --start-from crate::exact_scalar::decode_wire
+mkdir "$output/QleisliKernel"
+lean_check -R lean-kernel -o "$output/QleisliKernel/RInfScalar.olean" "$scalar"
+lean_check "$proof/Refusal.lean"
+lean_check "$proof/Arithmetic.lean"
+lean_check "$proof/WireRefusal.lean"
+lean_check -R "$proof" -o "$output/WireDecode.olean" "$proof/WireDecode.lean"
+lean_check "$proof/WireSuccess.lean"
+
+awk '
+  / depends on axioms: / {
+    sub(/^.* depends on axioms: \[/, "")
+    sub(/\]$/, "")
+    count = split($0, assumptions, ", ")
+    for (i = 1; i <= count; i++) {
+      name = assumptions[i]
+      if (name != "propext" && name != "Classical.choice" && name != "Quot.sound") {
+        print "Unexpected proof axiom: " name
+        failed = 1
+      }
+    }
+  }
+  END { exit failed }
+' "$output/lean.log"
