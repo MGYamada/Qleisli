@@ -943,7 +943,18 @@ private def maxLegacyExponent := 126
 private def legacyNumeratorFits (numerator : Int) : Bool :=
   -legacySignedLimit ≤ numerator && numerator < legacySignedLimit
 
-private def legacyCoordinate (numerator : Int) (exponent : Nat) : Except Error Coefficient := do
+private theorem legacy_numerator_fits (numerator : Int)
+    (signed : -((2 : Int) ^ 127) ≤ numerator ∧ numerator < (2 : Int) ^ 127) :
+    legacyNumeratorFits numerator = true := by
+  obtain ⟨lower, upper⟩ := signed
+  unfold legacyNumeratorFits
+  have le : decide (-legacySignedLimit ≤ numerator) = true := decide_eq_true lower
+  have lt : decide (numerator < legacySignedLimit) = true := decide_eq_true upper
+  rw [le, lt]
+  rfl
+
+/-- Reduce a wide coordinate under the legacy normalization budget and storage limits. -/
+def legacyCoordinate (numerator : Int) (exponent : Nat) : Except Error Coefficient := do
   let value := normalize 128 numerator exponent
   if value.exponent > maxLegacyExponent || !legacyNumeratorFits value.numerator then throw .capacity
   return value
@@ -988,12 +999,7 @@ structure LegacyCoordinates.Valid (legacy : LegacyCoordinates) : Prop where
 private theorem legacyInput_valid (coordinate : Coefficient) (valid : LegacyCoordinateValid coordinate) :
     legacyInput coordinate = .ok coordinate := by
   obtain ⟨lower, upper, exponent, canonical⟩ := valid
-  have fits : legacyNumeratorFits coordinate.numerator = true := by
-    unfold legacyNumeratorFits
-    have lt : decide (coordinate.numerator < legacySignedLimit) = true := decide_eq_true upper
-    have le : decide (-legacySignedLimit ≤ coordinate.numerator) = true := decide_eq_true lower
-    rw [le, lt]
-    rfl
+  have fits := legacy_numerator_fits coordinate.numerator ⟨lower, upper⟩
   have within : ¬coordinate.exponent > maxLegacyExponent := by
     change ¬ coordinate.exponent > 126
     omega
@@ -1797,6 +1803,20 @@ private theorem normalize_agrees_with_reduction (sum : Int) (exponent : Nat)
         rw [← exactExponent, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
       _ = sum * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
 
+/-- A machine-sized exact reduction fixes the result of the production legacy coordinate check. -/
+theorem legacyCoordinate_of_reduction (numerator : Int) (exponent : Nat) (value : Coefficient)
+    (bound : numerator.natAbs < 2 ^ 128)
+    (fits : -((2 : Int) ^ 127) ≤ value.numerator ∧ value.numerator < (2 : Int) ^ 127)
+    (reduced : ∃ removed : Nat,
+      value.exponent + removed = exponent ∧ value.numerator * (2 : Int) ^ removed = numerator)
+    (canonical : value.exponent = 0 ∨ ¬ (2 : Int) ∣ value.numerator) :
+    legacyCoordinate numerator exponent = if 126 < value.exponent then .error .capacity else .ok value := by
+  unfold legacyCoordinate
+  rw [normalize_agrees_with_reduction numerator exponent bound value reduced canonical]
+  have numeratorFits := legacy_numerator_fits value.numerator fits
+  by_cases exceeds : 126 < value.exponent <;>
+    simp [maxLegacyExponent, exceeds, numeratorFits, pure, Except.pure] <;> rfl
+
 /-- Every exact dyadic reduction gives the same production phase result. -/
 theorem phaseReductionReference_spec (numerator : Int) (exponent : Nat) (value : Coefficient)
     (within : -((2 : Int) ^ 127) ≤ numerator ∧ numerator < (2 : Int) ^ 127)
@@ -2107,6 +2127,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedFromLegacy_canonical
 #print axioms checkedToLegacy_none_iff
 #print axioms checkedToLegacy_values
+#print axioms legacyCoordinate_of_reduction
 #print axioms decode_canonical
 #print axioms decode_refuses_oversized
 #print axioms phaseReductionReference_spec

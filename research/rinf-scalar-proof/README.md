@@ -138,6 +138,10 @@ model and the independent production Lean scalar before checking the proofs.
 - `LegacyReverseSupport.lean` checks the extracted Rust lookup against the
   four Lean basis phases. The public Rust inverse returns absence whenever
   the production Lean inverse sees a phase outside that basis.
+- `LegacyReverseDyadic.lean` relates the extracted Rust legacy coordinate
+  constructor to the production Lean coordinate reducer. It checks canonical
+  zero, exact cancellation of powers of two and the exponent limit after
+  reduction for every machine-sized input.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
