@@ -35,6 +35,9 @@ by at most 63 bits. The phase validation theorem equates the executable
 leading-bit check with the exact half-turn interval and derives the minimum
 exponent of a nonzero key. The optimized phase comparator agrees with exact
 comparison by cross multiplication for arbitrary numerators and exponents.
+The extracted Rust comparator and validator satisfy the same phase rules.
+The Rust proof covers every machine input and checks that the aligned shifts
+are in range and preserve all bits.
 These proofs cover coefficients and individual phase keys. Sparse basis
 uniqueness and denotation in the complex embedding remain open.
 

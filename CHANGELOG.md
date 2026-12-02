@@ -21,7 +21,8 @@ development milestones from the scope of their evidence.
   limit in the extracted Rust model and the production Lean implementation.
   Replay the extraction proofs in a dedicated GitHub Actions job.
   Prove exact dyadic coefficient normalization, uniqueness and idempotence,
-  exact phase ordering, and the nonzero phase-key exponent bound.
+  exact phase ordering, and the nonzero phase-key exponent bound. Check Rust
+  phase comparison and validation against the same exact rules.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

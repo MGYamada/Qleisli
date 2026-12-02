@@ -40,6 +40,13 @@ the research compiler before checking the proofs.
 - `Refusal.lean` proves the extracted `add_coefficients` returns the typed
   capacity variant on every exponent gap of at least 64, for both operand
   orders and all coefficient numerators.
+- `PhaseOrder.lean` checks the phase operations reached from the Rust decoder.
+  The extracted comparator agrees with exact dyadic comparison for every pair
+  of `u64` numerators and `u32` exponents. The proof checks the signed leading
+  positions and shows that equal-position alignment fits in 64 bits and
+  preserves the exact numerator. The extracted validator agrees with the
+  canonical zero, odd numerator and open half-turn rules proved for the Lean
+  phase validator.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
