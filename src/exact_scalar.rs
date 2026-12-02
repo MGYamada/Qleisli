@@ -115,52 +115,7 @@ pub struct SparseScalar(BTreeMap<Phase, Coefficient>);
 impl SparseScalar {
     /// Decode only the canonical ASCII encoding, with an LF ending each line.
     pub fn decode(wire: &str) -> Result<Self, ScalarError> {
-        if wire.len() > MAX_WIRE_BYTES {
-            return Err(ScalarError::Capacity);
-        }
-        let mut lines = wire
-            .strip_suffix('\n')
-            .ok_or(ScalarError::InvalidWire)?
-            .split('\n');
-        if lines.next() != Some(VERSION) {
-            return Err(ScalarError::InvalidWire);
-        }
-        let count: usize = decimal(lines.next(), false)?;
-        if count > MAX_TERMS {
-            return Err(ScalarError::Capacity);
-        }
-        let mut terms = BTreeMap::new();
-        for _ in 0..count {
-            let mut fields = lines.next().ok_or(ScalarError::InvalidWire)?.split(' ');
-            let phase = Phase {
-                numerator: decimal(fields.next(), false)?,
-                exponent: decimal(fields.next(), false)?,
-            };
-            let coeff = Coefficient {
-                numerator: decimal(fields.next(), true)?,
-                exponent: decimal(fields.next(), false)?,
-            };
-            if fields.next().is_some() {
-                return Err(ScalarError::InvalidWire);
-            }
-            if phase.exponent.max(coeff.exponent) > MAX_EXPONENT {
-                return Err(ScalarError::Capacity);
-            }
-            if !phase.valid()
-                || coeff.numerator == 0
-                || (coeff.exponent != 0 && coeff.numerator % 2 == 0)
-                || terms
-                    .last_key_value()
-                    .is_some_and(|(previous, _)| previous >= &phase)
-            {
-                return Err(ScalarError::InvalidWire);
-            }
-            terms.insert(phase, coeff);
-        }
-        if lines.next().is_some() {
-            return Err(ScalarError::InvalidWire);
-        }
-        Ok(Self(terms))
+        decode_wire(wire)
     }
 
     pub fn encode(&self) -> String {
@@ -198,6 +153,68 @@ impl SparseScalar {
         }
         Ok(Self(terms))
     }
+}
+
+fn decode_wire(wire: &str) -> Result<SparseScalar, ScalarError> {
+    if wire.len() > MAX_WIRE_BYTES {
+        return Err(ScalarError::Capacity);
+    }
+    let mut lines = wire
+        .strip_suffix('\n')
+        .ok_or(ScalarError::InvalidWire)?
+        .split('\n');
+    if lines.next() != Some(VERSION) {
+        return Err(ScalarError::InvalidWire);
+    }
+    let count: usize = decimal(lines.next(), false)?;
+    if count > MAX_TERMS {
+        return Err(ScalarError::Capacity);
+    }
+    let mut terms = BTreeMap::new();
+    let mut status = Ok(());
+    for _ in 0..count {
+        status = append_wire_term(&mut terms, lines.next());
+        if status.is_err() {
+            break;
+        }
+    }
+    status?;
+    if lines.next().is_some() {
+        return Err(ScalarError::InvalidWire);
+    }
+    Ok(SparseScalar(terms))
+}
+
+fn append_wire_term(
+    terms: &mut BTreeMap<Phase, Coefficient>,
+    line: Option<&str>,
+) -> Result<(), ScalarError> {
+    let mut fields = line.ok_or(ScalarError::InvalidWire)?.split(' ');
+    let phase = Phase {
+        numerator: decimal(fields.next(), false)?,
+        exponent: decimal(fields.next(), false)?,
+    };
+    let coeff = Coefficient {
+        numerator: decimal(fields.next(), true)?,
+        exponent: decimal(fields.next(), false)?,
+    };
+    if fields.next().is_some() {
+        return Err(ScalarError::InvalidWire);
+    }
+    if phase.exponent.max(coeff.exponent) > MAX_EXPONENT {
+        return Err(ScalarError::Capacity);
+    }
+    if !phase.valid()
+        || coeff.numerator == 0
+        || (coeff.exponent != 0 && coeff.numerator % 2 == 0)
+        || terms
+            .last_key_value()
+            .is_some_and(|(previous, _)| previous >= &phase)
+    {
+        return Err(ScalarError::InvalidWire);
+    }
+    terms.insert(phase, coeff);
+    Ok(())
 }
 
 fn decimal<T: std::str::FromStr>(field: Option<&str>, signed: bool) -> Result<T, ScalarError> {

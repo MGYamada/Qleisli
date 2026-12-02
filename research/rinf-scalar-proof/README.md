@@ -38,7 +38,11 @@ implementations, and validation of the compiler-to-model step, remain open.
 
 Extracting all of `crate::exact_scalar` from the same Cargo source reached the
 decoder's loop. The pinned Aeneas prepass stopped with `Early returns inside
-of loops are not supported yet`. The codec experiment therefore needs a loop
-that carries its result to the exit before returning it to the caller.
+of loops are not supported yet`. The decoder now carries its result to the
+loop exit. Extracting the reachable code from `exact_scalar::decode_wire`
+passes that prepass and stops at `str::strip_suffix`. Aeneas reports
+`Unimplemented` while translating Rust's `Pattern` and `ReverseSearcher`
+bounds. The next codec step is to check the canonical ASCII fields on byte
+slices using explicit bounds on lengths, offsets and decimal conversion.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
