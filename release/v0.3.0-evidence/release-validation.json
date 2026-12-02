@@ -1,0 +1,93 @@
+{
+  "artifacts": {
+    "qleisli-0.3.0-source.tar": {
+      "sha256": "e2bcc9b91ca6bf6de758f64c6c3a8f0fc57f7126ee027ae2d37f1ee378882bfa",
+      "size_bytes": 213032960
+    },
+    "qleisli-0.3.0-validation-evidence.zip": {
+      "sha256": "189b20a1d655c619a1dfa7b1fc013a63d3e32b7981bbc8e71062473b3b0f9918",
+      "size_bytes": 1001605
+    },
+    "qleisli-0.3.0.crate": {
+      "sha256": "d749a9371d117c728deb27c44f9d06419deb2118a5339e583b51c1653713bd3d",
+      "size_bytes": 9978824
+    },
+    "qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz": {
+      "sha256": "4281960c9654e07bf17bd6d3bdb36fb5ff652533f1e624180d1e10db72bbe67b",
+      "size_bytes": 32393101
+    },
+    "qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz.sha256": {
+      "sha256": "60491becea0d92f99a95e5554cf662ec1d0012a28c3e218a067183dd4e74c764",
+      "size_bytes": 115
+    },
+    "qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz": {
+      "sha256": "1e3c4e146e445283065dc5dee83321d984540bff0b538d4527f5e3db320fd9da",
+      "size_bytes": 35908252
+    },
+    "qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz.sha256": {
+      "sha256": "2d42018c83c44e1665bf7773bac3a7903157281e1962262ac8d99a53258cfa16",
+      "size_bytes": 119
+    }
+  },
+  "candidate": {
+    "commit": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+    "tree": "7469dafe42252ed852576f0fca2594e5a0fbfed3"
+  },
+  "ci": {
+    "attempt": 1,
+    "jobs_succeeded": 29,
+    "proof_lane": "full",
+    "url": "https://github.com/MGYamada/Qleisli/actions/runs/45042353176"
+  },
+  "companion_candidate": {
+    "artifact_id": 14767237970,
+    "commit": "b4010e93d14c27b755b3c72e6f02ec78fae4436c",
+    "dependency_kind": "candidate-package",
+    "hosts": [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-linux-musl"
+    ],
+    "version": "0.2.0"
+  },
+  "format": "qleisli.release-validation",
+  "identities": {
+    "edition": "2026",
+    "native_protocol": "qleisli.native-result 4",
+    "qrate_schema": 2
+  },
+  "issue_audit": {
+    "applicable": 125,
+    "approved_exclusions": [
+      39,
+      63
+    ],
+    "total": 127
+  },
+  "pre_tag": {
+    "artifact_id": 14762026954,
+    "attempt": 1,
+    "run": 45029110449
+  },
+  "product_version": "0.3.0",
+  "proof_scope": {
+    "admitted": 2,
+    "pending": 4
+  },
+  "release_scope": "complete-reviewed-feature-requirements",
+  "requirements": {
+    "base": "d0d73c48f6efe10d68a95387e9d22ad78dc62524",
+    "sha256": "00f95429a72489e3bdd2b41f20dc7859d53d25ece050496eae16119db419c53b",
+    "supplement_sha256": "beb43240bf8f1d254e1feec956bce739d9500955f27ec9ea803144ebfc20c781"
+  },
+  "status": "ready-scoped-candidate",
+  "tagline_review": {
+    "issue": 412,
+    "matches": [
+      "README.md",
+      "README.crates.md",
+      "GitHub release notes"
+    ]
+  },
+  "version": 1
+}

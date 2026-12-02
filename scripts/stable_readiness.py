@@ -1,4 +1,4 @@
-"""Validate the 0.3.0 stable supplement and its earlier Actions run.
+"""Bind stable requirements approval and validate the 0.3.0 tag evidence.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -28,6 +28,39 @@ TARGETS = {
 }
 TOOLS = {"qlirgo", "qlinties", "qlifmt", "qlidoc"}
 WORKFLOW_PATH = ".github/workflows/ci.yml"
+NEXT_REQUIREMENTS = "release/v0.3.1-requirements.json"
+NEXT_REQUIREMENTS_APPROVAL = "release/v0.3.1-requirements-approval.json"
+
+
+def approved_next_requirements(root, base, approval_commit):
+    """Read the requirements and approval from separately configured Git commits."""
+    from check_release_ready import COMMIT, digest, envelope, git, require
+
+    for commit, label in ((base, "requirements base"), (approval_commit, "approval commit")):
+        require(type(commit) is str and COMMIT.fullmatch(commit),
+                f"v0.3.1 requires an exact trusted {label}")
+        require(git(root, "--no-replace-objects", "rev-parse",
+                    commit + "^{commit}").decode().strip() == commit,
+                f"v0.3.1 {label} is not a commit")
+    require(base != approval_commit, "v0.3.1 requires a separate requirements approval commit")
+    raw = git(root, "--no-replace-objects", "show", f"{base}:{NEXT_REQUIREMENTS}")
+    approval = json_object(git(root, "--no-replace-objects", "show",
+                               f"{approval_commit}:{NEXT_REQUIREMENTS_APPROVAL}"),
+                           NEXT_REQUIREMENTS_APPROVAL)
+    envelope(approval, "stable-requirements-approval", {
+        "product_version", "requirements_base", "requirements_sha256",
+        "decision", "approver", "record",
+    })
+    require(approval["product_version"] == "0.3.1"
+            and approval["decision"] == "approved-before-release"
+            and approval["requirements_base"] == base
+            and approval["requirements_sha256"] == digest(raw),
+            "v0.3.1 approval does not bind the exact requirements base and digest")
+    require(approval["approver"] == "MGYamada" and type(approval["record"]) is str
+            and re.fullmatch(r"https://github\.com/MGYamada/Qleisli/(?:issues|pull)/[1-9][0-9]*"
+                             r"#issuecomment-[1-9][0-9]*", approval["record"]),
+            "v0.3.1 approval requires an attributable maintainer decision record")
+    return raw
 
 
 def requirements(root, base, baseline, snapshot):

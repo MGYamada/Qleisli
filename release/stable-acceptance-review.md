@@ -1,9 +1,11 @@
 # Qleisli 0.3.0 acceptance review packet
 
-Maintainer review is pending. The two stable indices refer to the candidate
-sources and to the separate proposed requirements base. The hosted pre-tag
-workflow must produce fresh full proof, native, distribution, clean-install
-and companion receipts from the final `main` commit in one run and attempt.
+Masahiko G. Yamada approved the exact stable requirements base, the tagged
+acceptance packet and retention of the published v0.3.0 release on 2026-11-30
+JST. This was a post-release decision. The [maintainer's recorded decision](https://github.com/MGYamada/Qleisli/issues/770#issuecomment-7265408805)
+and the [final audit](v0.3.0-evidence/README.md) give the approved identities
+and the technical evidence. The stable indices still bind the
+[original tagged packet](https://github.com/MGYamada/Qleisli/blob/c0bbd76238a773b3c532611782fe9d46fc2750be/release/stable-acceptance-review.md).
 
 ## Frozen audit and current evidence
 
@@ -14,7 +16,7 @@ and companion receipts from the final `main` commit in one run and attempt.
   at `ce71d151427af30f9fffe8d967524b905265701f` supplies the bytes for all
   224 historical evidence and review paths. Its recorded product and native
   reply identities remain `0.3.0-beta` and `qleisli.native-result 3`.
-- The [proposed stable requirements commit](https://github.com/MGYamada/Qleisli/commit/d0d73c48f6efe10d68a95387e9d22ad78dc62524)
+- The [stable requirements commit](https://github.com/MGYamada/Qleisli/commit/d0d73c48f6efe10d68a95387e9d22ad78dc62524)
   contains the same frozen audit and adds six stable criteria. The supplement
   SHA-256 is `beb43240bf8f1d254e1feec956bce739d9500955f27ec9ea803144ebfc20c781`.
   The supplement pins qlirgo `b4010e93d14c27b755b3c72e6f02ec78fae4436c`.

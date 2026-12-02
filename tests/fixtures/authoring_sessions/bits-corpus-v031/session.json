@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "task": "Width-indexed product oracle and Bernstein\u2013Vazirani corpus translation",
+  "baseline_commit": "0f2fb6839b7176de641d3b078e9d2686d91b316a",
+  "project_version": "0.3.0",
+  "author": "Codex",
+  "context": "README.md",
+  "kind": "informed_first_attempt",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Complete first modules retained before checking. The active sources use the same bytes.",
+      "sha256": {
+        "experiment.qli": "a7fa610d31f7d7c750f86a911f2a89e4d79c2c7d5fe6bfccfa9f96f6409f5d52",
+        "oracle.qli": "4bc80fac8d9811efae5128c26273bd286d5ef4e28249d81724ede62e47ca55ad",
+        "query.qli": "14482d1ea1c4025848e2e03ca6bb364083e25554b02ac21bc7a120bfd9fc5f6c"
+      },
+      "observations": [
+        "first-01.json",
+        "first-02.json",
+        "first-03.json",
+        "first-04.json",
+        "first-05.json",
+        "first-06.json",
+        "boundary-01.json",
+        "boundary-02.json",
+        "boundary-03.json",
+        "boundary-04.json",
+        "boundary-05.json",
+        "boundary-06.json",
+        "boundary-07.json",
+        "boundary-08.json"
+      ]
+    }
+  ]
+}

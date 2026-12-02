@@ -1,0 +1,40 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "--format=json",
+    "--entry=oracle::parity_phase",
+    "--module=oracle=tests/fixtures/authoring_sessions/bits-corpus-v031/first/oracle.qli",
+    "--module=query=tests/fixtures/authoring_sessions/bits-corpus-v031/first/query.qli",
+    "--module=experiment=tests/fixtures/authoring_sessions/bits-corpus-v031/first/experiment.qli",
+    "--nat=n=32",
+    "--nat=first=31",
+    "--nat=end=32",
+    "--lean-kernel=lean-kernel/.lake/build/bin/qleisli-kernel"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-02T10:36:46.474173+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "limit",
+        "severity": "error",
+        "message": "concrete quantum owner exceeds eight bits",
+        "primary": {
+          "module": "oracle",
+          "path": "tests/fixtures/authoring_sessions/bits-corpus-v031/first/oracle.qli",
+          "start": 845,
+          "end": 1146
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "raw_stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"limit\",\"severity\":\"error\",\"message\":\"concrete quantum owner exceeds eight bits\",\"primary\":{\"module\":\"oracle\",\"path\":\"tests/fixtures/authoring_sessions/bits-corpus-v031/first/oracle.qli\",\"start\":845,\"end\":1146},\"related\":[]}],\"result\":null}\n",
+  "raw_stderr": ""
+}
