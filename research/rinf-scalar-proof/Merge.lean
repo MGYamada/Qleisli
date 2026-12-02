@@ -155,18 +155,18 @@ theorem extracted_add_empty_right_refuses (value : SparseScalar) (oversized : MA
 private abbrev MergeState := SparseScalar × SparseScalar × Vec Term × Usize × Usize
 private abbrev MergeAnswer := core.result.Result SparseScalar ScalarError
 
-private structure MergeUpdate where
+structure MergeUpdate where
   term : Option Term
   leftAdvance : Nat
   rightAdvance : Nat
 
-private def phaseCompare (left right : Phase) : Ordering :=
+def phaseCompare (left right : Phase) : Ordering :=
   compare (left.numerator.val * 2 ^ right.exponent.val)
     (right.numerator.val * 2 ^ left.exponent.val)
 
 /-- The list-level step uses natural indices and exact phase order. Coefficient
 addition retains the extracted result so that its implementation can be verified separately. -/
-private def mergeStep (left right : Term) : Result (core.result.Result MergeUpdate ScalarError) :=
+def mergeStep (left right : Term) : Result (core.result.Result MergeUpdate ScalarError) :=
   match phaseCompare left.phase right.phase with
   | .lt => .ok (.Ok ⟨some left, 1, 0⟩)
   | .gt => .ok (.Ok ⟨some right, 0, 1⟩)
@@ -323,13 +323,13 @@ private theorem merge_step_bounds (left right : SparseScalar) (terms : Vec Term)
   dsimp only
   omega
 
-private abbrev ReferenceAnswer := core.result.Result (List Term) ScalarError
+abbrev ReferenceAnswer := core.result.Result (List Term) ScalarError
 
-private def referenceFinish (terms : List Term) : ReferenceAnswer :=
+def referenceFinish (terms : List Term) : ReferenceAnswer :=
   if MAX_TERMS.val < terms.length then .Err .Capacity else .Ok terms
 
 -- Fuel is at least the sum of the two input lengths at the checked entry point.
-private def referenceMerge : Nat → List Term → List Term → List Term → Result ReferenceAnswer
+def referenceMerge : Nat → List Term → List Term → List Term → Result ReferenceAnswer
   | 0, left, right, accumulator => .ok (referenceFinish (accumulator ++ left ++ right))
   | fuel + 1, left, right, accumulator =>
     match left, right with
@@ -363,7 +363,7 @@ private theorem reference_open (fuel : Nat) (left right accumulator : List Term)
   subst right
   rfl
 
-private def MergeMatches : ReferenceAnswer → MergeAnswer → Prop
+def MergeMatches : ReferenceAnswer → MergeAnswer → Prop
   | .Ok expected, .Ok actual => actual.val = expected
   | .Err expected, .Err actual => actual = expected
   | _, _ => False
@@ -505,7 +505,7 @@ theorem extracted_checked_add_matches_reference (left right : SparseScalar)
   · simpa using fits
   · simpa using ran
 
-private theorem spec_returns {α : Type} {operation : Result α} {p : Post α}
+theorem spec_returns {α : Type} {operation : Result α} {p : Post α}
     (checked : operation ⦃ p ⦄) : ∃ result, operation = .ok result ∧ p result := by
   cases operation using Result.cases with
   | ret actual => exact ⟨actual, rfl, (spec_ok _).1 checked⟩

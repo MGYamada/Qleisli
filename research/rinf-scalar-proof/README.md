@@ -80,6 +80,10 @@ model and the independent production Lean scalar before checking the proofs.
   The production module also proves that its complete merge loop follows a
   recursive list specification with exact dyadic phase comparison and that a
   successful output cannot exceed the combined input support.
+- `AdditionCorrespondence.lean` matches the two list specifications at
+  every step. It connects both public adders on corresponding term lists
+  throughout the codec's per-input limit, including identical exact
+  coordinates on success and the same typed refusal on capacity.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

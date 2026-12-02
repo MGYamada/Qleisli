@@ -47,6 +47,10 @@ For arbitrary input lists, the production Lean loop agrees with a recursive
 list specification that compares phase keys by exact cross multiplication.
 The public adder applies its 4,096-term capacity check to that result. A
 successful sum has at most as many terms as the two inputs combined.
+The full addition correspondence follows from that loop theorem, the
+extracted Rust merge proof, and the shared coefficient characterization.
+It covers all corresponding operand lists through the 4,096-term input
+limit, including exact output coordinates and typed capacity refusal.
 These proofs cover coefficients and individual phase keys. Sparse basis
 uniqueness and denotation in the complex embedding remain open.
 

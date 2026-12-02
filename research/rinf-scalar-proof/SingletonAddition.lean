@@ -15,30 +15,33 @@ private abbrev KernelTerm := QleisliKernel.RInfScalar.Term
 private abbrev KernelScalar := QleisliKernel.RInfScalar.Scalar
 private abbrev KernelError := QleisliKernel.RInfScalar.Error
 
-private def toKernelCoefficient (value : Coefficient) : KernelCoefficient :=
+def toKernelCoefficient (value : Coefficient) : KernelCoefficient :=
   ⟨value.numerator.val, value.exponent.val⟩
+
+def toKernelError : ScalarError → KernelError
+  | .Capacity => .capacity
+  | .InvalidWire => .invalidWire
 
 private def toKernelTerms (phase : KernelPhase) :
     CoefficientAnswer → Except KernelError (List KernelTerm)
   | .Ok none => .ok []
   | .Ok (some coefficient) => .ok [⟨phase, toKernelCoefficient coefficient⟩]
-  | .Err .Capacity => .error .capacity
-  | .Err .InvalidWire => .error .invalidWire
+  | .Err error => .error (toKernelError error)
 
-/-- The extracted Rust coefficient operation and the public Lean operation on
-equal-phase singleton supports return the same terms or the same typed error. -/
-theorem extracted_and_kernel_single_phase (phase : KernelPhase) (a b : Coefficient)
-    (left right : KernelScalar)
-    (leftTerms : left.terms = [⟨phase, toKernelCoefficient a⟩])
-    (rightTerms : right.terms = [⟨phase, toKernelCoefficient b⟩]) :
+def toKernelCoefficientResult : CoefficientAnswer → Except KernelError (Option KernelCoefficient)
+  | .Ok coefficient => .ok (coefficient.map toKernelCoefficient)
+  | .Err error => .error (toKernelError error)
+
+/-- The extracted Rust coefficient adder and the production Lean operation agree
+on the exact normalized result and on typed refusal. -/
+theorem extracted_coefficients_agree (a b : Coefficient) :
     add_coefficients a b ⦃ outcome =>
-      (QleisliKernel.RInfScalar.checkedAdd left right).map QleisliKernel.RInfScalar.Scalar.terms =
-        toKernelTerms phase outcome ⦄ := by
+      QleisliKernel.RInfScalar.coefficientAddReference (toKernelCoefficient a) (toKernelCoefficient b) =
+        toKernelCoefficientResult outcome ⦄ := by
   have leftFits : FitsCoefficient a.numerator.val := a.numerator.hBounds
   have rightFits : FitsCoefficient b.numerator.val := b.numerator.hBounds
-  have leanResult := QleisliKernel.RInfScalar.checkedAdd_single_phase
-    left right phase (toKernelCoefficient a) (toKernelCoefficient b) leftTerms rightTerms
-    leftFits rightFits
+  have leanResult := QleisliKernel.RInfScalar.coefficientAddReference_spec
+    (toKernelCoefficient a) (toKernelCoefficient b) leftFits rightFits
   apply spec_mono (extracted_coefficient_addition a b)
   intro result rustResult
   simp only [toKernelCoefficient] at leanResult
@@ -63,22 +66,37 @@ theorem extracted_and_kernel_single_phase (phase : KernelPhase) (a b : Coefficie
       · rw [ite_eq_left fits] at narrowed expected
         obtain ⟨coefficient, resultEq, numeratorEq, exponentEq⟩ := narrowed
         rw [resultEq]
-        simpa only [toKernelTerms, toKernelCoefficient, numeratorEq, exponentEq] using expected
+        simpa only [toKernelCoefficientResult, Option.map_some, toKernelCoefficient, numeratorEq, exponentEq] using expected
       · rw [ite_eq_right fits] at narrowed expected
         rw [narrowed]
         exact expected
+/-- The extracted Rust coefficient operation and the public Lean operation on
+equal-phase singleton supports return the same terms or the same typed error. -/
+theorem extracted_and_kernel_single_phase (phase : KernelPhase) (a b : Coefficient)
+    (left right : KernelScalar)
+    (leftTerms : left.terms = [⟨phase, toKernelCoefficient a⟩])
+    (rightTerms : right.terms = [⟨phase, toKernelCoefficient b⟩]) :
+    add_coefficients a b ⦃ outcome =>
+      (QleisliKernel.RInfScalar.checkedAdd left right).map QleisliKernel.RInfScalar.Scalar.terms =
+        toKernelTerms phase outcome ⦄ := by
+  apply spec_mono (extracted_coefficients_agree a b)
+  intro outcome shared
+  rw [QleisliKernel.RInfScalar.checkedAdd_single_phase_result left right phase
+    (toKernelCoefficient a) (toKernelCoefficient b) leftTerms rightTerms, shared]
+  cases outcome with
+  | Ok coefficient => cases coefficient <;> rfl
+  | Err error => cases error <;> rfl
 
-private def toKernelPhase (phase : Phase) : KernelPhase :=
+def toKernelPhase (phase : Phase) : KernelPhase :=
   ⟨phase.numerator.val, phase.exponent.val⟩
 
-private def toKernelTerm (term : Term) : KernelTerm :=
+def toKernelTerm (term : Term) : KernelTerm :=
   ⟨toKernelPhase term.phase, toKernelCoefficient term.coefficient⟩
 
-private def toKernelResult :
+def toKernelResult :
     core.result.Result SparseScalar ScalarError → Except KernelError (List KernelTerm)
   | .Ok terms => .ok (terms.val.map toKernelTerm)
-  | .Err .Capacity => .error .capacity
-  | .Err .InvalidWire => .error .invalidWire
+  | .Err error => .error (toKernelError error)
 
 /-- Public Rust and Lean sparse addition agree on mapped singleton operands
 with the same phase, including cancellation and the typed capacity refusal. -/
@@ -118,6 +136,7 @@ theorem extracted_and_kernel_checked_add_single_phase (phase : Phase) (a b : Coe
   | vis event continuation => exact ((spec_vis _ _).1 kernel).elim
   | div => exact (spec_div.1 kernel).elim
 
+#print axioms extracted_coefficients_agree
 #print axioms extracted_and_kernel_single_phase
 #print axioms extracted_and_kernel_checked_add_single_phase
 

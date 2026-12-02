@@ -531,77 +531,81 @@ private def merge (left right : List Term) : Except Error (List Term) :=
   (forIn ([:left.length + right.length] : Std.Legacy.Range)
     (⟨left, [], right⟩ : MergeState) merge_step).map finish_merge
 
+/-- The production coefficient operation used in the proof of the list merge. -/
+def coefficientAddReference (left right : Coefficient) : Except Error (Option Coefficient) :=
+  left.add right
+
 -- Proof-only specification for the merge loop. Each recursive call consumes
 -- one step of fuel and at least one input term.
-private def merge_reference : Nat → List Term → List Term → Except Error (List Term)
+def mergeReference : Nat → List Term → List Term → Except Error (List Term)
   | 0, left, right => .ok (left ++ right)
   | _ + 1, [], right => .ok right
   | _ + 1, left, [] => .ok left
   | fuel + 1, a :: as, b :: bs =>
     match compare (a.phase.numerator * 2 ^ b.phase.exponent)
         (b.phase.numerator * 2 ^ a.phase.exponent) with
-    | .lt => (merge_reference fuel as (b :: bs)).map (a :: ·)
-    | .gt => (merge_reference fuel (a :: as) bs).map (b :: ·)
+    | .lt => (mergeReference fuel as (b :: bs)).map (a :: ·)
+    | .gt => (mergeReference fuel (a :: as) bs).map (b :: ·)
     | .eq => do
-      let coefficient ← a.coefficient.add b.coefficient
-      let tail ← merge_reference fuel as bs
+      let coefficient ← coefficientAddReference a.coefficient b.coefficient
+      let tail ← mergeReference fuel as bs
       return coefficient.toList.map (Term.mk a.phase) ++ tail
 
 private theorem merge_loop_eq (indices : List Nat) (left right reversed : List Term) :
     (forIn indices (⟨left, reversed, right⟩ : MergeState) merge_step).map finish_merge =
-      (merge_reference indices.length left right).map (reversed.reverse ++ ·) := by
+      (mergeReference indices.length left right).map (reversed.reverse ++ ·) := by
   induction indices generalizing left right reversed with
-  | nil => simp [merge_reference, finish_merge, Except.map, pure, Except.pure, List.append_assoc]
+  | nil => simp [mergeReference, finish_merge, Except.map, pure, Except.pure, List.append_assoc]
   | cons index remaining ih =>
     rw [List.length_cons]
     cases left with
     | nil =>
-      simp [merge_step, merge_reference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+      simp [merge_step, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
     | cons a as =>
       cases right with
       | nil =>
-        simp [merge_step, merge_reference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+        simp [merge_step, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
       | cons b bs =>
         cases order : phaseOrder a.phase b.phase with
         | lt =>
           simp only [List.forIn_cons, merge_step, order, bind, Except.bind,
-            merge_reference, ← phase_order_exact]
+            mergeReference, ← phase_order_exact]
           rw [ih]
-          cases merge_reference remaining.length as (b :: bs) <;>
+          cases mergeReference remaining.length as (b :: bs) <;>
             simp [Except.map, List.reverse_cons, List.append_assoc]
         | gt =>
           simp only [List.forIn_cons, merge_step, order, bind, Except.bind,
-            merge_reference, ← phase_order_exact]
+            mergeReference, ← phase_order_exact]
           rw [ih]
-          cases merge_reference remaining.length (a :: as) bs <;>
+          cases mergeReference remaining.length (a :: as) bs <;>
             simp [Except.map, List.reverse_cons, List.append_assoc]
         | eq =>
           cases addition : a.coefficient.add b.coefficient with
           | error error =>
-            simp [merge_step, merge_reference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
+            simp [merge_step, mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
           | ok coefficient =>
             cases coefficient with
             | none =>
-              simp only [List.forIn_cons, merge_step, order, addition, bind, Except.bind,
+              simp only [List.forIn_cons, merge_step, order, coefficientAddReference, addition, bind, Except.bind,
                 pure, Except.pure, Option.toList, List.map_nil, List.nil_append,
-                merge_reference, ← phase_order_exact]
+                mergeReference, ← phase_order_exact]
               rw [ih]
-              cases merge_reference remaining.length as bs <;> rfl
+              cases mergeReference remaining.length as bs <;> rfl
             | some coefficient =>
-              simp only [List.forIn_cons, merge_step, order, addition, bind, Except.bind,
+              simp only [List.forIn_cons, merge_step, order, coefficientAddReference, addition, bind, Except.bind,
                 pure, Except.pure, Option.toList, List.map_cons, List.map_nil, List.cons_append,
-                List.nil_append, merge_reference, ← phase_order_exact]
+                List.nil_append, mergeReference, ← phase_order_exact]
               rw [ih]
-              cases merge_reference remaining.length as bs <;>
+              cases mergeReference remaining.length as bs <;>
                 simp [Except.map, List.reverse_cons, List.append_assoc]
 
 private theorem merge_eq_reference (left right : List Term) :
-    merge left right = merge_reference (left.length + right.length) left right := by
+    merge left right = mergeReference (left.length + right.length) left right := by
   unfold merge
   rw [Std.Legacy.Range.forIn_eq_forIn_range', merge_loop_eq]
   simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
     List.length_range', List.reverse_nil, List.nil_append]
-  cases merge_reference (left.length + right.length) left right <;> rfl
+  cases mergeReference (left.length + right.length) left right <;> rfl
 
 private theorem merge_empty_left (right : List Term) : merge [] right = .ok right := by
   cases right <;> simp [merge, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
@@ -645,11 +649,11 @@ private theorem merge_single_phase (phase : Phase) (left right : Coefficient) :
       simp [same, addition, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure,
         Except.pure, Except.map]
 
-private theorem checkedAdd_single_phase_result (left right : Scalar) (phase : Phase)
+theorem checkedAdd_single_phase_result (left right : Scalar) (phase : Phase)
     (a b : Coefficient) (leftTerms : left.terms = [⟨phase, a⟩]) (rightTerms : right.terms = [⟨phase, b⟩]) :
     (checkedAdd left right).map Scalar.terms =
-      (a.add b).map (fun coeff => coeff.toList.map (Term.mk phase)) := by
-  unfold checkedAdd
+      (coefficientAddReference a b).map (fun coeff => coeff.toList.map (Term.mk phase)) := by
+  unfold checkedAdd coefficientAddReference
   rw [leftTerms, rightTerms, merge_single_phase]
   cases addition : a.add b with
   | error failure => rfl
@@ -676,20 +680,18 @@ private theorem normalize_agrees_with_reduction (sum : Int) (exponent : Nat)
         rw [← exactExponent, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
       _ = sum * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
 
-/-- On singleton supports with an equal phase, the public Lean addition either
-refuses the exponent gap, removes a zero sum, or uses the canonical dyadic
-coefficient if its numerator fits. -/
-theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coefficient)
-    (leftTerms : left.terms = [⟨phase, a⟩]) (rightTerms : right.terms = [⟨phase, b⟩])
+/-- In the machine coefficient range, the production operation follows the
+canonical dyadic sum, the zero case, and the two capacity refusals. -/
+theorem coefficientAddReference_spec (a b : Coefficient)
     (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
     (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
     let exponent := max a.exponent b.exponent
     let sa := exponent - a.exponent
     let sb := exponent - b.exponent
     let sum := a.numerator * (2 : Int) ^ sa + b.numerator * (2 : Int) ^ sb
-    let observed := (checkedAdd left right).map Scalar.terms
+    let observed := coefficientAddReference a b
     if sa > 63 ∨ sb > 63 then observed = .error .capacity
-    else if sum = 0 then observed = .ok []
+    else if sum = 0 then observed = .ok none
     else ∀ coefficient : Coefficient,
       (∃ removed : Nat,
         coefficient.exponent + removed = exponent ∧
@@ -697,9 +699,9 @@ theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coe
       (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
       observed =
         if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
-        then .ok [⟨phase, coefficient⟩] else .error .capacity := by
+        then .ok (some coefficient) else .error .capacity := by
   dsimp only
-  rw [checkedAdd_single_phase_result left right phase a b leftTerms rightTerms]
+  unfold coefficientAddReference
   have signed (value : Int) :
       coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
     simp only [coefficientFits, signedLimit, Bool.and_eq_true]
@@ -726,40 +728,81 @@ theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coe
     let observed := (if (normalize 128 sum e).numerator = 0 then .ok none
       else if coefficientFits (normalize 128 sum e).numerator
         then .ok (some (normalize 128 sum e)) else .error .capacity :
-        Except Error (Option Coefficient)).map (fun coeff => coeff.toList.map (Term.mk phase))
-    change if sum = 0 then observed = .ok []
+        Except Error (Option Coefficient))
+    change if sum = 0 then observed = .ok none
       else ∀ coefficient : Coefficient,
         (∃ removed : Nat, coefficient.exponent + removed = e ∧
           coefficient.numerator * (2 : Int) ^ removed = sum) →
         (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
         observed =
           if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
-          then .ok [⟨phase, coefficient⟩] else .error .capacity
+          then .ok (some coefficient) else .error .capacity
     by_cases zero : sum = 0
     · simp only [zero, ite_true, observed]
       rfl
     · simp only [zero, ite_false, observed, normalizedNonzero zero]
       intro coefficient reduced canonical
       rw [normalize_agrees_with_reduction sum e bound coefficient reduced canonical]
-      simp only [signed]
+      simp only [signed] <;> rfl
+
+
+/-- On singleton supports with an equal phase, the public Lean addition either
+refuses the exponent gap, removes a zero sum, or uses the canonical dyadic
+coefficient if its numerator fits. -/
+theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coefficient)
+    (leftTerms : left.terms = [⟨phase, a⟩]) (rightTerms : right.terms = [⟨phase, b⟩])
+    (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
+    (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
+    let exponent := max a.exponent b.exponent
+    let sa := exponent - a.exponent
+    let sb := exponent - b.exponent
+    let sum := a.numerator * (2 : Int) ^ sa + b.numerator * (2 : Int) ^ sb
+    let observed := (checkedAdd left right).map Scalar.terms
+    if sa > 63 ∨ sb > 63 then observed = .error .capacity
+    else if sum = 0 then observed = .ok []
+    else ∀ coefficient : Coefficient,
+      (∃ removed : Nat,
+        coefficient.exponent + removed = exponent ∧
+          coefficient.numerator * (2 : Int) ^ removed = sum) →
+      (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
+      observed =
+        if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
+        then .ok [⟨phase, coefficient⟩] else .error .capacity := by
+  dsimp only
+  rw [checkedAdd_single_phase_result left right phase a b leftTerms rightTerms]
+  have shared := coefficientAddReference_spec a b leftFits rightFits
+  dsimp only at shared
+  by_cases gap : max a.exponent b.exponent - a.exponent > 63 ∨
+      max a.exponent b.exponent - b.exponent > 63
+  · simp only [gap, ite_true] at shared ⊢
+    rw [shared] <;> rfl
+  · simp only [gap, ite_false] at shared ⊢
+    by_cases zero :
+        a.numerator * (2 : Int) ^ (max a.exponent b.exponent - a.exponent) +
+          b.numerator * (2 : Int) ^ (max a.exponent b.exponent - b.exponent) = 0
+    · simp only [zero, ite_true] at shared ⊢
+      rw [shared] <;> rfl
+    · simp only [zero, ite_false] at shared ⊢
+      intro coefficient reduced canonical
+      rw [shared coefficient reduced canonical]
       split <;> rfl
 
 /-- The public Lean adder follows the list merge specification for both
 successful output and refusal. Its term limit is checked on the final list. -/
 theorem checkedAdd_eq_reference (left right : Scalar) :
     (checkedAdd left right).map Scalar.terms = (do
-      let terms ← merge_reference (left.terms.length + right.terms.length) left.terms right.terms
+      let terms ← mergeReference (left.terms.length + right.terms.length) left.terms right.terms
       if terms.length > 4096 then .error .capacity else .ok terms) := by
   unfold checkedAdd
   rw [merge_eq_reference]
-  cases reference : merge_reference (left.terms.length + right.terms.length) left.terms right.terms with
+  cases reference : mergeReference (left.terms.length + right.terms.length) left.terms right.terms with
   | error error => rfl
   | ok terms =>
     by_cases limit : terms.length > 4096 <;>
       simp [bind, Except.bind, pure, Except.pure, maxTerms, limit, Except.map] <;> rfl
 
 private theorem merge_reference_bound (fuel : Nat) (left right output : List Term)
-    (evaluated : merge_reference fuel left right = .ok output) :
+    (evaluated : mergeReference fuel left right = .ok output) :
     output.length ≤ left.length + right.length := by
   induction fuel generalizing left right output with
   | zero =>
@@ -778,33 +821,33 @@ private theorem merge_reference_bound (fuel : Nat) (left right output : List Ter
       | cons b bs =>
         cases order : phaseOrder a.phase b.phase with
         | lt =>
-          cases suffix : merge_reference fuel as (b :: bs) with
-          | error error => simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+          cases suffix : mergeReference fuel as (b :: bs) with
+          | error error => simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
           | ok terms =>
             have shorter := ih as (b :: bs) terms suffix
-            simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+            simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
             subst output
             simp only [List.length_cons] at shorter ⊢
             omega
         | gt =>
-          cases suffix : merge_reference fuel (a :: as) bs with
-          | error error => simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+          cases suffix : mergeReference fuel (a :: as) bs with
+          | error error => simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
           | ok terms =>
             have shorter := ih (a :: as) bs terms suffix
-            simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+            simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
             subst output
             simp only [List.length_cons] at shorter ⊢
             omega
         | eq =>
           cases addition : a.coefficient.add b.coefficient with
-          | error error => simp [merge_reference, ← phase_order_exact, order, addition, bind, Except.bind] at evaluated
+          | error error => simp [mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind] at evaluated
           | ok coefficient =>
-            cases suffix : merge_reference fuel as bs with
+            cases suffix : mergeReference fuel as bs with
             | error error =>
-              simp [merge_reference, ← phase_order_exact, order, addition, suffix, bind, Except.bind] at evaluated
+              simp [mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, suffix, bind, Except.bind] at evaluated
             | ok terms =>
               have shorter := ih as bs terms suffix
-              simp [merge_reference, ← phase_order_exact, order, addition, suffix, bind, Except.bind, pure, Except.pure]
+              simp [mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, suffix, bind, Except.bind, pure, Except.pure]
                 at evaluated
               subst output
               cases coefficient <;> simp only [Option.toList, List.map_nil, List.map_cons,
@@ -817,7 +860,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
     result.terms.length ≤ left.terms.length + right.terms.length := by
   have computed := checkedAdd_eq_reference left right
   rw [added] at computed
-  cases reference : merge_reference (left.terms.length + right.terms.length) left.terms right.terms with
+  cases reference : mergeReference (left.terms.length + right.terms.length) left.terms right.terms with
   | error error => simp [reference, Except.map, bind, Except.bind] at computed
   | ok terms =>
     rw [reference] at computed
@@ -837,6 +880,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms Coefficient.add_of_fits
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
+#print axioms coefficientAddReference_spec
 #print axioms checkedAdd_single_phase
 #print axioms checkedAdd_eq_reference
 #print axioms checkedAdd_support_bound
