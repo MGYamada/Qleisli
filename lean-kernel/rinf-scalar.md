@@ -43,6 +43,10 @@ The original support is returned through 4,096 terms, and a larger support
 returns the typed capacity error.
 The two public adders also agree on corresponding singleton supports with
 the same phase, including cancellation and capacity refusal.
+For arbitrary input lists, the production Lean loop agrees with a recursive
+list specification that compares phase keys by exact cross multiplication.
+The public adder applies its 4,096-term capacity check to that result. A
+successful sum has at most as many terms as the two inputs combined.
 These proofs cover coefficients and individual phase keys. Sparse basis
 uniqueness and denotation in the complex embedding remain open.
 

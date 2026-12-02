@@ -77,6 +77,9 @@ model and the independent production Lean scalar before checking the proofs.
   production Lean `checkedAdd` on mapped singleton supports with an equal
   phase. Canonical coefficient uniqueness gives the same terms, including
   an empty result for cancellation, or the same typed capacity refusal.
+  The production module also proves that its complete merge loop follows a
+  recursive list specification with exact dyadic phase comparison and that a
+  successful output cannot exceed the combined input support.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

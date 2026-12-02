@@ -35,6 +35,8 @@ development milestones from the scope of their evidence.
   length fits in a machine word, including every pair within the input limit.
   Prove the public Rust and Lean adders agree for corresponding single-term
   supports with the same phase.
+  Name the Lean merge state and prove the loop follows the recursive list
+  specification. Bound successful output by the combined input support.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

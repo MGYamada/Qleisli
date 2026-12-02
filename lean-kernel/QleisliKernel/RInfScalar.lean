@@ -505,34 +505,109 @@ def encode (scalar : Scalar) : String :=
   String.join (header :: scalar.terms.map fun ⟨phase, coeff⟩ =>
     s!"{phase.numerator} {phase.exponent} {coeff.numerator} {coeff.exponent}\n")
 
-private def merge (left right : List Term) : Except Error (List Term) := do
-  let mut left := left
-  let mut right := right
-  let mut reversed := []
-  -- Every iteration consumes a term from one or both phase-ordered supports.
-  for _ in [:left.length + right.length] do
-    match left, right with
-    | [], _ | _, [] => break
-    | a :: as, b :: bs =>
-      match phaseOrder a.phase b.phase with
-      | .lt =>
-        left := as
-        reversed := a :: reversed
-      | .gt =>
-        right := bs
-        reversed := b :: reversed
-      | .eq => do
-        if let some coefficient ← a.coefficient.add b.coefficient then
-          reversed := ⟨a.phase, coefficient⟩ :: reversed
-        left := as
-        right := bs
-  return reversed.reverse ++ left ++ right
+private structure MergeState where
+  left : List Term
+  reversed : List Term
+  right : List Term
+
+private def merge_step (_ : Nat) (state : MergeState) : Except Error (ForInStep MergeState) :=
+  let ⟨left, reversed, right⟩ := state
+  match left, right with
+  | [], _ | _, [] => .ok (.done state)
+  | a :: as, b :: bs =>
+    match phaseOrder a.phase b.phase with
+    | .lt => .ok (.yield ⟨as, a :: reversed, right⟩)
+    | .gt => .ok (.yield ⟨left, b :: reversed, bs⟩)
+    | .eq => do
+      let coefficient ← a.coefficient.add b.coefficient
+      match coefficient with
+      | none => .ok (.yield ⟨as, reversed, bs⟩)
+      | some value => .ok (.yield ⟨as, ⟨a.phase, value⟩ :: reversed, bs⟩)
+
+private def finish_merge (state : MergeState) : List Term :=
+  state.reversed.reverse ++ state.left ++ state.right
+
+private def merge (left right : List Term) : Except Error (List Term) :=
+  (forIn ([:left.length + right.length] : Std.Legacy.Range)
+    (⟨left, [], right⟩ : MergeState) merge_step).map finish_merge
+
+-- Proof-only specification for the merge loop. Each recursive call consumes
+-- one step of fuel and at least one input term.
+private def merge_reference : Nat → List Term → List Term → Except Error (List Term)
+  | 0, left, right => .ok (left ++ right)
+  | _ + 1, [], right => .ok right
+  | _ + 1, left, [] => .ok left
+  | fuel + 1, a :: as, b :: bs =>
+    match compare (a.phase.numerator * 2 ^ b.phase.exponent)
+        (b.phase.numerator * 2 ^ a.phase.exponent) with
+    | .lt => (merge_reference fuel as (b :: bs)).map (a :: ·)
+    | .gt => (merge_reference fuel (a :: as) bs).map (b :: ·)
+    | .eq => do
+      let coefficient ← a.coefficient.add b.coefficient
+      let tail ← merge_reference fuel as bs
+      return coefficient.toList.map (Term.mk a.phase) ++ tail
+
+private theorem merge_loop_eq (indices : List Nat) (left right reversed : List Term) :
+    (forIn indices (⟨left, reversed, right⟩ : MergeState) merge_step).map finish_merge =
+      (merge_reference indices.length left right).map (reversed.reverse ++ ·) := by
+  induction indices generalizing left right reversed with
+  | nil => simp [merge_reference, finish_merge, Except.map, pure, Except.pure, List.append_assoc]
+  | cons index remaining ih =>
+    rw [List.length_cons]
+    cases left with
+    | nil =>
+      simp [merge_step, merge_reference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+    | cons a as =>
+      cases right with
+      | nil =>
+        simp [merge_step, merge_reference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+      | cons b bs =>
+        cases order : phaseOrder a.phase b.phase with
+        | lt =>
+          simp only [List.forIn_cons, merge_step, order, bind, Except.bind,
+            merge_reference, ← phase_order_exact]
+          rw [ih]
+          cases merge_reference remaining.length as (b :: bs) <;>
+            simp [Except.map, List.reverse_cons, List.append_assoc]
+        | gt =>
+          simp only [List.forIn_cons, merge_step, order, bind, Except.bind,
+            merge_reference, ← phase_order_exact]
+          rw [ih]
+          cases merge_reference remaining.length (a :: as) bs <;>
+            simp [Except.map, List.reverse_cons, List.append_assoc]
+        | eq =>
+          cases addition : a.coefficient.add b.coefficient with
+          | error error =>
+            simp [merge_step, merge_reference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
+          | ok coefficient =>
+            cases coefficient with
+            | none =>
+              simp only [List.forIn_cons, merge_step, order, addition, bind, Except.bind,
+                pure, Except.pure, Option.toList, List.map_nil, List.nil_append,
+                merge_reference, ← phase_order_exact]
+              rw [ih]
+              cases merge_reference remaining.length as bs <;> rfl
+            | some coefficient =>
+              simp only [List.forIn_cons, merge_step, order, addition, bind, Except.bind,
+                pure, Except.pure, Option.toList, List.map_cons, List.map_nil, List.cons_append,
+                List.nil_append, merge_reference, ← phase_order_exact]
+              rw [ih]
+              cases merge_reference remaining.length as bs <;>
+                simp [Except.map, List.reverse_cons, List.append_assoc]
+
+private theorem merge_eq_reference (left right : List Term) :
+    merge left right = merge_reference (left.length + right.length) left right := by
+  unfold merge
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', merge_loop_eq]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
+    List.length_range', List.reverse_nil, List.nil_append]
+  cases merge_reference (left.length + right.length) left right <;> rfl
 
 private theorem merge_empty_left (right : List Term) : merge [] right = .ok right := by
-  cases right <;> simp [merge, List.range'_succ, bind, Except.bind, pure, Except.pure]
+  cases right <;> simp [merge, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
 
 private theorem merge_empty_right (left : List Term) : merge left [] = .ok left := by
-  cases left <;> simp [merge, List.range'_succ, bind, Except.bind, pure, Except.pure]
+  cases left <;> simp [merge, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure, Except.pure, Except.map]
 
 def checkedAdd (a b : Scalar) : Except Error Scalar := do
   let terms ← merge a.terms b.terms
@@ -564,9 +639,11 @@ private theorem merge_single_phase (phase : Phase) (left right : Coefficient) :
   unfold merge
   cases addition : left.add right with
   | error failure =>
-    simp [same, addition, List.range'_succ, bind, Except.bind, pure, Except.pure] <;> rfl
+    simp [same, addition, merge_step, List.range'_succ, bind, Except.bind, Except.map]
   | ok coeff =>
-    cases coeff <;> simp [same, addition, List.range'_succ, bind, Except.bind, pure, Except.pure] <;> rfl
+    cases coeff <;>
+      simp [same, addition, merge_step, finish_merge, List.range'_succ, bind, Except.bind, pure,
+        Except.pure, Except.map]
 
 private theorem checkedAdd_single_phase_result (left right : Scalar) (phase : Phase)
     (a b : Coefficient) (leftTerms : left.terms = [⟨phase, a⟩]) (rightTerms : right.terms = [⟨phase, b⟩]) :
@@ -667,6 +744,90 @@ theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coe
       simp only [signed]
       split <;> rfl
 
+/-- The public Lean adder follows the list merge specification for both
+successful output and refusal. Its term limit is checked on the final list. -/
+theorem checkedAdd_eq_reference (left right : Scalar) :
+    (checkedAdd left right).map Scalar.terms = (do
+      let terms ← merge_reference (left.terms.length + right.terms.length) left.terms right.terms
+      if terms.length > 4096 then .error .capacity else .ok terms) := by
+  unfold checkedAdd
+  rw [merge_eq_reference]
+  cases reference : merge_reference (left.terms.length + right.terms.length) left.terms right.terms with
+  | error error => rfl
+  | ok terms =>
+    by_cases limit : terms.length > 4096 <;>
+      simp [bind, Except.bind, pure, Except.pure, maxTerms, limit, Except.map] <;> rfl
+
+private theorem merge_reference_bound (fuel : Nat) (left right output : List Term)
+    (evaluated : merge_reference fuel left right = .ok output) :
+    output.length ≤ left.length + right.length := by
+  induction fuel generalizing left right output with
+  | zero =>
+    have terms : left ++ right = output := Except.ok.inj evaluated
+    simp [← terms, List.length_append]
+  | succ fuel ih =>
+    cases left with
+    | nil =>
+      have terms : right = output := Except.ok.inj evaluated
+      simp [← terms]
+    | cons a as =>
+      cases right with
+      | nil =>
+        have terms : a :: as = output := Except.ok.inj evaluated
+        simp [← terms]
+      | cons b bs =>
+        cases order : phaseOrder a.phase b.phase with
+        | lt =>
+          cases suffix : merge_reference fuel as (b :: bs) with
+          | error error => simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+          | ok terms =>
+            have shorter := ih as (b :: bs) terms suffix
+            simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+            subst output
+            simp only [List.length_cons] at shorter ⊢
+            omega
+        | gt =>
+          cases suffix : merge_reference fuel (a :: as) bs with
+          | error error => simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+          | ok terms =>
+            have shorter := ih (a :: as) bs terms suffix
+            simp [merge_reference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+            subst output
+            simp only [List.length_cons] at shorter ⊢
+            omega
+        | eq =>
+          cases addition : a.coefficient.add b.coefficient with
+          | error error => simp [merge_reference, ← phase_order_exact, order, addition, bind, Except.bind] at evaluated
+          | ok coefficient =>
+            cases suffix : merge_reference fuel as bs with
+            | error error =>
+              simp [merge_reference, ← phase_order_exact, order, addition, suffix, bind, Except.bind] at evaluated
+            | ok terms =>
+              have shorter := ih as bs terms suffix
+              simp [merge_reference, ← phase_order_exact, order, addition, suffix, bind, Except.bind, pure, Except.pure]
+                at evaluated
+              subst output
+              cases coefficient <;> simp only [Option.toList, List.map_nil, List.map_cons,
+                List.nil_append, List.cons_append, List.length_cons] <;> omega
+
+/-- Successful sparse addition never creates more terms than the inputs
+contain in total. -/
+theorem checkedAdd_support_bound (left right result : Scalar)
+    (added : checkedAdd left right = .ok result) :
+    result.terms.length ≤ left.terms.length + right.terms.length := by
+  have computed := checkedAdd_eq_reference left right
+  rw [added] at computed
+  cases reference : merge_reference (left.terms.length + right.terms.length) left.terms right.terms with
+  | error error => simp [reference, Except.map, bind, Except.bind] at computed
+  | ok terms =>
+    rw [reference] at computed
+    by_cases limit : 4096 < terms.length
+    · simp [limit, Except.map, bind, Except.bind] at computed
+    · have exactTerms : result.terms = terms := by
+        simpa [limit, Except.map, bind, Except.bind] using computed
+      rw [exactTerms]
+      exact merge_reference_bound _ _ _ _ reference
+
 #print axioms phase_order_exact
 #print axioms Phase.valid_iff
 #print axioms Phase.valid_nonzero_exponent
@@ -677,5 +838,7 @@ theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coe
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
 #print axioms checkedAdd_single_phase
+#print axioms checkedAdd_eq_reference
+#print axioms checkedAdd_support_bound
 
 end QleisliKernel.RInfScalar
