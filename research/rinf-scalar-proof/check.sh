@@ -60,6 +60,7 @@ lean_check -R "$proof" -o "$output/SingletonAddition.olean" "$proof/SingletonAdd
 lean_check -R "$proof" -o "$output/AdditionCorrespondence.olean" "$proof/AdditionCorrespondence.lean"
 lean_check -R "$proof" -o "$output/NegationCorrespondence.olean" "$proof/NegationCorrespondence.lean"
 lean_check -R "$proof" -o "$output/PhaseReduction.olean" "$proof/PhaseReduction.lean"
+lean_check "$proof/PhaseProduct.lean"
 lean_check "$proof/ConjugationCorrespondence.lean"
 lean_check "$proof/SubtractionCorrespondence.lean"
 lean_check "$proof/WireRefusal.lean"

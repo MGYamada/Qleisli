@@ -96,6 +96,10 @@ quotient. The public constructors then agree on exact terms and errors for
 every machine input. The public conjugation proof relates each reversed Rust
 index to the corresponding term in the production Lean list, including the
 zero-phase term and the capacity errors from phase reduction and negation.
+The phase product proof checks the exact widened shifts and sum, the signed
+representative for a whole-turn wrap, and the typed refusal on both sides.
+It also proves that a rejected phase gap leaves an odd numerator above 64
+bits and below the half turn.
 Sparse basis uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked
