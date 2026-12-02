@@ -482,6 +482,9 @@ jobs:
         run: cargo +1.98.1 fetch
       - name: Prepare the required native acceptance runtime
         uses: ./.github/actions/native-runtime
+      - name: Check sparse exact scalar addition and canonical transfer
+        working-directory: lean-kernel
+        run: lake env lean -DwarningAsError=true --run ../tests/fixtures/rinf_scalar/Conformance.lean
       - name: Replay retained proof reductions and refactoring equivalence
         if: needs.changes.outputs.proof_lane == 'full'
         working-directory: lean-kernel
