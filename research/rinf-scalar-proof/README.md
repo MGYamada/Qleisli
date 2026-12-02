@@ -173,6 +173,9 @@ model and the independent production Lean scalar before checking the proofs.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
+- `DecimalWriter.lean` proves that the extracted Rust field writer appends
+  the canonical decimal digits and separator for every `u64` value when
+  there is room for the bytes. Its proof traces both extracted writer loops.
 - `WireDecode.lean` proves the extracted Rust decoder accepts the canonical
   UTF-8 bytes `rinfty-sparse-v1\n0\n`, including its framing, version and decimal
   count, and returns empty support. `WireSuccess.lean` proves the encoder emits

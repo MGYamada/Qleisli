@@ -77,6 +77,7 @@ lean_check "$proof/ConjugationCorrespondence.lean"
 lean_check "$proof/SubtractionCorrespondence.lean"
 lean_check "$proof/WireRefusal.lean"
 lean_check -R "$proof" -o "$output/WireDecode.olean" "$proof/WireDecode.lean"
+lean_check -R "$proof" -o "$output/DecimalWriter.olean" "$proof/DecimalWriter.lean"
 lean_check "$proof/WireSuccess.lean"
 
 awk '
