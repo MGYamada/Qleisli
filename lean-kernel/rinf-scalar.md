@@ -80,6 +80,12 @@ pair of corresponding operand lists through the 4,096-term input limit,
 including sign reversal of unmatched terms, cancellation, and typed errors.
 The public negation proof relates every corresponding term list and checks
 the exact sign change and typed refusal throughout the extracted Rust loop.
+The signed phase proof identifies the extracted Rust low bits with the
+Euclidean remainder and its sign bit with the parity of the half-turn
+quotient. The public constructors then agree on exact terms and errors for
+every machine input. The public conjugation proof relates each reversed Rust
+index to the corresponding term in the production Lean list, including the
+zero-phase term and the capacity errors from phase reduction and negation.
 Sparse basis uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked

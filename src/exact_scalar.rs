@@ -194,7 +194,7 @@ impl Term {
 
     fn checked_conj(self) -> Result<Self, ScalarError> {
         let (phase, negative) =
-            Phase::reduce_signed(-i128::from(self.phase.numerator), self.phase.exponent)?;
+            Phase::reduce_signed(-(self.phase.numerator as i128), self.phase.exponent)?;
         let reflected = Self { phase, ..self };
         if negative {
             reflected.checked_neg()

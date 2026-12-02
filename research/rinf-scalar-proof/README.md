@@ -66,6 +66,12 @@ model and the independent production Lean scalar before checking the proofs.
   production Lean result and typed errors for every corresponding pair of
   operand supports through the 4,096-term input limit. The output support
   limit is applied after cancellation.
+- `PhaseReduction.lean` matches the extracted Rust mask, signed shift, and
+  parity test with the production Lean half-turn reduction. It checks zero,
+  one and public signed phase construction for all machine input coordinates.
+- `ConjugationCorrespondence.lean` matches the extracted Rust conjugation
+  loop with the production Lean traversal. The proof covers the retained
+  constant term, exact reflected coordinates, and typed refusals.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both

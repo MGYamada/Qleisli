@@ -46,6 +46,8 @@ development milestones from the scope of their evidence.
   Construct zero, one and signed dyadic phases in the bounded scalar core.
   Reuse half-turn reduction for conjugation and check the canonical bytes
   against the Julia reference.
+  Prove Rust–Lean correspondence for these constructors and conjugation,
+  including exact half-turn remainders and typed capacity errors.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

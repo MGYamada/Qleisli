@@ -169,21 +169,36 @@ private def normalize (fuel : Nat) (numerator : Int) (exponent : Nat) : Coeffici
 
 private def Phase.zero : Phase := ⟨0, 0⟩
 
-private def Phase.reduceSigned (numerator : Int) (exponent : Nat) : Except Error (Phase × Bool) := do
-  if numerator < -((2 : Int) ^ 127) || numerator ≥ (2 : Int) ^ 127 then throw .capacity
-  if numerator == 0 then return (.zero, false)
-  let reduced := normalize 128 numerator exponent
-  if reduced.exponent == 0 then return (.zero, false)
-  if reduced.exponent > maxExponent then throw .capacity
-  let (remainder, negative) ←
-    if reduced.exponent ≤ 128 then
-      let half := (2 : Int) ^ (reduced.exponent - 1)
-      pure (reduced.numerator % half, (reduced.numerator / half) % 2 != 0)
-    else if reduced.numerator < 0 then throw .capacity
-    else pure (reduced.numerator, false)
-  if remainder.toNat ≥ unsignedLimit then throw .capacity
-  let phase := if remainder == 0 then Phase.zero else ⟨remainder.toNat, reduced.exponent⟩
-  return (phase, negative)
+theorem phase_zero_coordinates : Phase.zero = ⟨0, 0⟩ := rfl
+
+/-- Store a half-turn remainder and preserve the quotient's sign bit. -/
+def phaseFromRemainder (remainder exponent : Nat) (negative : Bool) : Except Error (Phase × Bool) :=
+  if remainder ≥ unsignedLimit then .error .capacity
+  else .ok (if remainder = 0 then Phase.zero else ⟨remainder, exponent⟩, negative)
+
+/-- Reduce an already normalized signed dyadic coordinate to the phase basis. -/
+def phaseReductionSpec (numerator : Int) (exponent : Nat) : Except Error (Phase × Bool) :=
+  if exponent = 0 then .ok (.zero, false)
+  else if exponent > maxExponent then .error .capacity
+  else if exponent ≤ 128 then
+    let half := (2 : Int) ^ (exponent - 1)
+    phaseFromRemainder (numerator % half).toNat exponent ((numerator / half) % 2 != 0)
+  else if numerator < 0 then .error .capacity
+  else phaseFromRemainder numerator.toNat exponent false
+
+private def Phase.reduceSigned (numerator : Int) (exponent : Nat) : Except Error (Phase × Bool) :=
+  if numerator < -((2 : Int) ^ 127) ∨ (2 : Int) ^ 127 ≤ numerator then .error .capacity
+  else if numerator = 0 then .ok (.zero, false)
+  else
+    let reduced := normalize 128 numerator exponent
+    phaseReductionSpec reduced.numerator reduced.exponent
+
+/-- The production reduction used by signed phase construction and conjugation. -/
+def phaseReductionReference := Phase.reduceSigned
+
+theorem phaseReductionReference_zero (exponent : Nat) :
+    phaseReductionReference 0 exponent = .ok (⟨0, 0⟩, false) := by
+  rfl
 
 private theorem normalize_zero (n : Int) (e : Nat) : normalize 0 n e = ⟨n, e⟩ := rfl
 
@@ -523,6 +538,8 @@ private def phaseTerm (phase : Phase) (negative : Bool) : Scalar :=
 
 def one : Scalar := phaseTerm .zero false
 
+theorem one_terms : one.terms = [⟨⟨0, 0⟩, ⟨1, 0⟩⟩] := rfl
+
 /-- Construct the exponential of a signed dyadic turn. -/
 def checkedPhase (numerator : Int) (exponent : Nat) : Except Error Scalar := do
   let (phase, negative) ← Phase.reduceSigned numerator exponent
@@ -711,6 +728,33 @@ def checkedNeg (scalar : Scalar) : Except Error Scalar :=
 
 /-- The term operation used by public sign reversal. -/
 def termNegReference (term : Term) : Except Error Term := term.checkedNeg
+
+/-- The term operation used by public conjugation. -/
+def termConjReference (term : Term) : Except Error Term := term.checkedConj
+
+theorem termConjReference_reduction (term : Term) :
+    termConjReference term =
+      (phaseReductionReference (-Int.ofNat term.phase.numerator) term.phase.exponent).bind
+        (fun (phase, negative) =>
+          let reflected := { term with phase }
+          if negative then termNegReference reflected else .ok reflected) := rfl
+
+theorem checkedConj_terms (scalar : Scalar) :
+    (checkedConj scalar).map Scalar.terms =
+      match scalar.terms with
+      | [] => .ok []
+      | first :: rest =>
+        if first.phase.numerator = 0 then (rest.reverse.mapM termConjReference).map (first :: ·)
+        else ((first :: rest).reverse.mapM termConjReference) := by
+  unfold checkedConj termConjReference
+  cases terms : scalar.terms with
+  | nil => simp [Except.map, terms]
+  | cons first rest =>
+    by_cases zero : first.phase.numerator = 0
+    · simp only [zero, beq_self_eq_true, ite_true]
+      cases rest.reverse.mapM Term.checkedConj <;> rfl
+    · simp only [beq_iff_eq, zero, ite_false]
+      cases (first :: rest).reverse.mapM Term.checkedConj <;> rfl
 
 theorem termNegReference_spec (term : Term)
     (fits : -((2 : Int) ^ 63) ≤ term.coefficient.numerator ∧ term.coefficient.numerator < (2 : Int) ^ 63) :
@@ -924,6 +968,30 @@ private theorem normalize_agrees_with_reduction (sum : Int) (exponent : Nat)
           value.numerator * ((2 : Int) ^ removed * (2 : Int) ^ value.exponent) := by
         rw [← exactExponent, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
       _ = sum * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
+
+/-- Every exact dyadic reduction gives the same production phase result. -/
+theorem phaseReductionReference_spec (numerator : Int) (exponent : Nat) (value : Coefficient)
+    (within : -((2 : Int) ^ 127) ≤ numerator ∧ numerator < (2 : Int) ^ 127)
+    (nonzero : numerator ≠ 0)
+    (reduced : ∃ removed : Nat,
+      value.exponent + removed = exponent ∧ value.numerator * (2 : Int) ^ removed = numerator)
+    (canonical : value.exponent = 0 ∨ ¬ (2 : Int) ∣ value.numerator) :
+    phaseReductionReference numerator exponent = phaseReductionSpec value.numerator value.exponent := by
+  obtain ⟨lower, upper⟩ := within
+  have width : numerator.natAbs < 2 ^ 128 := by omega
+  simp only [phaseReductionReference, Phase.reduceSigned, Int.not_lt.mpr lower, Int.not_le.mpr upper,
+    or_false, nonzero, ite_false]
+  rw [normalize_agrees_with_reduction numerator exponent width value reduced canonical]
+
+/-- Public phase construction feeds the result of the production reducer into a singleton. -/
+theorem checkedPhase_terms (numerator : Int) (exponent : Nat) :
+    (checkedPhase numerator exponent).map Scalar.terms =
+      (phaseReductionReference numerator exponent).map fun (phase, negative) =>
+        [⟨phase, ⟨if negative then -1 else 1, 0⟩⟩] := by
+  unfold checkedPhase phaseReductionReference
+  cases Phase.reduceSigned numerator exponent with
+  | error error => rfl
+  | ok value => cases value; rfl
 
 /-- Exact alignment, canonical reduction, and typed capacity behavior of a coefficient operation. -/
 def CoefficientOperationSpec (op : Int → Int → Int) (a b : Coefficient)
@@ -1149,6 +1217,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec
 #print axioms coefficientSubReference_spec
+#print axioms phaseReductionReference_spec
+#print axioms checkedPhase_terms
 #print axioms checkedAdd_single_phase
 #print axioms checkedAdd_eq_reference
 #print axioms checkedSub_eq_reference
