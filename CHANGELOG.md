@@ -77,6 +77,8 @@ development milestones from the scope of their evidence.
   terms and preserves the original four dyadic values under the inverse model.
   Check the production Lean inverse against the legacy evaluator and prove
   both coordinate round trips when the conversions succeed.
+  Verify extracted Rust alignment, checked wide sums and differences, and
+  the two changed R₃ coordinates before sparse narrowing.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

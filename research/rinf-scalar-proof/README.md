@@ -122,6 +122,11 @@ model and the independent production Lean scalar before checking the proofs.
   every step. It connects both public adders on corresponding term lists
   throughout the codec's per-input limit, including identical exact
   coordinates on success and the same typed refusal on capacity.
+- `LegacyArithmetic.lean` proves exact signed alignment and checked wide sums
+  and differences. It proves that the equal-scale odd branch can split each
+  numerator in half before adding or subtracting and still preserve the full
+  dyadic value. The extracted forward basis arithmetic agrees with the two
+  changed production Lean coordinates on success.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

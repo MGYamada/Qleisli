@@ -229,6 +229,41 @@ fn align_legacy_coefficient(numerator: i128, shift: u32) -> Result<i128, ScalarE
         .ok_or(ScalarError::Capacity)
 }
 
+fn legacy_sum_and_difference(left: i128, right: i128) -> Result<(i128, i128), ScalarError> {
+    let sum = left.checked_add(right).ok_or(ScalarError::Capacity)?;
+    let difference = right.checked_sub(left).ok_or(ScalarError::Capacity)?;
+    Ok((sum, difference))
+}
+
+fn legacy_half_sum_and_difference(left: i128, right: i128) -> (i128, i128) {
+    let left_half = left / 2;
+    let right_half = right / 2;
+    let left_remainder = left % 2;
+    let right_remainder = right % 2;
+    let sum = left_half + right_half + (left_remainder + right_remainder) / 2;
+    let difference = right_half - left_half + (right_remainder - left_remainder) / 2;
+    (sum, difference)
+}
+
+fn legacy_basis_coefficients(
+    b: i128,
+    b_exponent: u32,
+    d: i128,
+    d_exponent: u32,
+) -> Result<(i128, i128, u32), ScalarError> {
+    let exponent = b_exponent.max(d_exponent);
+    if b_exponent == d_exponent && exponent != 0 {
+        // Both canonical numerators are odd. Remove their shared factor
+        // of two before forming either wide sum, including at i128's edge.
+        let (sum, difference) = legacy_half_sum_and_difference(b, d);
+        return Ok((sum, difference, exponent - 1));
+    }
+    let b = align_legacy_coefficient(b, exponent - b_exponent)?;
+    let d = align_legacy_coefficient(d, exponent - d_exponent)?;
+    let (sum, difference) = legacy_sum_and_difference(b, d)?;
+    Ok((sum, difference, exponent))
+}
+
 fn legacy_phase_index(phase: Phase) -> Option<usize> {
     let mut index = 0;
     while index < LEGACY_PHASES.len() {
@@ -315,21 +350,7 @@ impl SparseScalar {
     /// Change the legacy coordinates to powers of the eighth root of unity.
     pub fn checked_from_legacy(value: Exact) -> Result<Self, ScalarError> {
         let [a, (b, b_exponent), c, (d, d_exponent)] = value.dyadics();
-        let exponent = b_exponent.max(d_exponent);
-        let (sum, difference, exponent) = if b_exponent == d_exponent && exponent != 0 {
-            // Both canonical numerators are odd. Remove the shared factor
-            // of two before forming either wide sum, including at i128's edge.
-            let sum = b / 2 + d / 2 + (b % 2 + d % 2) / 2;
-            let difference = d / 2 - b / 2 + (d % 2 - b % 2) / 2;
-            (sum, difference, exponent - 1)
-        } else {
-            let b = align_legacy_coefficient(b, exponent - b_exponent)?;
-            let d = align_legacy_coefficient(d, exponent - d_exponent)?;
-            let sum = b.checked_add(d).ok_or(ScalarError::Capacity)?;
-            let difference = d.checked_sub(b).ok_or(ScalarError::Capacity)?;
-            (sum, difference, exponent)
-        };
-
+        let (sum, difference, exponent) = legacy_basis_coefficients(b, b_exponent, d, d_exponent)?;
         let coordinates = [a, (sum, exponent), c, (difference, exponent)];
         let mut terms = Vec::new();
         let mut index = 0;
@@ -370,8 +391,7 @@ impl SparseScalar {
         }
         let u = align_legacy_coefficient(u, exponent - u_exponent)?;
         let v = align_legacy_coefficient(v, exponent - v_exponent)?;
-        let b = u.checked_sub(v).ok_or(ScalarError::Capacity)?;
-        let d = u.checked_add(v).ok_or(ScalarError::Capacity)?;
+        let (d, b) = legacy_sum_and_difference(v, u)?;
         match Exact::from_dyadics([a, (b, exponent + 1), c, (d, exponent + 1)]) {
             Ok(value) => Ok(Some(value)),
             Err(_) => Err(ScalarError::Capacity),
