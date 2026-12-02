@@ -425,6 +425,11 @@ private def Coefficient.finish (value : Coefficient) : Except Error (Option Coef
   if !coefficientFits value.numerator || !value.valid then throw .capacity
   return some value
 
+/-- Normalize and narrow the exact wide numerator used by bounded arithmetic. -/
+def normalizedCoefficientReference (numerator : Int) (exponent : Nat) :
+    Except Error (Option Coefficient) :=
+  (normalize 128 numerator exponent).finish
+
 private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
     Except Error (Option Coefficient) := do
   let exponent := max a.exponent b.exponent
@@ -432,7 +437,7 @@ private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
   let sb := exponent - b.exponent
   if sa > 63 || sb > 63 then throw .capacity
   -- Signed 64-bit numerators shifted by at most 63 bits fit the 128-step budget.
-  (normalize 128 (op (a.numerator * 2 ^ sa) (b.numerator * 2 ^ sb)) exponent).finish
+  normalizedCoefficientReference (op (a.numerator * 2 ^ sa) (b.numerator * 2 ^ sb)) exponent
 
 private def Coefficient.add := Coefficient.combine (· + ·)
 
@@ -448,14 +453,20 @@ private def Term.checkedConj (term : Term) : Except Error Term := do
   let reflected := { term with phase }
   if negative then reflected.checkedNeg else .ok reflected
 
-private def Term.checkedMul (left right : Term) : Except Error (Option Term) := do
+/-- Apply the exponent limit to a normalized product coefficient. -/
+def termFromProductCoefficient (phase : Phase) : Option Coefficient → Except Error (Option Term)
+  | none => .ok none
+  | some coefficient =>
+    if coefficient.exponent > maxExponent then .error .capacity else .ok (some ⟨phase, coefficient⟩)
+
+/-- Multiply a pair of terms before sparse accumulation. -/
+def termProductReference (left right : Term) : Except Error (Option Term) := do
   let (phase, negative) ← phaseProductReference left.phase right.phase
   let product := left.coefficient.numerator * right.coefficient.numerator
   let numerator := if negative then -product else product
-  let value := normalize 128 numerator (left.coefficient.exponent + right.coefficient.exponent)
-  let some coefficient ← value.finish | return none
-  if coefficient.exponent > maxExponent then throw .capacity
-  return some ⟨phase, coefficient⟩
+  let coefficient ← normalizedCoefficientReference numerator
+    (left.coefficient.exponent + right.coefficient.exponent)
+  termFromProductCoefficient phase coefficient
 
 /-- For bounded inputs, the parity check cannot reject a normalized nonzero result. -/
 private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded : BoundedOperation op)
@@ -471,7 +482,7 @@ private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded 
         if sum.numerator = 0 then .ok none
         else if coefficientFits sum.numerator then .ok (some sum)
         else .error .capacity := by
-  unfold Coefficient.combine Coefficient.finish
+  unfold Coefficient.combine normalizedCoefficientReference Coefficient.finish
   dsimp only
   split
   · rfl
@@ -503,7 +514,7 @@ private theorem Coefficient.combine_value (op : Int → Int → Int) (a b c : Co
       c.numerator * (2 : Int) ^ shift =
         op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) ∧
       (c.exponent ≠ 0 → c.numerator % 2 ≠ 0) := by
-  simp only [Coefficient.combine, Coefficient.finish] at h
+  simp only [Coefficient.combine, normalizedCoefficientReference, Coefficient.finish] at h
   split at h
   · contradiction
   · simp only [bind, Except.bind, pure, Except.pure] at h
@@ -527,7 +538,7 @@ private theorem Coefficient.combine_zero (op : Int → Int → Int) (a b : Coeff
     (h : a.combine op b = .ok none) :
     let e := max a.exponent b.exponent
     op (a.numerator * 2 ^ (e - a.exponent)) (b.numerator * 2 ^ (e - b.exponent)) = 0 := by
-  simp only [Coefficient.combine, Coefficient.finish] at h
+  simp only [Coefficient.combine, normalizedCoefficientReference, Coefficient.finish] at h
   split at h
   · contradiction
   · simp only [bind, Except.bind, pure, Except.pure] at h
@@ -612,7 +623,7 @@ def checkedMul (left right : Scalar) : Except Error Scalar := do
   let mut terms := #[]
   for a in left.terms do
     for b in right.terms do
-      if let some product ← a.checkedMul b then
+      if let some product ← termProductReference a b then
         terms ← accumulateProduct terms product
   return ⟨terms.toList⟩
 
@@ -1056,6 +1067,59 @@ theorem checkedPhase_terms (numerator : Int) (exponent : Nat) :
   | error error => rfl
   | ok value => cases value; rfl
 
+/-- Canonical dyadic reduction and signed numerator capacity of a wide coefficient. -/
+def NormalizedCoefficientSpec (numerator : Int) (exponent : Nat)
+    (observed : Except Error (Option Coefficient)) : Prop :=
+    if numerator = 0 then observed = .ok none
+    else ∀ coefficient : Coefficient,
+      (∃ removed : Nat,
+        coefficient.exponent + removed = exponent ∧
+          coefficient.numerator * (2 : Int) ^ removed = numerator) →
+      (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
+      observed =
+        if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
+        then .ok (some coefficient) else .error .capacity
+
+private theorem coefficient_fits_iff (value : Int) :
+    coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
+  simp only [coefficientFits, signedLimit, Bool.and_eq_true]
+  exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
+    fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
+
+/-- All wide inputs within the normalization budget give their exact canonical coefficient or a typed refusal. -/
+theorem normalizedCoefficientReference_spec (numerator : Int) (exponent : Nat)
+    (bound : numerator.natAbs < 2 ^ 128) :
+    NormalizedCoefficientSpec numerator exponent (normalizedCoefficientReference numerator exponent) := by
+  unfold NormalizedCoefficientSpec
+  by_cases zero : numerator = 0
+  · simp only [zero, ite_true]
+    rfl
+  · simp only [zero, ite_false]
+    intro coefficient reduced canonical
+    unfold normalizedCoefficientReference
+    rw [normalize_agrees_with_reduction numerator exponent bound coefficient reduced canonical]
+    have nonzero : coefficient.numerator ≠ 0 := by
+      intro impossible
+      obtain ⟨_, _, scaled⟩ := reduced
+      rw [impossible, Int.zero_mul] at scaled
+      exact zero scaled.symm
+    have valid : coefficient.valid = true := by
+      rcases canonical with integer | odd
+      · simp [Coefficient.valid, nonzero, integer]
+      · have parity : coefficient.numerator % 2 ≠ 0 := fun even =>
+          odd (Int.dvd_iff_emod_eq_zero.mpr even)
+        simp [Coefficient.valid, nonzero, parity]
+    split
+    · rename_i signed
+      have fits := (coefficient_fits_iff _).2 signed
+      unfold Coefficient.finish
+      simp [nonzero, valid, fits] <;> rfl
+    · rename_i unsigned
+      have noFit : coefficientFits coefficient.numerator = false :=
+        Bool.eq_false_iff.mpr (fun fits => unsigned ((coefficient_fits_iff _).1 fits))
+      unfold Coefficient.finish
+      simp [nonzero, noFit] <;> rfl
+
 /-- Exact alignment, canonical reduction, and typed capacity behavior of a coefficient operation. -/
 def CoefficientOperationSpec (op : Int → Int → Int) (a b : Coefficient)
     (observed : Except Error (Option Coefficient)) : Prop :=
@@ -1064,29 +1128,15 @@ def CoefficientOperationSpec (op : Int → Int → Int) (a b : Coefficient)
     let sb := exponent - b.exponent
     let sum := op (a.numerator * (2 : Int) ^ sa) (b.numerator * (2 : Int) ^ sb)
     if sa > 63 ∨ sb > 63 then observed = .error .capacity
-    else if sum = 0 then observed = .ok none
-    else ∀ coefficient : Coefficient,
-      (∃ removed : Nat,
-        coefficient.exponent + removed = exponent ∧
-          coefficient.numerator * (2 : Int) ^ removed = sum) →
-      (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
-      observed =
-        if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
-        then .ok (some coefficient) else .error .capacity
+    else NormalizedCoefficientSpec sum exponent observed
 
 private theorem coefficientOperation_spec (op : Int → Int → Int) (bounded : BoundedOperation op)
     (a b : Coefficient)
     (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
     (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
     CoefficientOperationSpec op a b (a.combine op b) := by
-  unfold CoefficientOperationSpec
+  unfold CoefficientOperationSpec Coefficient.combine
   dsimp only
-  have signed (value : Int) :
-      coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
-    simp only [coefficientFits, signedLimit, Bool.and_eq_true]
-    exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
-      fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
-  rw [Coefficient.combine_of_fits op bounded a b ((signed _).2 leftFits) ((signed _).2 rightFits)]
   simp only [Bool.or_eq_true, decide_eq_true_eq]
   split
   · rfl
@@ -1096,34 +1146,9 @@ private theorem coefficientOperation_spec (op : Int → Int → Int) (bounded : 
       simpa only [not_or, Nat.not_lt] using within
     let e := max a.exponent b.exponent
     let sum := op (a.numerator * (2 : Int) ^ (e - a.exponent)) (b.numerator * (2 : Int) ^ (e - b.exponent))
-    have bound : sum.natAbs < 2 ^ 128 :=
-      aligned_operation_bound op bounded _ _ _ _ ((signed _).2 leftFits)
-        ((signed _).2 rightFits) fits.1 fits.2
-    have normalizedNonzero (nonzero : sum ≠ 0) :
-        (normalize 128 sum e).numerator ≠ 0 := by
-      intro zero
-      obtain ⟨_, _, scaled⟩ := normalize_value 128 sum e
-      rw [zero, Int.zero_mul] at scaled
-      exact nonzero scaled.symm
-    let observed := (if (normalize 128 sum e).numerator = 0 then .ok none
-      else if coefficientFits (normalize 128 sum e).numerator
-        then .ok (some (normalize 128 sum e)) else .error .capacity :
-        Except Error (Option Coefficient))
-    change if sum = 0 then observed = .ok none
-      else ∀ coefficient : Coefficient,
-        (∃ removed : Nat, coefficient.exponent + removed = e ∧
-          coefficient.numerator * (2 : Int) ^ removed = sum) →
-        (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
-        observed =
-          if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
-          then .ok (some coefficient) else .error .capacity
-    by_cases zero : sum = 0
-    · simp only [zero, ite_true, observed]
-      rfl
-    · simp only [zero, ite_false, observed, normalizedNonzero zero]
-      intro coefficient reduced canonical
-      rw [normalize_agrees_with_reduction sum e bound coefficient reduced canonical]
-      simp only [signed] <;> rfl
+    have bound : sum.natAbs < 2 ^ 128 := aligned_operation_bound op bounded _ _ _ _
+      ((coefficient_fits_iff _).2 leftFits) ((coefficient_fits_iff _).2 rightFits) fits.1 fits.2
+    exact normalizedCoefficientReference_spec sum e bound
 
 /-- Bounded addition follows the canonical sum, zero, and typed refusals. -/
 theorem coefficientAddReference_spec (a b : Coefficient)
@@ -1164,7 +1189,7 @@ theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coe
   dsimp only
   rw [checkedAdd_single_phase_result left right phase a b leftTerms rightTerms]
   have shared := coefficientAddReference_spec a b leftFits rightFits
-  dsimp only [CoefficientOperationSpec] at shared
+  dsimp only [CoefficientOperationSpec, NormalizedCoefficientSpec] at shared
   by_cases gap : max a.exponent b.exponent - a.exponent > 63 ∨
       max a.exponent b.exponent - b.exponent > 63
   · simp only [gap, ite_true] at shared ⊢
@@ -1280,6 +1305,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec
 #print axioms coefficientSubReference_spec
+#print axioms normalizedCoefficientReference_spec
 #print axioms phaseReductionReference_spec
 #print axioms checkedPhase_terms
 #print axioms checkedAdd_single_phase

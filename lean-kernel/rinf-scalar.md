@@ -100,6 +100,11 @@ The phase product proof checks the exact widened shifts and sum, the signed
 representative for a whole-turn wrap, and the typed refusal on both sides.
 It also proves that a rejected phase gap leaves an odd numerator above 64
 bits and below the half turn.
+The term product proof matches the extracted Rust and production Lean
+calculations for each pair of terms with bounded coefficient exponents.
+It checks the widened signed product, normalization, and typed capacity
+errors from narrowing the normalized numerator or bounding its exponent.
+The correspondence proof for sparse accumulation remains open.
 Sparse basis uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked

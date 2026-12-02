@@ -76,6 +76,10 @@ model and the independent production Lean scalar before checking the proofs.
   multiplication agree on machine keys. The proof checks both widened
   shifts, the signed representative used for wraparound, and why an
   alignment gap of at least 64 bits requires a wider canonical key.
+- `TermProduct.lean` proves that one term pair with bounded coefficient
+  exponents multiplies identically in extracted Rust and production Lean.
+  It follows the widened signed product through normalization and matches
+  the exact result or typed capacity error.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both

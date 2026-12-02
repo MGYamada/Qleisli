@@ -32,6 +32,30 @@ def toKernelCoefficientResult : CoefficientAnswer → Except KernelError (Option
   | .Ok coefficient => .ok (coefficient.map toKernelCoefficient)
   | .Err error => .error (toKernelError error)
 
+/-- Use the shared dyadic reduction specification to compare the two normalization results. -/
+theorem normalized_coefficients_agree (numerator : Int) (exponent : Nat)
+    {result : CoefficientAnswer} {observed : Except KernelError (Option KernelCoefficient)}
+    (rustResult : CoefficientReductionMatches numerator exponent result)
+    (leanResult : QleisliKernel.RInfScalar.NormalizedCoefficientSpec numerator exponent observed) :
+    observed = toKernelCoefficientResult result := by
+  unfold CoefficientReductionMatches at rustResult
+  unfold QleisliKernel.RInfScalar.NormalizedCoefficientSpec at leanResult
+  by_cases zero : numerator = 0
+  · simp only [zero, ite_true] at rustResult leanResult
+    rw [rustResult]
+    exact leanResult
+  · simp only [zero, ite_false] at rustResult leanResult
+    obtain ⟨reducedNumerator, denominator, ⟨reduced, canonical⟩, narrowed⟩ := rustResult
+    have expected := leanResult ⟨reducedNumerator, denominator⟩ reduced canonical
+    by_cases fits : FitsCoefficient reducedNumerator
+    · rw [ite_eq_left fits] at narrowed expected
+      obtain ⟨coefficient, resultEq, numeratorEq, exponentEq⟩ := narrowed
+      rw [resultEq]
+      simpa only [toKernelCoefficientResult, Option.map_some, toKernelCoefficient, numeratorEq, exponentEq] using expected
+    · rw [ite_eq_right fits] at narrowed expected
+      rw [narrowed]
+      exact expected
+
 private theorem coefficient_operation_agrees (op : Int → Int → Int) (a b : Coefficient)
     {result : CoefficientAnswer} {observed : Except KernelError (Option KernelCoefficient)}
     (rustResult : CoefficientOperation op a b result)
@@ -46,24 +70,8 @@ private theorem coefficient_operation_agrees (op : Int → Int → Int) (a b : C
   · simp only [gap, ite_true] at rustResult leanResult
     rw [rustResult]
     exact leanResult
-  · simp only [gap, ite_false, AdditionMatches] at rustResult leanResult
-    by_cases zero :
-        op (a.numerator.val * (2 : Int) ^ (max a.exponent.val b.exponent.val - a.exponent.val))
-          (b.numerator.val * (2 : Int) ^ (max a.exponent.val b.exponent.val - b.exponent.val)) = 0
-    · simp only [zero, ite_true] at rustResult leanResult
-      rw [rustResult]
-      exact leanResult
-    · simp only [zero, ite_false] at rustResult leanResult
-      obtain ⟨numerator, denominator, ⟨reduced, canonical⟩, narrowed⟩ := rustResult
-      have expected := leanResult ⟨numerator, denominator⟩ reduced canonical
-      by_cases fits : FitsCoefficient numerator
-      · rw [ite_eq_left fits] at narrowed expected
-        obtain ⟨coefficient, resultEq, numeratorEq, exponentEq⟩ := narrowed
-        rw [resultEq]
-        simpa only [toKernelCoefficientResult, Option.map_some, toKernelCoefficient, numeratorEq, exponentEq] using expected
-      · rw [ite_eq_right fits] at narrowed expected
-        rw [narrowed]
-        exact expected
+  · simp only [gap, ite_false] at rustResult leanResult
+    exact normalized_coefficients_agree _ _ rustResult leanResult
 
 /-- The extracted Rust coefficient adder and production Lean operation agree
 on the exact normalized result and typed refusal. -/

@@ -51,6 +51,8 @@ development milestones from the scope of their evidence.
   Multiply sparse scalars in Rust and Lean with exact half-turn reduction,
   cancellation, and checked capacity. Compare the result bytes with Julia.
   Prove matching phase products and the 64-bit phase alignment refusal.
+  Prove Rust–Lean correspondence for a bounded term pair, including the
+  signed coefficient product, normalization, and typed capacity errors.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

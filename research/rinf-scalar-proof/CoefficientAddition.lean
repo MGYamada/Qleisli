@@ -125,14 +125,14 @@ private theorem extracted_finish_coefficient (numerator : I128) (exponent : U32)
       rw [ite_eq_right tooLow, ite_eq_right tooHigh, spec_ok, ite_eq_left fits]
       exact ⟨_, rfl, narrow_coefficient numerator fits, rfl⟩
 
-def CanonicalSum (sum : Int) (exponent : Nat) (numerator : Int) (denominator : Nat) : Prop :=
+def CanonicalDyadicResult (sum : Int) (exponent : Nat) (numerator : Int) (denominator : Nat) : Prop :=
   (∃ removed : Nat, denominator + removed = exponent ∧ numerator * (2 : Int) ^ removed = sum) ∧
     (denominator = 0 ∨ ¬ (2 : Int) ∣ numerator)
 
-def AdditionMatches (sum : Int) (exponent : Nat) (result : CoefficientAnswer) : Prop :=
+def CoefficientReductionMatches (sum : Int) (exponent : Nat) (result : CoefficientAnswer) : Prop :=
   if sum = 0 then result = .Ok none
   else
-    ∃ numerator denominator, CanonicalSum sum exponent numerator denominator ∧
+    ∃ numerator denominator, CanonicalDyadicResult sum exponent numerator denominator ∧
       if FitsCoefficient numerator then
         ∃ coefficient, result = .Ok (some coefficient) ∧
           coefficient.numerator.val = numerator ∧ coefficient.exponent.val = denominator
@@ -146,12 +146,12 @@ private def finishAlignedSum (sum : I128) (exponent : U32) : Result CoefficientA
     finishCoefficient numerator denominator
 
 private theorem finish_aligned_sum (sum : I128) (exponent : U32) :
-    finishAlignedSum sum exponent ⦃ AdditionMatches sum.val exponent.val ⦄ := by
+    finishAlignedSum sum exponent ⦃ CoefficientReductionMatches sum.val exponent.val ⦄ := by
   unfold finishAlignedSum
   by_cases zero : sum.val = 0
   · have machineZero : sum = 0#i128 := by scalar_tac
     rw [ite_eq_left machineZero, spec_ok]
-    simp only [AdditionMatches, zero, ite_true]
+    simp only [CoefficientReductionMatches, zero, ite_true]
   · have machineNonzero : sum ≠ 0#i128 := by scalar_tac
     rw [ite_eq_right machineNonzero]
     apply spec_bind (extracted_normalize_denominator (sum, exponent) zero)
@@ -159,7 +159,7 @@ private theorem finish_aligned_sum (sum : I128) (exponent : U32) :
     rcases reduced with ⟨numerator, denominator⟩
     apply spec_mono (extracted_finish_coefficient numerator denominator)
     intro result finish
-    unfold AdditionMatches
+    unfold CoefficientReductionMatches
     rw [ite_eq_right zero]
     refine ⟨numerator.val, denominator.val, ⟨⟨removed, exactValue⟩, canonical⟩, ?_⟩
     by_cases fits : FitsCoefficient numerator.val
@@ -169,6 +169,12 @@ private theorem finish_aligned_sum (sum : I128) (exponent : U32) :
     · rw [ite_eq_right fits] at finish ⊢
       exact finish
 
+/-- The actual extracted narrowing path preserves a canonical wide coefficient or refuses it. -/
+theorem extracted_normalize_coefficient (numerator : I128) (exponent : U32) :
+    finish_coefficient numerator exponent ⦃ CoefficientReductionMatches numerator.val exponent.val ⦄ := by
+  simpa only [Std.bind_assoc, finish_coefficient, finishAlignedSum, normalize_denominator, normalizeDenominator,
+    finishCoefficient, lift, Std.bind_ok] using finish_aligned_sum numerator exponent
+
 def CoefficientOperation (op : Int → Int → Int) (left right : Coefficient)
     (result : CoefficientAnswer) : Prop :=
   let exponent := max left.exponent.val right.exponent.val
@@ -177,7 +183,7 @@ def CoefficientOperation (op : Int → Int → Int) (left right : Coefficient)
   if 63 < leftShift ∨ 63 < rightShift then result = .Err .Capacity
   else
     let number := op (left.numerator.val * (2 : Int) ^ leftShift) (right.numerator.val * (2 : Int) ^ rightShift)
-    AdditionMatches number exponent result
+    CoefficientReductionMatches number exponent result
 
 abbrev CoefficientAddition := CoefficientOperation (· + ·)
 
@@ -217,7 +223,7 @@ private theorem coefficient_operation {machine : I128 → I128 → Result I128}
   have gap (result : CoefficientAnswer) :
       CoefficientOperation integer left right result =
         (if 63 < leftShift.val ∨ 63 < rightShift.val then result = .Err .Capacity
-          else AdditionMatches
+          else CoefficientReductionMatches
             (integer (left.numerator.val * (2 : Int) ^ leftShift.val)
               (right.numerator.val * (2 : Int) ^ rightShift.val))
             exponent.val result) := by
@@ -235,17 +241,15 @@ private theorem coefficient_operation {machine : I128 → I128 → Result I128}
             let a ← core.convert.num.FromI128I64.from left.numerator <<< leftShift
             let b ← core.convert.num.FromI128I64.from right.numerator <<< rightShift
             machine a b)
-          finishAlignedSum numerator exponent) ⦃ CoefficientOperation integer left right ⦄ := by
+          finish_coefficient numerator exponent) ⦃ CoefficientOperation integer left right ⦄ := by
         apply spec_bind (extracted_signed_alignment exactOp left.numerator right.numerator
           leftShift rightShift (Nat.le_of_not_gt leftGap) (Nat.le_of_not_gt rightGap))
         intro sum exactSum
-        apply spec_mono (finish_aligned_sum sum exponent)
+        apply spec_mono (extracted_normalize_coefficient sum exponent)
         intro result answer
         rw [gap, ite_eq_right noGap, ← exactSum]
         exact answer
-      simpa only [Std.bind_assoc, finish_coefficient, finishAlignedSum, normalize_denominator, normalizeDenominator,
-        finishCoefficient, lift, Std.bind_ok]
-        using computed
+      simpa only [Std.bind_assoc, lift, Std.bind_ok] using computed
 
 /-- Extracted addition returns the canonical result or the prescribed typed refusal. -/
 theorem extracted_coefficient_addition (left right : Coefficient) :
@@ -282,6 +286,7 @@ theorem extracted_term_negation (term : Term) :
 
 #print axioms extracted_signed_alignment
 #print axioms extracted_finish_coefficient
+#print axioms extracted_normalize_coefficient
 #print axioms extracted_coefficient_addition
 #print axioms extracted_coefficient_subtraction
 #print axioms extracted_term_negation
