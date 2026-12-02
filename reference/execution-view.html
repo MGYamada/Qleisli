@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ab039662.js";
+            window.path_to_searchindex_js = "../searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -189,17 +189,18 @@ native checker derives its own description from the data that it decodes and
 checks, and it compares the two descriptions as exact bytes.</p>
 <p>This chapter specifies the formats of that comparison:</p>
 <ul>
-<li>The <strong>QLV3 envelope</strong> is the frame of every external request to the native
-checker. It carries an original payload, at most two views and proposed
-alias indices.</li>
+<li>The <strong>QLV3 envelope</strong> carries an original payload, at most two views and
+proposed alias indices. The compiler sends it inside a
+<a href="#the-native-reply">verification request</a> for an obligation that uses this
+envelope.</li>
 <li><strong>QDV1</strong> is the byte encoding of one view. QDV1 describes decoded data. It
 is separate from the QIRF artifact version and from the version of the
 native request and reply.</li>
 <li>A <strong>scope</strong> is the check that an envelope requests: 0 (<code>inspection</code>),
 1 (<code>execution</code>) or 2 (<code>caller</code>).</li>
-<li>A <strong>mode</strong> is one dispatch argument of the native checker, such as
-<code>--runtime-root-check</code>. It selects which checker reads the original payload
-and which view record the comparison expects.</li>
+<li>A <strong>mode</strong> is a typed obligation selected inside the verification request.
+The selector <code>--runtime-root-check</code>, for example, determines how the
+checker reads the original payload and which view record it expects.</li>
 <li>A <strong>walker</strong> is the code that reads typed data and derives a view from it.
 Rust and the native checker each have their own walkers.</li>
 </ul>
@@ -209,9 +210,8 @@ and the view that each mode compares.</p>
 <p><a id="native-envelope-cutover"></a></p>
 <h2 id="the-qlv3-envelope"><a class="header" href="#the-qlv3-envelope">The QLV3 envelope</a></h2>
 <p>The envelope puts the parts of one request into one frame: the original
-payload, the views and the alias indices. A request to the native
-checker is one QLV3 envelope. Its seven header fields are four magic bytes and
-six <code>u32</code> values. Integers are little endian.</p>
+payload, the views and the alias indices. Its seven header fields are four
+magic bytes and six <code>u32</code> values. Integers are little endian.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -298,7 +298,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Mode</th><th>Scopes</th><th>View record</th></tr>
+<tr><th>Obligation selector</th><th>Scopes</th><th>View record</th></tr>
 </thead>
 <tbody>
 <tr><td><code>--qirf-native</code></td><td>0, 1, 2</td><td><a href="#the-finite-graph-view"><code>finite-graph</code></a>; in scope 2 also <a href="#the-caller-view"><code>caller-origin</code></a></td></tr>
@@ -365,7 +365,7 @@ version-4 reply and refuses the former native mode command arguments.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Claim</th><th>Mode arguments</th><th>Payload fields, in order</th></tr>
+<tr><th>Claim</th><th>Obligation selectors</th><th>Payload fields, in order</th></tr>
 </thead>
 <tbody>
 <tr><td><code>accepted</code></td><td><code>--qirf-native</code></td><td>exact work, request-presence flag (<code>0</code> or <code>1</code>)</td></tr>
@@ -418,6 +418,9 @@ consume that payload fully.</li>
 <li>An error from the finite decoder of a hierarchy mode keeps its
 classification. A malformed or noncanonical finite description is <code>format</code>,
 a capacity failure is <code>limit</code> and a failed finite equation is <code>contract</code>.</li>
+<li>Finite function evidence reports a mismatched port, non-unitary effect or
+malformed evidence identity as <code>invalid_ir</code>. Finite profile size bounds
+continue to report <code>limit</code>.</li>
 <li>When <code>--openqasm-placement-check</code> rejects a whole packet, the reply keeps
 the ordinary error framing.</li>
 <li>The host uses a valid located form only for diagnostics. The host returns a

@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ab039662.js";
+            window.path_to_searchindex_js = "searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-43209a69.js"></script>
@@ -580,9 +580,9 @@ observe fn main() -&gt; (Bit, Bit) {
     (measure_z(left), measure_z(right))
 }
 </code></pre>
-<p>Run <code>qleisli check bell-lab</code>. The checker points to <code>fresh_pair</code> in
-<code>pair.qli</code>. Its diagnostic begins with this sentence.</p>
-<pre><code class="language-text">effect: body effect `Isometry` exceeds asserted `Unitary` effect of `fresh_pair`.
+<p>Run <code>qleisli check bell-lab</code>. The checker points to a call to <code>init0</code> in
+<code>pair.qli</code> and reports the effect exposed by its defining module.</p>
+<pre><code class="language-text">effect: `std::state::init0` is publicly `Isometry`. This call requires `Unitary`.
 </code></pre>
 <p>A <strong>unitary</strong> function transforms the qubits it receives and returns the
 same number of qubits. <code>entangle</code> fits: two owners go in and two come out.
@@ -948,7 +948,9 @@ caller to supply it.</p>
 <p>You have stated a meaning, supplied two implementations and seen the
 checker reject a third. The
 <a href="https://github.com/MGYamada/Qleisli/tree/main/examples/operation_contracts">bundled contract example</a>
-does the same for an operation defined by a phase.
+does the same for an operation defined by a phase. See
+<a href="#diagonal-phases">Diagonal phases</a>
+for the result type and bit order that <code>phase_by</code> uses.
 <a href="#checked-operations">Checked operations</a> gives the rules for
 <code>checked_op</code> and <code>meaning</code>, and
 <a href="#operation-access">Operation access</a>
@@ -1494,11 +1496,13 @@ only after the common judgment is complete.</p>
 </blockquote>
 <h3 id="native-check-modes"><a class="header" href="#native-check-modes">Native check modes</a></h3>
 <p>The implementation notes and the status section of this chapter refer to
-four modes of the native checker. Each mode has a short name:</p>
+four obligations. The compiler passes the selector inside a
+<a href="#the-native-reply">verification request</a> to
+<code>--verify-request</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Short name</th><th>Mode of the native checker</th><th>Request</th><th>Specified in</th></tr>
+<tr><th>Short name</th><th>Obligation selector</th><th>Request</th><th>Specified in</th></tr>
 </thead>
 <tbody>
 <tr><td><strong>ordinary-v2 check</strong></td><td><code>--ordinary-root-check</code></td><td><code>qleisli.ordinary-root-request</code> version 2, profile <code>finite-ordinary-root-v2</code></td><td><a href="#ordinary-inputresult-requests">Ordinary input/result requests</a></td></tr>
@@ -1817,6 +1821,11 @@ reserved. Qualified foundation paths and hidden aliases are unavailable.</li>
 effects and its source and body obligations.</li>
 <li>An imported declaration keeps its canonical module and declaration name.
 Imports add no runtime action and no verification privilege.</li>
+<li>Grouped imports share an expansion limit across all modules loaded together,
+including bundled modules. At most 65,536 prefix identifiers and 1 MiB of
+prefix name bytes may be copied by grouping. Exceeding either allowance is a
+<code>limit</code> diagnostic at the import member whose expansion exceeded it. Parsing
+a standalone module uses the same limits for that module.</li>
 <li>Visibility is checked before use. A private declaration cannot be imported
 from another module or selected as a host entry. Cross-module imports and
 host-selected entries require public visibility.</li>
@@ -2938,6 +2947,15 @@ Validating an unused helper grants no source-row coverage.</li>
 reader for additional type provenance. The reader keeps resolved original
 type paths and checks nominal declarations and member visibility. The v5
 source check also checks the original body.</li>
+<li>Ordinary runtime calls can reuse symbolic body and effect checks for
+declarations already reached from the checked root. Reuse binds the
+declaration and parsed body to the same original source. Each concrete
+application checks its own arguments, types, effects and ownership, and
+contributes only the source rows reached from that application.</li>
+<li>Record construction and projection can reuse the checked original record
+declaration to retain its source row. The reader checks each written field
+and its visibility and follows the original field-width dependencies and
+nested nominal origins.</li>
 <li>An explicit Rust carrier adapter checks without executing. It uses the same
 complete judgment and source lowering to check an exact logical matrix
 that is requested independently. Its sealed typed result grants no
@@ -3286,8 +3304,9 @@ version-1 object:</p>
 </div>
 <p>Rules:</p>
 <ul>
-<li>When <code>outcome</code> is <code>"error"</code>, <code>diagnostics</code> holds the one error that stopped
-the command.</li>
+<li>When <code>outcome</code> is <code>"error"</code>, the first entry of <code>diagnostics</code> is the error
+that stopped the command. On the project route, warnings from manifests
+captured before the error follow that entry.</li>
 <li>When <code>outcome</code> is <code>"ok"</code> on the project route, <code>diagnostics</code> holds the
 warnings of the run, each with severity <code>"warning"</code>. It may be empty.</li>
 <li>On the project route, the process exits with status 2 for the code <code>usage</code>
@@ -3317,7 +3336,10 @@ author. The text output and the JSON output of a command describe the same
 failed rule.</p>
 <p>Rules:</p>
 <ul>
-<li>A source diagnostic of the project route has an empty <code>related</code> array.</li>
+<li>When the callee’s checked public effect exceeds the effect required by a
+call, the project-route <code>effect</code> diagnostic may carry one related note. Its
+<code>location</code> points to the callee’s declaration name. Other project-route
+source diagnostics have an empty <code>related</code> array.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
@@ -3325,6 +3347,8 @@ failed rule.</p>
 <li>A selected-entry diagnostic has an empty <code>related</code> array, or one such
 pointer note.</li>
 </ul>
+<p>Text errors and warnings escape control characters in paths and message text as
+<code>\u{...}</code>.</p>
 <h2 id="locations"><a class="header" href="#locations">Locations</a></h2>
 <p>A location names the original source bytes of the failure. Its fields depend on
 the route.</p>
@@ -3337,7 +3361,7 @@ the route.</p>
 <tr><td><code>path</code></td><td>The file, relative to the source root, with <code>/</code> separators</td><td>The file, or <code>null</code></td></tr>
 <tr><td><code>module</code></td><td>Absent</td><td>The module name, or <code>null</code></td></tr>
 <tr><td><code>start</code>, <code>end</code></td><td>The half-open byte span in the original source</td><td>The same</td></tr>
-<tr><td><code>line</code>, <code>column</code></td><td>One-based coordinates of <code>start</code></td><td>Absent</td></tr>
+<tr><td><code>line</code>, <code>column</code></td><td>One-based coordinates of <code>start</code></td><td>The same, when the location has coordinates</td></tr>
 </tbody>
 </table>
 </div>
@@ -3350,15 +3374,11 @@ that begins with <code>std://</code>.</li>
 <li>The project route does not report a location whose file has no label
 relative to the source root. The record then has <code>primary</code> equal to <code>null</code>
 and the code <code>project</code>.</li>
-<li>On the selected-entry route, a failure does not always name a file itself.
-Where it names none, <code>path</code> comes from the <code>--module</code> binding of the module.
-It is <code>null</code> when neither names one.</li>
+<li>On the selected-entry route, the loader computes coordinates from the original
+retained bytes. A missing manifest names the manifest path that was searched.
+When a failure supplies only a module name, <code>path</code> comes from its <code>--module</code>
+binding if available. Unavailable coordinates are omitted.</li>
 </ul>
-<blockquote>
-<p><strong>Implementation note.</strong> The selected-entry loader reports the original byte
-span of a failure and no line or column. The CLI does not reread the file to
-compute them.</p>
-</blockquote>
 <h2 id="codes"><a class="header" href="#codes">Codes</a></h2>
 <p>The <code>code</code> of a record is its stable category. The common checker classifies
 each source failure. The project route maps that
@@ -3975,13 +3995,14 @@ edition = "2026"
 <p>A manifest with the additional top-level key <code>unused = true</code> is accepted. On
 <code>check</code>, <code>run</code>, <code>sample</code> and <code>emit-ir</code>, the CLI reports a warning with this
 message:</p>
-<pre><code class="language-text">unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qargo may reject unsupported metadata)
+<pre><code class="language-text">unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)
 </code></pre>
 <blockquote>
 <p><strong>Implementation note.</strong> <code>parse_manifest</code> in
 <code>src/frontend/project/edition.rs</code> checks the schema version and the edition.
-<code>manifest_warnings</code> in <code>src/frontend/project/manifest.rs</code> reports the
-unknown keys. The CLI prints a warning to standard error. With
+Project discovery uses the same parsed table to find unknown keys in
+every captured manifest, including the manifest that selects a qrate’s
+source root. The CLI prints the warnings to standard error. With
 <code>--format=json</code> it reports the warning as a diagnostic record with the code
 <code>project</code> and the severity <code>"warning"</code>.</p>
 </blockquote>
@@ -4021,7 +4042,9 @@ its source root. Later loading from that selection inherits the captured
 request. It does not reread the selecting manifest.</li>
 <li>A fresh selection sees an explicit edit of the manifest.</li>
 <li>Discovery captures each nested manifest. It associates the manifest with
-the original paths of its <code>.qli</code> and <code>.qlt</code> files.</li>
+the original paths of its <code>.qli</code> and <code>.qlt</code> files. A nondirectory entry
+with either extension must be a regular file. Otherwise the loader
+reports <code>project</code> at that path.</li>
 <li>Project preparation rejects a changed root or a changed module inventory
 that has no matching captured context.</li>
 <li>The in-memory constructor <code>Project::from_modules</code> requires an explicit
@@ -4158,6 +4181,18 @@ entry.</li>
 </table>
 </div>
 <p>Each claimed artifact needs its own applicable checking and correspondence.</p>
+<h2 id="input-files-for-artifact-commands"><a class="header" href="#input-files-for-artifact-commands">Input files for artifact commands</a></h2>
+<p>Artifact and request paths name regular files. The CLI refuses a symlink,
+directory or special entry at the final path component. This rule covers
+<code>verify-ir</code>, engineering comparison inputs and requests, <code>interop</code> files,
+and request files for selected-entry commands. <code>interop</code> also accepts
+<code>-</code> to read a QASM or QIRF stream from standard input.</p>
+<blockquote>
+<p><strong>Implementation note.</strong> On Unix the CLI opens these files with
+<code>O_NOFOLLOW</code> and <code>O_NONBLOCK</code> and verifies each descriptor’s file type
+before reading. On Windows it opens the final entry directly and refuses
+reparse points.</p>
+</blockquote>
 <h2 id="canonical-std-and-the-selected-toolchain"><a class="header" href="#canonical-std-and-the-selected-toolchain">Canonical std and the selected toolchain</a></h2>
 <p>The <strong>canonical std</strong> is the standard-library qrate that an official Qleisli
 product selects and bundles. Std comes with the toolchain: a user does not
@@ -6994,10 +7029,15 @@ source preservation.</p>
 <tr><td>Built-in <code>qmatch</code> slice</td><td>Six joined bits, 1024 steps</td><td>Finite executable profile</td></tr>
 <tr><td>Operation Meaning bindings</td><td>1024 bindings, 100000 aggregate provider bytes</td><td><code>check_operation_meanings</code></td></tr>
 <tr><td>Shots of <code>sample</code></td><td>1024</td><td>Selected-entry route</td></tr>
-<tr><td>Shots of <code>sample</code></td><td>1,000,000</td><td>Project route</td></tr>
+<tr><td>Requested shots of <code>sample</code></td><td>1,000,000</td><td>Project and interop routes</td></tr>
+<tr><td>Execution work of Raw sampling</td><td>1,000,000 steps per shot and 10,000,000 across all shots in a request</td><td>Project, interop and selected-entry Raw sampling</td></tr>
 </tbody>
 </table>
 </div>
+<p>The number of shots that can complete depends on the program and the executed
+branches. For example, the README Bell program uses 19 steps per shot and
+fits 526,315 shots in one request. A request that exhausts the shared budget
+reports how many shots completed and returns no partial samples.</p>
 <p>Limits that apply to these capacities:</p>
 <ul>
 <li>The common work budget charges before source visits, for copied or allocated
@@ -11558,6 +11598,32 @@ operand.</li>
 dependency cycle is an error.</li>
 <li>The checker checks every declared Meaning, including an unused one.</li>
 </ul>
+<h3 id="diagonal-phases"><a class="header" href="#diagonal-phases">Diagonal phases</a></h3>
+<p>A <code>phase_by(f)</code> body specifies a diagonal Meaning. Its domain and codomain
+are the same ordered basis tree <code>A</code>. The function supplies one phase for
+each basis state.</p>
+<p>Rules:</p>
+<ul>
+<li><code>f</code> must resolve to a classical function with one argument of type <code>A</code>
+and result type <code>(Bit, (Bit, Bit))</code>.</li>
+<li>For an input <code>x</code>, the returned <code>(b0, (b1, b2))</code> sends <code>|x⟩</code> to
+<code>ζ₈^(b0 + 2*b1 + 4*b2) |x⟩</code>, where <code>ζ₈ = exp(2πi/8)</code>. The first
+leaf <code>b0</code> is the least significant exponent bit. The basis state and
+axis order are preserved.</li>
+</ul>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Meaning</th><th>Function input</th><th>Returned phase bits</th></tr>
+</thead>
+<tbody>
+<tr><td>Z</td><td><code>b: Bit</code></td><td><code>(0, (0, b))</code></td></tr>
+<tr><td>S</td><td><code>b: Bit</code></td><td><code>(0, (b, 0))</code></td></tr>
+<tr><td>T</td><td><code>b: Bit</code></td><td><code>(b, (0, 0))</code></td></tr>
+<tr><td>CZ</td><td><code>(a, b): (Bit, Bit)</code></td><td><code>(0, (0, a and b))</code></td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="composition"><a class="header" href="#composition">Composition</a></h3>
 <p>A <code>compose</code> body specifies one Meaning followed by another. For
 <code>First: A -&gt; B</code> and <code>Second: B -&gt; C</code>, <code>compose(First, Second)</code> has type
@@ -15306,9 +15372,10 @@ three obligations.</p>
 <h1 id="current-production-verification-boundary"><a class="header" href="#current-production-verification-boundary">Current production verification boundary</a></h1>
 <p>The <strong>production verification boundary</strong> is the set of entry paths that reach
 the native checker, together with what each check establishes. The <strong>native
-checker</strong> is the Lean executable that <code>lean-kernel/</code> builds. A <strong>mode</strong> is one
-dispatch argument of the native checker, such as <code>--runtime-root-check</code>. An
-<strong>entry path</strong> is a Rust API or a CLI command that submits bytes to a mode.</p>
+checker</strong> is the Lean executable that <code>lean-kernel/</code> builds. The compiler
+invokes it with <code>--verify-request</code> and sends a typed verification request.
+A <strong>mode</strong> is the obligation selected inside that request. An <strong>entry path</strong>
+is a Rust API or Qleisli CLI command that prepares and submits those bytes.</p>
 <p>Read this chapter to find out what a successful check proves and what it
 leaves open. For each mode, the chapter states four things: the request that
 the mode reads, the rules that the native checker applies, the Lean theorems
@@ -15352,7 +15419,7 @@ Elaboration or adaptation proposes artifact and evidence bytes
     |
     v
 ------------ independent production acceptance boundary ------------
-Native Lean gate checks the actual bytes, profile and applicable evidence
+Native Lean gate reads --verify-request and checks the selected obligation
     |
     v
 Accepted judgment binds the decoded artifact, contract and evidence
@@ -15405,8 +15472,9 @@ the applicable native gate and its current evidence.</li>
 </ul>
 <h2 id="entrypoints-and-actual-checked-representations"><a class="header" href="#entrypoints-and-actual-checked-representations">Entrypoints and actual checked representations</a></h2>
 <p>Use this section to find the mode that a Rust API or a CLI command reaches.
-The table below maps each entry path to the bytes that its mode checks. It
-uses these names:</p>
+The table below maps each entry path to its checked bytes. Its production
+selectors travel inside <code>--verify-request</code>. The final two rows describe
+separate helper interfaces. The table uses these names:</p>
 <ul>
 <li><code>native::Kernel</code> means <code>interchange::native::Kernel</code>.</li>
 <li>The ordinary <code>NativeChecked</code> of that kernel retains the artifact, the
@@ -15424,7 +15492,7 @@ ordinary <code>AcceptedProgram</code> handles.</li>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Entry path</th><th>Artifact or request that the mode checks</th><th>Mode and checker</th><th>Proof scope and open obligations</th></tr>
+<tr><th>Entry path</th><th>Artifact or request that the mode checks</th><th>Obligation selector and checker</th><th>Proof scope and open obligations</th></tr>
 </thead>
 <tbody>
 <tr><td>Checks and compilation of a source, a project or a qrate; raw IR; function and meaning evidence; QIRF import, export, conversion and <code>verify-ir</code>; foreign and Python imports</td><td>A QLV3 envelope. It contains the original QLV1 packet of QIRF and request. When the caller requests execution, it also contains the actual retained execution view. Source, evidence and foreign adapters produce these bytes.</td><td><code>native::Kernel</code> → <code>--qirf-native</code> → <code>Protocol.NativeContext.run</code> → <code>ExecutionView.Native.ordinary</code> → the original QIRF check and requested view comparison</td><td><a href="#ordinary-qirf-root-requests">Ordinary QIRF root requests</a></td></tr>
@@ -15449,21 +15517,19 @@ ordinary <code>AcceptedProgram</code> handles.</li>
 <tr><td><code>check_instrument</code> / <code>check_instrument_native</code></td><td>Instrument payload and preparation/evolution/readout request</td><td><code>--instrument-pending</code> → <code>Instrument.checkAll</code>, <code>checkLeaves</code> and <code>checkPairs</code></td><td><code>Instrument.checkAll_stages</code> / <code>checkAll_boundary</code> and the native finite results cover components. They do not establish that the complete source or the host execution is preserved.</td></tr>
 <tr><td><code>check_qpe_instrument</code> / <code>check_qpe_instrument_native</code></td><td>Instrument payload, named provider request and candidate binding</td><td><code>--qpe-instrument-pending</code> → <code>QpeInstrument.checkAll</code>, <code>checkLeaves</code>, <code>checkPairs</code> and <code>checkHadamards</code></td><td>The mode checks the named structural and finite obligations. The complete native bridge to the analytic Operator and the general meaning of source QPE are open.</td></tr>
 <tr><td>Private readout and preparation protocols</td><td>QLM1 readout and QLZ1 preparation packets</td><td><code>--readout-check</code> → <code>Readout.check</code>; <code>--preparation-check</code> → <code>Preparation.check</code></td><td>The component results <code>check_reference</code> / <code>check_boundary</code> retain explicit premises. These reports are not handles of complete programs and not runtime guarantees.</td></tr>
-<tr><td>Phase-word, phase DAG, layout, layout DAG and phase-layout file protocols</td><td>Separate component artifacts and requirements</td><td><code>Cli.Finite</code> → <code>verify</code>, <code>Hierarchy.check</code>, <code>Layout.check</code>, <code>LayoutDag.check</code>, <code>PhaseLayout.check</code></td><td>The existing component results for phase and layout do not extend automatically to ordinary production programs.</td></tr>
+<tr><td>Phase-word, phase DAG, layout, layout DAG and phase-layout file protocols</td><td>Separate component artifacts and requirements</td><td>File-based <code>Cli.Finite</code> tools → <code>verify</code>, <code>Hierarchy.check</code>, <code>Layout.check</code>, <code>LayoutDag.check</code>, <code>PhaseLayout.check</code></td><td>The existing component results for phase and layout do not extend automatically to ordinary production programs.</td></tr>
 <tr><td><code>Finite.check</code> / <code>checkAll</code>, <code>circuitMatrix</code>, <code>FiniteCodec.readMatrix</code></td><td>Finite circuits, contracts or serialized matrices</td><td>Finite checking, evaluation or decoding, respectively</td><td>The finite component theorems have explicit inputs. Evaluation and decoding alone are not acceptance. Composition with each actual production root is required.</td></tr>
 </tbody>
 </table>
 </div>
 <blockquote>
-<p><strong>Implementation note.</strong> <code>lean-kernel/Main.lean</code> dispatches the native
-modes, each of which has an explicit version. The engineering comparisons
-are among them and are mechanically separate.
-<code>lean-kernel/Cli/NativeContext.lean</code> invokes the pure dispatcher
-<code>Protocol.NativeContext.run</code> and its single reply projection. It checks the
-original QLV3 edition and the compiled product, and then applies the
-existing gate of the mode. The strict version-3 reply binds that same
-context. The older IO adapters are unused and await retirement after
-replacement conformance coverage. They are not fallback entry points.</p>
+<p><strong>Implementation note.</strong> <code>lean-kernel/Main.lean</code> passes
+<code>--verify-request</code> to <code>Cli.runVerificationRequest</code>. The pure
+<code>Protocol.VerificationRequest</code> reader checks the QLR1 frame and dispatches
+the selector to <code>Protocol.NativeContext.run</code>. The selected gate checks its
+packet, including the edition and scope it carries. The version-4 reply
+binds the complete request and its result. The file-based tools have
+separate dispatch paths.</p>
 </blockquote>
 <p>These files contain the bridge theorems that the table and the sections below
 cite by name:</p>
@@ -16249,7 +16315,7 @@ Each accepts one version of the request:</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Version</th><th>Mode</th><th>Profile</th><th>Subject</th></tr>
+<tr><th>Version</th><th>Obligation selector</th><th>Profile</th><th>Subject</th></tr>
 </thead>
 <tbody>
 <tr><td>4</td><td><code>--qmatch-source-check</code></td><td><code>finite-source-qmatch-context-v4</code></td><td>The named-arm component: <a href="#version-4-named-arm-component-requests">Version 4</a></td></tr>
@@ -17259,10 +17325,16 @@ annotation of exact zeros.</p>
 <li>Closed-project <code>run</code> reports a numerical reference distribution. Text uses
 scientific notation with twelve digits after the decimal point. JSON retains
 numeric probabilities under the output range policy.</li>
+<li>Closed-project <code>run</code> limits live state-vector axes to 16 qubits, the retained
+ensemble to 65,536 components and the total retained amplitudes across the
+ensemble to 1,048,576 complex cells. Its execution budget is 1,000,000 steps,
+shared across components. This counts IR visits, expanded circuit steps and
+copied metadata entries.</li>
 <li>Reset and discard trace out the last quantum axis by summing both hidden
-outcome weights. Visible measurements retain every numerically positive
-outcome, including rare events and floating-point residues. These rows
-count toward the ensemble limits.</li>
+outcome weights. Visible measurements can produce multiple ensemble
+components for the same final output. Every numerically positive component,
+including rare events and floating-point residues, counts toward the
+ensemble limits. The number of final output rows can be much smaller.</li>
 <li>Sampling uses the numerical execution model. A small floating-point residue
 can appear at a mathematically zero outcome.</li>
 <li>For project-mode text <code>run</code>, <code>--show-exact-zeros</code> appends <code>[exact zero]</code> to
@@ -17333,8 +17405,11 @@ intended semantics.</li>
 </ul>
 <h2 id="stable-verification-request-migration"><a class="header" href="#stable-verification-request-migration">Stable verification request migration</a></h2>
 <p>The compiler sends one native verification request with an explicit obligation
-selector. The selector chooses a bounded checker and its required
-input and evidence shape. Existing QLV3 source packets carry QLV1 artifacts,
+selector through <code>--verify-request</code>. For example, the compiler writes
+<code>--runtime-root-check</code> in the selector field of a QLR1 request to check a
+mixed runtime root. The kernel process receives <code>--verify-request</code> as its
+argument and reads the request on standard input. Its version-4 reply
+reports the result for that selector. Existing QLV3 source packets carry QLV1 artifacts,
 graph and caller execution views, and alias indices. The placement packet
 carries a source packet, emitted target and alignment evidence. Each
 inner reader checks its original bytes and its own
@@ -17343,7 +17418,7 @@ cannot replace an obligation that failed.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Existing native flag</th><th>Obligation selector</th><th>Checked result and obligations</th></tr>
+<tr><th>Wire selector</th><th>Obligation</th><th>Checked result and obligations</th></tr>
 </thead>
 <tbody>
 <tr><td><code>--qirf-native</code></td><td>Ordinary</td><td>Ordinary Raw, ownership, classical scope, and graph/caller views when selected.</td></tr>
@@ -17370,6 +17445,9 @@ cannot replace an obligation that failed.</p>
 </tbody>
 </table>
 </div>
+<p>Earlier executables took these selector strings as command arguments. The
+production dispatcher accepts them as request fields and rejects the former
+command forms.</p>
 <p>The migration keeps the ordinary project, selected Raw, and sized/hierarchy
 source emitters. The explicit <code>--legacy-source-limits</code> compatibility policy
 never supplies an implicit fallback for a bounded request. In v5, only a
@@ -17392,8 +17470,10 @@ includes the command route, the source-byte policy when selected by the
 ordinary command engine, and the product and protocol identities. For each
 native invocation it records the subject and request hashes, obligation,
 edition, scope, and outcome or diagnostic ID. The trace reports at most 128
-native invocations and counts any further invocations in <code>omitted</code>. Source
-text, file names and diagnostic messages are excluded from this record.
+native invocations and counts any further invocations in <code>omitted</code>.</p>
+<p>A malformed placement header leaves the subject hash, edition, and scope as <code>null</code>.
+The entry retains the request hash, obligation, and outcome or diagnostic ID.
+Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.</p>
 <h2 id="history-15"><a class="header" href="#history-15">History</a></h2>
@@ -17444,17 +17524,18 @@ native checker derives its own description from the data that it decodes and
 checks, and it compares the two descriptions as exact bytes.</p>
 <p>This chapter specifies the formats of that comparison:</p>
 <ul>
-<li>The <strong>QLV3 envelope</strong> is the frame of every external request to the native
-checker. It carries an original payload, at most two views and proposed
-alias indices.</li>
+<li>The <strong>QLV3 envelope</strong> carries an original payload, at most two views and
+proposed alias indices. The compiler sends it inside a
+<a href="#the-native-reply">verification request</a> for an obligation that uses this
+envelope.</li>
 <li><strong>QDV1</strong> is the byte encoding of one view. QDV1 describes decoded data. It
 is separate from the QIRF artifact version and from the version of the
 native request and reply.</li>
 <li>A <strong>scope</strong> is the check that an envelope requests: 0 (<code>inspection</code>),
 1 (<code>execution</code>) or 2 (<code>caller</code>).</li>
-<li>A <strong>mode</strong> is one dispatch argument of the native checker, such as
-<code>--runtime-root-check</code>. It selects which checker reads the original payload
-and which view record the comparison expects.</li>
+<li>A <strong>mode</strong> is a typed obligation selected inside the verification request.
+The selector <code>--runtime-root-check</code>, for example, determines how the
+checker reads the original payload and which view record it expects.</li>
 <li>A <strong>walker</strong> is the code that reads typed data and derives a view from it.
 Rust and the native checker each have their own walkers.</li>
 </ul>
@@ -17464,9 +17545,8 @@ and the view that each mode compares.</p>
 <p><a id="native-envelope-cutover"></a></p>
 <h2 id="the-qlv3-envelope"><a class="header" href="#the-qlv3-envelope">The QLV3 envelope</a></h2>
 <p>The envelope puts the parts of one request into one frame: the original
-payload, the views and the alias indices. A request to the native
-checker is one QLV3 envelope. Its seven header fields are four magic bytes and
-six <code>u32</code> values. Integers are little endian.</p>
+payload, the views and the alias indices. Its seven header fields are four
+magic bytes and six <code>u32</code> values. Integers are little endian.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -17553,7 +17633,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Mode</th><th>Scopes</th><th>View record</th></tr>
+<tr><th>Obligation selector</th><th>Scopes</th><th>View record</th></tr>
 </thead>
 <tbody>
 <tr><td><code>--qirf-native</code></td><td>0, 1, 2</td><td><a href="#the-finite-graph-view"><code>finite-graph</code></a>; in scope 2 also <a href="#the-caller-view"><code>caller-origin</code></a></td></tr>
@@ -17620,7 +17700,7 @@ version-4 reply and refuses the former native mode command arguments.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Claim</th><th>Mode arguments</th><th>Payload fields, in order</th></tr>
+<tr><th>Claim</th><th>Obligation selectors</th><th>Payload fields, in order</th></tr>
 </thead>
 <tbody>
 <tr><td><code>accepted</code></td><td><code>--qirf-native</code></td><td>exact work, request-presence flag (<code>0</code> or <code>1</code>)</td></tr>
@@ -17673,6 +17753,9 @@ consume that payload fully.</li>
 <li>An error from the finite decoder of a hierarchy mode keeps its
 classification. A malformed or noncanonical finite description is <code>format</code>,
 a capacity failure is <code>limit</code> and a failed finite equation is <code>contract</code>.</li>
+<li>Finite function evidence reports a mismatched port, non-unitary effect or
+malformed evidence identity as <code>invalid_ir</code>. Finite profile size bounds
+continue to report <code>limit</code>.</li>
 <li>When <code>--openqasm-placement-check</code> rejects a whole packet, the reply keeps
 the ordinary error framing.</li>
 <li>The host uses a valid located form only for diagnostics. The host returns a
@@ -19386,7 +19469,7 @@ records the predicates, the native modes and the theorem limits of each path.</p
 <tr><td>Explicit module-map source: <code>frontend::compile::ParsedProgram</code>, internal <code>frontend::specialize</code></td><td>Closes explicit bindings, retains original source identities and selects a concrete profile before checking. The Fourier and QPE recognizers discover candidates only.</td><td>Ordinary Raw checking, or the required dedicated hierarchy or request gate. A failed check cannot select another route.</td><td>Source-step comparisons and finite contract lemmas, each within its bounded scope.</td><td>Runs the checked selected root. <code>emit-proposal</code> emits untrusted data.</td><td>Retain the module, entry and binding identity and the supported finite and hierarchical contracts. The retired public sized namespace is not restored.</td></tr>
 <tr><td>Flat Raw IR and QIRF: <code>ir::RawProgram</code>, <code>interchange::{native,codec}</code></td><td>Constructs original operations, evidence DAGs and versioned bytes.</td><td><code>Kernel</code> checks the submitted root and dependencies and, for execution, the complete retained QLV3/QDV1 view.</td><td>Independent Raw and Observation meanings and the ordinary native bridge theorems.</td><td>Consumes the exact checked graph. Output validity alone is not translation preservation.</td><td>Retain the published flat IR and the QIRF profiles <code>finite-v0</code> and <code>finite-meaning-v1</code>, or publish an explicit versioned mapping before changing them.</td></tr>
 <tr><td>Finite contracts and leaves: <code>contract</code>, <code>finite_leaf</code>, <code>pure_leaf</code></td><td>Constructs independent requested equations and untrusted implementation candidates.</td><td>The native contract gate binds the original bodies, complete interfaces, encodings and exact equations.</td><td>Library and operator equations and arbitrary-reference lemmas, under their stated premises.</td><td>A private checked contract is usable only for its retained artifacts and capabilities.</td><td>Preserve the distinctions between a square leaf, a rectangular pure leaf, and an encoded or control contract. No substitution by equal width or by effect.</td></tr>
-<tr><td>Hierarchy inspection: <code>interchange::hierarchical::Kernel::inspect_native</code></td><td>Produces the hierarchy and the finite obligations.</td><td><code>--hierarchy-pending</code> checks the conditional structure and the required finite leaves.</td><td>Structural and finite bridges. The complete analytic operator composition is a separate obligation.</td><td>Inspection alone grants no execution. Running requires a fresh comparison of the execution-scope view.</td><td>Preserve this distinct request-free scope and its original root and dependency identity.</td></tr>
+<tr><td>Hierarchy inspection: <code>interchange::hierarchical::Kernel::inspect_native</code></td><td>Produces the hierarchy and the finite obligations.</td><td>The hierarchy inspection request selects <code>--hierarchy-pending</code> and checks the conditional structure and the required finite leaves.</td><td>Structural and finite bridges. The complete analytic operator composition is a separate obligation.</td><td>Inspection alone grants no execution. Running requires a fresh comparison of the execution-scope view.</td><td>Preserve this distinct request-free scope and its original root and dependency identity.</td></tr>
 <tr><td>Hierarchy composition request: <code>check_against_native</code></td><td>Proposes a graph and a separately supplied composition request.</td><td><code>--hierarchy-request-pending</code> checks the root, the leaves and the requested pairs.</td><td>Generic composition equations under stated premises. Producer consistency is not source preservation.</td><td>Retains and executes the same pair of graph and request.</td><td>Preserve the request grammar, the ordered ports and the finite obligations.</td></tr>
 <tr><td>Hierarchy control request: internal <code>check_against_native_with_controls</code>, for selected pure source with <code>ctrl</code> calls</td><td>Replays the original <code>ctrl</code> calls. Proposes the graph, the composition request and, for each call, its node index, ordered basis forest and control roles.</td><td><code>--hierarchy-control-pending</code> checks the root, the leaves, the requested pairs and the control obligations in one invocation. It requires an execution view.</td><td><code>ControlAccess.check_bound</code> binds the native sector predicate to the executable action of the selected node. Source occurrence replay and the general source and resource correspondence have separate scopes.</td><td>Retains and executes the same graph and request with the same control obligations.</td><td>No decision records a compatibility responsibility for this path.</td></tr>
 <tr><td>Hierarchy Fourier request: the Fourier branch of <code>check_against_native</code></td><td>Rust and Python factoring proposes the original trace and the Fourier request.</td><td><code>--hierarchy-fourier-pending</code> checks the root, the leaves and the Hadamard obligations.</td><td>Fourier mathematics belongs to the library and proof role. The specialized bridges stay in the build.</td><td>Uses the retained checked graph. It grants no QFT primitive.</td><td>Preserve the exact phase, the axes and the profile limits until a reviewed generic replacement exists.</td></tr>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ab039662.js";
+            window.path_to_searchindex_js = "../searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -284,6 +284,32 @@ operand.</li>
 dependency cycle is an error.</li>
 <li>The checker checks every declared Meaning, including an unused one.</li>
 </ul>
+<h3 id="diagonal-phases"><a class="header" href="#diagonal-phases">Diagonal phases</a></h3>
+<p>A <code>phase_by(f)</code> body specifies a diagonal Meaning. Its domain and codomain
+are the same ordered basis tree <code>A</code>. The function supplies one phase for
+each basis state.</p>
+<p>Rules:</p>
+<ul>
+<li><code>f</code> must resolve to a classical function with one argument of type <code>A</code>
+and result type <code>(Bit, (Bit, Bit))</code>.</li>
+<li>For an input <code>x</code>, the returned <code>(b0, (b1, b2))</code> sends <code>|x⟩</code> to
+<code>ζ₈^(b0 + 2*b1 + 4*b2) |x⟩</code>, where <code>ζ₈ = exp(2πi/8)</code>. The first
+leaf <code>b0</code> is the least significant exponent bit. The basis state and
+axis order are preserved.</li>
+</ul>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Meaning</th><th>Function input</th><th>Returned phase bits</th></tr>
+</thead>
+<tbody>
+<tr><td>Z</td><td><code>b: Bit</code></td><td><code>(0, (0, b))</code></td></tr>
+<tr><td>S</td><td><code>b: Bit</code></td><td><code>(0, (b, 0))</code></td></tr>
+<tr><td>T</td><td><code>b: Bit</code></td><td><code>(b, (0, 0))</code></td></tr>
+<tr><td>CZ</td><td><code>(a, b): (Bit, Bit)</code></td><td><code>(0, (0, a and b))</code></td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="composition"><a class="header" href="#composition">Composition</a></h3>
 <p>A <code>compose</code> body specifies one Meaning followed by another. For
 <code>First: A -&gt; B</code> and <code>Second: B -&gt; C</code>, <code>compose(First, Second)</code> has type

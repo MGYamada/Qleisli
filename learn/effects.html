@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ab039662.js";
+            window.path_to_searchindex_js = "../searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -199,9 +199,9 @@ observe fn main() -&gt; (Bit, Bit) {
     (measure_z(left), measure_z(right))
 }
 </code></pre>
-<p>Run <code>qleisli check bell-lab</code>. The checker points to <code>fresh_pair</code> in
-<code>pair.qli</code>. Its diagnostic begins with this sentence.</p>
-<pre><code class="language-text">effect: body effect `Isometry` exceeds asserted `Unitary` effect of `fresh_pair`.
+<p>Run <code>qleisli check bell-lab</code>. The checker points to a call to <code>init0</code> in
+<code>pair.qli</code> and reports the effect exposed by its defining module.</p>
+<pre><code class="language-text">effect: `std::state::init0` is publicly `Isometry`. This call requires `Unitary`.
 </code></pre>
 <p>A <strong>unitary</strong> function transforms the qubits it receives and returns the
 same number of qubits. <code>entangle</code> fits: two owners go in and two come out.

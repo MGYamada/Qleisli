@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ab039662.js";
+            window.path_to_searchindex_js = "../searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -182,9 +182,10 @@
                         <h1 id="current-production-verification-boundary"><a class="header" href="#current-production-verification-boundary">Current production verification boundary</a></h1>
 <p>The <strong>production verification boundary</strong> is the set of entry paths that reach
 the native checker, together with what each check establishes. The <strong>native
-checker</strong> is the Lean executable that <code>lean-kernel/</code> builds. A <strong>mode</strong> is one
-dispatch argument of the native checker, such as <code>--runtime-root-check</code>. An
-<strong>entry path</strong> is a Rust API or a CLI command that submits bytes to a mode.</p>
+checker</strong> is the Lean executable that <code>lean-kernel/</code> builds. The compiler
+invokes it with <code>--verify-request</code> and sends a typed verification request.
+A <strong>mode</strong> is the obligation selected inside that request. An <strong>entry path</strong>
+is a Rust API or Qleisli CLI command that prepares and submits those bytes.</p>
 <p>Read this chapter to find out what a successful check proves and what it
 leaves open. For each mode, the chapter states four things: the request that
 the mode reads, the rules that the native checker applies, the Lean theorems
@@ -228,7 +229,7 @@ Elaboration or adaptation proposes artifact and evidence bytes
     |
     v
 ------------ independent production acceptance boundary ------------
-Native Lean gate checks the actual bytes, profile and applicable evidence
+Native Lean gate reads --verify-request and checks the selected obligation
     |
     v
 Accepted judgment binds the decoded artifact, contract and evidence
@@ -281,8 +282,9 @@ the applicable native gate and its current evidence.</li>
 </ul>
 <h2 id="entrypoints-and-actual-checked-representations"><a class="header" href="#entrypoints-and-actual-checked-representations">Entrypoints and actual checked representations</a></h2>
 <p>Use this section to find the mode that a Rust API or a CLI command reaches.
-The table below maps each entry path to the bytes that its mode checks. It
-uses these names:</p>
+The table below maps each entry path to its checked bytes. Its production
+selectors travel inside <code>--verify-request</code>. The final two rows describe
+separate helper interfaces. The table uses these names:</p>
 <ul>
 <li><code>native::Kernel</code> means <code>interchange::native::Kernel</code>.</li>
 <li>The ordinary <code>NativeChecked</code> of that kernel retains the artifact, the
@@ -300,7 +302,7 @@ ordinary <code>AcceptedProgram</code> handles.</li>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Entry path</th><th>Artifact or request that the mode checks</th><th>Mode and checker</th><th>Proof scope and open obligations</th></tr>
+<tr><th>Entry path</th><th>Artifact or request that the mode checks</th><th>Obligation selector and checker</th><th>Proof scope and open obligations</th></tr>
 </thead>
 <tbody>
 <tr><td>Checks and compilation of a source, a project or a qrate; raw IR; function and meaning evidence; QIRF import, export, conversion and <code>verify-ir</code>; foreign and Python imports</td><td>A QLV3 envelope. It contains the original QLV1 packet of QIRF and request. When the caller requests execution, it also contains the actual retained execution view. Source, evidence and foreign adapters produce these bytes.</td><td><code>native::Kernel</code> → <code>--qirf-native</code> → <code>Protocol.NativeContext.run</code> → <code>ExecutionView.Native.ordinary</code> → the original QIRF check and requested view comparison</td><td><a href="#ordinary-qirf-root-requests">Ordinary QIRF root requests</a></td></tr>
@@ -325,21 +327,19 @@ ordinary <code>AcceptedProgram</code> handles.</li>
 <tr><td><code>check_instrument</code> / <code>check_instrument_native</code></td><td>Instrument payload and preparation/evolution/readout request</td><td><code>--instrument-pending</code> → <code>Instrument.checkAll</code>, <code>checkLeaves</code> and <code>checkPairs</code></td><td><code>Instrument.checkAll_stages</code> / <code>checkAll_boundary</code> and the native finite results cover components. They do not establish that the complete source or the host execution is preserved.</td></tr>
 <tr><td><code>check_qpe_instrument</code> / <code>check_qpe_instrument_native</code></td><td>Instrument payload, named provider request and candidate binding</td><td><code>--qpe-instrument-pending</code> → <code>QpeInstrument.checkAll</code>, <code>checkLeaves</code>, <code>checkPairs</code> and <code>checkHadamards</code></td><td>The mode checks the named structural and finite obligations. The complete native bridge to the analytic Operator and the general meaning of source QPE are open.</td></tr>
 <tr><td>Private readout and preparation protocols</td><td>QLM1 readout and QLZ1 preparation packets</td><td><code>--readout-check</code> → <code>Readout.check</code>; <code>--preparation-check</code> → <code>Preparation.check</code></td><td>The component results <code>check_reference</code> / <code>check_boundary</code> retain explicit premises. These reports are not handles of complete programs and not runtime guarantees.</td></tr>
-<tr><td>Phase-word, phase DAG, layout, layout DAG and phase-layout file protocols</td><td>Separate component artifacts and requirements</td><td><code>Cli.Finite</code> → <code>verify</code>, <code>Hierarchy.check</code>, <code>Layout.check</code>, <code>LayoutDag.check</code>, <code>PhaseLayout.check</code></td><td>The existing component results for phase and layout do not extend automatically to ordinary production programs.</td></tr>
+<tr><td>Phase-word, phase DAG, layout, layout DAG and phase-layout file protocols</td><td>Separate component artifacts and requirements</td><td>File-based <code>Cli.Finite</code> tools → <code>verify</code>, <code>Hierarchy.check</code>, <code>Layout.check</code>, <code>LayoutDag.check</code>, <code>PhaseLayout.check</code></td><td>The existing component results for phase and layout do not extend automatically to ordinary production programs.</td></tr>
 <tr><td><code>Finite.check</code> / <code>checkAll</code>, <code>circuitMatrix</code>, <code>FiniteCodec.readMatrix</code></td><td>Finite circuits, contracts or serialized matrices</td><td>Finite checking, evaluation or decoding, respectively</td><td>The finite component theorems have explicit inputs. Evaluation and decoding alone are not acceptance. Composition with each actual production root is required.</td></tr>
 </tbody>
 </table>
 </div>
 <blockquote>
-<p><strong>Implementation note.</strong> <code>lean-kernel/Main.lean</code> dispatches the native
-modes, each of which has an explicit version. The engineering comparisons
-are among them and are mechanically separate.
-<code>lean-kernel/Cli/NativeContext.lean</code> invokes the pure dispatcher
-<code>Protocol.NativeContext.run</code> and its single reply projection. It checks the
-original QLV3 edition and the compiled product, and then applies the
-existing gate of the mode. The strict version-3 reply binds that same
-context. The older IO adapters are unused and await retirement after
-replacement conformance coverage. They are not fallback entry points.</p>
+<p><strong>Implementation note.</strong> <code>lean-kernel/Main.lean</code> passes
+<code>--verify-request</code> to <code>Cli.runVerificationRequest</code>. The pure
+<code>Protocol.VerificationRequest</code> reader checks the QLR1 frame and dispatches
+the selector to <code>Protocol.NativeContext.run</code>. The selected gate checks its
+packet, including the edition and scope it carries. The version-4 reply
+binds the complete request and its result. The file-based tools have
+separate dispatch paths.</p>
 </blockquote>
 <p>These files contain the bridge theorems that the table and the sections below
 cite by name:</p>
@@ -1125,7 +1125,7 @@ Each accepts one version of the request:</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Version</th><th>Mode</th><th>Profile</th><th>Subject</th></tr>
+<tr><th>Version</th><th>Obligation selector</th><th>Profile</th><th>Subject</th></tr>
 </thead>
 <tbody>
 <tr><td>4</td><td><code>--qmatch-source-check</code></td><td><code>finite-source-qmatch-context-v4</code></td><td>The named-arm component: <a href="#version-4-named-arm-component-requests">Version 4</a></td></tr>
@@ -2135,10 +2135,16 @@ annotation of exact zeros.</p>
 <li>Closed-project <code>run</code> reports a numerical reference distribution. Text uses
 scientific notation with twelve digits after the decimal point. JSON retains
 numeric probabilities under the output range policy.</li>
+<li>Closed-project <code>run</code> limits live state-vector axes to 16 qubits, the retained
+ensemble to 65,536 components and the total retained amplitudes across the
+ensemble to 1,048,576 complex cells. Its execution budget is 1,000,000 steps,
+shared across components. This counts IR visits, expanded circuit steps and
+copied metadata entries.</li>
 <li>Reset and discard trace out the last quantum axis by summing both hidden
-outcome weights. Visible measurements retain every numerically positive
-outcome, including rare events and floating-point residues. These rows
-count toward the ensemble limits.</li>
+outcome weights. Visible measurements can produce multiple ensemble
+components for the same final output. Every numerically positive component,
+including rare events and floating-point residues, counts toward the
+ensemble limits. The number of final output rows can be much smaller.</li>
 <li>Sampling uses the numerical execution model. A small floating-point residue
 can appear at a mathematically zero outcome.</li>
 <li>For project-mode text <code>run</code>, <code>--show-exact-zeros</code> appends <code>[exact zero]</code> to
@@ -2209,8 +2215,11 @@ intended semantics.</li>
 </ul>
 <h2 id="stable-verification-request-migration"><a class="header" href="#stable-verification-request-migration">Stable verification request migration</a></h2>
 <p>The compiler sends one native verification request with an explicit obligation
-selector. The selector chooses a bounded checker and its required
-input and evidence shape. Existing QLV3 source packets carry QLV1 artifacts,
+selector through <code>--verify-request</code>. For example, the compiler writes
+<code>--runtime-root-check</code> in the selector field of a QLR1 request to check a
+mixed runtime root. The kernel process receives <code>--verify-request</code> as its
+argument and reads the request on standard input. Its version-4 reply
+reports the result for that selector. Existing QLV3 source packets carry QLV1 artifacts,
 graph and caller execution views, and alias indices. The placement packet
 carries a source packet, emitted target and alignment evidence. Each
 inner reader checks its original bytes and its own
@@ -2219,7 +2228,7 @@ cannot replace an obligation that failed.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Existing native flag</th><th>Obligation selector</th><th>Checked result and obligations</th></tr>
+<tr><th>Wire selector</th><th>Obligation</th><th>Checked result and obligations</th></tr>
 </thead>
 <tbody>
 <tr><td><code>--qirf-native</code></td><td>Ordinary</td><td>Ordinary Raw, ownership, classical scope, and graph/caller views when selected.</td></tr>
@@ -2246,6 +2255,9 @@ cannot replace an obligation that failed.</p>
 </tbody>
 </table>
 </div>
+<p>Earlier executables took these selector strings as command arguments. The
+production dispatcher accepts them as request fields and rejects the former
+command forms.</p>
 <p>The migration keeps the ordinary project, selected Raw, and sized/hierarchy
 source emitters. The explicit <code>--legacy-source-limits</code> compatibility policy
 never supplies an implicit fallback for a bounded request. In v5, only a
@@ -2268,8 +2280,10 @@ includes the command route, the source-byte policy when selected by the
 ordinary command engine, and the product and protocol identities. For each
 native invocation it records the subject and request hashes, obligation,
 edition, scope, and outcome or diagnostic ID. The trace reports at most 128
-native invocations and counts any further invocations in <code>omitted</code>. Source
-text, file names and diagnostic messages are excluded from this record.
+native invocations and counts any further invocations in <code>omitted</code>.</p>
+<p>A malformed placement header leaves the subject hash, edition, and scope as <code>null</code>.
+The entry retains the request hash, obligation, and outcome or diagnostic ID.
+Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.</p>
 <h2 id="history"><a class="header" href="#history">History</a></h2>

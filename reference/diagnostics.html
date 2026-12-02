@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ab039662.js";
+            window.path_to_searchindex_js = "../searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -232,8 +232,9 @@ version-1 object:</p>
 </div>
 <p>Rules:</p>
 <ul>
-<li>When <code>outcome</code> is <code>"error"</code>, <code>diagnostics</code> holds the one error that stopped
-the command.</li>
+<li>When <code>outcome</code> is <code>"error"</code>, the first entry of <code>diagnostics</code> is the error
+that stopped the command. On the project route, warnings from manifests
+captured before the error follow that entry.</li>
 <li>When <code>outcome</code> is <code>"ok"</code> on the project route, <code>diagnostics</code> holds the
 warnings of the run, each with severity <code>"warning"</code>. It may be empty.</li>
 <li>On the project route, the process exits with status 2 for the code <code>usage</code>
@@ -263,7 +264,10 @@ author. The text output and the JSON output of a command describe the same
 failed rule.</p>
 <p>Rules:</p>
 <ul>
-<li>A source diagnostic of the project route has an empty <code>related</code> array.</li>
+<li>When the callee’s checked public effect exceeds the effect required by a
+call, the project-route <code>effect</code> diagnostic may carry one related note. Its
+<code>location</code> points to the callee’s declaration name. Other project-route
+source diagnostics have an empty <code>related</code> array.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
@@ -271,6 +275,8 @@ failed rule.</p>
 <li>A selected-entry diagnostic has an empty <code>related</code> array, or one such
 pointer note.</li>
 </ul>
+<p>Text errors and warnings escape control characters in paths and message text as
+<code>\u{...}</code>.</p>
 <h2 id="locations"><a class="header" href="#locations">Locations</a></h2>
 <p>A location names the original source bytes of the failure. Its fields depend on
 the route.</p>
@@ -283,7 +289,7 @@ the route.</p>
 <tr><td><code>path</code></td><td>The file, relative to the source root, with <code>/</code> separators</td><td>The file, or <code>null</code></td></tr>
 <tr><td><code>module</code></td><td>Absent</td><td>The module name, or <code>null</code></td></tr>
 <tr><td><code>start</code>, <code>end</code></td><td>The half-open byte span in the original source</td><td>The same</td></tr>
-<tr><td><code>line</code>, <code>column</code></td><td>One-based coordinates of <code>start</code></td><td>Absent</td></tr>
+<tr><td><code>line</code>, <code>column</code></td><td>One-based coordinates of <code>start</code></td><td>The same, when the location has coordinates</td></tr>
 </tbody>
 </table>
 </div>
@@ -296,15 +302,11 @@ that begins with <code>std://</code>.</li>
 <li>The project route does not report a location whose file has no label
 relative to the source root. The record then has <code>primary</code> equal to <code>null</code>
 and the code <code>project</code>.</li>
-<li>On the selected-entry route, a failure does not always name a file itself.
-Where it names none, <code>path</code> comes from the <code>--module</code> binding of the module.
-It is <code>null</code> when neither names one.</li>
+<li>On the selected-entry route, the loader computes coordinates from the original
+retained bytes. A missing manifest names the manifest path that was searched.
+When a failure supplies only a module name, <code>path</code> comes from its <code>--module</code>
+binding if available. Unavailable coordinates are omitted.</li>
 </ul>
-<blockquote>
-<p><strong>Implementation note.</strong> The selected-entry loader reports the original byte
-span of a failure and no line or column. The CLI does not reread the file to
-compute them.</p>
-</blockquote>
 <h2 id="codes"><a class="header" href="#codes">Codes</a></h2>
 <p>The <code>code</code> of a record is its stable category. The common checker classifies
 each source failure. The project route maps that

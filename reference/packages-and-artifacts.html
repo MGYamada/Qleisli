@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ab039662.js";
+            window.path_to_searchindex_js = "../searchindex-d91b27d6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-43209a69.js"></script>
@@ -459,13 +459,14 @@ edition = "2026"
 <p>A manifest with the additional top-level key <code>unused = true</code> is accepted. On
 <code>check</code>, <code>run</code>, <code>sample</code> and <code>emit-ir</code>, the CLI reports a warning with this
 message:</p>
-<pre><code class="language-text">unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qargo may reject unsupported metadata)
+<pre><code class="language-text">unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)
 </code></pre>
 <blockquote>
 <p><strong>Implementation note.</strong> <code>parse_manifest</code> in
 <code>src/frontend/project/edition.rs</code> checks the schema version and the edition.
-<code>manifest_warnings</code> in <code>src/frontend/project/manifest.rs</code> reports the
-unknown keys. The CLI prints a warning to standard error. With
+Project discovery uses the same parsed table to find unknown keys in
+every captured manifest, including the manifest that selects a qrate’s
+source root. The CLI prints the warnings to standard error. With
 <code>--format=json</code> it reports the warning as a diagnostic record with the code
 <code>project</code> and the severity <code>"warning"</code>.</p>
 </blockquote>
@@ -505,7 +506,9 @@ its source root. Later loading from that selection inherits the captured
 request. It does not reread the selecting manifest.</li>
 <li>A fresh selection sees an explicit edit of the manifest.</li>
 <li>Discovery captures each nested manifest. It associates the manifest with
-the original paths of its <code>.qli</code> and <code>.qlt</code> files.</li>
+the original paths of its <code>.qli</code> and <code>.qlt</code> files. A nondirectory entry
+with either extension must be a regular file. Otherwise the loader
+reports <code>project</code> at that path.</li>
 <li>Project preparation rejects a changed root or a changed module inventory
 that has no matching captured context.</li>
 <li>The in-memory constructor <code>Project::from_modules</code> requires an explicit
@@ -642,6 +645,18 @@ entry.</li>
 </table>
 </div>
 <p>Each claimed artifact needs its own applicable checking and correspondence.</p>
+<h2 id="input-files-for-artifact-commands"><a class="header" href="#input-files-for-artifact-commands">Input files for artifact commands</a></h2>
+<p>Artifact and request paths name regular files. The CLI refuses a symlink,
+directory or special entry at the final path component. This rule covers
+<code>verify-ir</code>, engineering comparison inputs and requests, <code>interop</code> files,
+and request files for selected-entry commands. <code>interop</code> also accepts
+<code>-</code> to read a QASM or QIRF stream from standard input.</p>
+<blockquote>
+<p><strong>Implementation note.</strong> On Unix the CLI opens these files with
+<code>O_NOFOLLOW</code> and <code>O_NONBLOCK</code> and verifies each descriptor’s file type
+before reading. On Windows it opens the final entry directly and refuses
+reparse points.</p>
+</blockquote>
 <h2 id="canonical-std-and-the-selected-toolchain"><a class="header" href="#canonical-std-and-the-selected-toolchain">Canonical std and the selected toolchain</a></h2>
 <p>The <strong>canonical std</strong> is the standard-library qrate that an official Qleisli
 product selects and bundles. Std comes with the toolchain: a user does not
