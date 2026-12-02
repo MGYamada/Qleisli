@@ -64,6 +64,15 @@ The [classical and coherent control study](classical-quantum-control-diagnostics
 preserves the original diagnostics when `if`, `match`, `qif`, or `qmatch`
 receives a condition or selector of the wrong ownership type.
 
+The [imported enum feed-forward study](imported-match-feed-forward-v030/README.md)
+retains the original native refusal and the passing local-enum and Bit controls.
+
+The [selected diagnostic location study](selected-diagnostic-locations-v030/README.md)
+retains the original selected-entry parser, name, edition and fold refusals.
+
+The [sampling work diagnostic study](sampling-work-diagnostic-v030/README.md)
+records the exact Bell shot boundary and the original run-limit diagnostic.
+
 The [invisible source character study](invisible-source-characters-v030/README.md)
 retains the original source bytes and the pre-change `doc` transcript. It
 records the prior binary separately from the reviewed source baseline.

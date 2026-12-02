@@ -135,6 +135,7 @@ class CIProfiles(unittest.TestCase):
             (["GOVERNANCE.md"], "full"),
             (["governance/guarantees.json"], "full"),
             (["tests/fixtures/constitution_v030/packet.json"], "full"),
+            (["lean-kernel/Tests.lean"], "full"),
             (["tests/fixtures/hierarchical_prepared_v030/Current.lean"], "full"),
             (["docs/src/reference/authority.md"], "full"),
             (["docs/src/design/initial-interpretations.md"], "full"),

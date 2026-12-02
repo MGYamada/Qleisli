@@ -1,0 +1,4 @@
+pub unitary fn correct(phase: Bit, parity: Bit, bob: Q<Bit>) -> Q<Bit> {
+    let bob = if parity { x(bob) } else { bob };
+    if phase { z(bob) } else { bob }
+}

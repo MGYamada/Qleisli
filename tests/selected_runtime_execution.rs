@@ -3908,7 +3908,7 @@ fn generic_nominal_calls_preserve_the_callees_public_observe_effect() {
         );
         if effect != "observe" {
             let error = parsed.unwrap_err();
-            assert!(error.message().contains("effect"), "{error:?}");
+            assert_eq!(error.code(), "effect", "{error}");
             continue;
         }
         let parsed = parsed.unwrap();

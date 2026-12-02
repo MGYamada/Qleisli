@@ -1308,7 +1308,13 @@ source preservation.
 | Built-in `qmatch` slice | Six joined bits, 1024 steps | Finite executable profile |
 | Operation Meaning bindings | 1024 bindings, 100000 aggregate provider bytes | `check_operation_meanings` |
 | Shots of `sample` | 1024 | Selected-entry route |
-| Shots of `sample` | 1,000,000 | Project route |
+| Requested shots of `sample` | 1,000,000 | Project and interop routes |
+| Execution work of Raw sampling | 1,000,000 steps per shot and 10,000,000 across all shots in a request | Project, interop and selected-entry Raw sampling |
+
+The number of shots that can complete depends on the program and the executed
+branches. For example, the README Bell program uses 19 steps per shot and
+fits 526,315 shots in one request. A request that exhausts the shared budget
+reports how many shots completed and returns no partial samples.
 
 Limits that apply to these capacities:
 

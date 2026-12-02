@@ -93,9 +93,11 @@ Rules:
 ### Native check modes
 
 The implementation notes and the status section of this chapter refer to
-four modes of the native checker. Each mode has a short name:
+four obligations. The compiler passes the selector inside a
+[verification request](execution-view.md#the-native-reply) to
+`--verify-request`.
 
-| Short name | Mode of the native checker | Request | Specified in |
+| Short name | Obligation selector | Request | Specified in |
 | --- | --- | --- | --- |
 | **ordinary-v2 check** | `--ordinary-root-check` | `qleisli.ordinary-root-request` version 2, profile `finite-ordinary-root-v2` | [Ordinary input/result requests](production-boundary.md#ordinary-inputresult-requests) |
 | **runtime-v2 check** | `--runtime-root-check` | `qleisli.runtime-root-request` version 2, profile `finite-runtime-root-v2` | [Mixed runtime root requests](production-boundary.md#mixed-runtime-root-requests) |
@@ -414,6 +416,11 @@ Rules:
   effects and its source and body obligations.
 - An imported declaration keeps its canonical module and declaration name.
   Imports add no runtime action and no verification privilege.
+- Grouped imports share an expansion limit across all modules loaded together,
+  including bundled modules. At most 65,536 prefix identifiers and 1 MiB of
+  prefix name bytes may be copied by grouping. Exceeding either allowance is a
+  `limit` diagnostic at the import member whose expansion exceeded it. Parsing
+  a standalone module uses the same limits for that module.
 - Visibility is checked before use. A private declaration cannot be imported
   from another module or selected as a host entry. Cross-module imports and
   host-selected entries require public visibility.
@@ -1623,6 +1630,15 @@ types goes through, and what is unfinished.
   reader for additional type provenance. The reader keeps resolved original
   type paths and checks nominal declarations and member visibility. The v5
   source check also checks the original body.
+- Ordinary runtime calls can reuse symbolic body and effect checks for
+  declarations already reached from the checked root. Reuse binds the
+  declaration and parsed body to the same original source. Each concrete
+  application checks its own arguments, types, effects and ownership, and
+  contributes only the source rows reached from that application.
+- Record construction and projection can reuse the checked original record
+  declaration to retain its source row. The reader checks each written field
+  and its visibility and follows the original field-width dependencies and
+  nested nominal origins.
 - An explicit Rust carrier adapter checks without executing. It uses the same
   complete judgment and source lowering to check an exact logical matrix
   that is requested independently. Its sealed typed result grants no

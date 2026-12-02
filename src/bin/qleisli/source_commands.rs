@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use qleisli::frontend::compile::ProjectCheckReport;
-use qleisli::frontend::diagnostic::Diagnostic;
+use qleisli::frontend::diagnostic::{Diagnostic, DiagnosticWithRelated};
 use qleisli::frontend::project::{Project, QrateSource, SourcePolicy};
 use qleisli::sim::{
     ExactZeroUnavailable, Sample, SimulationError, SimulationLimits, run_closed,
@@ -58,10 +58,10 @@ impl Input {
         }
     }
 
-    pub fn load_project(&self) -> Result<Project, Diagnostic> {
+    pub fn load_project(&self, warnings: &mut Vec<Diagnostic>) -> Result<Project, Diagnostic> {
         match &self.root {
-            Root::Path(path) => Project::load_with_policy(path, self.policy),
-            Root::Qrate(selected) => selected.load_with_policy(self.policy),
+            Root::Path(path) => Project::load_with_policy_and_warnings(path, self.policy, warnings),
+            Root::Qrate(selected) => selected.load_with_policy_and_warnings(self.policy, warnings),
         }
     }
 }
@@ -82,19 +82,31 @@ pub(super) enum Success {
 }
 
 pub(super) enum Failure {
-    Source(Diagnostic),
+    Source(DiagnosticWithRelated),
     Artifact(qleisli::interchange::Error),
     Simulation(Diagnostic),
 }
 
 impl From<Diagnostic> for Failure {
     fn from(error: Diagnostic) -> Self {
+        Self::Source(error.into())
+    }
+}
+
+impl From<DiagnosticWithRelated> for Failure {
+    fn from(error: DiagnosticWithRelated) -> Self {
         Self::Source(error)
     }
 }
 
-fn execute(options: &Options, input: &Input) -> Result<Success, Failure> {
-    let project = input.load_project()?;
+pub(super) const PUBLIC_EFFECT_DECLARATION: &str = "checked public effect declared here";
+
+fn execute(
+    options: &Options,
+    input: &Input,
+    warnings: &mut Vec<Diagnostic>,
+) -> Result<Success, Failure> {
+    let project = input.load_project(warnings)?;
     let kernel = options
         .kernel(project.edition())
         .map_err(|error| Diagnostic {
@@ -105,9 +117,11 @@ fn execute(options: &Options, input: &Input) -> Result<Success, Failure> {
             primary: None,
         })?;
     if options.command == "check" {
-        return Ok(Success::Checked(project.check_report_with_kernel(&kernel)?));
+        return Ok(Success::Checked(
+            project.check_report_with_related(&kernel)?,
+        ));
     }
-    let program = project.compile_with_kernel(&kernel)?;
+    let program = project.compile_with_related(&kernel)?;
     if options.command == "sample" {
         let seed = options.seed.expect("parsed sample seed");
         let (shots, execution_steps) =
@@ -150,7 +164,7 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
             command,
             policy: None,
             warnings: Vec::new(),
-            result: Err(Failure::Source(failure("usage", super::options::USAGE))),
+            result: Err(failure("usage", super::options::USAGE).into()),
         };
     };
     let mut root = options.path.clone();
@@ -164,16 +178,17 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
         if json && root.to_str().is_none() {
             return Err(failure("project", "source root is not valid UTF-8").into());
         }
-        let input = if json { input.canonicalize() } else { input };
+        let input = if json && options.command != "verify-ir" {
+            input.canonicalize()
+        } else {
+            input
+        };
         root = input.path().to_owned();
         if json && root.to_str().is_none() {
             return Err(failure("project", "source root is not valid UTF-8").into());
         }
-        if !matches!(options.command.as_str(), "verify-ir" | "doc") {
-            warnings = qleisli::frontend::project::manifest_warnings(&root).unwrap_or_default();
-        }
         match options.command.as_str() {
-            "emit-ir" | "verify-ir" => artifacts::execute(&options, &input, json)
+            "emit-ir" | "verify-ir" => artifacts::execute(&options, &input, json, &mut warnings)
                 .map(Success::Artifact)
                 .map_err(|error| match error {
                     artifacts::Failure::Source(error) => Failure::Source(error),
@@ -185,7 +200,7 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
                     .map(Success::Documentation)
                     .map_err(|error| failure("doc", error.to_string()).into())
             }
-            _ => execute(&options, &input),
+            _ => execute(&options, &input, &mut warnings),
         }
     })();
     Outcome {

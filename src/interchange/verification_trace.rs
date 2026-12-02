@@ -46,12 +46,14 @@ pub(super) fn pending(identity: &str, mode: Mode, packet: &[u8]) -> Option<Reque
             return None;
         }
         let source = if mode == Mode::OpenQasmPlacement {
-            let length = word(packet, 4)? as usize;
-            packet.get(16..16usize.checked_add(length)?)?
+            packet.strip_prefix(b"QTP1").and_then(|body| {
+                let length = word(body, 0)? as usize;
+                body.get(12..12usize.checked_add(length)?)
+            })
         } else {
-            packet
+            Some(packet)
         };
-        let envelope = source.strip_prefix(b"QLV3");
+        let envelope = source.and_then(|source| source.strip_prefix(b"QLV3"));
         let subject = envelope
             .and_then(|source| source.get(24..24usize.checked_add(word(source, 8)? as usize)?))
             .map(crate::digest::sha256);
@@ -89,4 +91,69 @@ pub(super) fn finish(mut trace: Request, error: Option<&Error>) {
             active.requests.push(trace);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Error, Mode, capture, finish, pending};
+
+    #[test]
+    fn malformed_placement_headers_keep_the_requests_and_diagnostics() {
+        let mut overlong = [0; 16];
+        overlong[..4].copy_from_slice(b"QTP1");
+        overlong[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+        let packets = [("short", b"QTP1".as_slice()), ("overlong", &overlong)];
+        let error = Error::format("invalid placement header");
+
+        let (_, trace) = capture(|| {
+            for (identity, packet) in packets {
+                let request = pending(identity, Mode::OpenQasmPlacement, packet).unwrap();
+                finish(request, Some(&error));
+            }
+        });
+
+        assert_eq!(trace.omitted, 0);
+        assert_eq!(trace.requests.len(), packets.len());
+        for (request, (identity, _)) in trace.requests.iter().zip(packets) {
+            assert_eq!(request.identity, identity);
+            assert_eq!(request.obligation, Mode::OpenQasmPlacement.argument());
+            assert_eq!(request.subject, None);
+            assert_eq!(request.edition, None);
+            assert_eq!(request.scope, None);
+            assert_eq!(request.decision, "failed");
+            assert_eq!(request.diagnostic, Some(error.code));
+        }
+    }
+
+    #[test]
+    fn placement_trace_reads_the_nested_source_envelope() {
+        let source = [
+            b"QLV3".as_slice(),
+            &2026u32.to_le_bytes(),
+            &1u32.to_le_bytes(),
+            &3u32.to_le_bytes(),
+            &[0; 12],
+            b"raw",
+        ]
+        .concat();
+        let packet = [
+            b"QTP1".as_slice(),
+            &(source.len() as u32).to_le_bytes(),
+            &[0; 8],
+            &source,
+        ]
+        .concat();
+        let (_, trace) = capture(|| {
+            let request = pending("placement", Mode::OpenQasmPlacement, &packet).unwrap();
+            finish(request, None);
+        });
+
+        assert_eq!(trace.omitted, 0);
+        assert_eq!(trace.requests.len(), 1);
+        let request = &trace.requests[0];
+        assert_eq!(request.subject, Some(crate::digest::sha256(b"raw")));
+        assert_eq!(request.edition, Some(2026));
+        assert_eq!(request.scope, Some("execution"));
+        assert_eq!(request.diagnostic, None);
+    }
 }

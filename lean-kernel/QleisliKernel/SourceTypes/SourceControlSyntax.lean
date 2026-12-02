@@ -9,24 +9,46 @@ private def closing (text : String) : Option String :=
   if text == "(" then some ")" else if text == "[" then some "]"
   else if text == "{" then some "}" else none
 
-private def cut : Nat → String → List String → List LocatedToken → List LocatedToken →
-    Except String (List LocatedToken × LocatedToken × List LocatedToken) :=
+private def cutWithSpelling (spelling : String → String) : Nat → String → List String →
+    List LocatedToken → List LocatedToken → Except String (List LocatedToken × LocatedToken × List LocatedToken) :=
   Nat.rec (fun _ _ _ _ => throw "original control delimiter fuel")
     (fun _ recurse delimiter stack tokens reversed => do
       let token :: rest := tokens | throw "missing original control delimiter"
-      if stack.isEmpty && token.text == delimiter then return (reversed.reverse,token,rest)
-      if let some close := closing token.text then recurse delimiter (close :: stack) rest (token :: reversed)
-      else if [")","]","}"].contains token.text then do
+      let text := spelling token.text
+      if stack.isEmpty && text == delimiter then return (reversed.reverse,token,rest)
+      if let some close := closing text then recurse delimiter (close :: stack) rest (token :: reversed)
+      else if [")","]","}"].contains text then do
         let close :: stack := stack | throw "unmatched original control delimiter"
-        if token.text != close then throw "mismatched original control delimiter"
+        if text != close then throw "mismatched original control delimiter"
         recurse delimiter stack rest (token :: reversed)
       else recurse delimiter stack rest (token :: reversed))
+
+private def cut := cutWithSpelling id
+
+private def reverseSpelling : String → String
+  | "(" => ")"
+  | ")" => "("
+  | "[" => "]"
+  | "]" => "["
+  | "{" => "}"
+  | "}" => "{"
+  | text => text
 
 /-- Split one complete original top-level delimiter, respecting nested source
 parentheses, brackets and braces. The caller retains exact reconstruction. -/
 def delimiter (text : String) (tokens : List LocatedToken) :
     Except String (List LocatedToken × LocatedToken × List LocatedToken) :=
   cut (tokens.length+1) text [] tokens []
+
+/-- Split the final balanced brace block from a complete expression. The
+prefix may itself contain blocks. Delimiter reversal only guides the scan;
+each returned token keeps its original spelling and span. -/
+def trailingBlock (tokens : List LocatedToken) :
+    Except String (List LocatedToken × LocatedToken × List LocatedToken × LocatedToken) := do
+  let close :: rest := tokens.reverse | throw "missing original trailing block"
+  if close.text != "}" then throw "missing original trailing block close"
+  let (body,opening,preceding) ← cutWithSpelling reverseSpelling (rest.length+1) "}" [] rest []
+  return (preceding.reverse,opening,body.reverse,close)
 
 structure Conditional where
   keyword : LocatedToken

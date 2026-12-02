@@ -108,6 +108,89 @@ fn unreadable_source_identifies_the_failing_file_in_both_transports() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn cli_artifact_readers_refuse_symlinks_and_special_files_before_reading() {
+    use std::{
+        os::unix::fs::symlink,
+        process::Stdio,
+        time::{Duration, Instant},
+    };
+
+    let root = SourceRoot::new("");
+    let regular = root.0.join("regular");
+    let fifo = root.0.join("fifo");
+    let link = root.0.join("link");
+    fs::write(&regular, "regular file for the preceding argument").unwrap();
+    assert!(
+        Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    symlink(&regular, &link).unwrap();
+
+    for special in [&fifo, &link] {
+        let special = special.to_str().unwrap();
+        let regular = regular.to_str().unwrap();
+        let request = format!("--against={special}");
+        let request_control = format!("--against={regular}");
+        for (args, only_json) in [
+            (vec!["verify-ir", special], false),
+            (vec!["verify-ir", regular, &request], false),
+            (vec!["interop", "check", special, "--input=qirf"], true),
+            (vec!["interop", "check", special, "--input=qasm"], true),
+            (
+                vec!["engineering", "compare-pure", special, &request_control],
+                false,
+            ),
+            (
+                vec![
+                    "engineering",
+                    "compare-openqasm3",
+                    special,
+                    &request_control,
+                ],
+                false,
+            ),
+        ] {
+            let formats: &[bool] = if only_json { &[true] } else { &[false, true] };
+            for &json in formats {
+                let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+                cli.args(&args)
+                    .args(["--edition=2026", "--lean-kernel=unused-test-checker"])
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped());
+                if json {
+                    cli.arg("--format=json");
+                }
+                let mut child = cli.spawn().unwrap();
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while child.try_wait().unwrap().is_none() {
+                    if Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        panic!("artifact input did not return promptly: {args:?}");
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                let result = child.wait_with_output().unwrap();
+                assert_eq!(result.status.code(), Some(1), "{args:?}: {result:?}");
+                let text =
+                    String::from_utf8(if json { result.stdout } else { result.stderr }).unwrap();
+                assert!(
+                    text.contains("artifact input must be a regular, non-symlink file"),
+                    "{args:?}: {text}"
+                );
+                if json {
+                    assert!(text.contains(r#""code":"project""#), "{args:?}: {text}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn interop_file_io_uses_the_closed_project_code() {
     let root = SourceRoot::new("");

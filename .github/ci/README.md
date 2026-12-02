@@ -90,8 +90,10 @@ PRs with **1,000,000 or more added plus deleted text lines** are forbidden. The
 human-authorized exception is only the existing `MGYamada/Qleisli#307`; it does
 not cover later PRs, branches or repositories. `scripts/check_pr_size.py` counts
 the exact event head against the unique merge base of its exact base/head,
-using Git `--numstat -z --no-renames`: a move counts as deletion plus addition.
-Binary records are reported separately; this is not a file-byte limit. The
+using Git `--numstat -z --no-renames`. A move counts as deletion plus addition.
+Both size gates read the compared objects through an empty bare repository.
+Git detects text and binary from the blobs without candidate, checkout, local,
+user, or system attributes. Binary records are reported separately. The
 first `changes` check binds repository/PR number, merge ref and both merge
 parents to the workflow context, rejects missing/malformed/shallow data, and
 runs before suite selection. Failure of `changes` fails the existing required
@@ -426,7 +428,11 @@ source/runtime preservation claim.
 | --- | --- | --- |
 | `tests` | Ordinary known implementation/test changes; explicit manual tests | Native kernel build, source/compiled policy and Audit, all native positive/negative/differential comparisons; registry source identity and policy tests. |
 | `model` | Changed mathematical proofs or normative contracts | Tests plus Mathlib package build and compiled declaration audit. |
-| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
+| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, retained reduction or equivalence files, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
+
+A change to a file compiled by the retained reduction and equivalence replay
+selects `full`. That includes `lean-kernel/Tests.lean` and
+`tests/fixtures/hierarchical_prepared_v030/Current.lean`.
 
 Both platform bundle jobs forward this same lane to `package_lean_kernel.py`.
 `tests`/`model` build from a fresh copy, audit every native declaration and run

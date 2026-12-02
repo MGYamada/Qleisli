@@ -379,6 +379,16 @@ class CIActions(unittest.TestCase):
         self.assertIn("build: 'false'", native)
         self.assertIn('native-runtime-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}', native)
 
+    def test_native_toolchain_installation_retries_once_and_requires_success(self):
+        initial, retry, build, _ = re.split(r'(?m)^    - name: ', action('native-runtime'))[1:]
+        self.assertIn('id: install-lean', initial)
+        self.assertIn('continue-on-error: true', initial)
+        self.assertIn("if: steps.install-lean.outcome == 'failure'", retry)
+        self.assertNotIn('continue-on-error', retry)
+        self.assertEqual(initial.split('      uses: ')[1], retry.split('      uses: ')[1])
+        self.assertIn('uses: ./.github/actions/source-check', build)
+        self.assertNotIn('always()', build)
+
     def test_shared_rust_suite_keeps_optional_coverage_artifacts_and_refusal(self):
         shared = action('rust-suite')
         self.assertIn("if: inputs.profile == 'latest'", shared)

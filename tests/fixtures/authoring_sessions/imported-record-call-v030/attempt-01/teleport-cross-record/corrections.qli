@@ -1,0 +1,6 @@
+pub struct Message { pub phase: Bit, pub parity: Bit }
+
+pub unitary fn correct(msg: Message, bob: Q<Bit>) -> Q<Bit> {
+    let bob = if msg.parity { x(bob) } else { bob };
+    if msg.phase { z(bob) } else { bob }
+}

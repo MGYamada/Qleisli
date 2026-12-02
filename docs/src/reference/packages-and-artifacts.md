@@ -295,13 +295,14 @@ A manifest with the additional top-level key `unused = true` is accepted. On
 message:
 
 ```text
-unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qargo may reject unsupported metadata)
+unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)
 ```
 
 > **Implementation note.** `parse_manifest` in
 > `src/frontend/project/edition.rs` checks the schema version and the edition.
-> `manifest_warnings` in `src/frontend/project/manifest.rs` reports the
-> unknown keys. The CLI prints a warning to standard error. With
+> Project discovery uses the same parsed table to find unknown keys in
+> every captured manifest, including the manifest that selects a qrate's
+> source root. The CLI prints the warnings to standard error. With
 > `--format=json` it reports the warning as a diagnostic record with the code
 > `project` and the severity `"warning"`.
 
@@ -348,7 +349,9 @@ Rules:
   request. It does not reread the selecting manifest.
 - A fresh selection sees an explicit edit of the manifest.
 - Discovery captures each nested manifest. It associates the manifest with
-  the original paths of its `.qli` and `.qlt` files.
+  the original paths of its `.qli` and `.qlt` files. A nondirectory entry
+  with either extension must be a regular file. Otherwise the loader
+  reports `project` at that path.
 - Project preparation rejects a changed root or a changed module inventory
   that has no matching captured context.
 - The in-memory constructor `Project::from_modules` requires an explicit
@@ -480,6 +483,19 @@ The forbidden escalations include these:
 | Backend recognition | A source equation |
 
 Each claimed artifact needs its own applicable checking and correspondence.
+
+## Input files for artifact commands
+
+Artifact and request paths name regular files. The CLI refuses a symlink,
+directory or special entry at the final path component. This rule covers
+`verify-ir`, engineering comparison inputs and requests, `interop` files,
+and request files for selected-entry commands. `interop` also accepts
+`-` to read a QASM or QIRF stream from standard input.
+
+> **Implementation note.** On Unix the CLI opens these files with
+> `O_NOFOLLOW` and `O_NONBLOCK` and verifies each descriptor's file type
+> before reading. On Windows it opens the final entry directly and refuses
+> reparse points.
 
 ## Canonical std and the selected toolchain
 

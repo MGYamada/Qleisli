@@ -1,0 +1,65 @@
+{
+  "recorded_utc": "2026-12-01T07:32:05.991005+00:00",
+  "command": [
+    "/Users/masa/git/Qleisli/target/release/qleisli",
+    "run",
+    "/private/tmp/qleisli-650-overlay.J0KJPaXQ/tests/fixtures/authoring_sessions/imported-record-call-v030/attempt-01/teleport-local-record",
+    "--lean-kernel=/Users/masa/git/Qleisli/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "working_directory": "/private/tmp/qleisli-650-overlay.J0KJPaXQ",
+  "exit_code": 0,
+  "stdout_utf8": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[false,false,false,false],\"probability\":0.2500000000000001},{\"bits\":[false,true,false,false],\"probability\":0.2500000000000001},{\"bits\":[true,false,false,false],\"probability\":0.2500000000000001},{\"bits\":[true,true,false,false],\"probability\":0.2500000000000001}]}}\n",
+  "stderr_utf8": "",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "distribution": [
+        {
+          "bits": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "probability": 0.2500000000000001
+        },
+        {
+          "bits": [
+            false,
+            true,
+            false,
+            false
+          ],
+          "probability": 0.2500000000000001
+        },
+        {
+          "bits": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "probability": 0.2500000000000001
+        },
+        {
+          "bits": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "probability": 0.2500000000000001
+        }
+      ]
+    }
+  },
+  "binary_sha256": {
+    "cli": "bfbc5ac04e1744b6bb16638105b1f7a3085552a131fabd242cec52cec44b798a",
+    "kernel": "0fcb56ae4470941333bc6bb1b43579a1b48172771e3f60e1a4e51c6ef50b3cf1"
+  }
+}

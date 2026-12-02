@@ -1,0 +1,6 @@
+pub unitary fn route(q:Q<Bit>) -> Q<Bit> {
+    qfor static i in 0..1 carry a = q {
+        let a = if static i < 1 { yield a } else { a };
+        yield a;
+    }
+}

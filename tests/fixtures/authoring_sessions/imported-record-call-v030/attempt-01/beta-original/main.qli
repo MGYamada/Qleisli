@@ -1,0 +1,8 @@
+use helper::{Input,cook};
+
+observe fn main() -> ((Bit, Bit), Bit) {
+    let a = 1;
+    let b = 0;
+    let msg = Input { a: a, b: b };
+    ((a,b), measure_z(cook(msg)))
+}

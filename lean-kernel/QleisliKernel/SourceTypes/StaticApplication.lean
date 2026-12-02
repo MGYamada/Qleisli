@@ -188,15 +188,14 @@ def Checked.arguments {sources owner name original instantiation entries environ
 
 /-- Retain the exact symbolic state supplied to this actual read. The proof
 does not infer state equality from selected Nat values or operation graphs. -/
-def readWithState {sources owner name original}
+def readWithTargetAndState {sources owner name original targetOwner targetName}
     (instantiation : @StaticInstantiation.Checked sources owner name original)
     (entries : List NaturalHelpers.Entry) (environment : LexicalNatural.Environment entries)
     (scope : List String) {tokens : List LocatedToken} (written : Syntax tokens)
-    (targetOwner targetName : String) (operationReader : OperationReader := noOperations)
+    (target : StaticHeaders.Original sources targetOwner targetName) (operationReader : OperationReader := noOperations)
     (genericState : Option (GenericLexicalNatural.SomeEnvironment sources) := none) :
     WorkM {checked : Checked instantiation entries environment scope operationReader written targetOwner targetName //
       checked.genericState = genericState} := do
-  let target ← StaticHeaders.read sources targetOwner targetName instantiation.originals
   guard (written.arguments.length ≤ 32) .limit
   exactWork (Exact.charge (64*(tokens.length+1)*(target.header.formals.length+1)))
   if complete : target.header.formals.length = written.arguments.length then
@@ -208,6 +207,17 @@ def readWithState {sources owner name original}
       return ⟨⟨target,actuals,complete,ordered,genericState,premises⟩,rfl⟩
     else throw .request
   else throw .request
+
+def readWithState {sources owner name original}
+    (instantiation : @StaticInstantiation.Checked sources owner name original)
+    (entries : List NaturalHelpers.Entry) (environment : LexicalNatural.Environment entries)
+    (scope : List String) {tokens : List LocatedToken} (written : Syntax tokens)
+    (targetOwner targetName : String) (operationReader : OperationReader := noOperations)
+    (genericState : Option (GenericLexicalNatural.SomeEnvironment sources) := none) :
+    WorkM {checked : Checked instantiation entries environment scope operationReader written targetOwner targetName //
+      checked.genericState = genericState} := do
+  let target ← StaticHeaders.read sources targetOwner targetName instantiation.originals
+  readWithTargetAndState instantiation entries environment scope written target operationReader genericState
 
 def read {sources owner name original}
     (instantiation : @StaticInstantiation.Checked sources owner name original)

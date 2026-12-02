@@ -133,6 +133,7 @@ pub(super) struct SourceError {
     pub span: Span,
     pub message: String,
     pub boundary: Option<super::diagnostic::DiagnosticBoundary>,
+    pub related_declaration: Option<Box<(String, Span)>>,
     // Diagnostic provenance only; outer primitive calls must not move an
     // already located inner argument failure to their own call span.
     pub(super) primitive_argument_located: bool,
@@ -145,6 +146,7 @@ impl SourceError {
             span,
             message: message.into(),
             boundary: None,
+            related_declaration: None,
             primitive_argument_located: false,
         }
     }
@@ -196,6 +198,7 @@ impl From<super::error::Error> for SourceError {
             span: error.span(),
             message: error.message().into(),
             boundary: error.boundary(),
+            related_declaration: None,
             primitive_argument_located: false,
         }
     }
@@ -1005,20 +1008,42 @@ pub(super) fn program_with_sources<'a, R>(
             })?;
         let fact = FunctionEffect::checked_declaration(decl.kind, decl.public, quantum, inferred)
             .map_err(|error| {
-                let (span, message) = match error {
-                    DeclarationEffectError::MissingPublicAnnotation => (
+                let error = match error {
+                    DeclarationEffectError::MissingPublicAnnotation => SourceError::new(
+                        "effect",
                         decl.name.span,
                         format!(
                             "public quantum function `{}` requires an explicit `unitary`, `isometry` or `observe` effect annotation",
                             decl.name.text
                         ),
                     ),
-                    DeclarationEffectError::ContradictoryBound => (
-                        origin,
-                        super::effects::assertion_error(&decl.name.text, decl.kind, inferred),
-                    ),
+                    DeclarationEffectError::ContradictoryBound => {
+                        if let Some(callee) = origin.public_callee {
+                            let required = super::effects::assertion(decl.kind)
+                                .expect("failed source effect assertion");
+                            let mut error = SourceError::new(
+                                "effect",
+                                origin.span,
+                                format!(
+                                    "`{}` is publicly `{inferred:?}`. This call requires `{required:?}`.",
+                                    program.resolution.path(callee),
+                                ),
+                            );
+                            error.related_declaration = Some(Box::new((
+                                program.module(callee).to_owned(),
+                                program.decl(callee).name.span,
+                            )));
+                            error
+                        } else {
+                            SourceError::new(
+                                "effect",
+                                origin.span,
+                                super::effects::assertion_error(&decl.name.text, decl.kind, inferred),
+                            )
+                        }
+                    }
                 };
-                SourceError::new("effect", span, message).in_module(program.module(*id))
+                error.in_module(program.module(*id))
             })?;
         program.budget.charge(decl.span, 1)?;
         effects.insert(*id, fact);

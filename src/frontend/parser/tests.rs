@@ -7,6 +7,27 @@ use std::collections::BTreeMap;
 const TYPE_WORDS: [&str; 7] = ["Q", "Op", "Unit", "Bit", "CBit", "Bits", "CBits"];
 
 #[test]
+fn classical_signatures_report_the_full_quantum_owner_type() {
+    for (source, expected) in [
+        ("classical fn f(q: Q<Bit>) -> Bit { 0 }", "Q<Bit>"),
+        ("classical fn make() -> Q<Bit> { init0() }", "Q<Bit>"),
+        (
+            "classical fn f(x: (Bit, Q<(Bit, Bits<2>)>)) -> Bit { 0 }",
+            "Q<(Bit, Bits<2>)>",
+        ),
+    ] {
+        let error = parse_module(source).unwrap_err();
+        assert_eq!(&source[error.span.start..error.span.end], expected);
+        assert_eq!(
+            error.message,
+            "a `classical fn` cannot take or return quantum owners. Use `unitary fn`, `isometry fn`, or `observe fn`."
+        );
+    }
+    assert!(parse_module("classical fn f(x: (Bit, Bits<2>)) -> Bit { 0 }").is_ok());
+    assert!(parse_module("unitary fn f(q: Q<Bit>) -> Q<Bit> { q }").is_ok());
+}
+
+#[test]
 fn access_call_arguments_retain_written_positions_and_contextual_names() {
     let source = "fn f(q: Q<Bit>, excl: Bit) -> Unit { step(excl, ctrl q, ctrl(0), excl()); }";
     let syntax = parse_module(source).unwrap();

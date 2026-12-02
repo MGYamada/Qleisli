@@ -79,9 +79,7 @@ structure Checked (tokens : List LocatedToken) where
 
 private def parse (tokens : List LocatedToken) : Except String Match := do
   let keyword :: rest := tokens | throw "missing original match keyword"
-  let (scrutinee,opening,rest) ← SourceControlSyntax.delimiter "{" rest
-  let (body,closing,suffix) ← SourceControlSyntax.delimiter "}" rest
-  if !suffix.isEmpty then throw "trailing original match expression"
+  let (scrutinee,opening,body,closing) ← SourceControlSyntax.trailingBlock rest
   let arms ← readArms (body.length+1) body
   return ⟨keyword,scrutinee,opening,arms,closing⟩
 
