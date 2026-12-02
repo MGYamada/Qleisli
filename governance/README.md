@@ -108,8 +108,14 @@ The verifier returns the digest of the ledger bytes it actually checked.
 Receipt production and release consumption bind that digest to their captured
 ledger before reporting readiness; equal counts cannot substitute for identity.
 
-`--require-release-ready` rejects the current incomplete proof-enforcement
-state. Current evidence is separate from the historical admission. It must bind
+`--require-release-ready` delegates to the scoped release gate. The v0.3.0
+gate checks the caller-selected requirements base, acceptance evidence and
+same-run producer receipts. For stable v0.3.0 it also checks companion
+qualification and, on the tag run, the earlier successful pre-tag record.
+The [v0.3.0 audit](../release/v0.3.0-evidence/README.md) records the separate
+maintainer decision. The disclosed broader obligations remain pending.
+
+Current evidence is separate from the historical admission. It must bind
 the reviewed properties and formalization to current acceptance and artifacts,
 with continuity for the protected meanings. A change in semantic representations
 requires checked transport support; a source hash or review marker alone cannot

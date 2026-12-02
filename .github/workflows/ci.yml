@@ -902,6 +902,7 @@ jobs:
           RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}
           RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
           RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
           RELEASE_EVIDENCE: ${{ runner.temp }}/release-evidence
           GH_TOKEN: ${{ github.token }}
           RELEASE_PRETAG_RUN_ID: ${{ vars.QLEISLI_STABLE_PRETAG_RUN_ID }}

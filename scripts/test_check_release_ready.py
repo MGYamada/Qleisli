@@ -57,6 +57,48 @@ class SyntheticRelease(unittest.TestCase):
         with self.assertRaisesRegex(checker.PacketError, 'stable release requires a supplement'):
             checker.check(self.root, base_ref=self.base, env=self.env, evidence=self.evidence)
 
+    def test_next_stable_requires_separately_approved_exact_requirements(self):
+        import stable_readiness as stable
+
+        requirements = b'{"criteria":["synthetic"]}\n'
+        self.write(stable.NEXT_REQUIREMENTS, requirements)
+        base = self.commit()
+        approval = dict(
+            format="qleisli.stable-requirements-approval", version=1,
+            product_version="0.3.1", requirements_base=base,
+            requirements_sha256=checker.digest(requirements), decision="approved-before-release",
+            approver="MGYamada", record="https://github.com/MGYamada/Qleisli/issues/703#issuecomment-1",
+        )
+        self.write(stable.NEXT_REQUIREMENTS_APPROVAL, encoded(approval))
+        approved = self.commit()
+        self.write(stable.NEXT_REQUIREMENTS, b"candidate replacement\n")
+        self.write(stable.NEXT_REQUIREMENTS_APPROVAL, b"candidate replacement\n")
+        self.write("Cargo.toml", b'[package]\nname="qleisli"\nversion="0.3.1"\n')
+        self.head = self.commit()
+        self.env["GITHUB_SHA"] = self.head
+        self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
+        with self.assertRaisesRegex(PacketError, "exact trusted approval commit"):
+            checker.check(self.root, base_ref=base, env=self.env, evidence=self.evidence)
+        with self.assertRaisesRegex(PacketError, "must differ from the candidate"):
+            checker.check(self.root, base_ref=base,
+                          env=dict(self.env, RELEASE_APPROVAL_COMMIT=self.head), evidence=self.evidence)
+        with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
+            checker.check(self.root, base_ref=base,
+                          env=dict(self.env, RELEASE_APPROVAL_COMMIT=approved), evidence=self.evidence)
+
+        for change in (
+            {"product_version": "0.3.0"},
+            {"decision": "approved-post-release"},
+            {"requirements_base": self.base},
+            {"requirements_sha256": "0" * 64},
+        ):
+            with self.subTest(change=change):
+                self.write(stable.NEXT_REQUIREMENTS_APPROVAL, encoded(dict(approval, **change)))
+                with self.assertRaisesRegex(PacketError, "does not bind the exact requirements"):
+                    stable.approved_next_requirements(self.root, base, self.commit())
+        with self.assertRaisesRegex(PacketError, "separate requirements approval commit"):
+            stable.approved_next_requirements(self.root, base, base)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='qleisli-release-test-')
         self.addCleanup(self.temp.cleanup)
@@ -704,6 +746,7 @@ class SyntheticRelease(unittest.TestCase):
         self.assertIn('release-receipt-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}',action)
         self.assertIn('RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}',final)
         self.assertIn('inputs.release_base || vars.QLEISLI_RELEASE_BASE',final)
+        self.assertIn('RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}',final)
         self.assertIn('release-receipt-*-${{ github.sha }}-${{ github.run_attempt }}',final)
         self.assertNotIn('run-id:',final)
         self.assertIn('--record-constitution',text)

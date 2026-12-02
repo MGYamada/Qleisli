@@ -928,6 +928,24 @@ commit on the tag run. The tag gate checks GitHub's run, job and artifact
 metadata for the previously completed pre-tag record and also verifies all
 fresh tag-run producers. An expired or mismatched record fails the gate.
 
+### v0.3.1 requirements approval
+
+For v0.3.1 the gate requires two exact Git commits from trusted caller
+configuration, both distinct from the release candidate. The requirements
+base holds `release/v0.3.1-requirements.json`.
+The separate `QLEISLI_RELEASE_APPROVAL_COMMIT` holds
+`release/v0.3.1-requirements-approval.json` with format
+`qleisli.stable-requirements-approval` and schema version 1. The record
+binds the product version, requirements base and SHA-256 to the
+`approved-before-release` decision, the maintainer and the attributable
+GitHub comment. The maintainer supplies that decision and configures the
+trusted inputs. The gate reads the two immutable blobs and checks the binding.
+Candidate working-tree copies and the historical v0.3.0 post-release decision
+cannot satisfy it. The v0.3.1 candidate and companion qualification policy
+remains tracked in [#703](https://github.com/MGYamada/Qleisli/issues/703).
+
+### Alpha snapshot scope
+
 The separately approved [alpha snapshot scope](../../release/alpha-scope-proposal.md)
 and [human approval](../../release/alpha-scope-approval.json), recorded in
 [Issue #351](https://github.com/MGYamada/Qleisli/issues/351), apply only to

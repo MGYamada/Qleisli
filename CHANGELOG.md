@@ -18,6 +18,8 @@ development milestones from the scope of their evidence.
 - Expand the sized corpus with a shared Bernstein–Vazirani query, interval
   parity oracles and ordered `Bits<n>` readout. Document bit registers as the
   basis for future corpus additions.
+- Record the stable v0.3.0 post-release approval and retain its validation
+  evidence. Require an exact requirements approval binding for v0.3.1 (#770).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).

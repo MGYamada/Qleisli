@@ -504,6 +504,14 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     context = hosted_context(root, env)
     snapshot = Snapshot()
     version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
+    if version == "0.3.1":
+        from stable_readiness import approved_next_requirements
+
+        approval_commit = env.get("RELEASE_APPROVAL_COMMIT")
+        require(context["commit"] not in (base_ref, approval_commit),
+                "v0.3.1 requirements and approval commits must differ from the candidate")
+        approved_next_requirements(root, base_ref, approval_commit)
+        raise PacketError("v0.3.1 candidate and companion qualification policy is pending (#703)")
     require(re.fullmatch(r"0\.3\.0(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", version), "gate supports only scoped 0.3.0 product releases")
     expected, raw = requirements(root, base_ref, snapshot, product_version=version)
     stable = version == "0.3.0"
