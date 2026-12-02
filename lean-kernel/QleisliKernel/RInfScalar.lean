@@ -11,7 +11,7 @@ inductive Error where
 
 private def wireVersion := "rinfty-sparse-v1"
 private def maxExponent := 1000000
-private def maxTerms := 4096
+def maxTerms := 4096
 private def maxProductPairs := 1000000
 private def maxWireBytes := 256 * 1024
 private def signedLimit : Int := 2 ^ 63
@@ -34,7 +34,7 @@ structure Term where
 
 private def coefficientFits (n : Int) : Bool := -signedLimit ≤ n && n < signedLimit
 
-private def phaseOrder (a b : Phase) : Ordering :=
+def phaseOrder (a b : Phase) : Ordering :=
   if a.numerator == 0 || b.numerator == 0 then compare a.numerator b.numerator
   else
     let left := (Int.ofNat a.numerator.log2) - a.exponent
@@ -116,7 +116,7 @@ private theorem phase_order_aligned (left right : Phase) :
       (left := b) (right := a) (scaled_nonzero _ rightZero) (scaled_nonzero _ leftZero) log)).symm
 
 /-- The leading-position comparator orders exact dyadic phase values. -/
-private theorem phase_order_exact (left right : Phase) :
+theorem phase_order_exact (left right : Phase) :
     phaseOrder left right =
       compare (left.numerator * 2 ^ right.exponent) (right.numerator * 2 ^ left.exponent) := by
   rw [phase_order_aligned]
@@ -441,6 +441,10 @@ private def Coefficient.combine (op : Int → Int → Int) (a b : Coefficient) :
 
 private def Coefficient.add := Coefficient.combine (· + ·)
 
+/-- The executable coefficient addition used by the sparse operations. -/
+def coefficientAddReference (left right : Coefficient) : Except Error (Option Coefficient) :=
+  left.add right
+
 private def Coefficient.sub := Coefficient.combine (· - ·)
 
 private def Term.checkedNeg (term : Term) : Except Error Term := do
@@ -594,27 +598,88 @@ def checkedConj (scalar : Scalar) : Except Error Scalar :=
     if first.phase.numerator == 0 then (rest.reverse.mapM Term.checkedConj).map (⟨first :: ·⟩)
     else (scalar.terms.reverse.mapM Term.checkedConj).map Scalar.mk
 
-private def accumulateProduct (terms : Array Term) (term : Term) : Except Error (Array Term) := do
-  let mut lower := 0
-  let mut upper := terms.size
-  for _ in ([:terms.size] : Std.Legacy.Range) do
-    if lower ≥ upper then break
+/-- Search the half-open interval for the insertion position of a phase. -/
+def productPosition (terms : Array Term) (phase : Phase) (lower upper : Nat)
+    (within : upper ≤ terms.size) : Nat :=
+  if openRange : lower < upper then
     let middle := lower + (upper - lower) / 2
-    let some existing := terms[middle]? | throw .capacity
-    if phaseOrder existing.phase term.phase == .lt then
-      lower := middle + 1
+    let existing := terms[middle]'(by omega)
+    if phaseOrder existing.phase phase = .lt then
+      productPosition terms phase (middle + 1) upper within
     else
-      upper := middle
-  if within : lower < terms.size then
-    let existing := terms[lower]
-    if phaseOrder existing.phase term.phase == .eq then
-      let coefficient ← existing.coefficient.add term.coefficient
-      return match coefficient with
-      | some coefficient => terms.set lower { existing with coefficient } within
-      | none => terms.eraseIdx lower within
-  if terms.size == maxTerms then throw .capacity
-  if within : lower ≤ terms.size then return terms.insertIdx lower term within
-  throw .capacity
+      productPosition terms phase lower middle (by omega)
+  else lower
+termination_by upper - lower
+decreasing_by all_goals omega
+
+/-- The returned insertion position stays inside the starting bounds. -/
+theorem productPosition_within (terms : Array Term) (phase : Phase) (lower upper : Nat)
+    (within : upper ≤ terms.size) (ordered : lower ≤ upper) :
+    lower ≤ productPosition terms phase lower upper within ∧
+      productPosition terms phase lower upper within ≤ upper := by
+  rw [productPosition]
+  split
+  · rename_i openRange
+    dsimp only
+    let middle := lower + (upper - lower) / 2
+    split
+    · have inner := productPosition_within terms phase (middle + 1) upper within (by omega)
+      have orderedMiddle : lower ≤ middle + 1 := by dsimp [middle]; omega
+      exact ⟨Nat.le_trans orderedMiddle inner.1, inner.2⟩
+    · have inner := productPosition_within terms phase lower middle (by omega) (by omega)
+      have orderedMiddle : middle ≤ upper := by dsimp [middle]; omega
+      exact ⟨inner.1, Nat.le_trans inner.2 orderedMiddle⟩
+  · exact ⟨Nat.le_refl _, ordered⟩
+termination_by upper - lower
+decreasing_by all_goals omega
+
+/-- A phase partition identifies the insertion position throughout the search. -/
+theorem productPosition_eq_of_partition (terms : Array Term) (phase : Phase) (lower upper cut : Nat)
+    (within : upper ≤ terms.size) (between : lower ≤ cut ∧ cut ≤ upper)
+    (partition : ∀ index (valid : index < terms.size),
+      phaseOrder (terms[index]'valid).phase phase = .lt ↔ index < cut) :
+    productPosition terms phase lower upper within = cut := by
+  rw [productPosition]
+  split
+  · rename_i openRange
+    dsimp only
+    let middle := lower + (upper - lower) / 2
+    have inTerms : middle < terms.size := by dsimp [middle]; omega
+    have decision := partition middle inTerms
+    split
+    · rename_i earlier
+      have beforeCut := decision.1 earlier
+      exact productPosition_eq_of_partition terms phase (middle + 1) upper cut within
+        (by omega) partition
+    · rename_i notEarlier
+      have afterCut := fun beforeCut => notEarlier (decision.2 beforeCut)
+      exact productPosition_eq_of_partition terms phase lower middle cut (by dsimp [middle]; omega)
+        ⟨between.1, Nat.le_of_not_gt afterCut⟩ partition
+  · omega
+termination_by upper - lower
+decreasing_by all_goals omega
+
+/-- Combine a product at its insertion position or store it as a new term. -/
+def accumulateProductAt (terms : Array Term) (term : Term) (position : Nat)
+    (within : position ≤ terms.size) : Except Error (Array Term) :=
+  let insert (_ : Unit) : Except Error (Array Term) :=
+    if terms.size = maxTerms then .error .capacity
+    else .ok (terms.insertIdx position term within)
+  if present : position < terms.size then
+    let existing := terms[position]
+    if phaseOrder existing.phase term.phase = .eq then
+      (coefficientAddReference existing.coefficient term.coefficient).map fun coefficient =>
+        match coefficient with
+        | some coefficient => terms.set position { existing with coefficient } present
+        | none => terms.eraseIdx position present
+    else insert ()
+  else insert ()
+
+/-- Insert a product or combine it with the stored term of the same phase. -/
+def accumulateProduct (terms : Array Term) (term : Term) : Except Error (Array Term) :=
+  let position := productPosition terms term.phase 0 terms.size (Nat.le_refl _)
+  let within := (productPosition_within terms term.phase 0 terms.size (Nat.le_refl _) (Nat.zero_le _)).2
+  accumulateProductAt terms term position within
 
 /-- Multiply and accumulate term pairs in their canonical operand order. -/
 def checkedMul (left right : Scalar) : Except Error Scalar := do
@@ -704,10 +769,6 @@ private def finish_merge (state : MergeState) : List Term :=
 private def merge (left right : List Term) : Except Error (List Term) :=
   (forIn ([:left.length + right.length] : Std.Legacy.Range)
     (⟨left, [], right⟩ : MergeState) merge_step).map finish_merge
-
-/-- The production coefficient operation used in the proof of the list merge. -/
-def coefficientAddReference (left right : Coefficient) : Except Error (Option Coefficient) :=
-  left.add right
 
 /-- The production coefficient subtraction used in the extracted Rust comparison. -/
 def coefficientSubReference (left right : Coefficient) : Except Error (Option Coefficient) :=
@@ -1306,6 +1367,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms coefficientAddReference_spec
 #print axioms coefficientSubReference_spec
 #print axioms normalizedCoefficientReference_spec
+#print axioms productPosition_within
+#print axioms productPosition_eq_of_partition
 #print axioms phaseReductionReference_spec
 #print axioms checkedPhase_terms
 #print axioms checkedAdd_single_phase

@@ -104,7 +104,10 @@ The term product proof matches the extracted Rust and production Lean
 calculations for each pair of terms with bounded coefficient exponents.
 It checks the widened signed product, normalization, and typed capacity
 errors from narrowing the normalized numerator or bounding its exponent.
-The correspondence proof for sparse accumulation remains open.
+The accumulation proof matches one product insertion, coefficient update,
+cancellation, or typed refusal in the two executable implementations.
+It checks that the binary searches return the same insertion index.
+The correspondence proof for the complete multiplication loops remains open.
 Sparse basis uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked

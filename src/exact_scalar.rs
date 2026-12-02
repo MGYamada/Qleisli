@@ -428,17 +428,22 @@ fn multiply_row(
     Ok(terms)
 }
 
-fn accumulate_product(mut terms: Vec<Term>, term: Term) -> Result<Vec<Term>, ScalarError> {
+fn product_position(terms: &[Term], phase: Phase) -> usize {
     let mut lower = 0;
     let mut upper = terms.len();
     while lower < upper {
         let middle = lower + (upper - lower) / 2;
-        if terms[middle].phase < term.phase {
+        if terms[middle].phase < phase {
             lower = middle + 1;
         } else {
             upper = middle;
         }
     }
+    lower
+}
+
+fn accumulate_product(mut terms: Vec<Term>, term: Term) -> Result<Vec<Term>, ScalarError> {
+    let lower = product_position(&terms, term.phase);
     if lower < terms.len() {
         let current = terms[lower];
         if let Ordering::Equal = current.phase.cmp(&term.phase) {
@@ -454,6 +459,10 @@ fn accumulate_product(mut terms: Vec<Term>, term: Term) -> Result<Vec<Term>, Sca
     }
     if terms.len() == MAX_TERMS {
         return Err(ScalarError::Capacity);
+    }
+    if lower == terms.len() {
+        terms.push(term);
+        return Ok(terms);
     }
     terms.insert(lower, term);
     Ok(terms)

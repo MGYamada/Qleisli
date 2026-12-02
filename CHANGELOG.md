@@ -53,6 +53,8 @@ development milestones from the scope of their evidence.
   Prove matching phase products and the 64-bit phase alignment refusal.
   Prove Rust–Lean correspondence for a bounded term pair, including the
   signed coefficient product, normalization, and typed capacity errors.
+  Prove matching sparse insertion positions, coefficient updates,
+  cancellations, and capacity refusals when accumulating one product.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

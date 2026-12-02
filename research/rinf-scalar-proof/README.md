@@ -80,6 +80,14 @@ model and the independent production Lean scalar before checking the proofs.
   exponents multiplies identically in extracted Rust and production Lean.
   It follows the widened signed product through normalization and matches
   the exact result or typed capacity error.
+- `ProductPosition.lean` proves that the extracted Rust slice search and
+  production Lean array search return the same insertion index. The
+  production theorem bounds the index and identifies the partition between
+  earlier and later-or-equal phases.
+- `ProductAccumulation.lean` matches insertion, coefficient updates, removal
+  after cancellation, and typed capacity errors through the 4,096-term
+  limit. The Rust implementation appends with `Vec::push` at the end because
+  the pinned Aeneas model of `Vec::insert` requires an existing index.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both
