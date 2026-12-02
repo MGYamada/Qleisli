@@ -28,6 +28,8 @@ development milestones from the scope of their evidence.
   counterexamples, holds no credentials and gates nothing (#372).
 - Document the native verification request and the `phase_by` encoding
   (#708, #720).
+- Describe the source semantics shared by noisy and fault-tolerant target
+  realizations and the target-specific evidence each requires (#308).
 - Record the stable release changes under their release heading (#715).
 - Use each captured manifest for both project loading and CLI warnings.
   Report keys in nested and qrate-selecting manifests (#191, #787).
