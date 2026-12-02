@@ -104,6 +104,8 @@ development milestones from the scope of their evidence.
   including the signed value and malformed-field and capacity refusals.
   Prove that the extracted Rust encoder emits the complete header and
   all term fields in order for each support within the term limit.
+  Prove exact Rust decoder framing and header parsing through the
+  handoff of the stripped message, cursor and count to the payload reader.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

@@ -435,9 +435,30 @@ theorem extracted_decimal_zero (field : Slice U8) (bytes : field.val = [48#u8])
   have result := spec_mono proof exactZero
   cases resultEq : decimal (some field) 0#i128 maximum <;> simp_all
 
+/-- Every successful field value lies in its destination range. -/
+theorem rustDecimalModel_inRange {field : Option (List U8)} {minimum maximum value : Int}
+    (read : rustDecimalModel field minimum maximum = .ok value) :
+    minimum ≤ value ∧ value ≤ maximum := by
+  cases field with
+  | none => simp [rustDecimalModel] at read
+  | some bytes =>
+    simp only [rustDecimalModel, readDecimalBodyModel, readDecimalDigitsModel, decimalInRange] at read
+    split at read
+    · cases read
+    · split at read
+      · cases read
+      · split at read
+        · cases read
+        · split at read
+          · cases read
+          · rename_i within
+            cases read
+            omega
+
 #print axioms extracted_scan_decimal_digits
 #print axioms extracted_accumulate_decimal
 #print axioms extracted_decimal_matches_model
 #print axioms extracted_decimal_zero
+#print axioms rustDecimalModel_inRange
 
 end RInfScalarResearch

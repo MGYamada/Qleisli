@@ -185,7 +185,12 @@ model and the independent production Lean scalar before checking the proofs.
   support of at most 4,096 terms. It writes the version and length and
   preserves the four exact fields, signed numerator and order of every row
   in the byte model. The empty-support round trip uses this general theorem.
-- `WireDecode.lean` proves the extracted Rust decoder accepts the canonical
+- `WireDecode.lean` proves the actual Rust decoder agrees with the framing
+  and header model for every input. It checks the byte limit and final LF,
+  locates delimiters with an exact cursor rule, compares the version bytes
+  and decodes the bounded count. Its handoff gives the payload reader the
+  exact stripped bytes, cursor and count.
+- `WireDecode.lean` also proves the extracted Rust decoder accepts the canonical
   UTF-8 bytes `rinfty-sparse-v1\n0\n`, including its framing, version and decimal
   count, and returns empty support. `WireSuccess.lean` proves the encoder emits
   those bytes and feeding its output to the decoder returns the original empty
