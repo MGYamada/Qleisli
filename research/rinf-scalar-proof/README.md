@@ -194,8 +194,13 @@ model and the independent production Lean scalar before checking the proofs.
   given a corresponding row parser. It consumes the declared number of
   rows, carries the previous phase, propagates the first row error and
   rejects trailing data. The composition theorem connects this loop to
-  the proved framing and header handoff. The concrete row correspondence
-  remains to be proved.
+  the proved framing and header handoff.
+- `WireRowFields.lean` discharges the row-parser premise for the actual Rust
+  parser. It checks the four decimal words, their representable bounds, and
+  the field count. `WireRowValidation.lean` checks the exponent limit, phase
+  domain, coefficient zero and parity, and exact ordering against the
+  previous phase. Thus the extracted Rust decoder agrees with its complete
+  byte model, including each typed failure.
 - `WireDecode.lean` also proves the extracted Rust decoder accepts the canonical
   UTF-8 bytes `rinfty-sparse-v1\n0\n`, including its framing, version and decimal
   count, and returns empty support. `WireSuccess.lean` proves the encoder emits

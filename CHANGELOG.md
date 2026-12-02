@@ -108,6 +108,8 @@ development milestones from the scope of their evidence.
   handoff of the stripped message, cursor and count to the payload reader.
   Prove the extracted Rust payload loop against the row model, including
   count, previous phase, first error and remaining data checks.
+  Relate the complete extracted Rust decoder to the byte model, including
+  the four word fields, canonical terms, and exact phase ordering.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
