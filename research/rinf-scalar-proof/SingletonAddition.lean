@@ -32,20 +32,14 @@ def toKernelCoefficientResult : CoefficientAnswer → Except KernelError (Option
   | .Ok coefficient => .ok (coefficient.map toKernelCoefficient)
   | .Err error => .error (toKernelError error)
 
-/-- The extracted Rust coefficient adder and the production Lean operation agree
-on the exact normalized result and on typed refusal. -/
-theorem extracted_coefficients_agree (a b : Coefficient) :
-    add_coefficients a b ⦃ outcome =>
-      QleisliKernel.RInfScalar.coefficientAddReference (toKernelCoefficient a) (toKernelCoefficient b) =
-        toKernelCoefficientResult outcome ⦄ := by
-  have leftFits : FitsCoefficient a.numerator.val := a.numerator.hBounds
-  have rightFits : FitsCoefficient b.numerator.val := b.numerator.hBounds
-  have leanResult := QleisliKernel.RInfScalar.coefficientAddReference_spec
-    (toKernelCoefficient a) (toKernelCoefficient b) leftFits rightFits
-  apply spec_mono (extracted_coefficient_addition a b)
-  intro result rustResult
-  simp only [toKernelCoefficient] at leanResult
-  unfold CoefficientAddition at rustResult
+private theorem coefficient_operation_agrees (op : Int → Int → Int) (a b : Coefficient)
+    {result : CoefficientAnswer} {observed : Except KernelError (Option KernelCoefficient)}
+    (rustResult : CoefficientOperation op a b result)
+    (leanResult : QleisliKernel.RInfScalar.CoefficientOperationSpec op
+      (toKernelCoefficient a) (toKernelCoefficient b) observed) :
+    observed = toKernelCoefficientResult result := by
+  simp only [QleisliKernel.RInfScalar.CoefficientOperationSpec, toKernelCoefficient] at leanResult
+  unfold CoefficientOperation at rustResult
   dsimp only at rustResult leanResult
   by_cases gap : 63 < max a.exponent.val b.exponent.val - a.exponent.val ∨
       63 < max a.exponent.val b.exponent.val - b.exponent.val
@@ -54,8 +48,8 @@ theorem extracted_coefficients_agree (a b : Coefficient) :
     exact leanResult
   · simp only [gap, ite_false, AdditionMatches] at rustResult leanResult
     by_cases zero :
-        a.numerator.val * (2 : Int) ^ (max a.exponent.val b.exponent.val - a.exponent.val) +
-          b.numerator.val * (2 : Int) ^ (max a.exponent.val b.exponent.val - b.exponent.val) = 0
+        op (a.numerator.val * (2 : Int) ^ (max a.exponent.val b.exponent.val - a.exponent.val))
+          (b.numerator.val * (2 : Int) ^ (max a.exponent.val b.exponent.val - b.exponent.val)) = 0
     · simp only [zero, ite_true] at rustResult leanResult
       rw [rustResult]
       exact leanResult
@@ -70,6 +64,29 @@ theorem extracted_coefficients_agree (a b : Coefficient) :
       · rw [ite_eq_right fits] at narrowed expected
         rw [narrowed]
         exact expected
+
+/-- The extracted Rust coefficient adder and production Lean operation agree
+on the exact normalized result and typed refusal. -/
+theorem extracted_coefficients_agree (a b : Coefficient) :
+    add_coefficients a b ⦃ outcome =>
+      QleisliKernel.RInfScalar.coefficientAddReference (toKernelCoefficient a) (toKernelCoefficient b) =
+        toKernelCoefficientResult outcome ⦄ := by
+  apply spec_mono (extracted_coefficient_addition a b)
+  intro result rustResult
+  exact coefficient_operation_agrees (· + ·) a b rustResult
+    (QleisliKernel.RInfScalar.coefficientAddReference_spec _ _ a.numerator.hBounds b.numerator.hBounds)
+
+/-- The extracted Rust coefficient subtractor and production Lean operation agree
+on the exact normalized result and typed refusal. -/
+theorem extracted_subtracted_coefficients_agree (a b : Coefficient) :
+    subtract_coefficients a b ⦃ outcome =>
+      QleisliKernel.RInfScalar.coefficientSubReference (toKernelCoefficient a) (toKernelCoefficient b) =
+        toKernelCoefficientResult outcome ⦄ := by
+  apply spec_mono (extracted_coefficient_subtraction a b)
+  intro result rustResult
+  exact coefficient_operation_agrees (· - ·) a b rustResult
+    (QleisliKernel.RInfScalar.coefficientSubReference_spec _ _ a.numerator.hBounds b.numerator.hBounds)
+
 /-- The extracted Rust coefficient operation and the public Lean operation on
 equal-phase singleton supports return the same terms or the same typed error. -/
 theorem extracted_and_kernel_single_phase (phase : KernelPhase) (a b : Coefficient)
@@ -137,6 +154,7 @@ theorem extracted_and_kernel_checked_add_single_phase (phase : Phase) (a b : Coe
   | div => exact (spec_div.1 kernel).elim
 
 #print axioms extracted_coefficients_agree
+#print axioms extracted_subtracted_coefficients_agree
 #print axioms extracted_and_kernel_single_phase
 #print axioms extracted_and_kernel_checked_add_single_phase
 

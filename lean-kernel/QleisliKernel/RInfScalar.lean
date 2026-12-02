@@ -338,10 +338,20 @@ private theorem Coefficient.exists_unique_canonical (source : Coefficient) :
       congrArg (· * (2 : Int) ^ other.exponent) preserved.symm
     _ = result.numerator * (2 : Int) ^ other.exponent * (2 : Int) ^ source.exponent := Int.mul_right_comm _ _ _
 
-private theorem aligned_add_bound (left right : Int) (leftShift rightShift : Nat)
+private def BoundedOperation (op : Int → Int → Int) : Prop :=
+  ∀ a b, (op a b).natAbs ≤ a.natAbs + b.natAbs
+
+private theorem addition_bounded : BoundedOperation (· + ·) := Int.natAbs_add_le
+
+private theorem subtraction_bounded : BoundedOperation (· - ·) := by
+  intro a b
+  simpa only [Int.sub_eq_add_neg, Int.natAbs_neg] using Int.natAbs_add_le a (-b)
+
+private theorem aligned_operation_bound (op : Int → Int → Int) (bounded : BoundedOperation op)
+    (left right : Int) (leftShift rightShift : Nat)
     (leftFits : coefficientFits left = true) (rightFits : coefficientFits right = true)
     (leftShiftFits : leftShift ≤ 63) (rightShiftFits : rightShift ≤ 63) :
-    (left * 2 ^ leftShift + right * 2 ^ rightShift).natAbs < 2 ^ 128 := by
+    (op (left * 2 ^ leftShift) (right * 2 ^ rightShift)).natAbs < 2 ^ 128 := by
   have signed (value : Int) (fits : coefficientFits value = true) : value.natAbs ≤ 2 ^ 63 := by
     change (decide (-((2 : Int) ^ 63) ≤ value) && decide (value < (2 : Int) ^ 63)) = true at fits
     have lower := of_decide_eq_true (Bool.and_eq_true_iff.mp fits).1
@@ -353,7 +363,7 @@ private theorem aligned_add_bound (left right : Int) (leftShift rightShift : Nat
     change value.natAbs * 2 ^ shift ≤ 2 ^ 63 * 2 ^ 63
     exact Nat.mul_le_mul (signed value fits) (Nat.pow_le_pow_right Nat.zero_lt_two within)
   calc
-    _ ≤ (left * 2 ^ leftShift).natAbs + (right * 2 ^ rightShift).natAbs := Int.natAbs_add_le _ _
+    _ ≤ (left * 2 ^ leftShift).natAbs + (right * 2 ^ rightShift).natAbs := bounded _ _
     _ ≤ 2 ^ 126 + 2 ^ 126 := Nat.add_le_add (shifted left leftShift leftFits leftShiftFits)
       (shifted right rightShift rightFits rightShiftFits)
     _ < 2 ^ 128 := by decide
@@ -379,20 +389,21 @@ private def Term.checkedNeg (term : Term) : Except Error Term := do
   if !coefficientFits numerator then throw .capacity
   return { term with coefficient := { term.coefficient with numerator } }
 
-/-- For bounded inputs, the parity check cannot reject a normalized nonzero sum. -/
-private theorem Coefficient.add_of_fits (left right : Coefficient)
+/-- For bounded inputs, the parity check cannot reject a normalized nonzero result. -/
+private theorem Coefficient.combine_of_fits (op : Int → Int → Int) (bounded : BoundedOperation op)
+    (left right : Coefficient)
     (leftFits : coefficientFits left.numerator = true) (rightFits : coefficientFits right.numerator = true) :
-    left.add right =
+    left.combine op right =
       let exponent := max left.exponent right.exponent
       let leftShift := exponent - left.exponent
       let rightShift := exponent - right.exponent
       if leftShift > 63 || rightShift > 63 then .error .capacity
       else
-        let sum := normalize 128 (left.numerator * 2 ^ leftShift + right.numerator * 2 ^ rightShift) exponent
+        let sum := normalize 128 (op (left.numerator * 2 ^ leftShift) (right.numerator * 2 ^ rightShift)) exponent
         if sum.numerator = 0 then .ok none
         else if coefficientFits sum.numerator then .ok (some sum)
         else .error .capacity := by
-  unfold Coefficient.add Coefficient.combine
+  unfold Coefficient.combine
   dsimp only
   split
   · rfl
@@ -400,9 +411,10 @@ private theorem Coefficient.add_of_fits (left right : Coefficient)
     simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, Nat.not_lt] at shifts
     let exp := max left.exponent right.exponent
     let value := normalize 128
-      (left.numerator * 2 ^ (exp - left.exponent) + right.numerator * 2 ^ (exp - right.exponent)) exp
+      (op (left.numerator * 2 ^ (exp - left.exponent)) (right.numerator * 2 ^ (exp - right.exponent))) exp
     have canonical : value.Canonical :=
-      normalize_canonical 127 _ _ (aligned_add_bound _ _ _ _ leftFits rightFits shifts.1 shifts.2)
+      normalize_canonical 127 _ _
+        (aligned_operation_bound op bounded _ _ _ _ leftFits rightFits shifts.1 shifts.2)
     change (show Except Error (Option Coefficient) from do
       if value.numerator == 0 then return none
       if !coefficientFits value.numerator || !value.valid then throw .capacity
@@ -470,7 +482,9 @@ private theorem Term.checkedNeg_coordinates {term result : Term}
   simp only [Term.checkedNeg] at h
   split at h
   · contradiction
-  · simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h
+  · change (Except.ok { term with coefficient := { term.coefficient with
+        numerator := -term.coefficient.numerator } } : Except Error Term) = .ok result at h
+    injection h with h
     subst result
     exact ⟨rfl, rfl, rfl⟩
 
@@ -560,6 +574,10 @@ private def merge (left right : List Term) : Except Error (List Term) :=
 /-- The production coefficient operation used in the proof of the list merge. -/
 def coefficientAddReference (left right : Coefficient) : Except Error (Option Coefficient) :=
   left.add right
+
+/-- The production coefficient subtraction used in the extracted Rust comparison. -/
+def coefficientSubReference (left right : Coefficient) : Except Error (Option Coefficient) :=
+  left.sub right
 
 -- Proof-only specification for the merge loop. Each recursive call consumes
 -- one step of fuel and at least one input term.
@@ -719,16 +737,13 @@ private theorem normalize_agrees_with_reduction (sum : Int) (exponent : Nat)
         rw [← exactExponent, Int.pow_add, Int.mul_comm ((2 : Int) ^ value.exponent)]
       _ = sum * (2 : Int) ^ value.exponent := by rw [← Int.mul_assoc, scaled]
 
-/-- In the machine coefficient range, the production operation follows the
-canonical dyadic sum, the zero case, and the two capacity refusals. -/
-theorem coefficientAddReference_spec (a b : Coefficient)
-    (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
-    (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
+/-- Exact alignment, canonical reduction, and typed capacity behavior of a coefficient operation. -/
+def CoefficientOperationSpec (op : Int → Int → Int) (a b : Coefficient)
+    (observed : Except Error (Option Coefficient)) : Prop :=
     let exponent := max a.exponent b.exponent
     let sa := exponent - a.exponent
     let sb := exponent - b.exponent
-    let sum := a.numerator * (2 : Int) ^ sa + b.numerator * (2 : Int) ^ sb
-    let observed := coefficientAddReference a b
+    let sum := op (a.numerator * (2 : Int) ^ sa) (b.numerator * (2 : Int) ^ sb)
     if sa > 63 ∨ sb > 63 then observed = .error .capacity
     else if sum = 0 then observed = .ok none
     else ∀ coefficient : Coefficient,
@@ -738,15 +753,21 @@ theorem coefficientAddReference_spec (a b : Coefficient)
       (coefficient.exponent = 0 ∨ ¬ (2 : Int) ∣ coefficient.numerator) →
       observed =
         if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
-        then .ok (some coefficient) else .error .capacity := by
+        then .ok (some coefficient) else .error .capacity
+
+private theorem coefficientOperation_spec (op : Int → Int → Int) (bounded : BoundedOperation op)
+    (a b : Coefficient)
+    (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
+    (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
+    CoefficientOperationSpec op a b (a.combine op b) := by
+  unfold CoefficientOperationSpec
   dsimp only
-  unfold coefficientAddReference
   have signed (value : Int) :
       coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
     simp only [coefficientFits, signedLimit, Bool.and_eq_true]
     exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
       fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
-  rw [Coefficient.add_of_fits a b ((signed _).2 leftFits) ((signed _).2 rightFits)]
+  rw [Coefficient.combine_of_fits op bounded a b ((signed _).2 leftFits) ((signed _).2 rightFits)]
   simp only [Bool.or_eq_true, decide_eq_true_eq]
   split
   · rfl
@@ -755,9 +776,10 @@ theorem coefficientAddReference_spec (a b : Coefficient)
         max a.exponent b.exponent - b.exponent ≤ 63 := by
       simpa only [not_or, Nat.not_lt] using within
     let e := max a.exponent b.exponent
-    let sum := a.numerator * (2 : Int) ^ (e - a.exponent) + b.numerator * (2 : Int) ^ (e - b.exponent)
+    let sum := op (a.numerator * (2 : Int) ^ (e - a.exponent)) (b.numerator * (2 : Int) ^ (e - b.exponent))
     have bound : sum.natAbs < 2 ^ 128 :=
-      aligned_add_bound _ _ _ _ ((signed _).2 leftFits) ((signed _).2 rightFits) fits.1 fits.2
+      aligned_operation_bound op bounded _ _ _ _ ((signed _).2 leftFits)
+        ((signed _).2 rightFits) fits.1 fits.2
     have normalizedNonzero (nonzero : sum ≠ 0) :
         (normalize 128 sum e).numerator ≠ 0 := by
       intro zero
@@ -784,6 +806,19 @@ theorem coefficientAddReference_spec (a b : Coefficient)
       rw [normalize_agrees_with_reduction sum e bound coefficient reduced canonical]
       simp only [signed] <;> rfl
 
+/-- Bounded addition follows the canonical sum, zero, and typed refusals. -/
+theorem coefficientAddReference_spec (a b : Coefficient)
+    (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
+    (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
+    CoefficientOperationSpec (· + ·) a b (coefficientAddReference a b) :=
+  coefficientOperation_spec _ addition_bounded a b leftFits rightFits
+
+/-- Bounded subtraction follows the canonical difference, zero, and typed refusals. -/
+theorem coefficientSubReference_spec (a b : Coefficient)
+    (leftFits : -((2 : Int) ^ 63) ≤ a.numerator ∧ a.numerator < (2 : Int) ^ 63)
+    (rightFits : -((2 : Int) ^ 63) ≤ b.numerator ∧ b.numerator < (2 : Int) ^ 63) :
+    CoefficientOperationSpec (· - ·) a b (coefficientSubReference a b) :=
+  coefficientOperation_spec _ subtraction_bounded a b leftFits rightFits
 
 /-- On singleton supports with an equal phase, the public Lean addition either
 refuses the exponent gap, removes a zero sum, or uses the canonical dyadic
@@ -810,7 +845,7 @@ theorem checkedAdd_single_phase (left right : Scalar) (phase : Phase) (a b : Coe
   dsimp only
   rw [checkedAdd_single_phase_result left right phase a b leftTerms rightTerms]
   have shared := coefficientAddReference_spec a b leftFits rightFits
-  dsimp only at shared
+  dsimp only [CoefficientOperationSpec] at shared
   by_cases gap : max a.exponent b.exponent - a.exponent > 63 ∨
       max a.exponent b.exponent - b.exponent > 63
   · simp only [gap, ite_true] at shared ⊢
@@ -916,13 +951,14 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms normalize_idempotent
 #print axioms normalize_same_value
 #print axioms Coefficient.exists_unique_canonical
-#print axioms Coefficient.add_of_fits
+#print axioms Coefficient.combine_of_fits
 #print axioms Coefficient.combine_value
 #print axioms Coefficient.combine_zero
 #print axioms Term.checkedNeg_coordinates
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec
+#print axioms coefficientSubReference_spec
 #print axioms checkedAdd_single_phase
 #print axioms checkedAdd_eq_reference
 #print axioms checkedAdd_support_bound

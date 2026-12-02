@@ -44,24 +44,40 @@ private theorem exact_signed_shift (value : I64) (shift : U32) (supported : shif
   · have upper := bounds.2
     omega
 
-private theorem extracted_signed_alignment_sum (left right : I64) (leftShift rightShift : U32)
+private def ExactWideOperation (machine : I128 → I128 → Result I128) (integer : Int → Int → Int) : Prop :=
+  ∀ a b : I128,
+    -((2 : Int) ^ 126) ≤ a.val → a.val < (2 : Int) ^ 126 →
+    -((2 : Int) ^ 126) ≤ b.val → b.val < (2 : Int) ^ 126 →
+    machine a b ⦃ result => result.val = integer a.val b.val ⦄
+
+private theorem wide_add : ExactWideOperation (· + ·) (· + ·) := by
+  intro a b aLower aUpper bLower bUpper
+  exact I128.add_spec (by rw [I128.min_eq]; omega) (by rw [I128.max_eq]; omega)
+
+private theorem wide_subtract : ExactWideOperation (· - ·) (· - ·) := by
+  intro a b aLower aUpper bLower bUpper
+  exact I128.sub_spec (by rw [I128.min_eq]; omega) (by rw [I128.max_eq]; omega)
+
+private theorem extracted_signed_alignment {machine : I128 → I128 → Result I128}
+    {integer : Int → Int → Int} (exactOp : ExactWideOperation machine integer)
+    (left right : I64) (leftShift rightShift : U32)
     (leftFits : leftShift.val ≤ 63) (rightFits : rightShift.val ≤ 63) :
     (do
       let a ← core.convert.num.FromI128I64.from left <<< leftShift
       let b ← core.convert.num.FromI128I64.from right <<< rightShift
-      a + b) ⦃ sum =>
-        sum.val = left.val * (2 : Int) ^ leftShift.val + right.val * (2 : Int) ^ rightShift.val ⦄ := by
+      machine a b) ⦃ result =>
+        result.val = integer (left.val * (2 : Int) ^ leftShift.val)
+          (right.val * (2 : Int) ^ rightShift.val) ⦄ := by
   apply spec_bind (exact_signed_shift left leftShift leftFits)
   intro a aVal
   apply spec_bind (exact_signed_shift right rightShift rightFits)
   intro b bVal
   have ⟨aLower, aUpper⟩ := scaled_i64_bounds left leftShift.val leftFits
   have ⟨bLower, bUpper⟩ := scaled_i64_bounds right rightShift.val rightFits
-  have lower : I128.min ≤ a.val + b.val := by rw [I128.min_eq, aVal, bVal]; omega
-  have upper : a.val + b.val ≤ I128.max := by rw [I128.max_eq, aVal, bVal]; omega
-  apply spec_mono (I128.add_spec lower upper)
-  intro sum exactSum
-  rw [exactSum, aVal, bVal]
+  apply spec_mono (exactOp a b (aVal.symm ▸ aLower) (aVal.symm ▸ aUpper)
+    (bVal.symm ▸ bLower) (bVal.symm ▸ bUpper))
+  intro result exactResult
+  rw [exactResult, aVal, bVal]
 
 abbrev CoefficientAnswer := core.result.Result (Option Coefficient) ScalarError
 
@@ -153,26 +169,42 @@ private theorem finish_aligned_sum (sum : I128) (exponent : U32) :
     · rw [ite_eq_right fits] at finish ⊢
       exact finish
 
-def CoefficientAddition (left right : Coefficient) (result : CoefficientAnswer) : Prop :=
+def CoefficientOperation (op : Int → Int → Int) (left right : Coefficient)
+    (result : CoefficientAnswer) : Prop :=
   let exponent := max left.exponent.val right.exponent.val
   let leftShift := exponent - left.exponent.val
   let rightShift := exponent - right.exponent.val
   if 63 < leftShift ∨ 63 < rightShift then result = .Err .Capacity
   else
-    let sum := left.numerator.val * (2 : Int) ^ leftShift + right.numerator.val * (2 : Int) ^ rightShift
-    AdditionMatches sum exponent result
+    let number := op (left.numerator.val * (2 : Int) ^ leftShift) (right.numerator.val * (2 : Int) ^ rightShift)
+    AdditionMatches number exponent result
 
-/-- For every pair of machine coefficients, the extracted Rust adder returns
-the exact canonical dyadic sum, a zero result, or the prescribed typed refusal. -/
-theorem extracted_coefficient_addition (left right : Coefficient) :
-    add_coefficients left right ⦃ CoefficientAddition left right ⦄ := by
+abbrev CoefficientAddition := CoefficientOperation (· + ·)
+
+abbrev CoefficientSubtraction := CoefficientOperation (· - ·)
+
+private def runCoefficientOperation (op : I128 → I128 → Result I128) (left right : Coefficient) :
+    Result CoefficientAnswer := do
+  let exponent := core.cmp.impls.OrdU32.max left.exponent right.exponent
+  let leftShift ← exponent - left.exponent
+  let rightShift ← exponent - right.exponent
+  if leftShift > 63#u32 then .ok (.Err .Capacity)
+  else if rightShift > 63#u32 then .ok (.Err .Capacity)
+  else
+    let a ← core.convert.num.FromI128I64.from left.numerator <<< leftShift
+    let b ← core.convert.num.FromI128I64.from right.numerator <<< rightShift
+    let numerator ← op a b
+    finish_coefficient numerator exponent
+
+private theorem coefficient_operation {machine : I128 → I128 → Result I128}
+    {integer : Int → Int → Int} (exactOp : ExactWideOperation machine integer) (left right : Coefficient) :
+    runCoefficientOperation machine left right ⦃ CoefficientOperation integer left right ⦄ := by
   let exponent := core.cmp.impls.OrdU32.max left.exponent right.exponent
   have exactExponent : exponent.val = max left.exponent.val right.exponent.val :=
     core.cmp.impls.OrdU32.max_val _ _
   have fitsLeft : left.exponent.val ≤ exponent.val := by omega
   have fitsRight : right.exponent.val ≤ exponent.val := by omega
-  unfold add_coefficients
-  simp only [lift, Std.bind_ok]
+  unfold runCoefficientOperation
   change (do let leftShift ← exponent - left.exponent
              let rightShift ← exponent - right.exponent
              _) ⦃ _ ⦄
@@ -183,12 +215,13 @@ theorem extracted_coefficient_addition (left right : Coefficient) :
   have leftVal : leftShift.val = exponent.val - left.exponent.val := leftDiff.1
   have rightVal : rightShift.val = exponent.val - right.exponent.val := rightDiff.1
   have gap (result : CoefficientAnswer) :
-      CoefficientAddition left right result =
+      CoefficientOperation integer left right result =
         (if 63 < leftShift.val ∨ 63 < rightShift.val then result = .Err .Capacity
           else AdditionMatches
-            (left.numerator.val * (2 : Int) ^ leftShift.val + right.numerator.val * (2 : Int) ^ rightShift.val)
+            (integer (left.numerator.val * (2 : Int) ^ leftShift.val)
+              (right.numerator.val * (2 : Int) ^ rightShift.val))
             exponent.val result) := by
-    simp only [CoefficientAddition, leftVal, rightVal, exactExponent]
+    simp only [CoefficientOperation, leftVal, rightVal, exactExponent]
   by_cases leftGap : 63 < leftShift.val
   · rw [ite_eq_left (show 63#u32 < leftShift from leftGap), spec_ok, gap, ite_eq_left (Or.inl leftGap)]
   · rw [ite_eq_right (show ¬ 63#u32 < leftShift from leftGap)]
@@ -198,12 +231,12 @@ theorem extracted_coefficient_addition (left right : Coefficient) :
     · rw [ite_eq_right (show ¬ 63#u32 < rightShift from rightGap)]
       have noGap : ¬ (63 < leftShift.val ∨ 63 < rightShift.val) := fun h => h.elim leftGap rightGap
       have computed : (do
-          let sum ← (do
+          let numerator ← (do
             let a ← core.convert.num.FromI128I64.from left.numerator <<< leftShift
             let b ← core.convert.num.FromI128I64.from right.numerator <<< rightShift
-            a + b)
-          finishAlignedSum sum exponent) ⦃ CoefficientAddition left right ⦄ := by
-        apply spec_bind (extracted_signed_alignment_sum left.numerator right.numerator
+            machine a b)
+          finishAlignedSum numerator exponent) ⦃ CoefficientOperation integer left right ⦄ := by
+        apply spec_bind (extracted_signed_alignment exactOp left.numerator right.numerator
           leftShift rightShift (Nat.le_of_not_gt leftGap) (Nat.le_of_not_gt rightGap))
         intro sum exactSum
         apply spec_mono (finish_aligned_sum sum exponent)
@@ -214,8 +247,43 @@ theorem extracted_coefficient_addition (left right : Coefficient) :
         finishCoefficient, lift, Std.bind_ok]
         using computed
 
-#print axioms extracted_signed_alignment_sum
+/-- Extracted addition returns the canonical result or the prescribed typed refusal. -/
+theorem extracted_coefficient_addition (left right : Coefficient) :
+    add_coefficients left right ⦃ CoefficientAddition left right ⦄ := by
+  simpa only [add_coefficients, runCoefficientOperation, lift, Std.bind_ok] using
+    coefficient_operation wide_add left right
+
+/-- Extracted subtraction returns the canonical result or the prescribed typed refusal. -/
+theorem extracted_coefficient_subtraction (left right : Coefficient) :
+    subtract_coefficients left right ⦃ CoefficientSubtraction left right ⦄ := by
+  simpa only [subtract_coefficients, runCoefficientOperation, lift, Std.bind_ok] using
+    coefficient_operation wide_subtract left right
+
+/-- Extracted negation preserves the phase and exponent or refuses the signed minimum. -/
+theorem extracted_term_negation (term : Term) :
+    term.checked_neg ⦃ result =>
+      if term.coefficient.numerator.val = -((2 : Int) ^ 63) then result = .Err .Capacity
+      else ∃ negated, result = .Ok negated ∧ negated.phase = term.phase ∧
+        negated.coefficient.exponent = term.coefficient.exponent ∧
+        negated.coefficient.numerator.val = -term.coefficient.numerator.val ⦄ := by
+  have signedMin : (core.num.I64.MIN : I64).val = -((2 : Int) ^ 63) := by cbv
+  unfold Term.checked_neg
+  by_cases minimum : term.coefficient.numerator = core.num.I64.MIN
+  · rw [ite_eq_left minimum, spec_ok, minimum, signedMin, ite_eq_left (Eq.refl (-((2 : Int) ^ 63)))]
+  · have notMinimum : term.coefficient.numerator.val ≠ -((2 : Int) ^ 63) := by scalar_tac
+    rw [ite_eq_right minimum]
+    have fits : term.coefficient.numerator.val ≠ IScalar.min .I64 := by
+      rw [IScalar.min_IScalarTy_I64_eq, I64.min_eq]
+      omega
+    apply spec_bind (HNeg.hNeg.step term.coefficient.numerator fits)
+    intro negated coordinate
+    rw [spec_ok, ite_eq_right notMinimum]
+    exact ⟨_, rfl, rfl, rfl, coordinate⟩
+
+#print axioms extracted_signed_alignment
 #print axioms extracted_finish_coefficient
 #print axioms extracted_coefficient_addition
+#print axioms extracted_coefficient_subtraction
+#print axioms extracted_term_negation
 
 end RInfScalarResearch

@@ -63,6 +63,8 @@ The full addition correspondence follows from that loop theorem, the
 extracted Rust merge proof, and the shared coefficient characterization.
 It covers all corresponding operand lists through the 4,096-term input
 limit, including exact output coordinates and typed capacity refusal.
+The extracted Rust and production Lean coefficient subtractors also agree
+for every pair of machine coefficients, including cancellation and refusal.
 These proofs cover coefficients and individual phase keys. Sparse basis
 uniqueness and denotation in the complex embedding remain open.
 

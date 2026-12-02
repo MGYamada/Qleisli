@@ -52,11 +52,12 @@ model and the independent production Lean scalar before checking the proofs.
   it. It checks the seven calls used by Rust addition for every nonzero
   signed 128-bit numerator and unsigned 32-bit exponent. They preserve the
   dyadic value and leave an odd numerator whenever the denominator remains.
-- `CoefficientAddition.lean` connects the exact signed shifts and sum,
-  denominator cancellation, and checked narrowing in the extracted
-  `add_coefficients` function. For every pair of machine coefficients it
-  characterizes the zero result, the exact canonical nonzero sum, and typed
-  refusal for an exponent gap or an out-of-range normalized numerator.
+- `CoefficientAddition.lean` connects the exact signed shifts, addition and
+  subtraction, denominator cancellation, and checked narrowing. For every
+  pair of machine coefficients it characterizes zero, the exact canonical
+  nonzero result, and typed refusal for an exponent gap or a normalized
+  numerator outside the machine range. It also proves that extracted term
+  negation preserves the phase and exponent and refuses the signed minimum.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both
@@ -73,7 +74,9 @@ model and the independent production Lean scalar before checking the proofs.
   input lengths fits in a machine word, the extracted addition returns the
   same terms or typed error. In particular, the input limit of 4,096 terms
   per operand suffices.
-- `SingletonAddition.lean` relates the extracted Rust `checked_add` and
+- `SingletonAddition.lean` proves that extracted Rust and production Lean
+  coefficient addition and subtraction agree on exact results and errors.
+  It relates the extracted Rust `checked_add` and
   production Lean `checkedAdd` on mapped singleton supports with an equal
   phase. Canonical coefficient uniqueness gives the same terms, including
   an empty result for cancellation, or the same typed capacity refusal.
