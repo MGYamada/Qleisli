@@ -16,7 +16,8 @@ development milestones from the scope of their evidence.
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
 - Add bounded sparse exact scalar addition and canonical wire checks across
-  Rust, Lean and the independent Julia reference (#339).
+  Rust, Lean and the independent Julia reference (#339). Check the canonical
+  zero wire against the extracted Rust encoder and the production Lean codec.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

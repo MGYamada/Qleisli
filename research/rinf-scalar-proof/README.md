@@ -45,8 +45,8 @@ decoding preserves the wire order and addition merges the two supports in
 phase order.
 
 Use the same pinned tools and temporary directory for the wire model and its
-proof. This compiles the independent production decoder's source with the
-research compiler so that the theorem can import both implementations.
+proofs. This compiles the independent production codec's source with the
+research compiler so that the theorems can import both implementations.
 
 ```sh
 "$CHARON" cargo --preset=aeneas --sysroot "$(rustc --print sysroot)" \
@@ -62,13 +62,18 @@ mkdir -p "$output/QleisliKernel"
   -o "$output/QleisliKernel/RInfScalar.olean" lean-kernel/QleisliKernel/RInfScalar.lean
 LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}" "$LAKE" -d "$AENEAS_LEAN" env \
   lean -DwarningAsError=true research/rinf-scalar-proof/WireRefusal.lean
+LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}" "$LAKE" -d "$AENEAS_LEAN" env \
+  lean -DwarningAsError=true research/rinf-scalar-proof/WireSuccess.lean
 ```
 
 `WireRefusal.lean` checks an agreement on the typed capacity refusal for every
 oversized input of equal byte length and proves that missing framing on an
-empty input returns the Rust malformed-wire error. The two extracted wire
-roots and the checked refusal theorems depend only on the standard axioms
-`propext`, `Classical.choice` and `Quot.sound`. Successful byte equivalence,
-a general round trip and the public string wrapper correspondence remain open.
+empty input returns the Rust malformed-wire error. `WireSuccess.lean` proves
+that the extracted Rust encoder terminates on an empty support and returns
+the canonical UTF-8 bytes `rinfty-sparse-v1\n0\n`. The independent Lean
+decoder returns an empty support and its encoder reproduces the wire exactly.
+The extracted wire roots and the checked theorems depend only on the standard axioms
+`propext`, `Classical.choice` and `Quot.sound`. Successful Rust decoding,
+general byte equivalence and public string wrapper correspondence remain open.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
