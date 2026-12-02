@@ -69,6 +69,8 @@
 
 pub mod contract;
 pub mod edition;
+#[doc(hidden)]
+pub mod exact_scalar;
 pub mod frontend;
 pub mod host;
 pub mod interchange;

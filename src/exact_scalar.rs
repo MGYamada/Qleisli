@@ -1,0 +1,352 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+//! Bounded sparse exact coefficients and their canonical transfer format.
+
+use std::cmp::Ordering;
+
+const VERSION_BYTES: &[u8] = b"rinfty-sparse-v1";
+const MAX_EXPONENT: u32 = 1_000_000;
+const MAX_TERMS: usize = 4096;
+const MAX_WIRE_BYTES: usize = 256 * 1024;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScalarError {
+    InvalidWire,
+    Capacity,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Phase {
+    numerator: u64,
+    exponent: u32,
+}
+
+impl Phase {
+    fn valid(self) -> bool {
+        if self.numerator == 0 {
+            return self.exponent == 0;
+        }
+        let bits = u64::BITS - self.numerator.leading_zeros();
+        self.numerator % 2 == 1 && bits < self.exponent
+    }
+
+    fn leading_position(self) -> i64 {
+        (u64::BITS - self.numerator.leading_zeros()) as i64 - self.exponent as i64
+    }
+}
+
+impl Ord for Phase {
+    fn cmp(&self, other: &Self) -> Ordering {
+        if self.numerator == 0 || other.numerator == 0 {
+            return self.numerator.cmp(&other.numerator);
+        }
+        match self.leading_position().cmp(&other.leading_position()) {
+            Ordering::Equal => {
+                // Equal leading positions bound exponent alignment by the difference
+                // in numerator bit lengths, so both aligned values still fit u64.
+                let exponent = self.exponent.max(other.exponent);
+                (self.numerator << (exponent - self.exponent))
+                    .cmp(&(other.numerator << (exponent - other.exponent)))
+            }
+            order => order,
+        }
+    }
+}
+
+impl PartialOrd for Phase {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Coefficient {
+    numerator: i64,
+    exponent: u32,
+}
+
+fn cancel_denominator_bits(pair: (i128, u32), bits: u32) -> (i128, u32) {
+    let (numerator, exponent) = pair;
+    let divisor = 1_i128 << bits;
+    if exponent >= bits && numerator % divisor == 0 {
+        (numerator / divisor, exponent - bits)
+    } else {
+        pair
+    }
+}
+
+fn add_coefficients(
+    left: Coefficient,
+    right: Coefficient,
+) -> Result<Option<Coefficient>, ScalarError> {
+    let exponent = left.exponent.max(right.exponent);
+    let left_shift = exponent - left.exponent;
+    let right_shift = exponent - right.exponent;
+    if left_shift > 63 || right_shift > 63 {
+        return Err(ScalarError::Capacity);
+    }
+    // Shifting an i64 by at most 63 bits and adding two aligned
+    // values fits i128, including when the input signs differ.
+    let numerator =
+        (i128::from(left.numerator) << left_shift) + (i128::from(right.numerator) << right_shift);
+    if numerator == 0 {
+        return Ok(None);
+    }
+    // A nonzero i128 has at most 127 factors of two. Cancel the binary
+    // digits of min(exponent, valuation) from greatest to least.
+    let pair = cancel_denominator_bits((numerator, exponent), 64);
+    let pair = cancel_denominator_bits(pair, 32);
+    let pair = cancel_denominator_bits(pair, 16);
+    let pair = cancel_denominator_bits(pair, 8);
+    let pair = cancel_denominator_bits(pair, 4);
+    let pair = cancel_denominator_bits(pair, 2);
+    let (numerator, exponent) = cancel_denominator_bits(pair, 1);
+    if numerator < i64::MIN as i128 || numerator > i64::MAX as i128 {
+        return Err(ScalarError::Capacity);
+    }
+    Ok(Some(Coefficient {
+        numerator: numerator as i64,
+        exponent,
+    }))
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Term {
+    phase: Phase,
+    coefficient: Coefficient,
+}
+
+/// A finite, phase-sorted sequence with nonzero canonical coefficients.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SparseScalar(Vec<Term>);
+
+impl SparseScalar {
+    /// Decode only the canonical ASCII encoding, with an LF ending each line.
+    pub fn decode(wire: &str) -> Result<Self, ScalarError> {
+        decode_wire(wire.as_bytes())
+    }
+
+    pub fn encode(&self) -> String {
+        String::from_utf8(encode_wire(&self.0)).expect("the wire format is ASCII")
+    }
+
+    /// Add exact coefficients at equal phases, removing terms that cancel.
+    pub fn checked_add(&self, other: &Self) -> Result<Self, ScalarError> {
+        let mut terms = Vec::new();
+        let mut left_index = 0;
+        let mut right_index = 0;
+        while left_index < self.0.len() && right_index < other.0.len() {
+            let left = self.0[left_index];
+            let right = other.0[right_index];
+            match left.phase.cmp(&right.phase) {
+                Ordering::Less => {
+                    terms.push(left);
+                    left_index += 1;
+                }
+                Ordering::Greater => {
+                    terms.push(right);
+                    right_index += 1;
+                }
+                Ordering::Equal => {
+                    if let Some(coefficient) =
+                        add_coefficients(left.coefficient, right.coefficient)?
+                    {
+                        terms.push(Term {
+                            phase: left.phase,
+                            coefficient,
+                        });
+                    }
+                    left_index += 1;
+                    right_index += 1;
+                }
+            }
+        }
+        terms.extend_from_slice(&self.0[left_index..]);
+        terms.extend_from_slice(&other.0[right_index..]);
+        if terms.len() > MAX_TERMS {
+            return Err(ScalarError::Capacity);
+        }
+        Ok(Self(terms))
+    }
+}
+
+fn encode_wire(terms: &[Term]) -> Vec<u8> {
+    let mut wire = Vec::new();
+    wire.extend_from_slice(VERSION_BYTES);
+    wire.push(b'\n');
+    wire = append_decimal(wire, terms.len() as u64, b'\n');
+    append_terms(wire, terms)
+}
+
+fn append_terms(mut wire: Vec<u8>, terms: &[Term]) -> Vec<u8> {
+    let mut index = 0;
+    while index < terms.len() {
+        let Term { phase, coefficient } = terms[index];
+        wire = append_decimal(wire, phase.numerator, b' ');
+        wire = append_decimal(wire, u64::from(phase.exponent), b' ');
+        let magnitude = if coefficient.numerator < 0 {
+            wire.push(b'-');
+            (-i128::from(coefficient.numerator)) as u64
+        } else {
+            coefficient.numerator as u64
+        };
+        wire = append_decimal(wire, magnitude, b' ');
+        wire = append_decimal(wire, u64::from(coefficient.exponent), b'\n');
+        index += 1;
+    }
+    wire
+}
+
+fn append_decimal(mut wire: Vec<u8>, magnitude: u64, separator: u8) -> Vec<u8> {
+    let mut divisor = 1;
+    // Each multiplication stays at or below magnitude, even at u64::MAX.
+    while magnitude / divisor >= 10 {
+        divisor *= 10;
+    }
+    while divisor != 0 {
+        let digit = ((magnitude / divisor) % 10) as u8;
+        wire.push(b'0' + digit);
+        divisor /= 10;
+    }
+    wire.push(separator);
+    wire
+}
+
+fn decode_wire(wire: &[u8]) -> Result<SparseScalar, ScalarError> {
+    if wire.len() > MAX_WIRE_BYTES {
+        return Err(ScalarError::Capacity);
+    }
+    if wire.is_empty() || wire[wire.len() - 1] != b'\n' {
+        return Err(ScalarError::InvalidWire);
+    }
+    let wire = &wire[..wire.len() - 1];
+    let (offset, count) = parse_wire_header(wire)?;
+    decode_terms(wire, offset, count)
+}
+
+fn parse_wire_header(wire: &[u8]) -> Result<(usize, usize), ScalarError> {
+    let mut offset = 0;
+    let version = take_field(wire, &mut offset, b'\n').ok_or(ScalarError::InvalidWire)?;
+    if !same_bytes(version, VERSION_BYTES) {
+        return Err(ScalarError::InvalidWire);
+    }
+    let count = decimal(take_field(wire, &mut offset, b'\n'), 0, MAX_TERMS as i128)? as usize;
+    Ok((offset, count))
+}
+
+fn same_bytes(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() && left[index] == right[index] {
+        index += 1;
+    }
+    index == left.len()
+}
+
+fn decode_terms(wire: &[u8], mut offset: usize, count: usize) -> Result<SparseScalar, ScalarError> {
+    let mut terms = Vec::new();
+    let mut failure = None;
+    let mut previous = None;
+    let mut index = 0;
+    while index < count && failure.is_none() {
+        match parse_wire_term(take_field(wire, &mut offset, b'\n'), previous) {
+            Ok(term) => {
+                previous = Some(term.phase);
+                terms.push(term);
+            }
+            Err(error) => failure = Some(error),
+        }
+        index += 1;
+    }
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    if offset <= wire.len() {
+        return Err(ScalarError::InvalidWire);
+    }
+    Ok(SparseScalar(terms))
+}
+
+fn parse_wire_term(line: Option<&[u8]>, previous: Option<Phase>) -> Result<Term, ScalarError> {
+    let fields = line.ok_or(ScalarError::InvalidWire)?;
+    let mut offset = 0;
+    let phase = Phase {
+        numerator: decimal(take_field(fields, &mut offset, b' '), 0, u64::MAX as i128)? as u64,
+        exponent: decimal(take_field(fields, &mut offset, b' '), 0, u32::MAX as i128)? as u32,
+    };
+    let coeff = Coefficient {
+        numerator: decimal(
+            take_field(fields, &mut offset, b' '),
+            i64::MIN as i128,
+            i64::MAX as i128,
+        )? as i64,
+        exponent: decimal(take_field(fields, &mut offset, b' '), 0, u32::MAX as i128)? as u32,
+    };
+    if offset <= fields.len() {
+        return Err(ScalarError::InvalidWire);
+    }
+    if phase.exponent.max(coeff.exponent) > MAX_EXPONENT {
+        return Err(ScalarError::Capacity);
+    }
+    if !phase.valid()
+        || coeff.numerator == 0
+        || (coeff.exponent != 0 && coeff.numerator % 2 == 0)
+        || previous.is_some_and(|previous| previous >= phase)
+    {
+        return Err(ScalarError::InvalidWire);
+    }
+    Ok(Term {
+        phase,
+        coefficient: coeff,
+    })
+}
+
+// The cursor at the slice length denotes one remaining empty field. A cursor
+// one past the length denotes exhaustion. Every slice is bounded by MAX_WIRE_BYTES.
+fn take_field<'a>(bytes: &'a [u8], offset: &mut usize, separator: u8) -> Option<&'a [u8]> {
+    let start = *offset;
+    if start > bytes.len() {
+        return None;
+    }
+    let mut end = start;
+    while end < bytes.len() && bytes[end] != separator {
+        end += 1;
+    }
+    *offset = end + 1;
+    Some(&bytes[start..end])
+}
+
+fn decimal(field: Option<&[u8]>, min: i128, max: i128) -> Result<i128, ScalarError> {
+    let field = field.ok_or(ScalarError::InvalidWire)?;
+    let negative = min < 0 && !field.is_empty() && field[0] == b'-';
+    let digits = if negative { &field[1..] } else { field };
+    if digits.is_empty() || (digits[0] == b'0' && (negative || digits.len() != 1)) {
+        return Err(ScalarError::InvalidWire);
+    }
+    // Check spelling before magnitude. An oversized field with an invalid
+    // byte is malformed, even if its prefix already exceeds the bound.
+    let mut index = 0;
+    while index < digits.len() && digits[index].wrapping_sub(b'0') < 10 {
+        index += 1;
+    }
+    if index != digits.len() {
+        return Err(ScalarError::InvalidWire);
+    }
+    // All supported destination types fit in 20 decimal digits. Accumulating
+    // that many digits in i128 cannot overflow.
+    if digits.len() > 20 {
+        return Err(ScalarError::Capacity);
+    }
+    let mut magnitude = 0i128;
+    let mut index = 0;
+    while index < digits.len() {
+        magnitude = magnitude * 10 + (digits[index] - b'0') as i128;
+        index += 1;
+    }
+    let value = if negative { -magnitude } else { magnitude };
+    if value < min || value > max {
+        return Err(ScalarError::Capacity);
+    }
+    Ok(value)
+}
