@@ -68,10 +68,11 @@ model and the independent production Lean scalar before checking the proofs.
   cursors, decrease the number of remaining terms, and bound the length of
   the accumulated output plus the remaining inputs by the prior length.
   The whole-loop theorem uses this decrease to match the extracted public
-  addition to a list reference with no machine indices. If the sum of the
-  input lengths fits in an unsigned machine word and the reference returns
-  an answer, the extracted addition returns the same terms or typed error.
-  The reference shares the extracted coefficient operation.
+  addition to a list reference with no machine indices. The coefficient
+  proof shows that the list reference always returns. When the sum of the
+  input lengths fits in a machine word, the extracted addition returns the
+  same terms or typed error. In particular, the input limit of 4,096 terms
+  per operand suffices.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

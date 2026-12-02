@@ -31,8 +31,8 @@ development milestones from the scope of their evidence.
   and applies the output term limit in both implementations.
   Prove the extracted Rust merge steps, including coefficient error propagation
   and bounds on input consumption and output size. Relate the complete public
-  Rust merge to a list reference whenever the reference returns an answer
-  and the combined input length fits in a machine word.
+  Rust merge to a terminating list reference whenever the combined input
+  length fits in a machine word, including every pair within the input limit.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

@@ -1,3 +1,4 @@
+import CoefficientAddition
 import PhaseOrder
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
@@ -504,6 +505,68 @@ theorem extracted_checked_add_matches_reference (left right : SparseScalar)
   · simpa using fits
   · simpa using ran
 
+private theorem spec_returns {α : Type} {operation : Result α} {p : Post α}
+    (checked : operation ⦃ p ⦄) : ∃ result, operation = .ok result ∧ p result := by
+  cases operation using Result.cases with
+  | ret actual => exact ⟨actual, rfl, (spec_ok _).1 checked⟩
+  | vis event continuation => exact False.elim ((spec_vis _ _).1 checked)
+  | div => exact False.elim (spec_div.1 checked)
+
+private theorem merge_step_returns (left right : Term) :
+    ∃ choice, mergeStep left right = .ok choice := by
+  unfold mergeStep
+  cases phaseCompare left.phase right.phase with
+  | lt => exact ⟨_, rfl⟩
+  | gt => exact ⟨_, rfl⟩
+  | eq =>
+    obtain ⟨combined, computed, _⟩ := spec_returns
+      (RInfScalarResearch.extracted_coefficient_addition left.coefficient right.coefficient)
+    rw [computed, Std.bind_ok]
+    exact ⟨_, rfl⟩
+
+private theorem reference_merge_returns (fuel : Nat) (left right accumulator : List Term) :
+    ∃ result, referenceMerge fuel left right accumulator = .ok result := by
+  induction fuel generalizing left right accumulator with
+  | zero => exact ⟨_, rfl⟩
+  | succ fuel inductionHypothesis =>
+    cases left with
+    | nil => exact ⟨_, reference_left_empty _ _ _⟩
+    | cons leftHead leftTail =>
+      cases right with
+      | nil => exact ⟨_, reference_right_empty _ _ _⟩
+      | cons rightHead rightTail =>
+        obtain ⟨choice, stepped⟩ := merge_step_returns leftHead rightHead
+        rw [reference_open fuel _ _ _ leftHead rightHead leftTail rightTail rfl rfl,
+          stepped, Std.bind_ok]
+        cases choice with
+        | Err error => exact ⟨_, rfl⟩
+        | Ok update => exact inductionHypothesis _ _ _
+
+/-- For input lengths that fit in the machine word, the extracted Rust merge
+returns a scalar or typed error that matches the terminating list reference. -/
+theorem extracted_checked_add_returns (left right : SparseScalar)
+    (fits : left.length + right.length ≤ Usize.max) :
+    ∃ expected actual,
+      referenceMerge (left.length + right.length) left.val right.val [] = .ok expected ∧
+      SparseScalar.checked_add left right = .ok actual ∧ MergeMatches expected actual := by
+  obtain ⟨expected, calculated⟩ := reference_merge_returns (left.length + right.length) left.val right.val []
+  obtain ⟨actual, returned, matched⟩ :=
+    spec_returns (extracted_checked_add_matches_reference left right fits expected calculated)
+  exact ⟨expected, actual, calculated, returned, matched⟩
+
+/-- The codec's per-input capacity suffices for the extracted public merge. -/
+theorem extracted_checked_add_returns_at_capacity (left right : SparseScalar)
+    (leftFits : left.length ≤ MAX_TERMS.val) (rightFits : right.length ≤ MAX_TERMS.val) :
+    ∃ expected actual,
+      referenceMerge (left.length + right.length) left.val right.val [] = .ok expected ∧
+      SparseScalar.checked_add left right = .ok actual ∧ MergeMatches expected actual := by
+  have cap : MAX_TERMS.val = 4096 := by
+    unfold MAX_TERMS
+    scalar_tac
+  have word : 8192 ≤ Usize.max := by scalar_tac
+  apply extracted_checked_add_returns
+  omega
+
 #print axioms extracted_add_empty_left
 #print axioms extracted_add_empty_right
 #print axioms extracted_add_empty_left_refuses
@@ -512,3 +575,5 @@ theorem extracted_checked_add_matches_reference (left right : SparseScalar)
 #print axioms merge_step_advances
 #print axioms merge_step_bounds
 #print axioms extracted_checked_add_matches_reference
+#print axioms extracted_checked_add_returns
+#print axioms extracted_checked_add_returns_at_capacity
