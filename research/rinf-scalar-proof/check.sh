@@ -27,7 +27,7 @@ fi
 # Bind the reported commit to the inputs of the locked Cargo build.
 git diff --exit-code HEAD -- Cargo.toml Cargo.lock build.rs src "$scalar"
 printf 'Source commit %s\n' "$(git rev-parse HEAD)"
-for file in Cargo.toml Cargo.lock build.rs "$rust_source" "$scalar"; do
+for file in Cargo.toml Cargo.lock build.rs "$rust_source" src/contract/exact.rs "$scalar"; do
   printf 'Source blob %s %s\n' "$(git hash-object "$file")" "$file"
 done
 printf 'Cargo profile: library, default features, locked offline dependencies\n'

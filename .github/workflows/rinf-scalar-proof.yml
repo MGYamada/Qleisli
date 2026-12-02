@@ -9,6 +9,7 @@ on:
       - 'Cargo.toml'
       - 'build.rs'
       - 'src/exact_scalar.rs'
+      - 'src/contract/exact.rs'
       - 'src/lib.rs'
       - 'lean-kernel/QleisliKernel/RInfScalar.lean'
   push:
@@ -20,6 +21,7 @@ on:
       - 'Cargo.toml'
       - 'build.rs'
       - 'src/exact_scalar.rs'
+      - 'src/contract/exact.rs'
       - 'src/lib.rs'
       - 'lean-kernel/QleisliKernel/RInfScalar.lean'
   workflow_dispatch:

@@ -221,8 +221,23 @@ fn finish_coefficient(numerator: i128, exponent: u32) -> Result<Option<Coefficie
 }
 
 fn align_legacy_coefficient(numerator: i128, shift: u32) -> Result<i128, ScalarError> {
-    let factor = 2_i128.checked_pow(shift).ok_or(ScalarError::Capacity)?;
-    numerator.checked_mul(factor).ok_or(ScalarError::Capacity)
+    if shift >= 127 {
+        return Err(ScalarError::Capacity);
+    }
+    numerator
+        .checked_mul(1i128 << shift)
+        .ok_or(ScalarError::Capacity)
+}
+
+fn legacy_phase_index(phase: Phase) -> Option<usize> {
+    let mut index = 0;
+    while index < LEGACY_PHASES.len() {
+        if LEGACY_PHASES[index] == phase {
+            return Some(index);
+        }
+        index += 1;
+    }
+    None
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -315,15 +330,18 @@ impl SparseScalar {
             (sum, difference, exponent)
         };
 
+        let coordinates = [a, (sum, exponent), c, (difference, exponent)];
         let mut terms = Vec::new();
-        for (phase, (numerator, exponent)) in
-            LEGACY_PHASES
-                .into_iter()
-                .zip([a, (sum, exponent), c, (difference, exponent)])
-        {
+        let mut index = 0;
+        while index < coordinates.len() {
+            let (numerator, exponent) = coordinates[index];
             if let Some(coefficient) = finish_coefficient(numerator, exponent)? {
-                terms.push(Term { phase, coefficient });
+                terms.push(Term {
+                    phase: LEGACY_PHASES[index],
+                    coefficient,
+                });
             }
+            index += 1;
         }
         Ok(Self(terms))
     }
@@ -331,14 +349,17 @@ impl SparseScalar {
     /// Recover the legacy coordinates. Returns `None` for support outside the four legacy phases.
     pub fn checked_to_legacy(&self) -> Result<Option<Exact>, ScalarError> {
         let mut coordinates = [(0, 0); 4];
-        for term in &self.0 {
-            let Some(index) = LEGACY_PHASES.iter().position(|phase| *phase == term.phase) else {
+        let mut index = 0;
+        while index < self.0.len() {
+            let term = self.0[index];
+            let Some(basis_index) = legacy_phase_index(term.phase) else {
                 return Ok(None);
             };
-            coordinates[index] = (
+            coordinates[basis_index] = (
                 i128::from(term.coefficient.numerator),
                 term.coefficient.exponent,
             );
+            index += 1;
         }
         let [a, (u, u_exponent), c, (v, v_exponent)] = coordinates;
         let exponent = u_exponent.max(v_exponent);
@@ -351,9 +372,10 @@ impl SparseScalar {
         let v = align_legacy_coefficient(v, exponent - v_exponent)?;
         let b = u.checked_sub(v).ok_or(ScalarError::Capacity)?;
         let d = u.checked_add(v).ok_or(ScalarError::Capacity)?;
-        Exact::from_dyadics([a, (b, exponent + 1), c, (d, exponent + 1)])
-            .map(Some)
-            .map_err(|_| ScalarError::Capacity)
+        match Exact::from_dyadics([a, (b, exponent + 1), c, (d, exponent + 1)]) {
+            Ok(value) => Ok(Some(value)),
+            Err(_) => Err(ScalarError::Capacity),
+        }
     }
 
     /// Decode only the canonical ASCII encoding, with an LF ending each line.
