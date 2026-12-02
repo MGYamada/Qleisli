@@ -1,0 +1,2 @@
+use helper::{Input,cook};
+observe fn main() -> Bit { measure_z(cook(Input { a: 1, b: 0 })) }

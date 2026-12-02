@@ -27,11 +27,11 @@ observe fn main() -> (Bit, Bit) {
 }
 ```
 
-Run `qleisli check bell-lab`. The checker points to `fresh_pair` in
-`pair.qli`. Its diagnostic begins with this sentence.
+Run `qleisli check bell-lab`. The checker points to a call to `init0` in
+`pair.qli` and reports the effect exposed by its defining module.
 
 ```text
-effect: body effect `Isometry` exceeds asserted `Unitary` effect of `fresh_pair`.
+effect: `std::state::init0` is publicly `Isometry`. This call requires `Unitary`.
 ```
 
 A **unitary** function transforms the qubits it receives and returns the

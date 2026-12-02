@@ -258,7 +258,7 @@ def Entry.body {sources catalogue owner name original} (entry : @Entry sources c
 def Entry.inferred {sources catalogue owner name original} (entry : @Entry sources catalogue owner name original) :
     Inferred catalogue.records entry.body := catalogue.all.get entry.index
 
-private theorem sameParsedTree {sources owner name} (body : BodyRecord sources)
+theorem sameParsedTree {sources owner name} (body : BodyRecord sources)
     (sameOwner : body.owner = owner) (sameName : body.name = name)
     (original : OrdinarySignature.Original sources owner name)
     (sameOriginal : HEq body.definition.original.envelope original)
@@ -287,24 +287,44 @@ def Entry.bindTree {sources catalogue owner name original} (entry : @Entry sourc
     else throw .request
   else throw .request
 
+structure BodyIndex {sources} (records : List (BodyRecord sources)) (owner name : String) where
+  index : Fin records.length
+  sameOwner : (records[index.val]'index.isLt).owner = owner
+  sameName : (records[index.val]'index.isLt).name = name
+
+def BodyIndex.body {sources records owner name} (entry : @BodyIndex sources records owner name) :
+    BodyRecord sources :=
+  records[entry.index.val]'entry.index.isLt
+
+def BodyIndex.header {sources records owner name} (entry : @BodyIndex sources records owner name) :
+    StaticHeaders.Original sources owner name := by
+  let body := entry.body
+  have sameOwner : body.owner = owner := entry.sameOwner
+  have sameName : body.name = name := entry.sameName
+  exact sameName ▸ sameOwner ▸ body.definition.original
+
+/-- Read the metered key in a checked body table, retaining the dependent
+owner and declaration indices for original-header and parser reuse. -/
+def findBody {sources} (records : List (BodyRecord sources)) (owner name : String) :
+    WorkM (Option (BodyIndex records owner name)) := do
+  let keys := (records.map fun body => body.owner.utf8ByteSize+body.name.utf8ByteSize+1).sum
+  exactWork (Exact.charge (32*(keys+(records.length+1)*(owner.utf8ByteSize+name.utf8ByteSize+1)+1)))
+  let index := records.findIdx fun body => body.owner == owner && body.name == name
+  if bounded : index < records.length then
+    let body := records[index]'bounded
+    if sameOwner : body.owner = owner then
+      if sameName : body.name = name then
+        return some ⟨⟨index,bounded⟩,sameOwner,sameName⟩
+  return none
+
 def lookup {sources owner name} (catalogue : RuntimeChecked sources)
     (original : OrdinarySignature.Original sources owner name) : WorkM (Entry catalogue original) := do
   -- Both originals already retain the actual canonical binding and singleton
-  -- body equations. Only the record/key search executes here; proof-backed
-  -- identity reuse performs no source snapshot or body-token comparison.
-  let keys := (catalogue.records.map fun body => body.owner.utf8ByteSize+body.name.utf8ByteSize+1).sum
-  exactWork (Exact.charge (32*(keys+(catalogue.records.length+1)*(owner.utf8ByteSize+name.utf8ByteSize+1)+1)))
-  let index := catalogue.records.findIdx fun body => body.owner == owner && body.name == name
-  if bounded : index < catalogue.records.length then
-    let body := catalogue.records[index]'bounded
-    if sameOwner : body.owner = owner then
-      if sameName : body.name = name then
-        let selected := bodyOriginal body sameOwner sameName
-        have same := OrdinarySignature.Original.sameSource selected original
-        pure ⟨⟨index,bounded⟩,(bodyOriginal_heq body sameOwner sameName).trans (heq_of_eq same)⟩
-      else throw .request
-    else throw .request
-  else throw .request
+  -- body equations. Only the record/key search executes here.
+  let some entry ← findBody catalogue.records owner name | throw .request
+  let selected := bodyOriginal entry.body entry.sameOwner entry.sameName
+  have same := OrdinarySignature.Original.sameSource selected original
+  pure ⟨entry.index,(bodyOriginal_heq entry.body entry.sameOwner entry.sameName).trans (heq_of_eq same)⟩
 
 def checkMeaningReferences {sources} (catalogue : RuntimeChecked sources) (graph : SourceMeaning.Graph sources) :
     WorkM Unit := do

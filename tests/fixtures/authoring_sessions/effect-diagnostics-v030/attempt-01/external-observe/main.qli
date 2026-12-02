@@ -1,0 +1,3 @@
+use provider::kick;
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { kick(q) }
+observe fn main() -> Bit { measure_z(turn(init0())) }

@@ -340,43 +340,43 @@ impl Exact {
     }
 
     pub(super) fn diagnostic(self) -> String {
-        let mut terms = Vec::new();
+        let mut output = String::new();
         for (coefficient, basis) in self
             .coefficients
             .iter()
             .zip(["", "sqrt(2)", "i", "i*sqrt(2)"])
         {
-            if coefficient.numerator == 0 {
+            let numerator = coefficient.numerator;
+            if numerator == 0 {
                 continue;
             }
-            if coefficient.denominator_bits == 0 && !basis.is_empty() {
-                match coefficient.numerator {
-                    1 => {
-                        terms.push(basis.to_owned());
-                        continue;
-                    }
-                    -1 => {
-                        terms.push(format!("-{basis}"));
-                        continue;
-                    }
-                    _ => {}
-                }
+            let first = output.is_empty();
+            let negative = numerator < 0;
+            if !first {
+                output.push_str(if negative { " - " } else { " + " });
             }
-            let mut term = coefficient.numerator.to_string();
-            if coefficient.denominator_bits != 0 {
-                term = format!("({term}/2^{})", coefficient.denominator_bits);
+            let sign = if first && negative { "-" } else { "" };
+            let magnitude = numerator.unsigned_abs();
+            let bits = coefficient.denominator_bits;
+            if bits != 0 {
+                output.push_str(&format!("({sign}{magnitude}/2^{bits})"));
+            } else {
+                output.push_str(sign);
+                if !basis.is_empty() && magnitude == 1 {
+                    output.push_str(basis);
+                    continue;
+                }
+                output.push_str(&magnitude.to_string());
             }
             if !basis.is_empty() {
-                term.push('*');
-                term.push_str(basis);
+                output.push('*');
+                output.push_str(basis);
             }
-            terms.push(term);
         }
-        if terms.is_empty() {
-            "0".to_owned()
-        } else {
-            terms.join(" + ")
+        if output.is_empty() {
+            output.push('0');
         }
+        output
     }
 
     // Numerical comparisons in tests never authorize a semantic certificate.
@@ -552,6 +552,29 @@ mod tests {
             Exact::inv_sqrt2().mul(Exact::inv_sqrt2()).unwrap(),
             Exact::new([1, 0, 0, 0], 1).unwrap()
         );
+    }
+
+    #[test]
+    fn exact_scalar_diagnostics_use_signed_separators() {
+        for (numerators, denominator_bits, expected) in [
+            ([1, -1, 0, 0], 0, "1 - sqrt(2)"),
+            ([-1, 0, 0, 3], 0, "-1 + 3*i*sqrt(2)"),
+            ([1, 0, -2, 0], 1, "(1/2^1) - i"),
+            ([0, -3, 0, -5], 2, "(-3/2^2)*sqrt(2) - (5/2^2)*i*sqrt(2)"),
+            (
+                [1, 0, i128::MIN, 0],
+                0,
+                "1 - 170141183460469231731687303715884105728*i",
+            ),
+            ([0; 4], 0, "0"),
+        ] {
+            assert_eq!(
+                Exact::new(numerators, denominator_bits)
+                    .unwrap()
+                    .diagnostic(),
+                expected
+            );
+        }
     }
 
     #[test]

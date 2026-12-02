@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#721 distinguishes a failed body effect assertion from a caller public-effect mismatch",
+  "author": "MGYamada supplied the isometry reproducer and described the module controls. Codex transcribed the reproducer and wrote the controls.",
+  "project_version": "0.3.0",
+  "baseline_commit": "0f2fb6839b7176de641d3b078e9d2686d91b316a",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the reported isometry source, the observing Unitary assertion and the three public-effect controls before diagnostic changes.",
+      "sha256": {
+        "actual-observe/main.qli": "bb2e17a643115b2eb930e115c82ce4df8d1e2cee0d591655de10b257d69bc205",
+        "external-observe/main.qli": "4a6bb0f15b7d3c3d9bbf6c1de62aefbf3a77c95feac14b5241852fc8dcb4dc0c",
+        "external-observe/provider.qli": "39e4f96d0f8585fab810df60217168e5e2a6fa736760526873b4724e04973431",
+        "external-unitary/main.qli": "4a6bb0f15b7d3c3d9bbf6c1de62aefbf3a77c95feac14b5241852fc8dcb4dc0c",
+        "external-unitary/provider.qli": "50de9c0d17a31a92d65eb4def29cc2d520c22491f5df914a5be67326bc2697f4",
+        "isometry/main.qli": "110e491080df2871208c80e39d01bf64c75a313d6d990ac53b95ed9e7dfb1fa5",
+        "same-module/main.qli": "a2a619e6dd2b1b3aee38e693b69f8bb23a0abfbadc048de14a0da20495b81abf"
+      },
+      "manifest_sha256": {
+        "attempt-01/actual-observe/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/external-observe/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/external-unitary/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/isometry/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/same-module/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-isometry.json",
+        "before-actual-observe.json",
+        "before-same-module.json",
+        "before-external-observe.json",
+        "before-external-unitary.json",
+        "after-isometry.json",
+        "after-actual-observe.json",
+        "after-same-module.json",
+        "after-external-observe.json",
+        "after-external-unitary.json"
+      ]
+    }
+  ]
+}

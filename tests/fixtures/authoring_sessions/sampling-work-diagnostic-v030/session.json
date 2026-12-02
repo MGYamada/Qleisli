@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#772 project sampling and simulation work diagnostics",
+  "author": "Codex used the repository's README Bell example and authored the run-limit control",
+  "project_version": "0.3.0",
+  "baseline_commit": "0f2fb6839b7176de641d3b078e9d2686d91b316a",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Locate the measured Bell shot boundary and reproduce an unprefixed run error.",
+      "sha256": {
+        "bell/main.qli": "1bedf48836a7b36e54754bbf68bdd0d02f9e7c90f09bde64b661bbbfdfb0cd46",
+        "dimension/main.qli": "e38339ee162d7f098f75f8543e459d8fa24069ae1db44a363986fdb517985ca2"
+      },
+      "manifest_sha256": {
+        "attempt-01/bell/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/dimension/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-bell-ok.json",
+        "before-bell-limit.json",
+        "before-dimension-limit.json"
+      ]
+    }
+  ]
+}

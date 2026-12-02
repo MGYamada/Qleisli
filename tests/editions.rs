@@ -113,8 +113,7 @@ fn qrate_selection_retains_its_exact_manifest_without_reselecting_later_edits() 
     use qleisli::edition::Edition;
     use qleisli::frontend::project::QrateSource;
     let root = SourceRoot::new("");
-    let original =
-        "# selected bytes\nschema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='src'\n";
+    let original = "# selected bytes\nschema-version=2\nold_key=true\n[qrate]\nedition='2026'\n[source]\nroot='src'\n";
     root.write("Qargo.toml", original);
     fs::create_dir(root.0.join("src")).unwrap();
     root.write("src/main.qli", SOURCE);
@@ -123,9 +122,18 @@ fn qrate_selection_retains_its_exact_manifest_without_reselecting_later_edits() 
     assert_eq!(selected.manifest().edition(), Edition::E2026);
     root.write(
         "Qargo.toml",
-        "schema-version=2\n[qrate]\nedition='2027'\n[source]\nroot='other'\n",
+        "schema-version=2\nnew_key=true\n[qrate]\nedition='2027'\n[source]\nroot='other'\n",
     );
-    let loaded = selected.load_with_policy(SourcePolicy::default()).unwrap();
+    let mut warnings = Vec::new();
+    let loaded = selected
+        .load_with_policy_and_warnings(SourcePolicy::default(), &mut warnings)
+        .unwrap();
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].message.contains("`old_key`"));
+    assert_eq!(
+        warnings[0].primary.as_ref().unwrap().path,
+        selected.manifest().path()
+    );
     assert_eq!(loaded.edition(), Edition::E2026);
     let manifest = loaded.module_manifest("main").unwrap();
     assert_eq!(manifest.source(), original);
@@ -523,6 +531,61 @@ fn non_file_manifest_is_rejected_before_platform_open() {
             .contains("Qargo.toml must be a regular, non-symlink file"),
         "{error:?}"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn project_commands_reject_nonregular_sources_and_retain_manifest_warnings() {
+    for (name, main_is_regular) in [("bad.qli", true), ("main.qli", false), ("bad.qlt", true)] {
+        let root = SourceRoot::new(SOURCE);
+        root.write(
+            "Qargo.toml",
+            "schema-version=2\nunused=true\n[qrate]\nedition='2026'\n",
+        );
+        if !main_is_regular {
+            fs::remove_file(root.0.join("main.qli")).unwrap();
+        }
+        assert!(
+            Command::new("mkfifo")
+                .arg(root.0.join(name))
+                .status()
+                .unwrap()
+                .success()
+        );
+        for command in ["check", "run", "sample", "emit-ir"] {
+            for json in [false, true] {
+                let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+                cli.arg(command).arg(&root.0);
+                if command == "sample" {
+                    cli.args(["--shots=1", "--seed=0"]);
+                }
+                if command == "emit-ir" {
+                    cli.arg(format!("--output={}", root.0.join("out.qirf").display()));
+                }
+                if json {
+                    cli.arg("--format=json");
+                }
+                let output = cli.output().unwrap();
+                assert_eq!(
+                    output.status.code(),
+                    Some(1),
+                    "{command} {name}: {output:?}"
+                );
+                let text =
+                    String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap();
+                assert!(text.contains("source must be a regular file"), "{text}");
+                assert!(text.contains("unused manifest key `unused`"), "{text}");
+                if json {
+                    assert!(text.contains(&format!(r#""path":"{name}""#)), "{text}");
+                    assert!(text.contains(r#""severity":"error""#), "{text}");
+                    assert!(text.contains(r#""severity":"warning""#), "{text}");
+                } else {
+                    assert!(text.contains(&format!("{name}:1:1: project:")), "{text}");
+                }
+                assert!(!root.0.join("out.qirf").exists());
+            }
+        }
+    }
 }
 
 #[test]

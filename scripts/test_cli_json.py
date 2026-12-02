@@ -112,12 +112,15 @@ class JsonCliTests(unittest.TestCase):
                 })
             self.assertEqual(set(diagnostic), fields)
             self.assertEqual(diagnostic["severity"], "error")
+            location_fields = {"path", "start", "end", "line", "column"}
             for related in diagnostic["related"]:
                 self.assertEqual(set(related), {"message", "location"})
-                self.assertTrue(related["message"].startswith("json_pointer:"))
-                self.assertIsNone(related["location"])
+                is_pointer = related["message"].startswith("json_pointer: ")
+                self.assertEqual(is_pointer, related["location"] is None)
+                if related["location"] is not None:
+                    self.assertEqual(set(related["location"]), location_fields)
             if diagnostic["primary"] is not None:
-                self.assertEqual(set(diagnostic["primary"]), {"path", "start", "end", "line", "column"})
+                self.assertEqual(set(diagnostic["primary"]), location_fields)
         return result
 
     def test_source_boundary_reasons_keep_the_existing_error_code(self):
@@ -198,6 +201,23 @@ class JsonCliTests(unittest.TestCase):
         (self.root / "nested" / "module.qli").write_text("unitary fn f() -> Unit { missing() }")
         diagnostic = self.invoke("check", self.root, "--format=json", status=1)["diagnostics"][0]
         self.assertEqual(diagnostic["primary"]["path"], "nested/module.qli")
+
+    def test_public_effect_error_locates_the_callee_declaration(self):
+        self.source("use nested::effects::make; unitary fn f(q: Q<Bit>) -> Q<Bit> { make(q) }")
+        (self.root / "nested").mkdir()
+        prefix = "// 宣言\r\n  pub observe fn "
+        (self.root / "nested" / "effects.qli").write_bytes(
+            (prefix + "make(q: Q<Bit>) -> Q<Bit> { q }\n").encode("utf-8")
+        )
+        diagnostic = self.invoke("check", self.root, "--format=json", status=1)["diagnostics"][0]
+        self.assertEqual(diagnostic["code"], "effect")
+        self.assertEqual(diagnostic["primary"]["path"], "main.qli")
+        start = len(prefix.encode("utf-8"))
+        self.assertEqual(diagnostic["related"], [{
+            "message": "checked public effect declared here",
+            "location": {"path": "nested/effects.qli", "start": start, "end": start + len(b"make"),
+                         "line": 2, "column": 18},
+        }])
 
     def test_project_and_entry_errors_have_no_invented_source_span(self):
         self.source("")
@@ -308,7 +328,11 @@ class JsonCliTests(unittest.TestCase):
         artifact.write_text(json.dumps(data), encoding="utf-8")
         error = self.invoke("verify-ir", artifact, "--edition=2026", "--format=json", status=1)["diagnostics"][0]
         self.assertEqual(error["code"], "invalid_ir")
-        self.assertTrue(error["related"])
+        self.assertIsNone(error["primary"])
+        self.assertEqual(len(error["related"]), 1)
+        note = error["related"][0]
+        self.assertTrue(note["message"].startswith("json_pointer: "))
+        self.assertIsNone(note["location"])
 
     @unittest.skipUnless(os.name == "posix", "raw POSIX argument bytes")
     def test_non_utf8_paths_and_commands(self):

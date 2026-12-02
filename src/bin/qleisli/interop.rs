@@ -85,7 +85,9 @@ fn bytes(path: &Path, limit: usize) -> Result<Vec<u8>, Failure> {
     let reader: Box<dyn Read> = if path == Path::new("-") {
         Box::new(std::io::stdin())
     } else {
-        Box::new(std::fs::File::open(path).map_err(|e| failure("project", e.to_string()))?)
+        Box::new(
+            super::artifacts::open_regular(path).map_err(|e| failure("project", e.to_string()))?,
+        )
     };
     let mut data = Vec::new();
     reader
@@ -173,7 +175,7 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
     if resources && (action != "emit-qasm" || format != "qli") {
         return Err(usage());
     }
-    if matches!(format, "qli" | "qasm") && root != Path::new("-") {
+    if format == "qli" && root != Path::new("-") {
         // Match the source loader's absolute identities for JSON source spans.
         *root = std::fs::canonicalize(&*root).unwrap_or_else(|_| root.clone());
     }
@@ -300,7 +302,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
     match std::io::stdout().lock().write_all(document.as_bytes()) {
         Ok(()) => status,
         Err(e) => {
-            eprintln!("could not write connection result: {e}");
+            super::print_diagnostic(format_args!("could not write connection result: {e}"));
             ExitCode::FAILURE
         }
     }

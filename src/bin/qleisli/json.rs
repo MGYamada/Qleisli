@@ -84,7 +84,7 @@ fn location_json(root: &Path, location: &SourceLocation) -> Option<String> {
 }
 
 pub(super) fn diagnostic_json(root: &Path, diagnostic: &Diagnostic) -> String {
-    located_diagnostic_json(root, diagnostic, "error")
+    located_diagnostic_json(root, diagnostic, "error", None)
 }
 
 // Native setup/transport errors are host configuration failures in the closed
@@ -129,7 +129,12 @@ pub(super) fn boundary_json(boundary: Option<DiagnosticBoundary>) -> String {
     }
 }
 
-fn located_diagnostic_json(root: &Path, diagnostic: &Diagnostic, severity: &str) -> String {
+fn located_diagnostic_json(
+    root: &Path,
+    diagnostic: &Diagnostic,
+    severity: &str,
+    declaration: Option<&SourceLocation>,
+) -> String {
     let primary = diagnostic
         .primary
         .as_ref()
@@ -139,12 +144,21 @@ fn located_diagnostic_json(root: &Path, diagnostic: &Diagnostic, severity: &str)
     } else {
         diagnostic.code
     };
+    let related = declaration
+        .and_then(|location| location_json(root, location))
+        .map(|location| {
+            format!(
+                "{{\"message\":{},\"location\":{location}}}",
+                quoted(super::source_commands::PUBLIC_EFFECT_DECLARATION),
+            )
+        });
     format!(
-        "{{\"code\":{},\"severity\":{},\"message\":{},\"primary\":{},\"related\":[]{}{}}}",
+        "{{\"code\":{},\"severity\":{},\"message\":{},\"primary\":{},\"related\":[{}]{}{}}}",
         quoted(v1_code(code)),
         quoted(severity),
         quoted(&diagnostic.message),
         primary.as_deref().unwrap_or("null"),
+        related.as_deref().unwrap_or(""),
         counterexample_json(diagnostic.counterexample.as_deref()),
         boundary_json(diagnostic.boundary),
     )
@@ -243,6 +257,7 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
         ..
     } = outcome;
     let mut artifact_pointer = None;
+    let mut declaration = None;
     let result = match result {
         Ok(Success::Checked(report)) => super::check_report::project_json(&report),
         Ok(Success::Distribution { probabilities, .. }) => distribution_json(probabilities),
@@ -256,7 +271,11 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
         }
         Ok(Success::Artifact(super::artifacts::Success::Checked(report))) => report.json(None),
         Ok(Success::Documentation(_)) => Err(failure("usage", super::options::USAGE)),
-        Err(Failure::Source(error) | Failure::Simulation(error)) => Err(error),
+        Err(Failure::Source(error)) => {
+            declaration = error.declaration;
+            Err(error.diagnostic)
+        }
+        Err(Failure::Simulation(error)) => Err(error),
         Err(Failure::Artifact(error)) => {
             artifact_pointer = Some(error.json_pointer);
             let mut diagnostic = failure(error.code, error.message);
@@ -264,13 +283,13 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
             Err(diagnostic)
         }
     };
+    let warnings = warnings
+        .iter()
+        .map(|warning| located_diagnostic_json(&root, warning, "warning", None))
+        .collect::<Vec<_>>()
+        .join(",");
     let (document, status) = match result {
         Ok(result) => {
-            let warnings = warnings
-                .iter()
-                .map(|warning| located_diagnostic_json(&root, warning, "warning"))
-                .collect::<Vec<_>>()
-                .join(",");
             let document = format!(
                 "{{\"format\":\"qleisli.result\",\"version\":1,\"command\":{},\"outcome\":\"ok\",\"diagnostics\":[{warnings}],\"result\":{result}}}\n",
                 quoted(&command)
@@ -279,8 +298,8 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
         }
         Err(error) => {
             let status = if error.code == "usage" { 2 } else { 1 };
-            let diagnostic = match artifact_pointer {
-                None => diagnostic_json(&root, &error),
+            let mut diagnostic = match artifact_pointer {
+                None => located_diagnostic_json(&root, &error, "error", declaration.as_deref()),
                 Some(pointer) => artifact_diagnostic_with_counterexample_json(
                     error.code,
                     &error.message,
@@ -288,6 +307,10 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
                     error.counterexample.as_deref(),
                 ),
             };
+            if !warnings.is_empty() {
+                diagnostic.push(',');
+                diagnostic.push_str(&warnings);
+            }
             (
                 envelope(&command, Some(&diagnostic), "null"),
                 ExitCode::from(status),
@@ -297,7 +320,7 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
     match std::io::stdout().lock().write_all(document.as_bytes()) {
         Ok(()) => status,
         Err(error) => {
-            eprintln!("could not write JSON result: {error}");
+            super::print_diagnostic(format_args!("could not write JSON result: {error}"));
             ExitCode::FAILURE
         }
     }

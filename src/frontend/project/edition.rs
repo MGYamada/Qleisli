@@ -36,14 +36,11 @@ impl EditionManifest {
     }
 }
 
-fn capture(path: &Path, source: String) -> Result<EditionManifest, LoadFailure> {
-    let (_, edition) = parse_manifest(path, &source)?;
-    Ok(EditionManifest {
-        path: path.into(),
-        bytes_read: source.len() as u64,
-        source: source.into(),
-        edition,
-    })
+/// The parsed table is used during selection and reporting. The retained
+/// project needs only the validated manifest bytes and edition.
+pub(super) struct CapturedManifest {
+    pub(super) manifest: EditionManifest,
+    pub(super) table: toml::Table,
 }
 
 const MAX_MANIFEST_BYTES: u64 = 65_536;
@@ -75,14 +72,14 @@ const LEGACY: &str = "Qargo.toml";
 pub(super) fn read_anchored(
     directory: &Path,
     anchor: &fs::File,
-) -> Result<Option<EditionManifest>, LoadFailure> {
+) -> Result<Option<CapturedManifest>, LoadFailure> {
     select(directory, Some(anchor))
 }
 
 fn select(
     directory: &Path,
     anchor: Option<&fs::File>,
-) -> Result<Option<EditionManifest>, LoadFailure> {
+) -> Result<Option<CapturedManifest>, LoadFailure> {
     let canonical = read_manifest(directory, anchor, CANONICAL)?;
     let legacy = read_manifest(directory, anchor, LEGACY)?;
     let (name, bytes, extra_bytes) = match (canonical, legacy) {
@@ -103,9 +100,14 @@ fn select(
     let path = directory.join(name);
     let source = String::from_utf8(bytes)
         .map_err(|_| error(&path, Span::default(), format!("{name} is not valid UTF-8")))?;
-    let mut manifest = capture(&path, source)?;
-    manifest.bytes_read += extra_bytes;
-    Ok(Some(manifest))
+    let (table, edition) = parse_manifest(&path, &source)?;
+    let manifest = EditionManifest {
+        path,
+        bytes_read: source.len() as u64 + extra_bytes,
+        source: source.into(),
+        edition,
+    };
+    Ok(Some(CapturedManifest { manifest, table }))
 }
 
 fn read_manifest(
@@ -154,7 +156,7 @@ fn read_manifest(
     Ok(Some(bytes))
 }
 
-pub(super) fn read_directory(directory: &Path) -> Result<EditionManifest, LoadFailure> {
+pub(super) fn read_directory(directory: &Path) -> Result<CapturedManifest, LoadFailure> {
     for ancestor in directory.ancestors() {
         if let Some(manifest) = select(ancestor, None)? {
             return Ok(manifest);
@@ -322,10 +324,15 @@ mod tests {
         let _cleanup = Cleanup(path.clone());
         fs::write(
             path.join("Qargo.toml"),
-            "schema-version=2\n[qrate]\nedition='2026'\n",
+            "schema-version=2\nunused=true\n[qrate]\nedition='2026'\n",
         )
         .unwrap();
         fs::create_dir(path.join("nested")).unwrap();
+        fs::write(
+            path.join("nested/Qlirgo.toml"),
+            "schema-version=2\nunused=true\n[qrate]\nedition='2026'\n",
+        )
+        .unwrap();
         for i in 0..32 {
             fs::write(path.join(format!("file{i}.qli")), "").unwrap();
             fs::write(path.join(format!("nested/file{i}.qlt")), "").unwrap();
@@ -336,12 +343,18 @@ mod tests {
         for _ in 0..2 {
             let before = PARSES.with(|count| count.get());
             check_bundled().unwrap_or_else(|e| panic!("{}", e.error));
-            super::super::Project::load_with_policy(&path, super::super::SourcePolicy::default())
-                .unwrap();
+            let mut warnings = Vec::new();
+            super::super::Project::load_with_policy_and_warnings(
+                &path,
+                super::super::SourcePolicy::default(),
+                &mut warnings,
+            )
+            .unwrap();
+            assert_eq!(warnings.len(), 2);
             assert_eq!(
                 PARSES.with(|count| count.get()) - before,
-                1,
-                "one fresh local parse; no repeat embedded parse"
+                2,
+                "one parse per captured manifest when reporting warnings"
             );
         }
         fs::write(

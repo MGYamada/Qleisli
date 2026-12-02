@@ -114,7 +114,7 @@
       "verifier_profile": "qlv1-structural-identity-v1",
       "evidence": {
         "path": "governance/guarantees/current-evidence.json",
-        "sha256": "fd34778798a6db7f9ab0d3a1832d24e05d8d4c581c2a2ccbf32a1d645d3ad37f"
+        "sha256": "b4ae6cad4a48bfe66ae09deefa7d3239b4954277711f0cf3029d1a9e0e31735f"
       }
     }
   ],

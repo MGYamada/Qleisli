@@ -1,0 +1,12 @@
+use corrections::correct;
+
+observe fn main() -> ((Bit, Bit), (Bit, Bit)) {
+    let (reference, psi) = cnot(h(init0()), init0());
+    let (alice, bob) = cnot(h(init0()), init0());
+    let (psi, alice) = cnot(psi, alice);
+    let phase = measure_z(h(psi));
+    let parity = measure_z(alice);
+    let bob = correct(phase, parity, bob);
+    let (reference, bob) = cnot(reference, bob);
+    ((phase, parity), (measure_z(h(reference)), measure_z(bob)))
+}

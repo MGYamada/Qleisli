@@ -23,23 +23,23 @@ STUDY = ROOT / 'tests/fixtures/authoring_sessions/public-effects-v030/first'
 ORIGINAL = STUDY / 'original'
 FREEZE_SHA256 = '7751de012818e1ca02a6997161a12a2eb100c33a22112922649beb9ed5a58258'
 
-# Category, declaration name, and asserted bound, derived from the original
-# sources and current public contract rather than historical outcomes.
+# Category, declaration or callee name, and effect bound, derived from the
+# current source translations and public contract.
 CASES = {
     'discard-isometry': ('false-pure', 'f', 'Isometry'),
     'discard-unitary': ('false-pure', 'f', 'Unitary'),
     'hidden-measure-isometry': ('false-pure', 'f', 'Isometry'),
     'hidden-measure-unitary': ('false-pure', 'f', 'Unitary'),
-    'reset-isometry': ('false-pure', 'g', 'Isometry'),
-    'reset-unitary': ('false-pure', 'g', 'Unitary'),
+    'reset-isometry': ('external-boundary', 'std::state::reset', 'Isometry'),
+    'reset-unitary': ('external-boundary', 'std::state::reset', 'Unitary'),
     'transitive-discard-unitary': ('false-pure', 'f', 'Unitary'),
     'transitive-hidden-measure-unitary': ('false-pure', 'f', 'Unitary'),
     'transitive-reset-isometry': ('false-pure', 'g', 'Isometry'),
     'missing-public-quantum-effect': ('missing-public', 'g', None),
     'missing-public-closed-quantum-effect': ('missing-public', 'f', None),
     'external-missing-public-effect': ('missing-public', 'f', None),
-    'external-identity-unitary': ('external-boundary', 'g', 'Unitary'),
-    'external-reset-unitary': ('external-boundary', 'g', 'Unitary'),
+    'external-identity-unitary': ('external-boundary', 'library::f', 'Unitary'),
+    'external-reset-unitary': ('external-boundary', 'library::f', 'Unitary'),
     'private-inference-control': ('positive', None, None),
     'public-classical-inference-control': ('positive', None, None),
     'same-module-precision': ('positive', None, None),
@@ -92,11 +92,16 @@ def expected(case, selected):
         message = (f'public quantum function `{name}` requires an explicit '
                    '`unitary`, `isometry` or `observe` effect annotation')
         return 'effect', (message,)
-    if category in ('false-pure', 'external-boundary'):
-        return 'effect', (
-            f'body effect `Observe` exceeds asserted `{bound}` effect of `{name}`',
-            '"externally unitary" is not supported',
-        )
+    if category == 'false-pure':
+        fragments = (f'body effect `Observe` exceeds asserted `{bound}` effect of `{name}`',)
+        if bound == 'Unitary':
+            fragments += ('"externally unitary" is not supported',)
+        return 'effect', fragments
+    if category == 'external-boundary':
+        fragments = (f'`{name}` is publicly `Observe`. This call requires `{bound}`.',)
+        if not selected:
+            fragments += ('checked public effect declared here',)
+        return 'effect', fragments
     if category == 'reset-profile' and selected:
         return 'unsupported', (
             'selected concrete preparation does not support discard',
@@ -158,8 +163,10 @@ def check_result(case, route, process, kernel):
             needle = b'discard(q)'
             require(source.count(needle) == 1, 'reset body location is ambiguous')
             start = source.index(needle)
-            require(primary == dict(module='std::state', path=None,
-                                    start=start, end=start + len(needle)),
+            before = source[:start].decode('utf-8')
+            require(primary == dict(module='std::state', path='<bundled>/std/state.qli',
+                                    start=start, end=start + len(needle), line=before.count('\n') + 1,
+                                    column=len(before.rsplit('\n', 1)[-1]) + 1),
                     'reset profile refusal lost its exact ordinary bundled source span')
         else:
             module = 'library' if case == 'external-missing-public-effect' else 'main'
@@ -238,7 +245,7 @@ def main():
           f'{mismatches} mismatches. Original 43 inputs and CLI/checker bytes unchanged.')
     if not mismatches:
         require(counts == Counter(ok=9, effect=28, unsupported=1), 'unexpected category totals')
-        print('Eight policy-gap acceptances now refuse; 18 false-pure refusals retained. '
+        print('Eight policy-gap acceptances now refuse; 18 prior effect refusals retained. '
               'Same-module/private/classical and Observe-identity positives remain; '
               'selected reset remains unsupported. No historical command executed.')
     return 1 if mismatches else 0

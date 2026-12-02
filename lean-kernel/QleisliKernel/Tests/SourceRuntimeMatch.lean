@@ -37,6 +37,27 @@ private def valuation (n : Nat) : Semantics.SourceOrdinary.Valuation :=
 #guard (read (ordinary.replace ",Tag::B=>0" "")).isNone
 #guard (read ("enum Other{A,B,C}" ++ ordinary.replace "Tag::B=>0" "Other::B=>0")).isNone
 
+private def imported := "pub enum Action{Keep,Flip}"
+
+private def feedForward :=
+  "use named::Action;observe fn route()->(Bit,(Bit,Bit)){" ++
+  "let s=measure_z(x(init0()));let a=x(init0());let b=init0();" ++
+  "let a=match if s{Action::Flip}else{Action::Keep}{Action::Keep=>a,Action::Flip=>x(a)};" ++
+  "(s,(measure_z(a),measure_z(b)))}"
+
+private def importedMatch (source : String) : Finite.WorkM (List Nat × Bool) := do
+  let originalSources := #[("main",source),("named",imported)] ++ SourceTraceOriginals.bundled
+  let checked ← SourceRuntimeTrace.read originalSources "main" "route"
+  let labels := checked.events.flatMap fun event => match event with
+    | .matching event _ => event.labels.labels.ordinals
+    | _ => []
+  return (labels,checked.summary.staticRows.contains ("named",imported))
+
+#guard ((importedMatch feedForward).run 2000000000).1.toOption = some ([0,1],true)
+#guard match ((importedMatch (feedForward.replace "Action::Keep=>a," "")).run 2000000000).1 with
+  | .error .request => true
+  | _ => false
+
 private def coherent :=
   "enum Tag{Off,On}unitary fn idle(q:Q<Bit>)->Q<Bit>{q}unitary fn hi(q:Q<Bit>)->Q<Bit>{h(q)}" ++
   "pub unitary fn route(tag:Tag,s:Q<Tag>,q:Q<Bit>)->(Q<Tag>,Q<Bit>){match tag{" ++

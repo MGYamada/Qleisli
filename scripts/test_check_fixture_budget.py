@@ -105,12 +105,12 @@ class BudgetPolicy(unittest.TestCase):
 
     def test_growth_counts_additions_not_net_changes_and_accepts_nul_paths(self):
         data = b"100000\t900000\ttests/fixtures/tab\tline\n\xff\0-\t-\ttests/fixtures/binary\0"
-        with patch("check_fixture_budget.git", return_value=data):
+        with patch("check_fixture_budget.committed_numstat", return_value=data):
             growth = budget.fixture_growth(Path("."), "a" * 40, "b" * 40, "c" * 40)
         self.assertEqual((growth["additions"], growth["deletions"], growth["binary_files"]), (100_000, 900_000, 1))
         self.assertEqual(budget.enforce(POLICY, dict(files=1, bytes=1), growth)["status"], "allowed")
         for data in [b"1\t0\tother/x\0", b"1\t0\ttests/fixtures/../x\0", b"1\t0\t\0old\0new\0"]:
-            with patch("check_fixture_budget.git", return_value=data):
+            with patch("check_fixture_budget.committed_numstat", return_value=data):
                 with self.assertRaises(ValueError):
                     budget.fixture_growth(Path("."), "a" * 40, "b" * 40, "c" * 40)
 
@@ -186,6 +186,34 @@ class GitFixtureBudget(unittest.TestCase):
         self.assertEqual(result["totals"]["commit"], self.merge)
         self.assertEqual(result["growth"]["head"], self.head)
         self.assertEqual(result["growth"]["merge_base"], self.ancestor)
+
+    def test_fixture_growth_uses_blob_types_with_checkout_local_and_committed_attributes(self):
+        expected = budget.fixture_growth(self.root, self.base, self.head, self.ancestor)
+        attributes = "*.txt -diff\n"
+        policy = copy.deepcopy(POLICY)
+        policy["pull_request"]["max_added_lines"] = expected["additions"] - 1
+
+        config = self.root / "configured-attributes"
+        self.git("config", "core.attributesFile", str(config))
+        for path in (self.root / ".gitattributes", self.root / ".git/info/attributes", config):
+            with self.subTest(path=path):
+                path.write_text(attributes)
+                counted = budget.fixture_growth(self.root, self.base, self.head, self.ancestor)
+                self.assertEqual(counted, expected)
+                totals = budget.committed_totals(self.root, self.head)
+                self.assertEqual(budget.enforce(policy, totals, counted)["status"], "forbidden")
+                path.unlink()
+
+        self.git("checkout", "--quiet", "--detach", self.head)
+        (self.root / ".gitattributes").write_text(attributes)
+        self.git("add", ".gitattributes")
+        self.git("commit", "--quiet", "-m", "record display attributes")
+        head = self.git("rev-parse", "HEAD")
+        with patch.dict(os.environ, {"GIT_ATTR_SOURCE": head}):
+            counted = budget.fixture_growth(self.root, self.base, head, self.ancestor)
+        self.assertEqual(counted, {**expected, "head": head})
+        totals = budget.committed_totals(self.root, head)
+        self.assertEqual(budget.enforce(policy, totals, counted)["status"], "forbidden")
 
     def test_local_includes_ignored_untracked_hidden_and_hardlinked_paths(self):
         ignored = self.fixtures / "ignored"

@@ -1,32 +1,75 @@
 # Changelog
 
-**Unreleased security update.** Build the Python package with setuptools 84.1.0
-to address [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w).
-
 Versions follow the versioning and compatibility policy.
 The [VM plan](https://github.com/MGYamada/Qleisli/issues/276) and fixture records distinguish
 development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Count PR and fixture text changes from committed blobs independently of Git
+  attributes (#789).
+- Keep the historical qmatch source-coupling catalog in the complete source
+  archive to keep the registry package within its publication size limit.
+
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
+- Select full proof validation when either retained Lean reduction file
+  changes (#792).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
-- Use `Qlirgo.toml` in new projects and for bundled std. Accept `Qargo.toml`
-  for existing projects and reject any dual manifests with different bytes (#349).
-- Bind native replies to one versioned request, and share source and artifact
-  CLI decisions between text and JSON (#622).
-- Require exact candidate companion checks and a successful earlier pre-tag
-  record for formal release readiness (#698).
+- Document the native verification request and the `phase_by` encoding
+  (#708, #720).
+- Record the stable release changes under their release heading (#715).
+- Use each captured manifest for both project loading and CLI warnings.
+  Report keys in nested and qrate-selecting manifests (#191, #787).
+- Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
+- Reject nonregular artifact and request paths before CLI reads (#761).
+- Format negative terms in exact scalar diagnostics with subtraction (#724).
+- Highlight the full quantum type rejected by a classical signature (#723).
+- Read block-valued ordinary match scrutinees in the native original-source
+  checker and reuse checked callee declarations so the reported parity
+  feed-forward program fits the existing work budget (#651).
+- Reuse checked record declarations during field projection and source
+  dependency collection for ordinary cross-module calls (#650).
+- Omit source coordinates when a diagnostic span falls outside its original UTF-8
+  source or splits a character (#716).
+- Report selected-entry source locations from the retained bytes, name the
+  searched manifest on refusal, and diagnose a misplaced static-fold `yield` (#726).
+- Escape control characters in CLI text diagnostics, including paths and
+  file names embedded in diagnostic messages (#762).
+- Report the aggregate sampling work budget and completed shots on exhaustion,
+  document the Raw sampling and run limits, and prefix text run errors with
+  their input path and diagnostic code (#772).
+- Retain placement verification trace entries when the packet header cannot be
+  read and record the resulting diagnostic (#717).
+- Report a cross-module call's checked public effect and required caller
+  effect, with a related declaration location when available. Keep the
+  unitarity explanation specific to Unitary assertions and requirements (#721).
+- Bound grouped-import prefix expansion across an entire source collection and
+  report the member that exceeds the shared allowance (#754).
+- Report invalid function evidence ports, effects and identities separately
+  from capacity failures in native diagnostics (#784).
 - Check the reported recursive register preparation and readout through 12
   bits within the existing project work limit, retaining Lean-checked Raw
   bodies across identical specializations within one compilation (#748).
 - Charge hierarchical control reconstruction for each leaf's input bytes
   before decoding it (#759).
 
+## 0.3.0 — 2026-11-22
 
+Tagged stable snapshot for edition 2026. The two admitted QLV1 guarantees
+retain their recorded scopes. The broader QS, PR, quantitative RS and
+exactness obligations remain open.
+
+- Build the Python package with setuptools 84.1.0 to address
+  [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w).
+- Use `Qlirgo.toml` in new projects and for bundled std. Accept `Qargo.toml`
+  for existing projects and reject any dual manifests with different bytes (#349).
+- Bind native replies to one versioned request, and share source and artifact
+  CLI decisions between text and JSON (#622).
+- Require exact candidate companion checks and a successful earlier pre-tag
+  record for formal release readiness (#698).
 - Export typed workspace programs to OpenQASM from the Python CLI and report
   malformed Rust interop results as structured host errors (#692, #694).
 - Keep representable subnormal branch probabilities and normalize the

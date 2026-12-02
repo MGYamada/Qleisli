@@ -1116,6 +1116,104 @@ fn control_access_recovery_keeps_text_json_categories_and_original_spans() {
 }
 
 #[test]
+fn selected_diagnostics_locate_retained_parse_and_name_errors() {
+    for (body, marker, code) in [
+        ("    let answer = ;", ";", "parse"),
+        ("    unresolved", "unresolved", "name"),
+    ] {
+        let source = format!("pub fn route() -> Bit {{\r\n    // β\r\n{body}\r\n}}");
+        let files = SourceRoot::new(&source);
+        let path = files.0.join("main.qli");
+        let start = source.find(marker).unwrap();
+        let end = start + marker.len();
+        let column = body.find(marker).unwrap() + 1;
+
+        let output = selected("check", &path, "main::route").output().unwrap();
+        let report = result(output, "check", false);
+        assert!(
+            report.contains(&format!(
+                "\"start\":{start},\"end\":{end},\"line\":3,\"column\":{column}"
+            )),
+            "{report}"
+        );
+
+        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args(["check", "--entry=main::route"])
+            .arg(format!("--module=main={}", path.display()))
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            text.starts_with(&format!("{}:3:{column}: {code}: ", path.display())),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn selected_manifest_refusal_names_the_manifest_that_was_searched() {
+    let files = SourceRoot::new("pub fn route() -> Bit { 0 }");
+    for name in ["Qlirgo.toml", "Qargo.toml"] {
+        let manifest = files.0.join(name);
+        if manifest.exists() {
+            std::fs::remove_file(manifest).unwrap();
+        }
+    }
+    let output = selected("check", &files.0.join("main.qli"), "main::route")
+        .output()
+        .unwrap();
+    let report = result(output, "check", false);
+    assert!(report.contains("\"module\":\"main\""), "{report}");
+    assert!(report.contains("Qlirgo.toml\""), "{report}");
+    assert!(report.contains("missing Qlirgo.toml"), "{report}");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .args(["check", "--entry=main::route"])
+        .arg(format!(
+            "--module=main={}",
+            files.0.join("main.qli").display()
+        ))
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(text.contains("Qlirgo.toml:1:1: project:"), "{text}");
+}
+
+#[test]
+fn selected_parse_reports_a_misplaced_static_fold_yield() {
+    for (body, line) in [
+        (
+            "        let a = if static i < 1 { yield a } else { a };\n        yield a;",
+            3,
+        ),
+        ("        yield a;\n        let a = a;", 3),
+    ] {
+        let source = format!(
+            "pub unitary fn route(q:Q<Bit>) -> Q<Bit> {{\n    qfor static i in 0..1 carry a = q {{\n{body}\n    }}\n}}"
+        );
+        let files = SourceRoot::new(&source);
+        let output = selected("check", &files.0.join("main.qli"), "main::route")
+            .output()
+            .unwrap();
+        let report = result(output, "check", false);
+        let start = source.find("yield").unwrap();
+        assert!(
+            report.contains("`yield` must be the final statement of a static fold body"),
+            "{report}"
+        );
+        assert!(
+            report.contains(&format!(
+                "\"start\":{start},\"end\":{},\"line\":{line}",
+                start + "yield".len()
+            )),
+            "{report}"
+        );
+    }
+}
+
+#[test]
 fn unsupported_method_receivers_keep_text_json_spans_before_native_dispatch() {
     for ty in ["Bit", "Q<Bit>"] {
         let effect = if ty.contains("Q<") { "unitary " } else { "" };
@@ -1150,7 +1248,13 @@ fn unsupported_method_receivers_keep_text_json_spans_before_native_dispatch() {
                 assert!(text.contains("\"code\":\"parse\""));
                 assert!(text.contains(&format!("\"start\":{start},\"end\":{}", start + 1)));
             } else {
-                assert!(text.starts_with(&format!("main:{start}..{}: parse: ", start + 1)));
+                let path = files.0.join("main.qli");
+                let (_, line) = source[..start].rsplit_once('\n').unwrap();
+                assert!(text.starts_with(&format!(
+                    "{}:2:{}: parse: ",
+                    path.display(),
+                    line.chars().count() + 1
+                )));
             }
         }
     }

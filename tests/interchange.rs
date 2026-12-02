@@ -34,6 +34,103 @@ const BIT: &str = r#"{"tag":"bit"}"#;
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn function_evidence_distinguishes_bad_interfaces_from_capacity_failures() {
+    use qleisli::interchange::native::Kernel;
+
+    let program = |effect, operations, output| {
+        format!(
+            r#"{{"quantum_inputs":[{{"token":0,"wires":[0],"shape":{{"bits":1}}}}],"classical_inputs":[],"operations":{operations},"quantum_outputs":[{output}],"classical_outputs":[],"declared_effect":"{effect}"}}"#
+        )
+    };
+    let gate = program(
+        "unitary",
+        r#"[{"tag":"gate","gate":"x","input":0,"output":1}]"#,
+        1,
+    );
+    let identity = program("unitary", "[]", 0);
+    let observing = program(
+        "observe",
+        r#"[{"tag":"reset","input":0,"output":1,"fresh_wire":1}]"#,
+        1,
+    );
+    let isometry = program(
+        "iso",
+        r#"[{"tag":"init0","output":1,"wire":1},{"tag":"join","left":0,"right":1,"output":2}]"#,
+        2,
+    );
+    let caller = program(
+        "unitary",
+        r#"[{"tag":"apply_unitary","input":0,"output":1,"steps":[{"action":{"tag":"contract","evidence":0,"indices":[0],"adjoint":false},"controls":[]}]}]"#,
+        1,
+    );
+    let artifact = |signature, implementation, specification, name| {
+        format!(
+            r#"{{"format":"qleisli.finite-ir","version":2,"profile":"finite-meaning-v1","programs":[{implementation},{specification},{caller}],"evidence":[{{"tag":"circuit","signature":{signature},"implementation":0,"specification":1,"identity":{{"implementation":"{name}","specification":"spec","sources":[]}}}}],"sources":[],"root":2,"root_interface":null}}"#
+        )
+    };
+    let kernel = Kernel::selected(qleisli::edition::Edition::E2026).unwrap();
+    let valid = artifact(BIT, &gate, &gate, "actual");
+    kernel.inspect(valid.as_bytes(), None).unwrap();
+    kernel.check(valid.as_bytes(), None).unwrap();
+
+    let oversized = "a".repeat(4097);
+    for (case, signature, implementation, specification, name, code) in [
+        (
+            "width",
+            r#"{"tag":"bits","width":2}"#,
+            &gate,
+            &gate,
+            "actual",
+            "invalid_ir",
+        ),
+        (
+            "observe",
+            BIT,
+            &observing,
+            &identity,
+            "actual",
+            "invalid_ir",
+        ),
+        ("iso", BIT, &isometry, &identity, "actual", "invalid_ir"),
+        (
+            "observe specification",
+            BIT,
+            &gate,
+            &observing,
+            "actual",
+            "invalid_ir",
+        ),
+        (
+            "iso specification",
+            BIT,
+            &gate,
+            &isometry,
+            "actual",
+            "invalid_ir",
+        ),
+        ("empty identity", BIT, &gate, &gate, "", "invalid_ir"),
+        (
+            "identity size",
+            BIT,
+            &gate,
+            &gate,
+            oversized.as_str(),
+            "limit",
+        ),
+    ] {
+        let bytes = artifact(signature, implementation, specification, name);
+        let inspection = kernel.inspect(bytes.as_bytes(), None).unwrap_err();
+        let execution = kernel.check(bytes.as_bytes(), None).unwrap_err();
+        assert_eq!(inspection.code, code, "inspection of {case}");
+        assert_eq!(execution.code, code, "execution of {case}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn native_format_rejections_preserve_envelope_locations_without_granting_authority() {
     use qleisli::interchange::native::{Kernel, Proposal};
     let kernel = Kernel::selected(qleisli::edition::Edition::E2026).unwrap();

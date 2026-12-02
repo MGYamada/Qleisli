@@ -143,6 +143,15 @@ theorem readOriginalFields_facts (sources : Sources) (moduleName declarationName
     ordered,beq_iff_eq.mp (Finite.guard_success _ _ _ _ whole).1⟩,
     ⟨originalBindings,bound⟩⟩
 
+abbrev OriginalRead (sources : Sources) (origin : Origin) (result : Record) : Prop :=
+  ∃ before after,
+    (readOriginalFields sources origin.moduleName origin.declarationName).run before = (.ok result,after)
+
+theorem originalRead_facts {sources origin result} (read : OriginalRead sources origin result) :
+    Boundary sources origin.moduleName origin.declarationName result ∧ ReaderBindings sources result := by
+  obtain ⟨before,after,checked⟩ := read
+  exact readOriginalFields_facts _ _ _ _ before after checked
+
 /-- Expose the exact original type-token list for an indexed returned field.
 The companion Boundary retains original parts and declaration order. -/
 theorem readerBindings_field (sources : Sources) (result : Record)

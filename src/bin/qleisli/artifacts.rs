@@ -1,19 +1,24 @@
 //! Filesystem adapter only. The library importer never resolves source labels.
 use super::check_report::ArtifactReport;
 use super::options::Options;
-use qleisli::frontend::diagnostic::Diagnostic;
+use qleisli::frontend::diagnostic::{Diagnostic, DiagnosticWithRelated};
 use qleisli::interchange;
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(super) enum Failure {
-    Source(Diagnostic),
+    Source(DiagnosticWithRelated),
     Artifact(interchange::Error),
 }
 impl From<Diagnostic> for Failure {
     fn from(error: Diagnostic) -> Self {
+        Self::Source(error.into())
+    }
+}
+impl From<DiagnosticWithRelated> for Failure {
+    fn from(error: DiagnosticWithRelated) -> Self {
         Self::Source(error)
     }
 }
@@ -23,20 +28,71 @@ impl From<interchange::Error> for Failure {
     }
 }
 fn io_error(error: impl std::fmt::Display) -> Failure {
-    Failure::Source(Diagnostic {
+    Diagnostic {
         counterexample: None,
         boundary: None,
         code: "project",
         message: error.to_string(),
         primary: None,
-    })
+    }
+    .into()
 }
+fn is_regular(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return false;
+        }
+    }
+    metadata.is_file()
+}
+
+pub(super) fn open_regular(path: &Path) -> io::Result<File> {
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact input must be a regular, non-symlink file",
+        )
+    };
+    if !is_regular(&fs::symlink_metadata(path)?) {
+        return Err(invalid());
+    }
+    // Inspect the descriptor after opening as the entry can change after
+    // the path check. A Unix open must also finish when it encounters a FIFO.
+    #[cfg(unix)]
+    let file = {
+        use rustix::fs::{Mode, OFlags, open};
+        File::from(open(
+            path,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        )?)
+    };
+    #[cfg(windows)]
+    let file = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)?
+    };
+    #[cfg(not(any(unix, windows)))]
+    let file = File::open(path)?;
+    if !is_regular(&file.metadata()?) {
+        return Err(invalid());
+    }
+    Ok(file)
+}
+
 fn read(path: &Path) -> Result<Vec<u8>, Failure> {
     if path.to_str().is_none() {
         return Err(io_error("artifact path is not valid UTF-8"));
     }
     let mut bytes = Vec::new();
-    File::open(path)
+    open_regular(path)
         .map_err(io_error)?
         .take((16 << 20) + 1)
         .read_to_end(&mut bytes)
@@ -98,15 +154,16 @@ pub(super) fn execute(
     options: &Options,
     input: &super::source_commands::Input,
     json: bool,
+    warnings: &mut Vec<Diagnostic>,
 ) -> Result<Success, Failure> {
     if options.command == "emit-ir" {
-        let project = input.load_project()?;
+        let project = input.load_project(warnings)?;
         let kernel = options.kernel(project.edition())?;
         let output = options.output.as_ref().expect("parsed output path");
         let label = output
             .to_str()
             .ok_or_else(|| io_error("output path is not valid UTF-8"))?;
-        let program = project.compile_with_kernel(&kernel)?;
+        let program = project.compile_with_related(&kernel)?;
         let report = ArtifactReport::new(&program);
         if json {
             // JSON cannot name a non-UTF-8 checker faithfully. Refuse before

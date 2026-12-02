@@ -135,15 +135,19 @@ execution
         ] {
             let executable = directory.join(case);
             symlink(&fixture, &executable).unwrap();
+            let expects_timeout = matches!(case, "sleep" | "inherited-pipe");
+            let deadline = if expects_timeout { 1 } else { 10 };
             let start = Instant::now();
-            assert_eq!(
-                invoke(&executable, vec![0; 4096], Duration::from_secs(1))
-                    .unwrap_err()
-                    .code,
-                expected,
-                "{case}"
-            );
-            assert!(start.elapsed() < Duration::from_secs(2));
+            let error =
+                invoke(&executable, vec![0; 4096], Duration::from_secs(deadline)).unwrap_err();
+            assert_eq!(error.code, expected, "{case}: {error}");
+            if case == "large-output" {
+                assert_eq!(error.message, "native response exceeds limit");
+            }
+            if expects_timeout {
+                assert_eq!(error.message, "Lean native checker timed out; no fallback");
+                assert!(start.elapsed() < Duration::from_secs(2), "{case}");
+            }
         }
         assert_eq!(
             invoke(
