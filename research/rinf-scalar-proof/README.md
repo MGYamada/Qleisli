@@ -135,6 +135,9 @@ model and the independent production Lean scalar before checking the proofs.
   extracted public forward conversion and production Lean return the same
   stored terms or the same capacity error, including when signed Rust
   intermediates overflow before narrowing.
+- `LegacyReverseSupport.lean` checks the extracted Rust lookup against the
+  four Lean basis phases. The public Rust inverse returns absence whenever
+  the production Lean inverse sees a phase outside that basis.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

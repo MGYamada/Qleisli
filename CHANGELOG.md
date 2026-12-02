@@ -82,6 +82,8 @@ development milestones from the scope of their evidence.
   Prove that extracted Rust and production Lean forward R₃ conversion
   agree on well-formed coordinates, including zero removal, phase order,
   and capacity refusal at intermediate and final bounds.
+  Prove that the extracted Rust phase lookup selects the same R₃ basis slots
+  as Lean and that the public inverse returns absence for outside support.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
