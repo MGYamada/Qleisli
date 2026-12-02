@@ -1,4 +1,4 @@
-import ExtractedScalar
+import PhaseOrder
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -151,7 +151,181 @@ theorem extracted_add_empty_right_refuses (value : SparseScalar) (oversized : MA
   apply spec_mono (merge_empty_right_spec value)
   exact merge_capacity oversized
 
+private abbrev MergeState := SparseScalar × SparseScalar × Vec Term × Usize × Usize
+private abbrev MergeAnswer := core.result.Result SparseScalar ScalarError
+
+private structure MergeUpdate where
+  term : Option Term
+  leftAdvance : Nat
+  rightAdvance : Nat
+
+private def phaseCompare (left right : Phase) : Ordering :=
+  compare (left.numerator.val * 2 ^ right.exponent.val)
+    (right.numerator.val * 2 ^ left.exponent.val)
+
+/-- The list-level step uses natural indices and exact phase order. Coefficient
+addition retains the extracted result so that its implementation can be verified separately. -/
+private def mergeStep (left right : Term) : Result (core.result.Result MergeUpdate ScalarError) :=
+  match phaseCompare left.phase right.phase with
+  | .lt => .ok (.Ok ⟨some left, 1, 0⟩)
+  | .gt => .ok (.Ok ⟨some right, 0, 1⟩)
+  | .eq => do
+    let combined ← add_coefficients left.coefficient right.coefficient
+    pure (match combined with
+      | .Ok coefficient => .Ok ⟨coefficient.map (fun value => {left with coefficient := value}), 1, 1⟩
+      | .Err error => .Err error)
+
+private def StepMatches (left right : SparseScalar) (terms : Vec Term)
+    (leftIndex rightIndex : Usize) :
+    core.result.Result MergeUpdate ScalarError → ControlFlow MergeState MergeAnswer → Prop
+  | .Ok update, .cont (nextLeft, nextRight, appended, nextLeftIndex, nextRightIndex) =>
+    nextLeft = left ∧ nextRight = right ∧
+    appended.val = terms.val ++ update.term.toList ∧
+    nextLeftIndex.val = leftIndex.val + update.leftAdvance ∧
+    nextRightIndex.val = rightIndex.val + update.rightAdvance
+  | .Err expected, .done (.Err actual) => actual = expected
+  | _, _ => False
+
+private theorem advance_index (index : Usize) (fits : index.val < Usize.max) :
+    (index + 1#usize : Result Usize) ⦃ next => next.val = index.val + 1 ⦄ := by
+  apply spec_mono (Usize.add_spec (by scalar_tac))
+  intro next added
+  scalar_tac
+
+private theorem append_coefficient (terms : Vec Term) (left : Term)
+    (coefficient : Option Coefficient) (room : terms.length < Usize.max) :
+    (match coefficient with
+      | none => .ok terms
+      | some value => terms.push { left with coefficient := value }) ⦃
+      extended => extended.val =
+        terms.val ++ (coefficient.map (fun value => { left with coefficient := value })).toList ⦄ := by
+  cases coefficient with
+  | none => simp
+  | some value => exact Vec.push_spec _ _ room
+
+/-- Every nonempty-pair step of the extracted loop follows the list-level
+choice, including the appended term, both cursors and coefficient errors. -/
+theorem extracted_open_merge_step (left right : SparseScalar) (terms : Vec Term)
+    (leftIndex rightIndex : Usize)
+    (leftOpen : leftIndex.val < left.length) (rightOpen : rightIndex.val < right.length)
+    (room : terms.length < Usize.max)
+    (expected : core.result.Result MergeUpdate ScalarError)
+    (step : mergeStep left.val[leftIndex.val] right.val[rightIndex.val] = .ok expected) :
+    SparseScalar.checked_add_loop.body left right terms leftIndex rightIndex ⦃
+      branch => StepMatches left right terms leftIndex rightIndex expected branch ⦄ := by
+  unfold SparseScalar.checked_add_loop.body
+  dsimp only
+  have lTest : leftIndex < Vec.len left := by scalar_tac
+  have rTest : rightIndex < Vec.len right := by scalar_tac
+  rw [ite_eq_left lTest, ite_eq_left rTest, Vec.index_slice_index]
+  apply spec_bind (Vec.index_usize_spec left leftIndex leftOpen)
+  intro leftHead leftAt
+  rw [Vec.index_slice_index]
+  apply spec_bind (Vec.index_usize_spec right rightIndex rightOpen)
+  intro rightHead rightAt
+  rw [← leftAt, ← rightAt] at step
+  rw [extracted_phase_compare, Std.bind_ok]
+  change (match phaseCompare leftHead.phase rightHead.phase with
+    | .lt => _
+    | .eq => _
+    | .gt => _) ⦃ _ ⦄
+  have leftRoom : leftIndex.val < Usize.max := by scalar_tac
+  have rightRoom : rightIndex.val < Usize.max := by scalar_tac
+  cases order : phaseCompare leftHead.phase rightHead.phase with
+  | lt =>
+    simp [mergeStep, order] at step
+    subst expected
+    apply spec_bind (Vec.push_spec terms leftHead room)
+    intro output appended
+    apply spec_bind (advance_index leftIndex leftRoom)
+    intro next advanced
+    simp [StepMatches, appended, advanced]
+  | gt =>
+    simp [mergeStep, order] at step
+    subst expected
+    apply spec_bind (Vec.push_spec terms rightHead room)
+    intro output appended
+    apply spec_bind (advance_index rightIndex rightRoom)
+    intro next advanced
+    simp [StepMatches, appended, advanced]
+  | eq =>
+    cases coefficient : add_coefficients leftHead.coefficient rightHead.coefficient using Result.cases with
+    | vis effect continuation => simp [mergeStep, order, coefficient] at step
+    | div => simp [mergeStep, order, coefficient] at step
+    | ret returned =>
+      rw [Std.bind_ok]
+      cases returned with
+      | Err error =>
+        simp [mergeStep, order, coefficient, Std.pure_tc_eq] at step
+        subst expected
+        simp [StepMatches, core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+          core.convert.FromSame.from]
+      | Ok combined =>
+        simp [mergeStep, order, coefficient, Std.pure_tc_eq] at step
+        subst expected
+        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+        apply spec_bind (append_coefficient terms leftHead combined room)
+        intro output appended
+        apply spec_bind (advance_index leftIndex leftRoom)
+        intro nextLeft advancedLeft
+        apply spec_bind (advance_index rightIndex rightRoom)
+        intro nextRight advancedRight
+        simp [StepMatches, appended, advancedLeft, advancedRight]
+
+
+/-- A successful reference step consumes at least one input term, and appends
+at most as many terms as it consumes. These are the measures of the merge loop. -/
+private theorem merge_step_advances (left right : Term) (update : MergeUpdate)
+    (step : mergeStep left right = .ok (.Ok update)) :
+    update.leftAdvance ≤ 1 ∧ update.rightAdvance ≤ 1 ∧
+      0 < update.leftAdvance + update.rightAdvance ∧
+      update.term.toList.length ≤ update.leftAdvance + update.rightAdvance := by
+  cases order : phaseCompare left.phase right.phase with
+  | lt => simp [mergeStep, order] at step; subst update; simp
+  | gt => simp [mergeStep, order] at step; subst update; simp
+  | eq =>
+    cases coefficient : add_coefficients left.coefficient right.coefficient using Result.cases with
+    | vis effect continuation => simp [mergeStep, order, coefficient] at step
+    | div => simp [mergeStep, order, coefficient] at step
+    | ret result =>
+      cases result with
+      | Err error => simp [mergeStep, order, coefficient, Std.pure_tc_eq] at step
+      | Ok combined =>
+        simp [mergeStep, order, coefficient, Std.pure_tc_eq] at step
+        subst update
+        cases combined <;> simp
+
+
+/-- The loop's remaining-input measure decreases. The sum of the accumulated
+and remaining terms never grows on a successful step. -/
+private theorem merge_step_bounds (left right : SparseScalar) (terms : Vec Term)
+    (leftIndex rightIndex : Usize)
+    (leftOpen : leftIndex.val < left.length) (rightOpen : rightIndex.val < right.length)
+    (update : MergeUpdate)
+    (step : mergeStep left.val[leftIndex.val] right.val[rightIndex.val] = .ok (.Ok update))
+    (next : MergeState)
+    (matchedStep : StepMatches left right terms leftIndex rightIndex (.Ok update) (.cont next)) :
+    let (_, _, nextTerms, nextLeft, nextRight) := next
+    let remaining := (left.length - leftIndex.val) + (right.length - rightIndex.val)
+    let nextRemaining := (left.length - nextLeft.val) + (right.length - nextRight.val)
+    nextLeft.val ≤ left.length ∧ nextRight.val ≤ right.length ∧
+      nextRemaining < remaining ∧ nextTerms.length + nextRemaining ≤ terms.length + remaining := by
+  rcases next with ⟨nextLeft, nextRight, nextTerms, nextLeftIndex, nextRightIndex⟩
+  simp only [StepMatches] at matchedStep
+  rcases matchedStep with ⟨_, _, appended, leftAdvanced, rightAdvanced⟩
+  have ⟨leftByOne, rightByOne, advances, appends⟩ :=
+    merge_step_advances left.val[leftIndex.val] right.val[rightIndex.val] update step
+  have length : nextTerms.length = terms.length + update.term.toList.length := by
+    change nextTerms.val.length = _
+    rw [appended, List.length_append]
+  dsimp only
+  omega
+
 #print axioms extracted_add_empty_left
 #print axioms extracted_add_empty_right
 #print axioms extracted_add_empty_left_refuses
 #print axioms extracted_add_empty_right_refuses
+#print axioms extracted_open_merge_step
+#print axioms merge_step_advances
+#print axioms merge_step_bounds

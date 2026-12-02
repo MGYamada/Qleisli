@@ -52,6 +52,11 @@ model and the independent production Lean scalar before checking the proofs.
   refusal above the term limit. Its proof of the loop's exit path covers both
   remaining suffixes and the limit after copying them. The production Lean
   scalar has the same empty-support theorems for `checkedAdd`.
+  For two nonempty suffixes, the extracted loop step follows exact phase order,
+  appends the term selected by that order or the extracted coefficient sum,
+  and propagates coefficient errors. Successful steps advance the applicable
+  cursors, decrease the number of remaining terms, and bound the length of
+  the accumulated output plus the remaining inputs by the prior length.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
