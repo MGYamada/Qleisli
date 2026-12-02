@@ -812,6 +812,15 @@ theorem evaluation_eq_iff_terms (left right : Scalar)
     asScalar_terms, asScalar_terms]
   exact (List.map_injective_iff.mpr asTerm_injective).eq_iff
 
+deriving instance ReflBEq, LawfulBEq for Phase, Coefficient, Term, Scalar
+
+/-- The production Boolean comparison decides exact complex equality on canonical scalars. -/
+theorem beq_iff_evaluation_eq (left right : Scalar)
+    (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
+    (left == right) = true ↔ evaluation left = evaluation right := by
+  rw [beq_iff_eq, evaluation_eq_iff_terms left right leftCanonical rightCanonical]
+  exact ⟨congrArg Scalar.terms, by cases left; cases right; simp⟩
+
 /-- Successful wire reads inherit exact complex equality of their stored terms. -/
 theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left right : Scalar)
     (leftDecoded : decode leftWire = .ok left) (rightDecoded : decode rightWire = .ok right) :
@@ -820,6 +829,7 @@ theorem decoded_evaluation_eq_iff_terms (leftWire rightWire : String) (left righ
     (decode_canonical leftWire left leftDecoded) (decode_canonical rightWire right rightDecoded)
 
 #print axioms evaluation_eq_iff_terms
+#print axioms beq_iff_evaluation_eq
 #print axioms decoded_evaluation_eq_iff_terms
 #print axioms evaluation_one
 #print axioms checkedNeg_evaluation

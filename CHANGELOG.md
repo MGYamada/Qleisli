@@ -65,6 +65,10 @@ development milestones from the scope of their evidence.
   check zero and one against the production Lean scalar.
   Prove that every successful Lean wire decode preserves the canonical
   dyadic and phase invariants, including strict phase order.
+  Prove that successful production Lean phase construction, negation, addition,
+  subtraction, multiplication, and conjugation preserve their exact complex
+  meanings. Prove that the production Boolean comparison decides exact complex
+  equality for canonical inputs. Check these proofs in the QPTL audit.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

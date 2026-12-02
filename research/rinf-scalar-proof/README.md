@@ -132,7 +132,12 @@ model and the independent production Lean scalar before checking the proofs.
   support. The independent Lean codec accepts and reproduces the same wire.
 
 The script audits the theorem dependencies against `propext`, `Classical.choice`
-and `Quot.sound`. General byte and arithmetic correspondence, the public Rust
-string wrappers and validation of the compiler-to-model step remain open.
+and `Quot.sound`. The QPTL audit also checks the
+[production Lean denotation proof](../rinf-scalar-denotation/CanonicalRuntime.lean)
+against the exact complex model. It covers zero, one, signed phase construction,
+negation, addition, subtraction, multiplication, conjugation, and equality on
+canonical terms. General byte correspondence, the public Rust string wrappers,
+total representation equivalence, and validation of the compiler-to-model step
+remain open.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
