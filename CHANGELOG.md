@@ -28,6 +28,8 @@ development milestones from the scope of their evidence.
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
+- Specify the QLT, QDB, QCP and QPTL names and their responsibilities across
+  the independent checking boundary (#347).
 - Document the native verification request and the `phase_by` encoding
   (#708, #720).
 - Describe the source semantics shared by noisy and fault-tolerant target
