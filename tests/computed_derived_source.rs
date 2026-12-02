@@ -379,7 +379,8 @@ fn expanded_ordinary_t_chain_reports_its_source_work_limit() {
         classical fn predicate(b:Bit)->Bit{{b}}
         pub observe fn main()->Bit{{let q=with_computed(init0(),predicate){{|a|{}a}};measure_z(q)}}",
         "let a=t(a);".repeat(1025));
-    let error = compile_project(&SourceRoot::new(&text).0).unwrap_err();
+    let root = SourceRoot::new(&text);
+    let error = compile_project(&root.0).unwrap_err();
     assert_eq!(error.code, ErrorCode::Limit);
     assert!(
         error
@@ -387,7 +388,18 @@ fn expanded_ordinary_t_chain_reports_its_source_work_limit() {
             .contains("source expansion exceeds the project-wide work limit of 1000000"),
         "{error}"
     );
-    assert!(error.path.ends_with("std/gate.qli"), "{error}");
+    // The primary span identifies the declaration being checked when the
+    // project-wide counter is exhausted.
+    let main_file = root.0.join("main.qli").canonicalize().unwrap();
+    assert_eq!(error.path, main_file, "{error}");
+    assert!(
+        text[error.span.start..error.span.end].contains("observe fn main()"),
+        "{error}"
+    );
+    assert!(
+        error.message.contains("while checking main::main"),
+        "{error}"
+    );
 }
 
 #[cfg_attr(
