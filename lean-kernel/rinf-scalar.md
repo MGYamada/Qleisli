@@ -25,14 +25,24 @@ exponents the normalization happens before the final numerator capacity check.
 Phase ordering only aligns quantities with the same leading binary position,
 so the shift depends on numerator width.
 
-The Lean kernel replays the value preservation theorem on the executable
-coefficient normalizer. Verifying the actual Rust source against its Lean model
-remains a prerequisite for the #339 pilot gate. A candidate is Charon/Aeneas with
-its Lean backend in a separate proof environment. The next verification work
-must pin the translator and toolchain, determine coverage of fixed-width
-arithmetic and codec dependencies, and record the owner, source commit, build
-features and verified operations in #339. Full scalar operations, the R₃ bridge
-and total representation equivalence also remain open.
+The executable Lean coefficient addition preserves the exact dyadic sum on
+successful results, including the zero result. A nonzero result is canonical.
+The proofs apply to the Lean implementation in `QleisliKernel/RInfScalar.lean`.
+
+The Rust extraction experiment uses the actual Cargo library with its locked
+default features and the entry `exact_scalar::add_coefficients`. Aeneas
+`nightly-2026.11.08-c5eb4a2` pins Charon commit
+`8cae8fd1905946de61147a65ecdd7122cc6b491b`. Charon uses Rust
+`nightly-2026-09-17`. The Aeneas proof environment uses Lean 4.35.0, matching
+the version planned in #469. The production checker still uses Lean 4.30.0.
+Explicit divisibility and narrowing checks keep the extracted arithmetic free
+of opaque declarations for integer conversion or trailing-zero counts.
+
+The pilot gate needs checked correspondence between the executed Rust and Lean
+code, including canonical encode/decode and typed capacity refusal. It also
+needs the verification owner, production commit, build configuration and
+verified operation coverage recorded in #339. Full scalar operations, the R₃
+bridge and total representation equivalence remain open.
 
 The scalar component produces values and typed errors. Existing production
 acceptance continues to go through the current native checker. This fixture

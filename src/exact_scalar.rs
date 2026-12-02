@@ -63,27 +63,49 @@ struct Coefficient {
     exponent: u32,
 }
 
-impl Coefficient {
-    fn add(self, other: Self) -> Result<Option<Self>, ScalarError> {
-        let exponent = self.exponent.max(other.exponent);
-        let left_shift = exponent - self.exponent;
-        let right_shift = exponent - other.exponent;
-        if left_shift > 63 || right_shift > 63 {
-            return Err(ScalarError::Capacity);
-        }
-        // Shifting an i64 by at most 63 bits and adding two aligned
-        // values fits i128, including when the input signs differ.
-        let numerator = (i128::from(self.numerator) << left_shift)
-            + (i128::from(other.numerator) << right_shift);
-        if numerator == 0 {
-            return Ok(None);
-        }
-        let cancel = numerator.trailing_zeros().min(exponent);
-        Ok(Some(Self {
-            numerator: i64::try_from(numerator >> cancel).map_err(|_| ScalarError::Capacity)?,
-            exponent: exponent - cancel,
-        }))
+fn cancel_denominator_bits(pair: (i128, u32), bits: u32) -> (i128, u32) {
+    let (numerator, exponent) = pair;
+    let divisor = 1_i128 << bits;
+    if exponent >= bits && numerator % divisor == 0 {
+        (numerator / divisor, exponent - bits)
+    } else {
+        pair
     }
+}
+
+fn add_coefficients(
+    left: Coefficient,
+    right: Coefficient,
+) -> Result<Option<Coefficient>, ScalarError> {
+    let exponent = left.exponent.max(right.exponent);
+    let left_shift = exponent - left.exponent;
+    let right_shift = exponent - right.exponent;
+    if left_shift > 63 || right_shift > 63 {
+        return Err(ScalarError::Capacity);
+    }
+    // Shifting an i64 by at most 63 bits and adding two aligned
+    // values fits i128, including when the input signs differ.
+    let numerator =
+        (i128::from(left.numerator) << left_shift) + (i128::from(right.numerator) << right_shift);
+    if numerator == 0 {
+        return Ok(None);
+    }
+    // A nonzero i128 has at most 127 factors of two. Cancel the binary
+    // digits of min(exponent, valuation) from greatest to least.
+    let pair = cancel_denominator_bits((numerator, exponent), 64);
+    let pair = cancel_denominator_bits(pair, 32);
+    let pair = cancel_denominator_bits(pair, 16);
+    let pair = cancel_denominator_bits(pair, 8);
+    let pair = cancel_denominator_bits(pair, 4);
+    let pair = cancel_denominator_bits(pair, 2);
+    let (numerator, exponent) = cancel_denominator_bits(pair, 1);
+    if numerator < i64::MIN as i128 || numerator > i64::MAX as i128 {
+        return Err(ScalarError::Capacity);
+    }
+    Ok(Some(Coefficient {
+        numerator: numerator as i64,
+        exponent,
+    }))
 }
 
 /// A finite, phase-sorted map with nonzero canonical coefficients.
@@ -159,7 +181,7 @@ impl SparseScalar {
         let mut terms = self.0.clone();
         for (&phase, &coeff) in &other.0 {
             if let Some(left) = terms.get(&phase) {
-                match left.add(coeff)? {
+                match add_coefficients(*left, coeff)? {
                     Some(sum) => {
                         terms.insert(phase, sum);
                     }

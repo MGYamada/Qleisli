@@ -72,12 +72,23 @@ private theorem normalize_value (numerator : Int) (exponent : Nat) :
     by_cases even : numerator % 2 = 0
     · obtain ⟨shift, hexponent, hvalue⟩ := ih (numerator / 2)
       refine ⟨shift + 1, ?_, ?_⟩
-      · simp only [normalize, zero, even, if_false, if_true]
+      · simp only [normalize, zero, even, ite_false, ite_true]
         omega
-      · simp only [normalize, zero, even, if_false, if_true, Int.pow_succ,
+      · simp only [normalize, zero, even, ite_false, ite_true, Int.pow_succ,
           ← Int.mul_assoc, hvalue]
         omega
     · exact ⟨0, by simp [normalize, zero, even], by simp [normalize, zero, even]⟩
+
+private theorem normalize_canonical (n : Int) (e : Nat) :
+    (normalize n e).exponent ≠ 0 → (normalize n e).numerator % 2 ≠ 0 := by
+  induction e generalizing n with
+  | zero => simp [normalize]
+  | succ e ih =>
+    by_cases hzero : n = 0
+    · simp [normalize, hzero]
+    by_cases heven : n % 2 = 0
+    · simpa [normalize, hzero, heven] using ih (n / 2)
+    · simp [normalize, hzero, heven]
 
 private def Coefficient.add (a b : Coefficient) : Except Error (Option Coefficient) := do
   let exponent := max a.exponent b.exponent
@@ -88,6 +99,50 @@ private def Coefficient.add (a b : Coefficient) : Except Error (Option Coefficie
   if sum.numerator == 0 then return none
   if !coefficientFits sum.numerator then throw .capacity
   return some sum
+
+private theorem Coefficient.add_value (a b c : Coefficient)
+    (h : a.add b = .ok (some c)) :
+    let e := max a.exponent b.exponent
+    ∃ shift : Nat, c.exponent + shift = e ∧
+      c.numerator * (2 : Int) ^ shift =
+        a.numerator * 2 ^ (e - a.exponent) + b.numerator * 2 ^ (e - b.exponent) ∧
+      (c.exponent ≠ 0 → c.numerator % 2 ≠ 0) := by
+  simp only [Coefficient.add] at h
+  split at h
+  · contradiction
+  · simp only [bind, Except.bind, pure, Except.pure] at h
+    split at h
+    · simp at h
+    · split at h
+      · contradiction
+      · injection h with h
+        injection h with h
+        subst c
+        obtain ⟨shift, hexp, hnum⟩ := normalize_value
+          (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent) +
+           b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent))
+          (max a.exponent b.exponent)
+        exact ⟨shift, hexp, hnum, normalize_canonical _ _⟩
+
+private theorem Coefficient.add_zero (a b : Coefficient)
+    (h : a.add b = .ok none) :
+    let e := max a.exponent b.exponent
+    a.numerator * 2 ^ (e - a.exponent) + b.numerator * 2 ^ (e - b.exponent) = 0 := by
+  simp only [Coefficient.add] at h
+  split at h
+  · contradiction
+  · simp only [bind, Except.bind, pure, Except.pure] at h
+    split at h
+    · rename_i zero
+      obtain ⟨shift, _, hnum⟩ := normalize_value
+        (a.numerator * 2 ^ (max a.exponent b.exponent - a.exponent) +
+         b.numerator * 2 ^ (max a.exponent b.exponent - b.exponent))
+        (max a.exponent b.exponent)
+      simp only [beq_iff_eq] at zero
+      simpa [zero] using hnum.symm
+    · split at h
+      · contradiction
+      · simp at h
 
 structure Scalar where
   private mk ::

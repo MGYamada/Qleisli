@@ -38,6 +38,23 @@ fn narrowing_checks_the_normalized_sum() {
 }
 
 #[test]
+fn wide_sum_cancels_every_available_denominator_bit() {
+    for (exponent, numerator, expected) in [(65, 1, "1 2"), (61, 1, "4 0"), (65, -1, "-1 2")] {
+        let last = i64::MAX * numerator;
+        let a =
+            SparseScalar::decode(&format!("rinfty-sparse-v1\n1\n0 0 {last} {exponent}\n")).unwrap();
+        let b = SparseScalar::decode(&format!(
+            "rinfty-sparse-v1\n1\n0 0 {numerator} {exponent}\n"
+        ))
+        .unwrap();
+        assert_eq!(
+            a.checked_add(&b).unwrap().encode(),
+            format!("rinfty-sparse-v1\n1\n0 0 {expected}\n")
+        );
+    }
+}
+
+#[test]
 fn transport_rejects_malformed_and_over_capacity_input() {
     for wire in [
         "rinfty-sparse-v1\n0",
