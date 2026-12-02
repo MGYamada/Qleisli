@@ -587,6 +587,7 @@ pub struct SourceDefinition {
     inputs: Vec<SourceValue>,
     output: SourceValue,
     steps: Vec<SourceStep>,
+    pub(super) empty_fold_bodies: Vec<(usize, usize)>,
     effect: Effect,
     span: Span,
     peak_quantum: usize,
@@ -1041,6 +1042,7 @@ struct Frame {
     lexical: Arc<Table>,
     effect: Effect,
     steps: Vec<SourceStep>,
+    fold_body_empty: BTreeMap<(usize, usize), bool>,
     next_value: u32,
     next_binding: usize,
     live_quantum: BTreeMap<u32, usize>,
@@ -1804,6 +1806,7 @@ impl Builder<'_> {
                 lexical: Arc::clone(&function.lexical),
                 effect: function.effect,
                 steps: Vec::new(),
+                fold_body_empty: BTreeMap::new(),
                 next_value: 0,
                 next_binding: 0,
                 live_quantum: BTreeMap::new(),
@@ -1875,6 +1878,11 @@ impl Builder<'_> {
                     .iter()
                     .fold(Effect::Unitary, |effect, step| effect.max(step.effect)),
                 steps: frame.steps,
+                empty_fold_bodies: frame
+                    .fold_body_empty
+                    .into_iter()
+                    .filter_map(|(body, empty)| empty.then_some(body))
+                    .collect(),
                 span: function.span,
                 peak_quantum: frame.peak,
             };
@@ -3048,6 +3056,12 @@ impl Builder<'_> {
                         "concrete source exceeds 1024 aggregate fold iterations",
                     ));
                 }
+                self.charge_cells(1, body.span)?;
+                frame
+                    .fold_body_empty
+                    .entry((body.span.start, body.span.end))
+                    .and_modify(|empty| *empty &= count == 0)
+                    .or_insert(count == 0);
                 let mut value = self.expr(initial, scope, frame, depth)?;
                 let carry_type = value.ty.clone();
                 for index_value in start..end {

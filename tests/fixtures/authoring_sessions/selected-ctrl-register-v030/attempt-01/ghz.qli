@@ -1,0 +1,26 @@
+use std::gate::cnot;
+use std::structure::{empty, consume_empty};
+
+pub isometry fn zeros[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 { empty() } else { put_bit[n, 0](init0(), zeros[n-1]()) }
+}
+
+pub observe fn read[const n: Nat](q: Q<Bits<n>>) -> Bits<n> {
+    if static n == 0 { consume_empty(q); empty_bits() } else {
+        let (head, rest) = take_bit[n, 0](q);
+        let b = measure_z(head);
+        prepend_bit[n-1](b, read[n-1](rest))
+    }
+}
+
+pub unitary fn ghz[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
+    h(excl q[0]);
+    qfor static k in 1..n carry r = q {
+        cnot(ctrl r[0], excl r[k]);
+        yield r;
+    }
+}
+
+pub observe fn main[const n: Nat]() -> Bits<n> requires n >= 1 {
+    read[n](ghz[n](zeros[n]()))
+}
