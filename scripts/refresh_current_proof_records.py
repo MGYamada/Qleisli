@@ -36,6 +36,9 @@ TRUSTED = "28c6e75ac7341e53f8a06c22bd6634b8cbbc38cb"
 BASE = "0bd108183649e0462cb5c5b1c8bae29d07e1c9fc"
 FOLLOW_UP_REF = "refs/heads/codex/v031-follow-up"
 FOLLOW_UP_BASE = "38553188dac398f8fe449357c097e6c6a6f0d096"  # Merged and fully checked PR #806.
+SCALAR_REF = "refs/heads/codex/rinf-lean-normalization-339"
+SCALAR_BASE = "9c95864cf85c602efa261ecfa81bb704cdf3747c"  # Merged and fully checked PR #812.
+CHECKED_MAIN_BASES = {FOLLOW_UP_REF: FOLLOW_UP_BASE, SCALAR_REF: SCALAR_BASE}
 KERNEL = "lean-kernel/.lake/build/bin/qleisli-kernel"
 HOSTED_REFS = frozenset(("refs/heads/codex/beta-finite-adts",
     "refs/heads/codex/beta-ordinary-adts", "refs/heads/codex/beta-typed-ordinary-runtime",
@@ -119,7 +122,7 @@ HOSTED_REFS = frozenset(("refs/heads/codex/beta-finite-adts",
     "refs/heads/codex/beta-215-inline-coherent-arms",
     "refs/heads/codex/beta-76-original-static-fold",
     "refs/heads/codex/beta-29-original-access", "refs/heads/codex/review-679",
-    "refs/heads/codex/qleisli-030-stable", FOLLOW_UP_REF))
+    "refs/heads/codex/qleisli-030-stable", FOLLOW_UP_REF, SCALAR_REF))
 FIXED = (
     ("review", "lean", guarantees.REVIEW_ARGV, guarantees.REVIEW_STDOUT),
     ("binding", "lean", guarantees.BINDING_ARGV, guarantees.BINDING_STDOUT),
@@ -237,10 +240,10 @@ def lean_version(output):
 
 def cumulative(head, *, ref=None):
     exact_head(head, git("rev-parse", "HEAD").decode().strip())
-    base = FOLLOW_UP_BASE if ref == FOLLOW_UP_REF else BASE
+    base = CHECKED_MAIN_BASES.get(ref, BASE)
     diff = size_policy.count_diff(ROOT, base, head)
-    if ref == FOLLOW_UP_REF:
-        require(diff["merge_base"] == base, "the follow-up head must include the checked main base")
+    if ref in CHECKED_MAIN_BASES:
+        require(diff["merge_base"] == base, "the head must include the checked main base")
     whole = size_policy.policy_result(diff)  # Additional fixed-base check; no PR exception.
     policy, digest = fixture_policy.load_policy(ROOT, head)
     fixtures = fixture_policy.enforce(policy, fixture_policy.committed_totals(ROOT, head), fixture_policy.fixture_growth(ROOT, diff["base"], diff["head"], diff["merge_base"]))
