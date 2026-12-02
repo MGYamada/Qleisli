@@ -42,24 +42,18 @@ lean_check() {
   "$LAKE" -d "$AENEAS_LEAN" env lean -DwarningAsError=true "$@" | tee -a "$output/lean.log"
 }
 
-extract() {
-  local model=$1
-  shift
-  "$CHARON" cargo --preset=aeneas --sysroot "$sysroot" \
-    "$@" --dest-file "$output/$model.llbc" -- --lib --locked --offline
-  "$AENEAS" -backend lean -namespace RustScalar -abort-on-error -no-progress-bar \
-    -dest "$output" "$output/$model.llbc"
-  lean_check -R "$output" -o "$output/$model.olean" "$output/$model.lean"
-}
-
-extract ExtractedAdd --start-from crate::exact_scalar::add_coefficients
-extract ExtractedWire --start-from crate::exact_scalar::encode_wire \
-  --start-from crate::exact_scalar::decode_wire
+model="$output/ExtractedScalar"
+"$CHARON" cargo --preset=aeneas --sysroot "$sysroot" --start-from crate::exact_scalar \
+  --dest-file "$model.llbc" -- --lib --locked --offline
+"$AENEAS" -backend lean -namespace RustScalar -abort-on-error -no-progress-bar \
+  -dest "$output" "$model.llbc"
+lean_check -R "$output" -o "$model.olean" "$model.lean"
 mkdir "$output/QleisliKernel"
 lean_check -R lean-kernel -o "$output/QleisliKernel/RInfScalar.olean" "$scalar"
 lean_check "$proof/Refusal.lean"
 lean_check "$proof/Arithmetic.lean"
 lean_check "$proof/PhaseOrder.lean"
+lean_check "$proof/Merge.lean"
 lean_check "$proof/WireRefusal.lean"
 lean_check -R "$proof" -o "$output/WireDecode.olean" "$proof/WireDecode.lean"
 lean_check "$proof/WireSuccess.lean"

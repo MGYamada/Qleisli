@@ -1,4 +1,4 @@
-import ExtractedWire
+import ExtractedScalar
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 

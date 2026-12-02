@@ -28,9 +28,9 @@ Aeneas release. The research job uses its own Rust and Lean toolchains, while
 production CI runs the Mathlib-free scalar with the repository's normal Lean pin.
 
 The script records the checkout, source blob IDs and tool versions. It extracts
-the production Rust functions `add_coefficients`, `encode_wire` and `decode_wire`,
-then compiles the generated Lean and the independent production scalar with
-the research compiler before checking the proofs.
+the production Rust `exact_scalar` module, including the public `checked_add`
+method, the coefficient addition, and the byte codec. It compiles the shared
+model and the independent production Lean scalar before checking the proofs.
 
 - `Arithmetic.lean` checks successful normalization of a dyadic sum to an
   even integer and conversion after an oversized intermediate, along with the
@@ -47,6 +47,11 @@ the research compiler before checking the proofs.
   preserves the exact numerator. The extracted validator agrees with the
   canonical zero, odd numerator and open half-turn rules proved for the Lean
   phase validator.
+- `Merge.lean` proves that the extracted public `checked_add` retains a
+  bounded support when either operand is empty and returns the typed capacity
+  refusal above the term limit. Its proof of the loop's exit path covers both
+  remaining suffixes and the limit after copying them. The production Lean
+  scalar has the same empty-support theorems for `checkedAdd`.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

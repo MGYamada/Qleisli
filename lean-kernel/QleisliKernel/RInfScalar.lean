@@ -528,10 +528,32 @@ private def merge (left right : List Term) : Except Error (List Term) := do
         right := bs
   return reversed.reverse ++ left ++ right
 
+private theorem merge_empty_left (right : List Term) : merge [] right = .ok right := by
+  cases right <;> simp [merge, List.range'_succ, bind, Except.bind, pure, Except.pure]
+
+private theorem merge_empty_right (left : List Term) : merge left [] = .ok left := by
+  cases left <;> simp [merge, List.range'_succ, bind, Except.bind, pure, Except.pure]
+
 def checkedAdd (a b : Scalar) : Except Error Scalar := do
   let terms ← merge a.terms b.terms
   if terms.length > maxTerms then throw .capacity
   return ⟨terms⟩
+
+/-- Adding empty support on the left retains the right terms when they fit. -/
+private theorem checkedAdd_empty_left (left right : Scalar) (empty : left.terms = []) :
+    checkedAdd left right =
+      if right.terms.length > maxTerms then .error .capacity else .ok right := by
+  by_cases tooMany : right.terms.length > maxTerms
+  · simp [checkedAdd, empty, merge_empty_left, tooMany, bind, Except.bind] <;> rfl
+  · simp [checkedAdd, empty, merge_empty_left, tooMany, bind, Except.bind, pure, Except.pure]
+
+/-- Adding empty support on the right retains the left terms when they fit. -/
+private theorem checkedAdd_empty_right (left right : Scalar) (empty : right.terms = []) :
+    checkedAdd left right =
+      if left.terms.length > maxTerms then .error .capacity else .ok left := by
+  by_cases tooMany : left.terms.length > maxTerms
+  · simp [checkedAdd, empty, merge_empty_right, tooMany, bind, Except.bind] <;> rfl
+  · simp [checkedAdd, empty, merge_empty_right, tooMany, bind, Except.bind, pure, Except.pure]
 
 #print axioms phase_order_exact
 #print axioms Phase.valid_iff
@@ -540,5 +562,7 @@ def checkedAdd (a b : Scalar) : Except Error Scalar := do
 #print axioms normalize_same_value
 #print axioms Coefficient.exists_unique_canonical
 #print axioms Coefficient.add_of_fits
+#print axioms checkedAdd_empty_left
+#print axioms checkedAdd_empty_right
 
 end QleisliKernel.RInfScalar

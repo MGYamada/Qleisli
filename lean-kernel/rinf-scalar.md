@@ -38,11 +38,14 @@ comparison by cross multiplication for arbitrary numerators and exponents.
 The extracted Rust comparator and validator satisfy the same phase rules.
 The Rust proof covers every machine input and checks that the aligned shifts
 are in range and preserve all bits.
+The Rust and Lean scalar addition proofs also cover either empty operand.
+The original support is returned through 4,096 terms, and a larger support
+returns the typed capacity error.
 These proofs cover coefficients and individual phase keys. Sparse basis
 uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked
-default features and the entry `exact_scalar::add_coefficients`. Aeneas
+default features and extracts its `exact_scalar` module. Aeneas
 `nightly-2026.11.08-c5eb4a2` pins Charon commit
 `8cae8fd1905946de61147a65ecdd7122cc6b491b`. Charon uses Rust
 `nightly-2026-09-17`. The Aeneas proof environment uses Lean 4.35.0, matching

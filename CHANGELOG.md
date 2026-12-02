@@ -23,6 +23,8 @@ development milestones from the scope of their evidence.
   Prove exact dyadic coefficient normalization, uniqueness and idempotence,
   exact phase ordering, and the nonzero phase-key exponent bound. Check Rust
   phase comparison and validation against the same exact rules.
+  Prove that public addition with either empty operand preserves the support
+  and applies the output term limit in both implementations.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
