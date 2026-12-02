@@ -61,6 +61,11 @@ model and the independent production Lean scalar before checking the proofs.
 - `NegationCorrespondence.lean` proves that the extracted Rust negation loop
   and production Lean sign reversal return the same mapped terms or capacity
   error for every corresponding operand support.
+- `SubtractionCorrespondence.lean` follows the extracted Rust loop through
+  each phase comparison, coefficient operation and suffix. It matches the
+  production Lean result and typed errors for every corresponding pair of
+  operand supports through the 4,096-term input limit. The output support
+  limit is applied after cancellation.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both

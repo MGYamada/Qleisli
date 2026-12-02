@@ -11,12 +11,12 @@ namespace RInfScalarResearch
 
 open QleisliKernel.RInfScalar (termNegReference)
 
-private def toKernelTermResult : core.result.Result Term ScalarError →
+def toKernelTermResult : core.result.Result Term ScalarError →
     Except QleisliKernel.RInfScalar.Error QleisliKernel.RInfScalar.Term
   | .Ok term => .ok (toKernelTerm term)
   | .Err error => .error (toKernelError error)
 
-private theorem negated_term_agrees (term : Term) :
+theorem negated_term_agrees (term : Term) :
     term.checked_neg ⦃ result =>
       termNegReference (toKernelTerm term) = toKernelTermResult result ⦄ := by
   apply spec_mono (extracted_term_negation term)

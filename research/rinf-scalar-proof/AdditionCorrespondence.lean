@@ -10,13 +10,13 @@ namespace RInfScalarResearch
 
 open QleisliKernel
 
-private abbrev KernelAnswer := Except RInfScalar.Error (List RInfScalar.Term)
+abbrev KernelAnswer := Except RInfScalar.Error (List RInfScalar.Term)
 
 private def mapReferenceAnswer : ReferenceAnswer → KernelAnswer
   | .Ok terms => .ok (terms.map toKernelTerm)
   | .Err error => .error (toKernelError error)
 
-private def finishKernelReference (accumulator : List RInfScalar.Term)
+def finishKernelReference (accumulator : List RInfScalar.Term)
     (answer : KernelAnswer) : KernelAnswer := do
   let tail ← answer
   let terms := accumulator ++ tail
@@ -38,7 +38,7 @@ private theorem reference_finish_appended (accumulator left right : List Term) :
   rw [reference_finish_agrees, List.map_append, List.map_append]
   simp only [finishKernelReference, Bind.bind, Except.bind, List.nil_append, List.append_assoc]
 
-private theorem prepend_before_finish (accumulator front : List RInfScalar.Term) (tail : KernelAnswer) :
+theorem prepend_before_finish (accumulator front : List RInfScalar.Term) (tail : KernelAnswer) :
     finishKernelReference (accumulator ++ front) tail =
       finishKernelReference accumulator (tail.map (front ++ ·)) := by
   cases tail <;> simp [finishKernelReference, Except.map, Bind.bind, Except.bind, List.append_assoc]

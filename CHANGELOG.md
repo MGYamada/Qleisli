@@ -41,8 +41,8 @@ development milestones from the scope of their evidence.
   domain, matching exact output coordinates and typed errors.
   Add bounded negation and subtraction and match their canonical bytes with
   Julia. Subtract before narrowing so identical signed minima cancel.
-  Prove Rust–Lean correspondence for scalar negation and coefficient subtraction.
-  Relate public Lean subtraction to an exact ordered-list specification.
+  Prove Rust–Lean correspondence for scalar negation and subtraction, including
+  the output term limit after cancellation.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

@@ -12,7 +12,7 @@ private theorem spec_to_ok {α : Type} {result : Result α} {value : α} :
     result ⦃ actual => actual = value ⦄ → result = .ok value := by
   cases result <;> simp
 
-private theorem extend_terms (terms : Vec Term) (tail : Slice Term)
+theorem extend_terms (terms : Vec Term) (tail : Slice Term)
     (fits : terms.length + tail.length ≤ Usize.max) :
     Vec.extend_from_slice Term.Insts.CoreCloneClone terms tail
       ⦃ extended => extended.val = terms.val ++ tail.val ⦄ := by
@@ -187,13 +187,13 @@ private def StepMatches (left right : SparseScalar) (terms : Vec Term)
   | .Err expected, .done (.Err actual) => actual = expected
   | _, _ => False
 
-private theorem advance_index (index : Usize) (fits : index.val < Usize.max) :
+theorem advance_index (index : Usize) (fits : index.val < Usize.max) :
     (index + 1#usize : Result Usize) ⦃ next => next.val = index.val + 1 ⦄ := by
   apply spec_mono (Usize.add_spec (by scalar_tac))
   intro next added
   scalar_tac
 
-private theorem append_coefficient (terms : Vec Term) (left : Term)
+theorem append_coefficient (terms : Vec Term) (left : Term)
     (coefficient : Option Coefficient) (room : terms.length < Usize.max) :
     (match coefficient with
       | none => .ok terms
