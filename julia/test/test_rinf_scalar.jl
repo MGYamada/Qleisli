@@ -21,6 +21,17 @@ function invariants(x)
 end
 
 @testset "RInfScalar: exact regression and independent reference" begin
+    @testset "Shared Rust and Lean wire fixture" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        left = read(joinpath(fixtures, "left.wire"), String)
+        right = read(joinpath(fixtures, "right.wire"), String)
+        expected = read(joinpath(fixtures, "sum.wire"), String)
+        a, b = decode_rinf(left), decode_rinf(right)
+        @test encode_rinf(a) == left
+        @test encode_rinf(b) == right
+        @test encode_rinf(a + b) == expected
+        @test encode_rinf(b + a) == expected
+    end
     @testset "Issue boundary cases and constructor invariants" begin
         for (n,k,en,ek) in [(0,5,0,0),(2,0,2,0),(8,2,2,0),(6,2,3,1),(-8,2,-2,0),(-6,2,-3,1)]
             c=D(n,k)

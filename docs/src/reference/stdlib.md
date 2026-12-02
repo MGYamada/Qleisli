@@ -305,7 +305,7 @@ Rules:
 | `std::gate::sdg` | `pub unitary fn sdg(q: Q<Bit>) -> Q<Bit>` | S†, as `adjoint(s)` |
 | `std::gate::t` | `pub unitary fn t(q: Q<Bit>) -> Q<Bit>` | T, exactly `diag(1, exp(i*pi/4))`. The body controls the scalar phase on a fresh `Q<Unit>` owner and explicitly consumes that owner. It adds no physical wire. |
 | `std::gate::tdg` | `pub unitary fn tdg(q: Q<Bit>) -> Q<Bit>` | T†, as `adjoint(t)` |
-| `std::gate::cnot` | `pub unitary fn cnot(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>)` | Ordinary controlled X. The first owner is the control. The outputs keep their order, with phase +1. |
+| `std::gate::cnot` | `pub unitary fn cnot(control: Q<Bit>, target: Q<Bit>) -> (Q<Bit>, Q<Bit>)` | Ordinary controlled X with phase +1. The arguments and returned owners both follow control, then target. |
 | `std::gate::toffoli` | `pub unitary fn toffoli(a: Q<Bit>, b: Q<Bit>, c: Q<Bit>) -> ((Q<Bit>,Q<Bit>),Q<Bit>)` | Ordinary control of a packed CNOT. Both controls keep their basis labels. The target flips if and only if both controls are one, with phase +1 and no additional physical wire. |
 | `std::gate::controlled_phase` | `pub unitary fn controlled_phase[const j: Nat, const k: Nat](a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>)` | Ordinary control of `phase[j,k]`: exactly `diag(1,1,1,exp(2*pi*i*j/2^k))` in control/target order. The concrete coefficient and profile conditions of the phase provider apply. |
 | `std::gate::swap` | `pub unitary fn swap(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>)` | Two-Bit SWAP with exact phase +1, as three ordinary CNOT calls that keep their controlled-X work. The output wires keep their original order. A target gate cost requires a checked realization. |

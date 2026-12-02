@@ -3,6 +3,7 @@ import QleisliKernel.Raw.StreamedInstrument
 import QleisliKernel.Raw.BranchFunction
 import QleisliKernel.PhaseWord
 import QleisliKernel.Exact
+import QleisliKernel.RInfScalar
 import QleisliKernel.ExactCapacity
 import QleisliKernel.ExactMatrix
 import QleisliKernel.Finite

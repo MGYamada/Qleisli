@@ -1,0 +1,55 @@
+# Sparse exact scalar addition
+
+The [Julia scalar reference](../julia/src/RInfScalar.jl) at commit
+`c94fbe9436a3c21a317c5df2dd03e48043c6f754` defines the `rinfty-sparse-v1` bytes.
+The three files are deterministic fixtures with no random input. The existing
+Julia suite retains seed `339`. CI pins Julia 1.13.1, Lean 4.30.0 and the pinned
+primary Rust toolchain, with an independent Rust MSRV lane.
+
+Both compiled implementations decode [left.wire](../tests/fixtures/rinf_scalar/left.wire)
+and [right.wire](../tests/fixtures/rinf_scalar/right.wire), check the
+original bytes after encoding, then add the scalars and produce `sum.wire` in
+either operand order. The inputs cover an integer coefficient, a cancelling
+pair, unequal phases with the same leading binary position, and a single phase
+with denominator exponent 4096. Julia independently checks the expected bytes.
+The Rust and Lean tests also exercise their typed capacity error and malformed
+wire refusal.
+
+The executable profile admits at most 4,096 terms and 256 KiB of wire data.
+It admits phase numerators in `u64`, coefficient numerators in `i64` and
+exponents through 1,000,000. Alignment in addition is bounded by 63 bits for
+nonzero inputs at the same phase. An unequal exponent gives the term at the
+larger exponent an odd numerator. A gap of at least 64 bits then forces an odd
+sum outside `i64` even after the maximum possible cancellation. At equal
+exponents the normalization happens before the final numerator capacity check.
+Phase ordering only aligns quantities with the same leading binary position,
+so the shift depends on numerator width.
+
+The executable Lean coefficient addition preserves the exact dyadic sum on
+successful results, including the zero result. A nonzero result is canonical.
+The proofs apply to the Lean implementation in `QleisliKernel/RInfScalar.lean`.
+
+The Rust extraction experiment uses the actual Cargo library with its locked
+default features and the entry `exact_scalar::add_coefficients`. Aeneas
+`nightly-2026.11.08-c5eb4a2` pins Charon commit
+`8cae8fd1905946de61147a65ecdd7122cc6b491b`. Charon uses Rust
+`nightly-2026-09-17`. The Aeneas proof environment uses Lean 4.35.0, matching
+the version planned in #469. The production checker still uses Lean 4.30.0.
+Explicit divisibility and narrowing checks keep the extracted arithmetic free
+of opaque declarations for integer conversion or trailing-zero counts.
+The extraction experiment proves that an exponent gap of at least 64 returns
+the typed capacity error in both operand orders. [Proof and reproduction](../research/rinf-scalar-proof/README.md).
+
+The pilot gate needs checked correspondence between the executed Rust and Lean
+code, including canonical encode/decode and typed capacity refusal. It also
+needs the verification owner, production commit, build configuration and
+verified operation coverage recorded in #339. Full scalar operations, the R₃
+bridge and total representation equivalence remain open.
+
+The scalar component produces values and typed errors. Existing production
+acceptance continues to go through the current native checker. This fixture
+asserts exact coefficient arithmetic and transport and creates no acceptance
+claim under QS, PR, RS or EXACT.
+
+[Issue #339](https://github.com/MGYamada/Qleisli/issues/339) ·
+[Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)

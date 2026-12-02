@@ -135,12 +135,10 @@ authorize a different meaning. The
 this policy from the source cutover and from the open proof obligations and
 profile obligations of that cutover.
 
-Three Qleisli tools are planned: QLT, the Qleisli Testsuite; QDB, the Qleisli
-Debugger; and QCP, the Qleisli Circuit Profiler. They and qargo, qlidoc and
-other tools are subordinate interfaces. They may expose programs, facts,
-diagnostics or evidence. They cannot adopt interpretations, waive proof,
-create a parallel acceptance path or weaken accepted meaning. Their
-implementation is later work. This chapter installs none of those tools.
+The [analysis tool boundary](packages-and-artifacts.md#observation-tools)
+defines how QLT, QDB and QCP expose observations, diagnostics and evidence.
+It also assigns QPTL's role as the mathematical foundation for QDB. The
+independent checker retains authority for acceptance in all three workflows.
 mdBook is the separate build environment for the documentation. It creates no
 language authority and no API-introspection authority.
 

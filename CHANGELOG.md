@@ -11,8 +11,12 @@ development milestones from the scope of their evidence.
   limit in both source routes (#725).
 - Count PR and fixture text changes from committed blobs independently of Git
   attributes (#789).
+- Lower the whole-PR text change threshold to 500,000 lines as the first
+  stage of the reduction tracked in #397.
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
+- Add bounded sparse exact scalar addition and canonical wire checks across
+  Rust, Lean and the independent Julia reference (#339).
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
@@ -26,14 +30,20 @@ development milestones from the scope of their evidence.
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
+- Specify the QLT, QDB, QCP and QPTL names and their responsibilities across
+  the independent checking boundary (#347).
 - Document the native verification request and the `phase_by` encoding
   (#708, #720).
+- Describe the source semantics shared by noisy and fault-tolerant target
+  realizations and the target-specific evidence each requires (#308).
 - Record the stable release changes under their release heading (#715).
 - Use each captured manifest for both project loading and CLI warnings.
   Report keys in nested and qrate-selecting manifests (#191, #787).
 - Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
 - Reject nonregular artifact and request paths before CLI reads (#761).
 - Format negative terms in exact scalar diagnostics with subtraction (#724).
+- Name CNOT's control and target in the API reference and show their return
+  order in the Bell-pair lesson (#713).
 - Highlight the full quantum type rejected by a classical signature (#723).
 - Read block-valued ordinary match scrutinees in the native original-source
   checker and reuse checked callee declarations so the reported parity

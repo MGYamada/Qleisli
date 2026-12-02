@@ -59,15 +59,58 @@ Fourier equation and not a proof.
 
 ### Observation tools
 
-QLT is a surface for observing and testing a program. It is external to the
-program.
+Core defines the types, ownership, effects, coefficient domains and exact
+meaning of `.qli`. Its independent checker uses those rules across all
+analysis profiles and target realizations. The suite designs assign the
+following responsibilities.
 
-Rules:
+| Name | Responsibility |
+| --- | --- |
+| QLT, the Qleisli Testsuite | Reproducible NISQ-style simulation and bounded behavioral tests, including exact finite reference calculations. The testing APIs are available through `.qlt`. `.qli` source has access to its ordinary language and library interfaces. |
+| QDB, the Qleisli Debugger | FTQC-oriented mathematical diagnosis and proof navigation. Its Lean 4 and mathlib proof model connects obligations, witnesses and counterexamples to the source and IR. |
+| QCP, the Qleisli Circuit Profiler | Inspection of a compiled logical circuit or target artifact. It reports resources and the evidence for any claimed bound under a selected profile. |
+| QPTL, the Qleisli Proof & Tactic Library | A standalone Lean 4 library of Qleisli-owned quantum mathematics and proof automation used by QDB. Its direct library dependency is mathlib. |
 
-- QLT permits a bounded inspection of amplitudes or of cost. That inspection
-  does not become a `.qli` primitive that inspects live coherent state or a
-  program's own denotation.
-- QDB, QCP and other analyses cannot upgrade acceptance.
+```text
+Core (.qli) -> exact meaning and independently checked evidence
+               |                 |                         |
+               v                 v                         v
+           QLT tests      QDB proof obligations       QCP artifacts
+                                 |
+                                 v
+                           QPTL theorems and tactics
+```
+
+Each workflow records the analysis implementation and profile, the exact
+artifact and evidence identities, and the inputs or assumptions needed to
+reproduce the result.
+
+1. **Test a checked program.** A `.qlt` test chooses a simulation or finite
+   evaluation profile and an independent reference. It records the program
+   identity, inputs, reference and sampling seed where applicable. A failure
+   can supply QDB with a reproducible witness to investigate. A passing test
+   establishes the observation stated by that test.
+2. **Diagnose an obligation.** QDB translates a checked `.qli` definition or
+   IR artifact and its exact `qontract` into Lean obligations. It records the
+   source and artifact identities and the proof model. QPTL supplies reusable
+   mathematical definitions, theorems and tactics. The first prover targets
+   are `unitary_equiv` for exact operator equality, including phase, and
+   proof-producing induction over the static parameter `const N: Nat`.
+   The Lean kernel checks the resulting proof. Core checks any evidence
+   submitted for acceptance at its independent boundary.
+3. **Inspect a compiled circuit.** QCP selects a circuit or target profile
+   and names the artifact, cost model and assumptions. A QLT assertion can
+   consume an identified metric, and QDB can follow its source-to-circuit
+   provenance. An independently checked realization or resource certificate
+   carries the premises for its claim. A profile estimate carries its own
+   assurance level.
+
+The workflows allow logical analysis without physical hardware. Reports
+distinguish `passed`, `failed`,
+`unsupported`, `inconclusive`, `missing evidence` and
+`resource budget exceeded`. The independent checker decides source acceptance.
+A guarantee about realization or resources requires independently validated
+evidence for the reported artifact and profile.
 
 ### Generated source
 

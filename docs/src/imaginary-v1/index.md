@@ -5,6 +5,10 @@ identify proposed standard-library APIs. The shared goal is to express the
 algorithms in ordinary checked Qleisli where possible and to verify and count
 operations from the program's structure as instances grow.
 
+The six goals specify a stable source meaning. A move between noisy and
+fault-tolerant hardware calls for new target evidence and resource accounting
+for that meaning. See [A shared language for NISQ and FTQC](../reference/realization.md#a-shared-language-for-nisq-and-ftqc).
+
 ## Prime factorization
 
 `std::arithmetic::prime_factorize<N>` targets integers greater than one that

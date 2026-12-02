@@ -34,6 +34,8 @@ SNAPSHOT = continuity.XZ_PATH
 ALLOWED = frozenset((SCHEMA, AUDIT, CURRENT, LEDGER, SNAPSHOT))
 TRUSTED = "28c6e75ac7341e53f8a06c22bd6634b8cbbc38cb"
 BASE = "0bd108183649e0462cb5c5b1c8bae29d07e1c9fc"
+FOLLOW_UP_REF = "refs/heads/codex/v031-follow-up"
+FOLLOW_UP_BASE = "38553188dac398f8fe449357c097e6c6a6f0d096"  # Merged and fully checked PR #806.
 KERNEL = "lean-kernel/.lake/build/bin/qleisli-kernel"
 HOSTED_REFS = frozenset(("refs/heads/codex/beta-finite-adts",
     "refs/heads/codex/beta-ordinary-adts", "refs/heads/codex/beta-typed-ordinary-runtime",
@@ -117,7 +119,7 @@ HOSTED_REFS = frozenset(("refs/heads/codex/beta-finite-adts",
     "refs/heads/codex/beta-215-inline-coherent-arms",
     "refs/heads/codex/beta-76-original-static-fold",
     "refs/heads/codex/beta-29-original-access", "refs/heads/codex/review-679",
-    "refs/heads/codex/qleisli-030-stable"))
+    "refs/heads/codex/qleisli-030-stable", FOLLOW_UP_REF))
 FIXED = (
     ("review", "lean", guarantees.REVIEW_ARGV, guarantees.REVIEW_STDOUT),
     ("binding", "lean", guarantees.BINDING_ARGV, guarantees.BINDING_STDOUT),
@@ -233,15 +235,18 @@ def lean_version(output):
     require(re.fullmatch(rb"Lean \(version 4\.30\.0, [^\r\n]+\)\r?\n", output) is not None, "actual Lean toolchain differs from pinned version")
 
 
-def cumulative(head):
+def cumulative(head, *, ref=None):
     exact_head(head, git("rev-parse", "HEAD").decode().strip())
-    diff = size_policy.count_diff(ROOT, BASE, head)
+    base = FOLLOW_UP_BASE if ref == FOLLOW_UP_REF else BASE
+    diff = size_policy.count_diff(ROOT, base, head)
+    if ref == FOLLOW_UP_REF:
+        require(diff["merge_base"] == base, "the follow-up head must include the checked main base")
     whole = size_policy.policy_result(diff)  # Additional fixed-base check; no PR exception.
     policy, digest = fixture_policy.load_policy(ROOT, head)
     fixtures = fixture_policy.enforce(policy, fixture_policy.committed_totals(ROOT, head), fixture_policy.fixture_growth(ROOT, diff["base"], diff["head"], diff["merge_base"]))
-    references = reference_policy.inspect(ROOT, BASE, head)
+    references = reference_policy.inspect(ROOT, base, head)
     require(all(row["status"] == "allowed" for row in (whole, fixtures, references)), "cumulative size/fixture/reference policy refused")
-    return dict(format="qleisli.cumulative-proof-preflight", base=BASE, head=head, policy_sha256=digest, whole=whole, fixtures=fixtures, references=references)
+    return dict(format="qleisli.cumulative-proof-preflight", base=base, head=head, policy_sha256=digest, whole=whole, fixtures=fixtures, references=references)
 
 
 def execute(argv, cwd, stdout, stderr, limit):
@@ -335,7 +340,7 @@ def main():
     try:
         for label, argv in (("size", ["scripts/check_pr_size.py"]), ("fixtures", ["scripts/check_fixture_budget.py", "--hosted"]), ("references", ["scripts/check_fixture_references.py", "--hosted"])):
             run(label, ".", [sys.executable, *argv])
-        (output / "cumulative-preflight.json").write_bytes(encoded(cumulative(args.source_commit)))
+        (output / "cumulative-preflight.json").write_bytes(encoded(cumulative(args.source_commit, ref=hosted["GITHUB_REF"])))
         run("lean-version", "lean-kernel", ["lake", "env", "lean", "--version"])
         lean_version((output / "lean-version/stdout").read_bytes())
         run("registry", ".", [sys.executable, "scripts/check_schema_registry.py", "--write", "--report", str(output / "registry-report.json"), "--command-output-dir", str(output / "registry-commands")])
