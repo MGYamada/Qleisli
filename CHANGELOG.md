@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Record native replay outcomes with a versioned decision origin. Count only
+  request-bound Lean decisions and the reviewed empty-proposal rejection when
+  comparing the historical acceptance corpus (#275).
+
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).

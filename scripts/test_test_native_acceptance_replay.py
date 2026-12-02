@@ -1,48 +1,63 @@
-"""Transport failures cannot masquerade as matching negative decisions."""
+"""Only a versioned, typed outcome can count as an acceptance decision."""
+import sys
 import unittest
-from test_native_acceptance_replay import decision
+from test_native_acceptance_replay import OUTCOME_HEADER, NATIVE_PROTOCOL, decision, run_decision
+
+
+def frame(*fields):
+    return '\t'.join((OUTCOME_HEADER, str(NATIVE_PROTOCOL), *fields)) + '\n'
 
 
 class NativeReplay(unittest.TestCase):
-    def test_acceptance_requires_clean_success(self):
-        self.assertEqual(decision(0, 'accepted\n', '', False), (True, 'native'))
-        for code, output, error in [(1, 'accepted\n', ''), (0, 'accepted', ''),
-                                    (0, 'accepted\nextra\n', ''), (0, 'accepted\n', 'panic')]:
-            with self.assertRaises(ValueError):
-                decision(code, output, error, False)
+    def test_acceptance_requires_the_expected_version_and_process_status(self):
+        accept = frame('native-accept')
+        self.assertEqual(decision(0, accept, False), (True, 'native-accept', None, None))
+        for status, output in [(1, accept), (0, accept.strip()), (0, accept + '\n'),
+                               (0, accept.replace('\t4\t', '\t3\t'))]:
+            with self.subTest(status=status, output=output), self.assertRaises(ValueError):
+                decision(status, output, False)
 
     def test_only_explicit_native_rejections_count(self):
-        for code in ['format', 'invalid_ir', 'contract', 'limit']:
-            message = f'{code}: Lean native checker rejected the artifact/request; no fallback\n'
-            self.assertEqual(decision(1, f'error\t{code}\n', message, False), (False, 'native'))
+        for code in ('format', 'invalid_ir', 'contract', 'limit'):
+            rejection = frame('native-rejection', code, code)
+            self.assertEqual(decision(1, rejection, False), (False, 'native-rejection', code, code))
             with self.assertRaises(ValueError):
-                decision(101, f'error\t{code}\n', message, False)
-        for code, reason in [('limit', 'Lean dual checker timed out; no fallback'),
-                             ('format', 'unknown dual response protocol'),
-                             ('io', 'cannot start Lean dual checker'),
-                             ('unsupported', 'native execution view not implemented')]:
-            with self.assertRaises(ValueError):
-                decision(1, f'error\t{code}\n', f'{code}: {reason}\n', False)
+                decision(101, rejection, False)
+        for output in (frame('native-rejection', 'unknown', 'format'),
+                       frame('native-rejection', 'version', 'kernel'),
+                       frame('unknown', 'contract'), 'error\tcontract\n'):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                decision(1, output, False)
 
-    def test_workspace_restoration_diagnostics_are_native_rejections(self):
-        for message in (
-            'contract: clean workspace restoration failed: expected exact zero return and the declared data action\n',
-            'contract: dirty workspace restoration failed: expected identity on scratch for every input and reference and the declared data action\n',
-        ):
-            self.assertEqual(decision(1, 'error\tcontract\n', message, False), (False, 'native'))
-            for code, output, error in (
-                (101, 'error\tcontract\n', message),
-                (1, 'error\tlimit\n', message),
-                (1, 'error\tcontract\n', message + 'unexpected output\n'),
-            ):
-                with self.assertRaises(ValueError):
-                    decision(code, output, error, False)
+    def test_acceptance_is_independent_of_stderr_prose(self):
+        rejection = frame('native-rejection', 'clean_workspace', 'contract')
+        for message in ('workspace restoration failed', 'different prose', ''):
+            output = run_decision(
+                [sys.executable, '-c',
+                 f'import sys; print({rejection!r}, end=""); sys.stderr.write({message!r}); sys.exit(1)'],
+                False,
+            )
+            self.assertIs(output['accepted'], False)
+            self.assertEqual(output['origin'], 'native-rejection')
+            self.assertEqual(output['native_code'], 'clean_workspace')
+            self.assertEqual(output['stderr'], message)
 
-    def test_empty_file_bound_is_not_a_general_rejection_escape(self):
-        message = 'limit: proposal files must contain 1..16777216 bytes\n'
-        self.assertEqual(decision(1, 'error\tlimit\n', message, True), (False, 'proposal-bound'))
+    def test_process_failure_never_counts_as_rejection(self):
+        malformed = run_decision([sys.executable, '-c', 'print("error"); raise SystemExit(1)'], False)
+        timeout = run_decision([sys.executable, '-c', 'import time; time.sleep(4)'], False, timeout=0.1)
+        for observed, code in ((malformed, 'runner-protocol'), (timeout, 'timeout')):
+            self.assertIsNone(observed['accepted'])
+            self.assertEqual(observed['origin'], 'infrastructure')
+            self.assertEqual(observed['code'], code)
+        for code in ('limit', 'format', 'io', 'kernel'):
+            self.assertEqual(decision(2, frame('infrastructure', code), False),
+                             (None, 'infrastructure', None, code))
+
+    def test_empty_file_bound_is_reviewed_separately(self):
+        proposal_bound = frame('proposal-bound', 'limit')
+        self.assertEqual(decision(1, proposal_bound, True), (False, 'proposal-bound', None, 'limit'))
         with self.assertRaises(ValueError):
-            decision(1, 'error\tlimit\n', message, False)
+            decision(1, proposal_bound, False)
 
 
 if __name__ == '__main__':

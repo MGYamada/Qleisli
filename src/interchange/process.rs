@@ -96,6 +96,27 @@ pub(super) fn invoke<T>(
     maximum: usize,
     decode: impl FnOnce(&[u8]) -> Result<T>,
 ) -> Result<T> {
+    invoke_reply(executable, packet, mode, timeout, maximum, |bytes| {
+        decode(bytes).map(Ok)
+    })?
+    .map_err(|rejection| rejection.diagnostic)
+}
+
+pub(super) struct Rejection {
+    pub code: &'static str,
+    pub diagnostic: Error,
+}
+
+pub(super) type Reply<T> = std::result::Result<T, Rejection>;
+
+pub(super) fn invoke_reply<T>(
+    executable: &Path,
+    packet: Vec<u8>,
+    mode: &str,
+    timeout: Duration,
+    maximum: usize,
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
     #[cfg(test)]
     if mode == "--test" {
         return invoke_raw(
@@ -147,7 +168,12 @@ pub(super) fn invoke<T>(
         },
     );
     if let Some(trace) = trace {
-        super::verification_trace::finish(trace, result.as_ref().err());
+        let error = match &result {
+            Ok(Ok(_)) => None,
+            Ok(Err(rejection)) => Some(&rejection.diagnostic),
+            Err(error) => Some(error),
+        };
+        super::verification_trace::finish(trace, error);
     }
     result
 }
@@ -158,8 +184,8 @@ fn invoke_raw<T>(
     packet: Vec<u8>,
     timeout: Duration,
     maximum: usize,
-    decode: impl FnOnce(&[u8]) -> Result<T>,
-) -> Result<T> {
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
     // rustix cannot provide a non-reaping wait on these Unix targets. Reject
     // before spawning rather than signal an unreserved process-group number.
     if cfg!(all(unix, any(target_os = "openbsd", target_os = "redox"))) {
@@ -299,16 +325,23 @@ fn invoke_raw<T>(
         }
         std::thread::sleep(Duration::from_millis(1));
     };
-    // Preserve a framed rejection even if the checker closed its input early.
-    let result = decode(&bytes)?;
-    if !status.success() {
-        return Err(Error::new(
+    match decode(&bytes)? {
+        // The reply already binds the entire request by digest, even if the
+        // checker closed its input before the host observed the write complete.
+        Err(rejection) if status.code() == Some(1) => Ok(Err(rejection)),
+        Err(_) => Err(Error::new(
+            "io",
+            "Lean native rejection and process status disagree",
+        )),
+        Ok(_) if !status.success() => Err(Error::new(
             "io",
             "failed Lean native checker returned acceptance",
-        ));
+        )),
+        Ok(result) => {
+            written.map_err(|e| Error::new("io", format!("native input failed: {e}")))?;
+            Ok(Ok(result))
+        }
     }
-    written.map_err(|e| Error::new("io", format!("native input failed: {e}")))?;
-    Ok(result)
 }
 
 #[cfg(all(test, unix, not(any(target_os = "openbsd", target_os = "redox"))))]

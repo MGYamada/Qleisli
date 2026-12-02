@@ -21,27 +21,57 @@ BASE = ROOT / 'tests/fixtures/verification_v029/equivalence'
 BASELINE_SHA = '3b5f3bf8d5d7311114b302bfe78e3eb0ec76ef4700af6b8fe4cf339bf6d1c699'
 
 
+OUTCOME_HEADER = 'qleisli.native-acceptance-outcome 1'
+NATIVE_PROTOCOL = 4
+NATIVE_REJECTION_CODES = {
+    'format', 'invalid_ir', 'contract', 'limit', 'clean_workspace', 'dirty_workspace',
+}
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def decision(returncode, output, stderr, empty_input):
-    if returncode == 0 and output == 'accepted\n' and not stderr:
-        return True, 'native'
-    if returncode == 1 and any(
-        output == f'error\t{code}\n'
-        and stderr == f'{code}: Lean native checker rejected the artifact/request; no fallback\n'
-        for code in ('invalid_ir', 'contract', 'format', 'limit')):
-        return False, 'native'
-    if returncode == 1 and output == 'error\tcontract\n' and stderr in (
-        'contract: clean workspace restoration failed: expected exact zero return and the declared data action\n',
-        'contract: dirty workspace restoration failed: expected identity on scratch for every input and reference and the declared data action\n',
-    ):
-        return False, 'native'
-    if (empty_input and returncode == 1 and output == 'error\tlimit\n'
-            and stderr == 'limit: proposal files must contain 1..16777216 bytes\n'):
-        return False, 'proposal-bound'
-    raise ValueError('crash, transport failure or unexpected runner response')
+def is_code(code):
+    return code.isascii() and code.replace('_', '').isalnum()
+
+
+def decision(returncode, output, empty_input):
+    if not output.endswith('\n') or output.count('\n') != 1:
+        raise ValueError('invalid outcome framing')
+    header, protocol, *outcome = output[:-1].split('\t')
+    if header != OUTCOME_HEADER or protocol != str(NATIVE_PROTOCOL):
+        raise ValueError('unknown runner outcome or native protocol')
+    match returncode, outcome:
+        case 0, ['native-accept'] if not empty_input:
+            return True, 'native-accept', None, None
+        case 1, ['native-rejection', native_code, code] if not empty_input:
+            if native_code in NATIVE_REJECTION_CODES and is_code(code):
+                return False, 'native-rejection', native_code, code
+        case 1, ['proposal-bound', 'limit'] if empty_input:
+            return False, 'proposal-bound', None, 'limit'
+        case 2, ['infrastructure', code] if is_code(code):
+            return None, 'infrastructure', None, code
+    raise ValueError('runner outcome disagrees with the process status or input')
+
+
+def run_decision(command, empty_input, timeout=70):
+    try:
+        result = subprocess.run(command, capture_output=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return dict(accepted=None, origin='infrastructure', code='timeout', native_code=None,
+                    returncode=None, response='', stderr='')
+    except OSError as error:
+        return dict(accepted=None, origin='infrastructure', code='io', native_code=None,
+                    returncode=None, response='', stderr=str(error))
+    output = result.stdout.decode('utf-8', errors='replace')
+    stderr = result.stderr.decode('utf-8', errors='replace')
+    try:
+        accepted, origin, native_code, code = decision(result.returncode, output, empty_input)
+    except ValueError:
+        accepted, origin, native_code, code = None, 'infrastructure', None, 'runner-protocol'
+    return dict(accepted=accepted, origin=origin, code=code, native_code=native_code,
+                returncode=result.returncode, response=output[:2048], stderr=stderr[:2048])
 
 
 def main():
@@ -65,6 +95,7 @@ def main():
                       if p.suffix in {'.rs', '.lean'} and '.lake' not in p.parts}
                      | {ROOT/'examples/native_acceptance.rs', Path(__file__).resolve(),
                         ROOT/'lean-kernel/lean-toolchain', ROOT/'Cargo.toml', ROOT/'Cargo.lock'})
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     binding = {str(p.relative_to(ROOT)): digest(p) for p in sources}
     binaries = {'kernel': digest(kernel), 'runner': digest(runner)}
     args.record.mkdir(parents=True, exist_ok=False)
@@ -90,29 +121,23 @@ def main():
                 command.append(str(request_path))
             elif old['request_sha256'] is not None:
                 raise ValueError('request presence differs')
-            result = subprocess.run(command, capture_output=True, timeout=70, check=False)
-            output = result.stdout.decode('utf-8', errors='strict')
-            stderr = result.stderr.decode('utf-8', errors='replace')
-            try:
-                accepted, origin = decision(result.returncode, output, stderr,
-                                            not artifact or row['request'] == '')
-                matched = accepted == old['lean']['accepted']
-            except ValueError:
-                accepted, origin, matched = None, 'failure', False
+            observed = run_decision(command, not artifact or row['request'] == '')
             expected = old['lean']['accepted']
-            return dict(index=i, name=row['name'], expected=expected, accepted=accepted,
-                        matched=matched, origin=origin,
-                        returncode=result.returncode, response=output,
-                        stderr=stderr[:2048])
+            return dict(index=i, name=row['name'], expected=expected,
+                        artifact_sha256=old['artifact_sha256'], request_sha256=old['request_sha256'],
+                        matched=observed['accepted'] == expected, **observed)
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             rows = list(pool.map(run, [(i, row, observations[i]) for i, row in enumerate(inputs)]))
+    if commit != subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip():
+        raise ValueError('checkout changed during replay')
     if binding != {str(p.relative_to(ROOT)): digest(p) for p in sources}:
         raise ValueError('sources changed during replay')
     if binaries != {'kernel': digest(kernel), 'runner': digest(runner)}:
         raise ValueError('binaries changed during replay')
     failures = [row for row in rows if not row['matched']]
-    report = dict(format='qleisli.native-acceptance-replay', version=1,
+    report = dict(format='qleisli.native-acceptance-replay', version=2, source_commit=commit,
+                  native_protocol=NATIVE_PROTOCOL,
                   status='failed' if failures else 'passed', baseline_sha256=BASELINE_SHA,
                   source_sha256=binding, binary_sha256=binaries,
                   summary=dict(pairs=len(rows), accepted=sum(row['accepted'] is True for row in rows),
