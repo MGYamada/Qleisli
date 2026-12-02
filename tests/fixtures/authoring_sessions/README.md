@@ -52,7 +52,7 @@ refusal and the three bounded phase/entanglement distributions.
 The [recursive register study](recursive-register-check-v030/README.md) retains
 the reported 11-bit program and its original project work-limit diagnostic.
 
-The [selected Raw GHZ control study](selected-ctrl-register-v030/README.md)
+The [selected Raw GHZ control study](selected-ctrl-register-v030/session.json)
 retains the original Issue #725 program and the first zero-iteration and
 whole-register width refusals.
 
