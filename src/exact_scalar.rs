@@ -1,10 +1,9 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 //! Bounded sparse exact coefficients and their canonical transfer format.
 
-use std::{cmp::Ordering, fmt::Write};
+use std::cmp::Ordering;
 
-const VERSION: &str = "rinfty-sparse-v1";
-const VERSION_BYTES: &[u8] = VERSION.as_bytes();
+const VERSION_BYTES: &[u8] = b"rinfty-sparse-v1";
 const MAX_EXPONENT: u32 = 1_000_000;
 const MAX_TERMS: usize = 4096;
 const MAX_WIRE_BYTES: usize = 256 * 1024;
@@ -127,16 +126,7 @@ impl SparseScalar {
     }
 
     pub fn encode(&self) -> String {
-        let mut wire = format!("{VERSION}\n{}\n", self.0.len());
-        for Term { phase, coefficient } in &self.0 {
-            writeln!(
-                wire,
-                "{} {} {} {}",
-                phase.numerator, phase.exponent, coefficient.numerator, coefficient.exponent
-            )
-            .expect("formatting integers into a String succeeds");
-        }
-        wire
+        String::from_utf8(encode_wire(&self.0)).expect("the wire format is ASCII")
     }
 
     /// Add exact coefficients at equal phases, removing terms that cancel.
@@ -179,6 +169,48 @@ impl SparseScalar {
     }
 }
 
+fn encode_wire(terms: &[Term]) -> Vec<u8> {
+    let mut wire = Vec::new();
+    wire.extend_from_slice(VERSION_BYTES);
+    wire.push(b'\n');
+    wire = append_decimal(wire, terms.len() as u64, b'\n');
+    append_terms(wire, terms)
+}
+
+fn append_terms(mut wire: Vec<u8>, terms: &[Term]) -> Vec<u8> {
+    let mut index = 0;
+    while index < terms.len() {
+        let Term { phase, coefficient } = terms[index];
+        wire = append_decimal(wire, phase.numerator, b' ');
+        wire = append_decimal(wire, u64::from(phase.exponent), b' ');
+        let magnitude = if coefficient.numerator < 0 {
+            wire.push(b'-');
+            (-i128::from(coefficient.numerator)) as u64
+        } else {
+            coefficient.numerator as u64
+        };
+        wire = append_decimal(wire, magnitude, b' ');
+        wire = append_decimal(wire, u64::from(coefficient.exponent), b'\n');
+        index += 1;
+    }
+    wire
+}
+
+fn append_decimal(mut wire: Vec<u8>, magnitude: u64, separator: u8) -> Vec<u8> {
+    let mut divisor = 1;
+    // Each multiplication stays at or below magnitude, even at u64::MAX.
+    while magnitude / divisor >= 10 {
+        divisor *= 10;
+    }
+    while divisor != 0 {
+        let digit = ((magnitude / divisor) % 10) as u8;
+        wire.push(b'0' + digit);
+        divisor /= 10;
+    }
+    wire.push(separator);
+    wire
+}
+
 fn decode_wire(wire: &[u8]) -> Result<SparseScalar, ScalarError> {
     if wire.len() > MAX_WIRE_BYTES {
         return Err(ScalarError::Capacity);
@@ -187,18 +219,42 @@ fn decode_wire(wire: &[u8]) -> Result<SparseScalar, ScalarError> {
         return Err(ScalarError::InvalidWire);
     }
     let wire = &wire[..wire.len() - 1];
+    let (offset, count) = parse_wire_header(wire)?;
+    decode_terms(wire, offset, count)
+}
+
+fn parse_wire_header(wire: &[u8]) -> Result<(usize, usize), ScalarError> {
     let mut offset = 0;
-    if take_field(wire, &mut offset, b'\n') != Some(VERSION_BYTES) {
+    let version = take_field(wire, &mut offset, b'\n').ok_or(ScalarError::InvalidWire)?;
+    if !same_bytes(version, VERSION_BYTES) {
         return Err(ScalarError::InvalidWire);
     }
     let count = decimal(take_field(wire, &mut offset, b'\n'), 0, MAX_TERMS as i128)? as usize;
-    let mut terms: Vec<Term> = Vec::new();
+    Ok((offset, count))
+}
+
+fn same_bytes(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() && left[index] == right[index] {
+        index += 1;
+    }
+    index == left.len()
+}
+
+fn decode_terms(wire: &[u8], mut offset: usize, count: usize) -> Result<SparseScalar, ScalarError> {
+    let mut terms = Vec::new();
     let mut failure = None;
+    let mut previous = None;
     let mut index = 0;
     while index < count && failure.is_none() {
-        let previous = terms.last().map(|term| term.phase);
         match parse_wire_term(take_field(wire, &mut offset, b'\n'), previous) {
-            Ok(term) => terms.push(term),
+            Ok(term) => {
+                previous = Some(term.phase);
+                terms.push(term);
+            }
             Err(error) => failure = Some(error),
         }
         index += 1;

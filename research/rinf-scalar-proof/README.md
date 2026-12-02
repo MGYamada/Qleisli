@@ -36,20 +36,39 @@ translation and its Rust standard-library models remain assumptions of the
 experiment. Correspondence with the independent Lean coefficient and wire
 implementations, and validation of the compiler-to-model step, remain open.
 
-Extracting all of `crate::exact_scalar` from the same Cargo source reached the
-decoder's loop. The pinned Aeneas prepass stopped with `Early returns inside
-of loops are not supported yet`. The decoder now carries its result to the
-loop exit. Byte traversal removes the `Pattern` and `ReverseSearcher`
-bounds of `str::strip_suffix` that blocked the second extraction attempt.
-The Rust scalar stores a phase-ordered sequence, so decoding preserves the
-wire order and addition merges the two supports in phase order.
+The extracted wire roots are `encode_wire` and `decode_wire`, which supply
+the bytes for the public `SparseScalar::encode` and `SparseScalar::decode`
+wrappers. Byte traversal exposes the actual decimal and framing operations.
+Keeping header processing outside the term loops avoids the pinned Aeneas
+borrow-joining limitation. The scalar stores a phase-ordered sequence, so
+decoding preserves the wire order and addition merges the two supports in
+phase order.
 
-Selecting `crate::exact_scalar::parse_wire_term` from the Cargo library
-produces a Lean model for one term, including its decimal fields and phase
-check. Lean 4.35.0 compiles that model with the standard axioms `propext`,
-`Classical.choice` and `Quot.sound`. This records a model build. The whole
-decoder still stops at the loop that joins a parsed term or a failure, where
-the pinned Aeneas reports `Could not match the contexts`. The encoder and
-the independent round-trip theorem still require coverage.
+Use the same pinned tools and temporary directory for the wire model and its
+proof. This compiles the independent production decoder's source with the
+research compiler so that the theorem can import both implementations.
+
+```sh
+"$CHARON" cargo --preset=aeneas --sysroot "$(rustc --print sysroot)" \
+  --start-from crate::exact_scalar::encode_wire \
+  --start-from crate::exact_scalar::decode_wire \
+  --dest-file "$output/ExtractedWire.llbc" -- --lib --locked --offline
+"$AENEAS" -backend lean -namespace RustScalar -abort-on-error -no-progress-bar \
+  -dest "$output" "$output/ExtractedWire.llbc"
+"$LAKE" -d "$AENEAS_LEAN" env lean -DwarningAsError=true \
+  -R "$output" -o "$output/ExtractedWire.olean" "$output/ExtractedWire.lean"
+mkdir -p "$output/QleisliKernel"
+"$LAKE" -d "$AENEAS_LEAN" env lean -DwarningAsError=true -R lean-kernel \
+  -o "$output/QleisliKernel/RInfScalar.olean" lean-kernel/QleisliKernel/RInfScalar.lean
+LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}" "$LAKE" -d "$AENEAS_LEAN" env \
+  lean -DwarningAsError=true research/rinf-scalar-proof/WireRefusal.lean
+```
+
+`WireRefusal.lean` checks an agreement on the typed capacity refusal for every
+oversized input of equal byte length and proves that missing framing on an
+empty input returns the Rust malformed-wire error. The two extracted wire
+roots and the checked refusal theorems depend only on the standard axioms
+`propext`, `Classical.choice` and `Quot.sound`. Successful byte equivalence,
+a general round trip and the public string wrapper correspondence remain open.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
