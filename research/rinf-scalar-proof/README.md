@@ -173,6 +173,11 @@ model and the independent production Lean scalar before checking the proofs.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.
+- `DecimalReader.lean` checks the actual Rust reader against a byte-level
+  field model for signed and unsigned destinations. The proof covers a
+  missing field, leading and negative zeroes, scanning before the length
+  limit, arithmetic on up to 20 digits, sign and range selection, and typed
+  refusals. The zero-count wire proof uses this general reader theorem.
 - `DecimalWriter.lean` proves that the extracted Rust field writer appends
   the canonical decimal digits and separator for every `u64` value when
   there is room for the bytes. Its proof traces both extracted writer loops.

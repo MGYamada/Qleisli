@@ -1,10 +1,10 @@
-import ExtractedScalar
+import DecimalReader
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
 set_option autoImplicit false
 
-open Aeneas Aeneas.Std RustScalar.exact_scalar WP
+open Aeneas Aeneas.Std RustScalar.exact_scalar WP RInfScalarResearch
 
 private theorem spec_to_ok {α : Type} {r : Result α} {expected : α} :
     r ⦃ actual => actual = expected ⦄ → r = .ok expected := by
@@ -118,63 +118,9 @@ private theorem field_at (wire : Slice U8) (delimiter : U8) (first last : Usize)
 
 private def zeroDigit : Slice U8 := .from [48#u8] (by scalar_tac)
 
-private theorem index_advance : (0#usize + 1#usize : Result Usize) = .ok 1#usize := by
-  apply spec_to_ok
-  apply spec_mono (Usize.add_spec (by scalar_tac))
-  intro i advanced
-  scalar_tac
-
-private theorem zero_digit_index : zeroDigit.index_usize 0#usize = .ok 48#u8 := by
-  unfold Slice.index_usize
-  rw [Slice.getElem?_Usize_eq]
-  have zero : (0#usize).val = 0 := by scalar_tac
-  rw [zero]
-  rfl
-
-private theorem zero_digit_length : Slice.len zeroDigit = 1#usize := by
-  apply (UScalar.eq_equiv _ _).2
-  rw [Slice.len_val]
-  rfl
-
-private theorem decimal_zero_digits : decimal_loop0 zeroDigit 0#usize = .ok 1#usize := by
-  have first : decimal_loop0.body zeroDigit 0#usize = .ok (.cont 1#usize) := by
-    have less : (0#usize) < 1#usize := by scalar_tac
-    have digit : core.num.U8.wrapping_sub 48#u8 48#u8 < 10#u8 := by decide
-    simp only [decimal_loop0.body, zero_digit_length, less, ↓reduceIte, zero_digit_index,
-      Std.bind_ok, lift, digit, index_advance]
-  have last : decimal_loop0.body zeroDigit 1#usize = .ok (.done 1#usize) := by
-    simp [decimal_loop0.body, zero_digit_length]
-  unfold decimal_loop0
-  rw [loop.eq_def, first, Std.bind_ok]
-  dsimp only
-  rw [loop.eq_def, last, Std.bind_ok]
-
-private def zeroMagnitudeBody : I128 × Usize → Result (ControlFlow (I128 × Usize) I128) :=
-  fun (magnitude, index) => decimal_loop1.body zeroDigit magnitude index
-
-private theorem decimal_zero_magnitude :
-    decimal_loop1 zeroDigit 0#i128 0#usize = .ok 0#i128 := by
-  have first : zeroMagnitudeBody (0#i128, 0#usize) = .ok (.cont (0#i128, 1#usize)) := by
-    have less : (0#usize) < 1#usize := by scalar_tac
-    have times : (0#i128 * 10#i128 : Result I128) = .ok 0#i128 := rfl
-    have diff : (48#u8 - 48#u8 : Result U8) = .ok 0#u8 := rfl
-    have cast : UScalar.hcast .I128 0#u8 = 0#i128 := rfl
-    have plus : (0#i128 + 0#i128 : Result I128) = .ok 0#i128 := rfl
-    simp [zeroMagnitudeBody, decimal_loop1.body, zero_digit_length, less, times,
-      zero_digit_index, diff, lift, cast, plus, index_advance]
-  have last : zeroMagnitudeBody (0#i128, 1#usize) = .ok (.done 0#i128) := by
-    simp [zeroMagnitudeBody, decimal_loop1.body, zero_digit_length]
-  change loop zeroMagnitudeBody (0#i128, 0#usize) = _
-  rw [loop.eq_def, first, Std.bind_ok]
-  dsimp only
-  rw [loop.eq_def, last, Std.bind_ok]
-
-private theorem decimal_reads_zero (max : I128) (nonnegative : 0#i128 ≤ max) :
-    decimal (some zeroDigit) 0#i128 max = .ok (.Ok 0#i128) := by
-  have value : 0 ≤ max.val := by scalar_tac
-  have digit_list : zeroDigit.val = [48#u8] := rfl
-  simp [decimal, core.option.Option.ok_or, core.result.Result.Insts.CoreOpsTry.branch,
-    zero_digit_index, digit_list, decimal_zero_digits, decimal_zero_magnitude, value]
+private theorem decimal_reads_zero (maximum : I128) (nonnegative : 0#i128 ≤ maximum) :
+    decimal (some zeroDigit) 0#i128 maximum = .ok (.Ok 0#i128) :=
+  extracted_decimal_zero zeroDigit rfl maximum (by scalar_tac)
 
 private def zeroWireBody : Slice U8 :=
   .from (VERSION_BYTES.val ++ [10#u8, 48#u8]) (by

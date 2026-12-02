@@ -171,16 +171,20 @@ returns the canonical dyadic sum, drops a zero result, or returns the typed
 capacity error. The proof checks that the signed shifts and sum fit,
 normalization produces a canonical coefficient, and narrowing detects when the
 normalized numerator exceeds signed 64 bits. An exponent gap of at least 64 also returns the typed
-capacity error. The extracted Rust byte codec and production Lean codec both
-round-trip the canonical empty scalar.
+capacity error. The production Lean codec round-trips every scalar in the
+bounded wire profile and reconstructs every accepted message exactly. The
+extracted Rust byte codec round-trips the canonical empty scalar. Its
+decimal field proofs cover writing, reading and typed field refusals.
 [Proof and reproduction](../research/rinf-scalar-proof/README.md).
 
 The extraction workflow records the checked commit, build configuration,
 and tool versions. The experiment checks the behavior of the extracted Rust
 functions and the compiled Lean scalar at this scope. The verification owner
-and checked operation coverage must be recorded in #339. General wire round
-trips, Rust–Lean correspondence for the executable R₃ conversions, and
-total representation equivalence remain open.
+and checked operation coverage must be recorded in #339. The type-level
+equivalence preserves and reflects the canonical terms and complex
+denotation. The executable R₃ conversions agree on the bounded profile
+covered by the extracted proofs. The general Rust wire round trips and
+their correspondence with Lean remain open.
 
 The scalar component produces values and typed errors. Existing production
 acceptance continues to go through the current native checker. This fixture
