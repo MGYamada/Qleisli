@@ -162,6 +162,10 @@ model and the independent production Lean scalar before checking the proofs.
   every term, its order and all four fields. The extracted Rust equality
   operation decides exact equality of the corresponding production Lean
   scalars in this profile.
+- The production Lean field reader theorems `unsigned_eq_ok_iff` and
+  `signed_eq_ok_iff` give both directions of exact decimal acceptance.
+  They bind the actual string parser to the byte length, word range and
+  unique spelling, including rejection of leading zeroes and negative zero.
 - `WireRefusal.lean` checks typed capacity refusal in both readers for every
   oversized input of equal byte length. It also checks the extracted Rust
   reader's malformed-wire error for missing framing on an empty input.

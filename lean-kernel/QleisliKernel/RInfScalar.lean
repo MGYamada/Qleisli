@@ -1295,6 +1295,221 @@ theorem checkedToLegacy_values (scalar : Scalar) (result : LegacyCoordinates)
           _ _ conversion
   · cases computed
 
+namespace WireDecimal
+
+/-- An unsigned decimal field uses ASCII digits and spells zero uniquely. -/
+structure CanonicalDecimal (digits : List Char) : Prop where
+  nonempty : digits ≠ []
+  valid : ∀ digit ∈ digits, digit.isDigit = true
+  leadingZero : digits.head? = some '0' → digits = ['0']
+
+private theorem digit_bounds (c : Char) (valid : c.isDigit = true) :
+    48 ≤ c.toNat ∧ c.toNat ≤ 57 :=
+  Char.isDigit_iff_toNat.mp valid
+
+private theorem digit_char (c : Char) (valid : c.isDigit = true) :
+    (c.toNat - '0'.toNat).digitChar = c := by
+  have bounds := digit_bounds c valid
+  have small : c.toNat - '0'.toNat < 10 := by
+    change c.toNat - 48 < 10
+    omega
+  apply Char.toNat_inj.mp
+  rw [Nat.toNat_digitChar_of_lt_ten small]
+  change 48 + (c.toNat - 48) = c.toNat
+  omega
+
+private theorem decimal_fold_digits (digits : List Char) (n : Nat)
+    (valid : ∀ digit ∈ digits, digit.isDigit = true) (positive : 0 < n) :
+    Nat.toDigits 10 (Nat.ofDigitChars 10 digits n) = Nat.toDigits 10 n ++ digits := by
+  induction digits generalizing n with
+  | nil => simp
+  | cons c rest ih =>
+    have current := valid c (by simp)
+    have suffix : ∀ digit ∈ rest, digit.isDigit = true := fun digit member =>
+      valid digit (List.mem_cons_of_mem c member)
+    have bounds := digit_bounds c current
+    have small : c.toNat - '0'.toNat < 10 := by
+      change c.toNat - 48 < 10
+      omega
+    have next : 0 < 10 * n + (c.toNat - '0'.toNat) := by omega
+    rw [Nat.ofDigitChars_cons, ih _ suffix next,
+      ← Nat.toDigits_append_toDigits (by decide) positive small, Nat.toDigits_of_lt_base small,
+      digit_char _ current, List.append_assoc]
+    rfl
+
+/-- Parsing then printing preserves every canonical unsigned decimal digit. -/
+theorem decimal_digits_roundtrip (digits : List Char) (canonical : CanonicalDecimal digits) :
+    Nat.toDigits 10 (Nat.ofDigitChars 10 digits 0) = digits := by
+  cases digits with
+  | nil => exact False.elim (canonical.nonempty rfl)
+  | cons c rest =>
+    by_cases zero : c = '0'
+    · rw [canonical.leadingZero (congrArg some zero)]
+      decide
+    · have first := canonical.valid c (by simp)
+      have bounds := digit_bounds c first
+      have neq : c.toNat ≠ 48 := by
+        intro equal
+        apply zero
+        exact Char.toNat_inj.mp equal
+      have positive : 0 < c.toNat - '0'.toNat := by
+        change 0 < c.toNat - 48
+        omega
+      have small : c.toNat - '0'.toNat < 10 := by
+        change c.toNat - 48 < 10
+        omega
+      have suffix : ∀ digit ∈ rest, digit.isDigit = true := fun digit member =>
+        canonical.valid digit (List.mem_cons_of_mem c member)
+      simp only [Nat.ofDigitChars_cons, Nat.mul_zero, Nat.zero_add]
+      rw [decimal_fold_digits _ _ suffix positive, Nat.toDigits_of_lt_base small, digit_char _ first]
+      rfl
+
+private theorem decimal_print_no_leading_zero (n : Nat) (positive : 0 < n) :
+    (Nat.toDigits 10 n).head? ≠ some '0' := by
+  induction n using Nat.base_induction 10 (by decide) with
+  | single one small =>
+    rw [Nat.toDigits_of_lt_base small]
+    intro equal
+    have value := congrArg Char.toNat (Option.some.inj equal)
+    rw [Nat.toNat_digitChar_of_lt_ten small] at value
+    change 48 + one = 48 at value
+    omega
+  | digit front last small frontPositive ih =>
+    rw [← Nat.toDigits_append_toDigits (by decide) frontPositive small, List.head?_append]
+    cases head : (Nat.toDigits 10 front).head? with
+    | none => exact False.elim (Nat.toDigits_ne_nil (List.head?_eq_none_iff.mp head))
+    | some first =>
+      change some first ≠ some '0'
+      simpa only [head] using ih frontPositive
+
+/-- Every natural number prints in the unsigned grammar. -/
+theorem decimal_print_canonical (n : Nat) : CanonicalDecimal (Nat.toDigits 10 n) := by
+  refine ⟨Nat.toDigits_ne_nil, ?_, ?_⟩
+  · intro digit member
+    exact Nat.isDigit_of_mem_toDigits (by decide) (by decide) member
+  · intro zero
+    by_cases nZero : n = 0
+    · rw [nZero, Nat.toDigits_zero]
+    · exact False.elim (decimal_print_no_leading_zero n (Nat.pos_of_ne_zero nZero) zero)
+
+private theorem digit_not_underscore (c : Char) (digit : c.isDigit = true) : c ≠ '_' := by
+  intro same
+  rw [same] at digit
+  contradiction
+
+private theorem decimal_iteration (characters : List Char)
+    (f : Char → (Option Bool × Bool) → Id (ForInStep (Option Bool × Bool)))
+    (step : ∀ c ∈ characters, ∀ state, f c state = pure (.yield (none, true)))
+    (state : Option Bool × Bool) :
+    forIn characters state f = if characters = [] then state else (none, true) := by
+  induction characters generalizing state with
+  | nil => simp [List.forIn_nil, pure]
+  | cons c rest ih =>
+    rw [List.forIn_cons, step c (by simp) state]
+    change forIn rest (none, true) f = _
+    have next := ih (fun d member => step d (List.mem_cons_of_mem c member)) (none, true)
+    rw [next]
+    cases rest <;> rfl
+
+private theorem all_digits_isNat (field : String) (canonical : CanonicalDecimal field.toList) :
+    field.toSlice.isNat = true := by
+  unfold String.Slice.isNat
+  simp only [String.Slice.forIn_eq_forIn_toList, String.copy_toSlice]
+  rw [decimal_iteration _ _ (fun digit member state => ?_)]
+  · simp [canonical.nonempty, bind, pure, Id.run]
+  · simp [digit_not_underscore digit (canonical.valid digit member), canonical.valid digit member]
+
+private theorem decimal_fold_without_separators (characters : List Char) (value : Nat)
+    (valid : ∀ digit ∈ characters, digit.isDigit = true) :
+    characters.foldl (fun current c => if c = '_' then current
+      else current * 10 + (c.toNat - '0'.toNat)) value =
+    Nat.ofDigitChars 10 characters value := by
+  induction characters generalizing value with
+  | nil => simp
+  | cons digit rest ih =>
+    have noUnderscore := digit_not_underscore digit (valid digit (by simp))
+    simp only [List.foldl_cons, Nat.ofDigitChars_cons, noUnderscore, ite_false, Nat.mul_comm value 10]
+    exact ih _ (fun c member => valid c (List.mem_cons_of_mem _ member))
+
+/-- The actual Lean string parser agrees with the unsigned decimal fold on canonical bytes. -/
+theorem toNat_of_canonical (field : String) (canonical : CanonicalDecimal field.toList) :
+    field.toNat? = some (Nat.ofDigitChars 10 field.toList 0) := by
+  simp only [String.toNat?, String.Slice.toNat?, all_digits_isNat field canonical, ite_true,
+    String.Slice.foldl_eq_foldl_toList, String.copy_toSlice]
+  exact congrArg some (decimal_fold_without_separators field.toList 0 canonical.valid)
+
+theorem startsWith_singleton_iff_head (field : String) (c : Char) :
+    field.startsWith (String.singleton c) = true ↔ field.toList.head? = some c := by
+  rw [String.startsWith_string_iff, String.toList_singleton, List.prefix_iff_eq_append, List.head?_eq_some_iff]
+  constructor
+  · intro equal
+    exact ⟨field.toList.drop 1, equal.symm⟩
+  · rintro ⟨tail, same⟩
+    simp [same]
+
+private theorem ascii_digit_utf8_size (digit : Char) (valid : digit.isDigit = true) :
+    digit.utf8Size = 1 := by
+  apply Char.utf8Size_eq_one_iff.mpr
+  rw [UInt32.le_iff_toNat_le]
+  have bounds := digit_bounds digit valid
+  change digit.toNat ≤ 127
+  omega
+
+private theorem utf8_size_of_decimal_digits (digits : List Char) (valid : ∀ digit ∈ digits, digit.isDigit = true) :
+    (String.ofList digits).utf8ByteSize = digits.length := by
+  induction digits with
+  | nil => rfl
+  | cons digit rest ih =>
+    rw [String.ofList_cons, String.utf8ByteSize_append, String.utf8ByteSize_singleton,
+      ascii_digit_utf8_size digit (valid digit (by simp)),
+      ih (fun c member => valid c (List.mem_cons_of_mem _ member))]
+    simp [Nat.add_comm]
+
+theorem print_decimal_capacity (n : Nat) (fits : n < 2 ^ 64) :
+    (toString n).utf8ByteSize ≤ 20 := by
+  rw [Nat.toString_eq_ofList_toDigits, utf8_size_of_decimal_digits _ (decimal_print_canonical n).valid]
+  apply (Nat.length_toDigits_le_iff (by decide : 1 < 10) (by decide : 0 < 20)).mpr
+  omega
+
+theorem field_is_canonical_decimal (field : String) :
+    (field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0")) = false ↔
+      CanonicalDecimal field.toList := by
+  have first : field.startsWith "0" = true ↔ field.toList.head? = some '0' :=
+    startsWith_singleton_iff_head field '0'
+  have leading : (field.startsWith "0" && field != "0") = false ↔
+      (field.toList.head? = some '0' → field.toList = ['0']) := by
+    constructor
+    · intro safe same
+      rw [first.mpr same] at safe
+      have eq : field = "0" := by simpa using safe
+      rw [eq]
+      rfl
+    · intro safe
+      cases starts : field.startsWith "0" with
+      | false => simp
+      | true =>
+        have eq : field = "0" := String.toList_inj.mp (safe (first.mp starts))
+        simp [eq]
+  simp only [Bool.or_eq_false_iff, leading, String.isEmpty_eq_false_iff]
+  constructor
+  · rintro ⟨⟨present, digits⟩, zero⟩
+    exact ⟨fun empty => present (String.toList_eq_nil_iff.mp empty),
+      List.all_eq_true.mp (by simpa using digits), zero⟩
+  · rintro ⟨present, digits, zero⟩
+    exact ⟨⟨fun empty => present (String.toList_eq_nil_iff.mpr empty),
+      by simpa using List.all_eq_true.mpr digits⟩, zero⟩
+
+theorem canonical_decimal_reprints (field : String) (canonical : CanonicalDecimal field.toList) :
+    field = toString (Nat.ofDigitChars 10 field.toList 0) := by
+  apply String.toList_inj.mp
+  rw [Nat.toString_eq_ofList_toDigits, String.toList_ofList, decimal_digits_roundtrip _ canonical]
+
+theorem print_is_canonical_decimal (n : Nat) : CanonicalDecimal (toString n).toList := by
+  rw [Nat.toString_eq_ofList_toDigits, String.toList_ofList]
+  exact decimal_print_canonical n
+
+end WireDecimal
+
 private def unsigned (field : String) : Except Error Nat := do
   if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then
     throw .invalidWire
@@ -1303,14 +1518,196 @@ private def unsigned (field : String) : Except Error Nat := do
   if n >= unsignedLimit then throw .capacity
   return n
 
-private def signed (field : String) : Except Error Int := do
-  let n ← if field.startsWith "-" then do
-    let magnitude ← unsigned (field.drop 1).toString
-    if magnitude == 0 then throw .invalidWire
-    pure (-Int.ofNat magnitude)
-  else Int.ofNat <$> unsigned field
-  if !coefficientFits n then throw .capacity
-  return n
+private theorem unsigned_of_canonical_decimal (field : String) (canonical : WireDecimal.CanonicalDecimal field.toList) :
+    unsigned field =
+      if field.utf8ByteSize > 20 then .error .capacity
+      else if unsignedLimit ≤ Nat.ofDigitChars 10 field.toList 0 then .error .capacity
+      else .ok (Nat.ofDigitChars 10 field.toList 0) := by
+  have good := (WireDecimal.field_is_canonical_decimal field).mpr canonical
+  unfold unsigned
+  simp only [good, Bool.false_eq_true, ite_false, WireDecimal.toNat_of_canonical field canonical]
+  split
+  · rfl
+  · split <;> rfl
+
+/-- The actual unsigned field reader accepts precisely the printed values in its word range. -/
+theorem unsigned_eq_ok_iff (field : String) (value : Nat) :
+    unsigned field = .ok value ↔ field = toString value ∧ value < 2 ^ 64 := by
+  constructor
+  · intro parsed
+    have good : (field.isEmpty || !field.toList.all Char.isDigit ||
+        (field.startsWith "0" && field != "0")) = false := by
+      apply Bool.eq_false_iff.mpr
+      intro bad
+      have rejected : unsigned field = .error .invalidWire := by
+        simp only [unsigned, bad, ite_true]
+        rfl
+      rw [rejected] at parsed
+      cases parsed
+    have canonical := (WireDecimal.field_is_canonical_decimal field).mp good
+    rw [unsigned_of_canonical_decimal field canonical] at parsed
+    split at parsed
+    · cases parsed
+    · split at parsed
+      · cases parsed
+      · rename_i fits
+        have same := Except.ok.inj parsed
+        subst value
+        exact ⟨WireDecimal.canonical_decimal_reprints field canonical, Nat.lt_of_not_ge fits⟩
+  · rintro ⟨rfl, fits⟩
+    rw [unsigned_of_canonical_decimal _ (WireDecimal.print_is_canonical_decimal value)]
+    have length : ¬20 < (toString value).utf8ByteSize :=
+      Nat.not_lt_of_ge (WireDecimal.print_decimal_capacity value fits)
+    have exactValue : Nat.ofDigitChars 10 (toString value).toList 0 = value := by
+      rw [Nat.toString_eq_ofList_toDigits, String.toList_ofList, Nat.ofDigitChars_ten_toDigits]
+    have within : ¬ unsignedLimit ≤ value := Nat.not_le_of_gt fits
+    simp only [length, exactValue, within, ite_false]
+
+private theorem coefficient_fits_iff (value : Int) :
+    coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
+  simp only [coefficientFits, signedLimit, Bool.and_eq_true]
+  exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
+    fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
+
+private def signedValue (field : String) : Except Error Int :=
+  if field.startsWith "-" then
+    (unsigned (field.drop 1).toString).bind (fun magnitude =>
+      if magnitude == 0 then .error .invalidWire else .ok (-Int.ofNat magnitude))
+  else (unsigned field).map Int.ofNat
+
+private def signed (field : String) : Except Error Int :=
+  (signedValue field).bind (fun value =>
+    if coefficientFits value then .ok value else .error .capacity)
+
+private theorem wire_drop_first (field : String) (c : Char)
+    (hasPrefix : field.startsWith (String.singleton c) = true) :
+    field = String.singleton c ++ (field.drop 1).toString := by
+  obtain ⟨rest, shape⟩ := List.head?_eq_some_iff.mp
+    ((WireDecimal.startsWith_singleton_iff_head field c).mp hasPrefix)
+  apply String.toList_inj.mp
+  have dropped := String.toList_copy_drop (s := field) (n := 1)
+  change (field.drop 1).toString.toList = field.toList.drop 1 at dropped
+  simp only [String.toList_append, String.toList_singleton, List.singleton_append, dropped, shape, List.drop_succ_cons,
+    List.drop_zero]
+
+private theorem wire_prepend_char (c : Char) (rest : String) :
+    (String.singleton c ++ rest).startsWith (String.singleton c) = true ∧
+      ((String.singleton c ++ rest).drop 1).toString = rest := by
+  constructor
+  · apply (WireDecimal.startsWith_singleton_iff_head _ c).mpr
+    simp [String.toList_append]
+  · apply String.toList_inj.mp
+    have dropped := String.toList_copy_drop (s := String.singleton c ++ rest) (n := 1)
+    change ((String.singleton c ++ rest).drop 1).toString.toList = (String.singleton c ++ rest).toList.drop 1 at dropped
+    rw [dropped]
+    simp [String.toList_append]
+
+private theorem negative_decimal_print (magnitude : Nat) (positive : magnitude ≠ 0) :
+    toString (-Int.ofNat magnitude) = "-" ++ toString magnitude := by
+  cases magnitude with
+  | zero => contradiction
+  | succ smaller => rfl
+
+private theorem natural_decimal_without_minus (n : Nat) : (toString n).startsWith "-" = false := by
+  apply Bool.eq_false_iff.mpr
+  intro negative
+  obtain ⟨rest, shape⟩ := List.head?_eq_some_iff.mp
+    ((WireDecimal.startsWith_singleton_iff_head (toString n) '-').mp negative)
+  have digit := (WireDecimal.print_is_canonical_decimal n).valid '-' (by rw [shape]; simp)
+  contradiction
+
+private theorem signedValue_negative (field : String) (negative : field.startsWith "-" = true) :
+    signedValue field = (unsigned (field.drop 1).toString).bind (fun magnitude =>
+      if magnitude == 0 then .error .invalidWire else .ok (-Int.ofNat magnitude)) := by
+  unfold signedValue
+  split
+  · rfl
+  · contradiction
+
+private theorem signedValue_nonnegative (field : String) (nonnegative : field.startsWith "-" = false) :
+    signedValue field = (unsigned field).map Int.ofNat := by
+  simp only [signedValue, nonnegative, Bool.false_eq_true, ite_false]
+
+private theorem signedValue_eq_ok_iff (field : String) (value : Int) :
+    signedValue field = .ok value ↔ field = toString value ∧ value.natAbs < 2 ^ 64 := by
+  constructor
+  · intro parsed
+    by_cases negative : field.startsWith "-" = true
+    · rw [signedValue_negative field negative] at parsed
+      cases contents : unsigned (field.drop 1).toString with
+      | error failure =>
+        rw [contents] at parsed
+        change (.error failure : Except Error Int) = .ok value at parsed
+        cases parsed
+      | ok magnitude =>
+        rw [contents] at parsed
+        change (if magnitude == 0 then Except.error Error.invalidWire else Except.ok (-Int.ofNat magnitude)) =
+          Except.ok value at parsed
+        split at parsed
+        · cases parsed
+        · rename_i nonzero
+          have positive : magnitude ≠ 0 := fun zero => nonzero (by rw [zero]; rfl)
+          obtain ⟨digits, fits⟩ := (unsigned_eq_ok_iff _ _).mp contents
+          rw [← Except.ok.inj parsed, negative_decimal_print magnitude positive, Int.natAbs_neg]
+          exact ⟨(wire_drop_first field '-' negative).trans (congrArg (String.append "-") digits), fits⟩
+    · rw [signedValue_nonnegative field (Bool.eq_false_iff.mpr negative)] at parsed
+      cases contents : unsigned field with
+      | error failure =>
+        rw [contents] at parsed
+        change (.error failure : Except Error Int) = .ok value at parsed
+        cases parsed
+      | ok magnitude =>
+        rw [contents] at parsed
+        change Except.ok (Int.ofNat magnitude) = .ok value at parsed
+        rw [← Except.ok.inj parsed]
+        exact (unsigned_eq_ok_iff field magnitude).mp contents
+  · rintro ⟨rfl, fits⟩
+    cases value with
+    | ofNat magnitude =>
+      change signedValue (toString magnitude) = .ok (Int.ofNat magnitude)
+      have parsed := (unsigned_eq_ok_iff (toString magnitude) magnitude).mpr ⟨rfl, fits⟩
+      rw [signedValue_nonnegative _ (natural_decimal_without_minus magnitude), parsed]
+      rfl
+    | negSucc smaller =>
+      let magnitude := smaller + 1
+      change signedValue (String.singleton '-' ++ toString magnitude) = .ok (Int.negSucc smaller)
+      obtain ⟨negative, removed⟩ := wire_prepend_char '-' (toString magnitude)
+      have parsed := (unsigned_eq_ok_iff (toString magnitude) magnitude).mpr ⟨rfl, fits⟩
+      rw [signedValue_negative _ negative, removed, parsed]
+      change (if magnitude == 0 then Except.error Error.invalidWire else Except.ok (-Int.ofNat magnitude)) =
+        Except.ok (Int.negSucc smaller)
+      have nonzero : (magnitude == 0) = false := by simp [magnitude]
+      simp only [nonzero, Bool.false_eq_true, ite_false]
+      rfl
+
+/-- The actual coefficient field reader accepts precisely the signed printed values in range. -/
+theorem signed_eq_ok_iff (field : String) (value : Int) :
+    signed field = .ok value ↔
+      field = toString value ∧ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
+  constructor
+  · intro parsed
+    cases contents : signedValue field with
+    | error failure =>
+      simp only [signed, contents, Except.bind] at parsed
+      cases parsed
+    | ok n =>
+      have fits : coefficientFits n = true := by
+        cases allowed : coefficientFits n with
+        | true => rfl
+        | false =>
+          have bad : signed field = .error .capacity := by
+            simp only [signed, contents, Except.bind, allowed, Bool.false_eq_true, ite_false]
+          rw [bad] at parsed
+          cases parsed
+      have same : n = value := by
+        simpa only [signed, contents, Except.bind, fits, ite_true, Except.ok.injEq] using parsed
+      subst value
+      exact ⟨((signedValue_eq_ok_iff field n).mp contents).1, (coefficient_fits_iff n).mp fits⟩
+  · rintro ⟨rfl, range⟩
+    have magnitude : value.natAbs < 2 ^ 64 := by omega
+    have parsed := (signedValue_eq_ok_iff (toString value) value).mpr ⟨rfl, magnitude⟩
+    have fits := (coefficient_fits_iff value).mpr range
+    simp only [signed, parsed, Except.bind, fits, ite_true]
 
 private def validateWireTerm (phase : Phase) (coefficient : Coefficient) : Except Error Term :=
   if max phase.exponent coefficient.exponent > maxExponent then .error .capacity
@@ -1927,12 +2324,6 @@ def NormalizedCoefficientSpec (numerator : Int) (exponent : Nat)
         if -((2 : Int) ^ 63) ≤ coefficient.numerator ∧ coefficient.numerator < (2 : Int) ^ 63
         then .ok (some coefficient) else .error .capacity
 
-private theorem coefficient_fits_iff (value : Int) :
-    coefficientFits value = true ↔ -((2 : Int) ^ 63) ≤ value ∧ value < (2 : Int) ^ 63 := by
-  simp only [coefficientFits, signedLimit, Bool.and_eq_true]
-  exact ⟨fun ⟨lower, upper⟩ => ⟨of_decide_eq_true lower, of_decide_eq_true upper⟩,
-    fun ⟨lower, upper⟩ => ⟨decide_eq_true lower, decide_eq_true upper⟩⟩
-
 private theorem coefficient_finish_of_canonical (value : Coefficient) (canonical : value.Canonical) :
     value.finish =
       if value.numerator = 0 then .ok none
@@ -2206,6 +2597,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedToLegacy_none_iff
 #print axioms checkedToLegacy_values
 #print axioms legacyCoordinate_of_reduction
+#print axioms unsigned_eq_ok_iff
+#print axioms signed_eq_ok_iff
 #print axioms decode_canonical
 #print axioms decode_refuses_oversized
 #print axioms phaseReductionReference_spec

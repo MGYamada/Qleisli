@@ -96,6 +96,8 @@ development milestones from the scope of their evidence.
   and production Lean scalars, with exact complex evaluation and equality.
   Prove the corresponding storage equivalence for the actual Rust words
   and vector, and connect the executed Rust equality comparison to it.
+  Characterize the actual Lean unsigned and signed wire field readers by
+  the exact printed decimal spelling and their machine word ranges.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
