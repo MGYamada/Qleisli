@@ -79,7 +79,10 @@ failed rule.
 
 Rules:
 
-- A source diagnostic of the project route has an empty `related` array.
+- When the callee's checked public effect exceeds the effect required by a
+  call, the project-route `effect` diagnostic may carry one related note. Its
+  `location` points to the callee's declaration name. Other project-route
+  source diagnostics have an empty `related` array.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
