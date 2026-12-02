@@ -150,8 +150,8 @@ and [functional abstraction](functional-boundary.md).
 Within one project compilation, repeated uses of a closed specialization can
 retain the same immutable Raw body after its original artifact, request, and
 execution view pass Lean's execution check. The compiler checks each use's
-source obligations in its own concrete bindings. Each enclosing graph still
-undergoes its native check, and a new compilation obtains its own decisions.
+source obligations in its concrete bindings and validates every enclosing graph
+with the native checker. Verification decisions apply within that compilation.
 
 The project route rejects this function. `split(q)` returns
 `(Q<(Bit,Bit)>,Q<Bit>)`, and the pattern `(a,b)` does not split the owner
