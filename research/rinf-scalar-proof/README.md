@@ -39,10 +39,17 @@ implementations, and validation of the compiler-to-model step, remain open.
 Extracting all of `crate::exact_scalar` from the same Cargo source reached the
 decoder's loop. The pinned Aeneas prepass stopped with `Early returns inside
 of loops are not supported yet`. The decoder now carries its result to the
-loop exit. Extracting the reachable code from `exact_scalar::decode_wire`
-passes that prepass and stops at `str::strip_suffix`. Aeneas reports
-`Unimplemented` while translating Rust's `Pattern` and `ReverseSearcher`
-bounds. The next codec step is to check the canonical ASCII fields on byte
-slices using explicit bounds on lengths, offsets and decimal conversion.
+loop exit. Byte traversal removes the `Pattern` and `ReverseSearcher`
+bounds of `str::strip_suffix` that blocked the second extraction attempt.
+The Rust scalar stores a phase-ordered sequence, so decoding preserves the
+wire order and addition merges the two supports in phase order.
+
+Selecting `crate::exact_scalar::parse_wire_term` from the Cargo library
+produces a Lean model for one term, including its decimal fields and phase
+check. Lean 4.35.0 compiles that model with the standard axioms `propext`,
+`Classical.choice` and `Quot.sound`. This records a model build. The whole
+decoder still stops at the loop that joins a parsed term or a failure, where
+the pinned Aeneas reports `Could not match the contexts`. The encoder and
+the independent round-trip theorem still require coverage.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)

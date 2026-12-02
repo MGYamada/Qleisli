@@ -1,9 +1,10 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 //! Bounded sparse exact coefficients and their canonical transfer format.
 
-use std::{cmp::Ordering, collections::BTreeMap, fmt::Write};
+use std::{cmp::Ordering, fmt::Write};
 
 const VERSION: &str = "rinfty-sparse-v1";
+const VERSION_BYTES: &[u8] = VERSION.as_bytes();
 const MAX_EXPONENT: u32 = 1_000_000;
 const MAX_TERMS: usize = 4096;
 const MAX_WIRE_BYTES: usize = 256 * 1024;
@@ -30,7 +31,7 @@ impl Phase {
     }
 
     fn leading_position(self) -> i64 {
-        i64::from(u64::BITS - self.numerator.leading_zeros()) - i64::from(self.exponent)
+        (u64::BITS - self.numerator.leading_zeros()) as i64 - self.exponent as i64
     }
 }
 
@@ -39,15 +40,16 @@ impl Ord for Phase {
         if self.numerator == 0 || other.numerator == 0 {
             return self.numerator.cmp(&other.numerator);
         }
-        self.leading_position()
-            .cmp(&other.leading_position())
-            .then_with(|| {
+        match self.leading_position().cmp(&other.leading_position()) {
+            Ordering::Equal => {
                 // Equal leading positions bound exponent alignment by the difference
                 // in numerator bit lengths, so both aligned values still fit u64.
                 let exponent = self.exponent.max(other.exponent);
                 (self.numerator << (exponent - self.exponent))
                     .cmp(&(other.numerator << (exponent - other.exponent)))
-            })
+            }
+            order => order,
+        }
     }
 }
 
@@ -108,23 +110,29 @@ fn add_coefficients(
     }))
 }
 
-/// A finite, phase-sorted map with nonzero canonical coefficients.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Term {
+    phase: Phase,
+    coefficient: Coefficient,
+}
+
+/// A finite, phase-sorted sequence with nonzero canonical coefficients.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SparseScalar(BTreeMap<Phase, Coefficient>);
+pub struct SparseScalar(Vec<Term>);
 
 impl SparseScalar {
     /// Decode only the canonical ASCII encoding, with an LF ending each line.
     pub fn decode(wire: &str) -> Result<Self, ScalarError> {
-        decode_wire(wire)
+        decode_wire(wire.as_bytes())
     }
 
     pub fn encode(&self) -> String {
         let mut wire = format!("{VERSION}\n{}\n", self.0.len());
-        for (phase, coeff) in &self.0 {
+        for Term { phase, coefficient } in &self.0 {
             writeln!(
                 wire,
                 "{} {} {} {}",
-                phase.numerator, phase.exponent, coeff.numerator, coeff.exponent
+                phase.numerator, phase.exponent, coefficient.numerator, coefficient.exponent
             )
             .expect("formatting integers into a String succeeds");
         }
@@ -133,21 +141,37 @@ impl SparseScalar {
 
     /// Add exact coefficients at equal phases, removing terms that cancel.
     pub fn checked_add(&self, other: &Self) -> Result<Self, ScalarError> {
-        let mut terms = self.0.clone();
-        for (&phase, &coeff) in &other.0 {
-            if let Some(left) = terms.get(&phase) {
-                match add_coefficients(*left, coeff)? {
-                    Some(sum) => {
-                        terms.insert(phase, sum);
-                    }
-                    None => {
-                        terms.remove(&phase);
-                    }
+        let mut terms = Vec::new();
+        let mut left_index = 0;
+        let mut right_index = 0;
+        while left_index < self.0.len() && right_index < other.0.len() {
+            let left = self.0[left_index];
+            let right = other.0[right_index];
+            match left.phase.cmp(&right.phase) {
+                Ordering::Less => {
+                    terms.push(left);
+                    left_index += 1;
                 }
-            } else {
-                terms.insert(phase, coeff);
+                Ordering::Greater => {
+                    terms.push(right);
+                    right_index += 1;
+                }
+                Ordering::Equal => {
+                    if let Some(coefficient) =
+                        add_coefficients(left.coefficient, right.coefficient)?
+                    {
+                        terms.push(Term {
+                            phase: left.phase,
+                            coefficient,
+                        });
+                    }
+                    left_index += 1;
+                    right_index += 1;
+                }
             }
         }
+        terms.extend_from_slice(&self.0[left_index..]);
+        terms.extend_from_slice(&other.0[right_index..]);
         if terms.len() > MAX_TERMS {
             return Err(ScalarError::Capacity);
         }
@@ -155,50 +179,55 @@ impl SparseScalar {
     }
 }
 
-fn decode_wire(wire: &str) -> Result<SparseScalar, ScalarError> {
+fn decode_wire(wire: &[u8]) -> Result<SparseScalar, ScalarError> {
     if wire.len() > MAX_WIRE_BYTES {
         return Err(ScalarError::Capacity);
     }
-    let mut lines = wire
-        .strip_suffix('\n')
-        .ok_or(ScalarError::InvalidWire)?
-        .split('\n');
-    if lines.next() != Some(VERSION) {
+    if wire.is_empty() || wire[wire.len() - 1] != b'\n' {
         return Err(ScalarError::InvalidWire);
     }
-    let count: usize = decimal(lines.next(), false)?;
-    if count > MAX_TERMS {
-        return Err(ScalarError::Capacity);
+    let wire = &wire[..wire.len() - 1];
+    let mut offset = 0;
+    if take_field(wire, &mut offset, b'\n') != Some(VERSION_BYTES) {
+        return Err(ScalarError::InvalidWire);
     }
-    let mut terms = BTreeMap::new();
-    let mut status = Ok(());
-    for _ in 0..count {
-        status = append_wire_term(&mut terms, lines.next());
-        if status.is_err() {
-            break;
+    let count = decimal(take_field(wire, &mut offset, b'\n'), 0, MAX_TERMS as i128)? as usize;
+    let mut terms: Vec<Term> = Vec::new();
+    let mut failure = None;
+    let mut index = 0;
+    while index < count && failure.is_none() {
+        let previous = terms.last().map(|term| term.phase);
+        match parse_wire_term(take_field(wire, &mut offset, b'\n'), previous) {
+            Ok(term) => terms.push(term),
+            Err(error) => failure = Some(error),
         }
+        index += 1;
     }
-    status?;
-    if lines.next().is_some() {
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    if offset <= wire.len() {
         return Err(ScalarError::InvalidWire);
     }
     Ok(SparseScalar(terms))
 }
 
-fn append_wire_term(
-    terms: &mut BTreeMap<Phase, Coefficient>,
-    line: Option<&str>,
-) -> Result<(), ScalarError> {
-    let mut fields = line.ok_or(ScalarError::InvalidWire)?.split(' ');
+fn parse_wire_term(line: Option<&[u8]>, previous: Option<Phase>) -> Result<Term, ScalarError> {
+    let fields = line.ok_or(ScalarError::InvalidWire)?;
+    let mut offset = 0;
     let phase = Phase {
-        numerator: decimal(fields.next(), false)?,
-        exponent: decimal(fields.next(), false)?,
+        numerator: decimal(take_field(fields, &mut offset, b' '), 0, u64::MAX as i128)? as u64,
+        exponent: decimal(take_field(fields, &mut offset, b' '), 0, u32::MAX as i128)? as u32,
     };
     let coeff = Coefficient {
-        numerator: decimal(fields.next(), true)?,
-        exponent: decimal(fields.next(), false)?,
+        numerator: decimal(
+            take_field(fields, &mut offset, b' '),
+            i64::MIN as i128,
+            i64::MAX as i128,
+        )? as i64,
+        exponent: decimal(take_field(fields, &mut offset, b' '), 0, u32::MAX as i128)? as u32,
     };
-    if fields.next().is_some() {
+    if offset <= fields.len() {
         return Err(ScalarError::InvalidWire);
     }
     if phase.exponent.max(coeff.exponent) > MAX_EXPONENT {
@@ -207,28 +236,61 @@ fn append_wire_term(
     if !phase.valid()
         || coeff.numerator == 0
         || (coeff.exponent != 0 && coeff.numerator % 2 == 0)
-        || terms
-            .last_key_value()
-            .is_some_and(|(previous, _)| previous >= &phase)
+        || previous.is_some_and(|previous| previous >= phase)
     {
         return Err(ScalarError::InvalidWire);
     }
-    terms.insert(phase, coeff);
-    Ok(())
+    Ok(Term {
+        phase,
+        coefficient: coeff,
+    })
 }
 
-fn decimal<T: std::str::FromStr>(field: Option<&str>, signed: bool) -> Result<T, ScalarError> {
+// The cursor at the slice length denotes one remaining empty field. A cursor
+// one past the length denotes exhaustion. Every slice is bounded by MAX_WIRE_BYTES.
+fn take_field<'a>(bytes: &'a [u8], offset: &mut usize, separator: u8) -> Option<&'a [u8]> {
+    let start = *offset;
+    if start > bytes.len() {
+        return None;
+    }
+    let mut end = start;
+    while end < bytes.len() && bytes[end] != separator {
+        end += 1;
+    }
+    *offset = end + 1;
+    Some(&bytes[start..end])
+}
+
+fn decimal(field: Option<&[u8]>, min: i128, max: i128) -> Result<i128, ScalarError> {
     let field = field.ok_or(ScalarError::InvalidWire)?;
-    let digits = if signed {
-        field.strip_prefix('-').unwrap_or(field)
-    } else {
-        field
-    };
-    if digits.is_empty()
-        || !digits.bytes().all(|byte| byte.is_ascii_digit())
-        || (digits.starts_with('0') && field != "0")
-    {
+    let negative = min < 0 && !field.is_empty() && field[0] == b'-';
+    let digits = if negative { &field[1..] } else { field };
+    if digits.is_empty() || (digits[0] == b'0' && (negative || digits.len() != 1)) {
         return Err(ScalarError::InvalidWire);
     }
-    field.parse().map_err(|_| ScalarError::Capacity)
+    // Check spelling before magnitude. An oversized field with an invalid
+    // byte is malformed, even if its prefix already exceeds the bound.
+    let mut index = 0;
+    while index < digits.len() && digits[index].wrapping_sub(b'0') < 10 {
+        index += 1;
+    }
+    if index != digits.len() {
+        return Err(ScalarError::InvalidWire);
+    }
+    // All supported destination types fit in 20 decimal digits. Accumulating
+    // that many digits in i128 cannot overflow.
+    if digits.len() > 20 {
+        return Err(ScalarError::Capacity);
+    }
+    let mut magnitude = 0i128;
+    let mut index = 0;
+    while index < digits.len() {
+        magnitude = magnitude * 10 + (digits[index] - b'0') as i128;
+        index += 1;
+    }
+    let value = if negative { -magnitude } else { magnitude };
+    if value < min || value > max {
+        return Err(ScalarError::Capacity);
+    }
+    Ok(value)
 }

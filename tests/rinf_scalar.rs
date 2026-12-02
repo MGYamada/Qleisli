@@ -1,5 +1,6 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use qleisli::exact_scalar::{ScalarError, SparseScalar};
+use std::fmt::Write;
 
 #[test]
 fn canonical_addition_matches_the_reference_bytes() {
@@ -83,4 +84,45 @@ fn transport_rejects_malformed_and_over_capacity_input() {
     ] {
         assert_eq!(SparseScalar::decode(wire), Err(ScalarError::Capacity));
     }
+}
+
+#[test]
+fn wire_error_precedence_and_ascii_fields_are_stable() {
+    for (term, expected) in [
+        ("0 0 9999999999999999999999x 0", ScalarError::InvalidWire),
+        ("0 0 99999999999999999999999 0 extra", ScalarError::Capacity),
+        ("0 0 1 1000001 extra", ScalarError::InvalidWire),
+        ("0 0 1 1000001", ScalarError::Capacity),
+        ("0 0 1 0 ", ScalarError::InvalidWire),
+        ("0 0  1 0", ScalarError::InvalidWire),
+        ("0 0 1\t0", ScalarError::InvalidWire),
+        ("0 0 １ 0", ScalarError::InvalidWire),
+        ("0 0 1\u{a0}0", ScalarError::InvalidWire),
+    ] {
+        let wire = format!("rinfty-sparse-v1\n1\n{term}\n");
+        assert_eq!(SparseScalar::decode(&wire), Err(expected), "{term:?}");
+    }
+    let wide_phase = "rinfty-sparse-v1\n1\n18446744073709551615 65 -9223372036854775808 0\n";
+    assert_eq!(
+        SparseScalar::decode(wide_phase).unwrap().encode(),
+        wide_phase
+    );
+}
+
+#[test]
+fn ordered_merge_measures_the_support_after_cancellation() {
+    let mut full = String::from("rinfty-sparse-v1\n4096\n");
+    let mut expected = String::from("rinfty-sparse-v1\n4096\n0 0 1 0\n");
+    for numerator in (1..8192).step_by(2) {
+        writeln!(full, "{numerator} 14 1 0").unwrap();
+        if numerator != 8191 {
+            writeln!(expected, "{numerator} 14 1 0").unwrap();
+        }
+    }
+    let full = SparseScalar::decode(&full).unwrap();
+    let only_new_term = SparseScalar::decode("rinfty-sparse-v1\n1\n0 0 1 0\n").unwrap();
+    assert_eq!(full.checked_add(&only_new_term), Err(ScalarError::Capacity));
+    let update = SparseScalar::decode("rinfty-sparse-v1\n2\n0 0 1 0\n8191 14 -1 0\n").unwrap();
+    assert_eq!(full.checked_add(&update).unwrap().encode(), expected);
+    assert_eq!(update.checked_add(&full).unwrap().encode(), expected);
 }
