@@ -84,6 +84,8 @@ development milestones from the scope of their evidence.
   and capacity refusal at intermediate and final bounds.
   Prove that the extracted Rust phase lookup selects the same R₃ basis slots
   as Lean and that the public inverse returns absence for outside support.
+  Match all four coordinates collected from a phase-ordered scalar to
+  the production Lean lookups.
   Match the extracted legacy dyadic constructor to Lean on exact reduction,
   canonical zero and the denominator capacity check. Verify the extracted
   four-coordinate constructor against those Lean reductions.

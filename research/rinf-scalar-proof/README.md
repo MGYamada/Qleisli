@@ -136,8 +136,10 @@ model and the independent production Lean scalar before checking the proofs.
   stored terms or the same capacity error, including when signed Rust
   intermediates overflow before narrowing.
 - `LegacyReverseSupport.lean` checks the extracted Rust lookup against the
-  four Lean basis phases. The public Rust inverse returns absence whenever
-  the production Lean inverse sees a phase outside that basis.
+  four Lean basis phases. The collection loop agrees with Lean's support
+  test and, on strictly ordered phases, with all four coordinate lookups.
+  The public Rust inverse returns absence whenever the production Lean
+  inverse sees a phase outside that basis.
 - `LegacyReverseDyadic.lean` relates the extracted Rust legacy coordinate
   constructor to the production Lean coordinate reducer. It checks canonical
   zero, exact cancellation of powers of two and the exponent limit after

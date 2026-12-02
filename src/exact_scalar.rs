@@ -378,14 +378,17 @@ impl SparseScalar {
         Ok(Self(terms))
     }
 
-    /// Recover the legacy coordinates. Returns `None` for support outside the four legacy phases.
-    pub fn checked_to_legacy(&self) -> Result<Option<Exact>, ScalarError> {
+    #[allow(
+        clippy::question_mark,
+        reason = "Pinned Aeneas extracts explicit Option branches and leaves Option Try methods opaque"
+    )]
+    fn legacy_basis_coordinates(&self) -> Option<[(i128, u32); 4]> {
         let mut coordinates = [(0, 0); 4];
         let mut index = 0;
         while index < self.0.len() {
             let term = self.0[index];
             let Some(basis_index) = legacy_phase_index(term.phase) else {
-                return Ok(None);
+                return None;
             };
             coordinates[basis_index] = (
                 i128::from(term.coefficient.numerator),
@@ -393,6 +396,14 @@ impl SparseScalar {
             );
             index += 1;
         }
+        Some(coordinates)
+    }
+
+    /// Recover the legacy coordinates. Returns `None` for support outside the four legacy phases.
+    pub fn checked_to_legacy(&self) -> Result<Option<Exact>, ScalarError> {
+        let Some(coordinates) = self.legacy_basis_coordinates() else {
+            return Ok(None);
+        };
         let [a, (u, u_exponent), c, (v, v_exponent)] = coordinates;
         let exponent = u_exponent.max(v_exponent);
         if u_exponent != v_exponent && exponent >= MAX_DENOMINATOR_BITS {
