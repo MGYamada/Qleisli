@@ -666,6 +666,41 @@ def checkedAdd (a b : Scalar) : Except Error Scalar := do
 def checkedNeg (scalar : Scalar) : Except Error Scalar :=
   (scalar.terms.mapM Term.checkedNeg).map Scalar.mk
 
+/-- The term operation used by public sign reversal. -/
+def termNegReference (term : Term) : Except Error Term := term.checkedNeg
+
+theorem termNegReference_spec (term : Term)
+    (fits : -((2 : Int) ^ 63) ≤ term.coefficient.numerator ∧ term.coefficient.numerator < (2 : Int) ^ 63) :
+    termNegReference term = if term.coefficient.numerator = -((2 : Int) ^ 63) then .error .capacity
+      else .ok { term with coefficient := { term.coefficient with numerator := -term.coefficient.numerator } } := by
+  have signFits : coefficientFits (-term.coefficient.numerator) = true ↔
+      term.coefficient.numerator ≠ -((2 : Int) ^ 63) := by
+    simp only [coefficientFits, signedLimit, Bool.and_eq_true]
+    obtain ⟨lower, upper⟩ := fits
+    constructor
+    · rintro ⟨_, bound⟩
+      have strict := of_decide_eq_true bound
+      omega
+    · intro notMinimum
+      exact ⟨decide_eq_true (by omega), decide_eq_true (by omega)⟩
+  unfold termNegReference Term.checkedNeg
+  by_cases minimum : term.coefficient.numerator = -((2 : Int) ^ 63)
+  · have rejected : coefficientFits (-term.coefficient.numerator) = false :=
+      Bool.eq_false_iff.mpr (fun ok => signFits.mp ok minimum)
+    simp only [rejected, Bool.not_false, ite_true]
+    split
+    · rfl
+    · contradiction
+  · simp only [signFits.mpr minimum, Bool.not_true, Bool.false_eq_true, ite_false]
+    split
+    · contradiction
+    · rfl
+
+theorem checkedNeg_terms (scalar : Scalar) :
+    (checkedNeg scalar).map Scalar.terms = scalar.terms.mapM termNegReference := by
+  unfold checkedNeg termNegReference
+  cases scalar.terms.mapM Term.checkedNeg <;> rfl
+
 /-- Subtract equal-phase coefficients before normalization and narrowing. -/
 def checkedSub (left right : Scalar) : Except Error Scalar := do
   let state ← forIn ([:left.terms.length + right.terms.length] : Std.Legacy.Range)
@@ -955,6 +990,8 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms Coefficient.combine_value
 #print axioms Coefficient.combine_zero
 #print axioms Term.checkedNeg_coordinates
+#print axioms termNegReference_spec
+#print axioms checkedNeg_terms
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec

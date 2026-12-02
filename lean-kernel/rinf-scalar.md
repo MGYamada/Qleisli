@@ -65,8 +65,9 @@ It covers all corresponding operand lists through the 4,096-term input
 limit, including exact output coordinates and typed capacity refusal.
 The extracted Rust and production Lean coefficient subtractors also agree
 for every pair of machine coefficients, including cancellation and refusal.
-These proofs cover coefficients and individual phase keys. Sparse basis
-uniqueness and denotation in the complex embedding remain open.
+The public negation proof relates every corresponding term list and checks
+the exact sign change and typed refusal throughout the extracted Rust loop.
+Sparse basis uniqueness and denotation in the complex embedding remain open.
 
 The Rust extraction experiment uses the actual Cargo library with its locked
 default features and extracts its `exact_scalar` module. Aeneas

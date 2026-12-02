@@ -58,6 +58,9 @@ model and the independent production Lean scalar before checking the proofs.
   nonzero result, and typed refusal for an exponent gap or a normalized
   numerator outside the machine range. It also proves that extracted term
   negation preserves the phase and exponent and refuses the signed minimum.
+- `NegationCorrespondence.lean` proves that the extracted Rust negation loop
+  and production Lean sign reversal return the same mapped terms or capacity
+  error for every corresponding operand support.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both
