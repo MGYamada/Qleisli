@@ -134,7 +134,7 @@ gate. It requires a caller-reviewed exact requirements base, complete acceptance
 evidence and successful same-run validation receipts for the actual candidate
 and artifacts. Source identity checks cannot stand in for live Lean replay.
 Missing or mismatched required evidence prevents a ready result. The
-[stable v0.3.0 audit](../../../release/v0.3.0-evidence/README.md) records the
+[stable v0.3.0 audit](https://github.com/MGYamada/Qleisli/blob/bd63cf69b5c083034521fb21082ceed599f3166d/release/v0.3.0-evidence/README.md) records the
 successful scoped pre-tag and tag checks and the later maintainer decision.
 The broader binding obligations retain their pending status.
 The remaining [constitutional CI work](https://github.com/MGYamada/Qleisli/issues/141)
