@@ -37,6 +37,8 @@ default features and the entry `exact_scalar::add_coefficients`. Aeneas
 the version planned in #469. The production checker still uses Lean 4.30.0.
 Explicit divisibility and narrowing checks keep the extracted arithmetic free
 of opaque declarations for integer conversion or trailing-zero counts.
+The extraction experiment proves that an exponent gap of at least 64 returns
+the typed capacity error in both operand orders. [Proof and reproduction](../research/rinf-scalar-proof/README.md).
 
 The pilot gate needs checked correspondence between the executed Rust and Lean
 code, including canonical encode/decode and typed capacity refusal. It also
