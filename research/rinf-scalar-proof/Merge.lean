@@ -322,6 +322,188 @@ private theorem merge_step_bounds (left right : SparseScalar) (terms : Vec Term)
   dsimp only
   omega
 
+private abbrev ReferenceAnswer := core.result.Result (List Term) ScalarError
+
+private def referenceFinish (terms : List Term) : ReferenceAnswer :=
+  if MAX_TERMS.val < terms.length then .Err .Capacity else .Ok terms
+
+-- Fuel is at least the sum of the two input lengths at the checked entry point.
+private def referenceMerge : Nat → List Term → List Term → List Term → Result ReferenceAnswer
+  | 0, left, right, accumulator => .ok (referenceFinish (accumulator ++ left ++ right))
+  | fuel + 1, left, right, accumulator =>
+    match left, right with
+    | leftHead :: _, rightHead :: _ => do
+      let choice ← mergeStep leftHead rightHead
+      match choice with
+      | .Err error => .ok (.Err error)
+      | .Ok update =>
+        referenceMerge fuel (left.drop update.leftAdvance)
+          (right.drop update.rightAdvance) (accumulator ++ update.term.toList)
+    | _, _ => .ok (referenceFinish (accumulator ++ left ++ right))
+
+private theorem reference_left_empty (fuel : Nat) (right accumulator : List Term) :
+    referenceMerge fuel [] right accumulator = .ok (referenceFinish (accumulator ++ [] ++ right)) := by
+  cases fuel <;> rfl
+
+private theorem reference_right_empty (fuel : Nat) (left accumulator : List Term) :
+    referenceMerge fuel left [] accumulator = .ok (referenceFinish (accumulator ++ left ++ [])) := by
+  cases fuel <;> cases left <;> rfl
+
+private theorem reference_open (fuel : Nat) (left right accumulator : List Term)
+    (leftHead rightHead : Term) (leftTail rightTail : List Term)
+    (leftCons : left = leftHead :: leftTail) (rightCons : right = rightHead :: rightTail) :
+    referenceMerge (fuel + 1) left right accumulator =
+      Std.bind (mergeStep leftHead rightHead) (fun choice =>
+        match choice with
+        | .Err error => .ok (.Err error)
+        | .Ok update => referenceMerge fuel (left.drop update.leftAdvance)
+            (right.drop update.rightAdvance) (accumulator ++ update.term.toList)) := by
+  subst left
+  subst right
+  rfl
+
+private def MergeMatches : ReferenceAnswer → MergeAnswer → Prop
+  | .Ok expected, .Ok actual => actual.val = expected
+  | .Err expected, .Err actual => actual = expected
+  | _, _ => False
+
+private theorem finish_matches (terms : List Term) (actual : MergeAnswer)
+    (finished : MergeResult terms actual) : MergeMatches (referenceFinish terms) actual := by
+  cases actual with
+  | Ok value =>
+    have fits : ¬ MAX_TERMS.val < terms.length := Nat.not_lt_of_ge finished.2
+    simpa only [referenceFinish, fits, ite_false, MergeMatches] using finished.1
+  | Err error =>
+    rw [referenceFinish, ite_eq_left finished.2]
+    exact finished.1
+
+private theorem finish_matches_reference (fuel : Nat) (left right : SparseScalar) (terms : Vec Term)
+    (leftIndex rightIndex : Usize)
+    (leftWithin : leftIndex.val ≤ left.length) (rightWithin : rightIndex.val ≤ right.length)
+    (exhausted : leftIndex.val = left.length ∨ rightIndex.val = right.length)
+    (fits : terms.length + (left.length - leftIndex.val) +
+      (right.length - rightIndex.val) ≤ Usize.max)
+    (expected : ReferenceAnswer)
+    (ran : referenceMerge fuel (left.val.drop leftIndex.val) (right.val.drop rightIndex.val)
+      terms.val = .ok expected) :
+    SparseScalar.checked_add_loop left right terms leftIndex rightIndex ⦃ MergeMatches expected ⦄ := by
+  have equation : expected = referenceFinish
+      (terms.val ++ left.val.drop leftIndex.val ++ right.val.drop rightIndex.val) := by
+    rcases exhausted with leftEnd | rightEnd
+    · have empty : left.val.drop leftIndex.val = [] := List.drop_eq_nil_iff.2 leftEnd.ge
+      rw [empty, reference_left_empty] at ran
+      rw [empty]
+      exact (Result.ok_injective ran).symm
+    · have empty : right.val.drop rightIndex.val = [] := List.drop_eq_nil_iff.2 rightEnd.ge
+      rw [empty, reference_right_empty] at ran
+      rw [empty]
+      exact (Result.ok_injective ran).symm
+  subst expected
+  apply spec_mono (finish_merge left right terms leftIndex rightIndex
+    leftWithin rightWithin exhausted fits)
+  intro actual observed
+  exact finish_matches _ actual observed
+
+private theorem bind_returns_input {α β : Type} (input : Result α) (next : α → Result β)
+    (value : β) (ran : Std.bind input next = .ok value) :
+    ∃ actual, input = .ok actual := by
+  cases input using Result.cases with
+  | ret actual => exact ⟨actual, rfl⟩
+  | vis event continuation => simp at ran
+  | div => simp at ran
+
+private theorem failed_step (left right : SparseScalar) (terms : Vec Term)
+    (leftIndex rightIndex : Usize) (error : ScalarError) (branch : ControlFlow MergeState MergeAnswer)
+    (matchesStep : StepMatches left right terms leftIndex rightIndex (.Err error) branch) :
+    branch = .done (.Err error) := by
+  cases branch with
+  | cont next => exact matchesStep.elim
+  | done observed =>
+    cases observed with
+    | Ok value => exact matchesStep.elim
+    | Err actual =>
+      change actual = error at matchesStep
+      rw [matchesStep]
+
+private theorem merge_loop_matches_reference (fuel : Nat) (left right : SparseScalar)
+    (terms : Vec Term) (leftIndex rightIndex : Usize)
+    (leftWithin : leftIndex.val ≤ left.length) (rightWithin : rightIndex.val ≤ right.length)
+    (enoughFuel : (left.length - leftIndex.val) + (right.length - rightIndex.val) ≤ fuel)
+    (fits : terms.length + (left.length - leftIndex.val) +
+      (right.length - rightIndex.val) ≤ Usize.max)
+    (expected : ReferenceAnswer)
+    (ran : referenceMerge fuel (left.val.drop leftIndex.val) (right.val.drop rightIndex.val)
+      terms.val = .ok expected) :
+    SparseScalar.checked_add_loop left right terms leftIndex rightIndex ⦃ MergeMatches expected ⦄ := by
+  induction fuel generalizing terms leftIndex rightIndex with
+  | zero =>
+    exact finish_matches_reference _ left right terms leftIndex rightIndex leftWithin rightWithin
+      (Or.inl (by omega)) fits expected ran
+  | succ fuel ih =>
+    by_cases leftOpen : leftIndex.val < left.length
+    · by_cases rightOpen : rightIndex.val < right.length
+      · have leftCons := List.drop_eq_getElem_cons leftOpen
+        have rightCons := List.drop_eq_getElem_cons rightOpen
+        rw [reference_open _ _ _ _ _ _ _ _ leftCons rightCons] at ran
+        obtain ⟨choice, stepped⟩ := bind_returns_input _ _ _ ran
+        rw [stepped, Std.bind_ok] at ran
+        have room : terms.length < Usize.max := by omega
+        unfold SparseScalar.checked_add_loop
+        rw [loop.eq_def]
+        apply spec_bind (extracted_open_merge_step left right terms leftIndex rightIndex
+          leftOpen rightOpen room choice stepped)
+        intro branch post
+        cases choice with
+        | Err error =>
+          rw [failed_step _ _ _ _ _ _ _ post]
+          dsimp only
+          have exactError : (core.result.Result.Err error : ReferenceAnswer) = expected := Result.ok_injective ran
+          rw [← exactError]
+          simp [MergeMatches]
+        | Ok update =>
+          cases branch with
+          | done result => exact post.elim
+          | cont next =>
+            have bounds := merge_step_bounds left right terms leftIndex rightIndex leftOpen rightOpen
+              update stepped next post
+            rcases next with ⟨sourceLeft, sourceRight, nextTerms, nextLeft, nextRight⟩
+            dsimp only at bounds
+            rcases bounds with ⟨nextLeftWithin, nextRightWithin, decreases, nextFits⟩
+            rcases post with ⟨sameLeft, sameRight, appended, advancedLeft, advancedRight⟩
+            subst sourceLeft
+            subst sourceRight
+            have ldrop : left.val.drop nextLeft.val =
+                (left.val.drop leftIndex.val).drop update.leftAdvance := by
+              rw [List.drop_drop, advancedLeft]
+            have rdrop : right.val.drop nextRight.val =
+                (right.val.drop rightIndex.val).drop update.rightAdvance := by
+              rw [List.drop_drop, advancedRight]
+            have nextRan : referenceMerge fuel (left.val.drop nextLeft.val)
+                (right.val.drop nextRight.val) nextTerms.val = .ok expected := by
+              rw [ldrop, rdrop, appended]
+              exact ran
+            change SparseScalar.checked_add_loop left right nextTerms nextLeft nextRight ⦃ _ ⦄
+            exact ih nextTerms nextLeft nextRight nextLeftWithin nextRightWithin
+              (by omega) (by omega) nextRan
+      · exact finish_matches_reference _ left right terms leftIndex rightIndex leftWithin rightWithin
+          (Or.inr (by omega)) fits expected ran
+    · exact finish_matches_reference _ left right terms leftIndex rightIndex leftWithin rightWithin
+        (Or.inl (by omega)) fits expected ran
+
+/-- If the reference returns an answer and the total input size fits in a
+machine word, extracted public addition returns the same terms or typed error. -/
+theorem extracted_checked_add_matches_reference (left right : SparseScalar)
+    (fits : left.length + right.length ≤ Usize.max)
+    (expected : ReferenceAnswer)
+    (ran : referenceMerge (left.length + right.length) left.val right.val [] = .ok expected) :
+    SparseScalar.checked_add left right ⦃ MergeMatches expected ⦄ := by
+  apply merge_loop_matches_reference (left.length + right.length)
+  · simp
+  · simp
+  · simp
+  · simpa using fits
+  · simpa using ran
+
 #print axioms extracted_add_empty_left
 #print axioms extracted_add_empty_right
 #print axioms extracted_add_empty_left_refuses
@@ -329,3 +511,4 @@ private theorem merge_step_bounds (left right : SparseScalar) (terms : Vec Term)
 #print axioms extracted_open_merge_step
 #print axioms merge_step_advances
 #print axioms merge_step_bounds
+#print axioms extracted_checked_add_matches_reference
