@@ -630,25 +630,36 @@ fn hierarchy_execute(
         "unitary"
     };
     let checking_error = |error| Failure::hierarchy(error, profile, scope);
-    if options.paradigm.is_some() && proposal.is_instrument() {
-        return Err(Failure::new(
-            "unsupported",
-            "explicit coefficient selection currently requires a pure hierarchy request",
-        ));
-    }
+    let coefficient_field = |checked: &hierarchical::NativeChecked| {
+        checked
+            .coefficient_paradigm()
+            .map_or_else(String::new, |p| {
+                format!(",\"coefficient_paradigm\":{}", quoted(p.as_str()))
+            })
+    };
     if proposal.is_instrument() {
-        let checked = match request {
-            PreparedRequest::NamedQpe(binding) => kernel.check_qpe_instrument_native(
+        let checked = match (request, options.paradigm) {
+            (PreparedRequest::NamedQpe(_), Some(_)) => {
+                return Err(Failure::new(
+                    "unsupported",
+                    "explicit coefficient selection is unavailable for a named QPE request",
+                ));
+            }
+            (PreparedRequest::NamedQpe(binding), None) => kernel.check_qpe_instrument_native(
                 proposal.payload(),
                 binding.request(),
                 binding.candidate(),
             ),
-            PreparedRequest::Composition { bytes, .. } => {
+            (PreparedRequest::Composition { bytes, .. }, Some(paradigm)) => {
+                kernel.check_instrument_native_in_paradigm(proposal.payload(), bytes, paradigm)
+            }
+            (PreparedRequest::Composition { bytes, .. }, None) => {
                 kernel.check_instrument_native(proposal.payload(), bytes)
             }
         }
         .map_err(checking_error)?;
         proposal.validate_initialization_moves_native(&checked)?;
+        let coefficient = coefficient_field(&checked);
         if options.command == "check" {
             let profile = if isometry {
                 "sized-isometry"
@@ -656,7 +667,7 @@ fn hierarchy_execute(
                 "sized-instrument"
             };
             return Ok(format!(
-                "{{\"status\":\"checked\",\"profile\":\"{profile}\",\"contract\":\"{contract}\",{verification},{}}}",
+                "{{\"status\":\"checked\",\"profile\":\"{profile}\",\"contract\":\"{contract}\",{verification},{}{coefficient}}}",
                 super::check_report::ArtifactReport::from_checker(
                     checked.checker(),
                     checked.request().is_some(),
@@ -677,7 +688,7 @@ fn hierarchy_execute(
                 },
             )?;
             return Ok(format!(
-                "{{\"measured_bits\":{},\"outcomes\":{:?},{verification}}}",
+                "{{\"measured_bits\":{},\"outcomes\":{:?},{verification}{coefficient}}}",
                 output.measured_bits,
                 output.shots.iter().map(|s| s.outcome).collect::<Vec<_>>()
             ));
@@ -693,12 +704,12 @@ fn hierarchy_execute(
             // Preserve the actual unnormalized coefficient vector, including
             // its scalar phase. Shape checking is not an isometry proof.
             return Ok(format!(
-                "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}}}",
+                "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}{coefficient}}}",
                 output.residual_quantum_bits, output.branches[0]
             ));
         }
         Ok(format!(
-            "{{\"measured_bits\":{},\"residual_bits\":{},\"branches\":{:?},{verification}}}",
+            "{{\"measured_bits\":{},\"residual_bits\":{},\"branches\":{:?},{verification}{coefficient}}}",
             output.measured_bits, output.residual_quantum_bits, output.branches
         ))
     } else {
@@ -725,11 +736,7 @@ fn hierarchy_execute(
                 checked
             }
         };
-        let coefficient = checked
-            .coefficient_paradigm()
-            .map_or_else(String::new, |p| {
-                format!(",\"coefficient_paradigm\":{}", quoted(p.as_str()))
-            });
+        let coefficient = coefficient_field(&checked);
         if options.command == "check" {
             return Ok(format!(
                 "{{\"status\":\"checked\",\"profile\":\"sized-unitary\",\"contract\":\"{contract}\",{verification},{}{coefficient}}}",

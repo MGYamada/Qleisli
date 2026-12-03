@@ -13,7 +13,7 @@ pub(super) const USAGE: &str =
   [--operation-type=name.parameter=TYPE] (repeat)
   [--ir-profile=auto|raw|hierarchy] [--lean-kernel=PATH]
   [--request=PATH | --qpe-provider=PATH] [--format=json]
-  [--paradigm=R_3|R_infinity] selects coefficients for a pure hierarchy.
+  [--paradigm=R_3|R_infty] selects coefficients for a hierarchy request.
   [--basis=N] [--shots=N --seed=N] [--output=PATH]
   --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
@@ -182,7 +182,7 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             "paradigm" => {
                 result.paradigm = Some(match value {
                     "R_3" => CoefficientParadigm::R3,
-                    "R_infinity" | "R_infty" => CoefficientParadigm::RInfinity,
+                    "R_infty" | "R_infinity" => CoefficientParadigm::RInfinity,
                     _ => return None,
                 });
             }

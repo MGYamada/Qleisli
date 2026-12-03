@@ -935,3 +935,101 @@ fn native_hierarchy_compares_independent_exact_dyadic_turns() {
         "contract"
     );
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_instrument_checks_exact_circuit_request_and_typed_inclusion() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let source = include_str!(
+        "fixtures/authoring_sessions/explicit-instrument-coefficients-v031/attempt-02/main.qli"
+    );
+    let propose = |angle: &str| {
+        let source = source.replace("1,4", angle);
+        ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+            .unwrap()
+            .instantiate("main::route", BTreeMap::new(), BTreeMap::new())
+            .unwrap()
+            .elaborate_with_sparse_phases()
+            .unwrap()
+            .lower()
+            .unwrap()
+    };
+    let actual = propose("2,4");
+    let required = propose("1,3");
+    let different = propose("1,4");
+    let artifact = actual.payload();
+    let request = required.comparison_request();
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+
+    let r3 = kernel
+        .check_instrument_native_in_paradigm(artifact, request, Domain::R3)
+        .unwrap();
+    assert!(r3.is_instrument());
+    assert_eq!(r3.coefficient_paradigm(), Some(Domain::R3));
+    let included = kernel.check_r3_inclusion_native(&r3).unwrap();
+    assert!(included.is_instrument());
+    assert_eq!(included.payload(), artifact);
+    assert_eq!(included.request(), Some(request));
+    assert_eq!(included.coefficient_paradigm(), Some(Domain::RInfinity));
+    assert_eq!(included.coefficient_inclusion_source(), Some(Domain::R3));
+
+    let limits = ExecutionLimits {
+        max_amplitudes: 64,
+        max_steps: 128,
+    };
+    let input = [[1.0, 0.0]];
+    let original = r3.execute_instrument(&input, 1, limits).unwrap();
+    let embedded = included.execute_instrument(&input, 1, limits).unwrap();
+    assert_eq!(embedded.measured_bits, 1);
+    assert_eq!(embedded.residual_quantum_bits, 0);
+    assert_eq!(embedded.branches, original.branches);
+    let theta = std::f64::consts::TAU / 8.0;
+    let wanted = [
+        [(1.0 + theta.cos()) / 2.0, theta.sin() / 2.0],
+        [(1.0 - theta.cos()) / 2.0, -theta.sin() / 2.0],
+    ];
+    assert_eq!(embedded.branches.len(), wanted.len());
+    for (branch, expected) in embedded.branches.iter().zip(wanted) {
+        assert_eq!(branch.len(), 1);
+        for (actual, expected) in branch[0].iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-12, "{branch:?}");
+        }
+    }
+
+    assert_eq!(
+        kernel
+            .check_instrument_native_in_paradigm(
+                artifact,
+                different.comparison_request(),
+                Domain::RInfinity,
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+    let request = std::str::from_utf8(request).unwrap();
+    let (before, readout) = request.split_once("\"readout\":").unwrap();
+    let (readout_prefix, owners) = readout.split_once("\"owners\":[").unwrap();
+    let (owner, after) = owners.split_once(']').unwrap();
+    assert!(!owner.is_empty());
+    let missing_owner = format!("{before}\"readout\":{readout_prefix}\"owners\":[]{after}");
+    assert_eq!(
+        kernel
+            .check_instrument_native_in_paradigm(
+                artifact,
+                missing_owner.as_bytes(),
+                Domain::RInfinity,
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+}

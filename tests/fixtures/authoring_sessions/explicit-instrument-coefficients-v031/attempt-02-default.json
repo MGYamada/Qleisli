@@ -1,0 +1,49 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "--format=json",
+    "run",
+    "--entry=main::route",
+    "--module=main=/private/tmp/qleisli-309-instrument-initial/attempt-02/main.qli",
+    "--ir-profile=hierarchy",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel"
+  ],
+  "recorded_utc": "2026-12-03T13:01:50Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "measured_bits": 1,
+      "residual_bits": 0,
+      "branches": [
+        [
+          [
+            0.9619397662556435,
+            0.19134171618254492
+          ]
+        ],
+        [
+          [
+            0.038060233744356686,
+            -0.19134171618254492
+          ]
+        ]
+      ],
+      "verification": {
+        "scope": "producer-consistency",
+        "request_origin": "producer",
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "entry": "main::route",
+      "ir_profile": "hierarchy",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "stderr": ""
+}

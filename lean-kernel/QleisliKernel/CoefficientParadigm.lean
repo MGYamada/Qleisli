@@ -12,7 +12,7 @@ inductive Paradigm where
 
 def Paradigm.name : Paradigm → String
   | .r3 => "R_3"
-  | .rInfinity => "R_infinity"
+  | .rInfinity => "R_infty"
 
 /-- Only phase keys determine the cyclotomic level. Dyadic coefficient
 denominators are permitted in both domains. -/

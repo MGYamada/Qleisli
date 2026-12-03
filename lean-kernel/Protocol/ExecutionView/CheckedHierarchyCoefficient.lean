@@ -1,7 +1,7 @@
 import Protocol.ExecutionView.Native
 import QleisliKernel.CoefficientParadigm
 
-/-! Explicit coefficient admission for the checked pure hierarchy.
+/-! Explicit coefficient admission for checked hierarchy requests.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchyCoefficient
 
@@ -10,18 +10,20 @@ open QleisliKernel.Hierarchical
 open CheckedHierarchy.Modes (Core Inspected)
 
 inductive Profile where
-  | composition | control | fourier
+  | composition | control | fourier | instrument
   deriving DecidableEq, Repr
 
 def Profile.mode : Profile → CheckedHierarchy.Modes.Mode
   | .composition => .request
   | .control => .controlRequest
   | .fourier => .fourier
+  | .instrument => .instrument
 
 def Profile.code : Profile → Nat
   | .composition => 0
   | .control => 1
   | .fourier => 2
+  | .instrument => 3
 
 def phaseAdmitted (paradigm : Paradigm) (j k : Nat) : Bool :=
   match RInfScalar.checkedPhase (Int.ofNat j) k with
@@ -59,6 +61,8 @@ def coreAdmitted (paradigm : Paradigm) : Core → Bool
     packet.request.meanings.all (fun item => meaningAdmitted paradigm item.body)
   | .fourier packet _ => artifactAdmitted paradigm packet.artifact &&
     phaseAdmitted paradigm 1 packet.request.width
+  | .instrument packet _ => artifactAdmitted paradigm packet.packet.artifact &&
+    packet.request.circuit.meanings.all (fun item => meaningAdmitted paradigm item.body)
   | _ => false
 
 private theorem phaseAdmitted_weaken (j k : Nat) (ok : phaseAdmitted .r3 j k = true) :
@@ -100,7 +104,10 @@ theorem coreAdmitted_weaken (core : Core) (ok : coreAdmitted .r3 core = true) :
   | fourier p c =>
     simp only [coreAdmitted,Bool.and_eq_true] at ok ⊢
     exact ⟨artifactAdmitted_weaken _ ok.1,phaseAdmitted_weaken _ _ ok.2⟩
-  | inspect _ _ _ | instrument _ _ | qpeInstrument _ _ => cases ok
+  | instrument p c =>
+    simp only [coreAdmitted,Bool.and_eq_true] at ok ⊢
+    exact ⟨artifactAdmitted_weaken _ ok.1,meaningsAdmitted_weaken _ ok.2⟩
+  | inspect _ _ _ | qpeInstrument _ _ => cases ok
 
 inductive Obligation where
   | membership (paradigm : Paradigm)
@@ -126,6 +133,8 @@ private def visits : Core → Nat
   | .request packet _ =>
     1 + packet.artifact.definitions.size + packet.artifact.meanings.size + packet.request.meanings.size
   | .fourier packet _ => 1 + packet.artifact.definitions.size + packet.artifact.meanings.size
+  | .instrument packet _ => 1 + packet.packet.artifact.definitions.size +
+      packet.packet.artifact.meanings.size + packet.request.circuit.meanings.size
   | _ => 1
 
 structure Checked where
@@ -162,6 +171,7 @@ private def selection (original : ByteArray) : Except Gate.Error (Obligation × 
     | 0 => pure Profile.composition
     | 1 => pure Profile.control
     | 2 => pure Profile.fourier
+    | 3 => pure Profile.instrument
     | _ => throw .packet
   return (obligation, profile)
 
@@ -204,7 +214,7 @@ theorem run_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
 /-- Tie exact phase correspondence to the independently checked request in
 the same packet whose executable view was compared. -/
 theorem run_request_root (bytes : ByteArray) (checked : Checked) (work left : Nat)
-    (requestProfile : checked.profile ≠ .fourier)
+    (requestProfile : checked.profile.mode = .request ∨ checked.profile.mode = .controlRequest)
     (ok : (run bytes).run work = (.ok checked,left)) :
     ∃ input packet structural,
       Packet.read bytes = .ok input ∧
@@ -215,8 +225,6 @@ theorem run_request_root (bytes : ByteArray) (checked : Checked) (work left : Na
   obtain ⟨input,before,after,read,_,_,matched⟩ := run_binding bytes checked work left ok
   obtain ⟨binding⟩ := CheckedHierarchy.Modes.checkMode_binding _ _ _ _ before after true matched
   have original := binding.inspection.original
-  have mode : checked.profile.mode = .request ∨ checked.profile.mode = .controlRequest := by
-    cases h : checked.profile <;> simp_all [Profile.mode]
   cases h : checked.hierarchy.core with
   | request packet structural =>
     rw [h] at original
@@ -225,7 +233,30 @@ theorem run_request_root (bytes : ByteArray) (checked : Checked) (work left : Na
   | inspect _ _ _ | fourier _ _ | instrument _ _ | qpeInstrument _ _ =>
     rw [h] at original
     simp [CheckedHierarchy.Modes.CoreBound] at original
-    rcases mode with request | control <;> simp_all
+    rcases requestProfile with request | control <;> simp_all
+
+/-- The original instrument and compared execution view share the same
+preparation, exact-domain circuit and ordered readout checks. -/
+theorem run_instrument_bound (bytes : ByteArray) (checked : Checked) (work left : Nat)
+    (profile : checked.profile = .instrument)
+    (ok : (run bytes).run work = (.ok checked,left)) :
+    ∃ input packet stages,
+      Packet.read bytes = .ok input ∧
+      Protocol.Hierarchical.parseInstrument (input.original.extract 2 input.original.size) = .ok packet ∧
+      checked.hierarchy.core = .instrument packet stages ∧
+      Instrument.checkAll packet.request packet.packet true = .ok stages := by
+  obtain ⟨input,before,after,read,_,_,matched⟩ := run_binding bytes checked work left ok
+  rw [profile] at matched
+  obtain ⟨binding⟩ := CheckedHierarchy.Modes.checkMode_binding _ _ _ _ before after true matched
+  have original := binding.inspection.original
+  cases h : checked.hierarchy.core with
+  | instrument packet stages =>
+    rw [h] at original
+    obtain ⟨_,parsed,instrument⟩ := original
+    exact ⟨input,packet,stages,read,parsed,rfl,instrument⟩
+  | request _ _ | inspect _ _ _ | fourier _ _ | qpeInstrument _ _ =>
+    rw [h] at original
+    simp [CheckedHierarchy.Modes.CoreBound,Profile.mode] at original
 
 theorem run_control_sectors (bytes : ByteArray) (checked : Checked) (work left : Nat)
     (profile : checked.profile = .control)
@@ -269,6 +300,7 @@ theorem run_inclusion (bytes : ByteArray) (checked : Checked) (work left : Nat)
 #print axioms run_inclusion
 #print axioms run_control_sectors
 #print axioms run_request_root
+#print axioms run_instrument_bound
 #print axioms phaseAdmitted_sound
 
 end QleisliKernel.Protocol.ExecutionView.CheckedHierarchyCoefficient

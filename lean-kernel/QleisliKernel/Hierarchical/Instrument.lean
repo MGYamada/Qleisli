@@ -70,8 +70,9 @@ def assemble (request : Request) (packet : Packet) (circuit : Root.Checked) :
 
 /-- The pure graph is freshly checked against the independent request first.
 No producer success flags or previously checked component values are inputs. -/
-def checkAll (request : Request) (packet : Packet) : Except Failure Pending := do
-  let circuit ← Root.checkAll packet.artifact packet.order request.circuit packet.pairs packet.pairOrder
+def checkAll (request : Request) (packet : Packet) (sparsePhases : Bool := false) :
+    Except Failure Pending := do
+  let circuit ← Root.checkAll packet.artifact packet.order request.circuit packet.pairs packet.pairOrder sparsePhases
   assemble request packet circuit
 
 theorem assemble_conditions (request : Request) (packet : Packet)
@@ -112,11 +113,12 @@ theorem assemble_conditions (request : Request) (packet : Packet)
             exact ⟨rfl,by simpa using linked,by simp only [Limits.maxVisits] at *; omega,hp,hr,rfl,by dsimp only; simp only [Limits.maxVisits] at *; omega⟩
 
 theorem checkAll_stages (request : Request) (packet : Packet) (pending : Pending)
-    (accepted : checkAll request packet = .ok pending) :
-    Root.checkAll packet.artifact packet.order request.circuit packet.pairs packet.pairOrder = .ok pending.circuit ∧
+    {sparsePhases : Bool} (accepted : checkAll request packet sparsePhases = .ok pending) :
+    Root.checkAll packet.artifact packet.order request.circuit packet.pairs packet.pairOrder sparsePhases =
+      .ok pending.circuit ∧
     assemble request packet pending.circuit = .ok pending := by
   unfold checkAll at accepted
-  cases hc : Root.checkAll packet.artifact packet.order request.circuit packet.pairs packet.pairOrder with
+  cases hc : Root.checkAll packet.artifact packet.order request.circuit packet.pairs packet.pairOrder sparsePhases with
   | error error => simp [hc,bind,Except.bind] at accepted
   | ok circuit =>
     have rest : assemble request packet circuit = .ok pending := by simpa [hc,bind,Except.bind] using accepted
@@ -125,13 +127,14 @@ theorem checkAll_stages (request : Request) (packet : Packet) (pending : Pending
     exact ⟨rfl,rest⟩
 
 theorem checkAll_budget (request : Request) (packet : Packet) (pending : Pending)
-    (accepted : checkAll request packet = .ok pending) : pending.visits ≤ 2000000 := by
+    {sparsePhases : Bool}
+    (accepted : checkAll request packet sparsePhases = .ok pending) : pending.visits ≤ 2000000 := by
   have stages := checkAll_stages request packet pending accepted
   obtain ⟨_,_,_,_,_,_,budget⟩ := assemble_conditions request packet pending.circuit pending stages.2
   exact budget
 
 theorem checkAll_boundary (request : Request) (packet : Packet) (pending : Pending)
-    (accepted : checkAll request packet = .ok pending) :
+    {sparsePhases : Bool} (accepted : checkAll request packet sparsePhases = .ok pending) :
     packet.preparation.outputs = request.circuit.interface.inputs ∧
     request.readout.inputs = request.circuit.interface.outputs ∧
     packet.readout.outputs = request.outputs := by

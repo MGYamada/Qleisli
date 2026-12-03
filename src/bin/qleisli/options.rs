@@ -54,7 +54,7 @@ source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; -
   --legacy-source-limits cannot be combined with explicit byte limits.
 selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::FUNCTION
   --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy
-  --paradigm=R_3|R_infinity selects exact coefficients for a pure hierarchy.
+  --paradigm=R_3|R_infty selects exact coefficients for a hierarchy request.
   --operation-type=NAME.PARAMETER=TYPE binds a provider's own Basis parameters.
   --type binds exact ordinary Basis types; it is distinct from runtime --basis.
   --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL

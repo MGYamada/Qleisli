@@ -22,7 +22,7 @@ impl CoefficientParadigm {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::R3 => "R_3",
-            Self::RInfinity => "R_infinity",
+            Self::RInfinity => "R_infty",
         }
     }
 

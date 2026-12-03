@@ -637,19 +637,22 @@ scope 1. Each mode reads its own kind of original payload:
 
 ### Explicit coefficient paradigm
 
-Selected pure hierarchy checks and runs accept `--paradigm=R_3` or
-`--paradigm=R_infinity` with `--ir-profile=hierarchy`. `R_infty` is an input
-alias for `R_infinity`. The result reports the paradigm confirmed by Lean
+Selected hierarchy checks and runs accept `--paradigm=R_3` or
+`--paradigm=R_infty` with `--ir-profile=hierarchy` for pure requests and
+composed preparation, circuit and readout requests. Sampling a composed
+instrument accepts the same selection. The CLI also accepts `R_infinity`
+as an input alias. The result reports the paradigm confirmed by Lean
 as `coefficient_paradigm`. Omitting the flag selects the existing
 hierarchy-request behavior.
 
 The `--hierarchy-coefficient-check` mode reads two bytes before the
 original hierarchy payload. The first byte selects R₃ (0) or R∞ (1).
 The first byte can also request canonical R₃ inclusion into R∞ (2).
-The second byte selects a composition request (0), a source control
-request (1), or a named Fourier request (2). The original payload and
-execution view keep their existing profile encodings. The reply begins
-its profile fields with the checked paradigm and the pure request code.
+The second byte selects a pure composition request (0), a source control
+request (1), a named Fourier request (2), or an instrument composition
+request (3). Each request uses its profile encoding for the original payload
+and execution view. The reply begins its profile fields with the checked
+paradigm and request code.
 The same QLR1 digest binds the tags, artifact, request, view and edition.
 
 Lean first checks the underlying request and compares its execution view.
@@ -662,7 +665,7 @@ retains both literal coordinates, and Lean normalizes the phase into the
 sparse carrier before checking its domain. The legacy hierarchy paths retain
 the exponent cap of eight.
 
-An independent pure hierarchy request can use a different dyadic literal for
+An independent circuit request can use a different dyadic literal for
 the same phase turn. Lean checks the bounds of both literals and compares the
 exact dyadic values with the sparse phase-key comparator. For example,
 `phase[2,4]` matches a request for `phase[1,3]` under either explicit paradigm.
@@ -678,9 +681,15 @@ zero. Matrix evaluation remains bounded to six qubits per interface and
 charges the shared exact-work allowance for traversing and combining
 coefficient supports.
 
+For a composed instrument, coefficient admission covers the actual pre-readout
+circuit and the independently supplied circuit meaning. The same native
+decision checks preparation, circuit correspondence, and ordered readout,
+and compares the execution view of all three stages.
+
 Canonical inclusion through `Kernel::check_r3_inclusion_native` takes a live
-explicit R₃ hierarchy decision and submits the same artifact, request and
-control roles to a fresh native check. Lean verifies the execution view and
+explicit R₃ hierarchy decision and submits its original artifact and
+request to a fresh native check. It includes the original control roles
+for pure control requests and the complete packet for instruments. Lean verifies the execution view and
 R₃ restriction, then uses the shared exact representation to bind the
 same checked hierarchy under R∞. Inclusion replies also carry the
 `R_3-inclusion` field before the hierarchy work counts. The retained target

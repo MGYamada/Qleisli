@@ -146,7 +146,7 @@ def checkCore (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := fa
     return .fourier p checked
   | .instrument =>
     let p ← parsed (Protocol.Hierarchical.parseInstrument bytes)
-    let checked ← structural (Instrument.checkAll p.request p.packet)
+    let checked ← structural (Instrument.checkAll p.request p.packet sparseCoefficients)
     return .instrument p checked
   | .qpeInstrument =>
     let p ← parsed (Protocol.Hierarchical.parseQpeInstrument bytes)
@@ -191,7 +191,7 @@ def CoreBound (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool) : Co
   | .fourier p c => mode = .fourier ∧ Protocol.Hierarchical.parseFourier bytes = .ok p ∧
       FourierRoot.checkAll p.artifact p.order p.request p.wiringOrder = .ok c
   | .instrument p c => mode = .instrument ∧ Protocol.Hierarchical.parseInstrument bytes = .ok p ∧
-      Instrument.checkAll p.request p.packet = .ok c
+      Instrument.checkAll p.request p.packet sparseCoefficients = .ok c
   | .qpeInstrument p c => mode = .qpeInstrument ∧ Protocol.Hierarchical.parseQpeInstrument bytes = .ok p ∧
       QpeInstrument.checkAll p.request p.packet = .ok c
 
@@ -245,7 +245,7 @@ theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
     exact ⟨rfl,hp,hc⟩
   | instrument =>
     obtain ⟨p,c,hp,hc,rfl⟩ := step_bound (Protocol.Hierarchical.parseInstrument bytes)
-      (fun p => Instrument.checkAll p.request p.packet) Core.instrument core ok
+      (fun p => Instrument.checkAll p.request p.packet sparseCoefficients) Core.instrument core ok
     exact ⟨rfl,hp,hc⟩
   | qpeInstrument =>
     obtain ⟨p,c,hp,hc,rfl⟩ := step_bound (Protocol.Hierarchical.parseQpeInstrument bytes)

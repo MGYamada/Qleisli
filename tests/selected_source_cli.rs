@@ -1575,7 +1575,7 @@ fn selected_hierarchy_uses_reduced_phase_membership() {
         ),
     ] {
         let files = SourceRoot::new(source);
-        for (paradigm, accepted) in [("R_3", r3), ("R_infinity", true)] {
+        for (paradigm, accepted) in [("R_3", r3), ("R_infty", true)] {
             let output = selected("check", &files.0.join("main.qli"), "main::turn")
                 .args(["--ir-profile=hierarchy", &checker])
                 .arg(format!("--paradigm={paradigm}"))
@@ -1607,14 +1607,14 @@ fn selected_hierarchy_checks_sparse_control_sectors_and_the_selected_domain() {
         include_str!("fixtures/authoring_sessions/rinf-control-sectors-v031/attempt-01/main.qli");
     let checker = format!("--lean-kernel={}", kernel().display());
     for (body, paradigm, expected_error) in [
-        ("phase[1,4](q)", "R_infinity", None),
+        ("phase[1,4](q)", "R_infty", None),
         ("phase[1,4](q)", "R_3", Some("coefficient_domain")),
-        ("phase[1,4096](q)", "R_infinity", None),
+        ("phase[1,4096](q)", "R_infty", None),
         ("phase[0,4096](q)", "R_3", None),
         ("phase[1,3](q)", "R_3", None),
-        ("phase[1,3](q)", "R_infinity", None),
-        ("let q = phase[1,4](q); h(h(q))", "R_infinity", None),
-        ("h(phase[1,4](q))", "R_infinity", Some("contract")),
+        ("phase[1,3](q)", "R_infty", None),
+        ("let q = phase[1,4](q); h(h(q))", "R_infty", None),
+        ("h(phase[1,4](q))", "R_infty", Some("contract")),
     ] {
         let files = SourceRoot::new(&source.replace("phase[1,4](q)", body));
         let output = selected("check", &files.0.join("main.qli"), "main::route")
@@ -1643,7 +1643,7 @@ fn selected_hierarchy_checks_sparse_control_sectors_and_the_selected_domain() {
         selected("run", &files.0.join("main.qli"), "main::route")
             .args([
                 "--ir-profile=hierarchy",
-                "--paradigm=R_infinity",
+                "--paradigm=R_infty",
                 "--basis=1",
                 &checker,
             ])
@@ -1660,7 +1660,7 @@ fn selected_hierarchy_checks_sparse_control_sectors_and_the_selected_domain() {
     for (file, accepted) in [("main.qli", true), ("wrong.qli", false)] {
         let report = result(
             selected("check", &directory.join(file), "main::route")
-                .args(["--ir-profile=hierarchy", "--paradigm=R_infinity", &checker])
+                .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
                 .output()
                 .unwrap(),
             "check",
@@ -1692,7 +1692,7 @@ fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
         (2, "R_3", true),
         (3, "R_3", true),
         (4, "R_3", false),
-        (4, "R_infinity", true),
+        (4, "R_infty", true),
     ] {
         let output = selected("check", &files.0.join("main.qli"), "main::fourier")
             .args(["--ir-profile=hierarchy", &checker])
@@ -1713,4 +1713,98 @@ fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
             );
         }
     }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_instrument_keeps_native_domain_through_run_and_sampling() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/explicit-instrument-coefficients-v031/attempt-02/main.qli"
+    );
+    let files = SourceRoot::new(source);
+    let path = files.0.join("main.qli");
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (action, flags, expected) in [
+        ("check", &[][..], "\"profile\":\"sized-instrument\""),
+        ("run", &[][..], "\"branches\":[[["),
+        ("sample", &["--shots=8", "--seed=5"][..], "\"outcomes\":["),
+    ] {
+        let output = selected(action, &path, "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+            .args(flags)
+            .output()
+            .unwrap();
+        let report = result(output, action, true);
+        assert!(
+            report.contains("\"coefficient_paradigm\":\"R_infty\""),
+            "{report}"
+        );
+        assert!(report.contains(expected), "{report}");
+    }
+
+    let compatible = result(
+        selected("check", &path, "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infinity", &checker])
+            .output()
+            .unwrap(),
+        "check",
+        true,
+    );
+    assert!(
+        compatible.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{compatible}"
+    );
+
+    let rejected = result(
+        selected("check", &path, "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_3", &checker])
+            .output()
+            .unwrap(),
+        "check",
+        false,
+    );
+    assert!(
+        rejected.contains("\"code\":\"coefficient_domain\""),
+        "{rejected}"
+    );
+
+    let fine = SourceRoot::new(&source.replace("phase[1,4]", "phase[1,4096]"));
+    let checked = result(
+        selected("check", &fine.0.join("main.qli"), "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+            .output()
+            .unwrap(),
+        "check",
+        true,
+    );
+    assert!(
+        checked.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{checked}"
+    );
+
+    let isometry = SourceRoot::new("pub isometry fn route() -> Q<Bit> { phase[1,4](h(init0())) }");
+    let checked = result(
+        selected("run", &isometry.0.join("main.qli"), "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+            .output()
+            .unwrap(),
+        "run",
+        true,
+    );
+    let half_root = std::f64::consts::FRAC_1_SQRT_2;
+    let phase = std::f64::consts::TAU / 16.0;
+    amplitudes(
+        &checked,
+        &[
+            [half_root, 0.0],
+            [half_root * phase.cos(), half_root * phase.sin()],
+        ],
+    );
+    assert!(
+        checked.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{checked}"
+    );
 }

@@ -53,7 +53,8 @@ impl Mode {
             Self::Request => Some(0),
             Self::ControlRequest => Some(1),
             Self::Fourier => Some(2),
-            Self::Inspect | Self::Instrument | Self::QpeInstrument => None,
+            Self::Instrument => Some(3),
+            Self::Inspect | Self::QpeInstrument => None,
         }
     }
     #[cfg(test)]
@@ -285,7 +286,7 @@ pub(super) fn check_with_coefficient(
             let profile = mode.coefficient_code().ok_or_else(|| {
                 Error::new(
                     "unsupported",
-                    "explicit coefficient selection requires a pure request",
+                    "explicit coefficient selection requires a supported hierarchy request",
                 )
             })?;
             if view.is_none() {
@@ -333,7 +334,7 @@ mod response_diagnostics_tests {
 
         for (domain, profile, valid) in [
             ("R_3", "0", true),
-            ("R_infinity", "0", false),
+            ("R_infty", "0", false),
             ("R_3", "2", false),
         ] {
             let frame = format!(
@@ -367,7 +368,7 @@ mod response_diagnostics_tests {
             ),
         ] {
             let frame = format!(
-                "qleisli.native-result 3\npending\n2026\n{}\n--hierarchy-coefficient-check\nexecution\nR_infinity\n0\n{marker}12\n36\n0\n0\n",
+                "qleisli.native-result 3\npending\n2026\n{}\n--hierarchy-coefficient-check\nexecution\nR_infty\n0\n{marker}12\n36\n0\n0\n",
                 env!("CARGO_PKG_VERSION")
             );
             let decision = response_bound(

@@ -29,6 +29,10 @@ development milestones from the scope of their evidence.
   request and immutable R∞ execution view in a fresh Lean check (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns
   under explicit R₃ and R∞ selection (#309).
+- Select exact coefficient domains for composed hierarchy instruments and
+  bind typed R₃ inclusion to the checked preparation, circuit and readout (#309).
+- Use `R_infty` for the R∞ coefficient paradigm in CLI usage and native
+  replies (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

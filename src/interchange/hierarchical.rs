@@ -357,6 +357,13 @@ impl Kernel {
         let request = source
             .request()
             .ok_or_else(|| Error::format("R_3 inclusion needs the original hierarchy request"))?;
+        if source.is_instrument() {
+            return self.check_instrument_native_with_coefficient(
+                source.payload(),
+                request,
+                Some(CoefficientCheck::IncludeR3),
+            );
+        }
         self.check_against_native_with_coefficient(
             source.payload(),
             request,
@@ -429,14 +436,42 @@ impl Kernel {
 
     /// Native composed initialization, finite circuit request and readout.
     pub fn check_instrument_native(&self, payload: &[u8], request: &[u8]) -> Result<NativeChecked> {
+        self.check_instrument_native_with_coefficient(payload, request, None)
+    }
+
+    /// Check the instrument and its independent circuit request in the selected domain.
+    pub fn check_instrument_native_in_paradigm(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        paradigm: CoefficientParadigm,
+    ) -> Result<NativeChecked> {
+        self.check_instrument_native_with_coefficient(
+            payload,
+            request,
+            Some(CoefficientCheck::Membership(paradigm)),
+        )
+    }
+
+    fn check_instrument_native_with_coefficient(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        coefficient: Option<CoefficientCheck>,
+    ) -> Result<NativeChecked> {
         let decoded = bridge::decode_instrument(payload, request)?;
         let mut prepared = Prepared::new(self.edition, payload, Some(request), None, true);
-        let response = runtime::check(
+        let view = prepared.view(&[]);
+        if let (Some(_), Err(error)) = (coefficient, &prepared.execution) {
+            return Err(error.clone());
+        }
+        let response = runtime::check_with_coefficient(
             &self.executable,
             self.edition,
             decoded.bridge,
             Mode::Instrument,
-            prepared.view(&[]).as_deref(),
+            view.as_deref(),
+            coefficient,
         )?;
         validate_leaves(&decoded.pure.actual, &response.indices)?;
         validate_pairs(
