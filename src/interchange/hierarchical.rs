@@ -3,8 +3,10 @@
 //! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 
 mod bridge;
+mod equivalence;
 mod runtime;
 pub(crate) use bridge::ControlRequest;
+pub use equivalence::CheckedHierarchyEquivalence;
 use runtime::{CoefficientCheck, Mode};
 pub mod execution;
 

@@ -115,6 +115,27 @@ def evaluation : Evaluation Matrix :=
   ⟨fun matrix => (matrix.rows,matrix.cols), identity, route, controlled, phase,
     compose, tensor, adjoint⟩
 
+/-- Evaluate an original unitary entry with the same sparse operations as the
+control-sector checker. Its caller also checks the complete hierarchy. -/
+def action (leaf : LeafReader) (artifact : Artifact) (entry : Nat) : WorkM Matrix :=
+  evaluate evaluation (readLeaf leaf) artifact Limits.maxDepth entry
+
+/-- The canonical coefficient arrays retain the full operator, including phase. -/
+def Matrix.signature (matrix : Matrix) : Nat × Nat × Array (List RInfScalar.Term) :=
+  (matrix.rows, matrix.cols, matrix.entries.map fun entry => entry.val.terms)
+
+structure Matrix.Equal (source output : Matrix) : Type where
+  signature : source.signature = output.signature
+
+private def chargeComparison (matrix : Matrix) : WorkM Unit :=
+  matrix.entries.foldlM (fun _ entry => exactWork (Exact.charge (1 + entry.val.terms.length))) ()
+
+def checkEqual (source output : Matrix) : WorkM (Matrix.Equal source output) := do
+  chargeComparison source
+  chargeComparison output
+  if same : source.signature = output.signature then return ⟨same⟩
+  else throw .equation
+
 def PreservesSectors (matrix : Matrix) (axes : List Nat) : Prop :=
   ∀ row ∈ List.range matrix.rows, ∀ col ∈ List.range matrix.cols,
     gather row axes ≠ gather col axes → (matrix.entry row col).val.terms = []

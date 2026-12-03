@@ -53,6 +53,7 @@ MODES = {
     '--qirf-r-infty-check': ('accepted', ('inspection', 'execution', 'caller')),
     '--coefficient-check': ('coefficient-checked', ('inspection',)),
     '--hierarchy-coefficient-check': ('pending', ('execution',)),
+    '--hierarchy-equivalence-check': ('equivalent', ('execution',)),
     '--qirf-contract': ('accepted', ('inspection', 'execution', 'caller')),
     '--carrier-pure-check': ('accepted', ('execution',)),
     '--ordinary-root-check': ('accepted', ('execution',)),
@@ -132,6 +133,10 @@ def parse_reply(output, *, edition, product, mode, scope):
         if len(payload) < 3 or payload[0] not in DOMAINS or payload[1] not in ('0', '1', '2', '3'):
             raise ValueError('invalid hierarchy coefficient payload')
         numbers = payload[3:] if payload[0] == 'R_infty' and payload[2] == 'R_3-inclusion' else payload[2:]
+    if base == '--hierarchy-equivalence-check':
+        if len(payload) != 2 or payload[0] not in DOMAINS:
+            raise ValueError('invalid hierarchy equivalence payload')
+        numbers = payload[1:]
     if any(not value.isascii() or not value.isdecimal() or len(value) > 10
            or len(value) > 1 and value.startswith('0') for value in numbers):
         raise ValueError('noncanonical native payload integer')

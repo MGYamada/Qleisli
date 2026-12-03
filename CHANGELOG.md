@@ -34,6 +34,9 @@ development milestones from the scope of their evidence.
   `R_infty`, preserving their original typed request and execution view (#309).
 - Check exact correspondence between distinct finite pure implementations
   against one shared operator, including global phase (#309).
+- Verify equality of distinct bounded pure hierarchy roots with exact sparse
+  coefficients. Recheck both original requests and execution views in Lean
+  before comparing the complete operators, including global phase (#309).
 - Verify finite QIRF format conversions against the original Lean-checked
   execution view, preserving exact relative and global phase (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns

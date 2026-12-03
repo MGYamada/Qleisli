@@ -1,0 +1,73 @@
+{
+  "root_interfaces": {
+    "input": {
+      "inputs": {
+        "quantum": [
+          {
+            "owner": 101,
+            "basis": [
+              {
+                "tag": "bit"
+              }
+            ],
+            "axes": [
+              0
+            ]
+          }
+        ],
+        "classical": []
+      },
+      "outputs": {
+        "quantum": [
+          {
+            "owner": 102,
+            "basis": [
+              {
+                "tag": "bit"
+              }
+            ],
+            "axes": [
+              0
+            ]
+          }
+        ],
+        "classical": []
+      }
+    },
+    "output": {
+      "inputs": {
+        "quantum": [
+          {
+            "owner": 101,
+            "basis": [
+              {
+                "tag": "bit"
+              }
+            ],
+            "axes": [
+              0
+            ]
+          }
+        ],
+        "classical": []
+      },
+      "outputs": {
+        "quantum": [
+          {
+            "owner": 103,
+            "basis": [
+              {
+                "tag": "bit"
+              }
+            ],
+            "axes": [
+              0
+            ]
+          }
+        ],
+        "classical": []
+      }
+    }
+  },
+  "diagnostic": "called `Result::unwrap()` on an `Err` value: Error { code: \"contract\", message: \"Lean rejected the exact hierarchy comparison\", json_pointer: \"\", counterexample: None }"
+}

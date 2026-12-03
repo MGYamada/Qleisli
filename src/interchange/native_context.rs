@@ -32,6 +32,7 @@ pub(super) enum Mode {
     Preparation,
     Coefficient,
     HierarchyCoefficient,
+    HierarchyEquivalence,
 }
 
 impl Mode {
@@ -62,6 +63,7 @@ impl Mode {
             Self::Preparation => "--preparation-check",
             Self::Coefficient => "--coefficient-check",
             Self::HierarchyCoefficient => "--hierarchy-coefficient-check",
+            Self::HierarchyEquivalence => "--hierarchy-equivalence-check",
         }
     }
 
@@ -92,6 +94,7 @@ impl Mode {
             "--preparation-check" => Ok(Self::Preparation),
             "--coefficient-check" => Ok(Self::Coefficient),
             "--hierarchy-coefficient-check" => Ok(Self::HierarchyCoefficient),
+            "--hierarchy-equivalence-check" => Ok(Self::HierarchyEquivalence),
             _ => Err(Error::format("unknown native mode")),
         }
     }
@@ -126,6 +129,7 @@ impl Mode {
             | Self::QpeInstrument
             | Self::HierarchyControl
             | Self::HierarchyCoefficient => "pending",
+            Self::HierarchyEquivalence => "equivalent",
             Self::EngineeringPure
             | Self::EngineeringPureTensor
             | Self::EngineeringInstrument
@@ -157,7 +161,8 @@ impl Mode {
             | Self::EngineeringOpenQasm
             | Self::EngineeringOpenQasmGate
             | Self::HierarchyControl
-            | Self::HierarchyCoefficient => scope == Scope::Execution,
+            | Self::HierarchyCoefficient
+            | Self::HierarchyEquivalence => scope == Scope::Execution,
             Self::Readout | Self::Preparation | Self::Coefficient => scope == Scope::Inspection,
         }
     }
@@ -421,6 +426,7 @@ mod tests {
             Mode::OpenQasmPlacement,
             Mode::Hierarchy,
             Mode::HierarchyRequest,
+            Mode::HierarchyEquivalence,
             Mode::HierarchyControl,
             Mode::HierarchyFourier,
             Mode::Instrument,
@@ -448,6 +454,7 @@ mod tests {
                     | Mode::EngineeringOpenQasm
                     | Mode::EngineeringOpenQasmGate
                     | Mode::HierarchyControl
+                    | Mode::HierarchyEquivalence
             ) {
                 Scope::Execution
             } else {

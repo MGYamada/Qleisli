@@ -129,7 +129,7 @@ structure Inclusion (source target : Inspected) where
   targetAdmitted : coreAdmitted .rInfinity target.core = true
   sameHierarchy : source = target
 
-private def visits : Core → Nat
+def visits : Core → Nat
   | .request packet _ =>
     1 + packet.artifact.definitions.size + packet.artifact.meanings.size + packet.request.meanings.size
   | .fourier packet _ => 1 + packet.artifact.definitions.size + packet.artifact.meanings.size

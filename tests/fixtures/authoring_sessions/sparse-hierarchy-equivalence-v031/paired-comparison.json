@@ -1,0 +1,15 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-309-hierarchy-equivalence-kernel",
+    "cargo",
+    "test",
+    "--lib",
+    "compared_hierarchies_use_exact_sparse_coefficients_and_original_views",
+    "--",
+    "--nocapture"
+  ],
+  "recorded_utc": "2026-12-03T15:13:25Z",
+  "exit_code": 0,
+  "transcript": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 1 test\ntest interchange::hierarchical::equivalence::tests::compared_hierarchies_use_exact_sparse_coefficients_and_original_views ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 713 filtered out; finished in 0.31s\n\n"
+}

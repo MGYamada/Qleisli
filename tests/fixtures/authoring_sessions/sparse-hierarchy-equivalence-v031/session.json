@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 compare structurally distinct hierarchies at a large dyadic exponent",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "494454ae0d0d9cfc8e732c1bbc44d6df3b9c736b",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Record the separately accepted phase, composition, and different operator.",
+      "sha256": {
+        "phase.qli": "c91c89be13799834ef42a484ce7cc224df9c2e2374562e7cb0ed2ef8f59942ae",
+        "composed.qli": "81e7b7666c75d0b08b4b0291e15f8e0adf676960e3702c4cec4b0bee216aa9f5",
+        "identity.qli": "9584a965f59f26425eaea5dba8486291912a921b50d7a6b5b285bb6f75c86846"
+      },
+      "observations": [
+        "standalone-phase.json",
+        "standalone-composed.json",
+        "standalone-identity.json"
+      ],
+      "reports": [
+        "first-paired-refusal.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Use X conjugation to change only the global phase of the original operator.",
+      "sha256": {
+        "global-shift.qli": "819e4a110154dd06570c4f072c9c10440e95a15c7b986f8cebb0f7fbe0421e25"
+      },
+      "observations": [
+        "standalone-global-shift.json",
+        "paired-comparison.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "edition-manifest",
+      "reason": "Retain the source edition.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/sparse-hierarchy-equivalence-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    }
+  ]
+}

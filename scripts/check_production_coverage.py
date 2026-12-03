@@ -1527,6 +1527,7 @@ NATIVE_DISPATCH = {
     '--qirf-r-infty-check': '(.finiteCoefficient .rInfinity)',
     '--coefficient-check': '.coefficient',
     '--hierarchy-coefficient-check': '.hierarchyCoefficient',
+    '--hierarchy-equivalence-check': '.hierarchyEquivalence',
     '--qirf-contract': '.contract',
     '--carrier-pure-check': '.carrierPure',
     '--engineering-openqasm-check': '.engineeringOpenQasm',
@@ -2245,6 +2246,26 @@ PATHS['hierarchy-coefficient-admission'] = path_rule(
     ], [ROUTES['hierarchy-coefficient'],
         ('tests/rinf_scalar.rs', 'hierarchy_r3_inclusion_rechecks_the_live_source_context'),
         ('tests/rinf_scalar.rs', 'native_instrument_checks_exact_circuit_request_and_typed_inclusion')])
+
+PATHS['hierarchy-equivalence'] = path_rule(
+    'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-equivalence-check', [
+        ('src/interchange/hierarchical/equivalence.rs', [
+            'pub fn check_exact_equivalence_native', 'comparison_side(source)?',
+            'comparison_side(output)?', 'checked.execution()?.view(&[])?',
+            'native_context::parse(reply, self.edition, mode, scope)?']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyEquivalence.lean', [
+            'CheckedHierarchy.Modes.checkMode .request input.original input.view true',
+            'CheckedHierarchyCoefficient.coreAdmitted paradigm result.core',
+            'SparseControlAccess.action HierarchicalFinite.readLeaf packet.artifact',
+            'SparseControlAccess.checkEqual source.action output.action',
+            'theorem run_binding ']),
+        ('lean-kernel/Protocol/NativeContext/Bindings.lean', [
+            'theorem run_hierarchy_equivalence_binding ']),
+        ('lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean', [
+            'evaluate evaluation (readLeaf leaf) artifact Limits.maxDepth entry',
+            'source.signature = output.signature', 'chargeComparison output']),
+    ], [('src/interchange/hierarchical/equivalence.rs',
+         'compared_hierarchies_use_exact_sparse_coefficients_and_original_views')])
 
 PATHS['finite-coefficient-selection'] = path_rule(
     'native-acceptance', 'qirf source sized-source-proposal',

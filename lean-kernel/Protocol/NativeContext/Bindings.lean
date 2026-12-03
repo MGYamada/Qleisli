@@ -137,6 +137,31 @@ theorem run_hierarchy_binding (mode : CheckedHierarchy.Modes.Mode) (product : St
   obtain ⟨_,_,_,_,_,checked,_⟩ := run_binding _ _ _ _ _ _ Mode.noConfusion ok
   exact Native.hierarchy_binding mode bytes decision.value work left checked
 
+/-- Bind the native result, both original composition checks and the exact
+matrix comparison to one execution-scoped packet and one work allowance. -/
+theorem run_hierarchy_equivalence_binding (product : String) (bytes : ByteArray)
+    (decision : Decision .hierarchyEquivalence) (work left : Nat)
+    (ok : (run .hierarchyEquivalence product bytes).run work = (.ok decision,left)) :
+    ∃ packet input middle after,
+      Packet.read bytes = .ok packet ∧ decision.edition = packet.edition ∧
+      decision.scope = .execution ∧ CheckedHierarchyEquivalence.read bytes = .ok input ∧
+      decision.value.paradigm = input.paradigm ∧
+      CheckedHierarchyEquivalence.SideBinding input.source input.paradigm
+        decision.value.source work middle ∧
+      CheckedHierarchyEquivalence.SideBinding input.output input.paradigm
+        decision.value.output middle after ∧
+      (Hierarchical.SparseControlAccess.checkEqual decision.value.source.action
+        decision.value.output.action).run after = (.ok decision.value.exactOperator,left) ∧
+      (reply .hierarchyEquivalence work (.ok decision) left).lines.drop 6 =
+        [decision.value.paradigm.name,toString (work-left)] := by
+  obtain ⟨packet,parsed,_,edition,scope,checked,registered⟩ := run_binding _ _ _ _ _ _ (by decide) ok
+  obtain ⟨input,middle,after,framed,paradigm,source,output,comparison⟩ :=
+    CheckedHierarchyEquivalence.run_binding bytes decision.value work left checked
+  exact ⟨packet,input,middle,after,parsed,edition,scope.trans registered.symm,framed,
+    paradigm,source,output,comparison,rfl⟩
+
+#print axioms run_hierarchy_equivalence_binding
+
 theorem run_engineering_pure_binding (product : String) (bytes : ByteArray)
     (decision : Decision .engineeringPure) (work left : Nat)
     (ok : (run .engineeringPure product bytes).run work = (.ok decision,left)) :

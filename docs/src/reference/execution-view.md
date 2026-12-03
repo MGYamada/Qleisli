@@ -121,6 +121,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | `--hierarchy-pending`, `--hierarchy-request-pending`, `--hierarchy-fourier-pending`, `--instrument-pending`, `--qpe-instrument-pending` | 0, 1 | [`hierarchy-plan`](#the-hierarchy-plan-view) |
 | `--hierarchy-control-pending` | 1 | `hierarchy-plan` |
 | `--hierarchy-coefficient-check` | 1 | `hierarchy-plan` with a checked coefficient domain |
+| `--hierarchy-equivalence-check` | 1 | Two `hierarchy-plan` views with one shared coefficient domain |
 | `--carrier-pure-check` | 1 | [`finite-carrier-pure-v1`](#the-carrier-view) |
 | `--ordinary-root-check` | 1 | [`finite-ordinary-root-v2`](#the-ordinary-root-view) |
 | `--engineering-openqasm-check` | 1 | [`engineering-openqasm`](#the-engineering-openqasm-view) |
@@ -133,7 +134,8 @@ Rules:
 - An envelope whose views or aliases do not match its scope is rejected with
   `format`.
 - A mode rejects a scope outside its row with `format`. Hierarchy modes permit
-  scopes 0 and 1, except `--hierarchy-control-pending`, which refuses scope 0.
+  scopes 0 and 1 as shown in the table. Modes with paired views or explicit
+  coefficient admission require execution scope.
   The standalone preparation and readout components permit only scope 0.
 - Alias indices are proposals, not evidence.
 - Execution requires two things: the immutable subject identity, and a native
@@ -740,6 +742,25 @@ R₃ restriction, then uses the shared exact representation to bind the
 same checked hierarchy under R∞. Inclusion replies also carry the
 `R_3-inclusion` field before the hierarchy work counts. The retained target
 reports R∞ and the R₃ inclusion source.
+
+`hierarchical::Kernel::check_exact_equivalence_native` takes two live pure
+composition decisions in the same coefficient domain and edition. A fresh
+`--hierarchy-equivalence-check` decision covers both original requests and
+both retained views in one QLR1-bound QLV3 execution envelope. The original
+section starts with `QHE1`, a little-endian `u32` domain tag (0 for R₃, 1 for
+R∞), and a little-endian `u32` length for the first payload. The graph
+section starts with `QHG1` and a little-endian `u32` length for the first
+view. Each section then carries the two nonempty byte sequences in order.
+
+Lean independently rechecks each original composition and reconstructs its
+QDV1 view. Comparison requires the same ordered quantum port bases and axes.
+Owner identities are checked within each original artifact. Lean evaluates
+both roots with canonical sparse coefficients and compares every exact matrix
+entry, including global phase. The two checks share the exact-work allowance
+and use the existing six-qubit matrix evaluation limit. A successful reply
+carries `equivalent`, the domain, and the exact work used. The Rust result
+retains both checked handles. Realization and resource-binding requests use
+their respective verification paths.
 
 A domain refusal uses `coefficient_domain`. The scan
 covers the checked definition and meaning tables and the request's meaning
