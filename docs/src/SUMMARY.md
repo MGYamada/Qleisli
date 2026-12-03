@@ -59,5 +59,6 @@
 
 # Contributing
 
+- [Rule-of-law governance](reference/governance.md)
 - [Project name and pronunciation](reference/project-identity.md)
 - [Documentation build environment](building.md)

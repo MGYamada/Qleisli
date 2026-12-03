@@ -36,6 +36,12 @@ third-party material.
 
 ## Tracking issues
 
+Use [GitHub Discussions](https://github.com/MGYamada/Qleisli/discussions) for public
+reports and proposals. Maintainers record ordinary policy decisions in GitHub
+Issues and link them to the relevant discussion, documentation, pull request,
+and verification results. Follow the Book's
+[rule-of-law governance](docs/src/reference/governance.md) chapter.
+
 When creating a GitHub Issue, a local backlog entry is unnecessary. An existing
 GitHub Issue also suffices: no duplicate entry, backlog update or A020 ID is
 required. Use the Issue to track the problem, relevant evidence, acceptance
