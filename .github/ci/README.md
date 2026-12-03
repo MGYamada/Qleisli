@@ -865,6 +865,21 @@ current Rust adapters are not described as an independent semantic verifier.
 Transport failures never count as matched semantic rejection. Existing pure
 component proofs, independent semantic oracles and audit jobs remain required.
 
+The diagnostic replay uses the same build to check the 294 historical
+classification disagreements through the native runner and the public JSON
+CLI. It verifies the original artifact and request hashes and records the
+checkout, protocol and binary digests under the native-acceptance group.
+The expectations use the decoder and request reader from `fe8f326a` to
+identify malformed inputs and dependency failures. The typed historical replay
+identifies the native reason for pairs that reached semantic checking.
+
+The 294 rows cover 283 malformed artifacts or requests, five dependency graph
+failures (191, 312, 369, 564, 772), five semantic refusals (181–183, 560, 724),
+and one empty proposal (297). The three workspace restoration refusals keep
+their native reason and share the public `contract` code. The replay also
+checks an unavailable checker and a mismatched request digest.
+See [historical QIRF diagnostic expectations](../../tests/fixtures/verification_v031/native-diagnostics/expectations.json).
+
 The same group checks the streaming JSON prescan's rejection rules and host
 memory use on macOS/Linux. Long strings and arrays are measured at 1, 4, 8 and
 just below 16 MiB through the parser and original native packet boundary.

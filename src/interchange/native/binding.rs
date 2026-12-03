@@ -38,6 +38,18 @@ impl Kernel {
         describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
         caller: Option<&Caller>,
     ) -> Result<Checked> {
+        self.check_bound_admission(artifact, request, mode, describe, caller)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    pub(super) fn check_bound_admission(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Caller>,
+    ) -> AdmissionResult<Checked> {
         let subject = self.subject(artifact, request)?;
         let prepared = Prepared::new(Arc::clone(&subject)).and_then(|prepared| {
             let graph = describe(&prepared)?;
@@ -48,11 +60,11 @@ impl Kernel {
             Err(error) => {
                 // Preserve the original native rejection if both decoders fail.
                 // Inspection success cannot expose the failed prepared value.
-                Self::inspect_subject(subject, mode)?;
-                return Err(error);
+                Self::submit_subject_admission(subject, mode, None)?;
+                return Err(error.into());
             }
         };
-        let native = Self::submit_subject(
+        let native = Self::submit_subject_admission(
             subject,
             mode,
             Some(View {
@@ -60,6 +72,6 @@ impl Kernel {
                 caller: caller.map(|c| (c.bytes.as_slice(), c.indices.as_slice())),
             }),
         )?;
-        prepared.bind(native)
+        prepared.bind(native).map_err(AdmissionFailure::from)
     }
 }

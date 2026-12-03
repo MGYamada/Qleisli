@@ -266,7 +266,7 @@ theorem checkHadamards_each (artifact : Artifact.Artifact) (indices : List Nat) 
 
 def errorCode : QleisliKernel.Finite.Error → String
   | .limit | .arithmetic .workLimit | .arithmetic .arithmeticCapacity => "limit"
-  | .invalid => "format"
+  | .format | .invalid => "format"
   | _ => "contract"
 
 end QleisliKernel.Protocol.HierarchicalFinite
