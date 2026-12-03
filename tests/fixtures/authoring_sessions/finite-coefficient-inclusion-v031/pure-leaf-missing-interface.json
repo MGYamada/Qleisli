@@ -1,0 +1,21 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-309-leaf-r3-kernel",
+    "rustup",
+    "run",
+    "1.85.0",
+    "cargo",
+    "test",
+    "--locked",
+    "--lib",
+    "interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests",
+    "--",
+    "--exact"
+  ],
+  "recorded_utc": "2026-12-03T16:22:46+00:00",
+  "exit_code": 101,
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-paradigm-309)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.52s\n     Running unittests src/lib.rs (target/debug/deps/qleisli-0a10744ef9d33cf8)\n\nrunning 1 test\ntest interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests ... FAILED\n\nfailures:\n\n---- interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests stdout ----\n\nthread 'interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests' (13376468) panicked at src/interchange/native/recheck_tests.rs:383:9:\nrectangular preparation contract: contract: Lean native checker rejected the artifact/request; no fallback; None; RawProgram { quantum_inputs: [QuantumPort { token: TokenId(0), wires: [], shape: BasisShape { bits: 0 } }], classical_inputs: [], operations: [UnpackUnit { input: TokenId(0) }, PackUnit { output: TokenId(1) }, LiftBasis { input: TokenId(1), output: TokenId(2), output_wires: [WireId(0)], table: [0] }], quantum_outputs: [TokenId(2)], classical_outputs: [], declared_effect: Isometry }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 716 filtered out; finished in 0.11s\n\nerror: test failed, to rerun pass `--lib`\n",
+  "kernel_sha256": "d2e78bc44ccd856a1219285a3af51f27aead781c0e479ee191097da8474178eb",
+  "diagnostic": "contract"
+}

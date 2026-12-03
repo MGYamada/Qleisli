@@ -31,6 +31,7 @@ use super::native_packet::{Caller, Scope};
 use super::{Encoder, Error, Imported, Result, RootInterface, Version};
 use crate::edition::Edition;
 use crate::ir::RawProgram;
+use contracts::LeafRequest;
 
 /// Fresh native acceptance of immutable QIRF/request bytes. This report carries
 /// no decoded execution view and cannot be deserialized from a success receipt.
@@ -173,9 +174,7 @@ impl Prepared {
                 source_computed_normalizations: Arc::from([]),
                 specialization_origins: Arc::default(),
                 source_context: None,
-                ordinary_result: None,
-                runtime_result: None,
-                qmatch_result: None,
+                retained_request: RetainedRequest::None,
             },
             root_interface,
             request_checked: native.request().is_some(),
@@ -421,6 +420,14 @@ impl Kernel {
             "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check" => {
                 program.execution_view_description()?
             }
+            "--qirf-contract" => {
+                let RetainedRequest::Leaf(request) = &program.retained_request else {
+                    return Err(Error::format(
+                        "leaf recheck requires the complete retained contract request",
+                    ));
+                };
+                request.describe(program.execution_view_graph())?
+            }
             "--ordinary-root-check" => {
                 let request = program.ordinary_result().ok_or_else(|| {
                     Error::format("ordinary recheck requires the complete retained request")
@@ -431,16 +438,18 @@ impl Kernel {
                 )?
             }
             "--runtime-root-check" => {
-                let request = program.runtime_result().ok_or_else(|| {
-                    Error::format("runtime recheck requires the complete retained request")
-                })?;
+                let RetainedRequest::Runtime(request) = &program.retained_request else {
+                    return Err(Error::format(
+                        "runtime recheck requires the complete retained request",
+                    ));
+                };
                 super::execution_view::finite::runtime_root::complete(
                     program.execution_view_graph(),
                     request,
                 )?
             }
             "--qmatch-source-v5-check" => {
-                let request = program.qmatch_result.as_deref().ok_or_else(|| {
+                let request = program.qmatch_request().ok_or_else(|| {
                     Error::format("qmatch recheck requires the complete retained request")
                 })?;
                 super::execution_view::finite::qmatch_v5::complete(
@@ -761,12 +770,19 @@ pub struct AcceptedProgram {
     // Actual source lowering coordinates stay with the same prepared Raw body.
     // They are untrusted proposals consumed only by the enclosing qmatch gate.
     source_context: Option<Arc<super::qmatch::ContextSubject>>,
-    // Actual typed objects compared with Lean's fresh decoding, retained by all
-    // clones and execution. This is not an arbitrary source-meaning contract.
-    ordinary_result: Option<Arc<super::ordinary_root::Request>>,
-    runtime_result: Option<Arc<super::runtime_root::Request>>,
-    qmatch_result: Option<Arc<super::qmatch::v5::Request>>,
+    retained_request: RetainedRequest,
 }
+
+/// The typed request compared by the selected native mode, shared by clones.
+#[derive(Clone, Debug)]
+enum RetainedRequest {
+    None,
+    Ordinary(Arc<super::ordinary_root::Request>),
+    Runtime(Arc<super::runtime_root::Request>),
+    Qmatch(Arc<super::qmatch::v5::Request>),
+    Leaf(Arc<LeafRequest>),
+}
+
 type SpecializationOrigin = (String, crate::frontend::ast::Span, Arc<str>);
 
 #[derive(Debug)]
@@ -854,17 +870,27 @@ impl AcceptedProgram {
         self
     }
     pub fn ordinary_result(&self) -> Option<&super::ordinary_root::Request> {
-        self.ordinary_result.as_deref()
+        match &self.retained_request {
+            RetainedRequest::Ordinary(request) => Some(request),
+            _ => None,
+        }
     }
     pub fn runtime_result(&self) -> Option<&super::runtime_root::Request> {
-        self.qmatch_result
-            .as_ref()
-            .map(|request| request.runtime.as_ref())
-            .or(self.runtime_result.as_deref())
+        match &self.retained_request {
+            RetainedRequest::Runtime(request) => Some(request),
+            RetainedRequest::Qmatch(request) => Some(&request.runtime),
+            _ => None,
+        }
+    }
+    fn qmatch_request(&self) -> Option<&super::qmatch::v5::Request> {
+        match &self.retained_request {
+            RetainedRequest::Qmatch(request) => Some(request),
+            _ => None,
+        }
     }
     /// The original context profile checked by the retained v5 decision.
     pub fn source_body_scope(&self) -> Option<&'static str> {
-        self.qmatch_result.as_ref().map(|request| request.profile())
+        self.qmatch_request().map(|request| request.profile())
     }
 
     /// Whether the native decision checked the original v5 qmatch context.
@@ -897,7 +923,7 @@ impl AcceptedProgram {
     /// Portable artifacts cannot silently drop the internal typed-result frame.
     /// `artifact()` remains inspection of the original untrusted subject bytes.
     pub fn portable_artifact(&self) -> Result<&[u8]> {
-        if self.ordinary_result.is_some() || self.runtime_result().is_some() {
+        if self.ordinary_result().is_some() || self.runtime_result().is_some() {
             return Err(Error::new(
                 "unsupported",
                 "typed result export requires complete typed artifact/request transport",

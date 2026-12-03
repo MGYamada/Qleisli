@@ -222,4 +222,38 @@ theorem ordinary_caller_inclusion_binding (selection : FiniteSelection .ordinary
 
 #print axioms ordinary_caller_inclusion_binding
 
+/-- Contract inclusion binds the original typed request and its compared graph,
+including the caller aliases when present, in both exact finite domains. -/
+theorem contract_inclusion_binding (selection : FiniteSelection .contract)
+    (inclusion : selection.choice = .includeR3) (packet : ByteArray)
+    (decision : NativeContext.Decision .contract) (work left : Nat)
+    (ok : check ⟨.contract,some selection,work,packet⟩ = (.ok decision,left)) :
+    ∃ input, Packet.read packet = .ok input ∧ decision.scope = input.scope ∧
+      ((input.scope = .execution ∧ Nonempty (CheckedContract.Binding input.original
+        input.graph decision.value.2 work left)) ∨
+       (input.scope = .caller ∧ Nonempty (CheckedCaller.ContractBinding input.original
+        input.graph input.caller input.indices decision.value.2 work left))) ∧
+      ∀ scalar, finiteAdmitted .r3 scalar ∧ finiteAdmitted .rInfinity scalar := by
+  let request : Request := ⟨.contract,some selection,work,packet⟩
+  obtain ⟨_,⟨input,read,_,decisionScope,checked,_⟩,admitted,scopeBound⟩ :=
+    finite_binding request selection rfl decision left ok
+  change Packet.read packet = .ok input at read
+  change (Native.contract packet).run work = (.ok decision.value,left) at checked
+  obtain ⟨compared,comparedRead,_,comparedOk⟩ := Native.contract_binding _ _ _ _ checked
+  rw [read] at comparedRead
+  have same := Except.ok.inj comparedRead
+  subst compared
+  have both : ∀ scalar, selection.choice.admitted scalar := admitted
+  refine ⟨input,read,decisionScope,?_,by simpa [inclusion, FiniteChoice.admitted] using both⟩
+  cases scope : input.scope with
+  | inspection => exact False.elim (scopeBound inclusion (decisionScope.trans scope))
+  | execution =>
+    exact .inl ⟨rfl,CheckedContract.check_binding _ _ _ _ _
+      (by simpa only [Native.contractInput, scope] using comparedOk)⟩
+  | caller =>
+    exact .inr ⟨rfl,CheckedCaller.contract_binding _ _ _ _ _ _ _
+      (by simpa only [Native.contractInput, scope] using comparedOk)⟩
+
+#print axioms contract_inclusion_binding
+
 end QleisliKernel.Protocol.VerificationRequest

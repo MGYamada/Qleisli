@@ -272,7 +272,9 @@ mod tests {
             program.output_ports()[0].clone(),
         )
         .unwrap();
-        clone.check_leaf(ARTIFACT, &boundary, &meaning).unwrap();
+        clone
+            .check_leaf(ARTIFACT, &boundary, Arc::new(meaning))
+            .unwrap();
         // A malformed proposal, a native request rejection and a missing
         // executable cannot be counted as successful native decisions.
         assert!(clone.inspect(b"invalid", None).is_err());

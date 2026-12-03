@@ -327,27 +327,153 @@ fn recheck_rejects_divergent_retained_graph_and_metadata() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
-fn recheck_refuses_contract_handle_without_ordinary_fallback() {
+fn finite_contract_recheck_keeps_unitary_and_rectangular_requests() {
+    use crate::contract::exact::{Budget, Exact, Matrix};
+    use crate::contract::meaning::FiniteMeaning;
+    use crate::frontend::compile::ParsedProgram;
+    use crate::interchange::{finite_leaf, pure_leaf, verification_trace};
+
     let (kernel, log) = Kernel::selected(Edition::E2026).unwrap().recording();
-    let raw = kernel.check(ARTIFACT, None).unwrap().into_program();
-    let boundary = crate::interchange::finite_leaf::UnitaryBoundary::new(
+    let r3 = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let raw = r3.check(ARTIFACT, None).unwrap().into_program();
+    let boundary = finite_leaf::UnitaryBoundary::new(
         BasisType::Bit,
         raw.raw().quantum_inputs[0].clone(),
         raw.output_ports()[0].clone(),
     )
     .unwrap();
-    let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
-    let meaning = crate::contract::meaning::FiniteMeaning::phase(BasisType::Bit, vec![0, 1])
+    let mut budget = Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+    let meaning = FiniteMeaning::phase(BasisType::Bit, vec![0, 1])
         .unwrap()
         .matrix(&mut budget)
         .unwrap();
-    let contract = kernel.check_leaf(ARTIFACT, &boundary, &meaning).unwrap();
-    assert_eq!(contract.native.mode(), "--qirf-contract");
-    assert!(contract.request().is_some());
-    let before = log.summary();
-    assert_eq!(kernel.check_program(&contract).unwrap_err().code, "kernel");
-    assert_eq!(log.summary().decisions(), before.decisions());
-    assert_eq!(log.summary().requests_checked(), before.requests_checked());
+    let (unitary, unitary_trace) = verification_trace::capture(|| {
+        finite_leaf::check_with_kernel(&r3, ARTIFACT, &boundary, &meaning, &mut budget)
+    });
+    let unitary = unitary.unwrap();
+    let wrong_unitary = LeafRequest::Unitary(boundary, Arc::new(Matrix::identity(2).unwrap()));
+
+    let source = include_str!(
+        "../../../tests/fixtures/authoring_sessions/finite-coefficient-inclusion-v031/attempt-03/main.qli"
+    );
+    let compiled = ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
+        .unwrap()
+        .instantiate("main::prepare", Default::default(), Default::default())
+        .unwrap()
+        .elaborate()
+        .unwrap()
+        .lower_raw()
+        .unwrap();
+    let raw = r3.check(compiled.payload(), None).unwrap().into_program();
+    let subject = Proposal::from_raw(
+        raw.raw(),
+        Some(&RootInterface {
+            input: BasisType::Unit,
+            output: BasisType::Bit,
+        }),
+        Version::V2,
+        None,
+    )
+    .unwrap();
+    let boundary = pure_leaf::PureBoundary::new(
+        BasisType::Unit,
+        BasisType::Bit,
+        raw.raw().quantum_inputs[0].clone(),
+        raw.output_ports()[0].clone(),
+    )
+    .unwrap();
+    let meaning = Matrix::new(2, 1, vec![Exact::one(), Exact::zero()]).unwrap();
+    let (pure, pure_trace) = verification_trace::capture(|| {
+        pure_leaf::check_with_kernel(&r3, subject.artifact(), &boundary, &meaning, &mut budget)
+    });
+    let pure = pure.unwrap();
+    let wrong_pure = Matrix::new(2, 1, vec![Exact::zero(), Exact::one()]).unwrap();
+    let wrong_pure = LeafRequest::Pure(boundary, Arc::new(wrong_pure));
+
+    for (source, initial, wrong) in [
+        (unitary.program(), unitary_trace, wrong_unitary),
+        (pure.program(), pure_trace, wrong_pure),
+    ] {
+        assert_eq!(source.native.mode(), "--qirf-contract");
+        assert!(source.request().is_some());
+        let RetainedRequest::Leaf(leaf) = &source.retained_request else {
+            panic!("expected the retained leaf request");
+        };
+        let before = log.summary();
+        let (rechecked, recheck_trace) =
+            verification_trace::capture(|| kernel.check_program(source));
+        let rechecked = rechecked.unwrap().into_program();
+        assert_eq!(recheck_trace.requests.len(), 1);
+        assert_eq!(
+            recheck_trace.requests[0].identity,
+            initial.requests[0].identity
+        );
+        assert_eq!(
+            rechecked.coefficient_paradigm(),
+            Some(CoefficientParadigm::R3)
+        );
+
+        let (included, inclusion_trace) =
+            verification_trace::capture(|| kernel.check_r3_inclusion(source));
+        let included = included.unwrap().into_program();
+        assert_eq!(inclusion_trace.requests.len(), 1);
+        assert_eq!(
+            inclusion_trace.requests[0].obligation,
+            "--qirf-contract+R_3-inclusion"
+        );
+        assert_eq!(inclusion_trace.requests[0].scope, Some("execution"));
+        assert_eq!(
+            included.coefficient_paradigm(),
+            Some(CoefficientParadigm::RInfinity)
+        );
+        assert_eq!(
+            included.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        let (repeated, repeat_trace) =
+            verification_trace::capture(|| kernel.check_program(&included));
+        assert_eq!(repeat_trace.requests.len(), 1);
+        assert_eq!(
+            repeat_trace.requests[0].identity,
+            inclusion_trace.requests[0].identity
+        );
+        for accepted in [rechecked, included, repeated.unwrap().into_program()] {
+            assert_eq!(accepted.artifact(), source.artifact());
+            assert_eq!(accepted.request(), source.request());
+            assert!(Arc::ptr_eq(&accepted.decoded, &source.decoded));
+            let RetainedRequest::Leaf(rechecked) = &accepted.retained_request else {
+                panic!("recheck lost the retained leaf request");
+            };
+            assert!(Arc::ptr_eq(rechecked, leaf));
+            assert!(!Arc::ptr_eq(&accepted.native, &source.native));
+        }
+        assert_eq!(
+            log.summary().requests_checked(),
+            before.requests_checked() + 3
+        );
+
+        let mut changed = source.clone();
+        changed.retained_request = RetainedRequest::Leaf(Arc::new(wrong));
+        let (rejected, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&changed));
+        assert_eq!(rejected.unwrap_err().code, "decoded_view");
+        assert_eq!(trace.requests.len(), 1);
+        assert_eq!(
+            trace.requests[0].obligation,
+            "--qirf-contract+R_3-inclusion"
+        );
+        changed.retained_request = source.retained_request.clone();
+        changed.derived_effect = Effect::Observe;
+        assert_eq!(
+            kernel.check_program(&changed).unwrap_err().code,
+            "decoded_view"
+        );
+        changed.retained_request = RetainedRequest::None;
+        let (rejected, trace) = verification_trace::capture(|| kernel.check_program(&changed));
+        assert_eq!(rejected.unwrap_err().code, "format");
+        assert!(trace.requests.is_empty());
+    }
 }
 
 #[test]

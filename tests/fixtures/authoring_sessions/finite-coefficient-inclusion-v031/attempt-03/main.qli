@@ -1,0 +1,6 @@
+use std::state::init0;
+
+pub isometry fn prepare(q: Q<Unit>) -> Q<Bit> {
+    finish(q);
+    init0()
+}

@@ -494,7 +494,7 @@ class ProductionCoverage(unittest.TestCase):
             ('lean-kernel/Protocol/VerificationRequest.lean', [
                 'let some ⟨obligation, finiteSelection⟩ := readSelector name',
                 'some request.selector', 'theorem finite_binding ',
-                'theorem ordinary_caller_inclusion_binding ',
+                'theorem ordinary_caller_inclusion_binding ', 'theorem contract_inclusion_binding ',
                 'request.includesR3 ∧ decision.scope = .inspection',
             ]),
             ('lean-kernel/Protocol/ExecutionView/Packet.lean', [

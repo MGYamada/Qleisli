@@ -11,3 +11,12 @@ The caller probe reuses the retained recipe with distinct parent and child
 aliases. The original R₃ selection accepted the caller packet, while the
 original inclusion selector refused it. The updated selector accepts the
 same caller packet and refuses a changed alias index under a fresh check.
+
+The leaf probe retains the pre-change unitary recheck rejection and reuses
+the one-qubit phase artifact. The rectangular source probe records the
+migration from the retired import and the entry and visibility diagnostics.
+The public preparation lowers to a `Unit`-to-`Bit` body. Its standalone Raw
+proposal has no interface annotation, which the pure-leaf request requires.
+The typed proposal adds that interface and checks the independently supplied
+2-by-1 column `(1, 0)`. Both leaf shapes retain their requests across `R_3`
+rechecking and inclusion. A substituted matrix or graph is rejected by Lean.

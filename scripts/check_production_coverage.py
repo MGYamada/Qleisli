@@ -35,6 +35,9 @@ CONTRACT_PROOF = {
         'on the same typed requested matrix, giving full exact equality of their reconstructed operators. '
         'The Rust replacement API binds the retained source view and the proposed output separately '
         'under the source decision’s explicit coefficient paradigm. '
+        'VerificationRequest.contract_inclusion_binding connects both finite domains to the original '
+        'contract comparison in execution and caller scopes. Rust rechecks unitary and pure leaves '
+        'with their retained exact boundary, matrix and live execution graph. '
         'Ordinary and selected Raw adapters check actual emitted intervals against these requests; '
         'private original-body/source records grant neither an inverse API nor a source-preservation proof. '
         'For encoded requests, check_encoded_sound and encoded_meaning bind the original root BodyMeaning, '
@@ -458,7 +461,7 @@ PATHS = {
     'qmatch-v5-check': path_rule('native-acceptance', 'qmatch-component', '--qmatch-source-v5-check', [
         ('src/interchange/native/qmatch.rs', ['pub fn check_qmatch_source_v5(',
             'qmatch_v5::complete(prepared.graph(), &request)?', '"--qmatch-source-v5-check"',
-            'prepared.bind(native)?', 'qmatch_result = Some(Arc::new(request))']),
+            'prepared.bind(native)?', 'RetainedRequest::Qmatch(Arc::new(request))']),
         ('src/interchange/native.rs', ['"qmatch recheck requires the complete retained request"',
             'super::execution_view::finite::qmatch_v5::complete(', 'pub fn qmatch_source_checked(']),
         ('src/interchange/execution_view/finite/qmatch_v5.rs', ['graph.write(&mut writer)?',
@@ -610,7 +613,7 @@ PATHS = {
     'ordinary-result-check': path_rule('native-acceptance', 'ordinary-result', '--ordinary-root-check', [
         ('src/interchange/native/ordinary_root.rs', ['pub fn check_ordinary_root(', 'decode_subject_with_types(',
             'ordinary_root::complete(prepared.graph(), &request)?', '"--ordinary-root-check"',
-            'prepared.bind(native)?', 'ordinary_result = Some(request)']),
+            'prepared.bind(native)?', 'RetainedRequest::Ordinary(request)']),
         ('src/interchange/execution_view/finite/ordinary_root.rs', ['graph.write(&mut writer)?',
             'view.list(&request.parameters,', 'view.list(&request.input_storage, storage)?',
             'view.list(&request.input_rows,',
@@ -695,8 +698,8 @@ PATHS = {
         ('tests/selected_source_cli.rs', 'selected_qmatch_calls_preserve_interference_and_choose_original_runtime_lowering'),
         ('tests/selected_source_cli.rs', 'selected_workspace_checks_the_original_restoration_contract')]),
     'ordinary-result-views': path_rule('checked-view', 'ordinary-result', '', [
-        ('src/interchange/native.rs', ['ordinary_result: Option<Arc<super::ordinary_root::Request>>',
-            'pub fn ordinary_result(', 'pub fn portable_artifact(', 'self.ordinary_result.is_some()']),
+        ('src/interchange/native.rs', ['Ordinary(Arc<super::ordinary_root::Request>)',
+            'pub fn ordinary_result(', 'pub fn portable_artifact(', 'self.ordinary_result().is_some()']),
         ('src/frontend/compile/report.rs', ['pub fn entry_ordinary_result_checked(']),
     ], [('src/interchange/native/ordinary_root/tests.rs', 'empty_record_cannot_be_replaced_by_an_equal_width_unit_or_tuple'),
         ('tests/ordinary_nominal_execution.rs', 'checked_cli_reports_actual_result_scope_and_refuses_incomplete_export_before_writing')]),
@@ -794,7 +797,7 @@ PATHS = {
     'contract-acceptance': path_rule('native-acceptance', 'contract finite-leaf', '--qirf-contract', [
         ('src/interchange/native/contracts.rs', ['fn check_encoded(', 'fn check_leaf(', 'fn check_pure_leaf(', 'fn check_instrument(', '"--qirf-contract"']),
         ('src/interchange/pure_leaf.rs', ['pub struct CheckedPureLeaf', 'pub fn check_pure(',
-         'pub struct SourcePureEquation', 'kernel.check_pure_leaf(payload, boundary, meaning, original)?']),
+         'pub struct SourcePureEquation', 'kernel.check_pure_leaf(payload, boundary, Arc::clone(&meaning), original)?']),
         ('src/frontend/compile/operations/pure.rs', ['fn pure_provider_program(', 'SourcePureEquation::bind(',
          'crate::frontend::pure::check(']),
         ('src/frontend/compile/lower/operations.rs', ['fn apply_operation(', 'self.raw.operations[start..].to_vec()',
@@ -1061,7 +1064,8 @@ PATHS = {
          'self.control_call(step, &inputs, &output, first_instruction, site)?',
          'self.raw.operations[first..self.cursor].to_vec()',
          '.check_control_owners(&call, &signatures, &axes, self.control_work)']),
-        ('src/interchange/finite_leaf.rs', ['pub(crate) fn check_with_kernel(', 'kernel.check_leaf(payload, boundary, meaning)']),
+        ('src/interchange/finite_leaf.rs', ['pub(crate) fn check_with_kernel(',
+         'kernel.check_leaf(payload, boundary, Arc::clone(&meaning))']),
         ('src/frontend/check/body/operations.rs', ['self.control_obligation(span, scope, None)?']),
         ('src/frontend/specialize/elaborate.rs', ['pub fn check_operation_meanings', 'pub(super) fn require_unrefined',
          'pub(super) fn require_control_evidence', 'checked.obligations.iter().find',
@@ -2131,8 +2135,6 @@ PATHS['ordinary-acceptance']['tests'].extend([
          test='recheck_retains_original_request_interface_and_graph_allocations'),
     dict(path='src/interchange/native/recheck_tests.rs',
          test='recheck_rejects_divergent_retained_graph_and_metadata'),
-    dict(path='src/interchange/native/recheck_tests.rs',
-         test='recheck_refuses_contract_handle_without_ordinary_fallback'),
     dict(path='src/interchange/native/carrier/tests.rs',
          test='recheck_refuses_private_carrier_handle_without_ordinary_fallback'),
     dict(path='src/frontend/compile/lower/nominal/tests/table_preparation.rs',
@@ -2158,7 +2160,12 @@ PATHS['contract-acceptance']['source_bindings'].extend([
         'self.rechecking_pure_source(source)?', 'source_boundary.domain() != output_boundary.domain()',
         'check_with_kernel(&kernel, output, output_boundary, meaning, budget)?']),
     dict(path='src/interchange/native/contracts.rs', markers=[
-        'program.execution_view_graph()', 'self.check_bound_with_view(', 'expected.as_deref()']),
+        'leaf.describe(program.execution_view_graph())', 'self.check_bound_with_view(', 'expected.as_deref()',
+        'checked.imported.program.retained_request = RetainedRequest::Leaf(Arc::new(leaf))',
+        'view::complete(request, graph, None)']),
+    dict(path='src/interchange/native.rs', markers=[
+        'let RetainedRequest::Leaf(request) = &program.retained_request',
+        'request.describe(program.execution_view_graph())?']),
     dict(path='lean-kernel/QleisliKernel/Qirf/PureLeaf.lean', markers=[
         'theorem Postcondition.same_requested_operator', 'sourceCheck.equation.trans outputCheck.equation.symm']),
     dict(path='src/frontend/compile/lower/quantum_match.rs', markers=[
@@ -2173,6 +2180,8 @@ PATHS['contract-acceptance']['source_bindings'].extend([
     ]),
 ])
 PATHS['contract-acceptance']['tests'].extend([
+    dict(path='src/interchange/native/recheck_tests.rs',
+         test='finite_contract_recheck_keeps_unitary_and_rectangular_requests'),
     dict(path='src/interchange/native/recheck_tests.rs',
          test='exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase'),
     dict(path='src/frontend/compile/lower/quantum_match/tests.rs',
@@ -2307,7 +2316,9 @@ PATHS['finite-coefficient-selection'] = path_rule(
             'check request', 'some request.selector', 'theorem finite_binding ',
             'finiteAdmitted .r3 scalar ∧ finiteAdmitted .rInfinity scalar',
             'request.includesR3 ∧ decision.scope = .inspection',
-            'theorem ordinary_caller_inclusion_binding ', 'CheckedCaller.finite_binding _ _ _ _ _ _ _ compared']),
+            'theorem ordinary_caller_inclusion_binding ', 'CheckedCaller.finite_binding _ _ _ _ _ _ _ compared',
+            'theorem contract_inclusion_binding ', 'CheckedContract.check_binding _ _ _ _ _',
+            'CheckedCaller.contract_binding _ _ _ _ _ _ _']),
         ('src/interchange/native_context.rs', [
             "argument.split_once('+')", 'base.supports_finite_selection()', 'fields[4] != mode.argument()',
             'mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection']),
@@ -2329,7 +2340,8 @@ PATHS['finite-coefficient-selection'] = path_rule(
         ('src/interchange/native/runtime.rs', 'finite_reply_requires_the_same_obligation_and_selected_domain'),
         ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain'),
         ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view'),
-        ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases')])
+        ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases'),
+        ('src/interchange/native/recheck_tests.rs', 'finite_contract_recheck_keeps_unitary_and_rectangular_requests')])
 
 # Main routes all native modes through this common adapter. The retained older
 # IO modules above remain in the source/audit inventory; their existence is not

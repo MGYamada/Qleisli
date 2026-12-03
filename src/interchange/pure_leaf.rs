@@ -78,7 +78,7 @@ pub struct CheckedPureLeaf {
     payload: Arc<[u8]>,
     boundary: PureBoundary,
     program: AcceptedProgram,
-    meaning: Matrix,
+    meaning: Arc<Matrix>,
     exact_work: usize,
 }
 
@@ -205,7 +205,7 @@ impl CheckedPureLeaf {
 
     /// Compare complete values, never a producer hash or pointer identity.
     pub fn matches(&self, payload: &[u8], boundary: &PureBoundary, meaning: &Matrix) -> bool {
-        self.payload.as_ref() == payload && &self.boundary == boundary && &self.meaning == meaning
+        self.payload.as_ref() == payload && &self.boundary == boundary && self.meaning() == meaning
     }
 }
 
@@ -260,7 +260,8 @@ fn check_leaf(
         ));
     }
     let payload = original.map_or(payload, AcceptedProgram::artifact);
-    let program = kernel.check_pure_leaf(payload, boundary, meaning, original)?;
+    let meaning = Arc::new(meaning.clone());
+    let program = kernel.check_pure_leaf(payload, boundary, Arc::clone(&meaning), original)?;
     budget
         .charge(program.native_exact_work())
         .map_err(ContractError::from)
@@ -269,7 +270,7 @@ fn check_leaf(
         payload: Arc::from(payload),
         boundary: boundary.clone(),
         program,
-        meaning: meaning.clone(),
+        meaning,
         exact_work: before - budget.remaining(),
     })
 }

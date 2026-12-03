@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.30.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "31385a14de751b87aff9b0019989f7747845fd0db002572fcacf6a34acc26422",
+      "sha256": "6868706ba98db72184010fb4b0a8f3b1eb404038cad39285922d79b346975c7d",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -481,7 +481,7 @@
         "lean-kernel/Protocol/RuntimeRoot.lean": "dcd9d09e33f5e6d165fb7c06584a1be32cf84922ffcb06ece23f7f18037f83df",
         "lean-kernel/Protocol/StreamedObservation.lean": "90745fbd89f92f68d344d82ffeae2d64780a4e76ff7c2544ac5ab1bbdd7ba9ca",
         "lean-kernel/Protocol/Validity.lean": "9cde3cb39ee7734154f599caa11ee371fe910c7d4a08f1948daafb889c493d47",
-        "lean-kernel/Protocol/VerificationRequest.lean": "0b8e34c51821eeb377ad89e806dfcaf0f43786cab35f7f784370f01c868aa4f4",
+        "lean-kernel/Protocol/VerificationRequest.lean": "40508e069035464bdcf5861aeb6abb067ff625e0f1d495c27d48e420e720c147",
         "lean-kernel/Protocol.lean": "ce7948a2325de56eebbea0bd2136410f09e59e8b570b15fea7c631ccaff1f308",
         "lean-kernel/QleisliKernel/CodeSpace.lean": "824bb6df2a29e0eb671d0258a6e02cd071b63ebd50053705f5dc6d8bb49c7329",
         "lean-kernel/QleisliKernel/CoefficientParadigm.lean": "e7949aaa96659e8eab0aae1bc574243ed772475af90258b5c70721798636dd0e",
@@ -1142,12 +1142,12 @@
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "67a93e2f88672f117ff107b68e21128109eb0b7727d5ad03fdb4f3d676c898d2",
+      "lean/schema-registry.json": "383da07f676cd469c2e7ec03b509ba98db38c5129842399bc92eafab13722dfc",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "38a668c68095d7b6bd5547624ff264d206810577e99e75a56e913124d9c9c26f"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "5f400cdd4998e0a461b2a18b6344ad5fbd52c3719c058cfe99eb07638325b71d"
     },
     "commands": [
       {
@@ -1160,7 +1160,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 6.609044959011953,
+        "seconds": 6.669947833986953,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1174,7 +1174,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 104.92658574995585,
+        "seconds": 123.683435791987,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1217,7 +1217,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 6.282008209032938,
+      "seconds": 6.420092999993358,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1233,7 +1233,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtract.lean",
       "sha256": "451005a53ca4e5879d8c434fe037559d2d9791cb8f72e93d47e045eb32bde525"
     },
-    "source_revision_sha256": "31385a14de751b87aff9b0019989f7747845fd0db002572fcacf6a34acc26422",
+    "source_revision_sha256": "6868706ba98db72184010fb4b0a8f3b1eb404038cad39285922d79b346975c7d",
     "command": {
       "argv": [
         "lake",

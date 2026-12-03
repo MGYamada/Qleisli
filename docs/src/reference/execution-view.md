@@ -455,6 +455,12 @@ Rechecking it repeats the inclusion selector. The method supports ordinary
 Raw execution and caller checks, and typed roots with a complete retained
 request view. Inspection scope supplies no execution handle for inclusion.
 
+For `leaf` and `pure-leaf` handles, Rust retains the original typed boundary
+and exact required matrix. Both `check_program` and `check_r3_inclusion`
+describe that request and the live finite graph together. Lean reruns the
+original contract and binds the returned result to the same request, ordered
+ports and graph. This also covers rectangular `pure-leaf` matrices.
+
 When migrating a finite artifact between QIRF versions, the Rust adapter
 submits the original and converted bytes under scope 1 with the same request
 and canonical `finite-graph` view. Lean independently reconstructs both

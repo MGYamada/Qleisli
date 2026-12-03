@@ -236,6 +236,7 @@ def finite_selection(kernel):
 
 def contracts(probe):
     selected = Probe(probe.kernel, edition=probe.edition)
+    inclusion = '--qirf-contract+R_3-inclusion'
     sources = json.loads((FIXTURE / 'contract-walker-vectors.json').read_text())
     for row in json.loads((FIXTURE / 'complete-contract-vectors.json').read_text()):
         source = sources[row['source_index']]
@@ -245,13 +246,18 @@ def contracts(probe):
         view = ['native-contract', source['view'], row['actual_graph'], row['expected_graph']]
         probe.check('--qirf-contract', envelope('2026', original), 'inspection')
         probe.check('--qirf-contract', envelope('2026', original, qdv(view)), 'execution')
+        selected.check(inclusion, envelope('2026', original), error='format')
+        selected.check(inclusion, envelope('2026', original, qdv(view)), 'execution')
+        wrong_request = ['wrong-request', *source['view'][1:]]
+        selected.check(inclusion, envelope('2026', original, qdv([view[0], wrong_request, *view[2:]])),
+                       error='decoded_view')
         probe.check('--qirf-contract', envelope('2026', original, qdv(['wrong-contract', *view[1:]])),
                     error='decoded_view')
         probe.check('--qirf-contract', original, error='format')
         actual = row['actual_graph']
         caller = ['caller-origin', actual[2], actual[6], []]
         probe.check('--qirf-contract', envelope('2026', original, qdv(view), qdv(caller)), 'caller')
-        selected.check('--qirf-contract+R_3-inclusion', envelope('2026', original, qdv(view), qdv(caller)), 'caller')
+        selected.check(inclusion, envelope('2026', original, qdv(view), qdv(caller)), 'caller')
         probe.check('--qirf-contract', envelope('2026', original, qdv(view), qdv(['wrong-caller', *caller[1:]])),
                     error='decoded_view')
     return selected.count

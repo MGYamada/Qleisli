@@ -5,12 +5,34 @@ use crate::contract::exact::Matrix;
 use crate::contract::function::{RetainedIdentity, validate_identity};
 use crate::contract::instrument::{ResultAtom, Signature};
 use crate::contract::{BasisType, Circuit, Contract, Encoding};
-use crate::interchange::execution_view::finite::contracts::{self as view, Request};
 use crate::interchange::{
     codec::Codec,
+    execution_view::finite::{
+        Graph,
+        contracts::{self as view, Request},
+    },
+    finite_leaf::UnitaryBoundary,
     json::{self, Value},
+    pure_leaf::PureBoundary,
 };
 use crate::ir::*;
+
+/// The independently requested equation that was compared with a live leaf.
+#[derive(Debug)]
+pub(super) enum LeafRequest {
+    Unitary(UnitaryBoundary, Arc<Matrix>),
+    Pure(PureBoundary, Arc<Matrix>),
+}
+
+impl LeafRequest {
+    pub(super) fn describe(&self, graph: Graph<'_>) -> Result<Vec<u8>> {
+        let request = match self {
+            Self::Unitary(boundary, required) => Request::Leaf(boundary, required),
+            Self::Pure(boundary, required) => Request::PureLeaf(boundary, required),
+        };
+        view::complete(request, graph, None)
+    }
+}
 
 fn atoms(ty: &BasisType, out: &mut Vec<Value>) {
     match ty {
@@ -289,8 +311,8 @@ impl Kernel {
     pub(crate) fn check_leaf(
         &self,
         payload: &[u8],
-        boundary: &crate::interchange::finite_leaf::UnitaryBoundary,
-        required: &Matrix,
+        boundary: &UnitaryBoundary,
+        required: Arc<Matrix>,
     ) -> Result<AcceptedProgram> {
         let mut encoder = Encoder::new(Version::V2);
         let request = json::encode(&Value::object([
@@ -300,23 +322,25 @@ impl Kernel {
             ("signature", boundary.signature().write(&mut encoder)?),
             ("input", boundary.input().write(&mut encoder)?),
             ("output", boundary.output().write(&mut encoder)?),
-            ("matrix", matrix(required)?),
+            ("matrix", matrix(&required)?),
         ]))?;
-        self.check_bound(
+        let leaf = LeafRequest::Unitary(boundary.clone(), required);
+        let mut checked = self.check_bound(
             payload,
             Some(&request),
             "--qirf-contract",
-            |prepared| view::complete(Request::Leaf(boundary, required), prepared.graph(), None),
+            |prepared| leaf.describe(prepared.graph()),
             None,
-        )
-        .map(Checked::into_program)
+        )?;
+        checked.imported.program.retained_request = RetainedRequest::Leaf(Arc::new(leaf));
+        Ok(checked.into_program())
     }
 
     pub(crate) fn check_pure_leaf(
         &self,
         payload: &[u8],
-        boundary: &crate::interchange::pure_leaf::PureBoundary,
-        required: &Matrix,
+        boundary: &PureBoundary,
+        required: Arc<Matrix>,
         original: Option<&AcceptedProgram>,
     ) -> Result<AcceptedProgram> {
         let mut encoder = Encoder::new(Version::V2);
@@ -328,32 +352,22 @@ impl Kernel {
             ("codomain", boundary.codomain().write(&mut encoder)?),
             ("input", boundary.input().write(&mut encoder)?),
             ("output", boundary.output().write(&mut encoder)?),
-            ("matrix", matrix(required)?),
+            ("matrix", matrix(&required)?),
         ]))?;
+        let leaf = LeafRequest::Pure(boundary.clone(), required);
         let expected = original
-            .map(|program| {
-                view::complete(
-                    Request::PureLeaf(boundary, required),
-                    program.execution_view_graph(),
-                    None,
-                )
-            })
+            .map(|program| leaf.describe(program.execution_view_graph()))
             .transpose()?;
-        self.check_bound_with_view(
+        let mut checked = self.check_bound_with_view(
             payload,
             Some(&request),
             "--qirf-contract",
-            |prepared| {
-                view::complete(
-                    Request::PureLeaf(boundary, required),
-                    prepared.graph(),
-                    None,
-                )
-            },
+            |prepared| leaf.describe(prepared.graph()),
             None,
             expected.as_deref(),
-        )
-        .map(Checked::into_program)
+        )?;
+        checked.imported.program.retained_request = RetainedRequest::Leaf(Arc::new(leaf));
+        Ok(checked.into_program())
     }
 }
 

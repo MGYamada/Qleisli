@@ -1,0 +1,6 @@
+use std::state::init0;
+
+isometry fn main(q: Q<Unit>) -> Q<Bit> {
+    finish(q);
+    init0()
+}
