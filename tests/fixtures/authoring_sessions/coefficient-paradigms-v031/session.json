@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 exact phase membership under the existing execution profiles",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "c10ae87119f5d7ce3ad5bd9b594d7a50f9b801ad",
+  "context": "context.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "First exact one-qubit phase controls through three existing routes.",
+      "sha256": {
+        "eighth/main.qli": "53fe919e01e2be6bba04f0227756e9aeed164d8da148a2782e61b8e31f98dfc0",
+        "reduced-eighth/main.qli": "0d5eb1285f92e2e0e1f603e64f45195d74ef686a062953677667d393b2fc1798",
+        "sixteenth/main.qli": "3757f35b5ef5f93d55ddfae8997c861c2c65e7434d0011f9e9ace5fbd278a546"
+      },
+      "manifest_sha256": {
+        "eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "reduced-eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "sixteenth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "eighth-project.json",
+        "eighth-raw.json",
+        "eighth-hierarchy.json",
+        "reduced-eighth-project.json",
+        "reduced-eighth-raw.json",
+        "reduced-eighth-hierarchy.json",
+        "sixteenth-project.json",
+        "sixteenth-raw.json",
+        "sixteenth-hierarchy.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Remove retired compiler-owned imports and call the language primitives directly.",
+      "sha256": {
+        "eighth/main.qli": "0ff833f2c2b1161bfdc7607e411bd55fc4bb94690fc31c6e861ff9084464b97e",
+        "reduced-eighth/main.qli": "941e4daaaa888425a4a79a218b9873f192c2c0b0719655b8b425bea99fc66139",
+        "sixteenth/main.qli": "8a69a8fcff5b1e2e99b9d9e276a8bbfd835ff9329e7077b52da906949fc0d9ed"
+      },
+      "manifest_sha256": {
+        "eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "reduced-eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "sixteenth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "repaired-eighth-project.json",
+        "repaired-eighth-raw.json",
+        "repaired-eighth-hierarchy.json",
+        "repaired-reduced-eighth-project.json",
+        "repaired-reduced-eighth-raw.json",
+        "repaired-reduced-eighth-hierarchy.json",
+        "repaired-sixteenth-project.json",
+        "repaired-sixteenth-raw.json",
+        "repaired-sixteenth-hierarchy.json"
+      ]
+    }
+  ]
+}

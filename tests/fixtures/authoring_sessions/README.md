@@ -889,3 +889,8 @@ control, including both selected-profile refusals and the closed truth tables.
 The [unified source comparison](unified-source-comparison-v030/README.md)
 records v0.2.9 and beta observations for finite and sized programs, the fixed
 standard library and shipped examples, including the first observer refusal.
+
+The [exact phase coefficient study](coefficient-paradigms-v031/README.md)
+retains three first programs, their import-only repair and 18 observations.
+The existing project, selected Raw and selected hierarchy results give the
+baseline for explicit coefficient-domain selection in Issue #309.

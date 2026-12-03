@@ -1,0 +1,41 @@
+{
+  "recorded_utc": "2026-12-03T11:52:42+00:00",
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-02/eighth",
+    "--lean-kernel=/private/tmp/qleisli-309-native.RQ8VXy/qleisli-kernel-0.3.0-aarch64-apple-darwin/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "checker_paths": [
+        "/private/tmp/qleisli-309-native.RQ8VXy/qleisli-kernel-0.3.0-aarch64-apple-darwin/bin/qleisli-kernel"
+      ],
+      "checker_identity": "unpinned",
+      "native_decisions": {
+        "count": 74,
+        "requests_checked": 2,
+        "complete": true
+      },
+      "entry": {
+        "present": true,
+        "request_checked": false,
+        "ordinary_result_checked": false,
+        "runtime_result_checked": false
+      },
+      "concrete_ir_roots": {
+        "local": 2,
+        "bundled": 24
+      },
+      "source_preservation_verified": false
+    }
+  },
+  "stderr": ""
+}
