@@ -11,8 +11,8 @@ development milestones from the scope of their evidence.
   limit in both source routes (#725).
 - Count PR and fixture text changes from committed blobs independently of Git
   attributes (#789).
-- Lower the whole-PR text change threshold to 250,000 lines after the
-  initial 500,000-line stage (#397).
+- Lower the whole-PR text change threshold to 100,000 lines through the
+  500,000- and 250,000-line stages (#397).
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
 - Add bounded sparse exact scalar addition and canonical wire checks across
