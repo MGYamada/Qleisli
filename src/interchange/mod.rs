@@ -1221,10 +1221,8 @@ pub fn convert(
     bytes: &[u8],
     version: Version,
 ) -> Result<Vec<u8>> {
-    import(edition, bytes, None)?;
-    let output = convert_proposal(bytes, version)?;
-    import(edition, &output, None)?;
-    Ok(output)
+    let checked = native::Kernel::selected(edition)?.convert(bytes, version, None)?;
+    Ok(checked.artifact().to_vec())
 }
 
 /// Called only after an original artifact check; output still needs a fresh

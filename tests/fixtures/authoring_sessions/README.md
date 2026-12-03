@@ -898,3 +898,7 @@ baseline for explicit coefficient-domain selection in Issue #309.
 The [sparse hierarchy phase study](sparse-hierarchy-phase-v031/README.md)
 preserves a one-qubit source at exponent 4096, its original elaboration
 refusal, and its subsequent explicit coefficient-domain checks.
+
+The [finite conversion study](finite-conversion-v031/README.md) retains the
+first independently accepted identity, quarter turn and global phase used
+in the #309 representation conversion check.

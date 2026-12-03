@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 finite format correspondence preserves relative and global phase",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "4a2d1e6f49a7e14e9c9daee0726766dc2fe5ed2b",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "An exact quarter turn whose replacement by identity must fail correspondence.",
+      "sha256": {
+        "main.qli": "cf02261f20bb44b7af8afa5beb749e71324fd8b46f7a1e1907db7a503068e0fa"
+      },
+      "observations": [
+        "quarter-turn-emit.json",
+        "quarter-turn-check.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "A standalone accepted operator of the same interface and effect.",
+      "sha256": {
+        "main.qli": "9f0022b9771d99eb69ddbceb9a8d813b8daf1986792e1a03c477bac8b3955f62"
+      },
+      "observations": [
+        "identity-emit.json",
+        "identity-check.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "A global phase is observable after coherent control and must survive conversion.",
+      "sha256": {
+        "main.qli": "c9846dbe93e78372b248f704998215b3771dd08e5efbf71f550c1c7aa9c5df97"
+      },
+      "observations": [
+        "global-eighth-emit.json",
+        "global-eighth-check.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "edition-manifests",
+      "reason": "Retain the edition of each accepted Raw source.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2",
+        "tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-02/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2",
+        "tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-03/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    }
+  ]
+}

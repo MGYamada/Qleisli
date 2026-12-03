@@ -128,3 +128,55 @@ fn recheck_refuses_contract_handle_without_ordinary_fallback() {
     assert_eq!(log.summary().decisions(), before.decisions());
     assert_eq!(log.summary().requests_checked(), before.requests_checked());
 }
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn finite_conversion_binds_relative_and_global_phase_to_the_original_view() {
+    use crate::frontend::compile::ParsedProgram;
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let proposal = |text: &str| {
+        ParsedProgram::parse(Edition::E2026, [("main".into(), text.into())].into())
+            .unwrap()
+            .instantiate("main::route", Default::default(), Default::default())
+            .unwrap()
+            .elaborate()
+            .unwrap()
+            .lower_raw()
+            .unwrap()
+    };
+    let identity = proposal(include_str!(
+        "../../../tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-02/main.qli"
+    ));
+    kernel.check(identity.payload(), None).unwrap();
+    for source in [
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-01/main.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-03/main.qli"
+        ),
+    ] {
+        let source = proposal(source);
+        let before = kernel.check(source.payload(), None).unwrap();
+        let error = kernel
+            .check_against_finite_view(before.program(), identity.payload())
+            .unwrap_err();
+        assert_eq!(error.code, "decoded_view");
+        assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+
+        let view = before.program().execution_view_description().unwrap();
+        let legacy = kernel
+            .convert(before.artifact(), Version::V1, None)
+            .unwrap();
+        let current = kernel
+            .convert(legacy.artifact(), Version::V2, None)
+            .unwrap();
+        for output in [legacy, current] {
+            assert_eq!(output.program().execution_view_description().unwrap(), view);
+        }
+    }
+}

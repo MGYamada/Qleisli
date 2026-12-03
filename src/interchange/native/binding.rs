@@ -30,6 +30,28 @@ impl Prepared {
 }
 
 impl Kernel {
+    pub(super) fn check_against_finite_view(
+        &self,
+        original: &AcceptedProgram,
+        artifact: &[u8],
+    ) -> Result<Checked> {
+        if !original.has_raw_execution_check() || original.edition() != self.edition() {
+            return Err(Error::new(
+                "decoded_view",
+                "the original must retain an ordinary finite execution check for this edition",
+            ));
+        }
+        let expected = original.execution_view_description()?;
+        self.check_bound_with_view(
+            artifact,
+            original.request(),
+            "--qirf-native",
+            Prepared::description,
+            None,
+            Some(&expected),
+        )
+    }
+
     pub(super) fn check_bound(
         &self,
         artifact: &[u8],
@@ -37,6 +59,18 @@ impl Kernel {
         mode: &str,
         describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
         caller: Option<&Caller>,
+    ) -> Result<Checked> {
+        self.check_bound_with_view(artifact, request, mode, describe, caller, None)
+    }
+
+    fn check_bound_with_view(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Caller>,
+        expected: Option<&[u8]>,
     ) -> Result<Checked> {
         let subject = self.subject(artifact, request)?;
         let prepared = Prepared::new(Arc::clone(&subject)).and_then(|prepared| {
@@ -56,10 +90,17 @@ impl Kernel {
             subject,
             mode,
             Some(View {
-                graph: &graph,
+                graph: expected.unwrap_or(&graph),
                 caller: caller.map(|c| (c.bytes.as_slice(), c.indices.as_slice())),
             }),
         )?;
+        // The compared bytes must also describe the actual output allocations.
+        if expected.is_some_and(|expected| expected != graph) {
+            return Err(Error::new(
+                "decoded_view",
+                "the retained output does not match the Lean-checked execution view",
+            ));
+        }
         prepared.bind(native)
     }
 }

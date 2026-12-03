@@ -27,6 +27,8 @@ development milestones from the scope of their evidence.
   coefficients and retain explicit R₃ domain restrictions (#309).
 - Bind canonical inclusion from a live R₃ hierarchy to the same exact
   request and immutable R∞ execution view in a fresh Lean check (#309).
+- Verify finite QIRF format conversions against the original Lean-checked
+  execution view, preserving exact relative and global phase (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns
   under explicit R₃ and R∞ selection (#309).
 - Select exact coefficient domains for composed hierarchy instruments and

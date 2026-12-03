@@ -391,8 +391,9 @@ impl Kernel {
         )
     }
 
-    /// Check both original and converted artifacts against the same request.
-    /// A target format that cannot represent a meaning entry rejects explicitly.
+    /// Check the original and converted artifacts against the same request and
+    /// the same complete execution view. A target format that cannot represent
+    /// a meaning entry rejects explicitly.
     pub fn convert(
         &self,
         artifact: &[u8],
@@ -401,7 +402,7 @@ impl Kernel {
     ) -> Result<Checked> {
         let original = self.check(artifact, request)?;
         let converted = super::convert_proposal(original.artifact(), version)?;
-        self.check(&converted, original.request())
+        self.check_against_finite_view(original.program(), &converted)
     }
 
     /// Native-only inspection does not call Rust semantic acceptance. Execution views use `check`.

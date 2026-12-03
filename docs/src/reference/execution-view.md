@@ -421,6 +421,14 @@ Rules:
 
 ## The finite graph view
 
+When migrating a finite artifact between QIRF versions, the Rust adapter
+submits the original and converted bytes under scope 1 with the same request
+and canonical `finite-graph` view. Lean independently reconstructs both
+packets and compares each graph to that view. The adapter checks its retained
+output allocations against the same view before returning the checked output.
+The comparison includes exact circuit steps and phase. Each invocation keeps
+its own work budget. A circuit rewrite needs its own exact correspondence check.
+
 The finite graph view describes what the host retains for a finite program:
 its tables of programs and function evidence, and the root that execution
 runs.
