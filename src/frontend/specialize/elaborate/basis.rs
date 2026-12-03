@@ -515,6 +515,7 @@ mod tests {
         ] {
             let mut builder = Builder {
                 program: &program,
+                phase_limit: 8,
                 definitions: vec![],
                 cache: BTreeMap::new(),
                 active: BTreeSet::new(),

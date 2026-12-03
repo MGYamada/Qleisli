@@ -771,3 +771,60 @@ fn native_hierarchy_rejects_identity_against_the_original_quarter_turn() {
         "contract"
     );
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn hierarchy_r3_inclusion_rechecks_the_live_source_context() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let source =
+        include_str!("fixtures/authoring_sessions/rinf-control-sectors-v031/attempt-01/main.qli")
+            .replace("phase[1,4](q)", "phase[1,2](q)");
+    let program = ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+        .unwrap()
+        .instantiate("main::route", BTreeMap::new(), BTreeMap::new())
+        .unwrap()
+        .elaborate_with_sparse_phases()
+        .unwrap()
+        .lower_hierarchy_with_controls()
+        .unwrap();
+    let request = program.comparison_request();
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let r3 = program
+        .check_pure_in_paradigm_with_native(&kernel, request, Domain::R3)
+        .unwrap();
+    let included = kernel.check_r3_inclusion_native(&r3).unwrap();
+    assert_eq!(included.payload(), r3.payload());
+    assert_eq!(included.request(), r3.request());
+    assert_eq!(included.coefficient_paradigm(), Some(Domain::RInfinity));
+    assert_eq!(included.coefficient_inclusion_source(), Some(Domain::R3));
+
+    let limits = ExecutionLimits {
+        max_amplitudes: 4,
+        max_steps: 32,
+    };
+    let one = [[0.0, 0.0], [1.0, 0.0]];
+    let r3_result = r3.execute_pure(&one, 1, limits).unwrap();
+    let rinf_result = included.execute_pure(&one, 1, limits).unwrap();
+    assert_eq!(r3_result.amplitudes, rinf_result.amplitudes);
+
+    let legacy = program.check_pure_with_native(&kernel, request).unwrap();
+    for other in [&legacy, &included] {
+        assert_eq!(
+            kernel.check_r3_inclusion_native(other).unwrap_err().code,
+            "coefficient_domain"
+        );
+    }
+    let missing = Kernel::new("/missing/qleisli-inclusion-checker", Edition::E2026);
+    assert_eq!(
+        missing.check_r3_inclusion_native(&r3).unwrap_err().code,
+        "io"
+    );
+}

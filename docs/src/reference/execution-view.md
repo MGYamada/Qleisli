@@ -645,6 +645,7 @@ hierarchy-request behavior.
 
 The `--hierarchy-coefficient-check` mode reads two bytes before the
 original hierarchy payload. The first byte selects R₃ (0) or R∞ (1).
+The first byte can also request canonical R₃ inclusion into R∞ (2).
 The second byte selects a composition request (0), a source control
 request (1), or a named Fourier request (2). The original payload and
 execution view keep their existing profile encodings. The reply begins
@@ -659,8 +660,24 @@ uses a 32-bit numerator, `k <= 1000000`, and `j < 2^k`. The compiler and
 Lean use the numerator's bit length to validate this range. The compared view
 retains both literal coordinates, and Lean normalizes the phase into the
 sparse carrier before checking its domain. The legacy hierarchy paths retain
-the exponent cap of eight. Finite leaf and control-sector solvers keep their
-profile limits.
+the exponent cap of eight.
+
+With an explicit coefficient selection, Lean reconstructs each requested
+`ctrl` call's action using canonical sparse coefficients. Checked finite
+leaves enter this action through the canonical R₃ embedding. Structural
+phases enter with their exact dyadic coordinates. The sector check requires
+every entry connecting distinct values of the original control axes to be
+zero. Matrix evaluation remains bounded to six qubits per interface and
+charges the shared exact-work allowance for traversing and combining
+coefficient supports.
+
+Canonical inclusion through `Kernel::check_r3_inclusion_native` takes a live
+explicit R₃ hierarchy decision and submits the same artifact, request and
+control roles to a fresh native check. Lean verifies the execution view and
+R₃ restriction, then uses the shared exact representation to bind the
+same checked hierarchy under R∞. Inclusion replies also carry the
+`R_3-inclusion` field before the hierarchy work counts. The retained target
+reports R∞ and the R₃ inclusion source.
 
 A domain refusal uses `coefficient_domain`. The scan
 covers the checked definition and meaning tables and the request's meaning

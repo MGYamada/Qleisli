@@ -304,6 +304,7 @@ def payload : (mode : Mode) → Value mode → Nat → List String
   | .hierarchy mode, value, work => hierarchyFields mode value.2.core work
   | .hierarchyCoefficient, value, work =>
     [value.paradigm.name, toString value.profile.code] ++
+      (if value.obligation = .includeR3 then ["R_3-inclusion"] else []) ++
       hierarchyFields value.profile.mode value.hierarchy.core work
   | .engineeringPure, _, work | .engineeringPureTensor, _, work
   | .engineeringInstrument, _, work | .engineeringOpenQasm, _, work => [toString work]

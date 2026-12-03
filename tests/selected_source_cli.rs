@@ -1602,6 +1602,86 @@ fn selected_hierarchy_uses_reduced_phase_membership() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn selected_hierarchy_checks_sparse_control_sectors_and_the_selected_domain() {
+    let source =
+        include_str!("fixtures/authoring_sessions/rinf-control-sectors-v031/attempt-01/main.qli");
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (body, paradigm, expected_error) in [
+        ("phase[1,4](q)", "R_infinity", None),
+        ("phase[1,4](q)", "R_3", Some("coefficient_domain")),
+        ("phase[1,4096](q)", "R_infinity", None),
+        ("phase[0,4096](q)", "R_3", None),
+        ("phase[1,3](q)", "R_3", None),
+        ("phase[1,3](q)", "R_infinity", None),
+        ("let q = phase[1,4](q); h(h(q))", "R_infinity", None),
+        ("h(phase[1,4](q))", "R_infinity", Some("contract")),
+    ] {
+        let files = SourceRoot::new(&source.replace("phase[1,4](q)", body));
+        let output = selected("check", &files.0.join("main.qli"), "main::route")
+            .args(["--ir-profile=hierarchy", &checker])
+            .arg(format!("--paradigm={paradigm}"))
+            .output()
+            .unwrap();
+        let report = result(output, "check", expected_error.is_none());
+        match expected_error {
+            Some(code) => assert!(report.contains(&format!("\"code\":\"{code}\"")), "{report}"),
+            None => {
+                assert!(
+                    report.contains("\"source_control_checked\":true"),
+                    "{report}"
+                );
+                assert!(
+                    report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
+                    "{report}"
+                );
+            }
+        }
+    }
+
+    let files = SourceRoot::new(source);
+    let report = result(
+        selected("run", &files.0.join("main.qli"), "main::route")
+            .args([
+                "--ir-profile=hierarchy",
+                "--paradigm=R_infinity",
+                "--basis=1",
+                &checker,
+            ])
+            .output()
+            .unwrap(),
+        "run",
+        true,
+    );
+    let angle = std::f64::consts::TAU / 16.0;
+    amplitudes(&report, &[[0.0, 0.0], [angle.cos(), angle.sin()]]);
+
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/hierarchy-ctrl-v030/attempt-01");
+    for (file, accepted) in [("main.qli", true), ("wrong.qli", false)] {
+        let report = result(
+            selected("check", &directory.join(file), "main::route")
+                .args(["--ir-profile=hierarchy", "--paradigm=R_infinity", &checker])
+                .output()
+                .unwrap(),
+            "check",
+            accepted,
+        );
+        if accepted {
+            assert!(
+                report.contains("\"source_control_checked\":true"),
+                "{report}"
+            );
+        } else {
+            assert!(report.contains("\"code\":\"contract\""), "{report}");
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
     let fourier = common::current_source_text("corpus/sized/qualtran_qft/fourier.qli");
     let original_header = "fourier[static n: Nat]";

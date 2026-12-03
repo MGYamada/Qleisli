@@ -71,9 +71,39 @@ impl Mode {
         }
     }
 }
+#[derive(Clone, Copy)]
+pub(super) enum CoefficientCheck {
+    Membership(CoefficientParadigm),
+    IncludeR3,
+}
+
+impl CoefficientCheck {
+    fn tag(self) -> u8 {
+        match self {
+            Self::Membership(paradigm) => paradigm.wire_tag(),
+            Self::IncludeR3 => 2,
+        }
+    }
+
+    fn input(self) -> CoefficientParadigm {
+        match self {
+            Self::Membership(paradigm) => paradigm,
+            Self::IncludeR3 => CoefficientParadigm::R3,
+        }
+    }
+
+    fn output(self) -> CoefficientParadigm {
+        match self {
+            Self::Membership(paradigm) => paradigm,
+            Self::IncludeR3 => CoefficientParadigm::RInfinity,
+        }
+    }
+}
+
 pub(super) struct Response {
     pub(super) mode: Mode,
     pub(super) paradigm: Option<CoefficientParadigm>,
+    pub(super) inclusion_source: Option<CoefficientParadigm>,
     pub(super) context: crate::interchange::native_context::CheckedContext,
     pub(super) checker: PathBuf,
     pub(super) work: usize,
@@ -101,7 +131,7 @@ fn response_bound(
     scope: Scope,
     checker: &Path,
     edition: crate::edition::Edition,
-    selection: Option<(CoefficientParadigm, u8)>,
+    selection: Option<(CoefficientCheck, u8)>,
 ) -> Result<Response> {
     use crate::interchange::native_context::{self, Reply};
     let context_mode = if selection.is_some() {
@@ -127,9 +157,9 @@ fn response_bound(
                     .to_owned()
             } else if code == "coefficient_domain" {
                 match selection {
-                    Some((paradigm, _)) => format!(
+                    Some((obligation, _)) => format!(
                         "a coefficient lies outside the selected domain {}",
-                        paradigm.as_str()
+                        obligation.input().as_str()
                     ),
                     None => "the native checker rejected a coefficient".to_owned(),
                 }
@@ -143,15 +173,24 @@ fn response_bound(
         }
     };
     let mut lines = payload.into_iter();
-    let paradigm = if let Some((paradigm, profile)) = selection {
-        if lines.next() != Some(paradigm.as_str())
+    let mut inclusion_source = None;
+    let paradigm = if let Some((obligation, profile)) = selection {
+        if lines.next() != Some(obligation.output().as_str())
             || lines.next() != Some(profile.to_string().as_str())
         {
             return Err(Error::format(
                 "native coefficient domain or hierarchy profile differs",
             ));
         }
-        Some(paradigm)
+        if let CoefficientCheck::IncludeR3 = obligation {
+            if lines.next() != Some("R_3-inclusion") {
+                return Err(Error::format(
+                    "native response omitted the canonical R_3 inclusion",
+                ));
+            }
+            inclusion_source = Some(obligation.input());
+        }
+        Some(obligation.output())
     } else {
         None
     };
@@ -212,6 +251,7 @@ fn response_bound(
     Ok(Response {
         mode,
         paradigm,
+        inclusion_source,
         context,
         checker: checker.to_owned(),
         work,
@@ -229,19 +269,19 @@ pub(super) fn check(
     mode: Mode,
     view: Option<&[u8]>,
 ) -> Result<Response> {
-    check_with_paradigm(executable, edition, bytes, mode, view, None)
+    check_with_coefficient(executable, edition, bytes, mode, view, None)
 }
 
-pub(super) fn check_with_paradigm(
+pub(super) fn check_with_coefficient(
     executable: &Path,
     edition: crate::edition::Edition,
     bytes: Vec<u8>,
     mode: Mode,
     view: Option<&[u8]>,
-    paradigm: Option<CoefficientParadigm>,
+    coefficient: Option<CoefficientCheck>,
 ) -> Result<Response> {
-    let selection = match paradigm {
-        Some(paradigm) => {
+    let selection = match coefficient {
+        Some(obligation) => {
             let profile = mode.coefficient_code().ok_or_else(|| {
                 Error::new(
                     "unsupported",
@@ -253,14 +293,14 @@ pub(super) fn check_with_paradigm(
                     "explicit coefficient selection requires an execution view",
                 ));
             }
-            Some((paradigm, profile))
+            Some((obligation, profile))
         }
         None => None,
     };
     let (argument, original) = match selection {
-        Some((paradigm, profile)) => {
+        Some((obligation, profile)) => {
             let mut original = Vec::with_capacity(bytes.len() + 2);
-            original.extend_from_slice(&[paradigm.wire_tag(), profile]);
+            original.extend_from_slice(&[obligation.tag(), profile]);
             original.extend_from_slice(&bytes);
             (ContextMode::HierarchyCoefficient.argument(), original)
         }
@@ -288,7 +328,7 @@ mod response_diagnostics_tests {
 
     #[test]
     fn explicit_coefficient_reply_requires_both_checked_tags() {
-        use super::{CoefficientParadigm, Path, Scope, response_bound};
+        use super::{CoefficientCheck, CoefficientParadigm, Path, Scope, response_bound};
         use crate::edition::Edition;
 
         for (domain, profile, valid) in [
@@ -306,9 +346,46 @@ mod response_diagnostics_tests {
                 Scope::Execution,
                 Path::new(""),
                 Edition::E2026,
-                Some((CoefficientParadigm::R3, 0)),
+                Some((CoefficientCheck::Membership(CoefficientParadigm::R3), 0)),
             );
             assert_eq!(checked.is_ok(), valid);
+        }
+    }
+
+    #[test]
+    fn canonical_inclusion_reply_cannot_be_confused_with_membership() {
+        use super::{CoefficientCheck, CoefficientParadigm, Path, Scope, response_bound};
+        use crate::edition::Edition;
+
+        for (obligation, marker, valid) in [
+            (CoefficientCheck::IncludeR3, "R_3-inclusion\n", true),
+            (CoefficientCheck::IncludeR3, "", false),
+            (
+                CoefficientCheck::Membership(CoefficientParadigm::RInfinity),
+                "R_3-inclusion\n",
+                false,
+            ),
+        ] {
+            let frame = format!(
+                "qleisli.native-result 3\npending\n2026\n{}\n--hierarchy-coefficient-check\nexecution\nR_infinity\n0\n{marker}12\n36\n0\n0\n",
+                env!("CARGO_PKG_VERSION")
+            );
+            let decision = response_bound(
+                frame.as_bytes(),
+                Mode::Request,
+                Scope::Execution,
+                Path::new(""),
+                Edition::E2026,
+                Some((obligation, 0)),
+            );
+            if valid {
+                assert_eq!(
+                    decision.unwrap().inclusion_source,
+                    Some(CoefficientParadigm::R3)
+                );
+            } else {
+                assert!(decision.is_err());
+            }
         }
     }
 

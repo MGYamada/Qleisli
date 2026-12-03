@@ -5,7 +5,7 @@
 mod bridge;
 mod runtime;
 pub(crate) use bridge::ControlRequest;
-use runtime::Mode;
+use runtime::{CoefficientCheck, Mode};
 pub mod execution;
 
 use std::path::{Path, PathBuf};
@@ -212,6 +212,7 @@ impl Kernel {
 pub struct NativeChecked {
     context: CheckedContext,
     coefficient_paradigm: Option<CoefficientParadigm>,
+    coefficient_inclusion_source: Option<CoefficientParadigm>,
     checker: PathBuf,
     payload: Arc<[u8]>,
     request: Option<Arc<[u8]>>,
@@ -248,6 +249,7 @@ impl NativeChecked {
         Ok(Self {
             context: response.context,
             coefficient_paradigm: response.paradigm,
+            coefficient_inclusion_source: response.inclusion_source,
             checker: response.checker.clone(),
             payload: prepared.payload,
             request: prepared.request,
@@ -265,6 +267,11 @@ impl NativeChecked {
     /// Explicit coefficient paradigm from this native decision.
     pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
         self.coefficient_paradigm
+    }
+
+    /// Source domain of the canonical inclusion recorded by the fresh decision.
+    pub fn coefficient_inclusion_source(&self) -> Option<CoefficientParadigm> {
+        self.coefficient_inclusion_source
     }
 
     pub(crate) fn control_requests(&self) -> &[ControlRequest] {
@@ -332,12 +339,53 @@ impl Kernel {
         self.check_against_native_with_controls(payload, request, &[], Some(paradigm))
     }
 
+    /// Recheck a live, explicitly admitted R₃ hierarchy under canonical inclusion.
+    /// The fresh decision covers the same artifact, exact request and controls.
+    pub fn check_r3_inclusion_native(&self, source: &NativeChecked) -> Result<NativeChecked> {
+        if source.edition() != self.edition {
+            return Err(Error::new(
+                "edition",
+                "R_3 inclusion needs the source edition",
+            ));
+        }
+        if source.coefficient_paradigm() != Some(CoefficientParadigm::R3) {
+            return Err(Error::new(
+                "coefficient_domain",
+                "canonical inclusion needs a live explicit R_3 hierarchy admission",
+            ));
+        }
+        let request = source
+            .request()
+            .ok_or_else(|| Error::format("R_3 inclusion needs the original hierarchy request"))?;
+        self.check_against_native_with_coefficient(
+            source.payload(),
+            request,
+            source.control_requests(),
+            Some(CoefficientCheck::IncludeR3),
+        )
+    }
+
     pub(crate) fn check_against_native_with_controls(
         &self,
         payload: &[u8],
         request: &[u8],
         controls: &[ControlRequest],
         paradigm: Option<CoefficientParadigm>,
+    ) -> Result<NativeChecked> {
+        self.check_against_native_with_coefficient(
+            payload,
+            request,
+            controls,
+            paradigm.map(CoefficientCheck::Membership),
+        )
+    }
+
+    fn check_against_native_with_coefficient(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        controls: &[ControlRequest],
+        coefficient: Option<CoefficientCheck>,
     ) -> Result<NativeChecked> {
         let decoded = bridge::decode_with_controls(payload, request, controls)?;
         let mut prepared = Prepared::new(self.edition, payload, Some(request), None, false);
@@ -349,7 +397,7 @@ impl Kernel {
             Mode::ControlRequest
         };
         let view = prepared.view(controls);
-        if let (Some(_), Err(error)) = (paradigm, &prepared.execution) {
+        if let (Some(_), Err(error)) = (coefficient, &prepared.execution) {
             return Err(error.clone());
         }
         if !controls.is_empty() && view.is_none() {
@@ -357,13 +405,13 @@ impl Kernel {
                 "hierarchy source control requires a comparable execution view",
             ));
         }
-        let response = runtime::check_with_paradigm(
+        let response = runtime::check_with_coefficient(
             &self.executable,
             self.edition,
             decoded.bridge,
             mode,
             view.as_deref(),
-            paradigm,
+            coefficient,
         )?;
         validate_leaves(&decoded.actual, &response.indices)?;
         if let Some(width) = decoded.fourier_width {

@@ -6,6 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchyCoefficient
 
 open Gate CoefficientParadigm Hierarchical.Artifact
+open QleisliKernel.Hierarchical
 open CheckedHierarchy.Modes (Core Inspected)
 
 inductive Profile where
@@ -51,13 +52,75 @@ private def artifactAdmitted (paradigm : Paradigm) (artifact : Hierarchical.Arti
     artifact.meanings.all (fun item => meaningAdmitted paradigm item.body)
 
 /-- The existing finite leaf checker already uses exact R₃ coefficients.
-The scan checks every structural phase in the actual and requested graphs. -/
+The scan checks every structural phase in the actual and requested graphs,
+including the ones used in sparse source control-sector evaluation. -/
 def coreAdmitted (paradigm : Paradigm) : Core → Bool
   | .request packet _ => artifactAdmitted paradigm packet.artifact &&
     packet.request.meanings.all (fun item => meaningAdmitted paradigm item.body)
   | .fourier packet _ => artifactAdmitted paradigm packet.artifact &&
     phaseAdmitted paradigm 1 packet.request.width
   | _ => false
+
+private theorem phaseAdmitted_weaken (j k : Nat) (ok : phaseAdmitted .r3 j k = true) :
+    phaseAdmitted .rInfinity j k = true := by
+  obtain ⟨scalar,normalized,_,_⟩ := phaseAdmitted_sound .r3 j k ok
+  unfold phaseAdmitted
+  rw [normalized]
+  rfl
+
+private theorem definitionAdmitted_weaken (body : Body)
+    (ok : definitionAdmitted .r3 body = true) : definitionAdmitted .rInfinity body = true := by
+  cases body <;> simp only [definitionAdmitted] at *
+  exact phaseAdmitted_weaken _ _ ok
+
+private theorem meaningAdmitted_weaken (body : MeaningBody)
+    (ok : meaningAdmitted .r3 body = true) : meaningAdmitted .rInfinity body = true := by
+  cases body <;> simp only [meaningAdmitted] at * <;> exact phaseAdmitted_weaken _ _ ok
+
+private theorem meaningsAdmitted_weaken (items : Array Meaning)
+    (ok : (items.all fun item => meaningAdmitted .r3 item.body) = true) :
+    (items.all fun item => meaningAdmitted .rInfinity item.body) = true := by
+  simp only [Array.all_eq_true'] at ok ⊢
+  exact fun item member => meaningAdmitted_weaken item.body (ok item member)
+
+private theorem artifactAdmitted_weaken (artifact : Hierarchical.Artifact.Artifact)
+    (ok : artifactAdmitted .r3 artifact = true) : artifactAdmitted .rInfinity artifact = true := by
+  simp only [artifactAdmitted,Bool.and_eq_true] at ok ⊢
+  refine ⟨?_,meaningsAdmitted_weaken _ ok.2⟩
+  have definitions := ok.1
+  simp only [Array.all_eq_true'] at definitions ⊢
+  exact fun item member => definitionAdmitted_weaken item.body (definitions item member)
+
+theorem coreAdmitted_weaken (core : Core) (ok : coreAdmitted .r3 core = true) :
+    coreAdmitted .rInfinity core = true := by
+  cases core with
+  | request p c =>
+    simp only [coreAdmitted,Bool.and_eq_true] at ok ⊢
+    exact ⟨artifactAdmitted_weaken _ ok.1,meaningsAdmitted_weaken _ ok.2⟩
+  | fourier p c =>
+    simp only [coreAdmitted,Bool.and_eq_true] at ok ⊢
+    exact ⟨artifactAdmitted_weaken _ ok.1,phaseAdmitted_weaken _ _ ok.2⟩
+  | inspect _ _ _ | instrument _ _ | qpeInstrument _ _ => cases ok
+
+inductive Obligation where
+  | membership (paradigm : Paradigm)
+  | includeR3
+  deriving DecidableEq, Repr
+
+def Obligation.input : Obligation → Paradigm
+  | .membership paradigm => paradigm
+  | .includeR3 => .r3
+
+def Obligation.output : Obligation → Paradigm
+  | .membership paradigm => paradigm
+  | .includeR3 => .rInfinity
+
+/-- Canonical inclusion reuses the same checked hierarchy in the common
+coefficient representation. Both domain admissions accompany that identity. -/
+structure Inclusion (source target : Inspected) where
+  sourceAdmitted : coreAdmitted .r3 source.core = true
+  targetAdmitted : coreAdmitted .rInfinity target.core = true
+  sameHierarchy : source = target
 
 private def visits : Core → Nat
   | .request packet _ =>
@@ -66,48 +129,67 @@ private def visits : Core → Nat
   | _ => 1
 
 structure Checked where
-  paradigm : Paradigm
+  obligation : Obligation
   profile : Profile
   hierarchy : Inspected
-  admitted : coreAdmitted paradigm hierarchy.core = true
+  inputAdmitted : coreAdmitted obligation.input hierarchy.core = true
 
-private def selection (original : ByteArray) : Except Gate.Error (Paradigm × Profile) := do
-  let paradigm ← match original[0]! with
-    | 0 => pure Paradigm.r3
-    | 1 => pure Paradigm.rInfinity
+def Checked.paradigm (checked : Checked) : Paradigm :=
+  checked.obligation.output
+
+theorem Checked.admitted (checked : Checked) : coreAdmitted checked.paradigm checked.hierarchy.core = true := by
+  have admitted := checked.inputAdmitted
+  cases selected : checked.obligation with
+  | membership domain => simpa [Checked.paradigm,selected,Obligation.input,Obligation.output] using admitted
+  | includeR3 =>
+    simp only [Checked.paradigm,selected,Obligation.input,Obligation.output] at admitted ⊢
+    exact coreAdmitted_weaken _ admitted
+
+theorem Checked.inclusion (checked : Checked) (chosen : checked.obligation = .includeR3) :
+    Nonempty (Inclusion checked.hierarchy checked.hierarchy) := by
+  have source := checked.inputAdmitted
+  have target := checked.admitted
+  simp only [Checked.paradigm,chosen,Obligation.input,Obligation.output] at source target
+  exact ⟨⟨source,target,rfl⟩⟩
+
+private def selection (original : ByteArray) : Except Gate.Error (Obligation × Profile) := do
+  let obligation ← match original[0]! with
+    | 0 => pure (Obligation.membership .r3)
+    | 1 => pure (Obligation.membership .rInfinity)
+    | 2 => pure Obligation.includeR3
     | _ => throw .packet
   let profile ← match original[1]! with
     | 0 => pure Profile.composition
     | 1 => pure Profile.control
     | 2 => pure Profile.fourier
     | _ => throw .packet
-  return (paradigm, profile)
+  return (obligation, profile)
 
 /-- Two tag bytes precede the existing hierarchy payload in QLV3. The
 execution view is compared by the original complete hierarchy checker. -/
 def run (bytes : ByteArray) : CheckM Checked := do
   let input ← lift (Packet.read bytes)
   guard (decide (input.scope = .execution) && input.original.size > 2) .packet
-  let (paradigm, profile) ← lift (selection input.original)
+  let (obligation, profile) ← lift (selection input.original)
   let hierarchy ← CheckedHierarchy.Modes.checkMode profile.mode
     (input.original.extract 2 input.original.size) input.graph true
   native (Finite.exactWork (Exact.charge (visits hierarchy.core)))
-  if admitted : coreAdmitted paradigm hierarchy.core = true then
-    return ⟨paradigm, profile, hierarchy, admitted⟩
+  if admitted : coreAdmitted obligation.input hierarchy.core = true then
+    return ⟨obligation, profile, hierarchy, admitted⟩
   else throw .coefficientDomain
 
 theorem run_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
     (ok : (run bytes).run work = (.ok checked, left)) :
     ∃ input beforeHierarchy afterHierarchy,
       Packet.read bytes = .ok input ∧ input.scope = .execution ∧
-      selection input.original = .ok (checked.paradigm, checked.profile) ∧
+      selection input.original = .ok (checked.obligation, checked.profile) ∧
       (CheckedHierarchy.Modes.checkMode checked.profile.mode
         (input.original.extract 2 input.original.size) input.graph true).run beforeHierarchy =
           (.ok checked.hierarchy, afterHierarchy) := by
   unfold run at ok
   obtain ⟨input, _, hp, rest⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨_, _, hs, rest⟩ := bind_success _ _ _ _ _ rest
-  obtain ⟨⟨paradigm, profile⟩, beforeHierarchy, selected, rest⟩ := bind_success _ _ _ _ _ rest
+  obtain ⟨⟨obligation, profile⟩, beforeHierarchy, selected, rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨hierarchy, afterHierarchy, matched, rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨_, _, _, final⟩ := bind_success _ _ _ _ _ rest
   split at final
@@ -119,7 +201,47 @@ theorem run_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
       (lift_success _ _ _ _ selected).1, matched⟩
   · cases final
 
+theorem run_control_sectors (bytes : ByteArray) (checked : Checked) (work left : Nat)
+    (profile : checked.profile = .control)
+    (ok : (run bytes).run work = (.ok checked,left)) :
+    ∃ input packet structural,
+      Packet.read bytes = .ok input ∧
+      Protocol.Hierarchical.parseRequest (input.original.extract 2 input.original.size) = .ok packet ∧
+      checked.hierarchy.core = .request packet structural ∧ packet.controls.isEmpty = false ∧
+      ∀ request ∈ packet.controls.toList, ∃ actual root a b,
+        (HierarchicalFinite.checkSparseControl packet.artifact request).run a = (.ok actual,b) ∧
+        packet.artifact.definitions[request.root]? = some root ∧ request.matches root.interface = true ∧
+        SparseControlAccess.PreservesSectors actual
+          (ControlAccess.controlledAxes request.controls root.interface.inputs) := by
+  obtain ⟨input,before,after,read,_,_,matched⟩ := run_binding bytes checked work left ok
+  rw [profile] at matched
+  obtain ⟨binding⟩ := CheckedHierarchy.Modes.checkMode_binding _ _ _ _ before after true matched
+  obtain ⟨packet,structural,same,parsed,present,controls⟩ :=
+    CheckedHierarchy.Modes.inspection_sparse_controls _ _ _ _ binding.inspection
+  refine ⟨input,packet,structural,read,parsed,same,present,?_⟩
+  intro request member
+  obtain ⟨actual,a,b,checkedControl⟩ := controls request member
+  obtain ⟨root,_,_,found,ports,_,_,sectors⟩ :=
+    SparseControlAccess.check_bound HierarchicalFinite.readLeaf _ _ actual a b checkedControl
+  exact ⟨actual,root,a,b,checkedControl,found,ports,sectors⟩
+
+theorem run_inclusion (bytes : ByteArray) (checked : Checked) (work left : Nat)
+    (chosen : checked.obligation = .includeR3)
+    (ok : (run bytes).run work = (.ok checked,left)) :
+    ∃ input beforeCheck afterCheck,
+      Packet.read bytes = .ok input ∧ input.scope = .execution ∧
+      selection input.original = .ok (.includeR3,checked.profile) ∧
+      (CheckedHierarchy.Modes.checkMode checked.profile.mode
+        (input.original.extract 2 input.original.size) input.graph true).run beforeCheck =
+          (.ok checked.hierarchy,afterCheck) ∧
+      Nonempty (Inclusion checked.hierarchy checked.hierarchy) := by
+  obtain ⟨input,beforeCheck,afterCheck,parsed,scope,selected,matched⟩ :=
+    run_binding bytes checked work left ok
+  exact ⟨input,beforeCheck,afterCheck,parsed,scope,chosen ▸ selected,matched,checked.inclusion chosen⟩
+
 #print axioms run_binding
+#print axioms run_inclusion
+#print axioms run_control_sectors
 #print axioms phaseAdmitted_sound
 
 end QleisliKernel.Protocol.ExecutionView.CheckedHierarchyCoefficient

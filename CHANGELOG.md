@@ -23,6 +23,10 @@ development milestones from the scope of their evidence.
   native-checked execution view and exact phase checks (#309).
 - Admit bounded large dyadic phase exponents through selected pure hierarchy
   requests and preserve both literal coordinates in the native view (#309).
+- Evaluate selected hierarchy `ctrl` sectors with canonical sparse
+  coefficients and retain explicit R₃ domain restrictions (#309).
+- Bind canonical inclusion from a live R₃ hierarchy to the same exact
+  request and immutable R∞ execution view in a fresh Lean check (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

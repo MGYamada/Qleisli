@@ -1,0 +1,8 @@
+unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    phase[1,4](q)
+}
+
+pub unitary fn route(q: Q<Bit>) -> Q<Bit> {
+    turn(ctrl q);
+    q
+}
