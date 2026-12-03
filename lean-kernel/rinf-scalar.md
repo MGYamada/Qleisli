@@ -224,3 +224,26 @@ claim under QS, PR, RS or EXACT.
 
 [Issue #339](https://github.com/MGYamada/Qleisli/issues/339) ·
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
+
+## Native coefficient admission
+
+The [coefficient paradigm](QleisliKernel/CoefficientParadigm.lean) check reads
+the existing canonical sparse wire. R₃ admits terms whose reduced phase
+exponents are at most three. R∞ admits every phase supported by the bounded
+wire. Both allow the same dyadic coefficients. The
+[legacy conversion theorem](QleisliKernel/RInfScalar.lean) gives the R₃
+support bound for every successful conversion of the legacy representation.
+
+An inclusion request supplies an R₃ scalar and a proposed R∞ scalar. Lean
+decodes both and checks exact equality of the canonical terms, including
+the signs and phases. The decision retains both operands and their
+equality. Equal canonical terms have the same cyclotomic denotation
+by the existing [denotation proof](../research/rinf-scalar-denotation/CanonicalRuntime.lean).
+
+The [native obligation](Protocol/ExecutionView/CheckedCoefficient.lean)
+uses inspection scope in the typed verification request. The host matches
+the reply to the complete request digest, edition, obligation and selected
+domain before returning an immutable scalar decision. Malformed wires,
+domain mismatches and unequal inclusion candidates fail before a decision
+can be issued. Program admission continues to require its complete IR and
+request checks. [Issue #309](https://github.com/MGYamada/Qleisli/issues/309)

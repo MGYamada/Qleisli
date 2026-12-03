@@ -9,7 +9,7 @@ const MAX_EXPONENT: u32 = 1_000_000;
 const MAX_TERMS: usize = 4096;
 const MAX_PRODUCT_PAIRS: usize = 1_000_000;
 const MAX_NORMALIZE_TERMS: usize = 1_000_000;
-const MAX_WIRE_BYTES: usize = 256 * 1024;
+pub(crate) const MAX_WIRE_BYTES: usize = 256 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalarError {

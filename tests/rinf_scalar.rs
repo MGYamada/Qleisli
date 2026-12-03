@@ -530,3 +530,110 @@ fn ordered_merge_measures_the_support_after_cancellation() {
     );
     assert_eq!(full.checked_mul(&full), Err(ScalarError::Capacity));
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_coefficient_admission_uses_the_canonical_phase_level() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let eighth = SparseScalar::checked_phase(2, 4).unwrap().encode_bytes();
+    let legacy = SparseScalar::checked_from_legacy(Exact::phase(1))
+        .unwrap()
+        .encode_bytes();
+    assert_eq!(eighth, legacy);
+    let even_integer = b"rinfty-sparse-v1\n1\n0 0 2 0\n";
+    let small_dyadic = b"rinfty-sparse-v1\n1\n0 0 1 1000000\n";
+    let zero = b"rinfty-sparse-v1\n0\n";
+    for wire in [&eighth[..], even_integer, small_dyadic, zero] {
+        for domain in [Domain::R3, Domain::RInfinity] {
+            let checked = kernel.check_coefficient(domain, wire).unwrap();
+            assert_eq!(checked.edition(), Edition::E2026);
+            assert_eq!(checked.paradigm(), domain);
+            assert_eq!(checked.scalar(), wire);
+            assert_eq!(checked.inclusion_source(), None);
+        }
+    }
+
+    for exponent in [4, 4096] {
+        let wire = SparseScalar::checked_phase(1, exponent)
+            .unwrap()
+            .encode_bytes();
+        assert_eq!(
+            kernel
+                .check_coefficient(Domain::R3, &wire)
+                .unwrap_err()
+                .code,
+            "coefficient_domain"
+        );
+        let checked = kernel.check_coefficient(Domain::RInfinity, &wire).unwrap();
+        assert_eq!(checked.scalar(), wire);
+        assert!(wire.len() < 40);
+    }
+
+    let malformed = [
+        "rinfty-sparse-v1\n1\n0 1 1 0\n",
+        "rinfty-sparse-v1\n1\n0 0 0 1\n",
+        "rinfty-sparse-v1\n1\n2 4 1 0\n",
+        "rinfty-sparse-v1\n1\n1 1 1 0\n",
+    ];
+    for wire in malformed {
+        for domain in [Domain::R3, Domain::RInfinity] {
+            assert_eq!(
+                kernel
+                    .check_coefficient(domain, wire.as_bytes())
+                    .unwrap_err()
+                    .code,
+                "format"
+            );
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_coefficient_inclusion_binds_both_exact_operands() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let phase = |numerator, exponent| {
+        SparseScalar::checked_phase(numerator, exponent)
+            .unwrap()
+            .encode_bytes()
+    };
+    let i = phase(1, 2);
+    let one = phase(0, 0);
+    let negate_i = phase(-1, 2);
+    let sixteenth = phase(1, 4);
+    let checked = kernel.check_coefficient_inclusion(&i, &i).unwrap();
+    assert_eq!(checked.paradigm(), Domain::RInfinity);
+    assert_eq!(checked.scalar(), i);
+    assert_eq!(checked.inclusion_source(), Some(i.as_slice()));
+
+    // Each output is valid on its own. Neither is the input's exact value.
+    for other in [&one, &negate_i] {
+        kernel.check_coefficient(Domain::RInfinity, other).unwrap();
+        assert_eq!(
+            kernel
+                .check_coefficient_inclusion(&i, other)
+                .unwrap_err()
+                .code,
+            "contract"
+        );
+    }
+    assert_eq!(
+        kernel
+            .check_coefficient_inclusion(&sixteenth, &sixteenth)
+            .unwrap_err()
+            .code,
+        "coefficient_domain"
+    );
+}

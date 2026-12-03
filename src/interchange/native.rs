@@ -6,6 +6,7 @@
 
 mod binding;
 mod carrier;
+mod coefficient;
 mod openqasm_placement;
 mod ordinary_root;
 mod qmatch;
@@ -17,6 +18,7 @@ mod runtime_root;
 mod recheck_tests;
 
 pub use carrier::CarrierChecked;
+pub use coefficient::{CheckedCoefficient, CoefficientParadigm};
 pub use qmatch::QmatchChecked;
 pub(crate) use reporting::DecisionLog;
 pub use reporting::NativeDecisionSummary;

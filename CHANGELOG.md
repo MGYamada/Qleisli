@@ -17,6 +17,8 @@ development milestones from the scope of their evidence.
   500,000- and 250,000-line stages (#397).
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
+- Check exact scalar membership in R₃ or R∞ and verify explicit R₃ inclusion
+  using the canonical sparse wire and a fresh Lean decision (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

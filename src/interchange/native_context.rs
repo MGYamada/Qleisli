@@ -27,6 +27,7 @@ pub(super) enum Mode {
     EngineeringOpenQasmGate,
     Readout,
     Preparation,
+    Coefficient,
 }
 
 impl Mode {
@@ -53,6 +54,7 @@ impl Mode {
             Self::EngineeringOpenQasmGate => "--engineering-openqasm-gate-check",
             Self::Readout => "--readout-check",
             Self::Preparation => "--preparation-check",
+            Self::Coefficient => "--coefficient-check",
         }
     }
 
@@ -79,6 +81,7 @@ impl Mode {
             "--engineering-openqasm-gate-check" => Ok(Self::EngineeringOpenQasmGate),
             "--readout-check" => Ok(Self::Readout),
             "--preparation-check" => Ok(Self::Preparation),
+            "--coefficient-check" => Ok(Self::Coefficient),
             _ => Err(Error::format("unknown native mode")),
         }
     }
@@ -104,6 +107,7 @@ impl Mode {
             | Self::EngineeringOpenQasm
             | Self::EngineeringOpenQasmGate => "engineering-checked",
             Self::Readout | Self::Preparation => "checked",
+            Self::Coefficient => "coefficient-checked",
             Self::OpenQasmPlacement => "placement-checked",
         }
     }
@@ -128,7 +132,7 @@ impl Mode {
             | Self::EngineeringOpenQasm
             | Self::EngineeringOpenQasmGate
             | Self::HierarchyControl => scope == Scope::Execution,
-            Self::Readout | Self::Preparation => scope == Scope::Inspection,
+            Self::Readout | Self::Preparation | Self::Coefficient => scope == Scope::Inspection,
         }
     }
 }
@@ -184,6 +188,7 @@ pub(super) fn parse(bytes: &[u8], edition: Edition, mode: Mode, scope: Scope) ->
             "decoded_view" => "decoded_view",
             "version" => "version",
             "edition" => "edition",
+            "coefficient_domain" => "coefficient_domain",
             _ => return Err(Error::format("unknown native rejection")),
         }));
     }

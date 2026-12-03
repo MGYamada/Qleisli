@@ -68,6 +68,7 @@ def hierarchy (mode : CheckedHierarchy.Modes.Mode) (bytes : ByteArray) :
 
 def errorCode : Gate.Error → String
   | .edition => "edition"
+  | .coefficientDomain => "coefficient_domain"
   | .version => "version"
   | .packet | .invalidView | .encoding => "format"
   | .decodedView => "decoded_view"

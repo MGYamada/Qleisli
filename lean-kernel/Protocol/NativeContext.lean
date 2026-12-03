@@ -1,4 +1,5 @@
 import Protocol.ExecutionView.Native
+import Protocol.ExecutionView.CheckedCoefficient
 import Protocol.ExecutionView.CheckedEngineeringPure
 import Protocol.ExecutionView.CheckedEngineeringPureTensor
 import Protocol.ExecutionView.CheckedEngineeringOpenQasm
@@ -19,7 +20,7 @@ inductive Mode where
   | ordinary | contract | hierarchy (mode : CheckedHierarchy.Modes.Mode)
   | engineeringPure | engineeringPureTensor | engineeringInstrument | engineeringOpenQasm
   | readout | preparation | carrierPure | ordinaryRoot | runtimeRoot | qmatchSource
-  | qmatchSourceV5 | openQasmPlacement | engineeringOpenQasmGate
+  | qmatchSourceV5 | openQasmPlacement | engineeringOpenQasmGate | coefficient
   deriving BEq, DecidableEq, Repr
 
 def Mode.workLimit (_ : Mode) : Nat := QleisliKernel.exactWorkLimit
@@ -46,6 +47,7 @@ def Mode.name : Mode → String
   | .qmatchSource => "--qmatch-source-check"
   | .qmatchSourceV5 => "--qmatch-source-v5-check"
   | .openQasmPlacement => "--openqasm-placement-check"
+  | .coefficient => "--coefficient-check"
 
 def Mode.parse : String → Option Mode
   | "--qirf-native" => some .ordinary
@@ -69,6 +71,7 @@ def Mode.parse : String → Option Mode
   | "--qmatch-source-check" => some .qmatchSource
   | "--qmatch-source-v5-check" => some .qmatchSourceV5
   | "--openqasm-placement-check" => some .openQasmPlacement
+  | "--coefficient-check" => some .coefficient
   | _ => none
 
 theorem Mode.parse_name (mode : Mode) : Mode.parse mode.name = some mode := by
@@ -85,6 +88,7 @@ structure Preparation where
   checked : Hierarchical.Preparation.Checked
 
 def Value : Mode → Type
+  | .coefficient => CheckedCoefficient.Checked
   | .ordinary => Native.Ordinary
   | .contract => Packet.Scope × NativeContract.Retained
   | .hierarchy _ => Packet.Scope × CheckedHierarchy.Modes.Inspected
@@ -110,7 +114,7 @@ def scope : (mode : Mode) → Value mode → Packet.Scope
   | .engineeringInstrument, _ | .engineeringOpenQasm, _ | .engineeringOpenQasmGate, _
   | .carrierPure, _ | .ordinaryRoot, _
   | .runtimeRoot, _ | .qmatchSource, _ | .qmatchSourceV5, _ | .openQasmPlacement, _ => .execution
-  | .readout, _ | .preparation, _ => .inspection
+  | .readout, _ | .preparation, _ | .coefficient, _ => .inspection
 
 private def parseComponent {α : Type} (result : Except Protocol.Error α) : CheckM α :=
   lift (result.mapError fun e => match e with | .syntax => .packet | .limit => .native .limit)
@@ -138,6 +142,7 @@ private def preparation (bytes : ByteArray) : CheckM Preparation := do
   return ⟨packet,checked⟩
 
 def check : (mode : Mode) → ByteArray → CheckM (Value mode)
+  | .coefficient => CheckedCoefficient.run
   | .ordinary => Native.ordinary
   | .contract => Native.contract
   | .hierarchy mode => Native.hierarchy mode
@@ -273,12 +278,14 @@ def Mode.status : Mode → String
   | .engineeringPure | .engineeringPureTensor
   | .engineeringInstrument | .engineeringOpenQasm | .engineeringOpenQasmGate => "engineering-checked"
   | .readout | .preparation => "checked"
+  | .coefficient => "coefficient-checked"
   | .openQasmPlacement => "placement-checked"
 
 private def indices (values : List Nat) : List String :=
   toString values.length :: values.map toString
 
 def payload : (mode : Mode) → Value mode → Nat → List String
+  | .coefficient, value, _ => value.fields
   | .ordinary, value, work => [toString work,if value.requested then "1" else "0"]
   | .contract, _, work => [toString work,"1"]
   | .hierarchy mode, value, work =>
