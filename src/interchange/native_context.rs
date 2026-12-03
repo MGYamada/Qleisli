@@ -1,5 +1,6 @@
 //! Strict native reply context. Parsed context alone issues no accepted handle.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use super::native::CoefficientParadigm;
 use super::native_packet::Scope;
 use super::{Error, Result};
 use crate::edition::Edition;
@@ -7,6 +8,7 @@ use crate::edition::Edition;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Mode {
     Ordinary,
+    FiniteCoefficient(CoefficientParadigm),
     Contract,
     CarrierPure,
     OrdinaryRoot,
@@ -35,6 +37,8 @@ impl Mode {
     pub(super) fn argument(self) -> &'static str {
         match self {
             Self::Ordinary => "--qirf-native",
+            Self::FiniteCoefficient(CoefficientParadigm::R3) => "--qirf-r3-check",
+            Self::FiniteCoefficient(CoefficientParadigm::RInfinity) => "--qirf-r-infty-check",
             Self::Contract => "--qirf-contract",
             Self::CarrierPure => "--carrier-pure-check",
             Self::OrdinaryRoot => "--ordinary-root-check",
@@ -63,6 +67,8 @@ impl Mode {
     pub(super) fn parse(argument: &str) -> Result<Self> {
         match argument {
             "--qirf-native" => Ok(Self::Ordinary),
+            "--qirf-r3-check" => Ok(Self::FiniteCoefficient(CoefficientParadigm::R3)),
+            "--qirf-r-infty-check" => Ok(Self::FiniteCoefficient(CoefficientParadigm::RInfinity)),
             "--qirf-contract" => Ok(Self::Contract),
             "--carrier-pure-check" => Ok(Self::CarrierPure),
             "--ordinary-root-check" => Ok(Self::OrdinaryRoot),
@@ -92,6 +98,7 @@ impl Mode {
     pub(super) fn status(self) -> &'static str {
         match self {
             Self::Ordinary
+            | Self::FiniteCoefficient(_)
             | Self::Contract
             | Self::CarrierPure
             | Self::OrdinaryRoot
@@ -118,7 +125,7 @@ impl Mode {
 
     fn permits(self, scope: Scope) -> bool {
         match self {
-            Self::Ordinary | Self::Contract => true,
+            Self::Ordinary | Self::FiniteCoefficient(_) | Self::Contract => true,
             Self::Hierarchy
             | Self::HierarchyRequest
             | Self::HierarchyFourier
@@ -158,6 +165,13 @@ impl CheckedContext {
 
     pub(super) fn mode(self) -> &'static str {
         self.mode.argument()
+    }
+
+    pub(super) fn finite_paradigm(self) -> Option<CoefficientParadigm> {
+        match self.mode {
+            Mode::FiniteCoefficient(paradigm) => Some(paradigm),
+            _ => None,
+        }
     }
 
     pub(super) fn scope(self) -> Scope {
@@ -303,6 +317,8 @@ mod tests {
     fn every_mode_requires_its_own_explicit_context_and_claim_class() {
         for mode in [
             Mode::Ordinary,
+            Mode::FiniteCoefficient(CoefficientParadigm::R3),
+            Mode::FiniteCoefficient(CoefficientParadigm::RInfinity),
             Mode::Contract,
             Mode::CarrierPure,
             Mode::OrdinaryRoot,

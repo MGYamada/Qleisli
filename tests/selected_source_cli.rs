@@ -1808,3 +1808,38 @@ fn selected_instrument_keeps_native_domain_through_run_and_sampling() {
         "{checked}"
     );
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_raw_uses_the_native_coefficient_selection_through_execution() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/finite-coefficient-selection-v031/attempt-01/main.qli"
+    );
+    let files = SourceRoot::new(source);
+    let path = files.0.join("main.qli");
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (action, args) in [
+        ("check", &[][..]),
+        ("run", &[][..]),
+        ("sample", &["--shots=8", "--seed=4"][..]),
+    ] {
+        let invoke = |paradigm: Option<&str>| {
+            let mut command = selected(action, &path, "main::route");
+            command.args(["--ir-profile=raw", &checker]).args(args);
+            if let Some(paradigm) = paradigm {
+                command.arg(format!("--paradigm={paradigm}"));
+            }
+            result(command.output().unwrap(), action, true)
+        };
+        let baseline = invoke(None);
+        for paradigm in ["R_3", "R_infty"] {
+            let explicit = invoke(Some(paradigm));
+            let field = format!(",\"coefficient_paradigm\":\"{paradigm}\"");
+            assert_eq!(explicit.matches(&field).count(), 1);
+            assert_eq!(explicit.replacen(&field, "", 1), baseline);
+        }
+    }
+}

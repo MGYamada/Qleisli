@@ -1,5 +1,5 @@
 import QleisliKernel.Hierarchical.ControlAccess
-import QleisliKernel.RInfScalar
+import QleisliKernel.CoefficientParadigm
 
 /-! Bounded sector evaluation on canonical sparse R∞ coefficients.
 The finite leaf reader reconstructs each original leaf before conversion.
@@ -23,9 +23,7 @@ private def checked (result : Except RInfScalar.Error RInfScalar.Scalar)
   | .error .invalidWire => throw .request
 
 private def fromLegacy (value : Semantics.Exact.Scalar) : WorkM Coefficient :=
-  let coordinates : RInfScalar.LegacyCoordinates :=
-    ⟨⟨value.a.numerator,value.a.exponent⟩, ⟨value.b.numerator,value.b.exponent⟩,
-      ⟨value.c.numerator,value.c.exponent⟩, ⟨value.d.numerator,value.d.exponent⟩⟩
+  let coordinates := CoefficientParadigm.finiteCoordinates value
   checked (RInfScalar.checkedFromLegacy coordinates) fun result h =>
     (RInfScalar.checkedFromLegacy_canonical coordinates result h).1
 

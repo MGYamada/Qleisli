@@ -120,6 +120,7 @@ fn invoke_mode(
     if !matches!(
         mode,
         crate::interchange::native_context::Mode::Ordinary
+            | crate::interchange::native_context::Mode::FiniteCoefficient(_)
             | crate::interchange::native_context::Mode::Contract
             | crate::interchange::native_context::Mode::CarrierPure
             | crate::interchange::native_context::Mode::OrdinaryRoot

@@ -99,6 +99,7 @@ pub(super) struct ArtifactReport {
     ordinary_result: bool,
     runtime_result: bool,
     source_body_scope: Option<&'static str>,
+    coefficient_paradigm: Option<&'static str>,
 }
 
 fn scope_json(scope: Option<&str>) -> String {
@@ -113,6 +114,9 @@ impl ArtifactReport {
         report.ordinary_result = program.ordinary_result().is_some();
         report.runtime_result = program.runtime_result().is_some();
         report.source_body_scope = program.source_body_scope();
+        report.coefficient_paradigm = program
+            .coefficient_paradigm()
+            .map(|paradigm| paradigm.as_str());
         report
     }
 
@@ -123,6 +127,7 @@ impl ArtifactReport {
             ordinary_result: false,
             runtime_result: false,
             source_body_scope: None,
+            coefficient_paradigm: None,
         }
     }
 
@@ -136,8 +141,13 @@ impl ArtifactReport {
     }
 
     pub(super) fn json_fields(&self) -> Result<String, Diagnostic> {
+        let coefficients = self
+            .coefficient_paradigm
+            .map_or_else(String::new, |paradigm| {
+                format!(",\"coefficient_paradigm\":{}", quoted(paradigm))
+            });
         Ok(format!(
-            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{},\"source_preservation_verified\":false{}",
+            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{},\"source_preservation_verified\":false{}{coefficients}",
             quoted(utf8_path(&self.checker)?),
             self.requested,
             self.ordinary_result,
@@ -160,6 +170,9 @@ impl ArtifactReport {
         }
         if self.runtime_result {
             text.push_str("runtime result: full original types, actual storage, ordered quantum code spaces and all hidden histories checked; no external algorithm specification\n");
+        }
+        if let Some(paradigm) = self.coefficient_paradigm {
+            writeln!(text, "coefficient paradigm: {paradigm}").unwrap();
         }
         if let Some(scope) = self.source_body_scope {
             writeln!(text, "source body checked: {scope}").unwrap();
@@ -191,6 +204,7 @@ mod tests {
             ordinary_result: false,
             runtime_result: false,
             source_body_scope: None,
+            coefficient_paradigm: None,
         };
         let text = report.text(Some("artifact\nartifact root request checked: true\n.qirf"));
         assert!(text.contains("artifact\\nartifact root request checked: true\\n.qirf"));
@@ -213,6 +227,7 @@ mod tests {
             ordinary_result: false,
             runtime_result: false,
             source_body_scope: None,
+            coefficient_paradigm: None,
         };
         assert_eq!(path_text(&checker), format!("{checker:?}"));
         assert_eq!(report.validate_json().unwrap_err().code, "project");

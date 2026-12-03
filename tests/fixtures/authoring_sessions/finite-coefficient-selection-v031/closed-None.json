@@ -1,0 +1,48 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "run",
+    "--entry=main::route",
+    "--module=main=/private/tmp/qleisli-309-finite-selection-baseline/main.qli",
+    "--ir-profile=raw",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-03T13:30:21Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "distribution": [
+        {
+          "bits": [
+            false
+          ],
+          "probability": 0.5000000000000002
+        },
+        {
+          "bits": [
+            true
+          ],
+          "probability": 0.5000000000000002
+        }
+      ],
+      "verification": {
+        "scope": "native-validity",
+        "request_origin": "none",
+        "source_steps_checked": true,
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "entry": "main::route",
+      "ir_profile": "raw",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "stderr": ""
+}

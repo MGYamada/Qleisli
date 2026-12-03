@@ -902,3 +902,6 @@ refusal, and its subsequent explicit coefficient-domain checks.
 The [finite conversion study](finite-conversion-v031/README.md) retains the
 first independently accepted identity, quarter turn and global phase used
 in the #309 representation conversion check.
+
+The [finite coefficient study](finite-coefficient-selection-v031/README.md)
+retains the default Raw execution and the first explicit selection refusals.

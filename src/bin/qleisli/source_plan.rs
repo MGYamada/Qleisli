@@ -370,6 +370,12 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         program.instantiate_with_types(&options.entry, types, options.ns.clone(), operations)?
     };
     if typed {
+        if options.paradigm.is_some() {
+            return Err(Failure::new(
+                "unsupported",
+                "explicit coefficient selection requires the finite Raw proposal or hierarchy request transport",
+            ));
+        }
         if options.command == "emit-proposal" {
             return Err(Failure::new(
                 "unsupported",
@@ -396,7 +402,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         }
         return Ok(PreparedIr::Runtime(Box::new(compiled)));
     }
-    let source = if options.paradigm.is_some() {
+    let source = if options.paradigm.is_some() && options.ir_profile == IrProfile::Hierarchy {
         instantiation.elaborate_with_sparse_phases()?
     } else {
         instantiation.elaborate()?
@@ -538,10 +544,15 @@ fn kernel_path(options: &Options) -> Result<PathBuf> {
         })
 }
 fn raw_execute(options: &Options, proposal: &RawSourceProposal, kernel: PathBuf) -> Result<String> {
-    let checked =
-        native::Kernel::new(kernel, proposal.source().edition()).accept(proposal.proposal())?;
+    let kernel = native::Kernel::new(kernel, proposal.source().edition());
+    let checked = match options.paradigm {
+        Some(paradigm) => kernel
+            .check_finite_in_paradigm(proposal.payload(), proposal.proposal().request(), paradigm)?
+            .into_program(),
+        None => kernel.accept(proposal.proposal())?,
+    };
     proposal.validate_source_steps(&checked)?;
-    let result = match options.command.as_str() {
+    let mut result = match options.command.as_str() {
         "check" => fields(
             "{\"status\":\"checked\"}".into(),
             &super::check_report::ArtifactReport::new(&checked).json_fields()?,
@@ -560,6 +571,14 @@ fn raw_execute(options: &Options, proposal: &RawSourceProposal, kernel: PathBuf)
                 .map_err(super::json::simulation_failure)?,
         )?,
     };
+    if options.command != "check" {
+        if let Some(paradigm) = checked.coefficient_paradigm() {
+            result = fields(
+                result,
+                &format!("\"coefficient_paradigm\":{}", quoted(paradigm.as_str())),
+            );
+        }
+    }
     Ok(fields(
         result,
         "\"verification\":{\"scope\":\"native-validity\",\"request_origin\":\"none\",\"source_steps_checked\":true,\"source_meaning_verified\":false},\"execution_authority\":\"checked-produced-ir\"",

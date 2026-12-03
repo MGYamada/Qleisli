@@ -45,7 +45,7 @@ impl Kernel {
         self.check_bound_with_view(
             artifact,
             original.request(),
-            "--qirf-native",
+            original.native.mode(),
             Prepared::description,
             None,
             Some(&expected),

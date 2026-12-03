@@ -1,4 +1,5 @@
 use qleisli::frontend::project::SourcePolicy;
+use qleisli::interchange::native::CoefficientParadigm;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -31,7 +32,7 @@ pub(super) const USAGE: &str = "usage:
   qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]
   qleisli sample <source-root> --shots=N --seed=S [--format=json] [source-options]
   qleisli emit-ir <source-root> --output=PATH [--format=json] [source-options]
-  qleisli verify-ir <artifact-file> --edition=2026 [--against=REQUEST] [--lean-kernel=PATH] [--format=json]
+  qleisli verify-ir <artifact-file> --edition=2026 [--against=REQUEST] [--paradigm=R_3|R_infty] [--lean-kernel=PATH] [--format=json]
   qleisli engineering compare-pure ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]
   qleisli engineering compare-pure-tensor ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]
   qleisli engineering compare-instrument ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]
@@ -54,7 +55,7 @@ source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; -
   --legacy-source-limits cannot be combined with explicit byte limits.
 selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::FUNCTION
   --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy
-  --paradigm=R_3|R_infty selects exact coefficients for a hierarchy request.
+  --paradigm=R_3|R_infty selects exact coefficients for a hierarchy request or a finite Raw proposal.
   --operation-type=NAME.PARAMETER=TYPE binds a provider's own Basis parameters.
   --type binds exact ordinary Basis types; it is distinct from runtime --basis.
   --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL
@@ -83,6 +84,7 @@ pub(super) struct Options {
     pub show_exact_zeros: bool,
     pub lean_kernel: Option<PathBuf>,
     pub edition: Option<qleisli::edition::Edition>,
+    pub paradigm: Option<CoefficientParadigm>,
 }
 
 /// Canonical unsigned decimal spelling; the caller supplies its range and type.
@@ -94,6 +96,14 @@ pub(super) fn natural<T: std::str::FromStr>(text: &str) -> Option<T> {
         None
     } else {
         text.parse().ok()
+    }
+}
+
+pub(super) fn coefficient_paradigm(value: &str) -> Option<CoefficientParadigm> {
+    match value {
+        "R_3" => Some(CoefficientParadigm::R3),
+        "R_infty" | "R_infinity" => Some(CoefficientParadigm::RInfinity),
+        _ => None,
     }
 }
 
@@ -128,12 +138,16 @@ impl Options {
         let mut show_exact_zeros = false;
         let mut lean_kernel = None;
         let mut edition = None;
+        let mut paradigm = None;
         for arg in args {
             match arg.to_str() {
                 Some("--format=json") if json && !format => format = true,
                 Some("--legacy-source-limits") if !legacy => legacy = true,
                 Some("--qrate") if !qrate => qrate = true,
                 Some("--show-exact-zeros") if !json && !show_exact_zeros => show_exact_zeros = true,
+                Some(s) if s.starts_with("--paradigm=") && paradigm.is_none() => {
+                    paradigm = Some(coefficient_paradigm(&s[11..])?);
+                }
                 Some(s) if s.starts_with("--edition=") && edition.is_none() => {
                     edition = Some(s[10..].parse().ok()?);
                 }
@@ -179,7 +193,7 @@ impl Options {
             || command == "verify-ir" && (legacy || source.is_some() || project.is_some())
             || matches!(command, "verify-ir" | "doc") && qrate
             || command == "doc" && lean_kernel.is_some()
-            || command != "verify-ir" && edition.is_some()
+            || command != "verify-ir" && (edition.is_some() || paradigm.is_some())
             || command != "run" && show_exact_zeros
         {
             return None;
@@ -211,6 +225,7 @@ impl Options {
             show_exact_zeros,
             lean_kernel,
             edition,
+            paradigm,
         })
     }
 }

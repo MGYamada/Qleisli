@@ -116,6 +116,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | Obligation selector | Scopes | View record |
 | --- | --- | --- |
 | `--qirf-native` | 0, 1, 2 | [`finite-graph`](#the-finite-graph-view); in scope 2 also [`caller-origin`](#the-caller-view) |
+| `--qirf-r3-check`, `--qirf-r-infty-check` | 0, 1, 2 | The same `finite-graph` and caller views, bound to explicit finite coefficient admission |
 | `--qirf-contract` | 0, 1, 2 | [`native-contract`](#the-contract-view); in scope 2 also `caller-origin` |
 | `--hierarchy-pending`, `--hierarchy-request-pending`, `--hierarchy-fourier-pending`, `--instrument-pending`, `--qpe-instrument-pending` | 0, 1 | [`hierarchy-plan`](#the-hierarchy-plan-view) |
 | `--hierarchy-control-pending` | 1 | `hierarchy-plan` |
@@ -420,6 +421,17 @@ Rules:
 > the same runtime objects for execution.
 
 ## The finite graph view
+
+`verify-ir --paradigm=R_3` and `verify-ir --paradigm=R_infty` select the
+finite native admission mode. Selected `check`, `run` and `sample` with
+`--ir-profile=raw` accept the same choices for an ordinary finite proposal.
+The native mode is bound to the original artifact, request and execution view
+and retained when the handle is rechecked. The report names that mode's
+domain. Finite QIRF carries the legacy four-coordinate domain, which embeds
+in both choices before sparse wire capacity limits apply. The Lean theorem
+`FiniteCoefficientEmbedding.legacy_basis_denotation` equates the two complex
+interpretations on all coordinate tuples, including their global phase.
+Higher dyadic phases use an explicit hierarchy request.
 
 When migrating a finite artifact between QIRF versions, the Rust adapter
 submits the original and converted bytes under scope 1 with the same request

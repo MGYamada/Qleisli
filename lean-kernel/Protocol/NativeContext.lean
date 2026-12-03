@@ -16,9 +16,10 @@ the original envelope; existing profile checks still establish their own claims.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.NativeContext
 open ExecutionView Gate
+open QleisliKernel.CoefficientParadigm
 
 inductive Mode where
-  | ordinary | contract | hierarchy (mode : CheckedHierarchy.Modes.Mode)
+  | ordinary | finiteCoefficient (paradigm : Paradigm) | contract | hierarchy (mode : CheckedHierarchy.Modes.Mode)
   | engineeringPure | engineeringPureTensor | engineeringInstrument | engineeringOpenQasm
   | readout | preparation | carrierPure | ordinaryRoot | runtimeRoot | qmatchSource
   | qmatchSourceV5 | openQasmPlacement | engineeringOpenQasmGate | coefficient | hierarchyCoefficient
@@ -28,6 +29,8 @@ def Mode.workLimit (_ : Mode) : Nat := QleisliKernel.exactWorkLimit
 
 def Mode.name : Mode → String
   | .ordinary => "--qirf-native"
+  | .finiteCoefficient .r3 => "--qirf-r3-check"
+  | .finiteCoefficient .rInfinity => "--qirf-r-infty-check"
   | .contract => "--qirf-contract"
   | .hierarchy .inspect => "--hierarchy-pending"
   | .hierarchy .request => "--hierarchy-request-pending"
@@ -53,6 +56,8 @@ def Mode.name : Mode → String
 
 def Mode.parse : String → Option Mode
   | "--qirf-native" => some .ordinary
+  | "--qirf-r3-check" => some (.finiteCoefficient .r3)
+  | "--qirf-r-infty-check" => some (.finiteCoefficient .rInfinity)
   | "--qirf-contract" => some .contract
   | "--hierarchy-pending" => some (.hierarchy .inspect)
   | "--hierarchy-request-pending" => some (.hierarchy .request)
@@ -80,6 +85,7 @@ def Mode.parse : String → Option Mode
 theorem Mode.parse_name (mode : Mode) : Mode.parse mode.name = some mode := by
   cases mode with
   | hierarchy mode => cases mode <;> rfl
+  | finiteCoefficient paradigm => cases paradigm <;> rfl
   | _ => rfl
 
 structure Readout where
@@ -90,7 +96,12 @@ structure Preparation where
   packet : Protocol.Hierarchical.PreparationPacket
   checked : Hierarchical.Preparation.Checked
 
+structure FiniteAdmission (paradigm : Paradigm) where
+  ordinary : Native.Ordinary
+  coefficients : ∀ value, finiteAdmitted paradigm value
+
 def Value : Mode → Type
+  | .finiteCoefficient paradigm => FiniteAdmission paradigm
   | .coefficient => CheckedCoefficient.Checked
   | .hierarchyCoefficient => CheckedHierarchyCoefficient.Checked
   | .ordinary => Native.Ordinary
@@ -112,6 +123,7 @@ def Value : Mode → Type
 
 def scope : (mode : Mode) → Value mode → Packet.Scope
   | .ordinary, value => value.scope
+  | .finiteCoefficient _, value => value.ordinary.scope
   | .contract, value => value.1
   | .hierarchy _, value => value.1
   | .engineeringPure, _ | .engineeringPureTensor, _
@@ -146,7 +158,12 @@ private def preparation (bytes : ByteArray) : CheckM Preparation := do
       | .invalidIr => .hierarchy .invalidIr none)
   return ⟨packet,checked⟩
 
+private def checkFinite (paradigm : Paradigm) (bytes : ByteArray) : CheckM (FiniteAdmission paradigm) := do
+  let ordinary ← Native.ordinary bytes
+  return ⟨ordinary, finite_admitted paradigm⟩
+
 def check : (mode : Mode) → ByteArray → CheckM (Value mode)
+  | .finiteCoefficient paradigm => checkFinite paradigm
   | .coefficient => CheckedCoefficient.run
   | .hierarchyCoefficient => CheckedHierarchyCoefficient.run
   | .ordinary => Native.ordinary
@@ -166,6 +183,18 @@ def check : (mode : Mode) → ByteArray → CheckM (Value mode)
   | .qmatchSourceV5 => CheckedQmatchV5.run
   | .openQasmPlacement => fun bytes => do
     return ⟨bytes,← CheckedQmatchV5.PlacementPacket.check bytes⟩
+
+theorem check_finite_binding (paradigm : Paradigm) (bytes : ByteArray)
+    (value : FiniteAdmission paradigm) (work left : Nat)
+    (ok : (check (.finiteCoefficient paradigm) bytes).run work = (.ok value,left)) :
+    (Native.ordinary bytes).run work = (.ok value.ordinary,left) := by
+  change (checkFinite paradigm bytes).run work = (.ok value,left) at ok
+  obtain ⟨ordinary, remaining, bound, final⟩ := bind_success _ _ _ _ _ ok
+  cases final
+  exact bound
+
+#print axioms check_finite_binding
+#print axioms finite_admitted
 
 private theorem mapError_original {α ε δ : Type} (input : Except ε α) (mapping : ε → δ)
     (value : α) (ok : input.mapError mapping = .ok value) : input = .ok value := by
@@ -278,7 +307,7 @@ theorem run_edition (mode : Mode) (requestedProduct : String) (bytes : ByteArray
   exact Packet.read_edition bytes input parsed
 
 def Mode.status : Mode → String
-  | .ordinary | .contract | .carrierPure | .ordinaryRoot | .runtimeRoot
+  | .ordinary | .finiteCoefficient _ | .contract | .carrierPure | .ordinaryRoot | .runtimeRoot
   | .qmatchSource | .qmatchSourceV5 => "accepted"
   | .hierarchy _ | .hierarchyCoefficient => "pending"
   | .engineeringPure | .engineeringPureTensor
@@ -300,6 +329,7 @@ private def hierarchyFields (mode : CheckedHierarchy.Modes.Mode)
 def payload : (mode : Mode) → Value mode → Nat → List String
   | .coefficient, value, _ => value.fields
   | .ordinary, value, work => [toString work,if value.requested then "1" else "0"]
+  | .finiteCoefficient _, value, work => [toString work,if value.ordinary.requested then "1" else "0"]
   | .contract, _, work => [toString work,"1"]
   | .hierarchy mode, value, work => hierarchyFields mode value.2.core work
   | .hierarchyCoefficient, value, work =>

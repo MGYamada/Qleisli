@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, ffi::OsString, path::PathBuf};
 
 use qleisli::interchange::native::CoefficientParadigm;
 
-use super::super::options::natural;
+use super::super::options::{coefficient_paradigm, natural};
 
 pub(super) const USAGE: &str =
     "usage: qleisli <check|run|sample|emit-proposal> --entry=module::function
@@ -13,7 +13,7 @@ pub(super) const USAGE: &str =
   [--operation-type=name.parameter=TYPE] (repeat)
   [--ir-profile=auto|raw|hierarchy] [--lean-kernel=PATH]
   [--request=PATH | --qpe-provider=PATH] [--format=json]
-  [--paradigm=R_3|R_infty] selects coefficients for a hierarchy request.
+  [--paradigm=R_3|R_infty] selects coefficients for an explicit Raw or hierarchy profile.
   [--basis=N] [--shots=N --seed=N] [--output=PATH]
   --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
@@ -70,7 +70,6 @@ pub(super) fn selected(args: &[OsString]) -> bool {
                 "--operation-nat",
                 "--operation-type",
                 "--ir-profile",
-                "--paradigm",
                 "--request",
                 "--qpe-provider",
                 "--basis",
@@ -180,11 +179,7 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             "shots" => result.shots = Some(natural(value)?),
             "seed" => result.seed = Some(natural(value)?),
             "paradigm" => {
-                result.paradigm = Some(match value {
-                    "R_3" => CoefficientParadigm::R3,
-                    "R_infty" | "R_infinity" => CoefficientParadigm::RInfinity,
-                    _ => return None,
-                });
+                result.paradigm = Some(coefficient_paradigm(value)?);
             }
             "ir-profile" => {
                 result.ir_profile = match value {
@@ -207,7 +202,7 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             .op_types
             .keys()
             .any(|key| !result.ops.contains_key(key))
-        || result.paradigm.is_some() && result.ir_profile != IrProfile::Hierarchy
+        || result.paradigm.is_some() && result.ir_profile == IrProfile::Auto
         || result.ir_profile == IrProfile::Raw
             && (result.request.is_some() || result.provider.is_some())
     {

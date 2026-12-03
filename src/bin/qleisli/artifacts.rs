@@ -176,7 +176,10 @@ pub(super) fn execute(
         let kernel = options.kernel(options.requested_edition()?)?;
         let bytes = read(input.path())?;
         let request = options.against.as_deref().map(read).transpose()?;
-        let checked = kernel.check(&bytes, request.as_deref())?;
+        let checked = match options.paradigm {
+            Some(paradigm) => kernel.check_finite_in_paradigm(&bytes, request.as_deref(), paradigm),
+            None => kernel.check(&bytes, request.as_deref()),
+        }?;
         Ok(Success::Checked(ArtifactReport::new(checked.program())))
     }
 }

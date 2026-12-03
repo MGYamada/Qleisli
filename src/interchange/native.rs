@@ -26,7 +26,7 @@ pub use reporting::NativeDecisionSummary;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::native_context::CheckedContext;
+use super::native_context::{CheckedContext, Mode};
 use super::{Encoder, Error, Imported, Result, RootInterface, Version};
 use crate::edition::Edition;
 use crate::ir::RawProgram;
@@ -258,6 +258,21 @@ impl Kernel {
             })
     }
 
+    /// Check a finite QIRF artifact under the explicitly selected exact domain.
+    /// Both selections admit the exact legacy finite carrier by canonical inclusion.
+    pub fn check_finite_in_paradigm(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        paradigm: CoefficientParadigm,
+    ) -> Result<Checked> {
+        self.check_mode(
+            artifact,
+            request,
+            Mode::FiniteCoefficient(paradigm).argument(),
+        )
+    }
+
     fn check_mode(&self, artifact: &[u8], request: Option<&[u8]>, mode: &str) -> Result<Checked> {
         self.check_bound(artifact, request, mode, Prepared::description, None)
     }
@@ -283,7 +298,9 @@ impl Kernel {
         // using. Decoding the original artifact again would compare a different
         // allocation and could hide a divergent retained execution view.
         let graph = match mode {
-            "--qirf-native" => program.execution_view_description()?,
+            "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check" => {
+                program.execution_view_description()?
+            }
             "--runtime-root-check" => {
                 let request = program.runtime_result().ok_or_else(|| {
                     Error::format("runtime recheck requires the complete retained request")
@@ -715,8 +732,13 @@ impl AcceptedProgram {
     pub fn qmatch_source_checked(&self) -> bool {
         self.source_body_scope() == Some(super::qmatch::v5::PROFILE)
     }
+    /// Coefficient selection confirmed in the retained native execution decision.
+    pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
+        self.native.context.finite_paradigm()
+    }
+
     pub(crate) fn has_raw_execution_check(&self) -> bool {
-        self.native.mode() == "--qirf-native"
+        (self.native.mode() == "--qirf-native" || self.coefficient_paradigm().is_some())
             && self.native.context.scope() == super::native_packet::Scope::Execution
     }
     pub fn edition(&self) -> Edition {

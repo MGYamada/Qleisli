@@ -1,4 +1,5 @@
 import QleisliKernel.RInfScalar
+import QleisliKernel.Semantics.Exact
 
 /-! Admission and exact inclusion over the canonical sparse scalar carrier.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
@@ -28,6 +29,28 @@ theorem r3_admits_iff (scalar : Scalar) :
 theorem legacy_admitted (legacy : LegacyCoordinates) (scalar : Scalar)
     (computed : checkedFromLegacy legacy = .ok scalar) : admits .r3 scalar = true :=
   (r3_admits_iff scalar).mpr (checkedFromLegacy_canonical legacy scalar computed).2
+
+/-- Reuse the four-coordinate bridge for the actual finite checker carrier. -/
+def finiteCoordinates (value : Semantics.Exact.Scalar) : LegacyCoordinates :=
+  ⟨⟨value.a.numerator,value.a.exponent⟩, ⟨value.b.numerator,value.b.exponent⟩,
+    ⟨value.c.numerator,value.c.exponent⟩, ⟨value.d.numerator,value.d.exponent⟩⟩
+
+/-- Phase support of the exact finite carrier before sparse wire narrowing.
+The wire's signed storage cap is independent of this domain property. -/
+def finiteAdmitted (paradigm : Paradigm) (value : Semantics.Exact.Scalar) : Prop :=
+  ∀ term ∈ legacyBasisTerms (finiteCoordinates value),
+    (match paradigm with | .r3 => term.phase.exponent ≤ 3 | .rInfinity => True)
+
+theorem finite_admitted (paradigm : Paradigm) (value : Semantics.Exact.Scalar) :
+    finiteAdmitted paradigm value := by
+  cases paradigm with
+  | rInfinity => intro _ _; trivial
+  | r3 =>
+    suffices ((legacyBasisTerms (finiteCoordinates value)).all
+        fun term => decide (term.phase.exponent ≤ 3)) = true by
+      intro term member
+      exact of_decide_eq_true (List.all_eq_true.mp this term member)
+    rfl
 
 inductive Error where
   | malformed | capacity | outside | unequal
