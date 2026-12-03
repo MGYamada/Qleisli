@@ -75,6 +75,10 @@ class PublicNative(unittest.TestCase):
             self.assertTrue(document["diagnostics"])
         else:
             self.assertFalse(document["diagnostics"])
+            if action in ("check", "run", "sample"):
+                paradigm = next((flag.removeprefix("--paradigm=") for flag in extra
+                                 if flag.startswith("--paradigm=")), "R_infty")
+                self.assertEqual(document["result"]["coefficient_paradigm"], paradigm)
             if action == "check":
                 actual_checker = Path(kernel or ENV["QLEISLI_KERNEL"]).resolve()
                 self.assertEqual(document["result"], {
@@ -84,6 +88,7 @@ class PublicNative(unittest.TestCase):
                     "ordinary_result_checked": False,
                     "runtime_result_checked": False,
                     "source_preservation_verified": False,
+                    "coefficient_paradigm": paradigm,
                 })
         return document
 
@@ -94,6 +99,11 @@ class PublicNative(unittest.TestCase):
                     base = self.cli(action, format, path)
                     checked = self.cli(action, format, path, kernel=KERNEL)
                     self.assertEqual(base, checked)
+                    if action in ("check", "run", "sample"):
+                        restricted = self.cli(action, format, path, extra=("--paradigm=R_3",))
+                        self.assertEqual(restricted, base | {"result": base["result"] | {
+                            "coefficient_paradigm": "R_3",
+                        }})
         for name in ("bell", "gates"):
             source = (FIXTURES / f"{name}.qasm").read_bytes()
             self.assertEqual(self.cli("run", "qasm", data=source),

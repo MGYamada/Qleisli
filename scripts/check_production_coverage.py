@@ -754,7 +754,8 @@ PATHS = {
     ], [('tests/semantic_contracts.rs', 'primitive_evidence_preserves_exact_phase')]),
     'ordinary-acceptance': path_rule('native-acceptance',
         'raw function qirf source foreign qirf-native-v028 qirf-native-v029', '--qirf-native', [
-        ('src/interchange/native.rs', ['pub fn accept(', 'pub fn inspect(', '"--qirf-native"']),
+        ('src/interchange/native.rs', ['pub fn accept(', 'pub fn accept_with_provenance(',
+            'pub enum AdmissionFailure', 'pub fn inspect(', '"--qirf-native"']),
         ('src/contract/function.rs', ['pub fn check(', '.function_evidence(']),
         ('src/contract/meaning.rs', ['pub fn check(', 'FunctionEvidence::']),
         ('src/frontend/compile/mod.rs', ['pub fn compile_project_with_kernel(', 'pub fn check_project_with_kernel(']),
@@ -765,7 +766,12 @@ PATHS = {
         ('lean-kernel/Cli/Validity.lean', ['Native.ordinary bytes']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def ordinary ', 'theorem ordinary_original', 'theorem ordinary_root_safe']),
         ('src/interchange/native/binding.rs', [
-            'fn check_bound(', 'prepared.bind_with_caller(native, caller.cloned())', 'Self::submit_subject']),
+            'fn check_bound_admission(', '.bind_with_caller(native, caller.cloned())',
+            'Self::submit_subject_admission']),
+        ('src/interchange/native/runtime.rs', [
+            '.invoke_reply(executable, packet, &mode.argument()',
+            'AdmissionFailure::NativeRejection { code, diagnostic }']),
+        ('src/interchange/process.rs', ['Err(rejection) if status.code() == Some(1) => Ok(Err(rejection))']),
         ('lean-kernel/Protocol/Validity.lean', ['def check ', 'theorem check_acceptance', 'theorem check_ownershipSafe']),
         ('lean/Qleisli/NativeValidity.lean', ['theorem check_sound', 'theorem check_scopeSafe']),
     ], [('tests/native_paths.rs', 'native_report_retains_the_exact_artifact_request_and_reconstructed_program'),
@@ -2329,15 +2335,17 @@ PATHS['finite-coefficient-selection'] = path_rule(
             '(Scope::Caller, Some(origin)) => Some(origin.parts())']),
         ('src/interchange/native/binding.rs', [
             'caller: caller.map(|origin| origin.parts())',
-            'prepared.bind_with_caller(native, caller.cloned())']),
+            '.bind_with_caller(native, caller.cloned())']),
         ('src/bin/qleisli/interop.rs', [
             'kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))',
-            'project.compile_with_kernel(&kernel)?', 'load(format, root, &selected_kernel(edition)?)?']),
+            'project.compile_with_kernel(&kernel)?', 'load(format, root, &selected_kernel(edition)?)?',
+            'let coefficient = program.coefficient_paradigm()', 'with_coefficient_paradigm(result, coefficient)']),
         ('src/interchange/process.rs', ['sha256(&request)', 'strip_prefix(frame.as_bytes())']),
     ], [('tests/cli_json.rs', 'project_and_raw_commands_report_the_lean_selected_coefficient_domain'),
         ('tests/selected_source_cli.rs', 'selected_raw_uses_the_native_coefficient_selection_through_execution'),
         ('tests/cli_json.rs', 'interop_checks_every_input_under_the_selected_exact_paradigm'),
         ('src/interchange/native/runtime.rs', 'finite_reply_requires_the_same_obligation_and_selected_domain'),
+        ('src/interchange/native/runtime.rs', 'process_failures_never_fall_back_or_wait_beyond_the_deadline'),
         ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain'),
         ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view'),
         ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases'),

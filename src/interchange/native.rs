@@ -33,6 +33,36 @@ use crate::edition::Edition;
 use crate::ir::RawProgram;
 use contracts::LeafRequest;
 
+/// The outcome of a failed native admission, before rendering a diagnostic.
+#[derive(Debug)]
+pub enum AdmissionFailure {
+    /// A well-formed refusal bound to the request that the checker received.
+    NativeRejection {
+        code: &'static str,
+        diagnostic: Error,
+    },
+    /// The request did not produce a usable native admission decision.
+    Infrastructure(Error),
+}
+
+impl AdmissionFailure {
+    fn into_diagnostic(self) -> Error {
+        match self {
+            Self::NativeRejection { diagnostic, .. } | Self::Infrastructure(diagnostic) => {
+                diagnostic
+            }
+        }
+    }
+}
+
+impl From<Error> for AdmissionFailure {
+    fn from(error: Error) -> Self {
+        Self::Infrastructure(error)
+    }
+}
+
+type AdmissionResult<T> = std::result::Result<T, AdmissionFailure>;
+
 /// Fresh native acceptance of immutable QIRF/request bytes. This report carries
 /// no decoded execution view and cannot be deserialized from a success receipt.
 /// Native compilation and transport remain explicit deployment assumptions.
@@ -305,21 +335,8 @@ impl Kernel {
     /// unsupported form, exhausted capacity or transport failure blocks use.
     /// A separate request is optional and checked independently by Lean.
     pub fn check(&self, artifact: &[u8], request: Option<&[u8]>) -> Result<Checked> {
-        self.check_mode(artifact, request, "--qirf-native")
-            .map_err(|mut failure| {
-                // Diagnose only an already rejected artifact. The native code and
-                // message remain authoritative, including for request-only failures.
-                if matches!(failure.code, "format" | "invalid_ir")
-                    && failure.message == runtime::REJECTION_MESSAGE
-                {
-                    if let Err(detail) = super::json::parse(artifact)
-                        .and_then(|value| super::envelope(&value).map(|_| ()))
-                    {
-                        failure.json_pointer = detail.json_pointer;
-                    }
-                }
-                failure
-            })
+        self.check_admission(artifact, request, Mode::Ordinary)
+            .map_err(AdmissionFailure::into_diagnostic)
     }
 
     /// Check a finite QIRF artifact under the explicitly selected exact domain.
@@ -339,18 +356,45 @@ impl Kernel {
                 "the requested paradigm differs from the checker selection",
             ));
         }
-        if self.finite_selection.is_some() {
-            return self.check_mode(artifact, request, Mode::Ordinary.argument());
-        }
-        self.check_mode(
-            artifact,
-            request,
-            Mode::FiniteCoefficient(paradigm).argument(),
-        )
+        let mode = if self.finite_selection.is_some() {
+            Mode::Ordinary
+        } else {
+            Mode::FiniteCoefficient(paradigm)
+        };
+        self.check_admission(artifact, request, mode)
+            .map_err(AdmissionFailure::into_diagnostic)
     }
 
-    fn check_mode(&self, artifact: &[u8], request: Option<&[u8]>, mode: &str) -> Result<Checked> {
-        self.check_bound(artifact, request, mode, Prepared::description, None)
+    fn check_admission(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: Mode,
+    ) -> AdmissionResult<Checked> {
+        self.check_bound_admission(
+            artifact,
+            request,
+            mode.argument(),
+            Prepared::description,
+            None,
+            None,
+        )
+        .map_err(|mut failure| {
+            // Recover a pointer for an already rejected artifact. Native
+            // classification remains authoritative for request-only failures.
+            if let AdmissionFailure::NativeRejection {
+                code: "format" | "invalid_ir",
+                diagnostic,
+            } = &mut failure
+            {
+                if let Err(detail) = super::json::parse(artifact)
+                    .and_then(|value| super::envelope(&value).map(|_| ()))
+                {
+                    diagnostic.json_pointer = detail.json_pointer;
+                }
+            }
+            failure
+        })
     }
 
     /// Verify manually built IR through the same original-QIRF boundary as
@@ -622,6 +666,15 @@ impl Kernel {
         mode: &str,
         view: Option<super::native_packet::View<'_>>,
     ) -> Result<NativeChecked> {
+        Self::submit_subject_admission(subject, mode, view)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    fn submit_subject_admission(
+        subject: Arc<Subject>,
+        mode: &str,
+        view: Option<super::native_packet::View<'_>>,
+    ) -> AdmissionResult<NativeChecked> {
         let request = &subject.request;
         let mode = VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?;
         let (packet, scope) = Self::encode_subject(&subject, view)?;
@@ -1020,9 +1073,19 @@ impl AcceptedProgram {
 }
 impl Kernel {
     pub fn accept(&self, proposal: &Proposal) -> Result<AcceptedProgram> {
-        self.check(proposal.artifact(), proposal.request())
+        self.accept_with_provenance(proposal)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    /// Run the same admission as `accept` and retain the origin of a failure.
+    pub fn accept_with_provenance(
+        &self,
+        proposal: &Proposal,
+    ) -> std::result::Result<AcceptedProgram, AdmissionFailure> {
+        self.check_admission(proposal.artifact(), proposal.request(), Mode::Ordinary)
             .map(Checked::into_program)
     }
+
     pub fn accept_raw(&self, program: RawProgram) -> Result<AcceptedProgram> {
         self.verify(&program).map(Checked::into_program)
     }

@@ -3,9 +3,9 @@ use std::path::Path;
 #[cfg(test)]
 use std::time::{Duration, Instant};
 
-use super::{Error, Result};
+use super::{AdmissionFailure, AdmissionResult, Error, Result};
 use crate::interchange::native_packet::Scope;
-use crate::interchange::process::TransportLimits;
+use crate::interchange::process::{Rejection, Reply as ProcessReply, TransportLimits};
 
 pub(super) const REJECTION_MESSAGE: &str =
     "Lean native checker rejected the artifact/request; no fallback";
@@ -24,6 +24,7 @@ fn response(bytes: &[u8], requested: bool) -> Result<usize> {
         crate::edition::Edition::E2026,
         crate::interchange::native_context::Mode::Ordinary,
     )
+    .and_then(|reply| reply.map_err(|rejection| rejection.diagnostic))
     .map(|value| value.exact_work)
 }
 
@@ -33,22 +34,21 @@ fn response_bound(
     scope: Scope,
     edition: crate::edition::Edition,
     mode: impl Into<crate::interchange::native_context::VerificationMode>,
-) -> Result<Decision> {
+) -> Result<ProcessReply<Decision>> {
     use crate::interchange::native_context::{self, Reply};
     let (context, payload) = match native_context::parse(bytes, edition, mode, scope)? {
         Reply::Rejected(code) => {
-            if let Some(error) = Error::workspace_restoration(code) {
-                return Err(error);
-            }
-            let code = if code == "version" { "kernel" } else { code };
-            return Err(Error::new(
-                code,
-                if code == "kernel" {
-                    "native checker product version differs from the Rust package"
+            let diagnostic = Error::workspace_restoration(code).unwrap_or_else(|| {
+                if code == "version" {
+                    Error::new(
+                        "kernel",
+                        "native checker product version differs from the Rust package",
+                    )
                 } else {
-                    REJECTION_MESSAGE
-                },
-            ));
+                    Error::new(code, REJECTION_MESSAGE)
+                }
+            });
+            return Ok(Err(Rejection { code, diagnostic }));
         }
         Reply::Checked { context, payload } => (context, payload),
     };
@@ -70,10 +70,10 @@ fn response_bound(
             "native work bound or request coverage disagrees",
         ));
     }
-    Ok(Decision {
+    Ok(Ok(Decision {
         context,
         exact_work: work,
-    })
+    }))
 }
 
 pub(super) fn check_mode(
@@ -83,7 +83,7 @@ pub(super) fn check_mode(
     mode: &str,
     scope: Scope,
     edition: crate::edition::Edition,
-) -> Result<Decision> {
+) -> AdmissionResult<Decision> {
     invoke_mode(
         executable,
         packet,
@@ -95,13 +95,18 @@ pub(super) fn check_mode(
     )
 }
 #[cfg(test)]
-fn invoke(executable: &Path, packet: Vec<u8>, requested: bool, timeout: Duration) -> Result<usize> {
+fn invoke(
+    executable: &Path,
+    packet: Vec<u8>,
+    requested: bool,
+    timeout: Duration,
+) -> AdmissionResult<usize> {
     invoke_mode(
         executable,
         packet,
         requested,
         TransportLimits::FINITE.with_timeout(timeout),
-        "--qirf-native",
+        "--qirf-native+R_3",
         Scope::Inspection,
         crate::edition::Edition::E2026,
     )
@@ -115,17 +120,23 @@ fn invoke_mode(
     mode: &str,
     scope: Scope,
     edition: crate::edition::Edition,
-) -> Result<Decision> {
+) -> AdmissionResult<Decision> {
     use crate::interchange::native_context::{Mode, VerificationMode};
     let mode = VerificationMode::parse(mode)?;
     if !mode.base.supports_finite_selection() && !matches!(mode.base, Mode::FiniteCoefficient(_)) {
-        return Err(Error::format(
-            "finite checking requires a finite native mode",
-        ));
+        return Err(Error::format("finite checking requires a finite native mode").into());
     }
-    limits.invoke(executable, packet, &mode.argument(), |bytes| {
-        response_bound(bytes, requested, scope, edition, mode)
-    })
+    limits
+        .invoke_reply(executable, packet, &mode.argument(), |bytes| {
+            response_bound(bytes, requested, scope, edition, mode)
+        })?
+        .map_err(|Rejection { code, diagnostic }| match code {
+            "format" | "invalid_ir" | "contract" | "limit" | "clean_workspace"
+            | "dirty_workspace" | "decoded_view" | "coefficient_domain" => {
+                AdmissionFailure::NativeRejection { code, diagnostic }
+            }
+            _ => AdmissionFailure::Infrastructure(diagnostic),
+        })
 }
 
 #[cfg(test)]
@@ -175,7 +186,12 @@ mod tests {
             )
         };
         assert_eq!(
-            check(&reply).unwrap().context.finite_paradigm(),
+            check(&reply)
+                .unwrap()
+                .ok()
+                .unwrap()
+                .context
+                .finite_paradigm(),
             Some(crate::interchange::native::CoefficientParadigm::RInfinity)
         );
         for altered in [
@@ -197,7 +213,7 @@ mod tests {
         };
         assert!(validation(&reply).is_err());
         let included = reply.replace("+R_infty", "+R_3-inclusion");
-        assert!(validation(&included).is_ok());
+        assert!(validation(&included).is_ok_and(|decision| decision.is_ok()));
         assert!(check(&included).is_err());
         for selector in [
             "--hierarchy-pending+R_infty",
@@ -266,6 +282,8 @@ mod tests {
         for (case, code) in [
             ("failed-acceptance", "io"),
             ("contract", "contract"),
+            ("decoded_view", "decoded_view"),
+            ("coefficient_domain", "coefficient_domain"),
             ("large-output", "limit"),
             ("sleep", "limit"),
             ("inherited-pipe", "limit"),
@@ -274,8 +292,20 @@ mod tests {
             let executable = directory.join(case);
             symlink(&fixture, &executable).unwrap();
             let start = Instant::now();
-            let error =
+            let failure =
                 invoke(&executable, vec![0; 4096], false, Duration::from_secs(1)).unwrap_err();
+            assert_eq!(
+                matches!(
+                    &failure,
+                    AdmissionFailure::NativeRejection {
+                        code: "contract" | "decoded_view" | "coefficient_domain",
+                        ..
+                    }
+                ),
+                matches!(case, "contract" | "decoded_view" | "coefficient_domain"),
+                "{case}: {failure:?}"
+            );
+            let error = failure.into_diagnostic();
             assert_eq!(error.code, code, "{case}: {error}");
             assert!(start.elapsed() < Duration::from_secs(2));
         }
@@ -285,20 +315,21 @@ mod tests {
         let legacy_fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/verification_v030/native-edition-context/process-failure.sh");
         symlink(&legacy_fixture, &legacy_checker).unwrap();
-        let error =
+        let failure =
             invoke(&legacy_checker, vec![0; 64], false, Duration::from_secs(2)).unwrap_err();
+        assert!(matches!(&failure, AdmissionFailure::Infrastructure(_)));
+        let error = failure.into_diagnostic();
         assert_eq!(error.code, "format");
         assert!(error.message.contains("request identity"));
-        assert_eq!(
-            invoke(
-                &directory.join("absent"),
-                vec![],
-                false,
-                Duration::from_millis(100)
-            )
-            .unwrap_err()
-            .code,
-            "io"
+        let unavailable = invoke(
+            &directory.join("absent"),
+            vec![],
+            false,
+            Duration::from_millis(100),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(unavailable, AdmissionFailure::Infrastructure(error) if error.code == "io")
         );
     }
 }

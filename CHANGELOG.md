@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Record native replay outcomes with a versioned decision origin. Count only
+  request-bound Lean decisions and the reviewed empty-proposal rejection when
+  comparing the historical acceptance corpus (#275).
+  Distinguish malformed QIRF from invalid dependency graphs and replay the
+  native and CLI diagnostics for all 294 historical disagreements.
+
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).
@@ -51,7 +57,8 @@ development milestones from the scope of their evidence.
 - Use `R_infty` for the R∞ coefficient paradigm in CLI usage and native
   replies (#309).
 - Use the same exact coefficient selection for `interop` project, QIRF,
-  and OpenQASM inputs, with `R_infty` as the default (#309).
+  and OpenQASM inputs, with `R_infty` as the default. Report the checked
+  coefficient paradigm for interop runs and samples (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

@@ -248,6 +248,16 @@ pub(super) fn samples_json(
     result
 }
 
+pub(super) fn with_coefficient_paradigm(
+    mut result: String,
+    paradigm: Option<qleisli::interchange::native::CoefficientParadigm>,
+) -> String {
+    result.pop();
+    result.push_str(&super::check_report::coefficient_json(paradigm));
+    result.push('}');
+    result
+}
+
 pub(super) fn render(outcome: Outcome) -> ExitCode {
     let Outcome {
         root,
@@ -264,24 +274,17 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
             probabilities,
             coefficient_paradigm,
             ..
-        }) => distribution_json(probabilities).map(|mut result| {
-            result.pop();
-            result.push_str(&super::check_report::coefficient_json(coefficient_paradigm));
-            result.push('}');
-            result
-        }),
+        }) => distribution_json(probabilities)
+            .map(|result| with_coefficient_paradigm(result, coefficient_paradigm)),
         Ok(Success::Samples {
             shots,
             seed,
             execution_steps,
             coefficient_paradigm,
-        }) => {
-            let mut result = samples_json(&shots, seed, execution_steps, ",");
-            result.pop();
-            result.push_str(&super::check_report::coefficient_json(coefficient_paradigm));
-            result.push('}');
-            Ok(result)
-        }
+        }) => Ok(with_coefficient_paradigm(
+            samples_json(&shots, seed, execution_steps, ","),
+            coefficient_paradigm,
+        )),
         Ok(Success::Artifact(super::artifacts::Success::Emitted(path, report))) => {
             report.json(Some(&path))
         }

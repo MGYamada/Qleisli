@@ -31,10 +31,11 @@ class JsonCliTests(unittest.TestCase):
     def assert_source_check_without_entry_request(self, result):
         self.assertEqual(set(result), {
             "checker_paths", "checker_identity", "native_decisions", "entry",
-            "concrete_ir_roots", "source_preservation_verified",
+            "concrete_ir_roots", "source_preservation_verified", "coefficient_paradigm",
         })
         self.assertEqual(result["checker_paths"], [self.checker_path()])
         self.assertEqual(result["checker_identity"], "unpinned")
+        self.assertEqual(result["coefficient_paradigm"], "R_infty")
         self.assertEqual(result["entry"], {"present": True, "request_checked": False,
                                          "ordinary_result_checked": False,
                                          "runtime_result_checked": False})
@@ -150,7 +151,8 @@ class JsonCliTests(unittest.TestCase):
             self.assertAlmostEqual(row["probability"], 0.5)
         self.source("observe fn main() -> Unit { () }")
         self.assertEqual(self.invoke("--format=json", "run", self.root)["result"],
-                         {"distribution": [{"bits": [], "probability": 1}]})
+                         {"distribution": [{"bits": [], "probability": 1}],
+                          "coefficient_paradigm": "R_infty"})
 
     def test_original_byte_spans_and_unicode_scalar_columns(self):
         for source in ["/* 🦀日本語 */ @", "// 日本語\r\nobserve fn main() -> Unit {", "@"]:
@@ -250,7 +252,8 @@ class JsonCliTests(unittest.TestCase):
         args = ("sample", self.root, "--shots=64", "--seed=18446744073709551615", "--format=json")
         result = self.invoke(*args)["result"]
         self.assertEqual(result, self.invoke(*args)["result"])
-        self.assertEqual(set(result), {"rng", "seed", "shots", "execution_steps"})
+        self.assertEqual(set(result), {"rng", "seed", "shots", "execution_steps", "coefficient_paradigm"})
+        self.assertEqual(result["coefficient_paradigm"], "R_infty")
         self.assertEqual(result["rng"], "splitmix64-v1")
         self.assertEqual(result["seed"], "18446744073709551615")
         self.assertEqual(len(result["shots"]), 64)
@@ -315,6 +318,7 @@ class JsonCliTests(unittest.TestCase):
             "request_checked": False, "ordinary_result_checked": False,
             "runtime_result_checked": False,
             "source_preservation_verified": False,
+            "coefficient_paradigm": "R_infty",
         }
         self.assertEqual(self.invoke("emit-ir", self.root, f"--output={artifact}", "--format=json")["result"],
                          {"path": str(artifact), **artifact_scope})

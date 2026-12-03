@@ -70,7 +70,7 @@ def errorCode : Gate.Error → String
   | .edition => "edition"
   | .coefficientDomain => "coefficient_domain"
   | .version => "version"
-  | .packet | .invalidView | .encoding => "format"
+  | .packet | .invalidView | .encoding | .native .format => "format"
   | .decodedView => "decoded_view"
   | .native .limit | .hierarchy .limit _ => "limit"
   | .native .request | .native .equation | .hierarchy .contract _ => "contract"

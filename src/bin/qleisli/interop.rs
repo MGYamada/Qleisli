@@ -14,7 +14,7 @@ use qleisli::sim::{SimulationLimits, run_closed};
 
 use super::json::{
     artifact_error_json, diagnostic_json, distribution_json, envelope, quoted, samples_json,
-    simulation_failure,
+    simulation_failure, with_coefficient_paradigm,
 };
 use super::options::{DEFAULT_COEFFICIENT_PARADIGM, coefficient_paradigm, natural};
 
@@ -224,6 +224,7 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         return Err(usage());
     };
     let program = &loaded;
+    let coefficient = program.coefficient_paradigm();
     let text = match action {
         "check" => {
             return super::check_report::ArtifactReport::new(program)
@@ -234,12 +235,16 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
             return distribution_json(
                 run_closed(program, SimulationLimits::default()).map_err(simulation_failure)?,
             )
+            .map(|result| with_coefficient_paradigm(result, coefficient))
             .map_err(Failure::Diagnostic);
         }
         "sample" => {
             let seed = seed.unwrap();
             let (samples, steps) = super::samples::collect(program, shots.unwrap(), seed)?;
-            return Ok(samples_json(&samples, seed, steps, ", "));
+            return Ok(with_coefficient_paradigm(
+                samples_json(&samples, seed, steps, ", "),
+                coefficient,
+            ));
         }
         "emit-ir" => String::from_utf8(
             loaded

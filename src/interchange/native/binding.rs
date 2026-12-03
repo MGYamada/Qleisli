@@ -73,6 +73,19 @@ impl Kernel {
         caller: Option<&Arc<Caller>>,
         expected: Option<&[u8]>,
     ) -> Result<Checked> {
+        self.check_bound_admission(artifact, request, mode, describe, caller, expected)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    pub(super) fn check_bound_admission(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Arc<Caller>>,
+        expected: Option<&[u8]>,
+    ) -> AdmissionResult<Checked> {
         let subject = self.subject(artifact, request)?;
         let prepared = Prepared::new(Arc::clone(&subject)).and_then(|prepared| {
             let graph = describe(&prepared)?;
@@ -83,11 +96,11 @@ impl Kernel {
             Err(error) => {
                 // Preserve the original native rejection if both decoders fail.
                 // Inspection success cannot expose the failed prepared value.
-                Self::inspect_subject(subject, mode)?;
-                return Err(error);
+                Self::submit_subject_admission(subject, mode, None)?;
+                return Err(error.into());
             }
         };
-        let native = Self::submit_subject(
+        let native = Self::submit_subject_admission(
             subject,
             mode,
             Some(View {
@@ -100,8 +113,11 @@ impl Kernel {
             return Err(Error::new(
                 "decoded_view",
                 "the retained output does not match the Lean-checked execution view",
-            ));
+            )
+            .into());
         }
-        prepared.bind_with_caller(native, caller.cloned())
+        prepared
+            .bind_with_caller(native, caller.cloned())
+            .map_err(AdmissionFailure::from)
     }
 }

@@ -13,6 +13,7 @@ inductive Error where
   | workspaceRestoration (dirty : Bool)
   | arithmetic (error : Exact.Error)
   | workspacePlacementRestoration (dirty : Bool) (start count : Nat)
+  | format
   deriving BEq, DecidableEq, Repr
 abbrev WorkM := ExceptT Error (StateM Nat)
 

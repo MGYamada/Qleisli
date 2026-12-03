@@ -136,11 +136,11 @@ fn native_format_rejections_preserve_envelope_locations_without_granting_authori
     let kernel = Kernel::selected(qleisli::edition::Edition::E2026).unwrap();
     let proposal = Proposal::from_raw(&identity(), None, Version::V2, None).unwrap();
     let original = std::str::from_utf8(proposal.artifact()).unwrap();
-    for replacement in ["null", "999999"] {
+    for (replacement, code) in [("null", "format"), ("999999", "invalid_ir")] {
         let malformed = original.replace("\"root\":0", &format!("\"root\":{replacement}"));
         assert_ne!(malformed, original);
         let failure = kernel.check(malformed.as_bytes(), None).unwrap_err();
-        assert_eq!(failure.code, "invalid_ir");
+        assert_eq!(failure.code, code);
         assert_eq!(failure.json_pointer, "/root");
         assert_eq!(
             failure.message,
@@ -159,7 +159,7 @@ fn native_format_rejections_preserve_envelope_locations_without_granting_authori
     // A valid artifact does not acquire a misleading artifact pointer when only
     // its independent request is malformed.
     let failure = kernel.check(proposal.artifact(), Some(b"{}")).unwrap_err();
-    assert_eq!(failure.code, "invalid_ir");
+    assert_eq!(failure.code, "format");
     assert!(failure.json_pointer.is_empty());
 }
 
@@ -612,7 +612,7 @@ fn malformed_transport_and_declared_root_bindings_are_rejected() {
         )
         .unwrap_err()
         .code,
-        "invalid_ir"
+        "format"
     );
     assert!(interchange::import(qleisli::edition::Edition::E2026, &[0xff], None).is_err());
 }
