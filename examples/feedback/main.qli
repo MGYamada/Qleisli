@@ -1,9 +1,6 @@
 use control::feedback;
 use std::state::init0;
-
 use std::gate::cnot;
-
-
 observe fn main() -> (Bit, Bit) {
     let (q, r) = cnot(h(init0()), init0());
     let (b, r) = feedback(q, r);

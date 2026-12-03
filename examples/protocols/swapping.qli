@@ -2,7 +2,6 @@
 use bell::prepare;
 use bell::measure;
 use corrections::pauli;
-
 /// Return the inner measurement message and both corrected outer owners.
 /// The ideal outer state is Bell for each of the four equiprobable messages.
 pub observe fn connect() -> ((Bit, Bit), (Q<Bit>, Q<Bit>)) {

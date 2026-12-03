@@ -16,6 +16,9 @@ development milestones from the scope of their evidence.
   replace `xor2` and `and2` with the ordinary `xor` and `and` Bit operators.
   See the [migration](docs/src/reference/stdlib.md#std-basis-migration) (#324).
 
+- Format the bundled stdlib and maintained examples for the paired qlifmt
+  check (#699).
+
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).

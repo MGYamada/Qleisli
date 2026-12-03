@@ -7,9 +7,6 @@
 use std::gate::x;
 use std::gate::cnot;
 use std::gate::toffoli;
-
-
-
 /// Map |y> to |(y + 1) mod 4> with amplitude +1 for every two-bit input.
 /// The first bit has weight 1 and the second weight 2; overflow wraps.
 /// Consume and return both owners with no auxiliary or measurement.
@@ -18,7 +15,6 @@ pub unitary fn increment2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     let (low, high) = cnot(low, high);
     join(x(low), high)
 }
-
 /// Map |x,y> to |x,(y + x) mod 4> with amplitude +1 for all x,y in 0..4.
 /// The first pair stores x and the second y, each least-significant bit first.
 /// Return all four owners in those positions; no auxiliary or input promise.
@@ -32,7 +28,6 @@ pub unitary fn add2(q: Q<((Bit, Bit), (Bit, Bit))>) -> Q<((Bit, Bit), (Bit, Bit)
     let (a0, b0) = cnot(a0, b0);
     join(join(a0, a1), join(b0, b1))
 }
-
 /// Map |y> to |2*y mod 15> for 0 <= y < 15, and leave |15> fixed.
 /// Every basis image has amplitude +1; no residue-range promise is needed.
 /// Input bits (a,b,c,d) have weights (1,2,4,8); return owners as (d,a,b,c).

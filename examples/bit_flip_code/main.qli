@@ -2,13 +2,8 @@ use code::encode;
 use code::recover;
 use code::decode;
 use std::state::init0;
-
 use std::gate::x;
-
-
-
 use std::measurement::measure_x;
-
 observe fn main() -> ((Bit, Bit), (Bit, (Bit, Bit))) {
     let (ab, c) = split(encode(h(init0())));
     let (a, b) = split(ab);

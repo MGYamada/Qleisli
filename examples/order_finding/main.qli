@@ -1,9 +1,6 @@
 use estimation::phase3;
 use std::state::init0;
 use std::gate::x;
-
-
-
 observe fn main() -> ((Bit, Bit), Bit) {
     let one = join(join(x(init0()), init0()), join(init0(), init0()));
     let (phase, target) = phase3(one);
