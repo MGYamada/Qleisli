@@ -39,6 +39,11 @@ project and operational decisions belong to repository maintainers, separately
 from membership in the Constitution Guardian Office. The collective attribution
 is a project name, not a human holder of constitutional authority.
 
+Maintainers record ordinary normative decisions, their rationale and status,
+and their implementation and verification links in GitHub Issues. Community
+deliberation takes place in GitHub Discussions. See the Book's
+[rule-of-law governance](docs/src/reference/governance.md) chapter.
+
 The attribution transition does not appoint or remove maintainers or transfer
 repository and registry permissions. The existing operational arrangements
 continue until delegation or succession under the maintainer framework in
