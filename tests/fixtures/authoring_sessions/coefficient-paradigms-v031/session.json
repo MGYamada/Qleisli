@@ -57,5 +57,19 @@
         "repaired-sixteenth-hierarchy.json"
       ]
     }
+  ],
+  "source_records": [
+    {
+      "id": "project-manifests",
+      "reason": "Record the exact edition manifest used in each saved project check.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-01/eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-01/reduced-eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-01/sixteenth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-02/eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-02/reduced-eighth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-02/sixteenth/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      }
+    }
   ]
 }

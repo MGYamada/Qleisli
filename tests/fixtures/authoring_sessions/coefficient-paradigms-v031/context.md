@@ -14,4 +14,4 @@ third. The planned R∞ domain should admit all three. This study exercises
 the current project check, selected Raw closed entry and selected hierarchy
 unitary entry. Those routes already have their own target restrictions.
 
-See the [baseline results and project manifests](README.md).
+The baseline results and project manifests are recorded in ["README.md"](README.md).
