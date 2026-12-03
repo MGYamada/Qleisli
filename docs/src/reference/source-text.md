@@ -341,6 +341,13 @@ paradigm and one admission check in Lean. Equivalent literals must lower to
 the same exact value. A generator must be able to print, parse and print
 canonical data again with deterministic text and no loss of exact values.
 
+One candidate for canonical generated source uses a hexadecimal significand
+and a binary exponent. Read the digits at their full written precision as
+`s * 2^e`, with a signed integer exponent. For example, `0x8p-6` and
+`0x1p-3` both denote exactly 1/8. The source can keep either significand.
+The spelling and span stay available for diagnostics. Canonicalization of the
+exact value for Lean admission and equality follows the sparse scalar rules.
+
 The lexical boundary preserves the original spelling and source location.
 From lexing through admission, use integers, exact rationals or another
 specified exact representation. A future decimal literal needs an exact
