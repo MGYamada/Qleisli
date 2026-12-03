@@ -21,13 +21,7 @@ ordinary policy proposals, design rules, decisions, amendments, supersession,
 and the reasoning behind them. Opening an issue starts a record. An ordinary
 rule takes effect through the applicable maintainer decision, with the outcome
 recorded in its issue. The constitutional process governs interpretations and
-guarantee admissions. See [GitHub Issues](https://github.com/MGYamada/Qleisli/issues)
-and the [legislation ledger issue](https://github.com/MGYamada/Qleisli/issues/492).
-
-This policy supersedes the v0.2.3 wording about Issues and Discussions for
-current governance. The earlier wording is recorded in the
-[v0.2.3 changelog](https://github.com/MGYamada/Qleisli/blob/fe8f326af9f4ede8189c5cc60e91a5dbdc388f5e/CHANGELOG.md#L3566-L3567).
-See [Issue #493](https://github.com/MGYamada/Qleisli/issues/493).
+guarantee admissions. See [GitHub Issues](https://github.com/MGYamada/Qleisli/issues).
 
 ## Trace an ordinary rule to its decision and evidence
 
@@ -47,3 +41,11 @@ When an adopted rule is amended or superseded, link the successor decision
 from the earlier issue and cite the earlier decision in the successor. Record
 the status and reasons in the ledger so contributors can find both the
 applicable rule and its history.
+
+## History
+
+This policy supersedes the v0.2.3 wording about Issues and Discussions.
+The [v0.2.3 changelog](https://github.com/MGYamada/Qleisli/blob/fe8f326af9f4ede8189c5cc60e91a5dbdc388f5e/CHANGELOG.md#L3566-L3567)
+records the earlier wording. The [legislation ledger issue](https://github.com/MGYamada/Qleisli/issues/492)
+and [the issue defining the roles of Issues and Discussions](https://github.com/MGYamada/Qleisli/issues/493)
+record the later policy.
