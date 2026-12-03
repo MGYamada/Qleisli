@@ -9,6 +9,8 @@ development milestones from the scope of their evidence.
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when
   comparing the historical acceptance corpus (#275).
+  Distinguish malformed QIRF from invalid dependency graphs and replay the
+  native and CLI diagnostics for all 294 historical disagreements.
 
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector

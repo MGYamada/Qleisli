@@ -74,6 +74,40 @@ def run_decision(command, empty_input, timeout=70):
                 returncode=result.returncode, response=output[:2048], stderr=stderr[:2048])
 
 
+def historical_pairs():
+    if digest(BASE / 'results.json') != BASELINE_SHA:
+        raise ValueError('original decision record changed')
+    baseline = json.loads((BASE / 'results.json').read_bytes())
+    if digest(BASE / 'inputs.jsonl.gz') != baseline['inputs_sha256']:
+        raise ValueError('original input archive changed')
+    with gzip.open(BASE / 'inputs.jsonl.gz', 'rt') as source:
+        inputs = [json.loads(line) for line in source]
+    observations = baseline['observations']
+    if len(inputs) != 799 or len(observations) != 799:
+        raise ValueError('original 799 pairs required')
+    return list(zip(inputs, observations, strict=True))
+
+
+def write_historical_input(directory, index, row, original):
+    if row['name'] != original['name'] or original['rust']['accepted'] != original['lean']['accepted']:
+        raise ValueError('unaligned original decisions')
+    artifact = base64.b64decode(row['artifact'], validate=True)
+    if hashlib.sha256(artifact).hexdigest() != original['artifact_sha256']:
+        raise ValueError('artifact identity differs')
+    artifact_path = directory / f'{index}.qirf'
+    artifact_path.write_bytes(artifact)
+    request_path = None
+    if row['request'] is not None:
+        request = base64.b64decode(row['request'], validate=True)
+        if hashlib.sha256(request).hexdigest() != original['request_sha256']:
+            raise ValueError('request identity differs')
+        request_path = directory / f'{index}.request'
+        request_path.write_bytes(request)
+    elif original['request_sha256'] is not None:
+        raise ValueError('request presence differs')
+    return artifact_path, request_path, not artifact or row['request'] == ''
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', type=Path, default=ROOT/'lean-kernel/.lake/build/bin/qleisli-kernel')
@@ -81,16 +115,7 @@ def main():
     parser.add_argument('--record', type=Path, required=True)
     args = parser.parse_args()
     kernel, runner = args.kernel.resolve(), args.runner.resolve()
-    if digest(BASE/'results.json') != BASELINE_SHA:
-        raise ValueError('original decision record changed')
-    baseline = json.loads((BASE/'results.json').read_bytes())
-    if digest(BASE/'inputs.jsonl.gz') != baseline['inputs_sha256']:
-        raise ValueError('original input archive changed')
-    with gzip.open(BASE/'inputs.jsonl.gz', 'rt') as source:
-        inputs = [json.loads(line) for line in source]
-    observations = baseline['observations']
-    if len(inputs) != 799 or len(observations) != 799:
-        raise ValueError('original 799 pairs required')
+    pairs = historical_pairs()
     sources = sorted({p for base in ['src', 'lean-kernel'] for p in (ROOT/base).rglob('*')
                       if p.suffix in {'.rs', '.lean'} and '.lake' not in p.parts}
                      | {ROOT/'examples/native_acceptance.rs', Path(__file__).resolve(),
@@ -102,33 +127,20 @@ def main():
     with tempfile.TemporaryDirectory(prefix='qleisli-native-replay-') as directory:
         directory = Path(directory)
 
-        def run(pair):
-            i, row, old = pair
-            if row['name'] != old['name'] or old['rust']['accepted'] != old['lean']['accepted']:
-                raise ValueError('unaligned original decisions')
-            artifact = base64.b64decode(row['artifact'], validate=True)
-            artifact_path = directory/f'{i}.qirf'
-            artifact_path.write_bytes(artifact)
+        def run(indexed_pair):
+            i, (row, old) = indexed_pair
+            artifact_path, request_path, empty_input = write_historical_input(directory, i, row, old)
             command = [str(runner), str(kernel), str(artifact_path)]
-            if hashlib.sha256(artifact).hexdigest() != old['artifact_sha256']:
-                raise ValueError('artifact identity differs')
-            if row['request'] is not None:
-                request = base64.b64decode(row['request'], validate=True)
-                if hashlib.sha256(request).hexdigest() != old['request_sha256']:
-                    raise ValueError('request identity differs')
-                request_path = directory/f'{i}.request'
-                request_path.write_bytes(request)
+            if request_path is not None:
                 command.append(str(request_path))
-            elif old['request_sha256'] is not None:
-                raise ValueError('request presence differs')
-            observed = run_decision(command, not artifact or row['request'] == '')
+            observed = run_decision(command, empty_input)
             expected = old['lean']['accepted']
             return dict(index=i, name=row['name'], expected=expected,
                         artifact_sha256=old['artifact_sha256'], request_sha256=old['request_sha256'],
                         matched=observed['accepted'] == expected, **observed)
 
         with ThreadPoolExecutor(max_workers=4) as pool:
-            rows = list(pool.map(run, [(i, row, observations[i]) for i, row in enumerate(inputs)]))
+            rows = list(pool.map(run, enumerate(pairs)))
     if commit != subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip():
         raise ValueError('checkout changed during replay')
     if binding != {str(p.relative_to(ROOT)): digest(p) for p in sources}:

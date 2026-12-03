@@ -93,6 +93,19 @@ Rules:
 Text errors and warnings escape control characters in paths and message text as
 `\u{...}`.
 
+### Portable artifact verification
+
+For `verify-ir`, `format` identifies malformed UTF-8, JSON, or schema in a
+QIRF artifact or caller request. `invalid_ir` identifies a failed structural
+check after decoding, such as an out-of-range dependency or a dependency
+cycle. A failed semantic requirement is `contract`, including a checked
+workspace restoration failure. The checker reports `limit` when a size or
+work bound prevents it from completing the check.
+
+These diagnostic codes describe the failure shown to the caller. The typed
+admission outcome identifies whether the checker issued a refusal for the
+exact request or whether setup or transport failed.
+
 ## Locations
 
 A location names the original source bytes of the failure. Its fields depend on

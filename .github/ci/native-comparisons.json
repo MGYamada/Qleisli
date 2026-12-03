@@ -924,6 +924,8 @@
           "build",
           "--locked",
           "--offline",
+          "--bin",
+          "qleisli",
           "--example",
           "native_acceptance"
         ],
@@ -932,6 +934,12 @@
           "scripts/test_native_acceptance_replay.py",
           "--record",
           "{record}"
+        ],
+        [
+          "python3",
+          "scripts/test_native_diagnostic_replay.py",
+          "--record",
+          "{record}/diagnostics"
         ],
         [
           "python3",
