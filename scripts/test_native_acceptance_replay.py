@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay the retained 799 original pairs through native AcceptedProgram.
 
-No new corpus generation or legacy verifier invocation. A successful process
+The optional coefficient comparison also checks explicit admission and inclusion. A successful process
 must have created the new native handle; crashes/transport failures never count
 as semantic rejection. The original files and decisions remain immutable.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
@@ -109,11 +109,22 @@ def write_historical_input(directory, index, row, original):
     return artifact_path, request_path, not artifact or row['request'] == ''
 
 
+def coefficient_decisions(command, empty_input, expected):
+    decisions = {}
+    for field, selector in (('R_3', '--paradigm=R_3'), ('R_infty', '--paradigm=R_infty')):
+        decisions[field] = run_decision([command[0], selector, *command[1:]], empty_input)
+    if expected:
+        decisions['R_3-inclusion'] = run_decision([command[0], '--r3-inclusion', *command[1:]], empty_input)
+    return dict(decisions=decisions, matched=all(row['accepted'] is expected for row in decisions.values()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', type=Path, default=ROOT/'lean-kernel/.lake/build/bin/qleisli-kernel')
     parser.add_argument('--runner', type=Path, default=ROOT/'target/debug/examples/native_acceptance')
     parser.add_argument('--record', type=Path, required=True)
+    parser.add_argument('--coefficient-paradigms', action='store_true',
+                        help='check both explicit domains and include the originally accepted pairs')
     args = parser.parse_args()
     kernel, runner = args.kernel.resolve(), args.runner.resolve()
     pairs = historical_pairs()
@@ -134,11 +145,13 @@ def main():
             command = [str(runner), str(kernel), str(artifact_path)]
             if request_path is not None:
                 command.append(str(request_path))
-            observed = run_decision(command, empty_input)
             expected = old['lean']['accepted']
-            return dict(index=i, name=row['name'], expected=expected,
-                        artifact_sha256=old['artifact_sha256'], request_sha256=old['request_sha256'],
-                        matched=observed['accepted'] == expected, **observed)
+            metadata = dict(index=i, name=row['name'], expected=expected,
+                            artifact_sha256=old['artifact_sha256'], request_sha256=old['request_sha256'])
+            if args.coefficient_paradigms:
+                return dict(metadata, **coefficient_decisions(command, empty_input, expected))
+            observed = run_decision(command, empty_input)
+            return dict(metadata, matched=observed['accepted'] is expected, **observed)
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             rows = list(pool.map(run, enumerate(pairs)))
@@ -149,14 +162,23 @@ def main():
     if binaries != {'kernel': digest(kernel), 'runner': digest(runner)}:
         raise ValueError('binaries changed during replay')
     failures = [row for row in rows if not row['matched']]
-    report = dict(format='qleisli.native-acceptance-replay', version=2, source_commit=commit,
-                  native_protocol=NATIVE_PROTOCOL,
+    summary = dict(pairs=len(rows), failures=len(failures))
+    kind, version = 'qleisli.native-acceptance-replay', 2
+    if args.coefficient_paradigms:
+        kind, version = 'qleisli.native-coefficient-replay', 1
+        for domain in ('R_3', 'R_infty', 'R_3-inclusion'):
+            checks = [row['decisions'][domain] for row in rows if domain in row['decisions']]
+            summary[domain] = dict(accepted=sum(row['accepted'] is True for row in checks),
+                                   rejected=sum(row['accepted'] is False for row in checks),
+                                   proposal_bound_rejections=sum(row['origin'] == 'proposal-bound' for row in checks),
+                                   infrastructure_failures=sum(row['accepted'] is None for row in checks))
+    else:
+        summary.update(accepted=sum(row['accepted'] is True for row in rows),
+                       rejected=sum(row['accepted'] is False for row in rows),
+                       proposal_bound_rejections=sum(row['origin'] == 'proposal-bound' for row in rows))
+    report = dict(format=kind, version=version, source_commit=commit, native_protocol=NATIVE_PROTOCOL,
                   status='failed' if failures else 'passed', baseline_sha256=BASELINE_SHA,
-                  source_sha256=binding, binary_sha256=binaries,
-                  summary=dict(pairs=len(rows), accepted=sum(row['accepted'] is True for row in rows),
-                               rejected=sum(row['accepted'] is False for row in rows),
-                               proposal_bound_rejections=sum(row['origin'] == 'proposal-bound' for row in rows),
-                               failures=len(failures)), observations=rows)
+                  source_sha256=binding, binary_sha256=binaries, summary=summary, observations=rows)
     (args.record/'results.json').write_text(json.dumps(report, indent=2)+'\n')
     print(json.dumps(report['summary']))
     return 1 if failures else 0

@@ -221,7 +221,7 @@ class NativeCI(unittest.TestCase):
     def test_retains_every_pre_206_command_and_environment(self):
         tasks = load_tasks(MANIFEST)
         self.assertEqual(len(tasks), 73)
-        self.assertEqual(sum(len(task["commands"]) for task in tasks), 119)
+        self.assertEqual(sum(len(task["commands"]) for task in tasks), 120)
         carrier = next(task for task in tasks if task['id'] == 'finite-carrier-pure')
         self.assertEqual(carrier['commands'], [
             ['cargo', '+1.98.1', 'test', '--lib', 'native::carrier', '--', '--include-ignored'],
@@ -396,6 +396,8 @@ class NativeCI(unittest.TestCase):
             ['cargo', '+1.98.1', 'build', '--locked', '--offline', '--bin', 'qleisli',
              '--example', 'native_acceptance'],
             ['python3', 'scripts/test_native_acceptance_replay.py', '--record', '{record}'],
+            ['python3', 'scripts/test_native_acceptance_replay.py', '--coefficient-paradigms',
+             '--record', '{record}/coefficients'],
             ['python3', 'scripts/test_native_diagnostic_replay.py', '--record', '{record}/diagnostics'],
             ['python3', 'scripts/test_json_prescan.py', '--record', '{record}/json-prescan'],
             ['python3', 'scripts/test_test_json_prescan.py'],

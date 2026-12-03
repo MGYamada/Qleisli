@@ -1,7 +1,8 @@
 """Only a versioned, typed outcome can count as an acceptance decision."""
 import sys
 import unittest
-from test_native_acceptance_replay import OUTCOME_HEADER, NATIVE_PROTOCOL, decision, run_decision
+from unittest.mock import patch
+from test_native_acceptance_replay import OUTCOME_HEADER, NATIVE_PROTOCOL, coefficient_decisions, decision, run_decision
 
 
 def frame(*fields):
@@ -52,6 +53,25 @@ class NativeReplay(unittest.TestCase):
         for code in ('limit', 'format', 'io', 'kernel'):
             self.assertEqual(decision(2, frame('infrastructure', code), False),
                              (None, 'infrastructure', None, code))
+
+    def test_coefficient_replay_requires_both_domains_and_inclusion_for_accepted_pairs(self):
+        command = ['runner', 'kernel', 'artifact', 'request']
+        for expected in (True, False):
+            calls = []
+
+            def run(args, empty):
+                self.assertFalse(empty)
+                self.assertEqual(args[:1] + args[2:], command)
+                calls.append(args[1])
+                return dict(accepted=None if args[1] == '--r3-inclusion' else expected)
+
+            with patch('test_native_acceptance_replay.run_decision', side_effect=run):
+                result = coefficient_decisions(command, False, expected)
+            required = ['--paradigm=R_3', '--paradigm=R_infty']
+            if expected:
+                required.append('--r3-inclusion')
+            self.assertEqual(calls, required)
+            self.assertIs(result['matched'], not expected)
 
     def test_empty_file_bound_is_reviewed_separately(self):
         proposal_bound = frame('proposal-bound', 'limit')

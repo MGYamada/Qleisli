@@ -587,6 +587,12 @@ format-only failure on disposable inputs.
 
 ## Native comparisons (#206)
 
+The native-acceptance task also replays the frozen 799 artifact/request pairs
+in explicit `R_3` and `R_infty` domains. Every originally accepted pair
+requires a fresh Lean check of canonical inclusion. The runner checks that
+the inclusion handle retains the original artifact, request and live Raw
+view. Process and protocol failures fail the comparison.
+
 Local reproduction uses the same command manifests as hosted checks:
 
 ```sh

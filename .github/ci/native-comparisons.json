@@ -937,6 +937,13 @@
         ],
         [
           "python3",
+          "scripts/test_native_acceptance_replay.py",
+          "--coefficient-paradigms",
+          "--record",
+          "{record}/coefficients"
+        ],
+        [
+          "python3",
           "scripts/test_native_diagnostic_replay.py",
           "--record",
           "{record}/diagnostics"
