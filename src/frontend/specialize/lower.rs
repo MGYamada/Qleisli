@@ -124,9 +124,28 @@ impl HierarchyProposal {
         kernel: &interchange::hierarchical::Kernel,
         request: &[u8],
     ) -> Result<interchange::hierarchical::NativeChecked> {
+        self.check_pure_with_context(kernel, request, None)
+    }
+
+    /// Check the generated hierarchy and the original source control intervals in this domain.
+    pub fn check_pure_in_paradigm_with_native(
+        &self,
+        kernel: &interchange::hierarchical::Kernel,
+        request: &[u8],
+        paradigm: interchange::native::CoefficientParadigm,
+    ) -> Result<interchange::hierarchical::NativeChecked> {
+        self.check_pure_with_context(kernel, request, Some(paradigm))
+    }
+
+    fn check_pure_with_context(
+        &self,
+        kernel: &interchange::hierarchical::Kernel,
+        request: &[u8],
+        paradigm: Option<interchange::native::CoefficientParadigm>,
+    ) -> Result<interchange::hierarchical::NativeChecked> {
         let controls = control_access::requests(self)?;
         let checked = kernel
-            .check_against_native_with_controls(self.payload(), request, &controls)
+            .check_against_native_with_controls(self.payload(), request, &controls, paradigm)
             .map_err(|failure| control_access::native_error(self, failure))?;
         self.validate_control_receipt(&checked, &controls)?;
         Ok(checked)

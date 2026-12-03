@@ -119,6 +119,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | `--qirf-contract` | 0, 1, 2 | [`native-contract`](#the-contract-view); in scope 2 also `caller-origin` |
 | `--hierarchy-pending`, `--hierarchy-request-pending`, `--hierarchy-fourier-pending`, `--instrument-pending`, `--qpe-instrument-pending` | 0, 1 | [`hierarchy-plan`](#the-hierarchy-plan-view) |
 | `--hierarchy-control-pending` | 1 | `hierarchy-plan` |
+| `--hierarchy-coefficient-check` | 1 | `hierarchy-plan` with a checked coefficient domain |
 | `--carrier-pure-check` | 1 | [`finite-carrier-pure-v1`](#the-carrier-view) |
 | `--ordinary-root-check` | 1 | [`finite-ordinary-root-v2`](#the-ordinary-root-view) |
 | `--engineering-openqasm-check` | 1 | [`engineering-openqasm`](#the-engineering-openqasm-view) |
@@ -622,7 +623,7 @@ Rules:
 ## The hierarchy plan view
 
 The hierarchy plan view describes the plan that the hierarchy runtime
-executes. The six hierarchy modes compare the record `hierarchy-plan` in
+executes. The hierarchy modes compare the record `hierarchy-plan` in
 scope 1. Each mode reads its own kind of original payload:
 
 | Mode | Original payload |
@@ -633,6 +634,31 @@ scope 1. Each mode reads its own kind of original payload:
 | `--hierarchy-fourier-pending` | A named Fourier request |
 | `--instrument-pending` | An instrument |
 | `--qpe-instrument-pending` | A named QPE instrument |
+
+### Explicit coefficient paradigm
+
+Selected pure hierarchy checks and runs accept `--paradigm=R_3` or
+`--paradigm=R_infinity` with `--ir-profile=hierarchy`. `R_infty` is an input
+alias for `R_infinity`. The result reports the paradigm confirmed by Lean
+as `coefficient_paradigm`. Omitting the flag selects the existing
+hierarchy-request behavior.
+
+The `--hierarchy-coefficient-check` mode reads two bytes before the
+original hierarchy payload. The first byte selects R₃ (0) or R∞ (1).
+The second byte selects a composition request (0), a source control
+request (1), or a named Fourier request (2). The original payload and
+execution view keep their existing profile encodings. The reply begins
+its profile fields with the checked paradigm and the pure request code.
+The same QLR1 digest binds the tags, artifact, request, view and edition.
+
+Lean first checks the underlying request and compares its execution view.
+It reconstructs structural phases in the bounded canonical sparse carrier.
+R₃ admits reduced phase keys of exponent at most three. R∞ admits the
+supported sparse phases. A refusal uses `coefficient_domain`. The scan
+covers the checked definition and meaning tables and the request's meaning
+graph or Fourier width. Finite leaves keep their previously checked R₃
+representation. The selected realization profile retains its existing
+capacity and evidence obligations.
 
 The plan records reuse the byte grammar and the exact `matrix` record above:
 

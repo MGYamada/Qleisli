@@ -626,6 +626,12 @@ fn hierarchy_execute(
         "unitary"
     };
     let checking_error = |error| Failure::hierarchy(error, profile, scope);
+    if options.paradigm.is_some() && proposal.is_instrument() {
+        return Err(Failure::new(
+            "unsupported",
+            "explicit coefficient selection currently requires a pure hierarchy request",
+        ));
+    }
     if proposal.is_instrument() {
         let checked = match request {
             PreparedRequest::NamedQpe(binding) => kernel.check_qpe_instrument_native(
@@ -695,18 +701,34 @@ fn hierarchy_execute(
         let PreparedRequest::Composition { bytes, .. } = request else {
             unreachable!("named QPE requires an observing entry during preparation")
         };
-        let checked = if proposal.source().has_control_obligations() {
-            proposal.check_pure_with_native(&kernel, bytes)?
-        } else {
-            let checked = kernel
-                .check_against_native(proposal.payload(), bytes)
+        let checked = match (
+            options.paradigm,
+            proposal.source().has_control_obligations(),
+        ) {
+            (Some(paradigm), true) => {
+                proposal.check_pure_in_paradigm_with_native(&kernel, bytes, paradigm)?
+            }
+            (None, true) => proposal.check_pure_with_native(&kernel, bytes)?,
+            (paradigm, false) => {
+                let checked = match paradigm {
+                    Some(paradigm) => {
+                        kernel.check_against_native_in_paradigm(proposal.payload(), bytes, paradigm)
+                    }
+                    None => kernel.check_against_native(proposal.payload(), bytes),
+                }
                 .map_err(checking_error)?;
-            proposal.validate_pure_source_steps(&checked)?;
-            checked
+                proposal.validate_pure_source_steps(&checked)?;
+                checked
+            }
         };
+        let coefficient = checked
+            .coefficient_paradigm()
+            .map_or_else(String::new, |p| {
+                format!(",\"coefficient_paradigm\":{}", quoted(p.as_str()))
+            });
         if options.command == "check" {
             return Ok(format!(
-                "{{\"status\":\"checked\",\"profile\":\"sized-unitary\",\"contract\":\"{contract}\",{verification},{}}}",
+                "{{\"status\":\"checked\",\"profile\":\"sized-unitary\",\"contract\":\"{contract}\",{verification},{}{coefficient}}}",
                 super::check_report::ArtifactReport::from_checker(
                     checked.checker(),
                     checked.request().is_some(),
@@ -716,7 +738,7 @@ fn hierarchy_execute(
         }
         let output = checked.execute_pure(input.expect("prepared execution input"), 1, limits)?;
         Ok(format!(
-            "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}}}",
+            "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}{coefficient}}}",
             output.quantum_bits, output.amplitudes
         ))
     }

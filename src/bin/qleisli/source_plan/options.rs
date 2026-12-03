@@ -2,6 +2,8 @@
 
 use std::{collections::BTreeMap, ffi::OsString, path::PathBuf};
 
+use qleisli::interchange::native::CoefficientParadigm;
+
 use super::super::options::natural;
 
 pub(super) const USAGE: &str =
@@ -11,6 +13,7 @@ pub(super) const USAGE: &str =
   [--operation-type=name.parameter=TYPE] (repeat)
   [--ir-profile=auto|raw|hierarchy] [--lean-kernel=PATH]
   [--request=PATH | --qpe-provider=PATH] [--format=json]
+  [--paradigm=R_3|R_infinity] selects coefficients for a pure hierarchy.
   [--basis=N] [--shots=N --seed=N] [--output=PATH]
   --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
@@ -50,6 +53,7 @@ pub(super) struct Options {
     pub shots: Option<usize>,
     pub seed: Option<u64>,
     pub ir_profile: IrProfile,
+    pub paradigm: Option<CoefficientParadigm>,
 }
 
 /// Flags selecting this input form, including malformed/incomplete requests.
@@ -66,6 +70,7 @@ pub(super) fn selected(args: &[OsString]) -> bool {
                 "--operation-nat",
                 "--operation-type",
                 "--ir-profile",
+                "--paradigm",
                 "--request",
                 "--qpe-provider",
                 "--basis",
@@ -174,6 +179,13 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             "basis" => result.basis = Some(natural(value)?),
             "shots" => result.shots = Some(natural(value)?),
             "seed" => result.seed = Some(natural(value)?),
+            "paradigm" => {
+                result.paradigm = Some(match value {
+                    "R_3" => CoefficientParadigm::R3,
+                    "R_infinity" | "R_infty" => CoefficientParadigm::RInfinity,
+                    _ => return None,
+                });
+            }
             "ir-profile" => {
                 result.ir_profile = match value {
                     "auto" => IrProfile::Auto,
@@ -195,6 +207,7 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             .op_types
             .keys()
             .any(|key| !result.ops.contains_key(key))
+        || result.paradigm.is_some() && result.ir_profile != IrProfile::Hierarchy
         || result.ir_profile == IrProfile::Raw
             && (result.request.is_some() || result.provider.is_some())
     {
@@ -204,6 +217,7 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
     match result.command.as_str() {
         "emit-proposal"
             if result.output.is_some()
+                && result.paradigm.is_none()
                 && result.request.is_none()
                 && result.provider.is_none()
                 && result.shots.is_none()

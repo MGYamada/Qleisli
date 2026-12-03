@@ -3,10 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use super::{Error, Result};
+use crate::interchange::native::CoefficientParadigm;
+use crate::interchange::native_context::Mode as ContextMode;
 use crate::interchange::native_packet::{self, Scope, View};
 use crate::interchange::process::TransportLimits;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mode {
     Inspect,
     Request,
@@ -37,7 +39,6 @@ impl Mode {
         }
     }
     fn context(self) -> crate::interchange::native_context::Mode {
-        use crate::interchange::native_context::Mode as ContextMode;
         match self {
             Self::Inspect => ContextMode::Hierarchy,
             Self::Request => ContextMode::HierarchyRequest,
@@ -45,6 +46,14 @@ impl Mode {
             Self::Fourier => ContextMode::HierarchyFourier,
             Self::Instrument => ContextMode::Instrument,
             Self::QpeInstrument => ContextMode::QpeInstrument,
+        }
+    }
+    fn coefficient_code(self) -> Option<u8> {
+        match self {
+            Self::Request => Some(0),
+            Self::ControlRequest => Some(1),
+            Self::Fourier => Some(2),
+            Self::Inspect | Self::Instrument | Self::QpeInstrument => None,
         }
     }
     #[cfg(test)]
@@ -63,6 +72,8 @@ impl Mode {
     }
 }
 pub(super) struct Response {
+    pub(super) mode: Mode,
+    pub(super) paradigm: Option<CoefficientParadigm>,
     pub(super) context: crate::interchange::native_context::CheckedContext,
     pub(super) checker: PathBuf,
     pub(super) work: usize,
@@ -80,6 +91,7 @@ fn response_indices(bytes: &[u8], mode: Mode) -> Result<Response> {
         Scope::Inspection,
         Path::new(""),
         crate::edition::Edition::E2026,
+        None,
     )
 }
 
@@ -89,9 +101,15 @@ fn response_bound(
     scope: Scope,
     checker: &Path,
     edition: crate::edition::Edition,
+    selection: Option<(CoefficientParadigm, u8)>,
 ) -> Result<Response> {
     use crate::interchange::native_context::{self, Reply};
-    let (context, payload) = match native_context::parse(bytes, edition, mode.context(), scope)? {
+    let context_mode = if selection.is_some() {
+        ContextMode::HierarchyCoefficient
+    } else {
+        mode.context()
+    };
+    let (context, payload) = match native_context::parse(bytes, edition, context_mode, scope)? {
         Reply::Checked { context, payload } => (context, payload),
         Reply::Rejected(code) => {
             let detail = if code == "version" {
@@ -107,6 +125,14 @@ fn response_bound(
             } else if code == "edition" {
                 "the native checker does not support the requested constitutional edition"
                     .to_owned()
+            } else if code == "coefficient_domain" {
+                match selection {
+                    Some((paradigm, _)) => format!(
+                        "a coefficient lies outside the selected domain {}",
+                        paradigm.as_str()
+                    ),
+                    None => "the native checker rejected a coefficient".to_owned(),
+                }
             } else {
                 "the native checker rejected the artifact or request".to_owned()
             };
@@ -117,6 +143,18 @@ fn response_bound(
         }
     };
     let mut lines = payload.into_iter();
+    let paradigm = if let Some((paradigm, profile)) = selection {
+        if lines.next() != Some(paradigm.as_str())
+            || lines.next() != Some(profile.to_string().as_str())
+        {
+            return Err(Error::format(
+                "native coefficient domain or hierarchy profile differs",
+            ));
+        }
+        Some(paradigm)
+    } else {
+        None
+    };
     let integer = |s: Option<&str>, maximum: usize| -> Result<usize> {
         let s = s.ok_or_else(|| Error::format("truncated runtime response"))?;
         if s.is_empty()
@@ -172,6 +210,8 @@ fn response_bound(
         return Err(Error::format("trailing runtime response data"));
     }
     Ok(Response {
+        mode,
+        paradigm,
         context,
         checker: checker.to_owned(),
         work,
@@ -189,9 +229,46 @@ pub(super) fn check(
     mode: Mode,
     view: Option<&[u8]>,
 ) -> Result<Response> {
+    check_with_paradigm(executable, edition, bytes, mode, view, None)
+}
+
+pub(super) fn check_with_paradigm(
+    executable: &Path,
+    edition: crate::edition::Edition,
+    bytes: Vec<u8>,
+    mode: Mode,
+    view: Option<&[u8]>,
+    paradigm: Option<CoefficientParadigm>,
+) -> Result<Response> {
+    let selection = match paradigm {
+        Some(paradigm) => {
+            let profile = mode.coefficient_code().ok_or_else(|| {
+                Error::new(
+                    "unsupported",
+                    "explicit coefficient selection requires a pure request",
+                )
+            })?;
+            if view.is_none() {
+                return Err(Error::format(
+                    "explicit coefficient selection requires an execution view",
+                ));
+            }
+            Some((paradigm, profile))
+        }
+        None => None,
+    };
+    let (argument, original) = match selection {
+        Some((paradigm, profile)) => {
+            let mut original = Vec::with_capacity(bytes.len() + 2);
+            original.extend_from_slice(&[paradigm.wire_tag(), profile]);
+            original.extend_from_slice(&bytes);
+            (ContextMode::HierarchyCoefficient.argument(), original)
+        }
+        None => (mode.argument(), bytes),
+    };
     let (bytes, scope) = native_packet::encode(
         edition,
-        &bytes,
+        &original,
         view.map(|graph| View {
             graph,
             caller: None,
@@ -200,14 +277,40 @@ pub(super) fn check(
     let checker = std::fs::canonicalize(executable)
         .map_err(|error| Error::new("io", format!("cannot start Lean native checker: {error}")))?;
     mode.transport_limits()
-        .invoke(&checker, bytes, mode.argument(), |bytes| {
-            response_bound(bytes, mode, scope, &checker, edition)
+        .invoke(&checker, bytes, argument, |bytes| {
+            response_bound(bytes, mode, scope, &checker, edition, selection)
         })
 }
 
 #[cfg(test)]
 mod response_diagnostics_tests {
     use super::{Mode, response_indices};
+
+    #[test]
+    fn explicit_coefficient_reply_requires_both_checked_tags() {
+        use super::{CoefficientParadigm, Path, Scope, response_bound};
+        use crate::edition::Edition;
+
+        for (domain, profile, valid) in [
+            ("R_3", "0", true),
+            ("R_infinity", "0", false),
+            ("R_3", "2", false),
+        ] {
+            let frame = format!(
+                "qleisli.native-result 3\npending\n2026\n{}\n--hierarchy-coefficient-check\nexecution\n{domain}\n{profile}\n12\n36\n0\n0\n",
+                env!("CARGO_PKG_VERSION")
+            );
+            let checked = response_bound(
+                frame.as_bytes(),
+                Mode::Request,
+                Scope::Execution,
+                Path::new(""),
+                Edition::E2026,
+                Some((CoefficientParadigm::R3, 0)),
+            );
+            assert_eq!(checked.is_ok(), valid);
+        }
+    }
 
     #[test]
     fn isometry_hierarchy_version_failure_is_explicit_and_never_accepts_generic_frames() {

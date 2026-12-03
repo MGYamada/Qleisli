@@ -1544,3 +1544,85 @@ fn selected_raw_control_checks_without_weakening_emission() {
     assert!(text.contains("unsupported"), "{text}");
     assert!(!output.exists());
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_hierarchy_uses_reduced_phase_membership() {
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (source, r3) in [
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,3](q) }",
+            true,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[2,4](q) }",
+            true,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,4](q) }",
+            false,
+        ),
+    ] {
+        let files = SourceRoot::new(source);
+        for (paradigm, accepted) in [("R_3", r3), ("R_infinity", true)] {
+            let output = selected("check", &files.0.join("main.qli"), "main::turn")
+                .args(["--ir-profile=hierarchy", &checker])
+                .arg(format!("--paradigm={paradigm}"))
+                .output()
+                .unwrap();
+            let report = result(output, "check", accepted);
+            if accepted {
+                assert!(
+                    report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
+                    "{report}"
+                );
+            } else {
+                assert!(
+                    report.contains("\"code\":\"coefficient_domain\""),
+                    "{report}"
+                );
+            }
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
+    let fourier = common::current_source_text("corpus/sized/qualtran_qft/fourier.qli");
+    let original_header = "fourier[static n: Nat]";
+    assert_eq!(fourier.matches(original_header).count(), 1);
+    let files = SourceRoot::new(&fourier.replacen(original_header, "fourier[const n: Nat]", 1));
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (width, paradigm, accepted) in [
+        (2, "R_3", true),
+        (3, "R_3", true),
+        (4, "R_3", false),
+        (4, "R_infinity", true),
+    ] {
+        let output = selected("check", &files.0.join("main.qli"), "main::fourier")
+            .args(["--ir-profile=hierarchy", &checker])
+            .arg(format!("--nat=n={width}"))
+            .arg(format!("--paradigm={paradigm}"))
+            .output()
+            .unwrap();
+        let report = result(output, "check", accepted);
+        if accepted {
+            assert!(
+                report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
+                "{report}"
+            );
+        } else {
+            assert!(
+                report.contains("\"code\":\"coefficient_domain\""),
+                "{report}"
+            );
+        }
+    }
+}

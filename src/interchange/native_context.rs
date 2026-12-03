@@ -28,6 +28,7 @@ pub(super) enum Mode {
     Readout,
     Preparation,
     Coefficient,
+    HierarchyCoefficient,
 }
 
 impl Mode {
@@ -55,6 +56,7 @@ impl Mode {
             Self::Readout => "--readout-check",
             Self::Preparation => "--preparation-check",
             Self::Coefficient => "--coefficient-check",
+            Self::HierarchyCoefficient => "--hierarchy-coefficient-check",
         }
     }
 
@@ -82,6 +84,7 @@ impl Mode {
             "--readout-check" => Ok(Self::Readout),
             "--preparation-check" => Ok(Self::Preparation),
             "--coefficient-check" => Ok(Self::Coefficient),
+            "--hierarchy-coefficient-check" => Ok(Self::HierarchyCoefficient),
             _ => Err(Error::format("unknown native mode")),
         }
     }
@@ -100,7 +103,8 @@ impl Mode {
             | Self::HierarchyFourier
             | Self::Instrument
             | Self::QpeInstrument
-            | Self::HierarchyControl => "pending",
+            | Self::HierarchyControl
+            | Self::HierarchyCoefficient => "pending",
             Self::EngineeringPure
             | Self::EngineeringPureTensor
             | Self::EngineeringInstrument
@@ -131,7 +135,8 @@ impl Mode {
             | Self::EngineeringInstrument
             | Self::EngineeringOpenQasm
             | Self::EngineeringOpenQasmGate
-            | Self::HierarchyControl => scope == Scope::Execution,
+            | Self::HierarchyControl
+            | Self::HierarchyCoefficient => scope == Scope::Execution,
             Self::Readout | Self::Preparation | Self::Coefficient => scope == Scope::Inspection,
         }
     }

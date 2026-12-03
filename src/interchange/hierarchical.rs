@@ -19,6 +19,7 @@ use super::{Error, Result, contract_error};
 use crate::contract::exact::{Budget, Matrix};
 use crate::contract::{BasisType, DEFAULT_EXACT_WORK};
 use crate::edition::Edition;
+use crate::interchange::native::CoefficientParadigm;
 use crate::interchange::native_context::CheckedContext;
 use crate::ir::{BasisShape, QuantumPort, TokenId, WireId};
 
@@ -210,6 +211,7 @@ impl Kernel {
 #[derive(Debug)]
 pub struct NativeChecked {
     context: CheckedContext,
+    coefficient_paradigm: Option<CoefficientParadigm>,
     checker: PathBuf,
     payload: Arc<[u8]>,
     request: Option<Arc<[u8]>>,
@@ -237,7 +239,7 @@ impl NativeChecked {
                 "native decision belongs to another edition",
             ));
         }
-        let checked_controls = response.context.mode() == Mode::ControlRequest.argument();
+        let checked_controls = response.mode == Mode::ControlRequest;
         if checked_controls == controls.is_empty() {
             return Err(Error::format(
                 "native hierarchy decision has different control obligations",
@@ -245,6 +247,7 @@ impl NativeChecked {
         }
         Ok(Self {
             context: response.context,
+            coefficient_paradigm: response.paradigm,
             checker: response.checker.clone(),
             payload: prepared.payload,
             request: prepared.request,
@@ -259,6 +262,11 @@ impl NativeChecked {
     pub fn payload(&self) -> &[u8] {
         &self.payload
     }
+    /// Explicit coefficient paradigm from this native decision.
+    pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
+        self.coefficient_paradigm
+    }
+
     pub(crate) fn control_requests(&self) -> &[ControlRequest] {
         &self.controls
     }
@@ -311,7 +319,17 @@ impl Kernel {
 
     /// Native original-QIRF/request checking, including phase-fixed Fourier H.
     pub fn check_against_native(&self, payload: &[u8], request: &[u8]) -> Result<NativeChecked> {
-        self.check_against_native_with_controls(payload, request, &[])
+        self.check_against_native_with_controls(payload, request, &[], None)
+    }
+
+    /// Check the actual and requested pure hierarchy under an explicit coefficient paradigm.
+    pub fn check_against_native_in_paradigm(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        paradigm: CoefficientParadigm,
+    ) -> Result<NativeChecked> {
+        self.check_against_native_with_controls(payload, request, &[], Some(paradigm))
     }
 
     pub(crate) fn check_against_native_with_controls(
@@ -319,6 +337,7 @@ impl Kernel {
         payload: &[u8],
         request: &[u8],
         controls: &[ControlRequest],
+        paradigm: Option<CoefficientParadigm>,
     ) -> Result<NativeChecked> {
         let decoded = bridge::decode_with_controls(payload, request, controls)?;
         let mut prepared = Prepared::new(self.edition, payload, Some(request), None, false);
@@ -335,12 +354,13 @@ impl Kernel {
                 "hierarchy source control requires a comparable execution view",
             ));
         }
-        let response = runtime::check(
+        let response = runtime::check_with_paradigm(
             &self.executable,
             self.edition,
             decoded.bridge,
             mode,
             view.as_deref(),
+            paradigm,
         )?;
         validate_leaves(&decoded.actual, &response.indices)?;
         if let Some(width) = decoded.fourier_width {

@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.30.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "5ecba77645467aa0d38615bddcf6386ab464c33c40106c56fd5c8116a6c366b9",
+    "sha256": "cef08ea30802be092f529174985f67fafe730af0c09051748529b578833f4a55",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -425,6 +425,7 @@
       "lean-kernel/Protocol/ExecutionView/CheckedEngineeringPureTensor.lean": "9172a660168ceeba283c0c67b976754f67b42a7014a731c45c7f2e452cff9d2d",
       "lean-kernel/Protocol/ExecutionView/CheckedFinite.lean": "0b574fd1b1e55dbf7b1664423907ffd9b3c9121b160ef9048998fb11fe2f68a1",
       "lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean": "04a2144a634c727e61122f77d1debe1b5d5522800a7ab86f914e006287a9645e",
+      "lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean": "70ab25934ee6c80f7f8fd50d1d77f0e42e632707d10c0312a8090b229b1b1299",
       "lean-kernel/Protocol/ExecutionView/CheckedOrdinaryRoot.lean": "33391ea531d19b35fbfc94e4a614a2f6b5c15532f05ff5c4e7099e81dcfe777b",
       "lean-kernel/Protocol/ExecutionView/CheckedQmatch.lean": "628d2ea9f0783a35ccd13cb2fe10294dbc8fd3f3ea90289ffa6b7f76fc4e27e4",
       "lean-kernel/Protocol/ExecutionView/CheckedQmatchV5.lean": "313547a33d5398a45f4e9557c27ef5c195b1034d3c8b1e8692fc689f4d05a5e5",
@@ -451,7 +452,7 @@
       "lean-kernel/Protocol/InstrumentContract.lean": "f04dc1ed0a7ea2ad1922a3db3250e08511e30594eeed5b821099cdf0cdc54f5b",
       "lean-kernel/Protocol/Layout.lean": "4107974670f6da2fd205b90ddfb9f927b6b26cca98ec8e3685d04b59e4c683b6",
       "lean-kernel/Protocol/NativeContext/Bindings.lean": "635aed3fbb5ffa35f9ca7170fb84c711378121ff721c9cdb4772d08215f40bbf",
-      "lean-kernel/Protocol/NativeContext.lean": "52c78657dbc67d119e579947bbae7713ef8b5c74ca9b81de0efd3d00d3f63817",
+      "lean-kernel/Protocol/NativeContext.lean": "1cce7d9498d155ec34ee4443a74207fba36381924fe5ba21936f5fc848859dc2",
       "lean-kernel/Protocol/NativeContract.lean": "4be18feace681f3d94a5c6c3dd58238d90ff910fb2086feedb953ba81274e377",
       "lean-kernel/Protocol/Observation.lean": "2b443801de48698dffd94de3223a21f5b39d93d319d2694a1ef966ddcc384605",
       "lean-kernel/Protocol/OrdinaryRoot.lean": "477ee9ec590405e6f85474248f017a428dd140d7d84a59804f7112a305b892a7",

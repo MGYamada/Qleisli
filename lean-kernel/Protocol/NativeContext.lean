@@ -1,5 +1,6 @@
 import Protocol.ExecutionView.Native
 import Protocol.ExecutionView.CheckedCoefficient
+import Protocol.ExecutionView.CheckedHierarchyCoefficient
 import Protocol.ExecutionView.CheckedEngineeringPure
 import Protocol.ExecutionView.CheckedEngineeringPureTensor
 import Protocol.ExecutionView.CheckedEngineeringOpenQasm
@@ -20,7 +21,7 @@ inductive Mode where
   | ordinary | contract | hierarchy (mode : CheckedHierarchy.Modes.Mode)
   | engineeringPure | engineeringPureTensor | engineeringInstrument | engineeringOpenQasm
   | readout | preparation | carrierPure | ordinaryRoot | runtimeRoot | qmatchSource
-  | qmatchSourceV5 | openQasmPlacement | engineeringOpenQasmGate | coefficient
+  | qmatchSourceV5 | openQasmPlacement | engineeringOpenQasmGate | coefficient | hierarchyCoefficient
   deriving BEq, DecidableEq, Repr
 
 def Mode.workLimit (_ : Mode) : Nat := QleisliKernel.exactWorkLimit
@@ -48,6 +49,7 @@ def Mode.name : Mode → String
   | .qmatchSourceV5 => "--qmatch-source-v5-check"
   | .openQasmPlacement => "--openqasm-placement-check"
   | .coefficient => "--coefficient-check"
+  | .hierarchyCoefficient => "--hierarchy-coefficient-check"
 
 def Mode.parse : String → Option Mode
   | "--qirf-native" => some .ordinary
@@ -72,6 +74,7 @@ def Mode.parse : String → Option Mode
   | "--qmatch-source-v5-check" => some .qmatchSourceV5
   | "--openqasm-placement-check" => some .openQasmPlacement
   | "--coefficient-check" => some .coefficient
+  | "--hierarchy-coefficient-check" => some .hierarchyCoefficient
   | _ => none
 
 theorem Mode.parse_name (mode : Mode) : Mode.parse mode.name = some mode := by
@@ -89,6 +92,7 @@ structure Preparation where
 
 def Value : Mode → Type
   | .coefficient => CheckedCoefficient.Checked
+  | .hierarchyCoefficient => CheckedHierarchyCoefficient.Checked
   | .ordinary => Native.Ordinary
   | .contract => Packet.Scope × NativeContract.Retained
   | .hierarchy _ => Packet.Scope × CheckedHierarchy.Modes.Inspected
@@ -115,6 +119,7 @@ def scope : (mode : Mode) → Value mode → Packet.Scope
   | .carrierPure, _ | .ordinaryRoot, _
   | .runtimeRoot, _ | .qmatchSource, _ | .qmatchSourceV5, _ | .openQasmPlacement, _ => .execution
   | .readout, _ | .preparation, _ | .coefficient, _ => .inspection
+  | .hierarchyCoefficient, _ => .execution
 
 private def parseComponent {α : Type} (result : Except Protocol.Error α) : CheckM α :=
   lift (result.mapError fun e => match e with | .syntax => .packet | .limit => .native .limit)
@@ -143,6 +148,7 @@ private def preparation (bytes : ByteArray) : CheckM Preparation := do
 
 def check : (mode : Mode) → ByteArray → CheckM (Value mode)
   | .coefficient => CheckedCoefficient.run
+  | .hierarchyCoefficient => CheckedHierarchyCoefficient.run
   | .ordinary => Native.ordinary
   | .contract => Native.contract
   | .hierarchy mode => Native.hierarchy mode
@@ -274,7 +280,7 @@ theorem run_edition (mode : Mode) (requestedProduct : String) (bytes : ByteArray
 def Mode.status : Mode → String
   | .ordinary | .contract | .carrierPure | .ordinaryRoot | .runtimeRoot
   | .qmatchSource | .qmatchSourceV5 => "accepted"
-  | .hierarchy _ => "pending"
+  | .hierarchy _ | .hierarchyCoefficient => "pending"
   | .engineeringPure | .engineeringPureTensor
   | .engineeringInstrument | .engineeringOpenQasm | .engineeringOpenQasmGate => "engineering-checked"
   | .readout | .preparation => "checked"
@@ -284,16 +290,21 @@ def Mode.status : Mode → String
 private def indices (values : List Nat) : List String :=
   toString values.length :: values.map toString
 
+private def hierarchyFields (mode : CheckedHierarchy.Modes.Mode)
+    (core : CheckedHierarchy.Modes.Core) (work : Nat) : List String :=
+  [toString core.visits,toString work] ++ indices (core.requests.toList.map (·.index)) ++
+    (if mode == .inspect then []
+     else indices (if mode == .fourier then core.hadamards else core.pairs)) ++
+    (if mode == .qpeInstrument then indices core.hadamards else [])
+
 def payload : (mode : Mode) → Value mode → Nat → List String
   | .coefficient, value, _ => value.fields
   | .ordinary, value, work => [toString work,if value.requested then "1" else "0"]
   | .contract, _, work => [toString work,"1"]
-  | .hierarchy mode, value, work =>
-    let core := value.2.core
-    [toString core.visits,toString work] ++ indices (core.requests.toList.map (·.index)) ++
-      (if mode == .inspect then []
-       else indices (if mode == .fourier then core.hadamards else core.pairs)) ++
-      (if mode == .qpeInstrument then indices core.hadamards else [])
+  | .hierarchy mode, value, work => hierarchyFields mode value.2.core work
+  | .hierarchyCoefficient, value, work =>
+    [value.paradigm.name, toString value.profile.code] ++
+      hierarchyFields value.profile.mode value.hierarchy.core work
   | .engineeringPure, _, work | .engineeringPureTensor, _, work
   | .engineeringInstrument, _, work | .engineeringOpenQasm, _, work => [toString work]
   | .engineeringOpenQasmGate, value, work =>
@@ -318,7 +329,7 @@ structure Reply where
   lines : List String
 
 def Mode.errorCode : Mode → Gate.Error → String
-  | .hierarchy _, .native error => Protocol.HierarchicalFinite.errorCode error
+  | .hierarchy _, .native error | .hierarchyCoefficient, .native error => Protocol.HierarchicalFinite.errorCode error
   | .qmatchSource, .native (.arithmetic .workLimit)
   | .qmatchSourceV5, .native (.arithmetic .workLimit)
   | .engineeringOpenQasmGate, .native (.arithmetic .workLimit)

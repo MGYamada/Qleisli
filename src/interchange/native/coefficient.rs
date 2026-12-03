@@ -26,7 +26,7 @@ impl CoefficientParadigm {
         }
     }
 
-    fn membership_tag(self) -> u8 {
+    pub(crate) fn wire_tag(self) -> u8 {
         match self {
             Self::R3 => 0,
             Self::RInfinity => 1,
@@ -106,7 +106,7 @@ impl Kernel {
             payload.extend_from_slice(source);
             "R_3-inclusion"
         } else {
-            payload.push(paradigm.membership_tag());
+            payload.push(paradigm.wire_tag());
             "membership"
         };
         payload.extend_from_slice(scalar);
