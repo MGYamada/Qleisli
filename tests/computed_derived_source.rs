@@ -388,16 +388,31 @@ fn expanded_ordinary_t_chain_reports_its_source_work_limit() {
             .contains("source expansion exceeds the project-wide work limit of 1000000"),
         "{error}"
     );
-    // The primary span identifies the declaration being checked when the
-    // project-wide counter is exhausted.
+    // The project-wide counter can run out in main or inside its expansion
+    // of T. The reported declaration and primary span must agree.
     let main_file = root.0.join("main.qli").canonicalize().unwrap();
-    assert_eq!(error.path, main_file, "{error}");
+    let (source, declaration, signature) = if error.path == main_file {
+        (text.as_str(), "main::main", "observe fn main()")
+    } else {
+        assert_eq!(
+            error.path,
+            std::path::Path::new("<bundled>/std/gate.qli"),
+            "{error}"
+        );
+        (
+            include_str!("../stdlib/src/gate.qli"),
+            "std::gate::t",
+            "fn t(q:",
+        )
+    };
     assert!(
-        text[error.span.start..error.span.end].contains("observe fn main()"),
+        error
+            .message
+            .contains(&format!("while checking {declaration};")),
         "{error}"
     );
     assert!(
-        error.message.contains("while checking main::main"),
+        source[error.span.start..error.span.end].contains(signature),
         "{error}"
     );
 }
