@@ -173,6 +173,49 @@ def wireBytes (terms : List Term) : List Nat :=
   VERSION_BYTES.val.map (fun byte => byte.val) ++ [10] ++
     fieldBytes terms.length 10 ++ terms.flatMap termWireBytes
 
+private theorem fieldBytes_length (magnitude separator digits : Nat) (positive : 0 < digits)
+    (fits : magnitude < 10 ^ digits) : (fieldBytes magnitude separator).length ≤ digits + 1 := by
+  have count := (Nat.length_toDigits_le_iff (by decide : 1 < 10) positive).mpr fits
+  simpa only [fieldBytes, List.length_append, List.length_map, List.length_singleton] using
+    Nat.add_le_add_right count 1
+
+private theorem termWireBytes_length (term : Term)
+    (fits : max term.phase.exponent.val term.coefficient.exponent.val ≤ 1000000) :
+    (termWireBytes term).length ≤ 59 := by
+  have exponents := Nat.max_le.mp fits
+  have phaseBound : term.phase.numerator.val < 2 ^ 64 := term.phase.numerator.hmax
+  have positive : term.coefficient.numerator.val < (2 : Int) ^ 63 := term.coefficient.numerator.hmax
+  have negative : -((2 : Int) ^ 63) ≤ term.coefficient.numerator.val := term.coefficient.numerator.hmin
+  have a := fieldBytes_length term.phase.numerator.val 32 20 (by decide) (by omega)
+  have b := fieldBytes_length term.phase.exponent.val 32 7 (by decide) (by omega)
+  have c := fieldBytes_length term.coefficient.numerator.val.natAbs 32 20 (by decide) (by omega)
+  have d := fieldBytes_length term.coefficient.exponent.val 10 7 (by decide) (by omega)
+  have sign : (signBytes term.coefficient.numerator.val).length ≤ 1 := by
+    unfold signBytes
+    split <;> decide
+  simp only [termWireBytes, List.length_append]
+  omega
+
+/-- The canonical executable profile fits the Rust wire-byte budget. -/
+theorem wireBytes_length (terms : List Term) (bounded : terms.length ≤ 4096)
+    (exponents : ∀ term ∈ terms, max term.phase.exponent.val term.coefficient.exponent.val ≤ 1000000) :
+    (wireBytes terms).length ≤ 262144 := by
+  have rows : (terms.flatMap termWireBytes).length ≤ 59 * terms.length := by
+    clear bounded
+    induction terms with
+    | nil => decide
+    | cons term rest ih =>
+      have first := termWireBytes_length term (exponents _ (by simp))
+      have tail := ih (fun entry member => exponents entry (List.mem_cons_of_mem _ member))
+      simp only [List.flatMap_cons, List.length_append, List.length_cons]
+      omega
+  have version : VERSION_BYTES.val.length = 16 := by
+    unfold VERSION_BYTES
+    decide
+  have count := fieldBytes_length terms.length 10 4 (by decide) (by omega)
+  simp only [wireBytes, List.length_append, List.length_map, List.length_singleton, version]
+  omega
+
 private theorem version_size : VERSION_BYTES.length = 16 := by
   unfold VERSION_BYTES
   rfl

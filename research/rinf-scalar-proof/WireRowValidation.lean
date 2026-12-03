@@ -1,4 +1,5 @@
 import PhaseOrder
+import SingletonAddition
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -33,6 +34,34 @@ def wireTermCheckModel (previous : Option Phase) (term : Term) : WireTermAnswer 
       (term.coefficient.exponent.val = 0 ∨ term.coefficient.numerator.val.tmod 2 ≠ 0) ∧
       previousPhaseFits previous term.phase then .Ok term
   else .Err .InvalidWire
+
+/-- The row policy accepts the canonical phase, coefficient and order within the shared exponent bound. -/
+theorem wireTermCheckModel_ok (previous : Option Phase) (term : Term)
+    (phase : (toKernelPhase term.phase).valid = true)
+    (coefficient : (toKernelTerm term).coefficient.valid = true)
+    (bounds : max term.phase.exponent.val term.coefficient.exponent.val ≤ 1000000)
+    (ordered : ∀ prior ∈ previous.toList,
+      QleisliKernel.RInfScalar.phaseOrder (toKernelPhase prior) (toKernelPhase term.phase) = .lt) :
+    wireTermCheckModel previous term = .Ok term := by
+  have validPhase : wirePhaseValid term.phase :=
+    (QleisliKernel.RInfScalar.Phase.valid_iff _).1 phase
+  obtain ⟨nonzero, reduced⟩ := QleisliKernel.RInfScalar.Coefficient.valid_parts _ coefficient
+  have sign : term.coefficient.numerator.val ≠ 0 := nonzero
+  have canonical : term.coefficient.exponent.val = 0 ∨ term.coefficient.numerator.val.tmod 2 ≠ 0 := by
+    rcases reduced with integer | odd
+    · exact .inl integer
+    · refine .inr ?_
+      intro divisible
+      exact odd (Int.dvd_iff_emod_eq_zero.mp (Int.dvd_iff_tmod_eq_zero.mpr divisible))
+  have validOrder : previousPhaseFits previous term.phase := by
+    cases previous with
+    | none => trivial
+    | some prior =>
+      have lt := ordered prior (by simp)
+      rw [QleisliKernel.RInfScalar.phase_order_exact] at lt
+      exact Nat.compare_eq_lt.mp lt
+  rw [wireTermCheckModel, ite_eq_right (Nat.not_lt.mpr bounds),
+    ite_eq_left ⟨validPhase, sign, canonical, validOrder⟩]
 
 private def checkPreviousPhase (previous : Option Phase) (term : Term) : Result WireTermAnswer := do
   let unordered ← core.option.Option.is_some_and
@@ -136,6 +165,7 @@ theorem extracted_check_rust_wire_term (previous : Option Phase) (term : Term) :
     · rw [ite_eq_right (phaseCheck.not.mpr phaseOK)]
       simp [phaseOK, spec_ok]
 
+#print axioms wireTermCheckModel_ok
 #print axioms extracted_check_rust_wire_term
 
 end RInfScalarResearch

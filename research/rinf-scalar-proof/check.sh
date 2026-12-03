@@ -80,10 +80,12 @@ lean_check -R "$proof" -o "$output/DecimalReader.olean" "$proof/DecimalReader.le
 lean_check -R "$proof" -o "$output/WireDecode.olean" "$proof/WireDecode.lean"
 lean_check -R "$proof" -o "$output/WirePayload.olean" "$proof/WirePayload.lean"
 lean_check -R "$proof" -o "$output/WireRowValidation.olean" "$proof/WireRowValidation.lean"
-lean_check "$proof/WireRowFields.lean"
+lean_check -R "$proof" -o "$output/WireFieldRoundTrip.olean" "$proof/WireFieldRoundTrip.lean"
+lean_check -R "$proof" -o "$output/WireRowFields.olean" "$proof/WireRowFields.lean"
 lean_check -R "$proof" -o "$output/DecimalWriter.olean" "$proof/DecimalWriter.lean"
 lean_check -R "$proof" -o "$output/WireWriter.olean" "$proof/WireWriter.lean"
 lean_check "$proof/WireSuccess.lean"
+lean_check "$proof/WireReadRoundTrip.lean"
 
 awk '
   / depends on axioms: / {

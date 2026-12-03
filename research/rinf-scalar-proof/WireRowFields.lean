@@ -1,5 +1,6 @@
 import WirePayload
 import WireRowValidation
+import WireFieldRoundTrip
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -108,6 +109,107 @@ def rustWireRowModel : WireRowModel
                   (fun ending exponent =>
                     finishWireTermModel bytes ending previous
                       ⟨⟨phaseNumerator, phaseExponent⟩, ⟨numerator, exponent⟩⟩))))
+
+private theorem wordFromUnsignedValue (destination : UScalarTy) (word : UScalar destination) :
+    readUnsignedWord destination (word.val : Int) = word := by
+  apply (UScalar.eq_equiv _ _).mpr
+  simp only [readUnsignedWord, UScalar.ofNatCore_val_eq]
+  change word.val % (2 ^ destination.numBits) = word.val
+  exact Nat.mod_eq_of_lt word.hmax
+
+private theorem wordFromSignedValue (word : I64) : readSignedNumerator word.val = word := by
+  apply (IScalar.eq_equiv _ _).mpr
+  change (BitVec.ofInt 64 word.val).toInt = word.val
+  rw [BitVec.toInt_ofInt]
+  have lower : -((2 : Int) ^ 63) ≤ word.val := word.hmin
+  have upper : word.val < (2 : Int) ^ 63 := word.hmax
+  exact Int.bmod_eq_of_le (by omega) (by omega)
+
+private theorem decimal_unsigned_limits (bits : Nat) (atMost64 : bits ≤ 64)
+    (value : Nat) (fits : value < 2 ^ bits) :
+    (0 ≤ (value : Int) ∧ (value : Int) ≤ (2 : Int) ^ bits - 1) ∧
+      (value : Int).natAbs < 10 ^ 20 := by
+  have limit : (2 : Nat) ^ bits ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) atMost64
+  constructor
+  · constructor
+    · exact Int.natCast_nonneg _
+    · exact Int.le_sub_one_of_lt (by exact_mod_cast fits)
+  · simp only [Int.natAbs_natCast]
+    omega
+
+private theorem decimal_signed_limits (word : I64) :
+    (-((2 : Int) ^ 63) ≤ word.val ∧ word.val ≤ (2 : Int) ^ 63 - 1) ∧
+      word.val.natAbs < 10 ^ 20 := by
+  have lower : -((2 : Int) ^ 63) ≤ word.val := word.hmin
+  have upper : word.val < (2 : Int) ^ 63 := word.hmax
+  exact ⟨⟨lower, by omega⟩, by omega⟩
+
+private theorem read_delimited_decimal (consumedBytes suffix : List U8) (value minimum maximum : Int)
+    (inRange : minimum ≤ value ∧ value ≤ maximum) (fits : value.natAbs < 10 ^ 20) :
+    wireDecimalFieldModel (consumedBytes ++ (decimalWireBytes value ++ 32#u8 :: suffix))
+      consumedBytes.length minimum maximum = .ok (consumedBytes.length + (decimalWireBytes value).length + 1, value) := by
+  unfold wireDecimalFieldModel
+  rw [take_wire_delimited_field _ _ _ _ (decimal_wire_excludes value 32#u8 (by decide))]
+  simp only [rust_decimal_reads_printed _ _ _ inRange fits, Except.map]
+
+private theorem read_last_decimal (consumedBytes : List U8) (value minimum maximum : Int)
+    (inRange : minimum ≤ value ∧ value ≤ maximum) (fits : value.natAbs < 10 ^ 20) :
+    wireDecimalFieldModel (consumedBytes ++ decimalWireBytes value)
+      consumedBytes.length minimum maximum = .ok (consumedBytes.length + (decimalWireBytes value).length + 1, value) := by
+  unfold wireDecimalFieldModel
+  rw [take_wire_last_field _ _ _ (decimal_wire_excludes value 32#u8 (by decide))]
+  simp only [rust_decimal_reads_printed _ _ _ inRange fits, Except.map]
+
+/-- A Rust wire row without its line terminator. -/
+def printedRustRow (term : Term) : List U8 :=
+  decimalWireBytes term.phase.numerator.val ++ 32#u8 ::
+  (decimalWireBytes term.phase.exponent.val ++ 32#u8 ::
+  (decimalWireBytes term.coefficient.numerator.val ++ 32#u8 ::
+    decimalWireBytes term.coefficient.exponent.val))
+
+/-- The byte-level row parser accepts the four printed fields and recovers their typed values. -/
+theorem rustWireRowModel_printed (term : Term) (previous : Option Phase)
+    (checked : wireTermCheckModel previous term = .Ok term) :
+    rustWireRowModel (some (printedRustRow term)) previous = .ok term := by
+  let a := decimalWireBytes term.phase.numerator.val
+  let b := decimalWireBytes term.phase.exponent.val
+  let c := decimalWireBytes term.coefficient.numerator.val
+  let d := decimalWireBytes term.coefficient.exponent.val
+  let first := a ++ [32#u8]
+  let second := first ++ b ++ [32#u8]
+  let third := second ++ c ++ [32#u8]
+  have aFits := decimal_unsigned_limits 64 (by decide) term.phase.numerator.val term.phase.numerator.hmax
+  have bFits := decimal_unsigned_limits 32 (by decide) term.phase.exponent.val term.phase.exponent.hmax
+  have cFits := decimal_signed_limits term.coefficient.numerator
+  have dFits := decimal_unsigned_limits 32 (by decide) term.coefficient.exponent.val term.coefficient.exponent.hmax
+  have readA : wireDecimalFieldModel (printedRustRow term) 0 0 (2 ^ 64 - 1) =
+      .ok (first.length, term.phase.numerator.val) := by
+    simpa only [printedRustRow, first, a, List.nil_append, List.length_nil, Nat.zero_add,
+      List.length_append, List.length_singleton] using
+      read_delimited_decimal [] (b ++ 32#u8 :: (c ++ 32#u8 :: d)) _ _ _ aFits.1 aFits.2
+  have readB : wireDecimalFieldModel (printedRustRow term) first.length 0 (2 ^ 32 - 1) =
+      .ok (second.length, term.phase.exponent.val) := by
+    simpa only [printedRustRow, first, second, a, b, c, d, List.append_assoc, List.singleton_append,
+      List.length_append, List.length_cons, List.length_nil, Nat.zero_add,
+      Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using
+      read_delimited_decimal first (c ++ 32#u8 :: d) _ _ _ bFits.1 bFits.2
+  have readC : wireDecimalFieldModel (printedRustRow term) second.length (-(2 ^ 63)) (2 ^ 63 - 1) =
+      .ok (third.length, term.coefficient.numerator.val) := by
+    simpa only [printedRustRow, first, second, third, a, b, c, d, List.append_assoc, List.cons_append,
+      List.nil_append, List.length_append, List.length_cons, List.length_nil, Nat.zero_add,
+      Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using
+      read_delimited_decimal second d _ _ _ cFits.1 cFits.2
+  have readD : wireDecimalFieldModel (printedRustRow term) third.length 0 (2 ^ 32 - 1) =
+      .ok ((printedRustRow term).length + 1, term.coefficient.exponent.val) := by
+    simpa only [printedRustRow, first, second, third, a, b, c, d, List.append_assoc, List.cons_append,
+      List.nil_append, List.length_append, List.length_cons, List.length_nil, Nat.zero_add,
+      Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using
+      read_last_decimal third _ _ _ dFits.1 dFits.2
+  rw [rustWireRowModel]
+  simp only [runModelWord, readA, Except.bind, wordFromUnsignedValue, readB, readC, wordFromSignedValue, readD]
+  cases term with
+  | mk phase coefficient =>
+    simp only [finishWireTermModel, Nat.not_succ_le_self, ite_false, checked, mappedWireRow]
 
 private abbrev RowAnswer := core.result.Result Term ScalarError
 
@@ -280,6 +382,7 @@ theorem extracted_rust_wire_decode (wire : Slice U8) :
 #print axioms wire_decimal_field_range
 #print axioms checked_unsigned_cast
 #print axioms checked_signed_cast
+#print axioms rustWireRowModel_printed
 #print axioms extracted_rust_wire_decode
 
 end RInfScalarResearch

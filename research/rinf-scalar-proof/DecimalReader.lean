@@ -1,4 +1,5 @@
 import ExtractedScalar
+import QleisliKernel.RInfScalar
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -455,10 +456,325 @@ theorem rustDecimalModel_inRange {field : Option (List U8)} {minimum maximum val
             cases read
             omega
 
+def wireByte (value : Nat) : U8 :=
+  UScalar.ofNatCore (value % 256) (Nat.mod_lt _ (by decide))
+
+theorem wire_byte_val (value : Nat) (fits : value < 256) :
+    (wireByte value).val = value := by
+  simp only [wireByte, UScalar.ofNatCore_val_eq, Nat.mod_eq_of_lt fits]
+
+private def byteChar (byte : U8) : Char :=
+  let valid : Char.isValidCharNat byte.val := .inl (Nat.lt_trans (show byte.val < 256 from byte.hmax) (by decide))
+  ⟨UInt32.ofNatLT byte.val (Char.isValidUInt32 _ valid), Char.isValidChar_of_isValidCharNat _ valid⟩
+
+private theorem byte_char_val (byte : U8) : (byteChar byte).toNat = byte.val := by
+  simp only [byteChar, ← Char.toNat_val, UInt32.toNat_ofNatLT]
+
+private theorem byte_char_injective : Function.Injective byteChar := by
+  intro a b equal
+  apply (UScalar.eq_equiv _ _).mpr
+  have values := congrArg Char.toNat equal
+  rwa [byte_char_val, byte_char_val] at values
+
+private theorem byte_char_digit (byte : U8) :
+    (byteChar byte).isDigit = true ↔ DecimalDigit byte := by
+  rw [Char.isDigit_iff_toNat, byte_char_val]
+  change (48 ≤ byte.val ∧ byte.val ≤ 57) ↔ (48 ≤ byte.val ∧ byte.val < 58)
+  omega
+
+private theorem fold_chars (digits : List U8) (start : Nat)
+    (valid : ∀ byte ∈ digits, DecimalDigit byte) :
+    digits.foldl (fun sum byte => sum * 10 + ((byte.val : Int) - 48)) (start : Int) =
+      (Nat.ofDigitChars 10 (digits.map byteChar) start : Int) := by
+  induction digits generalizing start with
+  | nil => simp [Nat.ofDigitChars_nil]
+  | cons byte rest ih =>
+    have lower : 48 ≤ byte.val := (valid byte (by simp)).1
+    have converted :
+        ((start : Int) * 10 + ((byte.val : Int) - 48)) =
+          ((10 * start + (byte.val - 48) : Nat) : Int) := by
+      rw [Nat.cast_add, Nat.cast_mul, Nat.cast_sub lower]
+      simp [Int.mul_comm]
+    rw [List.foldl_cons, List.map_cons, Nat.ofDigitChars_cons, byte_char_val, converted]
+    exact ih _ (fun other member => valid other (List.mem_cons_of_mem byte member))
+
+private theorem decimal_magnitude_chars (digits : List U8)
+    (valid : ∀ byte ∈ digits, DecimalDigit byte) :
+    decimalMagnitude digits = (Nat.ofDigitChars 10 (digits.map byteChar) 0 : Int) :=
+  fold_chars digits 0 valid
+
+def naturalWireDigits (magnitude : Nat) : List U8 :=
+  (Nat.toDigits 10 magnitude).map (wireByte ∘ Char.toNat)
+
+private theorem digit_ascii (digit : Char) (valid : digit.isDigit = true) :
+    digit.toNat < 256 := by
+  have bound := (Char.isDigit_iff_toNat.mp valid).2
+  change digit.toNat ≤ 57 at bound
+  omega
+
+private theorem natural_digits_chars (magnitude : Nat) :
+    (naturalWireDigits magnitude).map byteChar = Nat.toDigits 10 magnitude := by
+  unfold naturalWireDigits
+  rw [List.map_map]
+  trans (Nat.toDigits 10 magnitude).map id
+  swap
+  · simp
+  apply List.map_congr_left
+  intro digit member
+  have valid := (QleisliKernel.RInfScalar.WireDecimal.decimal_print_canonical magnitude).valid digit member
+  apply Char.toNat_inj.mp
+  simp only [Function.comp_def, id, byte_char_val, wire_byte_val _ (digit_ascii digit valid)]
+
+private theorem natural_digits_valid (magnitude : Nat) :
+    ∀ byte ∈ naturalWireDigits magnitude, DecimalDigit byte := by
+  intro byte member
+  apply (byte_char_digit byte).mp
+  apply (QleisliKernel.RInfScalar.WireDecimal.decimal_print_canonical magnitude).valid
+  rw [← natural_digits_chars magnitude]
+  exact List.mem_map_of_mem member
+
+private theorem natural_digits_magnitude (magnitude : Nat) :
+    decimalMagnitude (naturalWireDigits magnitude) = (magnitude : Int) := by
+  rw [decimal_magnitude_chars _ (natural_digits_valid magnitude),
+    natural_digits_chars magnitude, Nat.ofDigitChars_ten_toDigits]
+
+private theorem natural_digits_zero (magnitude : Nat)
+    (leading : (naturalWireDigits magnitude).head? = some 48#u8) : magnitude = 0 := by
+  have leadingChar := congrArg (Option.map byteChar) leading
+  rw [← List.head?_map, natural_digits_chars magnitude] at leadingChar
+  have zeroChar : byteChar 48#u8 = '0' := by
+    apply Char.toNat_inj.mp
+    rw [byte_char_val]
+    decide
+  rw [Option.map_some, zeroChar] at leadingChar
+  have justZero := (QleisliKernel.RInfScalar.WireDecimal.decimal_print_canonical magnitude).leadingZero leadingChar
+  have evaluated := congrArg (fun digits => Nat.ofDigitChars 10 digits 0) justZero
+  rwa [Nat.ofDigitChars_ten_toDigits] at evaluated
+
+private theorem natural_digits_read (negative : Bool) (magnitude : Nat) (minimum maximum : Int)
+    (positive : negative = true → 0 < magnitude) (fits : magnitude < 10 ^ 20)
+    (range : minimum ≤ signedDecimalMagnitude negative magnitude ∧
+      signedDecimalMagnitude negative magnitude ≤ maximum) :
+    readDecimalBodyModel negative (naturalWireDigits magnitude) minimum maximum =
+      .ok (signedDecimalMagnitude negative magnitude) := by
+  have nonempty : naturalWireDigits magnitude ≠ [] := by
+    intro empty
+    have digits := natural_digits_chars magnitude
+    rw [empty, List.map_nil] at digits
+    exact Nat.toDigits_ne_nil digits.symm
+  have spelling : ¬ (naturalWireDigits magnitude = [] ∨
+      (naturalWireDigits magnitude).head? = some 48#u8 ∧ (negative = true ∨
+        (naturalWireDigits magnitude).length ≠ 1)) := by
+    rintro (empty | ⟨head, format⟩)
+    · exact nonempty empty
+    · have zero := natural_digits_zero magnitude head
+      rcases format with includesSign | extra
+      · exact Nat.ne_of_gt (positive includesSign) zero
+      · apply extra
+        simp [naturalWireDigits, zero, Nat.toDigits_zero]
+  have width : (naturalWireDigits magnitude).length ≤ 20 := by
+    rw [naturalWireDigits, List.length_map]
+    exact (Nat.length_toDigits_le_iff (by decide : 1 < 10) (by decide : 0 < 20)).mpr fits
+  unfold readDecimalBodyModel readDecimalDigitsModel
+  rw [ite_eq_right spelling, ite_eq_right (not_not_intro (natural_digits_valid magnitude)),
+    ite_eq_right (Nat.not_lt_of_ge width), natural_digits_magnitude, decimalInRange]
+  exact ite_eq_right (by omega)
+
+def decimalWireBytes (value : Int) : List U8 :=
+  (if value < 0 then [45#u8] else []) ++ naturalWireDigits value.natAbs
+
+/-- Compare the decimal field's byte values with the encoder's digit list. -/
+theorem decimal_wire_values (value : Int) :
+    (decimalWireBytes value).map (fun byte => byte.val) =
+      (if value < 0 then [45] else []) ++ (Nat.toDigits 10 value.natAbs).map Char.toNat := by
+  have digitValues (magnitude : Nat) :
+      (naturalWireDigits magnitude).map (fun byte => byte.val) =
+        (Nat.toDigits 10 magnitude).map Char.toNat := by
+    rw [naturalWireDigits, List.map_map]
+    apply List.map_congr_left
+    intro digit member
+    have canonical := QleisliKernel.RInfScalar.WireDecimal.decimal_print_canonical magnitude
+    exact wire_byte_val digit.toNat (digit_ascii digit (canonical.valid digit member))
+  unfold decimalWireBytes
+  rw [List.map_append, digitValues]
+  split <;> rfl
+
+/-- The Rust decimal model reads every canonically printed signed or
+unsigned field in range and within the decimal-width limit. -/
+theorem rust_decimal_reads_printed (value minimum maximum : Int)
+    (inRange : minimum ≤ value ∧ value ≤ maximum) (fits : value.natAbs < 10 ^ 20) :
+    rustDecimalModel (some (decimalWireBytes value)) minimum maximum = .ok value := by
+  cases value with
+  | ofNat magnitude =>
+    have positive : ¬ (magnitude : Int) < 0 := by omega
+    have noMinus : (naturalWireDigits magnitude).head? ≠ some 45#u8 := by
+      intro head
+      have invalid := natural_digits_valid magnitude 45#u8 (List.mem_of_head? head)
+      have lower : 48 ≤ (45#u8 : U8).val := invalid.1
+      have value : (45#u8 : U8).val = 45 := by decide
+      omega
+    have read := natural_digits_read false magnitude minimum maximum (by simp) fits inRange
+    simpa [rustDecimalModel, decimalWireBytes, decimalSignModel, stripDecimalSign,
+      signedDecimalMagnitude, positive, noMinus] using read
+  | negSucc predecessor =>
+    have negative : Int.negSucc predecessor < 0 := by omega
+    have allowed : minimum < 0 := by omega
+    have magnitude : (Int.negSucc predecessor).natAbs = predecessor + 1 := rfl
+    have value : signedDecimalMagnitude true (predecessor + 1 : Nat) = Int.negSucc predecessor := rfl
+    have read := natural_digits_read true (predecessor + 1) minimum maximum (by omega)
+      (by simpa only [magnitude] using fits) (by rw [value]; exact inRange)
+    rw [value] at read
+    simpa [rustDecimalModel, decimalWireBytes, decimalSignModel, stripDecimalSign,
+      negative, allowed, magnitude] using read
+
+theorem decimal_wire_excludes (value : Int) (separator : U8) (outside : separator.val < 45) :
+    separator ∉ decimalWireBytes value := by
+  have notDigit : separator ∉ naturalWireDigits value.natAbs := by
+    intro member
+    have digit := natural_digits_valid _ _ member
+    change 48 ≤ separator.val ∧ separator.val < 58 at digit
+    omega
+  unfold decimalWireBytes
+  split
+  · simp only [List.cons_append, List.nil_append, List.mem_cons]
+    rintro (equal | member)
+    · have same : separator.val = 45 := congrArg (fun byte : U8 => byte.val) equal
+      omega
+    · exact notDigit member
+  · simpa only [List.nil_append] using notDigit
+
+private theorem byte_char_zero : byteChar 48#u8 = '0' := by
+  apply Char.toNat_inj.mp
+  rw [byte_char_val]
+  decide
+
+private theorem zero_wire_digits : naturalWireDigits 0 = [48#u8] := by
+  rw [naturalWireDigits, Nat.toDigits_zero]
+  rfl
+
+private theorem canonical_digits_of_read (digits : List U8)
+    (valid : ∀ byte ∈ digits, DecimalDigit byte)
+    (nonempty : digits ≠ [])
+    (noPadding : digits.head? = some 48#u8 → digits.length = 1) :
+    QleisliKernel.RInfScalar.WireDecimal.CanonicalDecimal (digits.map byteChar) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro empty
+    exact nonempty (List.map_eq_nil_iff.mp empty)
+  · intro digit member
+    obtain ⟨byte, inDigits, rfl⟩ := List.mem_map.mp member
+    exact (byte_char_digit byte).mpr (valid byte inDigits)
+  · intro leading
+    cases digits with
+    | nil => contradiction
+    | cons first tail =>
+      have zeroChar : byteChar first = '0' := by simpa using leading
+      have zeroByte : first = 48#u8 := byte_char_injective (zeroChar.trans byte_char_zero.symm)
+      have singleton : (first :: tail).length = 1 := noPadding (congrArg some zeroByte)
+      have emptyTail : tail = [] := by
+        apply List.length_eq_zero_iff.mp
+        rw [List.length_cons] at singleton
+        omega
+      rw [zeroByte, emptyTail, List.map_cons, List.map_nil, byte_char_zero]
+
+private theorem decimal_body_reprints (digits : List U8) (negative : Bool)
+    (minimum maximum value : Int)
+    (read : readDecimalBodyModel negative digits minimum maximum = .ok value) :
+    ∃ magnitude : Nat, digits = naturalWireDigits magnitude ∧
+      (negative = true → 0 < magnitude) ∧ magnitude < 10 ^ 20 ∧
+      value = signedDecimalMagnitude negative magnitude := by
+  unfold readDecimalBodyModel at read
+  split at read
+  · cases read
+  rename_i goodHead
+  unfold readDecimalDigitsModel at read
+  split at read
+  · cases read
+  rename_i digitCheck
+  split at read
+  · cases read
+  rename_i widthCheck
+  have valid : ∀ byte ∈ digits, DecimalDigit byte := Classical.not_not.mp digitCheck
+  have canonical := canonical_digits_of_read digits valid
+    (fun empty => goodHead (.inl empty))
+    (fun zero => Classical.not_not.mp (fun otherLength => goodHead (.inr ⟨zero, .inr otherLength⟩)))
+  let magnitude := Nat.ofDigitChars 10 (digits.map byteChar) 0
+  have parsed := QleisliKernel.RInfScalar.WireDecimal.decimal_digits_roundtrip _ canonical
+  have reconstructed : digits = naturalWireDigits magnitude := by
+    apply (List.map_injective_iff (f := byteChar)).mpr byte_char_injective
+    rw [natural_digits_chars magnitude]
+    exact parsed.symm
+  have signAllows (minus : negative = true) : 0 < magnitude := by
+    apply Nat.pos_of_ne_zero
+    intro zero
+    apply goodHead
+    refine .inr ⟨?_, .inl minus⟩
+    rw [reconstructed, zero, zero_wire_digits]
+    rfl
+  have magnitudeFits : magnitude < 10 ^ 20 := by
+    have width := Nat.le_of_not_gt widthCheck
+    rw [reconstructed, naturalWireDigits, List.length_map] at width
+    exact (Nat.length_toDigits_le_iff (by decide : 1 < 10) (by decide : 0 < 20)).mp width
+  have correctValue : value = signedDecimalMagnitude negative magnitude := by
+    rw [decimal_magnitude_chars digits valid] at read
+    unfold decimalInRange at read
+    split at read
+    · cases read
+    · exact (Except.ok.inj read).symm
+  exact ⟨magnitude, reconstructed, signAllows, magnitudeFits, correctValue⟩
+
+/-- A successful Rust decimal field has exactly one spelling, with the
+signed value and width allowed by the destination. -/
+theorem rust_decimal_eq_ok_iff (field : Option (List U8)) (minimum maximum value : Int) :
+    rustDecimalModel field minimum maximum = .ok value ↔
+      field = some (decimalWireBytes value) ∧ minimum ≤ value ∧ value ≤ maximum ∧
+        value.natAbs < 10 ^ 20 := by
+  constructor
+  · intro read
+    obtain ⟨lower, upper⟩ := rustDecimalModel_inRange read
+    cases field with
+    | none => cases read
+    | some bytes =>
+      let negative := decimalSignModel bytes minimum
+      change readDecimalBodyModel negative (stripDecimalSign bytes negative) minimum maximum =
+          .ok value at read
+      obtain ⟨magnitude, reprinted, signAllows, fits, parsed⟩ :=
+        decimal_body_reprints _ _ _ _ _ read
+      cases hasSign : negative with
+      | false =>
+        have same : value = (magnitude : Int) := by
+          simpa only [hasSign, signedDecimalMagnitude, Bool.false_eq_true, ite_false] using parsed
+        have bytesEq : bytes = naturalWireDigits magnitude := by
+          simpa only [stripDecimalSign, hasSign, Bool.false_eq_true, ite_false] using reprinted
+        have noMinus : ¬ value < 0 := by omega
+        have natural : value.natAbs = magnitude := by rw [same]; rfl
+        rw [decimalWireBytes, ite_eq_right noMinus, List.nil_append, natural, ← bytesEq]
+        exact ⟨rfl, lower, upper, natural.symm ▸ fits⟩
+      | true =>
+        have same : value = -(magnitude : Int) := by
+          simpa only [hasSign, signedDecimalMagnitude, ite_true] using parsed
+        have positive := signAllows hasSign
+        have isMinus : value < 0 := by omega
+        have natural : value.natAbs = magnitude := by rw [same, Int.natAbs_neg]; rfl
+        have bytesEq : bytes.drop 1 = naturalWireDigits magnitude := by
+          simpa only [stripDecimalSign, hasSign, ite_true] using reprinted
+        have leading : bytes.head? = some 45#u8 := (of_decide_eq_true hasSign).2
+        have full : bytes = 45#u8 :: naturalWireDigits magnitude := by
+          cases bytes with
+          | nil => contradiction
+          | cons first tail =>
+            have firstMinus : first = 45#u8 := Option.some.inj leading
+            exact congrArg₂ List.cons firstMinus bytesEq
+        rw [decimalWireBytes, ite_eq_left isMinus, natural, full]
+        exact ⟨rfl, lower, upper, natural.symm ▸ fits⟩
+  · rintro ⟨rfl, lower, upper, magnitudeFits⟩
+    exact rust_decimal_reads_printed value minimum maximum ⟨lower, upper⟩ magnitudeFits
+
 #print axioms extracted_scan_decimal_digits
 #print axioms extracted_accumulate_decimal
 #print axioms extracted_decimal_matches_model
 #print axioms extracted_decimal_zero
 #print axioms rustDecimalModel_inRange
+#print axioms rust_decimal_reads_printed
+#print axioms rust_decimal_eq_ok_iff
 
 end RInfScalarResearch

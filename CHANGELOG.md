@@ -112,6 +112,10 @@ development milestones from the scope of their evidence.
   the four word fields, canonical terms, and exact phase ordering.
   Prove byte equality between the Rust and Lean encoders and recover the
   corresponding canonical Lean scalar from Rust's actual wire output.
+  Prove the extracted Rust decoder reads every canonical Lean encoding in
+  the shared executable profile and recovers the original terms. Preserve
+  the scalar equations through total library iteration and folds so the
+  native build passes its declaration audit.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

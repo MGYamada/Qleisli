@@ -177,7 +177,8 @@ model and the independent production Lean scalar before checking the proofs.
   field model for signed and unsigned destinations. The proof covers a
   missing field, leading and negative zeroes, scanning before the length
   limit, arithmetic on up to 20 digits, sign and range selection, and typed
-  refusals. The zero-count wire proof uses this general reader theorem.
+  refusals. A successful field has exactly the canonical printed spelling
+  and meets its destination range and decimal-width limits.
 - `DecimalWriter.lean` proves that the extracted Rust field writer appends
   the canonical decimal digits and separator for every `u64` value when
   there is room for the bytes. Its proof traces both extracted writer loops.
@@ -204,6 +205,12 @@ model and the independent production Lean scalar before checking the proofs.
   domain, coefficient zero and parity, and exact ordering against the
   previous phase. Thus the extracted Rust decoder agrees with its complete
   byte model, including each typed failure.
+- `WireReadRoundTrip.lean` proves that the extracted Rust byte decoder accepts
+  every exact UTF-8 encoding produced by Lean for a corresponding canonical
+  support in the common executable profile. It recovers every original typed
+  term, preserves order, and proves the full encoded message is within the
+  Rust byte budget. `WireFieldRoundTrip.lean` relates delimiter and final-field
+  consumption to the printed bytes.
 - `WireDecode.lean` also proves the extracted Rust decoder accepts the canonical
   UTF-8 bytes `rinfty-sparse-v1\n0\n`, including its framing, version and decimal
   count, and returns empty support. `WireSuccess.lean` proves the encoder emits
@@ -215,8 +222,8 @@ and `Quot.sound`. The QPTL audit also checks the
 [production Lean denotation proof](../rinf-scalar-denotation/CanonicalRuntime.lean)
 against the exact complex model. It covers zero, one, signed phase construction,
 negation, addition, subtraction, multiplication, conjugation, and equality on
-canonical terms. General byte correspondence, the public Rust string wrappers,
-total representation equivalence, and validation of the compiler-to-model step
-remain open.
+canonical terms. The cross-codec theorems cover the Rust byte functions and
+Lean's production codec on the common executable profile. The public Rust
+string wrappers and validation of the compiler-to-model step remain open.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
