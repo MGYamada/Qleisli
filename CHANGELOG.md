@@ -9,12 +9,19 @@ development milestones from the scope of their evidence.
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).
+- Wait for native checker pipe readiness on Unix to reduce transport overhead
+  while retaining per-request verification (#274).
 - Count PR and fixture text changes from committed blobs independently of Git
   attributes (#789).
-- Lower the whole-PR text change threshold to 250,000 lines after the
-  initial 500,000-line stage (#397).
+- Lower the whole-PR text change threshold to 100,000 lines through the
+  500,000- and 250,000-line stages (#397).
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
+- Normalize bounded raw exact scalar supports in Rust and Lean (#339).
+  Match canonical bytes with Julia after reduction, sorting, duplicate-phase
+  coalescing and zero removal. Prove canonical output, exact evaluation,
+  and idempotence for the executable Lean normalizer. Match the extracted
+  Rust normalizer to Lean, including invalid keys and capacity errors.
 - Add bounded sparse exact scalar addition and canonical wire checks across
   Rust, Lean and the independent Julia reference (#339). Check both the
   canonical zero-wire round trip and normalization at the signed numerator
@@ -177,6 +184,8 @@ development milestones from the scope of their evidence.
   bodies across identical specializations within one compilation (#748).
 - Charge hierarchical control reconstruction for each leaf's input bytes
   before decoding it (#759).
+- Document ordinary maintainer decisions in the Issues ledger and community
+  deliberation in Discussions under the ratified Constitution (#492, #493).
 
 ## 0.3.0 — 2026-11-22
 

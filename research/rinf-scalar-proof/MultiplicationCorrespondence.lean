@@ -262,4 +262,243 @@ theorem extracted_and_kernel_checked_mul (left right : SparseScalar) (kernelLeft
 
 #print axioms extracted_and_kernel_checked_mul
 
+private def rawKernelTerm (raw : RawTerm) : RInfScalar.Term :=
+  ⟨⟨raw.phase_numerator.val, raw.phase_exponent.val⟩,
+    ⟨raw.coefficient_numerator.val, raw.coefficient_exponent.val⟩⟩
+
+private def basisAnswer : core.result.Result (Option Phase) ScalarError →
+    Except RInfScalar.Error (Option RInfScalar.Phase)
+  | .Ok phase => .ok (phase.map toKernelPhase)
+  | .Err error => .error (toKernelError error)
+
+private theorem basis_normalization_agrees (raw : Phase) :
+    Phase.normalize_basis raw ⦃ answer =>
+      RInfScalar.normalizeBasisReference (toKernelPhase raw) = basisAnswer answer ⦄ := by
+  unfold Phase.normalize_basis
+  by_cases machineZero : raw.numerator = 0#u64
+  · simp [machineZero, toKernelPhase, basisAnswer, RInfScalar.normalizeBasisReference, Phase.ZERO]
+    rfl
+  · rw [ite_eq_right machineZero]
+    let widened := UScalar.hcast .I128 raw.numerator
+    have machineBound : raw.numerator.val < 2 ^ 64 := by scalar_tac
+    have cast : widened.val = (raw.numerator.val : Int) := by
+      rw [UScalar.hcast_val_eq]
+      change Int.bmod (raw.numerator.val : Int) (2 ^ 128) = _
+      apply Int.bmod_eq_of_le <;> omega
+    have nonzero : raw.numerator.val ≠ 0 := by scalar_tac
+    have widenedNonzero : widened.val ≠ 0 := by rw [cast]; omega
+    simp only [lift, Std.bind_ok]
+    apply spec_bind (extracted_normalize_denominator (widened, raw.exponent) widenedNonzero)
+    intro reduced ⟨⟨shift, exponent, scaled⟩, canonical⟩
+    simp only at exponent scaled
+    rw [cast] at scaled
+    have positive : 0 < reduced.1.val := by
+      have power : 0 < (2 : Int) ^ shift := Int.pow_pos (by decide)
+      have productPositive : 0 < reduced.1.val * (2 : Int) ^ shift := by rw [scaled]; omega
+      exact Int.pos_of_mul_pos_left productPositive (by omega)
+    have numeratorFits : reduced.1.val < (2 : Int) ^ 64 := by
+      have small : reduced.1.val ≤ (raw.numerator.val : Int) :=
+        Int.le_of_dvd (by omega) ⟨(2 : Int) ^ shift, scaled.symm⟩
+      omega
+    let phase : Phase := ⟨IScalar.hcast .U64 reduced.1, reduced.2⟩
+    have rawCast : phase.numerator.val = reduced.1.val.toNat := by
+      change (IScalar.hcast .U64 reduced.1).val = _
+      rw [IScalar.hcast_val_eq, Int.emod_eq_of_lt (Int.le_of_lt positive)]
+      exact numeratorFits
+    have valueEq : toKernelPhase phase = ⟨reduced.1.val.toNat, reduced.2.val⟩ := by
+      change RInfScalar.Phase.mk phase.numerator.val phase.exponent.val = _
+      rw [rawCast]
+    have observes := RInfScalar.normalizeBasisReference_of_reduction (toKernelPhase raw)
+      ⟨reduced.1.val, reduced.2.val⟩ nonzero machineBound ⟨shift, exponent, scaled⟩ canonical
+    have related : RInfScalar.normalizeBasisReference (toKernelPhase raw) =
+        (if !(toKernelPhase phase).valid then .ok none
+          else if reduced.2.val > 1000000 then .error .capacity else .ok (some (toKernelPhase phase))) := by
+      simp only [valueEq]
+      exact observes
+    change (do
+      let valid ← Phase.valid phase
+      if valid then
+        if reduced.2 > MAX_EXPONENT then Result.ok (core.result.Result.Err ScalarError.Capacity)
+        else Result.ok (core.result.Result.Ok (some phase))
+      else Result.ok (core.result.Result.Ok none)) ⦃ _ ⦄
+    apply spec_bind (extracted_phase_valid phase)
+    intro valid checked
+    have sameValid : (toKernelPhase phase).valid = valid := by
+      exact Bool.eq_iff_iff.mpr ((RInfScalar.Phase.valid_iff (toKernelPhase phase)).trans checked.symm)
+    rw [related, sameValid]
+    have maxExponent : MAX_EXPONENT.val = 1000000 := by cbv
+    cases valid with
+    | false => simp [basisAnswer]
+    | true =>
+      simp only [ite_true, UScalar.lt_equiv, maxExponent, Bool.not_true, Bool.false_eq_true, ite_false]
+      split <;> exact (spec_ok _).mpr rfl
+
+private abbrev NormalizationAnswer := core.result.Result (Option SparseScalar) ScalarError
+
+private def normalizationAnswer : NormalizationAnswer → Except RInfScalar.Error (Option (Array RInfScalar.Term))
+  | .Ok terms => .ok (terms.map kernelArray)
+  | .Err error => .error (toKernelError error)
+
+private def normalizationFits : NormalizationAnswer → Prop
+  | .Ok (some terms) => terms.length ≤ MAX_TERMS.val
+  | _ => True
+
+private theorem normalization_step_agrees (terms : Vec Term) (raw : RawTerm)
+    (fits : terms.length ≤ MAX_TERMS.val) :
+    normalize_support_step terms raw ⦃ answer =>
+      RInfScalar.normalizeSupportStep (kernelArray terms) (rawKernelTerm raw) =
+        normalizationAnswer answer ∧ normalizationFits answer ⦄ := by
+  unfold normalize_support_step
+  apply spec_bind (basis_normalization_agrees ⟨raw.phase_numerator, raw.phase_exponent⟩)
+  intro basis matched
+  simp only [RInfScalar.normalizeSupportStep, rawKernelTerm, ← show
+    toKernelPhase ⟨raw.phase_numerator, raw.phase_exponent⟩ =
+      ⟨raw.phase_numerator.val, raw.phase_exponent.val⟩ from rfl, matched]
+  cases basis with
+  | Err error =>
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame.from, basisAnswer, normalizationAnswer, normalizationFits]
+  | Ok optional =>
+    cases optional with
+    | none => simp [core.result.Result.Insts.CoreOpsTry.branch, basisAnswer, normalizationAnswer, normalizationFits]
+    | some phase =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, basisAnswer, Option.map_some]
+      have rawFits : ¬ (raw.coefficient_numerator.val < -((2 : Int) ^ 127) ∨
+          (2 : Int) ^ 127 ≤ raw.coefficient_numerator.val) := by scalar_tac
+      have magnitude : raw.coefficient_numerator.val.natAbs < 2 ^ 128 := by omega
+      apply spec_bind (extracted_normalize_coefficient raw.coefficient_numerator raw.coefficient_exponent)
+      intro coeff reduced
+      have agrees := normalized_coefficients_agree _ _ reduced
+        (RInfScalar.normalizedCoefficientReference_spec _ _ magnitude)
+      simp only [rawFits, ite_false, agrees]
+      cases coeff with
+      | Err error =>
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+          core.convert.FromSame.from, toKernelCoefficientResult, normalizationAnswer, normalizationFits]
+      | Ok coefficient =>
+        cases coefficient with
+        | none =>
+          simp [toKernelCoefficientResult, normalizationAnswer, normalizationFits, fits]
+        | some coefficient =>
+          have maxExponent : MAX_EXPONENT.val = 1000000 := by cbv
+          simp only [Std.bind_ok, toKernelCoefficientResult, Option.map_some]
+          let product : Term := ⟨phase, coefficient⟩
+          by_cases large : coefficient.exponent > MAX_EXPONENT
+          · rw [ite_eq_left large]
+            have bound : coefficient.exponent.val > 1000000 := by
+              simpa only [UScalar.lt_equiv, maxExponent] using large
+            apply (spec_ok _).mpr
+            change ((if coefficient.exponent.val > 1000000 then .error .capacity
+              else (RInfScalar.accumulateProduct (kernelArray terms) (toKernelTerm product)).map some) =
+                Except.error RInfScalar.Error.capacity) ∧ True
+            simp [bound]
+          · rw [ite_eq_right large]
+            have bound : ¬ coefficient.exponent.val > 1000000 := by
+              simpa only [UScalar.lt_equiv, maxExponent] using large
+            apply spec_bind (accumulation_array_answer terms product fits)
+            intro answer observed
+            have step : ((if coefficient.exponent.val > 1000000 then .error .capacity
+              else (RInfScalar.accumulateProduct (kernelArray terms) (toKernelTerm product)).map some) :
+                Except RInfScalar.Error (Option (Array RInfScalar.Term))) = (arrayAnswer answer).map some := by
+              simp only [bound, ite_false, observed.1]
+            change (do
+              let branch ← core.result.Result.Insts.CoreOpsTry.branch answer
+              match branch with
+              | .Continue next => Result.ok (core.result.Result.Ok (some next))
+              | .Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option (Vec Term)) (core.convert.FromSame ScalarError) residual) ⦃ result =>
+                (if coefficient.exponent.val > 1000000 then .error .capacity
+                  else (RInfScalar.accumulateProduct (kernelArray terms) (toKernelTerm product)).map some) =
+                    normalizationAnswer result ∧ normalizationFits result ⦄
+            rw [step]
+            cases answer <;>
+              simp [core.result.Result.Insts.CoreOpsTry.branch,
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+                core.convert.FromSame.from, normalizationAnswer, normalizationFits, arrayAnswer,
+                Except.map, supportFits] at observed ⊢
+            exact observed.2
+
+private theorem normalization_loop_agrees (raw : Slice RawTerm) (remaining : Nat)
+    (terms : Vec Term) (index : Usize) (within : index.val ≤ raw.length)
+    (distance : raw.length - index.val = remaining) (fits : terms.length ≤ MAX_TERMS.val) :
+    SparseScalar.checked_normalize_loop raw terms index ⦃ answer =>
+      RInfScalar.normalizeSupportFrom (kernelArray terms) ((raw.val.drop index.val).map rawKernelTerm) =
+        normalizationAnswer answer ⦄ := by
+  induction remaining generalizing terms index with
+  | zero =>
+    have exhausted : raw.length ≤ index.val := by omega
+    have closed : ¬ index < Slice.len raw := by
+      change ¬ index.val < (Slice.len raw).val
+      rw [Slice.len_val]
+      omega
+    unfold SparseScalar.checked_normalize_loop
+    rw [loop.eq_def]
+    simp [SparseScalar.checked_normalize_loop.body, closed, List.drop_eq_nil_iff.2 exhausted,
+      RInfScalar.normalizeSupportFrom_nil, normalizationAnswer]
+  | succ remaining ih =>
+    have available : index.val < raw.length := by omega
+    have openRange : index < Slice.len raw := by
+      change index.val < (Slice.len raw).val
+      rwa [Slice.len_val]
+    have machineBound : raw.length ≤ Usize.max := raw.property
+    unfold SparseScalar.checked_normalize_loop
+    rw [loop.eq_def]
+    dsimp only
+    unfold SparseScalar.checked_normalize_loop.body
+    rw [ite_eq_left openRange]
+    simp only [Std.bind_assoc]
+    apply spec_bind (Slice.index_usize_spec raw index available)
+    intro current found
+    apply spec_bind (normalization_step_agrees terms current fits)
+    intro answer observed
+    rw [List.drop_eq_getElem_cons available, ← found, List.map_cons, RInfScalar.normalizeSupportFrom_cons, observed.1]
+    cases answer with
+    | Err error =>
+      simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame.from, normalizationAnswer]
+    | Ok optional =>
+      cases optional with
+      | none => simp [core.result.Result.Insts.CoreOpsTry.branch, normalizationAnswer]
+      | some next =>
+        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, Std.bind_assoc,
+          normalizationAnswer, Option.map_some]
+        change (do
+          let cursor ← index + 1#usize
+          SparseScalar.checked_normalize_loop raw next cursor) ⦃ _ ⦄
+        apply spec_bind (advance_index index (by omega))
+        intro cursor advanced
+        change SparseScalar.checked_normalize_loop raw next cursor ⦃ answer =>
+          RInfScalar.normalizeSupportFrom (kernelArray next) ((raw.val.drop (index.val + 1)).map rawKernelTerm) =
+            normalizationAnswer answer ⦄
+        simpa only [advanced] using ih next cursor (by omega) (by omega) observed.2
+
+/-- The extracted Rust normalizer and the production Lean normalizer return identical terms or errors. -/
+theorem extracted_and_kernel_checked_normalize (raw : Slice RawTerm) :
+    SparseScalar.checked_normalize raw ⦃ answer =>
+      (RInfScalar.checkedNormalize (raw.val.map rawKernelTerm)).map (Option.map RInfScalar.Scalar.terms) =
+        (normalizationAnswer answer).map (Option.map Array.toList) ⦄ := by
+  unfold SparseScalar.checked_normalize RInfScalar.checkedNormalize
+  have limit : MAX_NORMALIZE_TERMS.val = RInfScalar.maxNormalizeTerms := by cbv
+  by_cases large : Slice.len raw > MAX_NORMALIZE_TERMS
+  · have oversized : (raw.val.map rawKernelTerm).length > RInfScalar.maxNormalizeTerms := by
+      simpa only [List.length_map, UScalar.lt_equiv, Slice.len_val, limit] using large
+    simp only [large, oversized, ite_true]
+    exact (spec_ok _).mpr rfl
+  · have bounded : ¬ (raw.val.map rawKernelTerm).length > RInfScalar.maxNormalizeTerms := by
+      simpa only [List.length_map, UScalar.lt_equiv, Slice.len_val, limit] using large
+    simp only [large, bounded, ite_false]
+    apply spec_mono (normalization_loop_agrees raw raw.length (Vec.new Term) 0#usize
+      (by scalar_tac) (by scalar_tac) (by cbv))
+    intro answer matched
+    change RInfScalar.normalizeSupportFrom #[] (raw.val.map rawKernelTerm) = normalizationAnswer answer at matched
+    rw [matched]
+    cases answer with
+    | Err error => rfl
+    | Ok terms => cases terms <;> rfl
+
+#print axioms extracted_and_kernel_checked_normalize
+
 end RInfScalarResearch

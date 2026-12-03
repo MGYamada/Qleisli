@@ -92,7 +92,9 @@ model and the independent production Lean scalar before checking the proofs.
   and production Lean products on corresponding supports with bounded
   coefficient exponents. It checks empty supports, both traversal loops,
   the live support invariant, and the equivalence between the Rust
-  division guard and the Lean term-pair count.
+  division guard and the Lean term-pair count. It also proves the complete
+  raw-support normalizers agree on all machine inputs, including invalid
+  basis keys, capacity refusals and the exact sorted output coordinates.
 - `Merge.lean` proves that the extracted public `checked_add` retains a
   bounded support when either operand is empty and returns the typed capacity
   refusal above the term limit. Its proof of the loop's exit path covers both

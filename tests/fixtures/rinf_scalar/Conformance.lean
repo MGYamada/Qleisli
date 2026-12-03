@@ -161,10 +161,24 @@ private def checkNormalizationBoundaries : IO Unit := do
       expectError (decodeBytes (phaseWire numerator exponent)) .invalidWire
   expectError (decodeBytes (phaseWire 1 1)) .invalidWire
 
+private def checkSupportNormalization (fixtures : System.FilePath) : IO Unit := do
+  let raw (p e : Nat) (n : Int) (k : Nat) : Term := ⟨⟨p, e⟩, ⟨n, k⟩⟩
+  let input := [raw 1 2 2 1, raw 2 4 (-4) 2, raw 0 4096 (-6) 2, raw 1 3 1 0,
+    raw 1 4096 8 2, raw 3 3 0 5, raw 1 2 6 2]
+  let expected ← IO.FS.readBinFile (fixtures / "normalized-support.wire")
+  let scalar ← requireOk (decodeBytes expected)
+  let some result ← requireOk (checkedNormalize input) | throw (IO.userError "Refused a valid raw list")
+  require ((encodeBytes result).data == expected.data) "Wrong normalized sparse bytes"
+  require (result == scalar) "Normalized sparse support failed the byte round trip"
+  require ((← requireOk (checkedNormalize result.terms)) == some result) "Support normalization changed a canonical list"
+  require ((← requireOk (checkedNormalize [raw 1 1 0 0])).isNone) "Accepted an invalid zero-coefficient key"
+  expectError (checkedNormalize [raw 0 0 1 1000001]) .capacity
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
   checkByteTransport fixtures
   checkNormalizationBoundaries
+  checkSupportNormalization fixtures
   checkSignedPhaseAndConjugation fixtures
   checkMultiplication fixtures
   checkLegacyBridge fixtures

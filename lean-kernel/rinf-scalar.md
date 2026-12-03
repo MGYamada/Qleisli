@@ -33,6 +33,22 @@ the final numerator capacity check.
 Phase ordering only aligns quantities with the same leading binary position,
 so the shift depends on numerator width.
 
+Raw basis terms can be normalized before encoding. Rust's
+`SparseScalar::checked_normalize` and Lean's `checkedNormalize` accept an
+unordered list of four-field dyadic coordinates. They reduce each basis key
+and coefficient, then insert nonzero terms by exact phase order. Equal phases
+are added, and an exact cancellation removes the term. A basis key greater
+than or equal to a half turn returns `None`, including on a zero-coefficient
+term. The `rinfty-sparse-v1` decoder continues to require canonical bytes.
+
+The raw input work limit is one million terms. The computation processes terms
+in input order and uses the same live-support, exponent, narrowing, and
+alignment limits as the checked arithmetic. A bounded intermediate refusal is
+a capacity error. The kernel proves that every successful result is canonical
+and unchanged by a second normalization. The QPTL denotation proof shows that
+its value is the sum of the original dyadic coefficients at their original
+phases. The extraction proof relates the complete Rust and Lean normalizers.
+
 Negation keeps each phase and exponent and returns the typed capacity error
 for the signed minimum coefficient. Subtraction aligns matching coefficients
 and normalizes their difference before narrowing to `i64`. Identical signed

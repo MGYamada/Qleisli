@@ -86,7 +86,7 @@ which requires an executable selection and rejects conditional native skips or
 an empty test run. Dedicated generated-fixture/Python-oracle tests and deferred
 stress tests retain their separate schedules and explicit ignore reasons.
 
-PRs with **250,000 or more added plus deleted text lines** are forbidden. The
+PRs with **100,000 or more added plus deleted text lines** are forbidden. The
 human-authorized exception is only the existing `MGYamada/Qleisli#307`; it does
 not cover later PRs, branches or repositories. `scripts/check_pr_size.py` counts
 the exact event head against the unique merge base of its exact base/head,
@@ -256,7 +256,7 @@ configured operational budgets in `size-budgets.json` are **150 MiB
 fixture text lines per PR**. Exact limits are allowed; exceeding any limit
 rejects. Only canonical `MGYamada/Qleisli#307` has the existing PR-growth
 exception. It never waives total bytes or files. The separate whole-PR rule
-rejects 250,000 or more added plus deleted text lines. Raising a budget
+rejects 100,000 or more added plus deleted text lines. Raising a budget
 requires explicit human instruction; changing config, adding an ignore rule,
 relocating or compressing required records to evade a budget is unauthorized.
 Keep protected sources, proofs, counterexamples, notices and historical evidence.

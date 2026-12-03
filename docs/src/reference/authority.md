@@ -42,6 +42,8 @@ Maintainers choose ordinary designs and implementations within that boundary.
 The Office has no general veto over those choices. A constitutional suspension
 requires a written constitutional ground and the review or remedy needed to
 resolve it, as specified in `GOVERNANCE.md`.
+For the ordinary decision record and its links to discussions, implementation,
+and verification, see [Rule-of-law governance](governance.md).
 
 Only natural humans may exercise the Office's authority. AI, automated tools
 and proof assistants may assist with drafting, analysis and verification. They

@@ -8,6 +8,7 @@ const VERSION_BYTES: &[u8] = b"rinfty-sparse-v1";
 const MAX_EXPONENT: u32 = 1_000_000;
 const MAX_TERMS: usize = 4096;
 const MAX_PRODUCT_PAIRS: usize = 1_000_000;
+const MAX_NORMALIZE_TERMS: usize = 1_000_000;
 const MAX_WIRE_BYTES: usize = 256 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -50,6 +51,24 @@ impl Phase {
         }
         let bits = u64::BITS - self.numerator.leading_zeros();
         self.numerator % 2 == 1 && bits < self.exponent
+    }
+
+    fn normalize_basis(self) -> Result<Option<Self>, ScalarError> {
+        if self.numerator == 0 {
+            return Ok(Some(Self::ZERO));
+        }
+        let (numerator, exponent) = normalize_denominator(self.numerator as i128, self.exponent);
+        let phase = Self {
+            numerator: numerator as u64,
+            exponent,
+        };
+        if !phase.valid() {
+            return Ok(None);
+        }
+        if phase.exponent > MAX_EXPONENT {
+            return Err(ScalarError::Capacity);
+        }
+        Ok(Some(phase))
     }
 
     fn leading_position(self) -> i64 {
@@ -333,6 +352,15 @@ fn append_legacy_term(
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SparseScalar(Vec<Term>);
 
+/// One unchecked basis key and dyadic coefficient before sparse normalization.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RawTerm {
+    pub phase_numerator: u64,
+    pub phase_exponent: u32,
+    pub coefficient_numerator: i128,
+    pub coefficient_exponent: u32,
+}
+
 impl SparseScalar {
     pub fn zero() -> Self {
         Self(Vec::new())
@@ -340,6 +368,23 @@ impl SparseScalar {
 
     pub fn one() -> Self {
         Self::phase_term(Phase::ZERO, false)
+    }
+
+    /// Normalize in input order. An out-of-range basis key returns `None`.
+    pub fn checked_normalize(raw: &[RawTerm]) -> Result<Option<Self>, ScalarError> {
+        if raw.len() > MAX_NORMALIZE_TERMS {
+            return Err(ScalarError::Capacity);
+        }
+        let mut terms = Vec::new();
+        let mut index = 0;
+        while index < raw.len() {
+            let Some(next) = normalize_support_step(terms, raw[index])? else {
+                return Ok(None);
+            };
+            terms = next;
+            index += 1;
+        }
+        Ok(Some(Self(terms)))
     }
 
     /// Construct the exponential of a signed dyadic turn.
@@ -576,6 +621,31 @@ impl SparseScalar {
         }
         Ok(Self(terms))
     }
+}
+
+fn normalize_support_step(
+    terms: Vec<Term>,
+    raw: RawTerm,
+) -> Result<Option<Vec<Term>>, ScalarError> {
+    let phase = Phase {
+        numerator: raw.phase_numerator,
+        exponent: raw.phase_exponent,
+    };
+    let Some(phase) = phase.normalize_basis()? else {
+        return Ok(None);
+    };
+    let Some(coefficient) =
+        finish_coefficient(raw.coefficient_numerator, raw.coefficient_exponent)?
+    else {
+        return Ok(Some(terms));
+    };
+    if coefficient.exponent > MAX_EXPONENT {
+        return Err(ScalarError::Capacity);
+    }
+    Ok(Some(accumulate_product(
+        terms,
+        Term { phase, coefficient },
+    )?))
 }
 
 fn multiply_row(
