@@ -662,6 +662,13 @@ retains both literal coordinates, and Lean normalizes the phase into the
 sparse carrier before checking its domain. The legacy hierarchy paths retain
 the exponent cap of eight.
 
+An independent pure hierarchy request can use a different dyadic literal for
+the same phase turn. Lean checks the bounds of both literals and compares the
+exact dyadic values with the sparse phase-key comparator. For example,
+`phase[2,4]` matches a request for `phase[1,3]` under either explicit paradigm.
+The compared execution view keeps the literal coordinates from the actual
+artifact. Lean also compares the ordered interfaces and child obligations.
+
 With an explicit coefficient selection, Lean reconstructs each requested
 `ctrl` call's action using canonical sparse coefficients. Checked finite
 leaves enter this action through the canonical R₃ embedding. Structural

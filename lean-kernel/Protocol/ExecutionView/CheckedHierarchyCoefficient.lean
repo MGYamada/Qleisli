@@ -201,6 +201,32 @@ theorem run_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
       (lift_success _ _ _ _ selected).1, matched⟩
   · cases final
 
+/-- Tie exact phase correspondence to the independently checked request in
+the same packet whose executable view was compared. -/
+theorem run_request_root (bytes : ByteArray) (checked : Checked) (work left : Nat)
+    (requestProfile : checked.profile ≠ .fourier)
+    (ok : (run bytes).run work = (.ok checked,left)) :
+    ∃ input packet structural,
+      Packet.read bytes = .ok input ∧
+      Protocol.Hierarchical.parseRequest (input.original.extract 2 input.original.size) = .ok packet ∧
+      checked.hierarchy.core = .request packet structural ∧
+      Root.checkAll packet.artifact packet.order packet.request packet.pairs packet.pairOrder true =
+        .ok structural := by
+  obtain ⟨input,before,after,read,_,_,matched⟩ := run_binding bytes checked work left ok
+  obtain ⟨binding⟩ := CheckedHierarchy.Modes.checkMode_binding _ _ _ _ before after true matched
+  have original := binding.inspection.original
+  have mode : checked.profile.mode = .request ∨ checked.profile.mode = .controlRequest := by
+    cases h : checked.profile <;> simp_all [Profile.mode]
+  cases h : checked.hierarchy.core with
+  | request packet structural =>
+    rw [h] at original
+    obtain ⟨_,_,parsed,root⟩ := original
+    exact ⟨input,packet,structural,read,parsed,rfl,root⟩
+  | inspect _ _ _ | fourier _ _ | instrument _ _ | qpeInstrument _ _ =>
+    rw [h] at original
+    simp [CheckedHierarchy.Modes.CoreBound] at original
+    rcases mode with request | control <;> simp_all
+
 theorem run_control_sectors (bytes : ByteArray) (checked : Checked) (work left : Nat)
     (profile : checked.profile = .control)
     (ok : (run bytes).run work = (.ok checked,left)) :
@@ -242,6 +268,7 @@ theorem run_inclusion (bytes : ByteArray) (checked : Checked) (work left : Nat)
 #print axioms run_binding
 #print axioms run_inclusion
 #print axioms run_control_sectors
+#print axioms run_request_root
 #print axioms phaseAdmitted_sound
 
 end QleisliKernel.Protocol.ExecutionView.CheckedHierarchyCoefficient

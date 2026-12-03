@@ -828,3 +828,110 @@ fn hierarchy_r3_inclusion_rechecks_the_live_source_context() {
         "io"
     );
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_hierarchy_compares_independent_exact_dyadic_turns() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::Kernel;
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let actual = include_str!(
+        "fixtures/authoring_sessions/dyadic-phase-comparison-v031/attempt-01/actual.qli"
+    );
+    let required = include_str!(
+        "fixtures/authoring_sessions/dyadic-phase-comparison-v031/attempt-01/required.qli"
+    );
+    let propose = |source: &str| {
+        ParsedProgram::parse(
+            Edition::E2026,
+            BTreeMap::from([("main".into(), source.to_owned())]),
+        )
+        .unwrap()
+        .instantiate("main::turn", BTreeMap::new(), BTreeMap::new())
+        .unwrap()
+        .elaborate_with_sparse_phases()
+        .unwrap()
+        .lower()
+        .unwrap()
+    };
+    let original = propose(actual);
+    let reduced = propose(required);
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let artifact = original.payload();
+    let request = reduced.comparison_request();
+    for domain in [Domain::R3, Domain::RInfinity] {
+        let checked = kernel
+            .check_against_native_in_paradigm(artifact, request, domain)
+            .unwrap();
+        assert_eq!(checked.payload(), artifact);
+        assert_eq!(checked.request(), Some(request));
+        assert_eq!(checked.coefficient_paradigm(), Some(domain));
+    }
+    assert_eq!(
+        kernel
+            .check_against_native(artifact, request)
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+
+    let zero = propose(&actual.replace("2,4", "0,1000000"));
+    let zero_request = propose(&required.replace("1,3", "0,0"));
+    kernel
+        .check_against_native_in_paradigm(
+            zero.payload(),
+            zero_request.comparison_request(),
+            Domain::R3,
+        )
+        .unwrap();
+
+    let controlled = "use std::gate::controlled_phase;
+        pub unitary fn turn(s: Q<Bit>, q: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+            controlled_phase[2,4096](s,q)
+        }";
+    let sparse = propose(controlled);
+    let equal = propose(&controlled.replace("2,4096", "1,4095"));
+    let different = propose(&controlled.replace("2,4096", "1,4096"));
+    let artifact = sparse.payload();
+    let request = equal.comparison_request();
+    kernel
+        .check_against_native_in_paradigm(artifact, request, Domain::RInfinity)
+        .unwrap();
+    for (request, domain, code) in [
+        (request, Domain::R3, "coefficient_domain"),
+        (
+            different.comparison_request(),
+            Domain::RInfinity,
+            "contract",
+        ),
+    ] {
+        assert_eq!(
+            kernel
+                .check_against_native_in_paradigm(artifact, request, domain)
+                .unwrap_err()
+                .code,
+            code
+        );
+    }
+
+    let malformed = std::str::from_utf8(zero_request.comparison_request())
+        .unwrap()
+        .replace("\"k\":0", "\"k\":1000001");
+    assert_eq!(
+        kernel
+            .check_against_native_in_paradigm(
+                zero.payload(),
+                malformed.as_bytes(),
+                Domain::RInfinity
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+}

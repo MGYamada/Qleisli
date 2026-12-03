@@ -27,6 +27,8 @@ development milestones from the scope of their evidence.
   coefficients and retain explicit R₃ domain restrictions (#309).
 - Bind canonical inclusion from a live R₃ hierarchy to the same exact
   request and immutable R∞ execution view in a fresh Lean check (#309).
+- Compare independent pure hierarchy phase requests by exact dyadic turns
+  under explicit R₃ and R∞ selection (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

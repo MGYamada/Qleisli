@@ -129,7 +129,7 @@ private def structural {α : Type} (result : Except Artifact.Failure α) : Excep
   result.mapError (fun error => .hierarchy error.kind error.atNode)
 
 /-- All modes use the existing whole-artifact checker exactly once. -/
-def checkCore (mode : Mode) (bytes : ByteArray) : Except Gate.Error Core := do
+def checkCore (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := false) : Except Gate.Error Core := do
   match mode with
   | .inspect =>
     let (artifact,order) ← parsed (Protocol.Hierarchical.parse bytes)
@@ -138,7 +138,7 @@ def checkCore (mode : Mode) (bytes : ByteArray) : Except Gate.Error Core := do
   | .request | .controlRequest =>
     let p ← parsed (Protocol.Hierarchical.parseRequest bytes)
     if p.controls.isEmpty != (mode == .request) then throw .packet
-    let checked ← structural (Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder)
+    let checked ← structural (Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder sparseCoefficients)
     return .request p checked
   | .fourier =>
     let p ← parsed (Protocol.Hierarchical.parseFourier bytes)
@@ -182,12 +182,12 @@ def Core.plan (core : Core) (matrices : HierarchyView.Matrices) : Finite.WorkM V
         p.packet.circuit.pairs,p.packet.circuit.pairOrder,p.packet.readout⟩ matrices
 
 /-- Binding to the original mode, complete packet and actual structural call. -/
-def CoreBound (mode : Mode) (bytes : ByteArray) : Core → Prop
+def CoreBound (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool) : Core → Prop
   | .inspect a o c => mode = .inspect ∧ Protocol.Hierarchical.parse bytes = .ok (a,o) ∧
       Conditional.checkAll a o = .ok c
   | .request p c => (mode = .request ∨ mode = .controlRequest) ∧
       p.controls.isEmpty = (mode == .request) ∧ Protocol.Hierarchical.parseRequest bytes = .ok p ∧
-      Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder = .ok c
+      Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder sparseCoefficients = .ok c
   | .fourier p c => mode = .fourier ∧ Protocol.Hierarchical.parseFourier bytes = .ok p ∧
       FourierRoot.checkAll p.artifact p.order p.request p.wiringOrder = .ok c
   | .instrument p c => mode = .instrument ∧ Protocol.Hierarchical.parseInstrument bytes = .ok p ∧
@@ -216,7 +216,8 @@ private theorem step_bound {α β γ : Type} (input : Except Protocol.Error α)
       exact ⟨a,b,rfl,hc,Except.ok.inj ok⟩
 
 theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
-    (ok : checkCore mode bytes = .ok core) : CoreBound mode bytes core := by
+    (sparseCoefficients : Bool) (ok : checkCore mode bytes sparseCoefficients = .ok core) :
+    CoreBound mode bytes sparseCoefficients core := by
   cases mode with
   | inspect =>
     obtain ⟨p,c,hp,hc,rfl⟩ := step_bound (Protocol.Hierarchical.parse bytes)
@@ -231,7 +232,7 @@ theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
       split at ok
       next refused => contradiction
       next roles =>
-        cases hc : Root.checkAll packet.artifact packet.order packet.request packet.pairs packet.pairOrder with
+        cases hc : Root.checkAll packet.artifact packet.order packet.request packet.pairs packet.pairOrder sparseCoefficients with
         | error error => simp [hc,structural,Except.mapError,pure,Except.pure] at ok
         | ok result =>
           have same : Core.request packet result = core := by
@@ -278,7 +279,7 @@ def Core.legacyPhaseBounds : Core → Bool
 
 /-- Inspection remains available independently of execution capability. -/
 def inspectMode (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := false) : CheckM Inspected := do
-  let core ← lift (checkCore mode bytes)
+  let core ← lift (checkCore mode bytes sparseCoefficients)
   guard (sparseCoefficients || core.legacyPhaseBounds) (.hierarchy .invalidIr none)
   let matrices ← native (HierarchyView.reconstructLeaves core.requests)
   native (core.extra sparseCoefficients)
@@ -287,8 +288,8 @@ def inspectMode (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := 
 structure InspectionBinding (mode : Mode) (bytes : ByteArray) (checked : Inspected)
     (work left : Nat) (sparseCoefficients : Bool := false) where
   afterLeaves : Nat
-  original : CoreBound mode bytes checked.core
-  coreBound : checkCore mode bytes = .ok checked.core
+  original : CoreBound mode bytes sparseCoefficients checked.core
+  coreBound : checkCore mode bytes sparseCoefficients = .ok checked.core
   phaseBounds : (sparseCoefficients || checked.core.legacyPhaseBounds) = true
   leavesBound : (HierarchyView.reconstructLeaves checked.core.requests).run work =
     (.ok checked.matrices,afterLeaves)
@@ -311,7 +312,7 @@ theorem inspectMode_binding (mode : Mode) (bytes : ByteArray) (checked : Inspect
   have coreWork := original.2
   have phaseWork := phase.2
   subst w₀; subst w₁
-  exact ⟨⟨w₂,checkCore_bound mode bytes core original.1,original.1,phase.1,
+  exact ⟨⟨w₂,checkCore_bound mode bytes core sparseCoefficients original.1,original.1,phase.1,
     native_success _ _ _ _ hm,nativeExtra⟩⟩
 
 private theorem inspectMode_controlWork (bytes : ByteArray) (checked : Inspected)
