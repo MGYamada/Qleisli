@@ -752,7 +752,7 @@ PATHS = {
         ('src/contract/meaning.rs', ['pub fn check(', 'FunctionEvidence::']),
         ('src/frontend/compile/mod.rs', ['pub fn compile_project_with_kernel(', 'pub fn check_project_with_kernel(']),
         ('src/frontend/compile/lower/function_contract.rs', ['fn function_contract_evidence(', 'FunctionEvidence::check_retained_with_kernel']),
-        ('src/bin/qleisli/source_plan.rs', ['fn raw_execute(', 'native::Kernel::new(kernel, proposal.source().edition()).accept(proposal.proposal())', 'proposal.validate_source_steps(&checked)']),
+        ('src/bin/qleisli/source_plan.rs', ['fn raw_execute(', 'finite_kernel(options, kernel, proposal.source().edition())', 'kernel.accept(proposal.proposal())?', 'proposal.validate_source_steps(&checked)']),
         ('src/interchange/mod.rs', ['pub fn import(', 'pub fn convert(']),
         ('src/interop/openqasm.rs', ['pub fn import_openqasm3_with_kernel(']),
         ('lean-kernel/Cli/Validity.lean', ['Native.ordinary bytes']),
@@ -1374,7 +1374,7 @@ for _id, _boundaries, _mode, _method, _cli, _check, _test in [
         ('src/interchange/hierarchical/runtime.rs', [f'"{_mode}"']),
         ('lean-kernel/Cli/Hierarchical.lean', [f'def {_cli} ', 'Native.hierarchy mode bytes']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def hierarchy ', 'theorem hierarchy_binding']),
-        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [_check.removeprefix('Hierarchical.'), 'HierarchyView.reconstructLeaves', 'native core.extra']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [_check.removeprefix('Hierarchical.'), 'HierarchyView.reconstructLeaves', 'native (core.extra sparseCoefficients)']),
         ('lean/Qleisli/NativeHierarchy.lean', ['theorem checkLeaves_semantics']),
     ], [_test])
 
@@ -1387,7 +1387,7 @@ PATHS['hierarchy-control'] = path_rule(
         ('src/interchange/hierarchical.rs', ['Mode::ControlRequest', 'view.is_none()']),
         ('lean-kernel/Protocol/Hierarchical.lean', ['"QLR2"', 'readControlRequests']),
         ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean',
-         ['HierarchicalFinite.checkControls p.artifact p.controls', 'native core.extra']),
+         ['HierarchicalFinite.checkControls p.artifact p.controls', 'native (core.extra sparseCoefficients)']),
         ('lean-kernel/QleisliKernel/Hierarchical/ControlAccess.lean',
          ['request.matches root.interface', 'ControlAccess.checkMatrix', 'theorem check_bound']),
     ], [('tests/selected_source_cli.rs',
@@ -1519,6 +1519,10 @@ NATIVE_DISPATCH = {
     '--openqasm-placement-check': '.openQasmPlacement',
     '--ordinary-root-check': '.ordinaryRoot',
     '--qirf-native': '.ordinary',
+    '--qirf-r3-check': '(.finiteCoefficient .r3)',
+    '--qirf-r-infty-check': '(.finiteCoefficient .rInfinity)',
+    '--coefficient-check': '.coefficient',
+    '--hierarchy-coefficient-check': '.hierarchyCoefficient',
     '--qirf-contract': '.contract',
     '--carrier-pure-check': '.carrierPure',
     '--engineering-openqasm-check': '.engineeringOpenQasm',
@@ -2073,7 +2077,7 @@ PATHS['ordinary-acceptance']['source_bindings'].extend([
     dict(path='src/interchange/native.rs', markers=[
         'pub fn check_program(',
         'let mode = program.native.mode();',
-        'self.subject(program.artifact(), program.request())?',
+        '.subject(program.artifact(), program.request())?',
         'let graph = match mode', '"--runtime-root-check" => {',
         'program.execution_view_description()?',
         'let retained = AcceptedProgram {',
@@ -2199,6 +2203,55 @@ PATHS['openqasm-placement'] = path_rule(
         ('src/interchange/native/openqasm_placement.rs',
          'only_a_context_bound_nonempty_raw_interval_locates_a_workspace_rejection')])
 
+ROUTES['coefficient-paradigm'] = (
+    'tests/rinf_scalar.rs', 'native_coefficient_admission_uses_the_canonical_phase_level')
+ROUTES['hierarchy-coefficient'] = (
+    'tests/selected_source_cli.rs', 'selected_hierarchy_admits_the_same_textbook_qft_under_two_domains')
+
+PATHS['coefficient-membership'] = path_rule(
+    'lean-component', 'coefficient-paradigm', '--coefficient-check', [
+        ('src/interchange/native/coefficient.rs', [
+            'pub fn check_coefficient(', 'pub fn check_coefficient_inclusion(']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean', [
+            'input.scope = .inspection', 'checkInclusion source target', 'theorem run_binding ']),
+        ('lean-kernel/QleisliKernel/CoefficientParadigm.lean', [
+            'decodeBytes wire', 'def checkInclusion ', 'source.scalar.terms = target.scalar.terms']),
+    ], [ROUTES['coefficient-paradigm'],
+        ('tests/rinf_scalar.rs', 'native_coefficient_inclusion_binds_both_exact_operands')])
+
+PATHS['hierarchy-coefficient-admission'] = path_rule(
+    'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-coefficient-check', [
+        ('src/interchange/hierarchical.rs', [
+            'pub fn check_against_native_in_paradigm(', 'pub fn check_r3_inclusion_native(',
+            'pub fn check_instrument_native_in_paradigm(']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean', [
+            'selection input.original', 'input.scope = .execution',
+            'CheckedHierarchy.Modes.checkMode profile.mode',
+            'coreAdmitted obligation.input hierarchy.core = true', 'theorem run_binding ']),
+    ], [ROUTES['hierarchy-coefficient'],
+        ('tests/rinf_scalar.rs', 'hierarchy_r3_inclusion_rechecks_the_live_source_context'),
+        ('tests/rinf_scalar.rs', 'native_instrument_checks_exact_circuit_request_and_typed_inclusion')])
+
+PATHS['finite-coefficient-selection'] = path_rule(
+    'native-acceptance', 'qirf source sized-source-proposal',
+    '--qirf-r3-check --qirf-r-infty-check', [
+        ('lean-kernel/Protocol/NativeContext.lean', [
+            'checkFinite paradigm', 'finite_admitted paradigm', 'theorem check_finite_binding ']),
+        ('lean-kernel/Protocol/VerificationRequest.lean', [
+            'let some ⟨obligation, finiteSelection⟩ := readSelector name',
+            'supportsFiniteSelection mode = true',
+            'check request', 'some request.selector', 'theorem finite_binding ']),
+        ('src/interchange/native_context.rs', [
+            "argument.split_once('+')", 'base.supports_finite_selection()', 'fields[4] != mode.argument()']),
+        ('src/interchange/native.rs', [
+            'VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?',
+            '.rechecking(program.native.context)?', 'decision.context.finite_paradigm()']),
+        ('src/interchange/process.rs', ['sha256(&request)', 'strip_prefix(frame.as_bytes())']),
+    ], [('tests/cli_json.rs', 'project_and_raw_commands_report_the_lean_selected_coefficient_domain'),
+        ('tests/selected_source_cli.rs', 'selected_raw_uses_the_native_coefficient_selection_through_execution'),
+        ('src/interchange/native/runtime.rs', 'finite_reply_requires_the_same_obligation_and_selected_domain'),
+        ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain')])
+
 # Main routes all native modes through this common adapter. The retained older
 # IO modules above remain in the source/audit inventory; their existence is not
 # evidence that Main dispatches through them.
@@ -2230,9 +2283,9 @@ for _rule in PATHS.values():
            for mode in _rule['native_modes']):
         _rule['source_bindings'].append(dict(path='src/interchange/native_context.rs', markers=[
             'pub(super) struct CheckedContext', 'pub(super) fn parse(',
-            'fields[1] != mode.status()', 'fields[2] != edition.as_str()',
+            'fields[1] != mode.base.status()', 'fields[2] != edition.as_str()',
             'fields[3] != env!("CARGO_PKG_VERSION")', 'fields[4] != mode.argument()',
-            'fields[5] != scope.name()', '!mode.permits(scope)',
+            'fields[5] != scope.name()', '!mode.base.permits(scope)',
         ]))
 
 for _id, _binding in {

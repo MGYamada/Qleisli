@@ -6,14 +6,47 @@ compatibility reader can decide a weaker obligation after a rejection.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.VerificationRequest
 
-open ExecutionView
+open ExecutionView CoefficientParadigm
 
 def maxInputBytes : Nat := Packet.maxPacketBytes + 144
 
+private def supportsFiniteSelection : NativeContext.Mode → Bool
+  | .ordinary | .contract | .carrierPure | .ordinaryRoot | .runtimeRoot
+  | .qmatchSource | .qmatchSourceV5 => true
+  | _ => false
+
+structure FiniteSelection (mode : NativeContext.Mode) where
+  paradigm : Paradigm
+  eligible : supportsFiniteSelection mode = true
+  admits : ∀ scalar, finiteAdmitted paradigm scalar
+
 structure Request where
   obligation : NativeContext.Mode
+  finiteSelection : Option (FiniteSelection obligation)
   work : Nat
   packet : ByteArray
+
+private def readSelector (name : String) :
+    Option (Σ mode : NativeContext.Mode, Option (FiniteSelection mode)) := do
+  match name.splitOn "+" with
+  | [base] =>
+    let mode ← NativeContext.Mode.parse base
+    return ⟨mode, none⟩
+  | [base, domain] =>
+    let mode ← NativeContext.Mode.parse base
+    let paradigm ← match domain with
+      | "R_3" => some .r3
+      | "R_infty" => some .rInfinity
+      | _ => none
+    if eligible : supportsFiniteSelection mode = true then
+      return ⟨mode, some ⟨paradigm, eligible, finite_admitted paradigm⟩⟩
+    else none
+  | _ => none
+
+private def Request.selector (request : Request) : String :=
+  match request.finiteSelection with
+  | none => request.obligation.name
+  | some selection => request.obligation.name ++ "+" ++ selection.paradigm.name
 
 /-- QLR1, work and two little-endian string lengths, exact product and
 obligation, then the complete inner packet. Its own reader binds edition,
@@ -32,14 +65,14 @@ def read (bytes : ByteArray) : Except Gate.Error Request := do
   if bytes.extract 16 obligationStart != productVersion.toUTF8 then throw .version
   let some name := String.fromUTF8? (bytes.extract obligationStart packetStart)
     | throw .packet
-  let some obligation := NativeContext.Mode.parse name
+  let some ⟨obligation, finiteSelection⟩ := readSelector name
     | throw .packet
   match obligation with
   | .readout | .preparation =>
     -- These component formats carry their own checked visit budgets.
     if work != exactWorkLimit then throw .packet
   | _ => pure ()
-  return ⟨obligation, work, bytes.extract packetStart bytes.size⟩
+  return ⟨obligation, finiteSelection, work, bytes.extract packetStart bytes.size⟩
 
 def check (request : Request) :
     Except Gate.Error (NativeContext.Decision request.obligation) × Nat :=
@@ -56,9 +89,13 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
     let (result,left) := check request
     match result with
     | .error (.native (.arithmetic .workLimit)) => ⟨false, resultLines bytes ["error", "limit"]⟩
-    | _ =>
-      let inner := NativeContext.reply request.obligation request.work result left
-      ⟨inner.success, resultLines bytes inner.lines.tail⟩
+    | .error error =>
+      let inner := NativeContext.reply request.obligation request.work (.error error) left
+      ⟨false, resultLines bytes inner.lines.tail⟩
+    | .ok decision =>
+      let lines := NativeContext.successLines request.obligation decision (request.work - left)
+        (some request.selector)
+      ⟨true, resultLines bytes lines.tail⟩
 
 /-- Successful checking uses the exact selected packet and original checked
 ordinary/source obligations. A reply digest grants no decision. -/
@@ -75,5 +112,28 @@ theorem source_binding (request : Request)
     NativeContext.run_binding request.obligation productVersion request.packet decision
       request.work left source ok
   exact ⟨input, parsed, edition, scope, checked, checkedScope⟩
+
+/-- An accepted finite selection retains the original checked obligation and
+admits every coefficient of that obligation's exact finite carrier. -/
+theorem finite_binding (request : Request) (selection : FiniteSelection request.obligation)
+    (selected : request.finiteSelection = some selection)
+    (decision : NativeContext.Decision request.obligation) (left : Nat)
+    (ok : check request = (.ok decision,left)) :
+    request.selector = request.obligation.name ++ "+" ++ selection.paradigm.name ∧
+    (∃ input, Packet.read request.packet = .ok input ∧ decision.edition = input.edition ∧
+      decision.scope = input.scope ∧
+      (NativeContext.check request.obligation request.packet).run request.work =
+        (.ok decision.value,left) ∧
+      NativeContext.scope request.obligation decision.value = input.scope) ∧
+    (∀ scalar, finiteAdmitted selection.paradigm scalar) := by
+  have source : request.obligation ≠ .openQasmPlacement := by
+    intro wrong
+    have eligible := selection.eligible
+    rw [wrong] at eligible
+    contradiction
+  exact ⟨by simp [Request.selector, selected],
+    source_binding request decision left source ok, selection.admits⟩
+
+#print axioms finite_binding
 
 end QleisliKernel.Protocol.VerificationRequest

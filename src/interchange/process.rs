@@ -107,9 +107,10 @@ pub(super) fn invoke<T>(
             decode,
         );
     }
-    let obligation = super::native_context::Mode::parse(mode)?;
+    let obligation = super::native_context::VerificationMode::parse(mode)?;
     let version = env!("CARGO_PKG_VERSION").as_bytes();
-    let selector = obligation.argument().as_bytes();
+    let selector = obligation.argument();
+    let selector = selector.as_bytes();
     if packet.len() > 64 << 20 || version.len() > 64 || selector.len() > 64 {
         return Err(Error::limit(
             "verification request exceeds transport limits",

@@ -64,7 +64,7 @@ impl Command {
                     "{{\"request_sha256\":{},\"subject_sha256\":{},\"obligation\":{},\"edition\":{},\"scope\":{},\"decision\":{},\"diagnostic\":{}}}",
                     quoted(&request.identity),
                     text(request.subject.as_deref()),
-                    quoted(request.obligation),
+                    quoted(&request.obligation),
                     request.edition.map_or_else(|| "null".to_owned(), |value| value.to_string()),
                     text(request.scope),
                     quoted(request.decision),

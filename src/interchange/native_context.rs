@@ -4,6 +4,7 @@ use super::native::CoefficientParadigm;
 use super::native_packet::Scope;
 use super::{Error, Result};
 use crate::edition::Edition;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Mode {
@@ -95,6 +96,19 @@ impl Mode {
         }
     }
 
+    pub(super) fn supports_finite_selection(self) -> bool {
+        matches!(
+            self,
+            Self::Ordinary
+                | Self::Contract
+                | Self::CarrierPure
+                | Self::OrdinaryRoot
+                | Self::RuntimeRoot
+                | Self::QmatchSource
+                | Self::QmatchSourceV5
+        )
+    }
+
     pub(super) fn status(self) -> &'static str {
         match self {
             Self::Ordinary
@@ -149,12 +163,57 @@ impl Mode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct VerificationMode {
+    pub(super) base: Mode,
+    selection: Option<CoefficientParadigm>,
+}
+
+impl From<Mode> for VerificationMode {
+    fn from(base: Mode) -> Self {
+        Self {
+            base,
+            selection: None,
+        }
+    }
+}
+
+impl VerificationMode {
+    pub(super) fn new(base: Mode, selection: Option<CoefficientParadigm>) -> Result<Self> {
+        if selection.is_some() && !base.supports_finite_selection() {
+            return Err(Error::format(
+                "native mode does not support a coefficient selection",
+            ));
+        }
+        Ok(Self { base, selection })
+    }
+
+    pub(super) fn parse(argument: &str) -> Result<Self> {
+        let Some((base, selection)) = argument.split_once('+') else {
+            return Ok(Mode::parse(argument)?.into());
+        };
+        let paradigm = match selection {
+            "R_3" => CoefficientParadigm::R3,
+            "R_infty" => CoefficientParadigm::RInfinity,
+            _ => return Err(Error::format("unknown native coefficient selection")),
+        };
+        Self::new(Mode::parse(base)?, Some(paradigm))
+    }
+
+    pub(super) fn argument(self) -> Cow<'static, str> {
+        match self.selection {
+            Some(paradigm) => format!("{}+{}", self.base.argument(), paradigm.as_str()).into(),
+            None => self.base.argument().into(),
+        }
+    }
+}
+
 /// Context read from a fresh successful reply and matched against the invocation.
 /// Its constructor is private; it cannot authorize a subject without its payload.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct CheckedContext {
     edition: Edition,
-    mode: Mode,
+    mode: VerificationMode,
     scope: Scope,
 }
 
@@ -164,13 +223,17 @@ impl CheckedContext {
     }
 
     pub(super) fn mode(self) -> &'static str {
-        self.mode.argument()
+        self.mode.base.argument()
+    }
+
+    pub(super) fn finite_selection(self) -> Option<CoefficientParadigm> {
+        self.mode.selection
     }
 
     pub(super) fn finite_paradigm(self) -> Option<CoefficientParadigm> {
-        match self.mode {
+        match self.mode.base {
             Mode::FiniteCoefficient(paradigm) => Some(paradigm),
-            _ => None,
+            _ => self.finite_selection(),
         }
     }
 
@@ -189,7 +252,13 @@ pub(super) enum Reply<'a> {
 
 /// Require the one current frame before a profile interprets its own payload.
 /// No old reply, mismatched claim, implicit edition or trailing frame is accepted.
-pub(super) fn parse(bytes: &[u8], edition: Edition, mode: Mode, scope: Scope) -> Result<Reply<'_>> {
+pub(super) fn parse(
+    bytes: &[u8],
+    edition: Edition,
+    mode: impl Into<VerificationMode>,
+    scope: Scope,
+) -> Result<Reply<'_>> {
+    let mode = mode.into();
     let text =
         std::str::from_utf8(bytes).map_err(|_| Error::format("invalid native response UTF-8"))?;
     let fields: Vec<_> = text.split('\n').collect();
@@ -214,8 +283,8 @@ pub(super) fn parse(bytes: &[u8], edition: Edition, mode: Mode, scope: Scope) ->
     if fields.len() < 8 || fields.last() != Some(&"") {
         return Err(Error::format("truncated or trailing native response"));
     }
-    if !mode.permits(scope)
-        || fields[1] != mode.status()
+    if !mode.base.permits(scope)
+        || fields[1] != mode.base.status()
         || fields[2] != edition.as_str()
         || fields[3] != env!("CARGO_PKG_VERSION")
         || fields[4] != mode.argument()

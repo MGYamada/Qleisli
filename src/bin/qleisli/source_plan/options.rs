@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, ffi::OsString, path::PathBuf};
 
 use qleisli::interchange::native::CoefficientParadigm;
 
-use super::super::options::{coefficient_paradigm, natural};
+use super::super::options::{DEFAULT_COEFFICIENT_PARADIGM, coefficient_paradigm, natural};
 
 pub(super) const USAGE: &str =
     "usage: qleisli <check|run|sample|emit-proposal> --entry=module::function
@@ -13,7 +13,7 @@ pub(super) const USAGE: &str =
   [--operation-type=name.parameter=TYPE] (repeat)
   [--ir-profile=auto|raw|hierarchy] [--lean-kernel=PATH]
   [--request=PATH | --qpe-provider=PATH] [--format=json]
-  [--paradigm=R_3|R_infty] selects coefficients for an explicit Raw or hierarchy profile.
+  [--paradigm=R_3|R_infty] selects coefficients for Raw or hierarchy (default: R_infty).
   [--basis=N] [--shots=N --seed=N] [--output=PATH]
   --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
@@ -202,7 +202,6 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             .op_types
             .keys()
             .any(|key| !result.ops.contains_key(key))
-        || result.paradigm.is_some() && result.ir_profile == IrProfile::Auto
         || result.ir_profile == IrProfile::Raw
             && (result.request.is_some() || result.provider.is_some())
     {
@@ -230,4 +229,10 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
         _ => return None,
     }
     Some(result)
+}
+
+impl Options {
+    pub(super) fn coefficient_paradigm(&self) -> CoefficientParadigm {
+        self.paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM)
+    }
 }

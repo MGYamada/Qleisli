@@ -260,12 +260,28 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
     let mut declaration = None;
     let result = match result {
         Ok(Success::Checked(report)) => super::check_report::project_json(&report),
-        Ok(Success::Distribution { probabilities, .. }) => distribution_json(probabilities),
+        Ok(Success::Distribution {
+            probabilities,
+            coefficient_paradigm,
+            ..
+        }) => distribution_json(probabilities).map(|mut result| {
+            result.pop();
+            result.push_str(&super::check_report::coefficient_json(coefficient_paradigm));
+            result.push('}');
+            result
+        }),
         Ok(Success::Samples {
             shots,
             seed,
             execution_steps,
-        }) => Ok(samples_json(&shots, seed, execution_steps, ",")),
+            coefficient_paradigm,
+        }) => {
+            let mut result = samples_json(&shots, seed, execution_steps, ",");
+            result.pop();
+            result.push_str(&super::check_report::coefficient_json(coefficient_paradigm));
+            result.push('}');
+            Ok(result)
+        }
         Ok(Success::Artifact(super::artifacts::Success::Emitted(path, report))) => {
             report.json(Some(&path))
         }

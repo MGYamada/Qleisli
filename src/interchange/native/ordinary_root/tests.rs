@@ -146,7 +146,10 @@ fn reject_request_both_readers(kernel: &Kernel, artifact: &[u8], original: &Requ
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 fn actual_typed_result_graph_and_all_histories_reach_native_acceptance() {
-    let (kernel, log) = Kernel::selected(Edition::E2026).unwrap().recording();
+    let (kernel, log) = Kernel::selected(Edition::E2026)
+        .unwrap()
+        .with_coefficient_paradigm(CoefficientParadigm::R3)
+        .recording();
     let requested = request();
     let bytes = requested.encode().unwrap();
     assert_eq!(Request::decode(&bytes).unwrap(), requested);
@@ -158,8 +161,18 @@ fn actual_typed_result_graph_and_all_histories_reach_native_acceptance() {
     assert_eq!(program.ordinary_result(), Some(&requested));
     assert_eq!(program.clone().ordinary_result(), Some(&requested));
     assert_eq!(program.native.mode(), "--ordinary-root-check");
-    assert!(kernel.check_program(&program).is_err());
+    assert!(!program.has_raw_execution_check());
+    let checked = kernel.check_program(&program).unwrap();
+    assert_eq!(checked.program().ordinary_result(), Some(&requested));
+    assert_eq!(
+        checked.program().coefficient_paradigm(),
+        Some(CoefficientParadigm::R3)
+    );
     assert!(log.summary().complete());
+    assert_eq!(
+        log.summary().coefficient_paradigm(),
+        Some(CoefficientParadigm::R3)
+    );
     // Original untyped checking must not erase the source/type request.
     assert!(kernel.check(proposed.artifact(), None).is_err());
     let invalid = proposal(&measured(true));

@@ -215,6 +215,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
         Ok(source_commands::Success::Distribution {
             probabilities,
             exact_zeros,
+            ..
         }) => {
             use std::fmt::Write as _;
             let exact_zeros = match exact_zeros {

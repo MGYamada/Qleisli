@@ -3,7 +3,10 @@
 
 use std::cell::RefCell;
 
-use super::{Error, native_context::Mode};
+use super::{
+    Error,
+    native_context::{Mode, VerificationMode},
+};
 
 #[derive(Default)]
 pub struct Trace {
@@ -14,7 +17,7 @@ pub struct Trace {
 pub struct Request {
     pub identity: String,
     pub subject: Option<String>,
-    pub obligation: &'static str,
+    pub obligation: String,
     pub edition: Option<u32>,
     pub scope: Option<&'static str>,
     pub decision: &'static str,
@@ -38,14 +41,19 @@ pub fn capture<T>(action: impl FnOnce() -> T) -> (T, Trace) {
     (result, ACTIVE.take().expect("active trace"))
 }
 
-pub(super) fn pending(identity: &str, mode: Mode, packet: &[u8]) -> Option<Request> {
+pub(super) fn pending(
+    identity: &str,
+    mode: impl Into<VerificationMode>,
+    packet: &[u8],
+) -> Option<Request> {
     ACTIVE.with_borrow_mut(|active| {
         let trace = active.as_mut()?;
         if trace.requests.len() >= 128 {
             trace.omitted += 1;
             return None;
         }
-        let source = if mode == Mode::OpenQasmPlacement {
+        let mode = mode.into();
+        let source = if mode.base == Mode::OpenQasmPlacement {
             packet.strip_prefix(b"QTP1").and_then(|body| {
                 let length = word(body, 0)? as usize;
                 body.get(12..12usize.checked_add(length)?)
@@ -66,10 +74,10 @@ pub(super) fn pending(identity: &str, mode: Mode, packet: &[u8]) -> Option<Reque
         Some(Request {
             identity: identity.to_owned(),
             subject,
-            obligation: mode.argument(),
+            obligation: mode.argument().into_owned(),
             edition: envelope.and_then(|source| word(source, 0)),
             scope,
-            decision: mode.status(),
+            decision: mode.base.status(),
             diagnostic: None,
         })
     })

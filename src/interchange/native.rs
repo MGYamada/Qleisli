@@ -26,7 +26,7 @@ pub use reporting::NativeDecisionSummary;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::native_context::{CheckedContext, Mode};
+use super::native_context::{CheckedContext, Mode, VerificationMode};
 use super::{Encoder, Error, Imported, Result, RootInterface, Version};
 use crate::edition::Edition;
 use crate::ir::RawProgram;
@@ -50,6 +50,7 @@ pub(crate) struct Subject {
     request: Option<Arc<[u8]>>,
     checker: PathBuf,
     decisions: Option<DecisionLog>,
+    finite_selection: Option<CoefficientParadigm>,
 }
 
 impl Subject {
@@ -70,6 +71,7 @@ impl NativeChecked {
             edition: self.edition(),
             executable: self.checker().to_owned(),
             decisions: self.subject.decisions.clone(),
+            finite_selection: self.context.finite_paradigm(),
         }
     }
     pub fn edition(&self) -> Edition {
@@ -178,6 +180,7 @@ pub struct Kernel {
     edition: Edition,
     executable: PathBuf,
     decisions: Option<DecisionLog>,
+    finite_selection: Option<CoefficientParadigm>,
 }
 
 /// Metadata for a fresh native decision and its decoded execution view.
@@ -215,7 +218,27 @@ impl Kernel {
             edition,
             executable: executable.as_ref().to_owned(),
             decisions: None,
+            finite_selection: None,
         }
+    }
+
+    /// Select the exact domain for finite checks issued by this checker.
+    pub fn with_coefficient_paradigm(mut self, paradigm: CoefficientParadigm) -> Self {
+        self.finite_selection = Some(paradigm);
+        self
+    }
+
+    fn rechecking(&self, original: CheckedContext) -> Result<Self> {
+        if self.finite_selection.is_some() && self.finite_selection != original.finite_paradigm() {
+            return Err(Error::new(
+                "coefficient_domain",
+                "the requested paradigm differs from the original native decision",
+            ));
+        }
+        Ok(Self {
+            finite_selection: original.finite_selection(),
+            ..self.clone()
+        })
     }
 
     /// Requested constitutional edition, independently of the selected executable.
@@ -232,6 +255,7 @@ impl Kernel {
                 edition: self.edition,
                 executable: self.executable.clone(),
                 decisions: Some(decisions.clone()),
+                finite_selection: self.finite_selection,
             },
             decisions,
         )
@@ -266,6 +290,18 @@ impl Kernel {
         request: Option<&[u8]>,
         paradigm: CoefficientParadigm,
     ) -> Result<Checked> {
+        if self
+            .finite_selection
+            .is_some_and(|selection| selection != paradigm)
+        {
+            return Err(Error::new(
+                "coefficient_domain",
+                "the requested paradigm differs from the checker selection",
+            ));
+        }
+        if self.finite_selection.is_some() {
+            return self.check_mode(artifact, request, Mode::Ordinary.argument());
+        }
         self.check_mode(
             artifact,
             request,
@@ -301,6 +337,15 @@ impl Kernel {
             "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check" => {
                 program.execution_view_description()?
             }
+            "--ordinary-root-check" => {
+                let request = program.ordinary_result().ok_or_else(|| {
+                    Error::format("ordinary recheck requires the complete retained request")
+                })?;
+                super::execution_view::finite::ordinary_root::complete(
+                    program.execution_view_graph(),
+                    request,
+                )?
+            }
             "--runtime-root-check" => {
                 let request = program.runtime_result().ok_or_else(|| {
                     Error::format("runtime recheck requires the complete retained request")
@@ -326,7 +371,9 @@ impl Kernel {
                 ));
             }
         };
-        let subject = self.subject(program.artifact(), program.request())?;
+        let subject = self
+            .rechecking(program.native.context)?
+            .subject(program.artifact(), program.request())?;
         let native = Self::submit_subject(
             subject,
             mode,
@@ -453,6 +500,7 @@ impl Kernel {
             request: request.map(Arc::from),
             checker,
             decisions: self.decisions.clone(),
+            finite_selection: self.finite_selection,
         }))
     }
 
@@ -484,17 +532,24 @@ impl Kernel {
         view: Option<super::native_packet::View<'_>>,
     ) -> Result<NativeChecked> {
         let request = &subject.request;
+        let mode = VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?;
         let (packet, scope) = Self::encode_subject(&subject, view)?;
         let decision = runtime::check_mode(
             subject.checker(),
             packet,
             request.is_some(),
-            mode,
+            &mode.argument(),
             scope,
             subject.edition,
         )?;
         if let Some(decisions) = &subject.decisions {
-            decisions.record(subject.checker(), mode, request.is_some(), scope);
+            decisions.record(
+                subject.checker(),
+                decision.context.mode(),
+                request.is_some(),
+                decision.context.scope(),
+                decision.context.finite_paradigm(),
+            );
         }
         Ok(NativeChecked {
             subject,
@@ -738,8 +793,10 @@ impl AcceptedProgram {
     }
 
     pub(crate) fn has_raw_execution_check(&self) -> bool {
-        (self.native.mode() == "--qirf-native" || self.coefficient_paradigm().is_some())
-            && self.native.context.scope() == super::native_packet::Scope::Execution
+        matches!(
+            self.native.mode(),
+            "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check"
+        ) && self.native.context.scope() == super::native_packet::Scope::Execution
     }
     pub fn edition(&self) -> Edition {
         self.native.edition()

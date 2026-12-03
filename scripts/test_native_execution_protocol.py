@@ -49,10 +49,20 @@ def check_response_contexts():
     assert set(MODES) == check_native_dispatch(ROOT)
     for mode, (claim, scopes) in MODES.items():
         for scope in scopes:
-            frame = f'qleisli.native-result 3\n{claim}\n2026\n{VERSION}\n{mode}\n{scope}\n42\n'.encode()
+            if mode == '--coefficient-check':
+                payload = ('R_infty',)
+                malformed = (('R_infinity',), ('R_3', 'R_3-inclusion'))
+            elif mode == '--hierarchy-coefficient-check':
+                payload = ('R_infty', '0', '42')
+                malformed = (('R_infty', '4', '42'), ('R_3', '0', '042'))
+            else:
+                payload = ('42',)
+                malformed = (('042',), ('42 ',))
+            header = f'qleisli.native-result 3\n{claim}\n2026\n{VERSION}\n{mode}\n{scope}\n'.encode()
+            frame = header + ('\n'.join(payload) + '\n').encode()
             context = dict(edition='2026', product=VERSION, mode=mode, scope=scope)
             reply = parse_reply(frame, **context)
-            assert reply.claim == claim and reply.payload == ('42',)
+            assert reply.claim == claim and reply.payload == payload
             assert (reply.context.edition, reply.context.product, reply.context.mode,
                     reply.context.scope) == ('2026', VERSION, mode, scope)
             for changed in (
@@ -63,8 +73,7 @@ def check_response_contexts():
                     frame.replace(mode.encode(), b'--unknown-native-mode'),
                     frame.replace(f'\n{scope}\n'.encode(), b'\nwrong-scope\n'),
                     frame.replace(f'\n{claim}\n'.encode(), b'\nunverified\n'),
-                    frame.replace(b'\n42\n', b'\n042\n'),
-                    frame.replace(b'\n42\n', b'\n42 \n'),
+                    *(header + ('\n'.join(bad) + '\n').encode() for bad in malformed),
                     frame[:-1], frame + b'\n', frame + b'extra\n'):
                 try:
                     parse_reply(changed, **context)
@@ -183,6 +192,20 @@ def finite(probe):
         probe.check('--qirf-native', bad, error='format')
     for edition in (0, 2027, 2**32 - 1):
         probe.check('--qirf-native', good[:4] + struct.pack('<I', edition) + good[8:], error='edition')
+
+
+def finite_selection(kernel):
+    row = json.loads((FIXTURE / 'finite-graph-vectors.json').read_text())[0]
+    body = envelope('2026', inner(row['artifact']), qdv(row['view']))
+    probe = Probe(kernel, edition='2026')
+    for selector in ('--qirf-native+R_3', '--qirf-native+R_infty'):
+        reply = probe.check(selector, body, 'execution')
+        assert reply.context.mode == selector
+    for selector in ('--qirf-r3-check+R_infty', '--hierarchy-pending+R_infty',
+                     '--qirf-native+R_infinity', '--qirf-native+R_3+R_infty'):
+        result, frame = probe.request(selector, body)
+        assert (result.returncode, frame) == (1, b'qleisli.native-result 3\nerror\nformat\n')
+    return probe.count + 4
 
 
 def contracts(probe):
@@ -310,7 +333,8 @@ def main():
     contracts(probe)
     callers(probe)
     qmatch(probe)
-    print(f'VerificationRequest v1 finite/contract/caller/qmatch checks: {probe.count} passed')
+    count = probe.count + finite_selection(args.kernel.resolve())
+    print(f'VerificationRequest v1 finite/contract/caller/qmatch checks: {count} passed')
 
 
 if __name__ == '__main__':

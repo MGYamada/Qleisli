@@ -61,6 +61,32 @@ fn recheck_retains_original_request_interface_and_graph_allocations() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn recheck_uses_the_original_coefficient_domain() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let restricted = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let original = restricted
+        .check(ARTIFACT, Some(REQUEST))
+        .unwrap()
+        .into_program();
+    let rebound = kernel.check_program(&original).unwrap();
+    assert_eq!(
+        rebound.program().coefficient_paradigm(),
+        Some(CoefficientParadigm::R3)
+    );
+    let wide = kernel.with_coefficient_paradigm(CoefficientParadigm::RInfinity);
+    assert_eq!(
+        wide.check_program(&original).unwrap_err().code,
+        "coefficient_domain"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn recheck_rejects_divergent_retained_graph_and_metadata() {
     let kernel = Kernel::selected(Edition::E2026).unwrap();
     for mutation in 0..4 {

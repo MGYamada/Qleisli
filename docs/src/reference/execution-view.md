@@ -422,16 +422,21 @@ Rules:
 
 ## The finite graph view
 
-`verify-ir --paradigm=R_3` and `verify-ir --paradigm=R_infty` select the
-finite native admission mode. Selected `check`, `run` and `sample` with
-`--ir-profile=raw` accept the same choices for an ordinary finite proposal.
-The native mode is bound to the original artifact, request and execution view
-and retained when the handle is rechecked. The report names that mode's
-domain. Finite QIRF carries the legacy four-coordinate domain, which embeds
-in both choices before sparse wire capacity limits apply. The Lean theorem
+`check`, `run`, `sample` and `emit-ir` on projects, and `verify-ir` on
+finite QIRF, use `R_infty` by default. Use `--paradigm=R_3` to restrict
+admission. Selected Raw source uses the same choice, including typed roots.
+The QLR1 selector includes the native obligation and the domain, for example
+`--ordinary-root-check+R_infty`. Lean keeps the original artifact, request,
+and execution-view checks and returns the exact selector after success. The
+host matches the selector and the QLR1 digest before issuing the handle.
+The report names the domain confirmed by Lean. Rechecks retain the original
+domain and the complete original typed request.
+
+Finite QIRF carries the legacy four-coordinate domain, which embeds in both
+choices before sparse wire capacity limits apply. The Lean theorem
 `FiniteCoefficientEmbedding.legacy_basis_denotation` equates the two complex
 interpretations on all coordinate tuples, including their global phase.
-Higher dyadic phases use an explicit hierarchy request.
+Higher dyadic phases use the selected hierarchy profile.
 
 When migrating a finite artifact between QIRF versions, the Rust adapter
 submits the original and converted bytes under scope 1 with the same request
@@ -655,15 +660,15 @@ scope 1. Each mode reads its own kind of original payload:
 | `--instrument-pending` | An instrument |
 | `--qpe-instrument-pending` | A named QPE instrument |
 
-### Explicit coefficient paradigm
+### Coefficient paradigm
 
 Selected hierarchy checks and runs accept `--paradigm=R_3` or
 `--paradigm=R_infty` with `--ir-profile=hierarchy` for pure requests and
 composed preparation, circuit and readout requests. Sampling a composed
 instrument accepts the same selection. The CLI also accepts `R_infinity`
 as an input alias. The result reports the paradigm confirmed by Lean
-as `coefficient_paradigm`. Omitting the flag selects the existing
-hierarchy-request behavior.
+as `coefficient_paradigm`. Pure and composed hierarchy requests default to
+`R_infty`. Named QPE retains its dedicated verification mode.
 
 The `--hierarchy-coefficient-check` mode reads two bytes before the
 original hierarchy payload. The first byte selects R₃ (0) or R∞ (1).
@@ -678,7 +683,7 @@ The same QLR1 digest binds the tags, artifact, request, view and edition.
 Lean first checks the underlying request and compares its execution view.
 It reconstructs structural phases in the bounded canonical sparse carrier.
 R₃ admits reduced phase keys of exponent at most three. R∞ admits the
-supported sparse phases. With an explicit selection, literal `phase[j,k]`
+supported sparse phases. In the selected hierarchy profile, literal `phase[j,k]`
 uses a 32-bit numerator, `k <= 1000000`, and `j < 2^k`. The compiler and
 Lean use the numerator's bit length to validate this range. The compared view
 retains both literal coordinates, and Lean normalizes the phase into the
@@ -692,7 +697,7 @@ exact dyadic values with the sparse phase-key comparator. For example,
 The compared execution view keeps the literal coordinates from the actual
 artifact. Lean also compares the ordered interfaces and child obligations.
 
-With an explicit coefficient selection, Lean reconstructs each requested
+In the coefficient-checking mode, Lean reconstructs each requested
 `ctrl` call's action using canonical sparse coefficients. Checked finite
 leaves enter this action through the canonical R₃ embedding. Structural
 phases enter with their exact dyadic coordinates. The sector check requires

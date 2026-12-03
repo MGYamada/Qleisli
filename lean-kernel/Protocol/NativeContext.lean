@@ -351,9 +351,10 @@ def payload : (mode : Mode) → Value mode → Nat → List String
     [work, counts.reserved, counts.reset, counts.gates, counts.swaps, counts.tGates,
       counts.measurements].map toString
 
-def successLines (mode : Mode) (decision : Decision mode) (work : Nat) : List String :=
+def successLines (mode : Mode) (decision : Decision mode) (work : Nat)
+    (selector : Option String := none) : List String :=
   ["qleisli.native-result 3",mode.status,toString decision.edition.code,productVersion,
-    mode.name,decision.scope.name] ++ payload mode decision.value work
+    selector.getD mode.name,decision.scope.name] ++ payload mode decision.value work
 
 structure Reply where
   success : Bool

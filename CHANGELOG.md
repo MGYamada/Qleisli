@@ -27,8 +27,9 @@ development milestones from the scope of their evidence.
   coefficients and retain explicit R₃ domain restrictions (#309).
 - Bind canonical inclusion from a live R₃ hierarchy to the same exact
   request and immutable R∞ execution view in a fresh Lean check (#309).
-- Bind explicit `R_3` or `R_infty` selection to finite `verify-ir` and selected
-  Raw execution through Lean's native request context (#309).
+- Default to `R_infty` for project, Raw QIRF and composed hierarchy checks.
+  Bind `--paradigm=R_3` or `--paradigm=R_infty` to the original Lean decision,
+  including typed roots and rechecks (#309).
 - Verify finite QIRF format conversions against the original Lean-checked
   execution view, preserving exact relative and global phase (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns

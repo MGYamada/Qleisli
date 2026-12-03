@@ -42,14 +42,15 @@ impl Kernel {
             ));
         }
         let expected = original.execution_view_description()?;
-        self.check_bound_with_view(
-            artifact,
-            original.request(),
-            original.native.mode(),
-            Prepared::description,
-            None,
-            Some(&expected),
-        )
+        self.rechecking(original.native.context)?
+            .check_bound_with_view(
+                artifact,
+                original.request(),
+                original.native.mode(),
+                Prepared::description,
+                None,
+                Some(&expected),
+            )
     }
 
     pub(super) fn check_bound(

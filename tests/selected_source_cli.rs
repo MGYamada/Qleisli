@@ -240,19 +240,34 @@ fn selected_qmatch_calls_preserve_interference_and_choose_original_runtime_lower
         {
             let calls = log.calls();
             assert!(
-                calls.iter().any(|mode| mode == "--qirf-contract"),
+                calls.iter().any(|mode| mode == "--qirf-contract+R_infty"),
                 "{calls:?}"
             );
             assert!(
-                calls.iter().any(|mode| mode == "--qmatch-source-v5-check"),
+                calls
+                    .iter()
+                    .any(|mode| mode == "--qmatch-source-v5-check+R_infty"),
                 "{calls:?}"
             );
             assert!(
-                calls.iter().all(|mode| mode != "--runtime-root-check"),
+                calls
+                    .iter()
+                    .all(|mode| !mode.starts_with("--runtime-root-check")),
                 "{calls:?}"
             );
         }
     }
+    let text = result(
+        selected("run", &files.0.join("main.qli"), "main::route")
+            .args(["--nat=n=1", "--ir-profile=raw", "--paradigm=R_3"])
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap(),
+        "run",
+        true,
+    );
+    distribution(&text, &[(&[true, false], 1.0)]);
+    assert!(text.contains("\"coefficient_paradigm\":\"R_3\""), "{text}");
     let text = result(
         selected("check", &files.0.join("main.qli"), "main::unrelated")
             .arg("--ir-profile=raw")
@@ -754,7 +769,7 @@ fn selected_caller_h_request_rejects_x_once_without_a_raw_retry() {
         }
         log.attach(&mut command, true);
         let text = result(command.output().unwrap(), "check", success);
-        assert_eq!(log.calls(), ["--hierarchy-request-pending"], "{text}");
+        assert_eq!(log.calls(), ["--hierarchy-coefficient-check"], "{text}");
         if success {
             scope(&text, "main::f", "hierarchy");
             let actual_checker = std::fs::canonicalize(log.files.0.join("native")).unwrap();
@@ -1476,7 +1491,7 @@ fn selected_hierarchy_checks_the_original_control_roles_on_the_executed_graph() 
     let text = result(command.output().unwrap(), "check", false);
     assert!(text.contains("\"code\":\"contract\""), "{text}");
     #[cfg(unix)]
-    assert_eq!(log.calls(), ["--hierarchy-control-pending"]);
+    assert_eq!(log.calls(), ["--hierarchy-coefficient-check"]);
 
     let text = result(
         selected("run", &positive, "main::route")
@@ -1689,18 +1704,21 @@ fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
     let files = SourceRoot::new(&fourier.replacen(original_header, "fourier[const n: Nat]", 1));
     let checker = format!("--lean-kernel={}", kernel().display());
     for (width, paradigm, accepted) in [
-        (2, "R_3", true),
-        (3, "R_3", true),
-        (4, "R_3", false),
-        (4, "R_infty", true),
+        (2, Some("R_3"), true),
+        (3, Some("R_3"), true),
+        (4, Some("R_3"), false),
+        (4, Some("R_infty"), true),
+        (4, None, true),
     ] {
-        let output = selected("check", &files.0.join("main.qli"), "main::fourier")
+        let mut command = selected("check", &files.0.join("main.qli"), "main::fourier");
+        command
             .args(["--ir-profile=hierarchy", &checker])
-            .arg(format!("--nat=n={width}"))
-            .arg(format!("--paradigm={paradigm}"))
-            .output()
-            .unwrap();
-        let report = result(output, "check", accepted);
+            .arg(format!("--nat=n={width}"));
+        if let Some(paradigm) = paradigm {
+            command.arg(format!("--paradigm={paradigm}"));
+        }
+        let report = result(command.output().unwrap(), "check", accepted);
+        let paradigm = paradigm.unwrap_or("R_infty");
         if accepted {
             assert!(
                 report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
@@ -1835,6 +1853,10 @@ fn selected_raw_uses_the_native_coefficient_selection_through_execution() {
             result(command.output().unwrap(), action, true)
         };
         let baseline = invoke(None);
+        assert_eq!(baseline, invoke(Some("R_infty")));
+        let default_field = ",\"coefficient_paradigm\":\"R_infty\"";
+        assert_eq!(baseline.matches(default_field).count(), 1);
+        let baseline = baseline.replacen(default_field, "", 1);
         for paradigm in ["R_3", "R_infty"] {
             let explicit = invoke(Some(paradigm));
             let field = format!(",\"coefficient_paradigm\":\"{paradigm}\"");

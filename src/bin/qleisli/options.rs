@@ -49,13 +49,14 @@ pub(super) const USAGE: &str = "usage:
 source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; --qrate
   --lean-kernel=PATH selects the required native Lean verifier (or set QLEISLI_KERNEL).
   Use an explicitly built/audited native kernel. No automatic download or fallback.
+  --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).
   --qrate selects the explicit [source].root in the selected directory's Qlirgo.toml.
   Byte limits are positive decimal integers; defaults: 1048576/file, 16777216/project.
   Bounded projects allow max(64, project byte limit / 1024) directory entries.
   --legacy-source-limits cannot be combined with explicit byte limits.
 selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::FUNCTION
   --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy
-  --paradigm=R_3|R_infty selects exact coefficients for a hierarchy request or a finite Raw proposal.
+  --paradigm=R_3|R_infty selects exact coefficients; the default is R_infty.
   --operation-type=NAME.PARAMETER=TYPE binds a provider's own Basis parameters.
   --type binds exact ordinary Basis types; it is distinct from runtime --basis.
   --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL
@@ -99,6 +100,8 @@ pub(super) fn natural<T: std::str::FromStr>(text: &str) -> Option<T> {
     }
 }
 
+pub(super) const DEFAULT_COEFFICIENT_PARADIGM: CoefficientParadigm = CoefficientParadigm::RInfinity;
+
 pub(super) fn coefficient_paradigm(value: &str) -> Option<CoefficientParadigm> {
     match value {
         "R_3" => Some(CoefficientParadigm::R3),
@@ -112,10 +115,11 @@ impl Options {
         &self,
         edition: qleisli::edition::Edition,
     ) -> Result<qleisli::interchange::native::Kernel, qleisli::interchange::Error> {
-        match &self.lean_kernel {
-            Some(path) => Ok(qleisli::interchange::native::Kernel::new(path, edition)),
-            None => qleisli::interchange::native::Kernel::selected(edition),
-        }
+        let kernel = match &self.lean_kernel {
+            Some(path) => qleisli::interchange::native::Kernel::new(path, edition),
+            None => qleisli::interchange::native::Kernel::selected(edition)?,
+        };
+        Ok(kernel.with_coefficient_paradigm(self.paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM)))
     }
 
     pub fn requested_edition(
@@ -192,8 +196,8 @@ impl Options {
             || matches!(command, "emit-ir" | "verify-ir") && (shots.is_some() || seed.is_some())
             || command == "verify-ir" && (legacy || source.is_some() || project.is_some())
             || matches!(command, "verify-ir" | "doc") && qrate
-            || command == "doc" && lean_kernel.is_some()
-            || command != "verify-ir" && (edition.is_some() || paradigm.is_some())
+            || command == "doc" && (lean_kernel.is_some() || paradigm.is_some())
+            || command != "verify-ir" && edition.is_some()
             || command != "run" && show_exact_zeros
         {
             return None;

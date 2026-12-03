@@ -370,12 +370,6 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         program.instantiate_with_types(&options.entry, types, options.ns.clone(), operations)?
     };
     if typed {
-        if options.paradigm.is_some() {
-            return Err(Failure::new(
-                "unsupported",
-                "explicit coefficient selection requires the finite Raw proposal or hierarchy request transport",
-            ));
-        }
         if options.command == "emit-proposal" {
             return Err(Failure::new(
                 "unsupported",
@@ -388,10 +382,8 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
                 "--basis is quantum hierarchy input, not ordinary data",
             ));
         }
-        let compiled = instantiation.compile_runtime_with_kernel(&native::Kernel::new(
-            kernel_path(options)?,
-            program.edition(),
-        ))?;
+        let kernel = finite_kernel(options, kernel_path(options)?, program.edition());
+        let compiled = instantiation.compile_runtime_with_kernel(&kernel)?;
         if matches!(options.command.as_str(), "run" | "sample")
             && compiled.runtime_parameters() != 0
         {
@@ -402,7 +394,10 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         }
         return Ok(PreparedIr::Runtime(Box::new(compiled)));
     }
-    let source = if options.paradigm.is_some() && options.ir_profile == IrProfile::Hierarchy {
+    let source = if options.command != "emit-proposal"
+        && options.provider.is_none()
+        && (options.ir_profile == IrProfile::Hierarchy || options.request.is_some())
+    {
         instantiation.elaborate_with_sparse_phases()?
     } else {
         instantiation.elaborate()?
@@ -411,7 +406,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         qleisli::contract::exact::Budget::new(qleisli::contract::DEFAULT_EXACT_WORK);
     let source = if source.has_function_contracts() {
         source.check_function_contracts(
-            &native::Kernel::new(kernel_path(options)?, source.edition()),
+            &finite_kernel(options, kernel_path(options)?, source.edition()),
             &mut source_budget,
         )?
     } else {
@@ -454,7 +449,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         }
         // Full Raw capability checking is mandatory. A failure is final.
         let proposal = if source.has_operation_meanings() {
-            let kernel = native::Kernel::new(kernel_path(options)?, source.edition());
+            let kernel = finite_kernel(options, kernel_path(options)?, source.edition());
             source
                 .check_operation_meanings(&kernel, &mut source_budget)?
                 .lower_raw(&kernel, &mut source_budget)?
@@ -463,7 +458,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             source.lower_raw()?
         } else {
             source.lower_raw_with_kernel(
-                &native::Kernel::new(kernel_path(options)?, source.edition()),
+                &finite_kernel(options, kernel_path(options)?, source.edition()),
                 &mut source_budget,
             )?
         };
@@ -499,7 +494,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
     let proposal = if source.has_operation_meanings() {
         source
             .check_operation_meanings(
-                &native::Kernel::new(kernel_path(options)?, source.edition()),
+                &finite_kernel(options, kernel_path(options)?, source.edition()),
                 &mut source_budget,
             )?
             .lower_hierarchy()?
@@ -543,14 +538,17 @@ fn kernel_path(options: &Options) -> Result<PathBuf> {
             )
         })
 }
+fn finite_kernel(
+    options: &Options,
+    path: PathBuf,
+    edition: qleisli::edition::Edition,
+) -> native::Kernel {
+    native::Kernel::new(path, edition).with_coefficient_paradigm(options.coefficient_paradigm())
+}
+
 fn raw_execute(options: &Options, proposal: &RawSourceProposal, kernel: PathBuf) -> Result<String> {
-    let kernel = native::Kernel::new(kernel, proposal.source().edition());
-    let checked = match options.paradigm {
-        Some(paradigm) => kernel
-            .check_finite_in_paradigm(proposal.payload(), proposal.proposal().request(), paradigm)?
-            .into_program(),
-        None => kernel.accept(proposal.proposal())?,
-    };
+    let kernel = finite_kernel(options, kernel, proposal.source().edition());
+    let checked = kernel.accept(proposal.proposal())?;
     proposal.validate_source_steps(&checked)?;
     let mut result = match options.command.as_str() {
         "check" => fields(
@@ -669,12 +667,12 @@ fn hierarchy_execute(
                 binding.request(),
                 binding.candidate(),
             ),
-            (PreparedRequest::Composition { bytes, .. }, Some(paradigm)) => {
-                kernel.check_instrument_native_in_paradigm(proposal.payload(), bytes, paradigm)
-            }
-            (PreparedRequest::Composition { bytes, .. }, None) => {
-                kernel.check_instrument_native(proposal.payload(), bytes)
-            }
+            (PreparedRequest::Composition { bytes, .. }, _) => kernel
+                .check_instrument_native_in_paradigm(
+                    proposal.payload(),
+                    bytes,
+                    options.coefficient_paradigm(),
+                ),
         }
         .map_err(checking_error)?;
         proposal.validate_initialization_moves_native(&checked)?;
@@ -735,25 +733,15 @@ fn hierarchy_execute(
         let PreparedRequest::Composition { bytes, .. } = request else {
             unreachable!("named QPE requires an observing entry during preparation")
         };
-        let checked = match (
-            options.paradigm,
-            proposal.source().has_control_obligations(),
-        ) {
-            (Some(paradigm), true) => {
-                proposal.check_pure_in_paradigm_with_native(&kernel, bytes, paradigm)?
-            }
-            (None, true) => proposal.check_pure_with_native(&kernel, bytes)?,
-            (paradigm, false) => {
-                let checked = match paradigm {
-                    Some(paradigm) => {
-                        kernel.check_against_native_in_paradigm(proposal.payload(), bytes, paradigm)
-                    }
-                    None => kernel.check_against_native(proposal.payload(), bytes),
-                }
+        let paradigm = options.coefficient_paradigm();
+        let checked = if proposal.source().has_control_obligations() {
+            proposal.check_pure_in_paradigm_with_native(&kernel, bytes, paradigm)?
+        } else {
+            let checked = kernel
+                .check_against_native_in_paradigm(proposal.payload(), bytes, paradigm)
                 .map_err(checking_error)?;
-                proposal.validate_pure_source_steps(&checked)?;
-                checked
-            }
+            proposal.validate_pure_source_steps(&checked)?;
+            checked
         };
         let coefficient = coefficient_field(&checked);
         if options.command == "check" {

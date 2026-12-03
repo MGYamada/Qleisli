@@ -25,6 +25,14 @@ fn path_text(path: &Path) -> String {
     }
 }
 
+pub(super) fn coefficient_json(
+    paradigm: Option<qleisli::interchange::native::CoefficientParadigm>,
+) -> String {
+    paradigm.map_or_else(String::new, |paradigm| {
+        format!(",\"coefficient_paradigm\":{}", quoted(paradigm.as_str()))
+    })
+}
+
 pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagnostic> {
     let native = report.native_decisions();
     let paths = native
@@ -34,8 +42,9 @@ pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagno
         .join(",");
     let entry_request = report.entry_request_checked();
     let source_body = scope_json(report.entry_source_body_scope());
+    let coefficient = coefficient_json(native.coefficient_paradigm());
     Ok(format!(
-        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"unpinned\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false}}",
+        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"unpinned\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false{coefficient}}}",
         native.decisions(),
         native.requests_checked(),
         native.complete(),
@@ -69,6 +78,9 @@ pub(super) fn project_text(root: &Path, report: &ProjectCheckReport) -> String {
         native.requests_checked(),
     )
     .unwrap();
+    if let Some(paradigm) = native.coefficient_paradigm() {
+        writeln!(text, "coefficient paradigm: {}", paradigm.as_str()).unwrap();
+    }
     if !native.complete() {
         text.push_str(
             "native decision metadata truncated; counts and checker paths may be incomplete\n",

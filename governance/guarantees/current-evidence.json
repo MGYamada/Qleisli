@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.30.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "dc95dc376903199220004fc343c4802e1384aff74206e667da3bab96a7562726",
+      "sha256": "a13caa45a16ceb8fe60a72cac8f386ec5afb87daa0077db396d89721a2ec619c",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -466,7 +466,7 @@
         "lean-kernel/Protocol/InstrumentContract.lean": "f04dc1ed0a7ea2ad1922a3db3250e08511e30594eeed5b821099cdf0cdc54f5b",
         "lean-kernel/Protocol/Layout.lean": "4107974670f6da2fd205b90ddfb9f927b6b26cca98ec8e3685d04b59e4c683b6",
         "lean-kernel/Protocol/NativeContext/Bindings.lean": "635aed3fbb5ffa35f9ca7170fb84c711378121ff721c9cdb4772d08215f40bbf",
-        "lean-kernel/Protocol/NativeContext.lean": "07edac2e6e23eefcbb95bf9f9353628dcd295cf1feba9e5f7e353fbb6cfa0d83",
+        "lean-kernel/Protocol/NativeContext.lean": "8109fe2856dce6eb75b87c1e2cc4ef5a3bde684395c6c8f6d43e886867b4399e",
         "lean-kernel/Protocol/NativeContract.lean": "4be18feace681f3d94a5c6c3dd58238d90ff910fb2086feedb953ba81274e377",
         "lean-kernel/Protocol/Observation.lean": "2b443801de48698dffd94de3223a21f5b39d93d319d2694a1ef966ddcc384605",
         "lean-kernel/Protocol/OrdinaryRoot.lean": "477ee9ec590405e6f85474248f017a428dd140d7d84a59804f7112a305b892a7",
@@ -479,7 +479,7 @@
         "lean-kernel/Protocol/RuntimeRoot.lean": "dcd9d09e33f5e6d165fb7c06584a1be32cf84922ffcb06ece23f7f18037f83df",
         "lean-kernel/Protocol/StreamedObservation.lean": "90745fbd89f92f68d344d82ffeae2d64780a4e76ff7c2544ac5ab1bbdd7ba9ca",
         "lean-kernel/Protocol/Validity.lean": "9cde3cb39ee7734154f599caa11ee371fe910c7d4a08f1948daafb889c493d47",
-        "lean-kernel/Protocol/VerificationRequest.lean": "1dd9e3241c9c140351adeaf31754c5b98518bb6fca1c303006dee60d3ebabb05",
+        "lean-kernel/Protocol/VerificationRequest.lean": "52920044de206d96a6215471d3b528e791c6ee88bbf62f9f8f4f3d4641088aff",
         "lean-kernel/Protocol.lean": "ce7948a2325de56eebbea0bd2136410f09e59e8b570b15fea7c631ccaff1f308",
         "lean-kernel/QleisliKernel/CodeSpace.lean": "824bb6df2a29e0eb671d0258a6e02cd071b63ebd50053705f5dc6d8bb49c7329",
         "lean-kernel/QleisliKernel/CoefficientParadigm.lean": "e7949aaa96659e8eab0aae1bc574243ed772475af90258b5c70721798636dd0e",
@@ -1140,12 +1140,12 @@
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "dea388f3737b07465179d2e47334aa50af3be65e634d776dddb54c481b7995de",
+      "lean/schema-registry.json": "136fda784cd38b764833d2361b863af3ecbd89cbe12f96ff260142b83b5b6780",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "b2924a39c9959fbc5742cf597846c24eec3bc699370b4936012c8bfd4e7ecc3d"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "4512fcb2e01b54bc546f4259abfcd47f4bd5d2da1303974c936584eca012c868"
     },
     "commands": [
       {
@@ -1158,7 +1158,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 5.924821291002445,
+        "seconds": 5.950717458006693,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1172,7 +1172,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 138.34960708301514,
+        "seconds": 114.58573924997472,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1215,7 +1215,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 5.283464667008957,
+      "seconds": 5.326164625003003,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1231,7 +1231,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtract.lean",
       "sha256": "451005a53ca4e5879d8c434fe037559d2d9791cb8f72e93d47e045eb32bde525"
     },
-    "source_revision_sha256": "dc95dc376903199220004fc343c4802e1384aff74206e667da3bab96a7562726",
+    "source_revision_sha256": "a13caa45a16ceb8fe60a72cac8f386ec5afb87daa0077db396d89721a2ec619c",
     "command": {
       "argv": [
         "lake",

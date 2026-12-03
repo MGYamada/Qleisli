@@ -656,7 +656,7 @@ fn json_check_and_run_have_golden_envelopes_in_every_flag_position() {
             if command == "run" {
                 assert_eq!(
                     text,
-                    "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[true],\"probability\":1}]}}\n"
+                    "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[true],\"probability\":1}],\"coefficient_paradigm\":\"R_infty\"}}\n"
                 );
             } else {
                 assert!(text.starts_with("{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":["), "{text}");
@@ -750,6 +750,14 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  Raw sampling also limits execution to 1000000 steps per shot and 10000000 steps per request.\n",
             ),
         )
+        .replace(
+            "  --qrate selects",
+            "  --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).\n  --qrate selects",
+        )
+        .replace(
+            "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n",
+            "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n  --paradigm=R_3|R_infty selects exact coefficients; the default is R_infty.\n",
+        )
         .replace(external_tools, "qlirgo/qlinties/qlifmt/qlidoc")
         .replace("Qargo.toml", "Qlirgo.toml")
         .replace(retired, "")
@@ -765,7 +773,9 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  qleisli engineering compare-instrument ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]\n",
                 "  qleisli engineering compare-openqasm3 TARGET --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]\n",
                 "  qleisli engineering compare-openqasm3-gate TARGET --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]\n"
-            ), verify_ir = verify_ir.replace("<artifact-file>", "<artifact-file> --edition=2026")),
+            ), verify_ir = verify_ir
+                .replace("<artifact-file>", "<artifact-file> --edition=2026")
+                .replace("[--against=REQUEST]", "[--against=REQUEST] [--paradigm=R_3|R_infty]")),
         )
         .replace(
             "<file|-> --input=<qasm|qirf|qli>",
@@ -1148,4 +1158,58 @@ fn wide_control_call_reports_the_same_limited_width_at_the_call_in_both_routes()
         assert!(json.contains("ctrl call has 7 input bits"), "{json}");
         assert!(json.contains(&format!("\"line\":{line}")), "{json}");
     }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn project_and_raw_commands_report_the_lean_selected_coefficient_domain() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/project-coefficient-selection-v031/attempt-01/main.qli"
+    );
+    let root = SourceRoot::new(source);
+    let invoke = |action: &str, path: &std::path::Path, options: &[&str], choice: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        command
+            .arg(action)
+            .arg(path)
+            .arg("--format=json")
+            .args(options);
+        if let Some(choice) = choice {
+            command.arg(format!("--paradigm={choice}"));
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert!(output.stderr.is_empty(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let compare = |action, path: &std::path::Path, options: &[&str]| {
+        let implicit = invoke(action, path, options, None);
+        let wide = invoke(action, path, options, Some("R_infty"));
+        let restricted = invoke(action, path, options, Some("R_3"));
+        let field = "\"coefficient_paradigm\":\"R_infty\"";
+        assert_eq!(wide.matches(field).count(), 1, "{wide}");
+        assert_eq!(wide, implicit);
+        assert_eq!(
+            wide.replace(field, "\"coefficient_paradigm\":\"R_3\""),
+            restricted
+        );
+    };
+    compare("check", &root.0, &[]);
+    compare("run", &root.0, &[]);
+    compare("sample", &root.0, &["--shots=8", "--seed=4"]);
+    let artifact = root.0.join("project.qirf");
+    let emitted = invoke(
+        "emit-ir",
+        &root.0,
+        &[&format!("--output={}", artifact.display())],
+        None,
+    );
+    assert!(
+        emitted.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{emitted}"
+    );
+    compare("verify-ir", &artifact, &["--edition=2026"]);
 }

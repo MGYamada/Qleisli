@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use super::CoefficientParadigm;
 use crate::interchange::native_packet::Scope;
 
 const MAX_CHECKER_PATHS: usize = 1_024;
@@ -23,6 +24,7 @@ pub struct NativeDecisionSummary {
     path_bytes: usize,
     decisions: usize,
     requests_checked: usize,
+    coefficient_counts: [usize; 2],
     complete: bool,
 }
 
@@ -33,6 +35,7 @@ impl NativeDecisionSummary {
             path_bytes: 0,
             decisions: 0,
             requests_checked: 0,
+            coefficient_counts: [0; 2],
             complete: true,
         }
     }
@@ -59,13 +62,42 @@ impl NativeDecisionSummary {
         self.complete
     }
 
-    fn record(&mut self, checker: &Path, mode: &str, requested: bool, scope: Scope) {
+    /// The same domain was explicitly confirmed by every recorded decision.
+    pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
+        if !self.complete || self.decisions == 0 {
+            return None;
+        }
+        [CoefficientParadigm::R3, CoefficientParadigm::RInfinity]
+            .into_iter()
+            .zip(self.coefficient_counts)
+            .find_map(|(paradigm, count)| (count == self.decisions).then_some(paradigm))
+    }
+
+    fn record(
+        &mut self,
+        checker: &Path,
+        mode: &str,
+        requested: bool,
+        scope: Scope,
+        paradigm: Option<CoefficientParadigm>,
+    ) {
+        match paradigm {
+            Some(CoefficientParadigm::R3) => {
+                self.coefficient_counts[0] =
+                    increment(self.coefficient_counts[0], &mut self.complete);
+            }
+            Some(CoefficientParadigm::RInfinity) => {
+                self.coefficient_counts[1] =
+                    increment(self.coefficient_counts[1], &mut self.complete);
+            }
+            None => {}
+        }
         self.decisions = increment(self.decisions, &mut self.complete);
         if requested {
             self.requests_checked = increment(self.requests_checked, &mut self.complete);
         }
         let mode = match mode {
-            "--qirf-native" => 0,
+            "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check" => 0,
             "--qirf-contract" => 1,
             "--carrier-pure-check" => 2,
             "--ordinary-root-check" => 3,
@@ -121,11 +153,18 @@ impl DecisionLog {
             .clone()
     }
 
-    pub(super) fn record(&self, checker: &Path, mode: &str, requested: bool, scope: Scope) {
+    pub(super) fn record(
+        &self,
+        checker: &Path,
+        mode: &str,
+        requested: bool,
+        scope: Scope,
+        paradigm: Option<CoefficientParadigm>,
+    ) {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .record(checker, mode, requested, scope);
+            .record(checker, mode, requested, scope, paradigm);
     }
 }
 
@@ -139,10 +178,10 @@ mod tests {
         let log = DecisionLog::new();
         let a = Path::new("/checker/a");
         let b = Path::new("/checker/b");
-        log.record(a, "--qirf-native", false, Scope::Inspection);
+        log.record(a, "--qirf-native", false, Scope::Inspection, None);
         let before = log.summary();
-        log.record(a, "--qirf-native", true, Scope::Execution);
-        log.record(b, "--qirf-contract", true, Scope::Caller);
+        log.record(a, "--qirf-native", true, Scope::Execution, None);
+        log.record(b, "--qirf-contract", true, Scope::Caller, None);
         let after = log.summary();
         assert_eq!(before.decisions(), 1);
         assert_eq!(before.requests_checked(), 0);
@@ -164,6 +203,7 @@ mod tests {
                 "--qirf-native",
                 false,
                 Scope::Execution,
+                None,
             );
         }
         assert!(report.complete());
@@ -172,6 +212,7 @@ mod tests {
             "--qirf-native",
             true,
             Scope::Execution,
+            None,
         );
         assert!(!report.complete());
         assert_eq!(report.checker_paths().len(), MAX_CHECKER_PATHS);
@@ -183,6 +224,7 @@ mod tests {
             "--qirf-native",
             false,
             Scope::Inspection,
+            None,
         );
         assert!(!report.complete());
         assert_eq!(report.checker_paths().len(), 0);
@@ -193,6 +235,7 @@ mod tests {
             "--qirf-native",
             false,
             Scope::Inspection,
+            None,
         );
         assert!(!report.complete());
         assert_eq!(report.decisions(), usize::MAX);
@@ -241,6 +284,7 @@ mod tests {
             edition: selected.edition(),
             executable: PathBuf::from("/nonexistent/qleisli-observer-checker"),
             decisions: Some(log.clone()),
+            finite_selection: None,
         };
         assert!(missing.inspect(ARTIFACT, None).is_err());
         // The original unobserved kernel and a newly scoped observer do not

@@ -32,7 +32,7 @@ fn response_bound(
     requested: bool,
     scope: Scope,
     edition: crate::edition::Edition,
-    mode: crate::interchange::native_context::Mode,
+    mode: impl Into<crate::interchange::native_context::VerificationMode>,
 ) -> Result<Decision> {
     use crate::interchange::native_context::{self, Reply};
     let (context, payload) = match native_context::parse(bytes, edition, mode, scope)? {
@@ -116,23 +116,14 @@ fn invoke_mode(
     scope: Scope,
     edition: crate::edition::Edition,
 ) -> Result<Decision> {
-    let mode = crate::interchange::native_context::Mode::parse(mode)?;
-    if !matches!(
-        mode,
-        crate::interchange::native_context::Mode::Ordinary
-            | crate::interchange::native_context::Mode::FiniteCoefficient(_)
-            | crate::interchange::native_context::Mode::Contract
-            | crate::interchange::native_context::Mode::CarrierPure
-            | crate::interchange::native_context::Mode::OrdinaryRoot
-            | crate::interchange::native_context::Mode::RuntimeRoot
-            | crate::interchange::native_context::Mode::QmatchSource
-            | crate::interchange::native_context::Mode::QmatchSourceV5
-    ) {
+    use crate::interchange::native_context::{Mode, VerificationMode};
+    let mode = VerificationMode::parse(mode)?;
+    if !mode.base.supports_finite_selection() && !matches!(mode.base, Mode::FiniteCoefficient(_)) {
         return Err(Error::format(
             "finite checking requires a finite native mode",
         ));
     }
-    limits.invoke(executable, packet, mode.argument(), |bytes| {
+    limits.invoke(executable, packet, &mode.argument(), |bytes| {
         response_bound(bytes, requested, scope, edition, mode)
     })
 }
@@ -160,6 +151,47 @@ mod tests {
                 );
                 assert_eq!(result.is_ok(), allowed, "{} {work}", mode.argument());
             }
+        }
+    }
+
+    #[test]
+    fn finite_reply_requires_the_same_obligation_and_selected_domain() {
+        use crate::edition::Edition;
+        use crate::interchange::native_context::VerificationMode;
+
+        let expected = VerificationMode::parse("--ordinary-root-check+R_infty").unwrap();
+        let reply = format!(
+            "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n42\n1\n",
+            env!("CARGO_PKG_VERSION"),
+            expected.argument(),
+        );
+        let check = |reply: &str| {
+            response_bound(
+                reply.as_bytes(),
+                true,
+                Scope::Execution,
+                Edition::E2026,
+                expected,
+            )
+        };
+        assert_eq!(
+            check(&reply).unwrap().context.finite_paradigm(),
+            Some(crate::interchange::native::CoefficientParadigm::RInfinity)
+        );
+        for altered in [
+            reply.replace("+R_infty", ""),
+            reply.replace("+R_infty", "+R_3"),
+            reply.replace("--ordinary-root-check", "--qirf-native"),
+        ] {
+            assert_eq!(check(&altered).err().unwrap().code, "format");
+        }
+        for selector in [
+            "--hierarchy-pending+R_infty",
+            "--qirf-r3-check+R_infty",
+            "--qirf-native+R_infinity",
+            "--ordinary-root-check+R_3+R_infty",
+        ] {
+            assert!(VerificationMode::parse(selector).is_err(), "{selector}");
         }
     }
 
