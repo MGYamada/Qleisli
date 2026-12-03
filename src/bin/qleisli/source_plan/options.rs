@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, ffi::OsString, path::PathBuf};
 
-use qleisli::interchange::native::CoefficientParadigm;
+use qleisli::interchange::{engineering_openqasm::GateCounts, native::CoefficientParadigm};
 
 use super::super::options::{DEFAULT_COEFFICIENT_PARADIGM, coefficient_paradigm, natural};
 
@@ -14,6 +14,7 @@ pub(super) const USAGE: &str =
   [--ir-profile=auto|raw|hierarchy] [--lean-kernel=PATH]
   [--request=PATH | --qpe-provider=PATH] [--format=json]
   [--paradigm=R_3|R_infty] selects coefficients for Raw or hierarchy (default: R_infty).
+  check can verify a literal gate with --target-openqasm=PATH --max-gates=N --max-t-gates=N.
   [--basis=N] [--shots=N --seed=N] [--output=PATH]
   --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
@@ -35,6 +36,11 @@ pub(super) enum IrProfile {
     Hierarchy,
 }
 
+pub(super) struct OpenQasmTarget {
+    pub path: PathBuf,
+    pub limits: GateCounts,
+}
+
 #[derive(Default)]
 pub(super) struct Options {
     pub command: String,
@@ -48,6 +54,7 @@ pub(super) struct Options {
     pub kernel: Option<PathBuf>,
     pub request: Option<PathBuf>,
     pub provider: Option<PathBuf>,
+    pub openqasm_target: Option<OpenQasmTarget>,
     pub output: Option<PathBuf>,
     pub basis: Option<usize>,
     pub shots: Option<usize>,
@@ -72,6 +79,9 @@ pub(super) fn selected(args: &[OsString]) -> bool {
                 "--ir-profile",
                 "--request",
                 "--qpe-provider",
+                "--target-openqasm",
+                "--max-gates",
+                "--max-t-gates",
                 "--basis",
                 "--kernel",
             ]
@@ -85,6 +95,7 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
     let mut result = Options::default();
     let mut singleton = std::collections::BTreeSet::new();
     let mut positional = Vec::new();
+    let (mut target, mut max_gates, mut max_t_gates) = (None, None, None);
     for arg in args {
         let text = arg.to_str()?;
         if !text.starts_with('-') {
@@ -174,6 +185,9 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             "lean-kernel" => result.kernel = Some(value.into()),
             "request" => result.request = Some(value.into()),
             "qpe-provider" => result.provider = Some(value.into()),
+            "target-openqasm" => target = Some(value.into()),
+            "max-gates" => max_gates = Some(natural(value)?),
+            "max-t-gates" => max_t_gates = Some(natural(value)?),
             "output" => result.output = Some(value.into()),
             "basis" => result.basis = Some(natural(value)?),
             "shots" => result.shots = Some(natural(value)?),
@@ -226,6 +240,21 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
             if result.output.is_none()
                 && result.shots.is_some_and(|n| (1..=1024).contains(&n))
                 && result.seed.is_some() => {}
+        _ => return None,
+    }
+    match (target, max_gates, max_t_gates) {
+        (None, None, None) => {}
+        (Some(path), Some(gates), Some(t_gates))
+            if result.command == "check"
+                && result.ir_profile != IrProfile::Raw
+                && result.provider.is_none() =>
+        {
+            result.ir_profile = IrProfile::Hierarchy;
+            result.openqasm_target = Some(OpenQasmTarget {
+                path,
+                limits: GateCounts { gates, t_gates },
+            });
+        }
         _ => return None,
     }
     Some(result)

@@ -1142,6 +1142,7 @@ module bindings. On this route, the commands `check`, `run`, `sample` and
 | `--ir-profile=auto\|raw\|hierarchy` | The IR and checker route |
 | `--basis=N` | The quantum input selector of a hierarchy execution |
 | `--request=PATH` or `--qpe-provider=PATH` | Check the hierarchy against a caller-supplied composition request or a named QPE provider. Supply at most one. |
+| `--target-openqasm=PATH`, `--max-gates=N`, `--max-t-gates=N` | With `check`, verify a pure hierarchy against an [exact literal gate realization](realization.md#exact-realization-of-a-pure-hierarchy-by-a-literal-gate). |
 | `--shots=N` and `--seed=N` | Sampling requires both. The shot count ranges from 1 through 1024. |
 | `--output=PATH` | Destination for `emit-proposal`. |
 | `--lean-kernel`, with the alias `--kernel` | The native checker. An explicitly configured `QLEISLI_KERNEL` also selects it. |

@@ -38,6 +38,131 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     command
 }
 
+#[test]
+fn selected_openqasm_target_options_reject_incomplete_or_incompatible_requests() {
+    let missing = Path::new("missing-realization-source.qli");
+    for (action, args) in [
+        (
+            "check",
+            &["--target-openqasm=missing.qasm", "--max-gates=1"][..],
+        ),
+        ("check", &["--max-gates=1", "--max-t-gates=0"]),
+        (
+            "run",
+            &[
+                "--target-openqasm=missing.qasm",
+                "--max-gates=1",
+                "--max-t-gates=0",
+            ],
+        ),
+        (
+            "check",
+            &[
+                "--target-openqasm=missing.qasm",
+                "--max-gates=1",
+                "--max-t-gates=0",
+                "--ir-profile=raw",
+            ],
+        ),
+        (
+            "check",
+            &[
+                "--target-openqasm=missing.qasm",
+                "--max-gates=1",
+                "--max-t-gates=0",
+                "--qpe-provider=missing.json",
+            ],
+        ),
+    ] {
+        let output = selected(action, missing, "main::turn")
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let report = result(output, action, false);
+        assert!(report.contains("\"code\":\"usage\""), "{report}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_openqasm_target_checks_exact_action_and_the_actual_target_costs() {
+    let sources = SourceRoot::new(include_str!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/phase.qli"
+    ));
+    let source = sources.0.join("main.qli");
+    let target = sources.0.join("implementation.qasm");
+    let one = include_bytes!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/s.qasm"
+    );
+    let two = include_bytes!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/tt.qasm"
+    );
+    let shifted = include_bytes!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/global-shift.qasm"
+    );
+    let invoke = |gate_limit, t_limit, paradigm: Option<&str>| {
+        let mut command = selected("check", &source, "main::turn");
+        command
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .arg(format!("--target-openqasm={}", target.display()))
+            .arg(format!("--max-gates={gate_limit}"))
+            .arg(format!("--max-t-gates={t_limit}"));
+        command.env("QLEISLI_VERIFICATION_TRACE", "1");
+        if let Some(paradigm) = paradigm {
+            command.arg(format!("--paradigm={paradigm}"));
+        }
+        let mut output = command.output().unwrap();
+        let trace = String::from_utf8(std::mem::take(&mut output.stderr)).unwrap();
+        assert!(trace.contains("\"route\":\"selected-source\""), "{trace}");
+        assert!(
+            trace.contains("\"obligation\":\"--hierarchy-openqasm-check\""),
+            "{trace}"
+        );
+        output
+    };
+    std::fs::write(&target, one).unwrap();
+    let report = result(invoke(1, 0, None), "check", true);
+    for field in [
+        "\"coefficient_paradigm\":\"R_infty\"",
+        "\"ir_profile\":\"hierarchy\"",
+        "\"source_preservation_verified\":false",
+        "\"kind\":\"exact-openqasm-gate\"",
+        "\"target_profile\":\"openqasm3-canonical-ordered-gate-r8-v1\"",
+        "\"target_sha256\":\"sha256:e7b1970b3cc8c5be8ac56c1e38a2655e133065cc587cb64fa545899d1e9e2c3e\"",
+        "\"resource_counts\":{\"wires\":1,\"gates\":1,\"t_gates\":0}",
+        "\"resource_limits\":{\"gates\":1,\"t_gates\":0}",
+    ] {
+        assert!(report.contains(field), "{field}: {report}");
+    }
+    let restricted = result(invoke(1, 0, Some("R_3")), "check", true);
+    assert!(
+        restricted.contains("\"coefficient_paradigm\":\"R_3\""),
+        "{restricted}"
+    );
+
+    std::fs::write(&target, two).unwrap();
+    let refusal = result(invoke(1, 0, None), "check", false);
+    assert!(refusal.contains("\"code\":\"contract\""), "{refusal}");
+    let replacement = result(invoke(2, 2, None), "check", true);
+    assert!(
+        replacement.contains("\"resource_counts\":{\"wires\":1,\"gates\":2,\"t_gates\":2}"),
+        "{replacement}"
+    );
+    assert!(
+        replacement
+            .contains("sha256:25aa5133559e932bc860aebcffc164da2ad9a26ddfcc3413fa8f7ea07c638005"),
+        "{replacement}"
+    );
+
+    std::fs::write(&target, shifted).unwrap();
+    let refusal = result(invoke(5, 0, None), "check", false);
+    assert!(refusal.contains("\"code\":\"contract\""), "{refusal}");
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"

@@ -1040,6 +1040,35 @@ the ideal requires a fresh check. A timeout or a refusal returns an error.
 
 ## Exact realization of a pure hierarchy by a literal gate
 
+```text
+qleisli check --entry=main::turn --module=main=phase.qli \
+  --target-openqasm=implementation.qasm --max-gates=1 --max-t-gates=0 \
+  --paradigm=R_infty --format=json
+```
+
+For this invocation, `phase.qli` contains the selected unitary.
+
+```qli
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    phase[1,3](phase[1,3](q))
+}
+```
+
+`implementation.qasm` contains the complete gate definition.
+
+```text
+OPENQASM 3.0;
+include "stdgates.inc";
+gate implementation a {
+s a;
+}
+```
+
+Supply both ceilings with `--target-openqasm`. This option selects the exact
+hierarchy route for `check`. The `realization` result records the checked
+profile, the target path and SHA-256, and the resource counts and ceilings.
+The target check retains the source verification scope of the selected entry.
+
 `hierarchical::Kernel::check_openqasm_gate_realization_native` takes a live
 pure hierarchy composition checked under an explicit coefficient paradigm,
 the complete canonical OpenQASM gate bytes, and ceilings for literal gates

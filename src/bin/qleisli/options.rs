@@ -61,6 +61,7 @@ selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::
   --type binds exact ordinary Basis types; it is distinct from runtime --basis.
   --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL
   --request=PATH or --qpe-provider=PATH lock the hierarchy route.
+  --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.
   --basis=N is hierarchy run/sample quantum input; Raw requires a closed source entry.
   Selected-source samples are bounded to 1024 shots. emit-proposal is untrusted.
   Project and interop accept --shots=1..1000000 and --seed=0..18446744073709551615 (decimal, no leading zeros).

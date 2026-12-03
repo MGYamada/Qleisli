@@ -19,7 +19,11 @@
         "original-phase.json",
         "original-controlled.json",
         "original-wide.json",
-        "realization-regression.json"
+        "realization-regression.json",
+        "before-cli-realization.json",
+        "cli-exact-target.json",
+        "cli-stale-resource-limit.json",
+        "cli-relaxed-resource-limit.json"
       ]
     }
   ],

@@ -2270,6 +2270,14 @@ PATHS['hierarchy-equivalence'] = path_rule(
 
 PATHS['hierarchy-openqasm-realization'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-openqasm-check', [
+        ('src/bin/qleisli/source_plan/options.rs', [
+            'result.command == "check"', 'result.openqasm_target = Some(OpenQasmTarget',
+            'result.ir_profile = IrProfile::Hierarchy']),
+        ('src/bin/qleisli/source_plan.rs', [
+            'proposal.validate_pure_source_steps(&checked)?',
+            'openqasm_realization(&kernel, &checked, target)?',
+            'kernel.check_openqasm_gate_realization_native(source, &bytes, target.limits)?',
+            'super::digest::sha256(checked.target())']),
         ('src/interchange/hierarchical/realization.rs', [
             'pub fn check_openqasm_gate_realization_native', 'comparison_side(source)?',
             'pair_frame(&header, &payload, target)?',
@@ -2283,7 +2291,9 @@ PATHS['hierarchy-openqasm-realization'] = path_rule(
             'theorem run_hierarchy_openqasm_resources ',
             'block.counts.within decision.value.input.limits = true']),
     ], [('src/interchange/hierarchical/realization/tests.rs',
-         'exact_openqasm_realization_binds_the_actual_gate_word_and_counts')])
+         'exact_openqasm_realization_binds_the_actual_gate_word_and_counts'),
+        ('tests/selected_source_cli.rs',
+         'selected_openqasm_target_checks_exact_action_and_the_actual_target_costs')])
 
 PATHS['finite-coefficient-selection'] = path_rule(
     'native-acceptance', 'qirf source sized-source-proposal',

@@ -38,7 +38,8 @@ development milestones from the scope of their evidence.
   coefficients. Recheck both original requests and execution views in Lean
   before comparing the complete operators, including global phase (#309).
 - Check exact canonical OpenQASM gate realizations of pure hierarchies and
-  bind literal gate and T/TDG ceilings to the actual emitted bytes (#309).
+  bind literal gate and T/TDG ceilings to the actual emitted bytes. Selected
+  `check` accepts a target file and reports the checked counts (#309).
 - Verify finite QIRF format conversions against the original Lean-checked
   execution view, preserving exact relative and global phase (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns

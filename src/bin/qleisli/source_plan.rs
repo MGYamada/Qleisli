@@ -24,7 +24,7 @@ use std::{
 #[path = "source_plan/options.rs"]
 mod options;
 use super::json::{boundary_json, quoted};
-use options::{IrProfile, Options};
+use options::{IrProfile, OpenQasmTarget, Options};
 
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -298,17 +298,21 @@ impl PreparedIr {
     }
 }
 
-fn read(path: &Path) -> Result<Vec<u8>> {
+fn read_bounded(path: &Path, limit: usize, limit_message: &str) -> Result<Vec<u8>> {
     let mut bytes = vec![];
     super::artifacts::open_regular(path)
         .map_err(|e| Failure::new("io", e.to_string()))?
-        .take((16 << 20) + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| Failure::new("io", e.to_string()))?;
-    if bytes.len() > 16 << 20 {
-        return Err(Failure::new("limit", "request exceeds 16 MiB"));
+    if bytes.len() > limit {
+        return Err(Failure::new("limit", limit_message));
     }
     Ok(bytes)
+}
+
+fn read(path: &Path) -> Result<Vec<u8>> {
+    read_bounded(path, 16 << 20, "request exceeds 16 MiB")
 }
 fn quantum(ty: &SourceType) -> bool {
     ty.is_quantum() || ty.fields().iter().any(quantum)
@@ -485,6 +489,14 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
     };
     // Selection is already fixed. Neither lowering nor checking can reroute it.
     let root = &source.definitions()[source.root()];
+    if options.openqasm_target.is_some()
+        && (root.effect() != "unitary" || source.has_control_obligations())
+    {
+        return Err(Failure::at_root(
+            &source,
+            "exact OpenQASM gate realization requires a pure composition entry without source control requests",
+        ));
+    }
     if root.effect() != "observe" && (options.provider.is_some() || options.command == "sample") {
         return Err(Failure::new(
             "unsupported",
@@ -745,14 +757,21 @@ fn hierarchy_execute(
         };
         let coefficient = coefficient_field(&checked);
         if options.command == "check" {
-            return Ok(format!(
+            let object = format!(
                 "{{\"status\":\"checked\",\"profile\":\"sized-unitary\",\"contract\":\"{contract}\",{verification},{}{coefficient}}}",
                 super::check_report::ArtifactReport::from_checker(
                     checked.checker(),
                     checked.request().is_some(),
                 )
                 .json_fields()?,
-            ));
+            );
+            return match &options.openqasm_target {
+                Some(target) => Ok(fields(
+                    object,
+                    &openqasm_realization(&kernel, &checked, target)?,
+                )),
+                None => Ok(object),
+            };
         }
         let output = checked.execute_pure(input.expect("prepared execution input"), 1, limits)?;
         Ok(format!(
@@ -760,6 +779,39 @@ fn hierarchy_execute(
             output.quantum_bits, output.amplitudes
         ))
     }
+}
+
+fn openqasm_realization(
+    kernel: &hierarchical::Kernel,
+    source: &hierarchical::NativeChecked,
+    target: &OpenQasmTarget,
+) -> Result<String> {
+    let bytes = read_bounded(
+        &target.path,
+        interchange::engineering_openqasm_gate::MAX_TARGET_BYTES,
+        "OpenQASM gate target exceeds 1024 bytes",
+    )?;
+    let checked = kernel.check_openqasm_gate_realization_native(source, &bytes, target.limits)?;
+    let counts = checked.counts();
+    let limits = checked.limits();
+    Ok(format!(
+        concat!(
+            "\"realization\":{{\"kind\":\"exact-openqasm-gate\",\"target_profile\":{},",
+            "\"target_path\":{},\"target_sha256\":\"sha256:{}\",\"checker_path\":{},",
+            "\"resource_counts\":{{\"wires\":{},\"gates\":{},\"t_gates\":{}}},",
+            "\"resource_limits\":{{\"gates\":{},\"t_gates\":{}}},\"exact_work\":{}}}"
+        ),
+        quoted(checked.target_profile()),
+        quoted(&target.path.to_string_lossy()),
+        super::digest::sha256(checked.target()),
+        quoted(&checked.checker().to_string_lossy()),
+        checked.wires(),
+        counts.gates,
+        counts.t_gates,
+        limits.gates,
+        limits.t_gates,
+        checked.exact_work(),
+    ))
 }
 
 /// Extend a JSON object emitted by one of our own result constructors.
