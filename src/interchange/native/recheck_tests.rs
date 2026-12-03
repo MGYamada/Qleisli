@@ -295,3 +295,144 @@ fn finite_conversion_binds_relative_and_global_phase_to_the_original_view() {
         }
     }
 }
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase() {
+    use crate::contract::meaning::FiniteMeaning;
+    use crate::frontend::compile::ParsedProgram;
+    use crate::interchange::{pure_leaf::PureBoundary, verification_trace};
+
+    let sources = [
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/original.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-02/replacement.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/identity.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/shifted.qli"
+        ),
+    ];
+    let proposals = sources.map(|text| {
+        ParsedProgram::parse(Edition::E2026, [("main".into(), text.into())].into())
+            .unwrap()
+            .instantiate("main::route", Default::default(), Default::default())
+            .unwrap()
+            .elaborate()
+            .unwrap()
+            .lower_raw()
+            .unwrap()
+    });
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let boundary = |program: &AcceptedProgram| {
+        let interface = program.root_interface().unwrap();
+        let [input] = &program.raw().quantum_inputs[..] else {
+            panic!("expected one input")
+        };
+        let [output] = program.output_ports() else {
+            panic!("expected one output")
+        };
+        PureBoundary::new(
+            interface.input.clone(),
+            interface.output.clone(),
+            input.clone(),
+            output.clone(),
+        )
+        .unwrap()
+    };
+    let budget = || crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+    let operator = FiniteMeaning::phase(BasisType::Bit, vec![0, 2])
+        .unwrap()
+        .matrix(&mut budget())
+        .unwrap();
+    for paradigm in [CoefficientParadigm::R3, CoefficientParadigm::RInfinity] {
+        let selected = kernel.clone().with_coefficient_paradigm(paradigm);
+        let programs = proposals
+            .each_ref()
+            .map(|proposal| selected.accept(proposal.proposal()).unwrap());
+        let [source, target, identity, shifted] = programs;
+        assert_ne!(source.raw(), target.raw());
+        let source_boundary = boundary(&source);
+        let target_boundary = boundary(&target);
+        let (result, trace) = verification_trace::capture(|| {
+            kernel.check_pure_replacement(
+                &source,
+                target.artifact(),
+                &source_boundary,
+                &target_boundary,
+                &operator,
+                &mut budget(),
+            )
+        });
+        let verified = result.unwrap();
+        assert_eq!(verified.source().payload(), source.artifact());
+        assert_eq!(verified.output().payload(), target.artifact());
+        assert_eq!(verified.output().program().raw(), target.raw());
+        assert_eq!(
+            verified.source().program().coefficient_paradigm(),
+            Some(paradigm)
+        );
+        assert_eq!(
+            verified.output().program().coefficient_paradigm(),
+            Some(paradigm)
+        );
+        assert_eq!(trace.requests.len(), 2);
+        for request in &trace.requests {
+            assert_eq!(
+                request.obligation,
+                format!("--qirf-contract+{}", paradigm.as_str())
+            );
+            assert_eq!(request.scope, Some("execution"));
+            assert!(request.subject.is_some());
+            assert_eq!(request.decision, "accepted");
+        }
+        assert_ne!(trace.requests[0].identity, trace.requests[1].identity);
+        kernel
+            .check_pure_replacement(
+                verified.output().program(),
+                source.artifact(),
+                &target_boundary,
+                &source_boundary,
+                &operator,
+                &mut budget(),
+            )
+            .unwrap();
+
+        for wrong in [&identity, &shifted] {
+            let error = kernel
+                .check_pure_replacement(
+                    &source,
+                    wrong.artifact(),
+                    &source_boundary,
+                    &boundary(wrong),
+                    &operator,
+                    &mut budget(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, "contract");
+            assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+        }
+
+        let mut altered = source.clone();
+        altered.derived_effect = Effect::Isometry;
+        let error = kernel
+            .check_pure_replacement(
+                &altered,
+                target.artifact(),
+                &source_boundary,
+                &target_boundary,
+                &operator,
+                &mut budget(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, "decoded_view");
+        assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+    }
+}

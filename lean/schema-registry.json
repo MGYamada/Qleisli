@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.30.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "ea33feeb2329ad18ca1bfc3526eb67e61a0cb71c41eb57eff89bbb6fe117fa3f",
+    "sha256": "2146224e96981d1475c4fbe37a190e25621773f44e55e5e8ab4f2ebaf96d94fa",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -554,7 +554,7 @@
       "lean-kernel/QleisliKernel/Qirf/Ownership.lean": "103f853f6096dbb7e4ab1de68f7a3e6a36abe614eb40050655909976c39ee003",
       "lean-kernel/QleisliKernel/Qirf/PrimitiveAction.lean": "a5438788b3640fc189716b78b0db108b50d2bff334722087c477f41fde1cec02",
       "lean-kernel/QleisliKernel/Qirf/PureInterval.lean": "945f8c4c0d43e20ab05a3b14af698c0c4247b6b9a7a15f28f55933dd44b90eac",
-      "lean-kernel/QleisliKernel/Qirf/PureLeaf.lean": "f8bf88c1f5449e756ecc2f193ca079377a40bd72f3a111caa07019bee65481e5",
+      "lean-kernel/QleisliKernel/Qirf/PureLeaf.lean": "b8fa46a6c5c514199dfea3ab15c50812a152d741457647e929b7ca9a515f50a6",
       "lean-kernel/QleisliKernel/Qirf/PureProviderSubject.lean": "52f525840d32614d49bb238d73ea8583c0e4a20984aa60cc00e66c97c67e5b45",
       "lean-kernel/QleisliKernel/Qirf/RawTrace.lean": "b3f05e79745703024e24f758fa66df0895853e2203cbb83aa4bca7a73332d755",
       "lean-kernel/QleisliKernel/Qirf/ReceiptEntryPrefix.lean": "83f3233ae1328a20827297fa734513479cb1f27b0ab8d1bd5ac70ac45f81399b",

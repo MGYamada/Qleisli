@@ -455,6 +455,18 @@ output allocations against the same view before returning the checked output.
 The comparison includes exact circuit steps and phase. Each invocation keeps
 its own work budget. A circuit rewrite needs its own exact correspondence check.
 
+For a change to the gate sequence, `native::Kernel::check_pure_replacement`
+checks the retained source view and the proposed output in the source's
+explicit coefficient domain. The caller supplies each ordered boundary and
+one common exact operator matrix. Each fresh Lean check reconstructs the
+original body, checks the complete domain and codomain and the Gram matrix,
+then checks equality to the common matrix. The theorem
+`PureLeaf.Postcondition.same_requested_operator` gives equality of the
+resulting exact matrices, including global phase. The paired handle retains
+the two separately checked pure receipts. The second receipt authorizes only
+the output artifact and its own checked equation. Resource obligations apply
+to the actual resulting implementation and use the selected realization profile.
+
 The finite graph view describes what the host retains for a finite program:
 its tables of programs and function evidence, and the root that execution
 runs.

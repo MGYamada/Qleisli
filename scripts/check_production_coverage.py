@@ -31,6 +31,10 @@ CONTRACT_PROOF = {
         'For pure-leaf requests, pure_leaf_meaning binds the original body, dependency graph, '
         'separate exact domain/codomain, ordered ports, requested matrix and exact Gram identity; '
         'pure_leaf_reference preserves inner products with arbitrary joint reference amplitudes. '
+        'PureLeaf.Postcondition.same_requested_operator composes two original pure-leaf checks '
+        'on the same typed requested matrix, giving full exact equality of their reconstructed operators. '
+        'The Rust replacement API binds the retained source view and the proposed output separately '
+        'under the source decision’s explicit coefficient paradigm. '
         'Ordinary and selected Raw adapters check actual emitted intervals against these requests; '
         'private original-body/source records grant neither an inverse API nor a source-preservation proof. '
         'For encoded requests, check_encoded_sound and encoded_meaning bind the original root BodyMeaning, '
@@ -789,7 +793,7 @@ PATHS = {
     'contract-acceptance': path_rule('native-acceptance', 'contract finite-leaf', '--qirf-contract', [
         ('src/interchange/native/contracts.rs', ['fn check_encoded(', 'fn check_leaf(', 'fn check_pure_leaf(', 'fn check_instrument(', '"--qirf-contract"']),
         ('src/interchange/pure_leaf.rs', ['pub struct CheckedPureLeaf', 'pub fn check_pure(',
-         'pub struct SourcePureEquation', 'kernel.check_pure_leaf(payload, boundary, meaning)?']),
+         'pub struct SourcePureEquation', 'kernel.check_pure_leaf(payload, boundary, meaning, original)?']),
         ('src/frontend/compile/operations/pure.rs', ['fn pure_provider_program(', 'SourcePureEquation::bind(',
          'crate::frontend::pure::check(']),
         ('src/frontend/compile/lower/operations.rs', ['fn apply_operation(', 'self.raw.operations[start..].to_vec()',
@@ -2146,6 +2150,14 @@ PATHS['ordinary-acceptance']['tests'].extend([
          test='successful_common_checking_cannot_open_selected_native_transport'),
 ])
 PATHS['contract-acceptance']['source_bindings'].extend([
+    dict(path='src/interchange/pure_leaf.rs', markers=[
+        'pub struct CheckedPureReplacement', 'pub fn check_pure_replacement(',
+        'self.rechecking_pure_source(source)?', 'source_boundary.domain() != output_boundary.domain()',
+        'check_with_kernel(&kernel, output, output_boundary, meaning, budget)?']),
+    dict(path='src/interchange/native/contracts.rs', markers=[
+        'program.execution_view_graph()', 'self.check_bound_with_view(', 'expected.as_deref()']),
+    dict(path='lean-kernel/QleisliKernel/Qirf/PureLeaf.lean', markers=[
+        'theorem Postcondition.same_requested_operator', 'sourceCheck.equation.trans outputCheck.equation.symm']),
     dict(path='src/frontend/compile/lower/quantum_match.rs', markers=[
         'fn lift_arm(',
         'fn block_meaning(',
@@ -2158,6 +2170,8 @@ PATHS['contract-acceptance']['source_bindings'].extend([
     ]),
 ])
 PATHS['contract-acceptance']['tests'].extend([
+    dict(path='src/interchange/native/recheck_tests.rs',
+         test='exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase'),
     dict(path='src/frontend/compile/lower/quantum_match/tests.rs',
          test='native_full_circuit_refuses_phase_polarity_reference_axis_and_arm_faults'),
     dict(path='tests/static_semantics.rs',

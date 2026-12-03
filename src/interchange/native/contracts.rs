@@ -317,6 +317,7 @@ impl Kernel {
         payload: &[u8],
         boundary: &crate::interchange::pure_leaf::PureBoundary,
         required: &Matrix,
+        original: Option<&AcceptedProgram>,
     ) -> Result<AcceptedProgram> {
         let mut encoder = Encoder::new(Version::V2);
         let request = json::encode(&Value::object([
@@ -329,7 +330,16 @@ impl Kernel {
             ("output", boundary.output().write(&mut encoder)?),
             ("matrix", matrix(required)?),
         ]))?;
-        self.check_bound(
+        let expected = original
+            .map(|program| {
+                view::complete(
+                    Request::PureLeaf(boundary, required),
+                    program.execution_view_graph(),
+                    None,
+                )
+            })
+            .transpose()?;
+        self.check_bound_with_view(
             payload,
             Some(&request),
             "--qirf-contract",
@@ -341,6 +351,7 @@ impl Kernel {
                 )
             },
             None,
+            expected.as_deref(),
         )
         .map(Checked::into_program)
     }

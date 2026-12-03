@@ -242,6 +242,30 @@ impl Kernel {
         })
     }
 
+    pub(super) fn rechecking_pure_source(&self, program: &AcceptedProgram) -> Result<Self> {
+        if program.edition() != self.edition {
+            return Err(Error::new(
+                "edition",
+                "pure replacement requires the source edition",
+            ));
+        }
+        let Some(paradigm) = program.coefficient_paradigm() else {
+            return Err(Error::new(
+                "coefficient_domain",
+                "pure replacement requires an explicit finite coefficient decision",
+            ));
+        };
+        if program.native.context.scope() != super::native_packet::Scope::Execution
+            || !(program.has_raw_execution_check() || program.native.mode() == "--qirf-contract")
+        {
+            return Err(Error::format(
+                "pure replacement requires a finite pure-checkable execution view",
+            ));
+        }
+        self.rechecking(program.native.context)
+            .map(|kernel| kernel.with_coefficient_paradigm(paradigm))
+    }
+
     /// Requested constitutional edition, independently of the selected executable.
     pub fn edition(&self) -> Edition {
         self.edition

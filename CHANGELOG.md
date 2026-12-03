@@ -32,6 +32,8 @@ development milestones from the scope of their evidence.
   including typed roots and rechecks (#309).
 - Recheck finite `R_3` execution handles under canonical inclusion into
   `R_infty`, preserving their original typed request and execution view (#309).
+- Check exact correspondence between distinct finite pure implementations
+  against one shared operator, including global phase (#309).
 - Verify finite QIRF format conversions against the original Lean-checked
   execution view, preserving exact relative and global phase (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns

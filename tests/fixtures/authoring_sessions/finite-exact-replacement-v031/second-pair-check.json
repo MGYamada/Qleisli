@@ -1,0 +1,15 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "cargo",
+    "test",
+    "--lib",
+    "exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase",
+    "--",
+    "--nocapture"
+  ],
+  "recorded_utc": "2026-12-03T14:13:11Z",
+  "exit_code": 0,
+  "transcript": "\nrunning 1 test\ntest interchange::native::recheck_tests::exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 712 filtered out; finished in 0.81s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running unittests src/lib.rs (target/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n"
+}

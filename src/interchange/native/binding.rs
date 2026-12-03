@@ -64,7 +64,7 @@ impl Kernel {
         self.check_bound_with_view(artifact, request, mode, describe, caller, None)
     }
 
-    fn check_bound_with_view(
+    pub(super) fn check_bound_with_view(
         &self,
         artifact: &[u8],
         request: Option<&[u8]>,
