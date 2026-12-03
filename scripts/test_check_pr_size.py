@@ -33,15 +33,15 @@ class NumstatPolicy(unittest.TestCase):
                 size.completion_pr("MGYamada/Qleisli", 307)
 
     def test_exact_threshold_sums_additions_and_deletions(self):
-        for data in [b"499999\t0\ta\0", b"0\t499999\ta\0", b"250000\t249999\ta\0",
-                     b"250000\t0\ta\0" + b"0\t249999\tb\0"]:
+        for data in [b"249999\t0\ta\0", b"0\t249999\ta\0", b"125000\t124999\ta\0",
+                     b"125000\t0\ta\0" + b"0\t124999\tb\0"]:
             with self.subTest(data=data):
                 result = size.policy_result(size.parse_numstat(data))
-                self.assertEqual(result["changed_lines"], 499_999)
+                self.assertEqual(result["changed_lines"], 249_999)
                 self.assertEqual(result["status"], "allowed")
-        for data in [b"500000\t0\ta\0", b"0\t500000\ta\0", b"250001\t249999\ta\0",
-                     b"250001\t0\ta\0" + b"0\t249999\tb\0",
-                     b"500001\t0\ta\0", b"0\t500001\ta\0", b"1\t500000\ta\0"]:
+        for data in [b"250000\t0\ta\0", b"0\t250000\ta\0", b"125001\t124999\ta\0",
+                     b"125001\t0\ta\0" + b"0\t124999\tb\0",
+                     b"250001\t0\ta\0", b"0\t250001\ta\0", b"1\t250000\ta\0"]:
             with self.subTest(data=data):
                 self.assertEqual(size.policy_result(size.parse_numstat(data))["status"], "forbidden")
 
@@ -61,7 +61,7 @@ class NumstatPolicy(unittest.TestCase):
                     size.parse_numstat(data)
 
     def test_exception_is_only_the_exact_existing_repository_and_pr(self):
-        for data in [b"500000\t0\tx\0", b"500001\t0\tx\0"]:
+        for data in [b"250000\t0\tx\0", b"250001\t0\tx\0"]:
             counts = size.parse_numstat(data)
             self.assertEqual(size.policy_result(counts, "MGYamada/Qleisli", 307)["status"], "allowed")
             for repository, number in [(None, None), ("other/Qleisli", 307), ("MGYamada/Qleisli", 308),
