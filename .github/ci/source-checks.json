@@ -43,6 +43,10 @@
         ],
         [
           "python3",
+          "scripts/test_check_qleisli_sources.py"
+        ],
+        [
+          "python3",
           "scripts/test_ci_rust_producers.py"
         ],
         [

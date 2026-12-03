@@ -18,6 +18,8 @@ development milestones from the scope of their evidence.
 
 - Format the bundled stdlib and maintained examples for the paired qlifmt
   check (#699).
+- Keep the historical v0.2.9 debt-repayment source map in the full source
+  archive and omit it from registry packaging to stay under 10 MB.
 
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector

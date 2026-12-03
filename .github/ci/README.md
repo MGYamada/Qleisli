@@ -571,6 +571,20 @@ When executable implementations are available, also extract `qlt`, `qdb` and
 explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
+
+The `check-qleisli` job runs for full-profile pull requests and pushes to
+`main`. It uses the checked package from the same run and a native checker
+built and audited from the candidate checkout. The job links the pinned
+qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
+Version changes require a compatible entry in that pin file. The existing
+entry qualifies development builds whose Cargo version is 0.3.0.
+
+The audit runs lint with denied warnings and formatting in check mode under
+each maintained manifest in `stdlib/` and `examples/`. Its report records
+every input path, excluded source trees, embedded std, tool hashes and the
+qlidoc inventory. It also exercises successful checking, denied lint and
+format-only failure on disposable inputs.
+
 ## Native comparisons (#206)
 
 Local reproduction uses the same command manifests as hosted checks:
