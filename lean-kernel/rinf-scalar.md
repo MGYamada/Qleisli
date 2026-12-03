@@ -15,6 +15,13 @@ with denominator exponent 4096. Julia independently checks the expected bytes.
 The Rust and Lean tests also exercise their typed capacity error and malformed
 wire refusal.
 
+The Rust–Lean boundary transfers the canonical ASCII wire as bytes. In Rust,
+`SparseScalar::encode_bytes` returns `Vec<u8>` and `SparseScalar::decode_bytes`
+accepts `&[u8]`. The Lean `encodeBytes` and `decodeBytes` functions use
+`ByteArray`. Both readers check the byte limit first. The Lean reader then
+checks UTF-8 before applying the independent scalar parser. The Rust string
+methods remain convenience APIs.
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded
@@ -174,9 +181,10 @@ normalized numerator exceeds signed 64 bits. An exponent gap of at least 64 also
 capacity error. The production Lean codec round-trips every scalar in the
 bounded wire profile and reconstructs every accepted message exactly. The
 extracted Rust encoder writes the complete byte model for every support
-within the term limit. The extracted Rust byte codec round-trips the
-canonical empty scalar. Its decimal field proofs cover writing, reading
-and typed field refusals.
+within the term limit. The cross-codec proofs use the public byte APIs.
+Rust and Lean produce the same bytes and recover the same canonical terms
+from each other's output throughout the common executable profile. The
+Rust decimal field proofs cover writing, reading and typed field refusals.
 [Proof and reproduction](../research/rinf-scalar-proof/README.md).
 
 The extraction workflow records the checked commit, build configuration,
@@ -185,8 +193,8 @@ functions and the compiled Lean scalar at this scope. The verification owner
 and checked operation coverage must be recorded in #339. The type-level
 equivalence preserves and reflects the canonical terms and complex
 denotation. The executable R₃ conversions agree on the bounded profile
-covered by the extracted proofs. The general Rust wire round trips and
-their correspondence with Lean remain open.
+covered by the extracted proofs. The proof scope includes the byte transport;
+the public Rust string conversions are convenience operations.
 
 The scalar component produces values and typed errors. Existing production
 acceptance continues to go through the current native checker. This fixture

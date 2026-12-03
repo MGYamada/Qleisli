@@ -2066,6 +2066,13 @@ def decode (wire : String) : Except Error Scalar := do
   let lines ← decodeLines wire
   return ⟨← parseTerms lines⟩
 
+/-- Decode canonical `rinfty-sparse-v1` bytes, checking length before UTF-8 and fields. -/
+def decodeBytes (wire : ByteArray) : Except Error Scalar :=
+  if wire.size > maxWireBytes then .error .capacity
+  else match String.fromUTF8? wire with
+    | some text => decode text
+    | none => .error .invalidWire
+
 /-- The decoder rejects oversized input before parsing any fields. -/
 theorem decode_refuses_oversized (wire : String) (oversized : 256 * 1024 < wire.utf8ByteSize) :
     decode wire = .error .capacity := by
@@ -2096,6 +2103,9 @@ private def wireFields (scalar : Scalar) : List String :=
 
 def encode (scalar : Scalar) : String :=
   String.join ((wireFields scalar).map (· ++ "\n"))
+
+/-- Encode this scalar as canonical `rinfty-sparse-v1` ASCII bytes. -/
+def encodeBytes (scalar : Scalar) : ByteArray := (encode scalar).toUTF8
 
 private theorem join_wire_lines (first : String) (rest : List String) :
     String.join ((first :: rest).map (· ++ "\n")) =
@@ -2295,6 +2305,24 @@ theorem decode_encode (scalar : Scalar) (capacity : scalar.terms.length ≤ maxT
   have payload := parseTerms_encoded scalar valid canonical
   cases scalar
   simp only [decode, framing, payload, bind, Except.bind, pure, Except.pure]
+
+/-- Encoded bytes decode to the original scalar throughout the canonical bounded profile. -/
+theorem decodeBytes_encodeBytes (scalar : Scalar) (capacity : scalar.terms.length ≤ maxTerms)
+    (valid : ∀ term ∈ scalar.terms, WireTermValid term) (canonical : scalar.Canonical) :
+    decodeBytes (encodeBytes scalar) = .ok scalar := by
+  have byteBound : (encodeBytes scalar).size ≤ maxWireBytes := encode_byte_bound scalar capacity valid
+  have utf8 (text : String) : String.fromUTF8? text.toUTF8 = some text := by
+    simp only [String.toUTF8_eq_toByteArray, String.fromUTF8?]
+    split
+    · cases text
+      rfl
+    · exact False.elim (‹¬ _› text.isValidUTF8)
+  unfold decodeBytes
+  split
+  · exact False.elim ((Nat.not_lt.mpr byteBound) ‹_ < _›)
+  · have parsed : String.fromUTF8? (encodeBytes scalar) = some (encode scalar) := utf8 _
+    rw [parsed]
+    exact decode_encode scalar capacity valid canonical
 
 /-- Wire acceptance is exactly the canonical rendering of a scalar in the bounded profile. -/
 theorem decode_eq_ok_iff (wire : String) (scalar : Scalar) :
@@ -3089,6 +3117,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms parseTerm_eq_ok_iff
 #print axioms encode_of_decode
 #print axioms decode_encode
+#print axioms decodeBytes_encodeBytes
 #print axioms decode_eq_ok_iff
 #print axioms decode_canonical
 #print axioms decode_refuses_oversized

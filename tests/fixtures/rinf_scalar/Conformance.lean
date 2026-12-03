@@ -111,8 +111,21 @@ private def checkLegacyBridge (fixtures : System.FilePath) : IO Unit := do
   let outside ← requireOk (checkedPhase 1 4)
   require ((← requireOk (checkedToLegacy outside)).isNone) "Accepted a phase outside the legacy basis"
 
+private def checkByteTransport (fixtures : System.FilePath) : IO Unit := do
+  let left ← IO.FS.readBinFile (fixtures / "left.wire")
+  let right ← IO.FS.readBinFile (fixtures / "right.wire")
+  let sum ← IO.FS.readBinFile (fixtures / "sum.wire")
+  let a ← requireOk (decodeBytes left)
+  let b ← requireOk (decodeBytes right)
+  require ((encodeBytes a).data == left.data) "Wrong left fixture bytes"
+  require ((encodeBytes b).data == right.data) "Wrong right fixture bytes"
+  require ((encodeBytes (← requireOk (checkedAdd a b))).data == sum.data) "Wrong sum fixture bytes"
+  expectError (decodeBytes ⟨#[255, 10]⟩) .invalidWire
+  expectError (decodeBytes ⟨Array.replicate (256 * 1024 + 1) 255⟩) .capacity
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
+  checkByteTransport fixtures
   checkSignedPhaseAndConjugation fixtures
   checkMultiplication fixtures
   checkLegacyBridge fixtures

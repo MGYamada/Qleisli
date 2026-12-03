@@ -4,6 +4,26 @@ use qleisli::exact_scalar::{ScalarError, SparseScalar};
 use std::fmt::Write;
 
 #[test]
+fn byte_transport_matches_the_scalar_wire_fixtures() {
+    let left = include_bytes!("fixtures/rinf_scalar/left.wire");
+    let right = include_bytes!("fixtures/rinf_scalar/right.wire");
+    let sum = include_bytes!("fixtures/rinf_scalar/sum.wire");
+    let a = SparseScalar::decode_bytes(left).unwrap();
+    let b = SparseScalar::decode_bytes(right).unwrap();
+    assert_eq!(a.encode_bytes(), left);
+    assert_eq!(b.encode_bytes(), right);
+    assert_eq!(a.checked_add(&b).unwrap().encode_bytes(), sum);
+    assert_eq!(
+        SparseScalar::decode_bytes(b"\xff\n"),
+        Err(ScalarError::InvalidWire)
+    );
+    assert_eq!(
+        SparseScalar::decode_bytes(&vec![0xff; 256 * 1024 + 1]),
+        Err(ScalarError::Capacity)
+    );
+}
+
+#[test]
 fn legacy_coordinates_match_the_reference_wires_in_both_directions() {
     let half_wide = 1i128 << 126;
     let sample = Exact::new([-6, 20, 7, -2], 3).unwrap();

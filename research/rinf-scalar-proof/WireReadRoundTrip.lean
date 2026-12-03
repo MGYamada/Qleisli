@@ -220,8 +220,8 @@ theorem extracted_lean_bytes_rust_decode (wire : Slice U8) (terms : List Term)
     (scalar : QleisliKernel.RInfScalar.Scalar) (sameTerms : scalar.terms = terms.map toKernelTerm)
     (canonical : scalar.Canonical) (bounded : terms.length ≤ 4096)
     (exponents : ∀ term ∈ terms, max term.phase.exponent.val term.coefficient.exponent.val ≤ 1000000)
-    (exactBytes : wire.val.map (fun byte => byte.val) = utf8Values (QleisliKernel.RInfScalar.encode scalar)) :
-    decode_wire wire ⦃ answer => mappedRustScalar answer = .ok terms ⦄ := by
+    (exactBytes : wire.val.map (fun byte => byte.val) = (QleisliKernel.RInfScalar.encodeBytes scalar).data.toList.map UInt8.toNat) :
+    SparseScalar.decode_bytes wire ⦃ answer => mappedRustScalar answer = .ok terms ⦄ := by
   obtain ⟨encoded, encodedBytes, decoded⟩ :=
     extracted_lean_encode_rust_decode terms scalar sameTerms canonical bounded exponents
   have sameValues : wire.val = encoded.val := by

@@ -429,13 +429,24 @@ impl SparseScalar {
         }
     }
 
-    /// Decode only the canonical ASCII encoding, with an LF ending each line.
-    pub fn decode(wire: &str) -> Result<Self, ScalarError> {
-        decode_wire(wire.as_bytes())
+    /// Decode canonical `rinfty-sparse-v1` bytes, with an LF ending each line.
+    pub fn decode_bytes(wire: &[u8]) -> Result<Self, ScalarError> {
+        decode_wire(wire)
     }
 
+    /// Encode this scalar as canonical `rinfty-sparse-v1` ASCII bytes.
+    pub fn encode_bytes(&self) -> Vec<u8> {
+        encode_wire(&self.0)
+    }
+
+    /// Decode a string containing the canonical ASCII encoding.
+    pub fn decode(wire: &str) -> Result<Self, ScalarError> {
+        Self::decode_bytes(wire.as_bytes())
+    }
+
+    /// Encode this scalar as canonical ASCII text.
     pub fn encode(&self) -> String {
-        String::from_utf8(encode_wire(&self.0)).expect("the wire format is ASCII")
+        String::from_utf8(self.encode_bytes()).expect("the wire format is ASCII")
     }
 
     /// Add exact coefficients at equal phases, removing terms that cancel.

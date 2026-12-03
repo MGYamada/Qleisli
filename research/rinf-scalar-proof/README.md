@@ -222,8 +222,10 @@ and `Quot.sound`. The QPTL audit also checks the
 [production Lean denotation proof](../rinf-scalar-denotation/CanonicalRuntime.lean)
 against the exact complex model. It covers zero, one, signed phase construction,
 negation, addition, subtraction, multiplication, conjugation, and equality on
-canonical terms. The cross-codec theorems cover the Rust byte functions and
-Lean's production codec on the common executable profile. The public Rust
-string wrappers and validation of the compiler-to-model step remain open.
+canonical terms. The cross-codec theorems cover `SparseScalar::encode_bytes`
+and `SparseScalar::decode_bytes` and the Lean `encodeBytes` and `decodeBytes`
+functions on the common executable profile. The Rust string convenience APIs
+are outside the byte-transport proof scope. The pinned extraction and its
+Rust standard-library models define the scope of this correspondence.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)

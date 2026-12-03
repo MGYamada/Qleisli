@@ -380,29 +380,30 @@ private theorem rust_wire_array_eq (bytes : Vec U8) (text : String)
   change byte.val % 256 = byte.val
   exact Nat.mod_eq_of_lt byte.hmax
 
-private theorem from_utf8_encoding (text : String) :
-    String.fromUTF8? text.toUTF8 = some text := by
-  simp only [String.toUTF8_eq_toByteArray, String.fromUTF8?]
-  rw [dite_eq_left text.isValidUTF8]
-  cases text
-  rfl
-
-/-- Transporting an extracted Rust wire to Lean recovers the corresponding
-canonical Lean scalar through Lean's actual UTF-8 reader and decoder. -/
-theorem extracted_rust_encode_lean_decode (terms : Slice Term) (scalar : QleisliKernel.RInfScalar.Scalar)
-    (sameTerms : scalar.terms = terms.val.map toKernelTerm)
+/-- Rust's public byte encoder produces the canonical Lean bytes, and Lean's public
+byte decoder recovers the corresponding canonical scalar. -/
+theorem extracted_rust_encode_lean_decode (rust : SparseScalar) (scalar : QleisliKernel.RInfScalar.Scalar)
+    (sameTerms : scalar.terms = rust.val.map toKernelTerm)
     (bounded : scalar.terms.length ≤ QleisliKernel.RInfScalar.maxTerms) (canonical : scalar.Canonical)
     (valid : ∀ term ∈ scalar.terms, QleisliKernel.RInfScalar.WireTermValid term) :
-    encode_wire terms ⦃ bytes =>
-      (match String.fromUTF8? (rustWireByteArray bytes) with
-       | some text => QleisliKernel.RInfScalar.decode text
-       | none => .error .invalidWire) = .ok scalar ⦄ := by
-  have within : terms.length ≤ 4096 := by
-    simpa only [sameTerms, List.length_map, QleisliKernel.RInfScalar.maxTerms] using bounded
-  apply spec_mono (extracted_encode_matches_lean terms within scalar sameTerms)
+    SparseScalar.encode_bytes rust ⦃ bytes =>
+      rustWireByteArray bytes = QleisliKernel.RInfScalar.encodeBytes scalar ∧
+      QleisliKernel.RInfScalar.decodeBytes (rustWireByteArray bytes) = .ok scalar ⦄ := by
+  have view : (Vec.deref rust).val = rust.val := by
+    simp only [Vec.deref, Slice.from_val]
+  have within : (Vec.deref rust).length ≤ 4096 := by
+    simpa only [Slice.length, view, sameTerms, List.length_map,
+      QleisliKernel.RInfScalar.maxTerms] using bounded
+  have mapped : scalar.terms = (Vec.deref rust).val.map toKernelTerm := by
+    rw [view, sameTerms]
+  unfold SparseScalar.encode_bytes
+  apply spec_mono (extracted_encode_matches_lean (Vec.deref rust) within scalar mapped)
   intro bytes written
-  rw [rust_wire_array_eq bytes _ written, from_utf8_encoding]
-  exact QleisliKernel.RInfScalar.decode_encode scalar bounded valid canonical
+  have exactBytes : rustWireByteArray bytes = QleisliKernel.RInfScalar.encodeBytes scalar :=
+    rust_wire_array_eq bytes _ written
+  refine ⟨exactBytes, ?_⟩
+  rw [exactBytes]
+  exact QleisliKernel.RInfScalar.decodeBytes_encodeBytes scalar bounded valid canonical
 
 #print axioms extracted_encode_wire
 #print axioms extracted_encode_matches_lean

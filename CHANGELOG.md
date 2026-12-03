@@ -116,6 +116,8 @@ development milestones from the scope of their evidence.
   the shared executable profile and recovers the original terms. Preserve
   the scalar equations through total library iteration and folds so the
   native build passes its declaration audit.
+  Expose the proved byte codec at the public Rust and Lean boundaries, retaining
+  the canonical ASCII format and testing the shared fixtures as raw bytes.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
