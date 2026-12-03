@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1e6a7cfa.js";
+            window.path_to_searchindex_js = "searchindex-6ab7b636.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-43209a69.js"></script>
+        <script src="toc-4eac2e5d.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -14745,7 +14745,9 @@ Neither decision substitutes for the other.</p>
 <p>Maintainers choose ordinary designs and implementations within that boundary.
 The Office has no general veto over those choices. A constitutional suspension
 requires a written constitutional ground and the review or remedy needed to
-resolve it, as specified in <code>GOVERNANCE.md</code>.</p>
+resolve it, as specified in <code>GOVERNANCE.md</code>.
+For the ordinary decision record and its links to discussions, implementation,
+and verification, see <a href="#rule-of-law-governance">Rule-of-law governance</a>.</p>
 <p>Only natural humans may exercise the Office’s authority. AI, automated tools
 and proof assistants may assist with drafting, analysis and verification. They
 cannot issue, approve or automatically adopt a binding interpretation or act
@@ -20247,6 +20249,50 @@ editing source:</p>
 }
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="rule-of-law-governance"><a class="header" href="#rule-of-law-governance">Rule-of-law governance</a></h1>
+<p>The ratified edition 2026 Constitution is Qleisli’s supreme law. Ordinary
+project decisions, specifications, pull requests, implementations, and releases
+must conform to it. The human Constitution Guardian Office has exclusive
+authority to interpret it for a defined case or scope. The protected guarantee
+ledger binds later work to its recorded guarantees, scopes, and premises. Lean
+or the designated independent checker checks proofs of the resulting formal
+propositions under their recorded assumptions. See the
+<a href="#authority-and-constitutional-obligations">authority hierarchy</a>.</p>
+<h2 id="community-deliberation-and-the-legislation-ledger"><a class="header" href="#community-deliberation-and-the-legislation-ledger">Community deliberation and the legislation ledger</a></h2>
+<p>GitHub Discussions serves as the community parliament. Bring public reports,
+questions, proposals, objections, and alternatives there. Discussions, polls,
+reactions, and advisory consensus inform maintainers’ decisions. See
+<a href="https://github.com/MGYamada/Qleisli/discussions">GitHub Discussions</a>.</p>
+<p>GitHub Issues serves as the subordinate legislation ledger. Use it to record
+ordinary policy proposals, design rules, decisions, amendments, supersession,
+and the reasoning behind them. Opening an issue starts a record. An ordinary
+rule takes effect through the applicable maintainer decision, with the outcome
+recorded in its issue. The constitutional process governs interpretations and
+guarantee admissions. See <a href="https://github.com/MGYamada/Qleisli/issues">GitHub Issues</a>.</p>
+<h2 id="trace-an-ordinary-rule-to-its-decision-and-evidence"><a class="header" href="#trace-an-ordinary-rule-to-its-decision-and-evidence">Trace an ordinary rule to its decision and evidence</a></h2>
+<ol>
+<li>In the issue, record the proposed rule, its scope, the relevant discussion
+when there was one, and the reasons for the decision. Identify the
+responsible maintainer and record the status and outcome of review.</li>
+<li>Cite the issue and its recorded decision in the authoritative specification
+or policy, implementing pull request, and applicable release notes. Link
+the documentation and pull request from the issue.</li>
+<li>Link the actual verification results from the issue or pull request. Use
+them to show which checks establish conformance to the adopted rule.</li>
+</ol>
+<p>Implementations carry out the adopted decision. Pull requests document the
+changes, and CI checks the applicable requirements.</p>
+<p>When an adopted rule is amended or superseded, link the successor decision
+from the earlier issue and cite the earlier decision in the successor. Record
+the status and reasons in the ledger so contributors can find both the
+applicable rule and its history.</p>
+<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
+<p>This policy supersedes the v0.2.3 wording about Issues and Discussions.
+The <a href="https://github.com/MGYamada/Qleisli/blob/fe8f326af9f4ede8189c5cc60e91a5dbdc388f5e/CHANGELOG.md#L3566-L3567">v0.2.3 changelog</a>
+records the earlier wording. The <a href="https://github.com/MGYamada/Qleisli/issues/492">legislation ledger issue</a>
+and <a href="https://github.com/MGYamada/Qleisli/issues/493">the issue defining the roles of Issues and Discussions</a>
+record the later policy.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="project-name-and-pronunciation"><a class="header" href="#project-name-and-pronunciation">Project name and pronunciation</a></h1>
 <p>This is the canonical project-identity wording for Qleisli. Other
 introductions and naming guidance should link here or reproduce this meaning
@@ -20263,7 +20309,7 @@ categorical semantics is a separate technical claim that must be specified
 and justified independently under the <a href="#authority-and-constitutional-obligations">authority hierarchy</a>.
 The name itself changes no language acceptance rule or proof obligation.</p>
 <p><strong>The Q changes the world, not the pronunciation.</strong></p>
-<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
+<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
 <ul>
 <li>This wording follows the decision in
 <a href="https://github.com/MGYamada/Qleisli/issues/234">Issue #234</a> for Qleisli
