@@ -15,10 +15,10 @@ class JsonPrescanHarness(unittest.TestCase):
         checked_response(dict(returncode=1, stdout='error\nno\n', stderr=''), False)
 
     def test_native_memory_probes_require_the_exact_schema_refusal(self):
-        reply = 'qleisli.native-result 3\nerror\ninvalid_ir\n'
+        reply = 'qleisli.native-result 3\nerror\nformat\n'
         checked_response(dict(returncode=1, stdout=reply, stderr=''), True, native=True)
         for code, stdout in [(0, reply), (-9, reply), (1, reply + 'extra'),
-                             (1, reply.replace('invalid_ir', 'format'))]:
+                             (1, reply.replace('format', 'invalid_ir'))]:
             with self.assertRaises(ValueError):
                 checked_response(dict(returncode=code, stdout=stdout, stderr=''), True, native=True)
 
