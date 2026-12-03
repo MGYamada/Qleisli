@@ -135,13 +135,18 @@ Rules:
 - An envelope whose views or aliases do not match its scope is rejected with
   `format`.
 - A mode rejects a scope outside its row with `format`. Hierarchy modes permit
-  scopes 0 and 1 as shown in the table. Modes with paired views or explicit
+  scopes 0 and 1 as shown in the table. Paired hierarchy views and hierarchy
   coefficient admission require execution scope.
   The standalone preparation and readout components permit only scope 0.
 - Alias indices are proposals, not evidence.
 - Execution requires two things: the immutable subject identity, and a native
   scope that is capable of execution. An inspection for identical bytes cannot
   substitute.
+- A closed Raw body retained from a caller check can receive a fresh execution
+  decision. Lean checks the original artifact, request and retained graph under
+  the original coefficient selection. The resulting execution handle carries
+  the graph view alone. Same-scope rechecks preserve the original caller view
+  and aliases.
 
 ## The native reply
 

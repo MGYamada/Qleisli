@@ -2093,7 +2093,9 @@ PATHS['foreign-export']['tests'].extend([
 PATHS['ordinary-acceptance']['source_bindings'].extend([
     dict(path='src/interchange/native.rs', markers=[
         'pub fn check_program(',
-        '.check_retained_program(program, program.native.mode())',
+        '.check_retained_program(program, context.mode(), context.scope())',
+        'fn check_program_execution(',
+        '.check_retained_program(program, context.mode(), Scope::Execution)',
         '.subject(program.artifact(), program.request())?',
         'let graph = match mode', '"--runtime-root-check" => {',
         'program.execution_view_description()?',
@@ -2335,9 +2337,10 @@ PATHS['finite-coefficient-selection'] = path_rule(
             'mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection']),
         ('src/interchange/native.rs', [
             'VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?',
-            '.rechecking(program.native.context)?', 'decision.context.finite_paradigm()',
+            '.rechecking(context)?', 'decision.context.finite_paradigm()',
             'pub fn check_r3_inclusion(', 'Some(FiniteChoice::IncludeR3)',
-            '(Scope::Caller, Some(origin)) => Some(origin.parts())']),
+            '(Scope::Caller, Scope::Caller, Some(origin)) => Some(origin)',
+            'caller: caller.cloned()']),
         ('src/interchange/native/binding.rs', [
             'caller: caller.map(|origin| origin.parts())',
             '.bind_with_caller(native, caller.cloned())']),

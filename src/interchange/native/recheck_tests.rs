@@ -213,6 +213,29 @@ fn finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases() {
     assert_eq!(original.requests.len(), 1);
     assert_eq!(original.requests[0].scope, Some("caller"));
     assert_eq!(original.requests[0].obligation, "--qirf-native+R_3");
+
+    let (result, execution) =
+        verification_trace::capture(|| kernel.check_program_execution(&source));
+    let executed = result.unwrap().into_program();
+    assert!(executed.has_raw_execution_check());
+    assert!(executed.caller.is_none());
+    assert!(Arc::ptr_eq(&executed.decoded, &source.decoded));
+    assert_eq!(executed.artifact(), source.artifact());
+    assert_eq!(executed.request(), source.request());
+    assert_eq!(execution.requests.len(), 1);
+    assert_eq!(execution.requests[0].scope, Some("execution"));
+    assert_eq!(execution.requests[0].obligation, "--qirf-native+R_3");
+    assert!(kernel.check_program(&executed).is_ok());
+    let mut changed_execution = source.clone();
+    changed_execution.derived_effect = Effect::Isometry;
+    assert_eq!(
+        kernel
+            .check_program_execution(&changed_execution)
+            .unwrap_err()
+            .code,
+        "decoded_view"
+    );
+
     let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&source));
     let included = result.unwrap().into_program();
     assert_eq!(trace.requests.len(), 1);
@@ -271,6 +294,10 @@ fn finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases() {
         )
         .unwrap()
         .into_program();
+    let executed = kernel.check_program_execution(&requested).unwrap();
+    assert_eq!(executed.request(), Some(REQUEST));
+    assert!(executed.imported().request_checked);
+    assert!(executed.program().has_raw_execution_check());
     let included = kernel.check_r3_inclusion(&requested).unwrap();
     assert_eq!(included.request(), Some(REQUEST));
     assert!(included.imported().request_checked);

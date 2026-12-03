@@ -407,8 +407,17 @@ impl Kernel {
     /// All nested evidence and both branch arms reach the kernel. Modes whose
     /// complete typed request view is not retained here reject without erasure.
     pub fn check_program(&self, program: &AcceptedProgram) -> Result<Checked> {
-        self.rechecking(program.native.context)?
-            .check_retained_program(program, program.native.mode())
+        let context = program.native.context;
+        self.rechecking(context)?
+            .check_retained_program(program, context.mode(), context.scope())
+    }
+
+    /// Obtain a fresh execution decision for a retained body. The execution
+    /// scope compares the original artifact, request and live graph directly.
+    pub(crate) fn check_program_execution(&self, program: &AcceptedProgram) -> Result<Checked> {
+        let context = program.native.context;
+        self.rechecking(context)?
+            .check_retained_program(program, context.mode(), Scope::Execution)
     }
 
     /// Recheck an immutable finite R₃ execution handle under canonical inclusion
@@ -438,19 +447,29 @@ impl Kernel {
             finite_selection: Some(FiniteChoice::IncludeR3),
             ..self.clone()
         }
-        .check_retained_program(source, mode)
+        .check_retained_program(source, mode, source.native.context.scope())
     }
 
-    fn check_retained_program(&self, program: &AcceptedProgram, mode: &str) -> Result<Checked> {
+    fn check_retained_program(
+        &self,
+        program: &AcceptedProgram,
+        mode: &str,
+        scope: Scope,
+    ) -> Result<Checked> {
         if program.edition() != self.edition {
             return Err(Error::new(
                 "edition",
                 "accepted program belongs to a different edition",
             ));
         }
-        let caller = match (program.native.context.scope(), program.caller.as_deref()) {
-            (Scope::Execution, None) => None,
-            (Scope::Caller, Some(origin)) => Some(origin.parts()),
+        let caller = match (
+            program.native.context.scope(),
+            scope,
+            program.caller.as_ref(),
+        ) {
+            (Scope::Execution, Scope::Execution, None)
+            | (Scope::Caller, Scope::Execution, Some(_)) => None,
+            (Scope::Caller, Scope::Caller, Some(origin)) => Some(origin),
             _ => {
                 return Err(Error::format(
                     "recheck requires the original execution or caller view",
@@ -514,11 +533,12 @@ impl Kernel {
             mode,
             Some(super::native_packet::View {
                 graph: &graph,
-                caller,
+                caller: caller.map(|origin| origin.parts()),
             }),
         )?;
         let retained = AcceptedProgram {
             native: Arc::new(native.clone()),
+            caller: caller.cloned(),
             ..program.clone()
         };
         Ok(Checked {
