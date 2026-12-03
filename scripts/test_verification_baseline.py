@@ -191,6 +191,7 @@ def source_comparisons(binary):
         ordinary_result_checked=False,
         runtime_result_checked=False,
         source_preservation_verified=False,
+        coefficient_paradigm='R_infty',
     )
     from observation_sources import component
     from test_lean_observation import component_oracle
