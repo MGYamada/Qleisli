@@ -81,10 +81,20 @@ def fromPreparedWithArguments {sources owner name arguments}
 
 def readSignature (sources : Sources) (owner name : String) (arguments : StaticTypes.Arguments)
     (context : StaticOperation.Context := .external)
-    (catalogue : Option (GenericCatalogue.Checked sources) := none) :
+    (catalogue : Option (GenericCatalogue.Checked sources) := none)
+    (original : Option (OrdinarySignature.Original sources owner name) := none) :
     Finite.WorkM (Signature sources owner name) := do
-  let checked ← StaticRuntimeSignature.prepareWithArguments sources owner name arguments
-    (catalogue.map (·.originals)) (catalogue.map (·.helpers))
+  let checked ← match original with
+    | none => do
+      StaticRuntimeSignature.prepareWithArguments sources owner name arguments
+        (catalogue.map (·.originals)) (catalogue.map (·.helpers))
+    | some original => do
+      let header ← StaticHeaders.readOriginal original
+      let helpers ← match catalogue with
+        | some catalogue => pure catalogue.helpers
+        | none => NaturalHelpers.read sources
+      StaticRuntimeSignature.fromEnvironment
+        (← StaticTypes.prepareOriginalWithObligations header arguments helpers (catalogue.map (·.originals)))
   let instantiation : StaticInstantiation.Checked checked.original := .static arguments checked.environment rfl
   let operations ← StaticOperation.checkArgumentsWithInstantiation instantiation context catalogue
   return ⟨arguments,checked,context,operations⟩

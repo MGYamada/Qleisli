@@ -247,6 +247,20 @@ theorem bodyOriginal_heq {sources owner name} (body : BodyRecord sources)
   cases sameName
   rfl
 
+/-- Transport the retained parse through the unique original envelope at this
+source, module and declaration. The parser equation accompanies the tree. -/
+def parsedTree {sources owner name} (body : BodyRecord sources)
+    (sameOwner : body.owner = owner) (sameName : body.name = name)
+    (original : OrdinarySignature.Original sources owner name) (parsed : body.Parsed) :
+    {tree : SourceSyntax.Tree original.occurrence.body //
+      SourceSyntax.read (original.occurrence.body.length+1) 0 true original.occurrence.body = .ok tree} := by
+  rcases body with ⟨_,_,definition,_,tree,_,_⟩
+  cases sameOwner
+  cases sameName
+  have same := definition.original.envelope.sameSource original
+  cases same
+  exact ⟨tree,parsed⟩
+
 structure Entry {sources} (catalogue : RuntimeChecked sources) {owner name}
     (original : OrdinarySignature.Original sources owner name) where
   index : Fin catalogue.records.length
