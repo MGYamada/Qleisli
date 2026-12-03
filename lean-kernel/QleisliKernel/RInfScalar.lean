@@ -3074,6 +3074,935 @@ theorem checkedAdd_support_bound (left right result : Scalar)
       rw [exactTerms]
       exact merge_reference_bound _ _ _ _ reference
 
+private theorem phaseFromRemainder_coordinates {remainder exponent : Nat} {negative : Bool}
+    {phase : Phase} {sign : Bool} (accepted : phaseFromRemainder remainder exponent negative = .ok (phase, sign)) :
+    remainder < unsignedLimit ∧ phase = (if remainder = 0 then Phase.zero else ⟨remainder, exponent⟩) := by
+  unfold phaseFromRemainder at accepted
+  split at accepted
+  · contradiction
+  · rename_i fits
+    exact ⟨Nat.lt_of_not_ge fits, (congrArg Prod.fst (Except.ok.inj accepted)).symm⟩
+
+private theorem remainderPhase_valid (remainder exponent : Nat)
+    (valid : remainder ≠ 0 → remainder % 2 = 1 ∧ remainder < 2 ^ (exponent - 1)) :
+    (if remainder = 0 then Phase.zero else (⟨remainder, exponent⟩ : Phase)).valid = true := by
+  by_cases zero : remainder = 0
+  · simpa only [zero, ite_true] using (show Phase.zero.valid = true from rfl)
+  · have checked : (⟨remainder, exponent⟩ : Phase).valid = true := by
+      apply (Phase.valid_iff _).mpr
+      simpa only [zero, ite_false] using valid zero
+    simpa only [zero, ite_false] using checked
+
+private theorem phaseReductionSpec_valid {numerator : Int} {exponent : Nat} {phase : Phase} {negative : Bool}
+    (canonical : (⟨numerator, exponent⟩ : Coefficient).Canonical)
+    (accepted : phaseReductionSpec numerator exponent = .ok (phase, negative)) : phase.valid = true := by
+  unfold phaseReductionSpec at accepted
+  split at accepted
+  · have coordinates : Phase.zero = phase := congrArg Prod.fst (Except.ok.inj accepted)
+    rw [← coordinates]
+    rfl
+  · rename_i fractional
+    have odd : numerator % 2 = 1 := by
+      rcases canonical with integer | odd
+      · exact False.elim (fractional integer)
+      · change numerator % 2 ≠ 0 at odd
+        omega
+    split at accepted
+    · contradiction
+    · split at accepted
+      · let half := (2 : Int) ^ (exponent - 1)
+        obtain ⟨_, coordinates⟩ := phaseFromRemainder_coordinates accepted
+        rw [coordinates]
+        apply remainderPhase_valid
+        intro nonzero
+        have exponentLarge : 1 < exponent := by
+          by_cases one : exponent = 1
+          · exact False.elim (nonzero (by simp [one]))
+          · omega
+        have step : exponent - 1 = exponent - 2 + 1 := by omega
+        have even : (2 : Int) ∣ half := ⟨(2 : Int) ^ (exponent - 2), by
+          rw [show half = (2 : Int) ^ (exponent - 1) from rfl, step, Int.pow_succ']⟩
+        have positive : 0 < half := Int.pow_pos (by decide)
+        have nonnegative : 0 ≤ numerator % half := Int.emod_nonneg _ (by omega)
+        have parity : numerator % half % 2 = 1 := by rw [Int.emod_emod_of_dvd _ even, odd]
+        have upper := Int.emod_lt_of_pos numerator positive
+        have castHalf : ((2 : Nat) ^ (exponent - 1) : Int) = half := rfl
+        change (numerator % half).toNat % 2 = 1 ∧ (numerator % half).toNat < 2 ^ (exponent - 1)
+        omega
+      · rename_i wide
+        split at accepted
+        · contradiction
+        · rename_i nonnegative
+          obtain ⟨fits, coordinates⟩ := phaseFromRemainder_coordinates accepted
+          rw [coordinates]
+          apply remainderPhase_valid
+          intro _
+          refine ⟨by omega, Nat.lt_of_lt_of_le fits ?_⟩
+          change (2 : Nat) ^ 64 ≤ 2 ^ (exponent - 1)
+          exact Nat.pow_le_pow_right (by decide) (by omega)
+
+/-- Every successful signed phase reduction returns a valid half-turn key. -/
+theorem phaseReductionReference_valid {numerator : Int} {exponent : Nat} {phase : Phase} {negative : Bool}
+    (accepted : phaseReductionReference numerator exponent = .ok (phase, negative)) : phase.valid = true := by
+  unfold phaseReductionReference Phase.reduceSigned at accepted
+  split at accepted
+  · contradiction
+  · rename_i fits
+    split at accepted
+    · have coordinates : Phase.zero = phase := congrArg Prod.fst (Except.ok.inj accepted)
+      rw [← coordinates]
+      rfl
+    · apply phaseReductionSpec_valid _ accepted
+      exact normalize_canonical 127 numerator exponent (by omega)
+
+/-- Every successful signed phase construction returns a canonical singleton. -/
+theorem checkedPhase_canonical (numerator : Int) (exponent : Nat) (result : Scalar)
+    (computed : checkedPhase numerator exponent = .ok result) : result.Canonical := by
+  cases reduced : Phase.reduceSigned numerator exponent with
+  | error error => simp [checkedPhase, reduced, bind, Except.bind] at computed
+  | ok coordinates =>
+    obtain ⟨phase, negative⟩ := coordinates
+    have resultEq : phaseTerm phase negative = result := by
+      simpa [checkedPhase, reduced, bind, Except.bind, pure, Except.pure] using computed
+    subst result
+    constructor
+    · intro term member
+      have equality : term = ⟨phase, ⟨if negative then -1 else 1, 0⟩⟩ := List.mem_singleton.mp member
+      subst term
+      have coefficient : (⟨if negative then -1 else 1, 0⟩ : Coefficient).valid = true := by
+        cases negative <;> decide
+      exact ⟨phaseReductionReference_valid reduced, coefficient⟩
+    · simp [phaseTerm]
+
+private def negatedTerm (term : Term) : Term :=
+  { term with coefficient := { term.coefficient with numerator := -term.coefficient.numerator } }
+
+private theorem negatedTerm_valid {term : Term} (valid : term.coefficient.valid = true) :
+    (negatedTerm term).coefficient.valid = true := by
+  simpa [Coefficient.valid, negatedTerm] using valid
+
+private theorem termNegReference_eq_negatedTerm {first changed : Term}
+    (negated : termNegReference first = .ok changed) : changed = negatedTerm first := by
+  obtain ⟨phase, exponent, numerator⟩ := termNegReference_coordinates negated
+  rcases changed with ⟨changedPhase, changedNumerator, changedExponent⟩
+  change changedPhase = first.phase at phase
+  change changedExponent = first.coefficient.exponent at exponent
+  change changedNumerator = -first.coefficient.numerator at numerator
+  subst changedPhase changedExponent changedNumerator
+  rfl
+
+private theorem negatedTerms_eq_map (terms result : List Term)
+    (negated : terms.mapM termNegReference = .ok result) : result = terms.map negatedTerm := by
+  induction terms generalizing result with
+  | nil =>
+    cases negated
+    rfl
+  | cons first rest ih =>
+    rw [List.mapM_cons] at negated
+    cases head : termNegReference first with
+    | error error => simp [head, bind, Except.bind] at negated
+    | ok changed =>
+      cases tail : rest.mapM termNegReference with
+      | error error => simp [head, tail, bind, Except.bind] at negated
+      | ok suffix =>
+        have termsEq : changed :: suffix = result := by
+          simpa [head, tail, bind, Except.bind, pure, Except.pure] using negated
+        rw [← termsEq, termNegReference_eq_negatedTerm head, ih _ tail, List.map_cons]
+
+private theorem negatedTerms_canonical (terms result : List Term)
+    (canonical : (Scalar.mk terms).Canonical) (computed : terms.mapM termNegReference = .ok result) :
+    (Scalar.mk result).Canonical := by
+  rw [negatedTerms_eq_map _ _ computed]
+  constructor
+  · intro term member
+    obtain ⟨original, found, rfl⟩ := List.mem_map.mp member
+    have valid := canonical.validTerms original found
+    exact ⟨valid.1, negatedTerm_valid valid.2⟩
+  · change (terms.map negatedTerm).Pairwise _
+    rw [List.pairwise_map]
+    exact canonical.increasing
+
+
+/-- Successful checked negation retains valid coefficients and strict phase order. -/
+theorem checkedNeg_canonical (scalar result : Scalar) (canonical : scalar.Canonical)
+    (negated : checkedNeg scalar = .ok result) : result.Canonical := by
+  have computed := checkedNeg_terms scalar
+  rw [negated] at computed
+  have canonicalTerms := negatedTerms_canonical _ _ canonical computed.symm
+  exact (Scalar.eq_of_terms_eq (left := result) (right := ⟨result.terms⟩) rfl).symm ▸ canonicalTerms
+
+
+private theorem phaseOrder_lt_of_eq_lt (first middle last : Phase)
+    (left : phaseOrder first middle = .eq) (right : phaseOrder middle last = .lt) :
+    phaseOrder first last = .lt := by
+  let level := max first.exponent (max middle.exponent last.exponent)
+  have firstFits : first.exponent ≤ level + 1 := by dsimp [level]; omega
+  have middleFits : middle.exponent ≤ level + 1 := by dsimp [level]; omega
+  have lastFits : last.exponent ≤ level + 1 := by dsimp [level]; omega
+  rw [phaseOrder_numeratorAtLevel _ _ level firstFits middleFits] at left
+  rw [phaseOrder_numeratorAtLevel _ _ level middleFits lastFits] at right
+  rw [phaseOrder_numeratorAtLevel _ _ level firstFits lastFits]
+  exact Nat.compare_eq_lt.mpr (Nat.compare_eq_eq.mp left ▸ Nat.compare_eq_lt.mp right)
+
+private abbrev CanonicalTerms (terms : List Term) : Prop := (Scalar.mk terms).Canonical
+
+private theorem canonicalTail {first : Term} {rest : List Term}
+    (whole : CanonicalTerms (first :: rest)) : CanonicalTerms rest :=
+  ⟨fun term member => whole.validTerms term (List.mem_cons_of_mem _ member),
+    (List.pairwise_cons.mp whole.increasing).2⟩
+
+private theorem canonicalCons {first : Term} {rest : List Term}
+    (valid : first.phase.valid = true ∧ first.coefficient.valid = true)
+    (tail : CanonicalTerms rest)
+    (ordered : ∀ term ∈ rest, phaseOrder first.phase term.phase = .lt) :
+    CanonicalTerms (first :: rest) := by
+  constructor
+  · intro term found
+    rcases List.mem_cons.mp found with equal | member
+    · exact equal.symm ▸ valid
+    · exact tail.validTerms _ member
+  · exact List.pairwise_cons.mpr ⟨ordered, tail.increasing⟩
+
+private theorem coefficientAddReference_some_valid {a b coefficient : Coefficient}
+    (added : coefficientAddReference a b = .ok (some coefficient)) : coefficient.valid = true := by
+  simp only [coefficientAddReference, Coefficient.add, Coefficient.combine, bind, Except.bind] at added
+  split at added
+  · contradiction
+  · exact normalizedCoefficientReference_some_valid _ _ _ added
+
+private def UsesOnlyPhases (output left right : List Term) : Prop :=
+  ∀ term ∈ output, (∃ source ∈ left, term.phase = source.phase) ∨
+    (∃ source ∈ right, term.phase = source.phase)
+
+private theorem UsesOnlyPhases.after {output left right : List Term} (uses : UsesOnlyPhases output left right)
+    (phase : Phase) (leftAfter : ∀ term ∈ left, phaseOrder phase term.phase = .lt)
+    (rightAfter : ∀ term ∈ right, phaseOrder phase term.phase = .lt) :
+    ∀ term ∈ output, phaseOrder phase term.phase = .lt := by
+  intro term member
+  rcases uses term member with ⟨source, found, equal⟩ | ⟨source, found, equal⟩
+  · rw [equal]
+    exact leftAfter source found
+  · rw [equal]
+    exact rightAfter source found
+
+private theorem UsesOnlyPhases.weaken {output left right moreLeft moreRight : List Term}
+    (uses : UsesOnlyPhases output left right) (extendLeft : ∀ term ∈ left, term ∈ moreLeft)
+    (extendRight : ∀ term ∈ right, term ∈ moreRight) : UsesOnlyPhases output moreLeft moreRight := by
+  intro term member
+  rcases uses term member with ⟨source, found, equal⟩ | ⟨source, found, equal⟩
+  · exact Or.inl ⟨source, extendLeft source found, equal⟩
+  · exact Or.inr ⟨source, extendRight source found, equal⟩
+
+private theorem UsesOnlyPhases.cons {first : Term} {output left right : List Term}
+    (uses : UsesOnlyPhases output left right)
+    (found : (∃ source ∈ left, first.phase = source.phase) ∨
+      (∃ source ∈ right, first.phase = source.phase)) : UsesOnlyPhases (first :: output) left right := by
+  intro term member
+  rcases List.mem_cons.mp member with same | inTail
+  · exact same.symm ▸ found
+  · exact uses term inTail
+
+private theorem phaseOrder_before_cons {phase : Phase} {first : Term} {rest : List Term}
+    (before : phaseOrder phase first.phase = .lt) (list : CanonicalTerms (first :: rest)) :
+    ∀ term ∈ first :: rest, phaseOrder phase term.phase = .lt := by
+  intro term member
+  rcases List.mem_cons.mp member with equal | later
+  · exact equal.symm ▸ before
+  · exact phaseOrder_lt_trans _ _ _ before ((List.pairwise_cons.mp list.increasing).1 term later)
+
+private theorem mergeReference_canonical (fuel : Nat) (left right result : List Term)
+    (leftGood : CanonicalTerms left) (rightGood : CanonicalTerms right)
+    (fuelEnough : left.length + right.length ≤ fuel)
+    (added : mergeReference fuel left right = .ok result) :
+    CanonicalTerms result ∧ UsesOnlyPhases result left right := by
+  induction fuel generalizing left right result with
+  | zero =>
+    have emptyLeft : left = [] := List.length_eq_zero_iff.mp (by omega)
+    have emptyRight : right = [] := List.length_eq_zero_iff.mp (by omega)
+    subst left right
+    change (Except.ok [] : Except Error (List Term)) = .ok result at added
+    cases added
+    exact ⟨leftGood, by simp [UsesOnlyPhases]⟩
+  | succ fuel ih =>
+    cases left with
+    | nil =>
+      have equal : right = result := Except.ok.inj added
+      subst result
+      exact ⟨rightGood, fun term member => Or.inr ⟨term, member, rfl⟩⟩
+    | cons first left =>
+      cases right with
+      | nil =>
+        have equal : first :: left = result := Except.ok.inj added
+        subst result
+        exact ⟨leftGood, fun term member => Or.inl ⟨term, member, rfl⟩⟩
+      | cons second right =>
+        have firstBefore := (List.pairwise_cons.mp leftGood.increasing).1
+        have secondBefore := (List.pairwise_cons.mp rightGood.increasing).1
+        have leftRest := canonicalTail leftGood
+        have rightRest := canonicalTail rightGood
+        cases order : phaseOrder first.phase second.phase with
+        | lt =>
+          cases suffix : mergeReference fuel left (second :: right) with
+          | error error => simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at added
+          | ok output =>
+            obtain ⟨canonical, uses⟩ := ih left (second :: right) output leftRest rightGood
+              (by simp only [List.length_cons] at fuelEnough ⊢; omega) suffix
+            simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at added
+            subst result
+            refine ⟨canonicalCons (leftGood.validTerms _ (by simp)) canonical
+              (uses.after _ firstBefore (phaseOrder_before_cons order rightGood)), ?_⟩
+            exact (uses.weaken (fun _ => List.mem_cons_of_mem _) (fun _ member => member)).cons
+              (Or.inl ⟨first, by simp, rfl⟩)
+        | gt =>
+          have reverse : phaseOrder second.phase first.phase = .lt := by
+            rw [← phaseOrder_swap, order]
+            rfl
+          cases suffix : mergeReference fuel (first :: left) right with
+          | error error => simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at added
+          | ok output =>
+            obtain ⟨canonical, uses⟩ := ih (first :: left) right output leftGood rightRest
+              (by simp only [List.length_cons] at fuelEnough ⊢; omega) suffix
+            simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at added
+            subst result
+            refine ⟨canonicalCons (rightGood.validTerms _ (by simp)) canonical
+              (uses.after _ (phaseOrder_before_cons reverse leftGood) secondBefore), ?_⟩
+            exact (uses.weaken (fun _ member => member) (fun _ => List.mem_cons_of_mem _)).cons
+              (Or.inr ⟨second, by simp, rfl⟩)
+        | eq =>
+          cases coefficient : coefficientAddReference first.coefficient second.coefficient with
+          | error error =>
+            simp [mergeReference_succ, ← phase_order_exact, order, coefficient, bind, Except.bind] at added
+          | ok combined =>
+            cases suffix : mergeReference fuel left right with
+            | error error =>
+              simp [mergeReference_succ, ← phase_order_exact, order, coefficient, suffix, bind, Except.bind] at added
+            | ok output =>
+              obtain ⟨canonical, uses⟩ := ih left right output leftRest rightRest
+                (by simp only [List.length_cons] at fuelEnough; omega) suffix
+              simp [mergeReference_succ, ← phase_order_exact, order, coefficient, suffix, bind, Except.bind,
+                pure, Except.pure] at added
+              subst result
+              have allUses := uses.weaken (moreLeft := first :: left) (moreRight := second :: right)
+                (fun _ => List.mem_cons_of_mem _) (fun _ => List.mem_cons_of_mem _)
+              cases combined with
+              | none => exact ⟨canonical, allUses⟩
+              | some combined =>
+                refine ⟨canonicalCons ⟨(leftGood.validTerms first (by simp)).1,
+                  coefficientAddReference_some_valid coefficient⟩ canonical (uses.after _ firstBefore ?_), ?_⟩
+                · exact fun term member => phaseOrder_lt_of_eq_lt _ _ _ order (secondBefore term member)
+                · exact allUses.cons (Or.inl ⟨first, by simp, rfl⟩)
+
+/-- Successful checked addition returns sorted valid terms for canonical operands. -/
+theorem checkedAdd_canonical (left right result : Scalar) (leftGood : left.Canonical)
+    (rightGood : right.Canonical) (added : checkedAdd left right = .ok result) : result.Canonical := by
+  have contract := checkedAdd_eq_reference left right
+  rw [added] at contract
+  cases merged : mergeReference (left.terms.length + right.terms.length) left.terms right.terms with
+  | error error => simp [merged, Except.map, bind, Except.bind] at contract
+  | ok terms =>
+    by_cases limit : 4096 < terms.length
+    · simp [merged, limit, Except.map, bind, Except.bind] at contract
+    · have termsEq : result.terms = terms := by
+        simpa [merged, limit, Except.map, bind, Except.bind] using contract
+      have canonical := (mergeReference_canonical _ _ _ _ leftGood rightGood (Nat.le_refl _) merged).1
+      exact (Scalar.eq_of_terms_eq (left := result) (right := ⟨terms⟩) termsEq).symm ▸ canonical
+
+private theorem coefficientSubReference_some_valid {a b coefficient : Coefficient}
+    (subtracted : coefficientSubReference a b = .ok (some coefficient)) : coefficient.valid = true := by
+  simp only [coefficientSubReference, Coefficient.sub, Coefficient.combine, bind, Except.bind] at subtracted
+  split at subtracted
+  · contradiction
+  · exact normalizedCoefficientReference_some_valid _ _ _ subtracted
+
+private theorem subtractReference_canonical (fuel : Nat) (left right result : List Term)
+    (leftGood : CanonicalTerms left) (rightGood : CanonicalTerms right)
+    (fuelEnough : left.length + right.length ≤ fuel)
+    (subtracted : subtractReference fuel left right = .ok result) :
+    CanonicalTerms result ∧ UsesOnlyPhases result left right := by
+  induction fuel generalizing left right result with
+  | zero =>
+    have emptyLeft : left = [] := List.length_eq_zero_iff.mp (by omega)
+    have emptyRight : right = [] := List.length_eq_zero_iff.mp (by omega)
+    subst left right
+    change (Except.ok [] : Except Error (List Term)) = .ok result at subtracted
+    cases subtracted
+    exact ⟨leftGood, by simp [UsesOnlyPhases]⟩
+  | succ fuel ih =>
+    cases left with
+    | nil =>
+      have negated : right.mapM termNegReference = .ok result := subtracted
+      refine ⟨negatedTerms_canonical _ _ rightGood negated, ?_⟩
+      rw [negatedTerms_eq_map _ _ negated]
+      intro term member
+      obtain ⟨source, found, rfl⟩ := List.mem_map.mp member
+      exact Or.inr ⟨source, found, rfl⟩
+    | cons first left =>
+      cases right with
+      | nil =>
+        have equal : first :: left = result := Except.ok.inj subtracted
+        subst result
+        exact ⟨leftGood, fun term member => Or.inl ⟨term, member, rfl⟩⟩
+      | cons second right =>
+        have firstBefore := (List.pairwise_cons.mp leftGood.increasing).1
+        have secondBefore := (List.pairwise_cons.mp rightGood.increasing).1
+        have leftRest := canonicalTail leftGood
+        have rightRest := canonicalTail rightGood
+        cases order : phaseOrder first.phase second.phase with
+        | lt =>
+          cases suffix : subtractReference fuel left (second :: right) with
+          | error error => simp [subtractReference_succ, ← phase_order_exact, order, suffix, Except.map] at subtracted
+          | ok output =>
+            obtain ⟨canonical, uses⟩ := ih left (second :: right) output leftRest rightGood
+              (by simp only [List.length_cons] at fuelEnough ⊢; omega) suffix
+            simp [subtractReference_succ, ← phase_order_exact, order, suffix, Except.map] at subtracted
+            subst result
+            refine ⟨canonicalCons (leftGood.validTerms _ (by simp)) canonical
+              (uses.after _ firstBefore (phaseOrder_before_cons order rightGood)), ?_⟩
+            exact (uses.weaken (fun _ => List.mem_cons_of_mem _) (fun _ member => member)).cons
+              (Or.inl ⟨first, by simp, rfl⟩)
+        | gt =>
+          have reverse : phaseOrder second.phase first.phase = .lt := by
+            rw [← phaseOrder_swap, order]
+            rfl
+          cases sign : termNegReference second with
+          | error error =>
+            simp [subtractReference_succ, ← phase_order_exact, order, sign, bind, Except.bind] at subtracted
+          | ok changed =>
+            cases suffix : subtractReference fuel (first :: left) right with
+            | error error =>
+              simp [subtractReference_succ, ← phase_order_exact, order, sign, suffix, Except.map, bind,
+                Except.bind] at subtracted
+            | ok output =>
+              obtain ⟨canonical, uses⟩ := ih (first :: left) right output leftGood rightRest
+                (by simp only [List.length_cons] at fuelEnough ⊢; omega) suffix
+              simp [subtractReference_succ, ← phase_order_exact, order, sign, suffix, Except.map, bind,
+                Except.bind] at subtracted
+              subst result
+              have same := termNegReference_eq_negatedTerm sign
+              subst changed
+              have secondValid := rightGood.validTerms second (by simp)
+              refine ⟨canonicalCons ⟨secondValid.1, negatedTerm_valid secondValid.2⟩ canonical
+                (uses.after _ (phaseOrder_before_cons reverse leftGood) secondBefore), ?_⟩
+              exact (uses.weaken (fun _ member => member) (fun _ => List.mem_cons_of_mem _)).cons
+                (Or.inr ⟨second, by simp, rfl⟩)
+        | eq =>
+          cases coefficient : coefficientSubReference first.coefficient second.coefficient with
+          | error error =>
+            simp [subtractReference_succ, ← phase_order_exact, order, coefficient, bind, Except.bind] at subtracted
+          | ok combined =>
+            cases suffix : subtractReference fuel left right with
+            | error error =>
+              simp [subtractReference_succ, ← phase_order_exact, order, coefficient, suffix, bind,
+                Except.bind] at subtracted
+            | ok output =>
+              obtain ⟨canonical, uses⟩ := ih left right output leftRest rightRest
+                (by simp only [List.length_cons] at fuelEnough; omega) suffix
+              simp [subtractReference_succ, ← phase_order_exact, order, coefficient, suffix, bind,
+                Except.bind, pure, Except.pure] at subtracted
+              subst result
+              have allUses := uses.weaken (moreLeft := first :: left) (moreRight := second :: right)
+                (fun _ => List.mem_cons_of_mem _) (fun _ => List.mem_cons_of_mem _)
+              cases combined with
+              | none => exact ⟨canonical, allUses⟩
+              | some combined =>
+                refine ⟨canonicalCons ⟨(leftGood.validTerms first (by simp)).1,
+                  coefficientSubReference_some_valid coefficient⟩ canonical (uses.after _ firstBefore ?_), ?_⟩
+                · exact fun term member => phaseOrder_lt_of_eq_lt _ _ _ order (secondBefore term member)
+                · exact allUses.cons (Or.inl ⟨first, by simp, rfl⟩)
+
+/-- Successful checked subtraction returns sorted valid terms for canonical operands. -/
+theorem checkedSub_canonical (left right result : Scalar) (leftGood : left.Canonical)
+    (rightGood : right.Canonical) (subtracted : checkedSub left right = .ok result) : result.Canonical := by
+  have contract := checkedSub_eq_reference left right
+  rw [subtracted] at contract
+  cases merged : subtractReference (left.terms.length + right.terms.length) left.terms right.terms with
+  | error error => simp [merged, Except.map, Except.bind] at contract
+  | ok terms =>
+    by_cases limit : maxTerms < terms.length
+    · simp [merged, limit, Except.map, Except.bind] at contract
+    · have termsEq : result.terms = terms := by
+        simpa [merged, limit, Except.map, Except.bind] using contract
+      have canonical := (subtractReference_canonical _ _ _ _ leftGood rightGood (Nat.le_refl _) merged).1
+      exact (Scalar.eq_of_terms_eq (left := result) (right := ⟨terms⟩) termsEq).symm ▸ canonical
+
+private theorem phaseReflection_coordinates {phase reflected : Phase} {sign : Bool}
+    (valid : phase.valid = true) (nonzero : phase.numerator ≠ 0)
+    (computed : phaseReductionReference (-(phase.numerator : Int)) phase.exponent = .ok (reflected, sign)) :
+    reflected = ⟨2 ^ (phase.exponent - 1) - phase.numerator, phase.exponent⟩ := by
+  have phaseValid := (Phase.valid_iff phase).mp valid
+  simp only [nonzero, ite_false] at phaseValid
+  obtain ⟨odd, withinHalf⟩ := phaseValid
+  have positiveExponent := Phase.valid_nonzero_exponent phase valid nonzero
+  have numeratorOdd : (⟨-(phase.numerator : Int), phase.exponent⟩ : Coefficient).Canonical := by
+    apply Or.inr
+    change -(phase.numerator : Int) % 2 ≠ 0
+    omega
+  have normalized : normalize 128 (-(phase.numerator : Int)) phase.exponent =
+      ⟨-(phase.numerator : Int), phase.exponent⟩ := normalize_of_canonical _ _ numeratorOdd
+  unfold phaseReductionReference Phase.reduceSigned at computed
+  split at computed
+  · contradiction
+  · split at computed
+    · omega
+    · rw [normalized] at computed
+      change phaseReductionSpec (-(phase.numerator : Int)) phase.exponent = .ok (reflected, sign) at computed
+      unfold phaseReductionSpec at computed
+      split at computed
+      · omega
+      · split at computed
+        · contradiction
+        · split at computed
+          · let half := (2 : Nat) ^ (phase.exponent - 1)
+            have remainder : -(phase.numerator : Int) % (half : Int) =
+                ((half - phase.numerator : Nat) : Int) := by
+              rw [Int.neg_emod_eq_sub_emod, Int.ofNat_sub (Nat.le_of_lt withinHalf)]
+              apply Int.emod_eq_of_lt <;> omega
+            have coordinates := (phaseFromRemainder_coordinates computed).2
+            change reflected = (if (-(phase.numerator : Int) % (half : Int)).toNat = 0 then
+              Phase.zero else ⟨(-(phase.numerator : Int) % (half : Int)).toNat, phase.exponent⟩) at coordinates
+            have halfRemaining : half - phase.numerator ≠ 0 := by omega
+            simpa only [remainder, Int.toNat_natCast, halfRemaining, ite_false, half] using coordinates
+          · split at computed
+            · contradiction
+            · omega
+
+private theorem termConjReference_canonical {term result : Term}
+    (valid : term.phase.valid = true ∧ term.coefficient.valid = true) (nonzero : term.phase.numerator ≠ 0)
+    (computed : termConjReference term = .ok result) :
+    (result.phase.valid = true ∧ result.coefficient.valid = true) ∧
+      result.phase = ⟨2 ^ (term.phase.exponent - 1) - term.phase.numerator, term.phase.exponent⟩ := by
+  rw [termConjReference_reduction] at computed
+  cases reduced : phaseReductionReference (-Int.ofNat term.phase.numerator) term.phase.exponent with
+  | error error =>
+    rw [reduced] at computed
+    cases computed
+  | ok coordinates =>
+    obtain ⟨phase, sign⟩ := coordinates
+    have phaseValid := phaseReductionReference_valid reduced
+    have phaseEq := phaseReflection_coordinates valid.1 nonzero reduced
+    simp only [reduced, Except.bind] at computed
+    split at computed
+    · have shape := termNegReference_eq_negatedTerm computed
+      subst result
+      exact ⟨⟨phaseValid, negatedTerm_valid valid.2⟩, phaseEq⟩
+    · have shape := Except.ok.inj computed
+      subst result
+      exact ⟨⟨phaseValid, valid.2⟩, phaseEq⟩
+
+private theorem phaseOrder_reflection {left right reflectedLeft reflectedRight : Phase}
+    (leftValid : left.valid = true) (rightValid : right.valid = true)
+    (leftNonzero : left.numerator ≠ 0) (rightNonzero : right.numerator ≠ 0)
+    (leftReflected : reflectedLeft = ⟨2 ^ (left.exponent - 1) - left.numerator, left.exponent⟩)
+    (rightReflected : reflectedRight = ⟨2 ^ (right.exponent - 1) - right.numerator, right.exponent⟩)
+    (order : phaseOrder left right = .lt) : phaseOrder reflectedRight reflectedLeft = .lt := by
+  let level := max left.exponent right.exponent
+  have leftFits : left.exponent ≤ level + 1 := by dsimp [level]; omega
+  have rightFits : right.exponent ≤ level + 1 := by dsimp [level]; omega
+  have reflectedLeftFits : reflectedLeft.exponent ≤ level + 1 := leftReflected ▸ leftFits
+  have reflectedRightFits : reflectedRight.exponent ≤ level + 1 := rightReflected ▸ rightFits
+  have reflectionAtLevel (phase reflected : Phase) (valid : phase.valid = true) (nonzero : phase.numerator ≠ 0)
+      (fits : phase.exponent ≤ level + 1)
+      (reflectedEq : reflected = ⟨2 ^ (phase.exponent - 1) - phase.numerator, phase.exponent⟩) :
+      reflected.numeratorAtLevel level = 2 ^ level - phase.numeratorAtLevel level := by
+    have atLeastTwo := Phase.valid_nonzero_exponent phase valid nonzero
+    have powers : phase.exponent - 1 + (level + 1 - phase.exponent) = level := by omega
+    rw [reflectedEq]
+    change (2 ^ (phase.exponent - 1) - phase.numerator) * 2 ^ (level + 1 - phase.exponent) =
+      2 ^ level - phase.numerator * 2 ^ (level + 1 - phase.exponent)
+    rw [Nat.sub_mul, ← Nat.pow_add, powers]
+  rw [phaseOrder_numeratorAtLevel _ _ level leftFits rightFits] at order
+  have increasing := Nat.compare_eq_lt.mp order
+  have half := Phase.numeratorAtLevel_lt right level rightValid rightFits
+  rw [phaseOrder_numeratorAtLevel _ _ level reflectedRightFits reflectedLeftFits,
+    reflectionAtLevel _ _ rightValid rightNonzero rightFits rightReflected,
+    reflectionAtLevel _ _ leftValid leftNonzero leftFits leftReflected]
+  exact Nat.compare_eq_lt.mpr (by omega)
+
+private theorem phaseOrder_zero_left {first rest : Phase}
+    (zero : first.numerator = 0) (nonzero : rest.numerator ≠ 0) : phaseOrder first rest = .lt := by
+  have positive : 0 < rest.numerator := Nat.pos_of_ne_zero nonzero
+  simpa [phaseOrder, zero, Nat.compare_eq_lt] using positive
+
+private theorem phaseOrder_right_nonzero {first rest : Phase}
+    (order : phaseOrder first rest = .lt) : rest.numerator ≠ 0 := by
+  intro zero
+  simp [phaseOrder, zero, Nat.compare_eq_lt] at order
+
+private theorem conjugatedTerms_canonical (terms result : List Term)
+    (valid : ∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true)
+    (nonzero : ∀ term ∈ terms, term.phase.numerator ≠ 0)
+    (descending : terms.Pairwise (fun first second => phaseOrder second.phase first.phase = .lt))
+    (conjugated : terms.mapM termConjReference = .ok result) :
+    CanonicalTerms result ∧ ∀ term ∈ result, ∃ source ∈ terms, termConjReference source = .ok term := by
+  induction terms generalizing result with
+  | nil =>
+    cases conjugated
+    exact ⟨zero_canonical, fun _ member => by cases member⟩
+  | cons first rest ih =>
+    rw [List.mapM_cons] at conjugated
+    cases head : termConjReference first with
+    | error error => simp [head, bind, Except.bind] at conjugated
+    | ok reflected =>
+      cases tail : rest.mapM termConjReference with
+      | error error => simp [head, tail, bind, Except.bind] at conjugated
+      | ok suffix =>
+        have termsEq : reflected :: suffix = result := by
+          simpa [head, tail, bind, Except.bind, pure, Except.pure] using conjugated
+        subst result
+        have desc := List.pairwise_cons.mp descending
+        obtain ⟨canonical, originates⟩ := ih suffix (fun term member => valid term (List.mem_cons_of_mem _ member))
+          (fun term member => nonzero term (List.mem_cons_of_mem _ member)) desc.2 tail
+        have firstValid := valid first (by simp)
+        have firstNonzero := nonzero first (by simp)
+        obtain ⟨reflectedValid, reflectedKey⟩ := termConjReference_canonical firstValid firstNonzero head
+        refine ⟨canonicalCons reflectedValid canonical ?_, ?_⟩
+        · intro term member
+          obtain ⟨source, found, computed⟩ := originates term member
+          have sourceValid := valid source (List.mem_cons_of_mem _ found)
+          have sourceNonzero := nonzero source (List.mem_cons_of_mem _ found)
+          have sourceKey := (termConjReference_canonical sourceValid sourceNonzero computed).2
+          exact phaseOrder_reflection sourceValid.1 firstValid.1 sourceNonzero firstNonzero
+            sourceKey reflectedKey (desc.1 source found)
+        · intro term member
+          rcases List.mem_cons.mp member with same | inTail
+          · exact ⟨first, List.mem_cons_self, same.symm ▸ head⟩
+          · obtain ⟨source, found, computed⟩ := originates term inTail
+            exact ⟨source, List.mem_cons_of_mem _ found, computed⟩
+
+/-- Successful checked conjugation reverses the nonzero phases while preserving canonical support. -/
+theorem checkedConj_canonical (scalar result : Scalar) (canonical : scalar.Canonical)
+    (conjugated : checkedConj scalar = .ok result) : result.Canonical := by
+  have terms := checkedConj_terms scalar
+  rw [conjugated] at terms
+  cases support : scalar.terms with
+  | nil =>
+    rw [support] at terms
+    have empty : result.terms = [] := Except.ok.inj terms
+    exact (Scalar.eq_of_terms_eq (left := result) (right := zero) empty).symm ▸ zero_canonical
+  | cons first rest =>
+    have input : CanonicalTerms (first :: rest) := by
+      have same := Scalar.eq_of_terms_eq (left := scalar) (right := ⟨first :: rest⟩) support
+      change (Scalar.mk (first :: rest)).Canonical
+      rw [← same]
+      exact canonical
+    have inputTail := canonicalTail input
+    have ordered := List.pairwise_cons.mp input.increasing
+    have tailNonzero : ∀ term ∈ rest, term.phase.numerator ≠ 0 :=
+      fun term member => phaseOrder_right_nonzero (ordered.1 term member)
+    rw [support] at terms
+    by_cases zero : first.phase.numerator = 0
+    · simp only [zero, ite_true] at terms
+      cases computed : rest.reverse.mapM termConjReference with
+      | error error => simp [computed, Except.map] at terms
+      | ok output =>
+        have resultEq : result.terms = first :: output := by simpa [computed, Except.map] using terms
+        obtain ⟨tailGood, origin⟩ := conjugatedTerms_canonical rest.reverse output
+          (fun term member => inputTail.validTerms term (List.mem_reverse.mp member))
+          (fun term member => tailNonzero term (List.mem_reverse.mp member))
+          (List.pairwise_reverse.mpr inputTail.increasing) computed
+        have resultGood : CanonicalTerms (first :: output) := by
+          refine canonicalCons (input.validTerms first (by simp)) tailGood ?_
+          intro term member
+          obtain ⟨source, found, reflected⟩ := origin term member
+          have inTail := List.mem_reverse.mp found
+          have sourceGood := inputTail.validTerms source inTail
+          have sourceNonzero := tailNonzero source inTail
+          have sourceBelowHalf := (Phase.valid_iff source.phase).mp sourceGood.1
+          simp only [sourceNonzero, ite_false] at sourceBelowHalf
+          have coordinates := (termConjReference_canonical sourceGood sourceNonzero reflected).2
+          apply phaseOrder_zero_left zero
+          rw [coordinates]
+          exact Nat.sub_ne_zero_of_lt sourceBelowHalf.2
+        exact (Scalar.eq_of_terms_eq (left := result) (right := ⟨first :: output⟩) resultEq).symm ▸ resultGood
+    · simp only [zero, ite_false] at terms
+      have nonzero : ∀ term ∈ first :: rest, term.phase.numerator ≠ 0 := by
+        intro term member
+        rcases List.mem_cons.mp member with same | tail
+        · exact same.symm ▸ zero
+        · exact tailNonzero term tail
+      have computed : (first :: rest).reverse.mapM termConjReference = .ok result.terms := terms.symm
+      have resultGood := (conjugatedTerms_canonical _ _
+        (fun term member => input.validTerms term (List.mem_reverse.mp member))
+        (fun term member => nonzero term (List.mem_reverse.mp member))
+        (List.pairwise_reverse.mpr input.increasing) computed).1
+      exact (Scalar.eq_of_terms_eq (left := result) (right := ⟨result.terms⟩) rfl).symm ▸ resultGood
+
+private theorem phaseProductReference_valid {left right phase : Phase} {negative : Bool}
+    (leftValid : left.valid = true) (rightValid : right.valid = true)
+    (computed : phaseProductReference left right = .ok (phase, negative)) : phase.valid = true := by
+  unfold phaseProductReference at computed
+  split at computed
+  · have same : right = phase := congrArg Prod.fst (Except.ok.inj computed)
+    exact same ▸ rightValid
+  · split at computed
+    · have same : left = phase := congrArg Prod.fst (Except.ok.inj computed)
+      exact same ▸ leftValid
+    · dsimp only at computed
+      split at computed
+      · contradiction
+      · split at computed
+        · exact phaseReductionReference_valid computed
+        · split at computed
+          · exact phaseReductionReference_valid computed
+          · contradiction
+
+private theorem termProductReference_valid {left right term : Term}
+    (leftValid : left.phase.valid = true) (rightValid : right.phase.valid = true)
+    (computed : termProductReference left right = .ok (some term)) :
+    term.phase.valid = true ∧ term.coefficient.valid = true := by
+  unfold termProductReference at computed
+  cases productPhase : phaseProductReference left.phase right.phase with
+  | error error => simp [productPhase, bind, Except.bind] at computed
+  | ok coordinates =>
+    obtain ⟨phase, negative⟩ := coordinates
+    have phaseValid := phaseProductReference_valid leftValid rightValid productPhase
+    simp only [productPhase, bind, Except.bind] at computed
+    let numerator := if negative then -(left.coefficient.numerator * right.coefficient.numerator)
+      else left.coefficient.numerator * right.coefficient.numerator
+    let exponent := left.coefficient.exponent + right.coefficient.exponent
+    change (normalizedCoefficientReference numerator exponent).bind (termFromProductCoefficient phase) = _ at computed
+    cases product : normalizedCoefficientReference numerator exponent with
+    | error error => simp [product, Except.bind] at computed
+    | ok coefficient =>
+      cases coefficient with
+      | none => simp [product, Except.bind, termFromProductCoefficient] at computed
+      | some coefficient =>
+        have coefficientValid := normalizedCoefficientReference_some_valid _ _ _ product
+        simp only [product, Except.bind, termFromProductCoefficient] at computed
+        split at computed
+        · contradiction
+        · have same : Term.mk phase coefficient = term := Option.some.inj (Except.ok.inj computed)
+          subst term
+          exact ⟨phaseValid, coefficientValid⟩
+
+private theorem canonicalSublist {terms subset : List Term} (good : CanonicalTerms terms)
+    (sublist : subset.Sublist terms) : CanonicalTerms subset :=
+  ⟨fun term member => good.validTerms term (sublist.subset member), good.increasing.sublist sublist⟩
+
+private theorem canonicalSetCoefficient {terms : Array Term} {index : Nat} (present : index < terms.size)
+    (good : CanonicalTerms terms.toList) (coefficient : Coefficient) (valid : coefficient.valid = true) :
+    CanonicalTerms (terms.set index { terms[index] with coefficient } present).toList := by
+  rw [Array.toList_set]
+  have presentList : index < terms.toList.length := present
+  constructor
+  · intro term member
+    rcases List.mem_or_eq_of_mem_set member with old | rfl
+    · exact good.validTerms term old
+    · exact ⟨(good.validTerms _ (List.getElem_mem presentList)).1, valid⟩
+  · change (terms.toList.set index _).Pairwise _
+    rw [← List.pairwise_map (f := Term.phase) (R := fun a b => phaseOrder a b = .lt)]
+    rw [List.map_set]
+    have samePhase : (terms.toList.map Term.phase)[index]'(by simpa using presentList) = terms[index].phase := by
+      rw [List.getElem_map, Array.getElem_toList]
+    change ((terms.toList.map Term.phase).set index terms[index].phase).Pairwise _
+    rw [← samePhase, List.set_getElem_self]
+    exact List.pairwise_map.mpr good.increasing
+
+private theorem insertIdx_eq_take_drop (terms : List Term) (index : Nat) (term : Term)
+    (within : index ≤ terms.length) : terms.insertIdx index term = terms.take index ++ term :: terms.drop index := by
+  induction terms generalizing index with
+  | nil =>
+    have zero : index = 0 := by simpa using within
+    subst index
+    rfl
+  | cons first rest ih =>
+    cases index with
+    | zero => rfl
+    | succ index =>
+      rw [List.insertIdx_succ_cons, ih index (by simpa using within)]
+      rfl
+
+private theorem canonicalInsert {terms : Array Term} {index : Nat} (within : index ≤ terms.size)
+    (good : CanonicalTerms terms.toList) (term : Term)
+    (valid : term.phase.valid = true ∧ term.coefficient.valid = true)
+    (before : ∀ i (present : i < terms.size), i < index → phaseOrder (terms[i]'present).phase term.phase = .lt)
+    (after : ∀ i (present : i < terms.size), index ≤ i → phaseOrder term.phase (terms[i]'present).phase = .lt) :
+    CanonicalTerms (terms.insertIdx index term within).toList := by
+  rw [Array.toList_insertIdx, insertIdx_eq_take_drop _ _ _ (show index ≤ terms.toList.length from within)]
+  let prefixTerms := terms.toList.take index
+  let suffixTerms := terms.toList.drop index
+  have original : (prefixTerms ++ suffixTerms).Pairwise (fun a b => phaseOrder a.phase b.phase = .lt) := by
+    simpa only [prefixTerms, suffixTerms, List.take_append_drop] using good.increasing
+  obtain ⟨prefixOrdered, suffixOrdered, cross⟩ := List.pairwise_append.mp original
+  constructor
+  · intro entry member
+    rcases List.mem_append.mp member with inPrefix | inRest
+    · exact good.validTerms entry (List.mem_of_mem_take inPrefix)
+    · rcases List.mem_cons.mp inRest with same | inSuffix
+      · exact same.symm ▸ valid
+      · exact good.validTerms entry (List.mem_of_mem_drop inSuffix)
+  · apply List.pairwise_append.mpr
+    refine ⟨prefixOrdered, List.pairwise_cons.mpr ⟨?_, suffixOrdered⟩, ?_⟩
+    · intro entry inSuffix
+      obtain ⟨offset, present, rfl⟩ := List.mem_drop_iff_getElem.mp inSuffix
+      rw [Array.getElem_toList]
+      simp only [Array.length_toList] at present
+      exact after (index + offset) (by omega) (by omega)
+    · intro entry inPrefix next inSuffix
+      rcases List.mem_cons.mp inSuffix with same | member
+      · subst next
+        obtain ⟨i, present, rfl⟩ := List.mem_take_iff_getElem.mp inPrefix
+        rw [Array.getElem_toList]
+        exact before i (by omega) (by omega)
+      · exact cross entry inPrefix next member
+
+private theorem canonicalArray_order {terms : Array Term} (good : CanonicalTerms terms.toList)
+    {first second : Nat} (firstPresent : first < terms.size) (secondPresent : second < terms.size)
+    (earlier : first < second) : phaseOrder terms[first].phase terms[second].phase = .lt := by
+  have ordered := List.pairwise_iff_getElem.mp good.increasing first second firstPresent secondPresent earlier
+  simpa only [Array.getElem_toList] using ordered
+
+private theorem phasePartition (terms : Array Term) (phase : Phase) (good : CanonicalTerms terms.toList) :
+    ∃ cut ≤ terms.size, ∀ i (present : i < terms.size), phaseOrder terms[i].phase phase = .lt ↔ i < cut := by
+  let later (term : Term) := decide (phaseOrder term.phase phase ≠ .lt)
+  let cut := terms.toList.findIdx later
+  have within : cut ≤ terms.size := List.findIdx_le_length
+  refine ⟨cut, within, fun i present => ?_⟩
+  by_cases before : i < cut
+  · constructor
+    · intro _
+      exact before
+    · intro _
+      have early := List.not_of_lt_findIdx before
+      exact Classical.not_not.mp (by
+        simpa only [later, Array.getElem_toList, decide_eq_false_iff_not] using early)
+  · constructor
+    · intro less
+      have cutPresent : cut < terms.size := by omega
+      have notEarlier : phaseOrder terms[cut].phase phase ≠ .lt := by
+        have found := List.findIdx_getElem (p := later) (w := (show cut < terms.toList.length from cutPresent))
+        simpa only [later, Array.getElem_toList, decide_eq_true_eq] using found
+      by_cases atCut : i = cut
+      · subst i
+        exact False.elim (notEarlier less)
+      · exact False.elim (notEarlier (phaseOrder_lt_trans _ _ _
+          (canonicalArray_order good cutPresent present (by omega)) less))
+    · intro less
+      exact False.elim (before less)
+
+private theorem accumulateProductAt_canonical {terms result : Array Term} {term : Term}
+    (good : CanonicalTerms terms.toList) (valid : term.phase.valid = true ∧ term.coefficient.valid = true)
+    (index : Nat) (within : index ≤ terms.size)
+    (partition : ∀ i (present : i < terms.size), phaseOrder terms[i].phase term.phase = .lt ↔ i < index)
+    (computed : accumulateProductAt terms term index within = .ok result) : CanonicalTerms result.toList := by
+  have inserted (after : ∀ i (present : i < terms.size), index ≤ i → phaseOrder term.phase terms[i].phase = .lt)
+      (computed : ((if terms.size = maxTerms then .error .capacity
+        else .ok (terms.insertIdx index term within)) : Except Error (Array Term)) = .ok result) :
+      CanonicalTerms result.toList := by
+    split at computed
+    · contradiction
+    · cases computed
+      exact canonicalInsert within good term valid (fun i present => (partition i present).mpr) after
+  unfold accumulateProductAt at computed
+  dsimp only at computed
+  split at computed
+  · rename_i present
+    split at computed
+    · cases combined : coefficientAddReference terms[index].coefficient term.coefficient with
+      | error error => simp [combined, Except.map] at computed
+      | ok coefficient =>
+        cases coefficient with
+        | none =>
+          simp [combined, Except.map] at computed
+          subst result
+          rw [Array.toList_eraseIdx]
+          exact canonicalSublist good (List.eraseIdx_sublist _ _)
+        | some coefficient =>
+          simp [combined, Except.map] at computed
+          subst result
+          exact canonicalSetCoefficient present good coefficient (coefficientAddReference_some_valid combined)
+    · rename_i different
+      apply inserted _ computed
+      have firstAfter : phaseOrder term.phase terms[index].phase = .lt := by
+        have notEarlier := fun earlier => Nat.lt_irrefl _ ((partition index present).mp earlier)
+        have order : phaseOrder terms[index].phase term.phase = .gt := by
+          cases direction : phaseOrder terms[index].phase term.phase with
+          | lt => exact False.elim (notEarlier direction)
+          | eq => exact False.elim (different direction)
+          | gt => rfl
+        rw [← phaseOrder_swap, order]
+        rfl
+      intro i found atLeastIndex
+      by_cases atIndex : i = index
+      · subst i
+        exact firstAfter
+      · exact phaseOrder_lt_trans _ _ _ firstAfter (canonicalArray_order good present found (by omega))
+  · rename_i endOfList
+    exact inserted (fun i found after => False.elim (endOfList (Nat.lt_of_le_of_lt after found))) computed
+
+private theorem accumulateProduct_canonical {terms result : Array Term} {term : Term}
+    (good : CanonicalTerms terms.toList) (valid : term.phase.valid = true ∧ term.coefficient.valid = true)
+    (computed : accumulateProduct terms term = .ok result) : CanonicalTerms result.toList := by
+  obtain ⟨cut, within, partition⟩ := phasePartition terms term.phase good
+  have position := productPosition_eq_of_partition terms term.phase 0 terms.size cut (Nat.le_refl _)
+    ⟨Nat.zero_le _, within⟩ partition
+  have equivalent : accumulateProductAt terms term cut within = .ok result := by
+    simpa only [accumulateProduct, position] using computed
+  exact accumulateProductAt_canonical good valid cut within partition equivalent
+
+private theorem multiplyRowReference_canonical (terms result : Array Term) (left : Term) (right : List Term)
+    (good : CanonicalTerms terms.toList) (leftValid : left.phase.valid = true)
+    (rightValid : ∀ term ∈ right, term.phase.valid = true)
+    (computed : multiplyRowReference terms left right = .ok result) : CanonicalTerms result.toList := by
+  induction right generalizing terms result with
+  | nil =>
+    have same : terms = result := Except.ok.inj computed
+    exact same ▸ good
+  | cons first rest ih =>
+    rw [multiplyRowReference_cons] at computed
+    have tailValid : ∀ term ∈ rest, term.phase.valid = true :=
+      fun term member => rightValid term (List.mem_cons_of_mem _ member)
+    cases product : termProductReference left first with
+    | error error => simp [product] at computed
+    | ok optional =>
+      rw [product] at computed
+      cases optional with
+      | none => exact ih terms result good tailValid computed
+      | some term =>
+        cases gathered : accumulateProduct terms term with
+        | error error => simp [gathered] at computed
+        | ok next =>
+          have valid := termProductReference_valid leftValid (rightValid first (by simp)) product
+          have nextGood := accumulateProduct_canonical good valid gathered
+          simp only [gathered] at computed
+          exact ih next result nextGood tailValid computed
+
+private theorem multiplySupportsReference_canonical (terms result : Array Term) (left right : List Term)
+    (good : CanonicalTerms terms.toList)
+    (leftValid : ∀ term ∈ left, term.phase.valid = true)
+    (rightValid : ∀ term ∈ right, term.phase.valid = true)
+    (computed : multiplySupportsReference terms right left = .ok result) : CanonicalTerms result.toList := by
+  induction left generalizing terms result with
+  | nil =>
+    have same : terms = result := Except.ok.inj computed
+    exact same ▸ good
+  | cons first rest ih =>
+    rw [multiplySupportsReference_cons] at computed
+    cases row : multiplyRowReference terms first right with
+    | error error => simp [row] at computed
+    | ok next =>
+      have nextGood := multiplyRowReference_canonical _ _ _ _ good (leftValid first (by simp)) rightValid row
+      simp only [row] at computed
+      exact ih next result nextGood (fun term member => leftValid term (List.mem_cons_of_mem _ member)) computed
+
+/-- Successful checked multiplication accumulates a sorted list of valid nonzero terms. -/
+theorem checkedMul_canonical (left right result : Scalar) (leftGood : left.Canonical)
+    (rightGood : right.Canonical) (computed : checkedMul left right = .ok result) : result.Canonical := by
+  unfold checkedMul at computed
+  split at computed
+  · cases computed
+    exact zero_canonical
+  · split at computed
+    · contradiction
+    · cases supports : multiplySupportsReference #[] right.terms left.terms with
+      | error error => simp [supports, Except.map] at computed
+      | ok terms =>
+        have same : Scalar.mk terms.toList = result := by simpa [supports, Except.map] using computed
+        subst result
+        exact multiplySupportsReference_canonical _ _ _ _ zero_canonical
+          (fun term member => (leftGood.validTerms term member).1)
+          (fun term member => (rightGood.validTerms term member).1) supports
+
 #print axioms phase_order_exact
 #print axioms Phase.valid_iff
 #print axioms Phase.valid_nonzero_exponent
@@ -3090,6 +4019,9 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms Term.checkedNeg_coordinates
 #print axioms termNegReference_spec
 #print axioms checkedNeg_terms
+#print axioms checkedNeg_canonical
+#print axioms phaseReductionReference_valid
+#print axioms checkedPhase_canonical
 #print axioms checkedAdd_empty_left
 #print axioms checkedAdd_empty_right
 #print axioms coefficientAddReference_spec
@@ -3101,6 +4033,7 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms productPosition_eq_of_partition
 #print axioms accumulateProduct_support_bound
 #print axioms checkedMul_terms
+#print axioms checkedMul_canonical
 #print axioms checkedFromLegacy_terms
 #print axioms checkedFromLegacy_valid_terms
 #print axioms checkedFromLegacy_canonical
@@ -3126,6 +4059,9 @@ theorem checkedAdd_support_bound (left right result : Scalar)
 #print axioms checkedAdd_single_phase
 #print axioms checkedAdd_eq_reference
 #print axioms checkedSub_eq_reference
+#print axioms checkedSub_canonical
 #print axioms checkedAdd_support_bound
+#print axioms checkedAdd_canonical
+#print axioms checkedConj_canonical
 
 end QleisliKernel.RInfScalar

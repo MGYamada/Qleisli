@@ -156,6 +156,11 @@ The proof checks zero and one and shows that every successful signed phase
 construction, negation, addition, subtraction, multiplication, and conjugation
 denotes the corresponding complex operation. The multiplication proof
 covers whole-turn reduction, coefficient cancellation, and both support loops.
+Separate kernel theorems prove that successful phase construction, negation,
+addition, subtraction, conjugation and multiplication return canonical
+support. Binary search finds the first phase at or above the product phase.
+Insertion, coefficient replacement and cancellation preserve strict phase
+order and valid nonzero coefficients.
 
 The [legacy R₃ proof](../research/rinf-scalar-denotation/LegacyR3.lean)
 relates `a + b√2 + i(c + d√2)` to the four coefficients in the
@@ -189,8 +194,8 @@ Rust decimal field proofs cover writing, reading and typed field refusals.
 
 The extraction workflow records the checked commit, build configuration,
 and tool versions. The experiment checks the behavior of the extracted Rust
-functions and the compiled Lean scalar at this scope. The verification owner
-and checked operation coverage must be recorded in #339. The type-level
+functions and the compiled Lean scalar at this scope. The verification owner and checked
+operation coverage are recorded in #339. The type-level
 equivalence preserves and reflects the canonical terms and complex
 denotation. The executable R₃ conversions agree on the bounded profile
 covered by the extracted proofs. The proof scope includes the byte transport;

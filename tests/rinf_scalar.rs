@@ -24,6 +24,96 @@ fn byte_transport_matches_the_scalar_wire_fixtures() {
 }
 
 #[test]
+fn normalization_boundary_pairs_preserve_value_and_canonical_bytes() {
+    let coefficient_wire =
+        |numerator, exponent| format!("rinfty-sparse-v1\n1\n0 0 {numerator} {exponent}\n");
+    let coefficient = |numerator, exponent| {
+        SparseScalar::decode_bytes(coefficient_wire(numerator, exponent).as_bytes()).unwrap()
+    };
+    let one = SparseScalar::one();
+    for (numerator, exponent, reduced, reduced_exponent) in [
+        (0, 5, 0, 0),
+        (2, 0, 2, 0),
+        (8, 2, 2, 0),
+        (6, 2, 3, 1),
+        (-8, 2, -2, 0),
+        (-6, 2, -3, 1),
+    ] {
+        assert_eq!(numerator << reduced_exponent, reduced << exponent);
+        let normalized = if numerator == 0 {
+            coefficient(1, exponent).checked_add(&coefficient(-1, exponent))
+        } else {
+            coefficient(numerator, 0).checked_mul(&coefficient(1, exponent))
+        }
+        .unwrap();
+        let expected = if reduced == 0 {
+            "rinfty-sparse-v1\n0\n".to_owned()
+        } else {
+            coefficient_wire(reduced, reduced_exponent)
+        };
+        let pair = (numerator, exponent);
+        assert_eq!(normalized.encode_bytes(), expected.as_bytes(), "{pair:?}");
+        assert_eq!(
+            SparseScalar::decode_bytes(expected.as_bytes()).unwrap(),
+            normalized,
+            "{pair:?}"
+        );
+        assert_eq!(
+            normalized.checked_mul(&one).unwrap(),
+            normalized,
+            "{pair:?}"
+        );
+        if numerator == 0 || pair != (reduced, reduced_exponent) {
+            assert_eq!(
+                SparseScalar::decode_bytes(coefficient_wire(numerator, exponent).as_bytes()),
+                Err(ScalarError::InvalidWire),
+                "{pair:?}"
+            );
+        }
+    }
+
+    for (numerator, exponent, reduced, reduced_exponent) in [
+        (0, 4096, 0, 0),
+        (2, 4, 1, 3),
+        (1, 2, 1, 2),
+        (1, 4096, 1, 4096),
+    ] {
+        assert!(reduced_exponent <= exponent);
+        if numerator == 0 {
+            assert_eq!(reduced, 0);
+        } else {
+            assert_eq!(numerator, reduced << (exponent - reduced_exponent));
+        }
+        let normalized = SparseScalar::checked_phase(numerator, exponent).unwrap();
+        let expected = format!("rinfty-sparse-v1\n1\n{reduced} {reduced_exponent} 1 0\n");
+        let pair = (numerator, exponent);
+        assert_eq!(normalized.encode_bytes(), expected.as_bytes(), "{pair:?}");
+        assert_eq!(
+            SparseScalar::checked_phase(reduced, reduced_exponent).unwrap(),
+            normalized,
+            "{pair:?}"
+        );
+        assert_eq!(
+            SparseScalar::decode_bytes(expected.as_bytes()).unwrap(),
+            normalized,
+            "{pair:?}"
+        );
+        if pair != (reduced, reduced_exponent) {
+            let raw = format!("rinfty-sparse-v1\n1\n{numerator} {exponent} 1 0\n");
+            assert_eq!(
+                SparseScalar::decode_bytes(raw.as_bytes()),
+                Err(ScalarError::InvalidWire),
+                "{pair:?}"
+            );
+        }
+    }
+    assert_eq!(
+        SparseScalar::decode_bytes(b"rinfty-sparse-v1\n1\n1 1 1 0\n"),
+        Err(ScalarError::InvalidWire)
+    );
+}
+
+#[test]
 fn legacy_coordinates_match_the_reference_wires_in_both_directions() {
     let half_wide = 1i128 << 126;
     let sample = Exact::new([-6, 20, 7, -2], 3).unwrap();

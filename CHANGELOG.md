@@ -118,6 +118,9 @@ development milestones from the scope of their evidence.
   native build passes its declaration audit.
   Expose the proved byte codec at the public Rust and Lean boundaries, retaining
   the canonical ASCII format and testing the shared fixtures as raw bytes.
+  Prove canonical results for successful phase construction, negation,
+  addition, subtraction, conjugation and multiplication. Replay the scalar
+  boundary table through the Rust and Lean byte APIs.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
