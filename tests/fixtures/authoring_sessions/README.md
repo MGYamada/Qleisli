@@ -360,6 +360,7 @@ Analytical expectations, actual outputs and executable identities distinguish
 numerical observations from general proofs and source-preservation claims.
 
 Six related example files later received the language-primitive import migration.
+Formatting also changed the Grover and Bernstein–Vazirani entry points.
 Their original logical paths, hashes and session JSON remain unchanged. The
 [retained-source index](retained-source-records-v1.json) binds exact Git-recovered
 bytes in inert `.qli.txt` copies to that original session and each source record.
