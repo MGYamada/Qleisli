@@ -894,3 +894,7 @@ The [exact phase coefficient study](coefficient-paradigms-v031/README.md)
 retains three first programs, their import-only repair and 18 observations.
 The existing project, selected Raw and selected hierarchy results give the
 baseline for explicit coefficient-domain selection in Issue #309.
+
+The [sparse hierarchy phase study](sparse-hierarchy-phase-v031/README.md)
+preserves a one-qubit source at exponent 4096, its original elaboration
+refusal, and its subsequent explicit coefficient-domain checks.

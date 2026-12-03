@@ -42,7 +42,7 @@ def repeated (count : Nat) : Artifact :=
   {a with definitions := a.definitions.push ⟨signature 1, .unitary, .repeatOp count 0⟩,
           proofs := #[{proof with implementation := 1}], entry := ⟨1,0⟩}
 def invalidZero : Artifact :=
-  {repeated 0 with definitions := #[⟨signature 1, .unitary, .dyadicPhase 0 1 9⟩,
+  {repeated 0 with definitions := #[⟨signature 1, .unitary, .dyadicPhase 0 1 1000001⟩,
     ⟨signature 1, .unitary, .repeatOp 0 0⟩]}
 def zeroCycle : Artifact := changeDef (base 1) fun d => {d with body := .repeatOp 0 0}
 def nested : Basis := #[.tuple 2,.tuple 2,.bit,.bit,.bit]

@@ -396,7 +396,11 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         }
         return Ok(PreparedIr::Runtime(Box::new(compiled)));
     }
-    let source = instantiation.elaborate()?;
+    let source = if options.paradigm.is_some() {
+        instantiation.elaborate_with_sparse_phases()?
+    } else {
+        instantiation.elaborate()?
+    };
     let mut source_budget =
         qleisli::contract::exact::Budget::new(qleisli::contract::DEFAULT_EXACT_WORK);
     let source = if source.has_function_contracts() {

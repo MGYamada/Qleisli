@@ -21,6 +21,8 @@ development milestones from the scope of their evidence.
   using the canonical sparse wire and a fresh Lean decision (#309).
 - Select R₃ or R∞ for pure hierarchy requests and bind the choice to the
   native-checked execution view and exact phase checks (#309).
+- Admit bounded large dyadic phase exponents through selected pure hierarchy
+  requests and preserve both literal coordinates in the native view (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

@@ -10,7 +10,7 @@ inductive Error where
   deriving BEq, Repr
 
 private def wireVersion := "rinfty-sparse-v1"
-private def maxExponent := 1000000
+def maxExponent : Nat := 1000000
 def maxTerms := 4096
 def maxProductPairs := 1000000
 def maxNormalizeTerms := 1000000

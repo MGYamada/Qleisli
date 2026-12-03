@@ -5,7 +5,7 @@ use crate::contract::exact::{Exact, MAX_DENOMINATOR_BITS};
 use std::cmp::Ordering;
 
 const VERSION_BYTES: &[u8] = b"rinfty-sparse-v1";
-const MAX_EXPONENT: u32 = 1_000_000;
+pub(crate) const MAX_EXPONENT: u32 = 1_000_000;
 const MAX_TERMS: usize = 4096;
 const MAX_PRODUCT_PAIRS: usize = 1_000_000;
 const MAX_NORMALIZE_TERMS: usize = 1_000_000;

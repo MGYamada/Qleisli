@@ -255,35 +255,63 @@ structure Inspected where
   core : Core
   matrices : HierarchyView.Matrices
 
+private def legacyDefinition (definition : Artifact.Definition) : Bool :=
+  match definition.body with
+  | .dyadicPhase _ _ k => k ≤ 8
+  | _ => true
+
+private def legacyMeanings (meanings : Array Artifact.Meaning) : Bool :=
+  meanings.all fun item => match item.body with
+    | .phase _ k => k ≤ 8
+    | _ => true
+
+private def legacyArtifact (artifact : Artifact.Artifact) : Bool :=
+  artifact.definitions.all legacyDefinition && legacyMeanings artifact.meanings
+
+def Core.legacyPhaseBounds : Core → Bool
+  | .inspect artifact _ _ => legacyArtifact artifact
+  | .request p _ => legacyArtifact p.artifact && legacyMeanings p.request.meanings
+  | .fourier p _ => legacyArtifact p.artifact
+  | .instrument p _ => legacyArtifact p.packet.artifact && legacyMeanings p.request.circuit.meanings
+  | .qpeInstrument p _ => legacyArtifact p.packet.circuit.artifact &&
+      legacyMeanings p.request.circuit.provider.meanings
+
 /-- Inspection remains available independently of execution capability. -/
-def inspectMode (mode : Mode) (bytes : ByteArray) : CheckM Inspected := do
+def inspectMode (mode : Mode) (bytes : ByteArray) (sparsePhases : Bool := false) : CheckM Inspected := do
   let core ← lift (checkCore mode bytes)
+  guard (sparsePhases || core.legacyPhaseBounds) (.hierarchy .invalidIr none)
   let matrices ← native (HierarchyView.reconstructLeaves core.requests)
   native core.extra
   return ⟨core,matrices⟩
 
-structure InspectionBinding (mode : Mode) (bytes : ByteArray) (checked : Inspected) (work left : Nat) where
+structure InspectionBinding (mode : Mode) (bytes : ByteArray) (checked : Inspected)
+    (work left : Nat) (sparsePhases : Bool := false) where
   afterLeaves : Nat
   original : CoreBound mode bytes checked.core
   coreBound : checkCore mode bytes = .ok checked.core
+  phaseBounds : (sparsePhases || checked.core.legacyPhaseBounds) = true
   leavesBound : (HierarchyView.reconstructLeaves checked.core.requests).run work =
     (.ok checked.matrices,afterLeaves)
   extraBound : checked.core.extra.run afterLeaves = (.ok (),left)
 
 theorem inspectMode_binding (mode : Mode) (bytes : ByteArray) (checked : Inspected) (work left : Nat)
-    (ok : (inspectMode mode bytes).run work = (.ok checked,left)) :
-    Nonempty (InspectionBinding mode bytes checked work left) := by
+    (sparsePhases : Bool := false)
+    (ok : (inspectMode mode bytes sparsePhases).run work = (.ok checked,left)) :
+    Nonempty (InspectionBinding mode bytes checked work left sparsePhases) := by
   unfold inspectMode at ok
-  obtain ⟨core,w₁,hc,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨core,w₀,hc,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,w₁,hp,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨matrices,w₂,hm,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨unitResult,w₃,hx,h⟩ := bind_success _ _ _ _ _ h
   cases unitResult
   cases h
   have original := lift_success _ _ _ _ hc
   have nativeExtra := native_success _ _ _ _ hx
+  have phase := guard_success _ _ _ _ hp
   have coreWork := original.2
-  subst w₁
-  exact ⟨⟨w₂,checkCore_bound mode bytes core original.1,original.1,
+  have phaseWork := phase.2
+  subst w₀; subst w₁
+  exact ⟨⟨w₂,checkCore_bound mode bytes core original.1,original.1,phase.1,
     native_success _ _ _ _ hm,nativeExtra⟩⟩
 
 theorem inspectMode_controls (bytes : ByteArray) (checked : Inspected) (work left : Nat)
@@ -294,7 +322,7 @@ theorem inspectMode_controls (bytes : ByteArray) (checked : Inspected) (work lef
       packet.controls.isEmpty = false ∧
       ∀ request ∈ packet.controls.toList, ∃ actual a b,
         (HierarchicalFinite.checkControl packet.artifact request).run a = (.ok actual,b) := by
-  obtain ⟨binding⟩ := inspectMode_binding .controlRequest bytes checked work left ok
+  obtain ⟨binding⟩ := inspectMode_binding .controlRequest bytes checked work left (ok := ok)
   have original := binding.original
   have extra := binding.extraBound
   cases h : checked.core with
@@ -310,26 +338,27 @@ theorem inspectMode_controls (bytes : ByteArray) (checked : Inspected) (work lef
     simp [CoreBound] at original
 
 /-- Compare a plan derived from this call's exact original checks. -/
-def checkMode (mode : Mode) (bytes supplied : ByteArray) : CheckM Inspected := do
+def checkMode (mode : Mode) (bytes supplied : ByteArray) (sparsePhases : Bool := false) : CheckM Inspected := do
   guard (framed supplied) .invalidView
-  let checked ← inspectMode mode bytes
+  let checked ← inspectMode mode bytes sparsePhases
   let description ← native (checked.core.plan checked.matrices)
   let expected ← lift ((encode description).mapError fun _ => .encoding)
   guard (supplied.data == expected.data) .decodedView
   return checked
 
 structure ComparisonBinding (mode : Mode) (bytes supplied : ByteArray) (checked : Inspected)
-    (work left : Nat) where
+    (work left : Nat) (sparsePhases : Bool := false) where
   afterInspection : Nat
   description : Value
   framedView : framed supplied = true
-  inspection : InspectionBinding mode bytes checked work afterInspection
+  inspection : InspectionBinding mode bytes checked work afterInspection sparsePhases
   viewBound : (checked.core.plan checked.matrices).run afterInspection = (.ok description,left)
   compared : encode description = .ok supplied
 
 theorem checkMode_binding (mode : Mode) (bytes supplied : ByteArray) (checked : Inspected) (work left : Nat)
-    (ok : (checkMode mode bytes supplied).run work = (.ok checked,left)) :
-    Nonempty (ComparisonBinding mode bytes supplied checked work left) := by
+    (sparsePhases : Bool := false)
+    (ok : (checkMode mode bytes supplied sparsePhases).run work = (.ok checked,left)) :
+    Nonempty (ComparisonBinding mode bytes supplied checked work left sparsePhases) := by
   unfold checkMode at ok
   obtain ⟨_,w₀,hf,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨inspected,w₁,hi,h⟩ := bind_success _ _ _ _ _ h
@@ -349,7 +378,7 @@ theorem checkMode_binding (mode : Mode) (bytes supplied : ByteArray) (checked : 
   have encodingWork := encoded.2
   have comparisonWork := same.2
   subst w₀; subst w₃; subst left
-  obtain ⟨inspection⟩ := inspectMode_binding mode bytes checked work w₁ hi
+  obtain ⟨inspection⟩ := inspectMode_binding mode bytes checked work w₁ sparsePhases hi
   exact ⟨⟨w₁,description,frame.1,inspection,native_success _ _ _ _ hv,encoding⟩⟩
 
 end QleisliKernel.Protocol.ExecutionView.CheckedHierarchy.Modes

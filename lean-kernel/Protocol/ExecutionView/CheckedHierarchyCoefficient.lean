@@ -89,8 +89,8 @@ def run (bytes : ByteArray) : CheckM Checked := do
   let input ← lift (Packet.read bytes)
   guard (decide (input.scope = .execution) && input.original.size > 2) .packet
   let (paradigm, profile) ← lift (selection input.original)
-  let hierarchy ← Native.hierarchyInput profile.mode
-    {input with original := input.original.extract 2 input.original.size}
+  let hierarchy ← CheckedHierarchy.Modes.checkMode profile.mode
+    (input.original.extract 2 input.original.size) input.graph true
   native (Finite.exactWork (Exact.charge (visits hierarchy.core)))
   if admitted : coreAdmitted paradigm hierarchy.core = true then
     return ⟨paradigm, profile, hierarchy, admitted⟩
@@ -101,8 +101,8 @@ theorem run_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
     ∃ input beforeHierarchy afterHierarchy,
       Packet.read bytes = .ok input ∧ input.scope = .execution ∧
       selection input.original = .ok (checked.paradigm, checked.profile) ∧
-      (Native.hierarchyInput checked.profile.mode
-        {input with original := input.original.extract 2 input.original.size}).run beforeHierarchy =
+      (CheckedHierarchy.Modes.checkMode checked.profile.mode
+        (input.original.extract 2 input.original.size) input.graph true).run beforeHierarchy =
           (.ok checked.hierarchy, afterHierarchy) := by
   unfold run at ok
   obtain ⟨input, _, hp, rest⟩ := bind_success _ _ _ _ _ ok

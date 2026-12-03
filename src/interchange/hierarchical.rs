@@ -349,6 +349,9 @@ impl Kernel {
             Mode::ControlRequest
         };
         let view = prepared.view(controls);
+        if let (Some(_), Err(error)) = (paradigm, &prepared.execution) {
+            return Err(error.clone());
+        }
         if !controls.is_empty() && view.is_none() {
             return Err(Error::format(
                 "hierarchy source control requires a comparable execution view",

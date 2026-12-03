@@ -654,7 +654,15 @@ The same QLR1 digest binds the tags, artifact, request, view and edition.
 Lean first checks the underlying request and compares its execution view.
 It reconstructs structural phases in the bounded canonical sparse carrier.
 R₃ admits reduced phase keys of exponent at most three. R∞ admits the
-supported sparse phases. A refusal uses `coefficient_domain`. The scan
+supported sparse phases. With an explicit selection, literal `phase[j,k]`
+uses a 32-bit numerator, `k <= 1000000`, and `j < 2^k`. The compiler and
+Lean use the numerator's bit length to validate this range. The compared view
+retains both literal coordinates, and Lean normalizes the phase into the
+sparse carrier before checking its domain. The legacy hierarchy paths retain
+the exponent cap of eight. Finite leaf and control-sector solvers keep their
+profile limits.
+
+A domain refusal uses `coefficient_domain`. The scan
 covers the checked definition and meaning tables and the request's meaning
 graph or Fourier width. Finite leaves keep their previously checked R₃
 representation. The selected realization profile retains its existing

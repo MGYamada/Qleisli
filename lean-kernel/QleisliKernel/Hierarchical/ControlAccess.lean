@@ -45,7 +45,7 @@ private def controlled (child : Matrix) (polarity : Bool) : WorkM Matrix := do
 
 private def phase (interface : Interface) (target j k bits : Nat) : WorkM Matrix := do
   -- The existing exact scalar ring represents eighth roots of unity.
-  guard (angleValid j k) .request
+  guard (k ≤ 8 && angleValid j k) .request
   let denominator := 2^k
   guard (j * 8 % denominator == 0) .limit
   let owner ← read (interface.inputs.quantum.find? (·.owner == target))

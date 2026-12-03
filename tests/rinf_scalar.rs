@@ -637,3 +637,137 @@ fn native_coefficient_inclusion_binds_both_exact_operands() {
         "coefficient_domain"
     );
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_large_phases_require_the_explicit_sparse_scope() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    for exponent in [1075, 4096, 1_000_000] {
+        let source =
+            format!("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {{ phase[1,{exponent}](q) }}");
+        let proposal =
+            ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+                .unwrap()
+                .instantiate("main::turn", BTreeMap::new(), BTreeMap::new())
+                .unwrap()
+                .elaborate_with_sparse_phases()
+                .unwrap()
+                .lower()
+                .unwrap();
+        let artifact = proposal.payload();
+        let request = proposal.comparison_request();
+        assert_eq!(
+            kernel.inspect_native(artifact).unwrap_err().code,
+            "invalid_ir"
+        );
+        assert_eq!(
+            kernel
+                .check_against_native(artifact, request)
+                .unwrap_err()
+                .code,
+            "invalid_ir"
+        );
+        assert_eq!(
+            kernel
+                .check_against_native_in_paradigm(artifact, request, Domain::R3)
+                .unwrap_err()
+                .code,
+            "coefficient_domain"
+        );
+        let checked = kernel
+            .check_against_native_in_paradigm(artifact, request, Domain::RInfinity)
+            .unwrap();
+        assert_eq!(checked.payload(), artifact);
+        assert_eq!(checked.request(), Some(request));
+        assert_eq!(checked.coefficient_paradigm(), Some(Domain::RInfinity));
+        assert!(checked.exact_work() < 1000);
+        let limits = ExecutionLimits {
+            max_amplitudes: 4,
+            max_steps: 32,
+        };
+        let sample = checked
+            .execute_pure(&[[0.0, 0.0], [1.0, 0.0]], 1, limits)
+            .unwrap();
+        assert_eq!(sample.amplitudes[1][0], 1.0);
+        if exponent == 1075 {
+            assert!(sample.amplitudes[1][1] > 0.0);
+        }
+        if exponent == 1_000_000 {
+            let beyond = |bytes: &[u8]| {
+                let original = std::str::from_utf8(bytes).unwrap();
+                assert!(original.contains("\"k\":1000000"));
+                original.replace("\"k\":1000000", "\"k\":1000001")
+            };
+            let artifact = beyond(artifact);
+            let request = beyond(request);
+            assert_eq!(
+                kernel
+                    .check_against_native_in_paradigm(
+                        artifact.as_bytes(),
+                        request.as_bytes(),
+                        Domain::RInfinity,
+                    )
+                    .unwrap_err()
+                    .code,
+                "limit"
+            );
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_hierarchy_rejects_identity_against_the_original_quarter_turn() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::Kernel;
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let proposal = |literal| {
+        let source = format!("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {{ phase[{literal}](q) }}");
+        ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+            .unwrap()
+            .instantiate("main::turn", BTreeMap::new(), BTreeMap::new())
+            .unwrap()
+            .elaborate_with_sparse_phases()
+            .unwrap()
+            .lower()
+            .unwrap()
+    };
+    let original = proposal("1,2");
+    let identity = proposal("0,0");
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    for program in [&original, &identity] {
+        kernel
+            .check_against_native_in_paradigm(
+                program.payload(),
+                program.comparison_request(),
+                Domain::RInfinity,
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        kernel
+            .check_against_native_in_paradigm(
+                identity.payload(),
+                original.comparison_request(),
+                Domain::RInfinity,
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+}

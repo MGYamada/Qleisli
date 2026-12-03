@@ -1,4 +1,5 @@
 import QleisliKernel.Layout
+import QleisliKernel.RInfScalar
 import QleisliKernel.Hierarchical.Graph
 
 /-! Typed data and dependency/endpoint preparation for the selected hierarchy.
@@ -289,7 +290,17 @@ def mapCharge (map : PortMap) : Nat := 1 + map.owners.size + map.axes.size + map
 
 def mapBounded (map : PortMap) : Bool := map.owners.all u32 && map.axes.all u32 && map.classical.all u32
 
-def angleValid (j k : Nat) : Bool := if k > 8 then false else j < 2^k
+/-- For a bounded numerator, validate the exact interval without forming the
+denominator. The profile selects the admitted phase range separately. -/
+def angleValid (j k : Nat) : Bool :=
+  u32 j && k ≤ RInfScalar.maxExponent && (j == 0 || j.log2 < k)
+
+theorem angleValid_iff (j k : Nat) :
+    angleValid j k = true ↔ j < 2^32 ∧ k ≤ RInfScalar.maxExponent ∧ j < 2^k := by
+  by_cases zero : j = 0
+  · subst j
+    simp [angleValid, u32, Nat.two_pow_pos]
+  · simp [angleValid, u32, zero, Nat.log2_lt zero] <;> omega
 
 def Body.charge : Body → Nat
   | .call _ input output => 1 + mapCharge input + mapCharge output

@@ -1565,6 +1565,14 @@ fn selected_hierarchy_uses_reduced_phase_membership() {
             "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,4](q) }",
             false,
         ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,4096](q) }",
+            false,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[0,4096](q) }",
+            true,
+        ),
     ] {
         let files = SourceRoot::new(source);
         for (paradigm, accepted) in [("R_3", r3), ("R_infinity", true)] {
