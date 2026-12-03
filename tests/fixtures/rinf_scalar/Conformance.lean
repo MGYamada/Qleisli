@@ -123,9 +123,48 @@ private def checkByteTransport (fixtures : System.FilePath) : IO Unit := do
   expectError (decodeBytes ⟨#[255, 10]⟩) .invalidWire
   expectError (decodeBytes ⟨Array.replicate (256 * 1024 + 1) 255⟩) .capacity
 
+private def checkNormalizationBoundaries : IO Unit := do
+  let coefficientWire (numerator : Int) (exponent : Nat) :=
+    s!"rinfty-sparse-v1\n1\n0 0 {numerator} {exponent}\n".toUTF8
+  let coefficient (numerator : Int) (exponent : Nat) := requireOk (decodeBytes (coefficientWire numerator exponent))
+  let coefficients : List (Int × Nat × Int × Nat) :=
+    [(0, 5, 0, 0), (2, 0, 2, 0), (8, 2, 2, 0), (6, 2, 3, 1), (-8, 2, -2, 0), (-6, 2, -3, 1)]
+  for (numerator, exponent, reduced, reducedExponent) in coefficients do
+    let label := s!"coefficient ({numerator}, {exponent})"
+    require (numerator * 2 ^ reducedExponent == reduced * 2 ^ exponent) s!"Wrong value for {label}"
+    let normalized ← if numerator == 0 then
+      requireOk (checkedAdd (← coefficient 1 exponent) (← coefficient (-1) exponent))
+    else
+      requireOk (checkedMul (← coefficient numerator 0) (← coefficient 1 exponent))
+    let expected := if reduced == 0 then "rinfty-sparse-v1\n0\n".toUTF8 else coefficientWire reduced reducedExponent
+    require ((encodeBytes normalized).data == expected.data) s!"Wrong canonical bytes for {label}"
+    require ((← requireOk (decodeBytes expected)) == normalized) s!"Wrong byte round trip for {label}"
+    require ((← requireOk (checkedMul normalized one)) == normalized) s!"Normalization changed {label}"
+    if numerator == 0 || (numerator, exponent) != (reduced, reducedExponent) then
+      expectError (decodeBytes (coefficientWire numerator exponent)) .invalidWire
+  let phaseWire (numerator : Int) (exponent : Nat) := s!"rinfty-sparse-v1\n1\n{numerator} {exponent} 1 0\n".toUTF8
+  let phases : List (Int × Nat × Int × Nat) :=
+    [(0, 4096, 0, 0), (2, 4, 1, 3), (1, 2, 1, 2), (1, 4096, 1, 4096)]
+  for (numerator, exponent, reduced, reducedExponent) in phases do
+    let label := s!"phase ({numerator}, {exponent})"
+    require (reducedExponent ≤ exponent) s!"Increased the exponent for {label}"
+    if numerator == 0 then
+      require (reduced == 0) s!"Changed zero for {label}"
+    else
+      require (numerator == reduced * 2 ^ (exponent - reducedExponent)) s!"Wrong value for {label}"
+    let expected := phaseWire reduced reducedExponent
+    let normalized ← requireOk (checkedPhase numerator exponent)
+    require ((encodeBytes normalized).data == expected.data) s!"Wrong canonical bytes for {label}"
+    require ((← requireOk (checkedPhase reduced reducedExponent)) == normalized) s!"Normalization changed {label}"
+    require ((← requireOk (decodeBytes expected)) == normalized) s!"Wrong byte round trip for {label}"
+    if (numerator, exponent) != (reduced, reducedExponent) then
+      expectError (decodeBytes (phaseWire numerator exponent)) .invalidWire
+  expectError (decodeBytes (phaseWire 1 1)) .invalidWire
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
   checkByteTransport fixtures
+  checkNormalizationBoundaries
   checkSignedPhaseAndConjugation fixtures
   checkMultiplication fixtures
   checkLegacyBridge fixtures
