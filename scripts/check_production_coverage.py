@@ -2312,9 +2312,13 @@ PATHS['finite-coefficient-selection'] = path_rule(
             'VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?',
             '.rechecking(program.native.context)?', 'decision.context.finite_paradigm()',
             'pub fn check_r3_inclusion(', 'Some(FiniteChoice::IncludeR3)']),
+        ('src/bin/qleisli/interop.rs', [
+            'kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))',
+            'project.compile_with_kernel(&kernel)?', 'load(format, root, &selected_kernel(edition)?)?']),
         ('src/interchange/process.rs', ['sha256(&request)', 'strip_prefix(frame.as_bytes())']),
     ], [('tests/cli_json.rs', 'project_and_raw_commands_report_the_lean_selected_coefficient_domain'),
         ('tests/selected_source_cli.rs', 'selected_raw_uses_the_native_coefficient_selection_through_execution'),
+        ('tests/cli_json.rs', 'interop_checks_every_input_under_the_selected_exact_paradigm'),
         ('src/interchange/native/runtime.rs', 'finite_reply_requires_the_same_obligation_and_selected_domain'),
         ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain'),
         ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view')])

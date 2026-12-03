@@ -1,6 +1,7 @@
 mod common;
 
 use common::SourceRoot;
+use std::path::Path;
 use std::process::{Command, Output};
 
 fn cli(args: &[&std::ffi::OsStr]) -> Output {
@@ -8,6 +9,63 @@ fn cli(args: &[&std::ffi::OsStr]) -> Output {
         .args(args)
         .output()
         .unwrap()
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn interop_checks_every_input_under_the_selected_exact_paradigm() {
+    let project = SourceRoot::new("fn main() -> Bit { 0 }\n");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    for (input, path) in [
+        ("--input=qli", project.0.clone()),
+        (
+            "--input=qirf",
+            fixtures.join("verification_v022/finite/h.v1.qirf"),
+        ),
+        ("--input=qasm", fixtures.join("interop/bell.qasm")),
+    ] {
+        for (explicit, expected) in [
+            (None, "R_infty"),
+            (Some("--paradigm=R_3"), "R_3"),
+            (Some("--paradigm=R_infty"), "R_infty"),
+        ] {
+            let mut args = vec![
+                "interop".as_ref(),
+                "check".as_ref(),
+                path.as_os_str(),
+                input.as_ref(),
+            ];
+            if input != "--input=qli" {
+                args.push("--edition=2026".as_ref());
+            }
+            args.extend(explicit.map(std::ffi::OsStr::new));
+            let output = cli(&args);
+            assert!(output.status.success(), "{input}: {output:?}");
+            let report = String::from_utf8(output.stdout).unwrap();
+            assert!(
+                report.contains(&format!("\"coefficient_paradigm\":\"{expected}\"")),
+                "{report}"
+            );
+        }
+    }
+    for extra in [
+        &["--paradigm=complex"][..],
+        &["--paradigm=R_3", "--paradigm=R_infty"],
+    ] {
+        let mut args = vec![
+            "interop".as_ref(),
+            "check".as_ref(),
+            "missing.qasm".as_ref(),
+            "--input=qasm".as_ref(),
+            "--edition=2026".as_ref(),
+        ];
+        args.extend(extra.iter().map(std::ffi::OsStr::new));
+        let output = cli(&args);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+    }
 }
 
 #[cfg_attr(
@@ -758,6 +816,13 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
             "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n",
             "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n  --paradigm=R_3|R_infty selects exact coefficients; the default is R_infty.\n",
         )
+        .replace(
+            "  --request=PATH or --qpe-provider=PATH lock the hierarchy route.\n",
+            concat!(
+                "  --request=PATH or --qpe-provider=PATH lock the hierarchy route.\n",
+                "  --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.\n"
+            ),
+        )
         .replace(external_tools, "qlirgo/qlinties/qlifmt/qlidoc")
         .replace("Qargo.toml", "Qlirgo.toml")
         .replace(retired, "")
@@ -787,6 +852,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  qleisli interop <check|run|sample|emit-ir|emit-qasm|emit-qir> <source> --input=qli [--expect-edition=2026] [--shots=N --seed=S] [--lean-kernel=PATH]\n",
                 "  qleisli interop emit-qasm <source> --input=qli --resources [--expect-edition=2026] [--lean-kernel=PATH]\n",
                 "  interop always returns JSON; qli input takes a project directory.\n",
+                "  --paradigm=R_3|R_infty selects interop coefficients (default: R_infty).\n",
                 "  Raw qirf/qasm interop requires --edition=2026; source projects select it in Qlirgo.toml.\n",
                 "  Edition selects the constitutional regime, independently of the compiler release.\n"
             ),

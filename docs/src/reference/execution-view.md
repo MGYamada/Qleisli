@@ -427,7 +427,8 @@ Rules:
 
 `check`, `run`, `sample` and `emit-ir` on projects, and `verify-ir` on
 finite QIRF, use `R_infty` by default. Use `--paradigm=R_3` to restrict
-admission. Selected Raw source uses the same choice, including typed roots.
+admission. Selected Raw source and `interop` use the same choice. This
+includes typed roots, imported QIRF and the admitted OpenQASM vocabulary.
 The QLR1 selector includes the native obligation and the domain, for example
 `--ordinary-root-check+R_infty`. Lean keeps the original artifact, request,
 and execution-view checks and returns the exact selector after success. The

@@ -48,6 +48,8 @@ development milestones from the scope of their evidence.
   bind typed R₃ inclusion to the checked preparation, circuit and readout (#309).
 - Use `R_infty` for the R∞ coefficient paradigm in CLI usage and native
   replies (#309).
+- Use the same exact coefficient selection for `interop` project, QIRF,
+  and OpenQASM inputs, with `R_infty` as the default (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,

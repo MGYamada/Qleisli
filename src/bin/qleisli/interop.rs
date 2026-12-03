@@ -16,7 +16,7 @@ use super::json::{
     artifact_error_json, diagnostic_json, distribution_json, envelope, quoted, samples_json,
     simulation_failure,
 };
-use super::options::natural;
+use super::options::{DEFAULT_COEFFICIENT_PARADIGM, coefficient_paradigm, natural};
 
 enum Failure {
     Diagnostic(Diagnostic),
@@ -132,12 +132,16 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
     let (mut format, mut shots, mut seed, mut json) = (None, None, None, false);
     let mut resources = false;
     let mut checker = None;
+    let mut paradigm = None;
     let mut edition: Option<qleisli::edition::Edition> = None;
     let mut expected_edition: Option<qleisli::edition::Edition> = None;
     for arg in &args[2..] {
         match arg.to_str() {
             Some("--format=json") if !json => json = true,
             Some("--resources") if !resources => resources = true,
+            Some(s) if s.starts_with("--paradigm=") && paradigm.is_none() => {
+                paradigm = Some(coefficient_paradigm(&s[11..]).ok_or_else(usage)?);
+            }
             Some(s) if s.starts_with("--edition=") && edition.is_none() => {
                 edition = Some(s[10..].parse().map_err(
                     |e: qleisli::edition::UnsupportedEdition| failure("edition", e.to_string()),
@@ -180,10 +184,11 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         *root = std::fs::canonicalize(&*root).unwrap_or_else(|_| root.clone());
     }
     let selected_kernel = |edition| -> Result<Kernel, Failure> {
-        match &checker {
-            Some(path) => Ok(Kernel::new(path, edition)),
-            None => Kernel::selected(edition).map_err(artifact),
-        }
+        let kernel = match &checker {
+            Some(path) => Kernel::new(path, edition),
+            None => Kernel::selected(edition).map_err(artifact)?,
+        };
+        Ok(kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM)))
     };
     let source_project;
     let loaded = if format == "qli" {
