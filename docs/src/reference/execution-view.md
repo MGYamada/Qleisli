@@ -451,12 +451,13 @@ Higher dyadic phases use the selected hierarchy profile.
 handle. It submits the same artifact, complete original request and retained
 execution view with the `+R_3-inclusion` selector. Lean checks the original
 obligation in the same scope and establishes admission in both domains for
-each exact finite coefficient. When the original scope is `caller`, the
-adapter also retains and sends the exact caller view and alias indices.
-Lean independently compares those aliases with the original evidence table.
-Both interpretations use the same embedded
-basis terms. The new handle records `R_infty` and the `R_3` inclusion source.
-Rechecking it repeats the inclusion selector. The method supports ordinary
+each exact finite coefficient. Both interpretations use the same embedded
+basis terms. The inclusion handle records `R_infty` and the `R_3` inclusion
+source. Rechecking it repeats the inclusion selector.
+
+When the original scope is `caller`, the adapter also retains and sends the
+exact caller view and alias indices. Lean independently compares those
+aliases with the original evidence table. The method supports ordinary
 Raw execution and caller checks, and typed roots with a complete retained
 request view. Inspection scope supplies no execution handle for inclusion.
 
@@ -742,7 +743,7 @@ In the coefficient-checking mode, Lean reconstructs each requested
 leaves enter this action through the canonical R₃ embedding. Structural
 phases enter with their exact dyadic coordinates. The sector check requires
 every entry connecting distinct values of the original control axes to be
-zero. Matrix evaluation remains bounded to six qubits per interface and
+zero. Matrix evaluation covers up to six qubits per interface and
 charges the shared exact-work allowance for traversing and combining
 coefficient supports.
 

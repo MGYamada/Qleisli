@@ -233,7 +233,6 @@ If operands are evaluated expressions, bind them once in the original order
 with `let` before applying the operator. Both maps are noninjective on the
 product domain. The `basis` expression, `Basis` constraint and separate
 coherent access and injectivity checks retain their existing contracts.
-[#324](https://github.com/MGYamada/Qleisli/issues/324)
 
 ### `std::transform`
 
@@ -558,6 +557,8 @@ Evidence:
 
 ## History
 
+- v0.3.1 retired the public `std::basis` module and specified its Bit operator
+  migration. [#324](https://github.com/MGYamada/Qleisli/issues/324)
 - [#317](https://github.com/MGYamada/Qleisli/issues/317) adopted the semantic
   namespaces, their admission rules and the path migration. The chapter was
   written as normative for the product version `0.3.0-beta`.

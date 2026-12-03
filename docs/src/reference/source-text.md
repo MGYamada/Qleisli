@@ -361,18 +361,10 @@ An admission diagnostic identifies the selected domain and the source
 location of the exact input. A numerical rendering can accompany the
 exact value in tooling output.
 
-The grammar of additional literal forms remains open while the coefficient
-interface stabilizes. An externally synthesized QSVT table supplies exact
-phase data once its dyadic literals are written. The algorithm's relationship
-to the synthesis target belongs to the algorithm specification.
-
-The syntax policy applies the edition 2026 exactness rule to the coefficient
-interface and follows the QSVT phase-data boundary.
-[Syntax policy](https://github.com/MGYamada/Qleisli/issues/314)
-[Coefficient paradigms](https://github.com/MGYamada/Qleisli/issues/309)
-[Canonical scalar representation](https://github.com/MGYamada/Qleisli/issues/339)
-[Edition 2026 exact semantics](https://github.com/MGYamada/Qleisli/issues/311)
-[QSVT phase boundary](https://github.com/MGYamada/Qleisli/issues/313)
+Additional literal forms await a stable coefficient interface. An externally
+synthesized QSVT table supplies exact phase data once its dyadic literals
+are written. The algorithm's relationship to the synthesis target belongs
+to the algorithm specification.
 
 ## Bindings, patterns and evaluation order
 
@@ -1923,6 +1915,14 @@ bounded migration evidence:
 
 ## History
 
+- The exact source syntax policy connects coefficient paradigms and their
+  canonical scalar representation to the edition 2026 exactness rule and
+  QSVT phase data.
+  [Syntax policy](https://github.com/MGYamada/Qleisli/issues/314)
+  [Coefficient paradigms](https://github.com/MGYamada/Qleisli/issues/309)
+  [Canonical scalar representation](https://github.com/MGYamada/Qleisli/issues/339)
+  [Edition 2026 exact semantics](https://github.com/MGYamada/Qleisli/issues/311)
+  [QSVT phase boundary](https://github.com/MGYamada/Qleisli/issues/313)
 - This chapter describes the scanner and the parser of `0.3.0-beta`.
 - The common frontend is the decision of
   [Issue #32](https://github.com/MGYamada/Qleisli/issues/32): one scanner,
