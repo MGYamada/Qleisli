@@ -148,6 +148,10 @@ impl Dyadic {
         })
     }
 
+    fn coordinates(self) -> (i128, u32) {
+        (self.numerator, self.denominator_bits)
+    }
+
     fn add(self, rhs: Self) -> Result<Self, ExactError> {
         if self.numerator == 0 {
             return Ok(rhs);
@@ -229,27 +233,35 @@ impl Exact {
 
     /// Construct `(a + b sqrt(2) + i(c + d sqrt(2))) / 2^denominator_bits`.
     pub fn new(coefficients: [i128; 4], denominator_bits: u32) -> Result<Self, ExactError> {
-        let mut canonical = [Dyadic::integer(0); 4];
-        for (output, numerator) in canonical.iter_mut().zip(coefficients) {
-            *output = Dyadic::new(numerator, denominator_bits)?;
-        }
-        Ok(Self {
-            coefficients: canonical,
-        })
+        let [a, b, c, d] = coefficients;
+        Self::from_dyadics([
+            (a, denominator_bits),
+            (b, denominator_bits),
+            (c, denominator_bits),
+            (d, denominator_bits),
+        ])
     }
 
     /// Preserve independent coefficient exponents across exact transport.
     pub(crate) fn dyadics(self) -> [(i128, u32); 4] {
-        self.coefficients.map(|d| (d.numerator, d.denominator_bits))
+        let [a, b, c, d] = self.coefficients;
+        [
+            a.coordinates(),
+            b.coordinates(),
+            c.coordinates(),
+            d.coordinates(),
+        ]
     }
 
     pub(crate) fn from_dyadics(coefficients: [(i128, u32); 4]) -> Result<Self, ExactError> {
-        let mut canonical = [Dyadic::integer(0); 4];
-        for (output, (numerator, denominator_bits)) in canonical.iter_mut().zip(coefficients) {
-            *output = Dyadic::new(numerator, denominator_bits)?;
-        }
+        let [(a, a_bits), (b, b_bits), (c, c_bits), (d, d_bits)] = coefficients;
         Ok(Self {
-            coefficients: canonical,
+            coefficients: [
+                Dyadic::new(a, a_bits)?,
+                Dyadic::new(b, b_bits)?,
+                Dyadic::new(c, c_bits)?,
+                Dyadic::new(d, d_bits)?,
+            ],
         })
     }
 

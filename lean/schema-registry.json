@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.30.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "3b252e1fdd3f024d52cf393252966ba8d405d395039897fb0b76a1887dbb1eb1",
+    "sha256": "1f7b2c2342fa1d1370c75b802834174181a5305875b576b9f1d601cb5692e018",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -719,7 +719,7 @@
       "lean-kernel/QleisliKernel/Qirf/Validity.lean": "5f110c70221a6dd2303357de8ebd29d1a306960995e2a0c0a4e99bba3529e0f0",
       "lean-kernel/QleisliKernel/Qirf.lean": "b6c58f4b08f9750ada33e455b5802fc3d79fca6580269612a8cefd04e6c494df",
       "lean-kernel/QleisliKernel/Qpe.lean": "b118381bd382300726a277f576a9fb1c0bef1907e8cb530c874eef68bb8a4489",
-      "lean-kernel/QleisliKernel/RInfScalar.lean": "304e8b9f8d6ae5db32f0e03a8d0761254ac271f13f4c90b8afc5a3d8744beb92",
+      "lean-kernel/QleisliKernel/RInfScalar.lean": "077573110ced510e03b876f0c35ac8f3d291cf3f0677533fbc69546c51e31dc1",
       "lean-kernel/QleisliKernel/Raw/BranchFunction.lean": "05e03cef4790a48c6b7a90ddbfaa4e65621084b0ef4e77fc94407af287ce1903",
       "lean-kernel/QleisliKernel/Raw/Coefficient.lean": "80f13340bcb59f6f667d1d55e3728227f44d4d392872bca6dc09b9c5453e7b25",
       "lean-kernel/QleisliKernel/Raw/DependencyTransport.lean": "b787c4581322e16dd0f995757318e5418926e904ec6e626d4465371411df016b",

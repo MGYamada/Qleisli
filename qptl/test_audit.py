@@ -12,7 +12,60 @@ ROOT = Path(__file__).resolve().parent
 LEAN = ["lean", "-DwarningAsError=true"]
 
 
+def check_rinf_scalar_mirror(kernel: Path):
+    def mirrored_block(path):
+        source = path.read_text(encoding="utf-8")
+        begin = "-- BEGIN QPTL RInfScalar mirror\n"
+        end = "-- END QPTL RInfScalar mirror\n"
+        if source.count(begin) != 1 or source.count(end) != 1:
+            raise SystemExit(f"{path}: expected one marked RInfScalar mirror")
+        _, _, after_begin = source.partition(begin)
+        body, found, _ = after_begin.partition(end)
+        if not found or not body.strip():
+            raise SystemExit(f"{path}: missing RInfScalar mirror content")
+        return body
+
+    if mirrored_block(kernel) != mirrored_block(ROOT / "QPTL/RInfScalar.lean"):
+        raise SystemExit("QPTL's RInfScalar mirror differs from the production Lean definitions")
+
+
+def check_runtime_scalar_denotation(kernel: Path):
+    repository = ROOT.parent
+    with tempfile.TemporaryDirectory(prefix="qptl-runtime-scalar-") as directory:
+        scratch = Path(directory)
+        compiled = scratch / "QleisliKernel/RInfScalar.olean"
+        compiled.parent.mkdir()
+        subprocess.run(
+            [*LEAN, "-R", "lean-kernel", "-o", str(compiled), str(kernel.relative_to(repository))],
+            cwd=repository, check=True,
+        )
+        search = [str(scratch)]
+        if existing := os.environ.get("LEAN_PATH"):
+            search.append(existing)
+        environment = os.environ | {"LEAN_PATH": os.pathsep.join(search)}
+        model_dir = Path("research/rinf-scalar-proof")
+        subprocess.run(
+            [*LEAN, "-R", str(model_dir), "-o", str(scratch / "ScalarModel.olean"),
+             str(model_dir / "ScalarModel.lean")],
+            cwd=repository, env=environment, check=True,
+        )
+        proof_dir = Path("research/rinf-scalar-denotation")
+        subprocess.run(
+            [*LEAN, "-R", str(proof_dir), "-o", str(scratch / "CanonicalRuntime.olean"),
+             str(proof_dir / "CanonicalRuntime.lean")],
+            cwd=repository, env=environment, check=True,
+        )
+        subprocess.run(
+            [*LEAN, str(proof_dir / "LegacyR3.lean")],
+            cwd=repository, env=environment, check=True,
+        )
+
+
 def main():
+    kernel = ROOT.parent / "lean-kernel/QleisliKernel/RInfScalar.lean"
+    if kernel.is_file():
+        check_rinf_scalar_mirror(kernel)
+        check_runtime_scalar_denotation(kernel)
     subprocess.run([*LEAN, "Audit.lean"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(prefix="qptl-audit-") as directory:
         scratch = Path(directory)

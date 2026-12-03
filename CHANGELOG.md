@@ -16,7 +16,108 @@ development milestones from the scope of their evidence.
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
 - Add bounded sparse exact scalar addition and canonical wire checks across
-  Rust, Lean and the independent Julia reference (#339).
+  Rust, Lean and the independent Julia reference (#339). Check both the
+  canonical zero-wire round trip and normalization at the signed numerator
+  limit in the extracted Rust model and the production Lean implementation.
+  Replay the extraction proofs in a dedicated GitHub Actions job.
+  Prove exact dyadic coefficient normalization, uniqueness and idempotence,
+  exact phase ordering, and the nonzero phase-key exponent bound. Check Rust
+  phase comparison and validation against the same exact rules.
+  Prove that the extracted Rust denominator cancellation preserves the exact
+  dyadic value and leaves an odd numerator whenever the denominator remains.
+  Prove the complete extracted Rust coefficient adder returns the exact
+  canonical sum, zero, or the prescribed capacity error for all inputs.
+  Prove that public addition with either empty operand preserves the support
+  and applies the output term limit in both implementations.
+  Prove the extracted Rust merge steps, including coefficient error propagation
+  and bounds on input consumption and output size. Relate the complete public
+  Rust merge to a terminating list reference whenever the combined input
+  length fits in a machine word, including every pair within the input limit.
+  Prove the public Rust and Lean adders agree for corresponding single-term
+  supports with the same phase.
+  Name the Lean merge state and prove the loop follows the recursive list
+  specification. Bound successful output by the combined input support.
+  Relate the complete Rust and Lean adders throughout the bounded input
+  domain, matching exact output coordinates and typed errors.
+  Add bounded negation and subtraction and match their canonical bytes with
+  Julia. Subtract before narrowing so identical signed minima cancel.
+  Prove Rust–Lean correspondence for scalar negation and subtraction, including
+  the output term limit after cancellation.
+  Construct zero, one and signed dyadic phases in the bounded scalar core.
+  Reuse half-turn reduction for conjugation and check the canonical bytes
+  against the Julia reference.
+  Prove Rust–Lean correspondence for these constructors and conjugation,
+  including exact half-turn remainders and typed capacity errors.
+  Multiply sparse scalars in Rust and Lean with exact half-turn reduction,
+  cancellation, and checked capacity. Compare the result bytes with Julia.
+  Prove matching phase products and the 64-bit phase alignment refusal.
+  Prove Rust–Lean correspondence for a bounded term pair, including the
+  signed coefficient product, normalization, and typed capacity errors.
+  Prove matching sparse insertion positions, coefficient updates,
+  cancellations, and capacity refusals when accumulating one product.
+  Prove that the complete Rust and Lean products agree, including the
+  term-pair limit and the live support bound.
+  Mirror the sparse Lean coordinates in QPTL and prove the finite dyadic
+  quotient basis, complex embedding, and finite-level scalar evaluation.
+  Prove the unbounded dyadic basis and reflect sparse coordinates through
+  complex equality. Expose the unbounded exact ring for QPTL coefficients.
+  Relate complex equality to equality of the stored canonical terms and
+  check zero and one against the production Lean scalar.
+  Prove that every successful Lean wire decode preserves the canonical
+  dyadic and phase invariants, including strict phase order.
+  Prove that successful production Lean phase construction, negation, addition,
+  subtraction, multiplication, and conjugation preserve their exact complex
+  meanings. Prove that the production Boolean comparison decides exact complex
+  equality for canonical inputs. Check these proofs in the QPTL audit.
+  Prove the legacy R₃ coordinate isomorphism, its exact inclusion into R∞,
+  and agreement with successful production Lean operations in the four-phase basis.
+  Convert legacy coordinates in both Rust and Lean and compare the canonical
+  bytes with Julia, including a sum of 2^127 before reduction.
+  Prove that successful production Lean forward conversion returns canonical
+  terms and preserves the original four dyadic values under the inverse model.
+  Check the production Lean inverse against the legacy evaluator and prove
+  both coordinate round trips when the conversions succeed.
+  Verify extracted Rust alignment, checked wide sums and differences, and
+  the two changed R₃ coordinates before sparse narrowing.
+  Prove that extracted Rust and production Lean forward R₃ conversion
+  agree on well-formed coordinates, including zero removal, phase order,
+  and capacity refusal at intermediate and final bounds.
+  Prove that the extracted Rust phase lookup selects the same R₃ basis slots
+  as Lean and that the public inverse returns absence for outside support.
+  Match all four coordinates collected from a phase-ordered scalar to
+  the production Lean lookups.
+  Match the extracted legacy dyadic constructor to Lean on exact reduction,
+  canonical zero and the denominator capacity check. Verify the extracted
+  four-coordinate constructor against those Lean reductions.
+  Prove full Rust and Lean R₃ inverse correspondence on mapped canonical
+  sparse scalars with bounded coefficient exponents, including absence,
+  intermediate capacity refusals and the final dyadic coordinates.
+  Prove the total type equivalence of the unbounded canonical Rust model
+  and production Lean scalars, with exact complex evaluation and equality.
+  Prove the corresponding storage equivalence for the actual Rust words
+  and vector, and connect the executed Rust equality comparison to it.
+  Characterize the actual Lean unsigned and signed wire field readers by
+  the exact printed decimal spelling and their machine word ranges.
+  Prove both round trips for the production Lean wire codec, including
+  exact reconstruction of accepted bytes and the bounds on a full support.
+  Prove the extracted Rust decimal reader against a byte-level model,
+  including the signed value and malformed-field and capacity refusals.
+  Prove that the extracted Rust encoder emits the complete header and
+  all term fields in order for each support within the term limit.
+  Prove exact Rust decoder framing and header parsing through the
+  handoff of the stripped message, cursor and count to the payload reader.
+  Prove the extracted Rust payload loop against the row model, including
+  count, previous phase, first error and remaining data checks.
+  Relate the complete extracted Rust decoder to the byte model, including
+  the four word fields, canonical terms, and exact phase ordering.
+  Prove byte equality between the Rust and Lean encoders and recover the
+  corresponding canonical Lean scalar from Rust's actual wire output.
+  Prove the extracted Rust decoder reads every canonical Lean encoding in
+  the shared executable profile and recovers the original terms. Preserve
+  the scalar equations through total library iteration and folds so the
+  native build passes its declaration audit.
+  Expose the proved byte codec at the public Rust and Lean boundaries, retaining
+  the canonical ASCII format and testing the shared fixtures as raw bytes.
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
