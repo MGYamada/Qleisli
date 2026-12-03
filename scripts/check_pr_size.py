@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject PRs with at least 250,000 added plus deleted Git text lines.
+"""Reject PRs with at least 100,000 added plus deleted Git text lines.
 
 Only MGYamada/Qleisli PR #307 has the human-authorized existing-PR exception.
 Hosted mode binds it to the PR event/merge parents or API-bound manual PR head.
@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LIMIT = 250_000
+LIMIT = 100_000
 EXCEPTION = ("MGYamada/Qleisli", 307)
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 NUMBER = re.compile(rb"(?:0|[1-9][0-9]*)\Z")
