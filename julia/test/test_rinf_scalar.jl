@@ -95,6 +95,16 @@ end
         @test s(1, 2, big(1) << 62) * s(1, 2, 2) == S(typemin(Int64))
         @test s(0, 0, 1, 1_000_000) * S(2) == s(0, 0, 1, 999_999)
     end
+    @testset "Shared raw support normalization" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        terms = [t(1,2,2,1), t(2,4,-4,2), t(0,4096,-6,2), t(1,3,1),
+                 t(1,4096,8,2), t(3,3,0,5), t(1,2,6,2)]
+        normalized = S(terms)
+        expected = read(joinpath(fixtures, "normalized-support.wire"), String)
+        @test encode_rinf(normalized) == expected
+        @test decode_rinf(expected) == normalized == S(normalized.terms)
+        @test_throws DomainError t(1,1,0)
+    end
     @testset "Issue boundary cases and constructor invariants" begin
         for (n,k,en,ek) in [(0,5,0,0),(2,0,2,0),(8,2,2,0),(6,2,3,1),(-8,2,-2,0),(-6,2,-3,1)]
             c=D(n,k)

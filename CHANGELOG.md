@@ -17,6 +17,11 @@ development milestones from the scope of their evidence.
   500,000- and 250,000-line stages (#397).
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
+- Normalize bounded raw exact scalar supports in Rust and Lean (#339).
+  Match canonical bytes with Julia after reduction, sorting, duplicate-phase
+  coalescing and zero removal. Prove canonical output, exact evaluation,
+  and idempotence for the executable Lean normalizer. Match the extracted
+  Rust normalizer to Lean, including invalid keys and capacity errors.
 - Add bounded sparse exact scalar addition and canonical wire checks across
   Rust, Lean and the independent Julia reference (#339). Check both the
   canonical zero-wire round trip and normalization at the signed numerator

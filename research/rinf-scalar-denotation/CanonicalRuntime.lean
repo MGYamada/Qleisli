@@ -801,6 +801,92 @@ theorem checkedMul_evaluation (left right result : Scalar) (multiplied : checked
         rw [terms, multiplySupports_evaluation _ _ _ _ support]
         simp [evaluateTerms]
 
+private theorem normalizeBasis_evaluation (raw phase : Phase)
+    (computed : normalizeBasisReference raw = .ok (some phase)) :
+    phaseEvaluation (asPhase phase) = phaseEvaluation (asPhase raw) := by
+  obtain ⟨shift, exponent, numerator⟩ := normalizeBasisReference_value raw phase computed
+  apply phaseEvaluation_eq_of_compare_eq
+  apply Nat.compare_eq_eq.mpr
+  rw [← exponent, Nat.add_comm phase.exponent shift, Nat.pow_add, ← Nat.mul_assoc, numerator]
+
+private theorem normalizeSupportStep_evaluation (stored result : Array Term) (raw : Term)
+    (computed : normalizeSupportStep stored raw = .ok (some result)) :
+    evaluateTerms result.toList = evaluateTerms stored.toList + termEvaluation raw := by
+  cases key : normalizeBasisReference raw.phase with
+  | error error => simp [normalizeSupportStep, key] at computed
+  | ok optional =>
+    cases optional with
+    | none => simp [normalizeSupportStep, key] at computed
+    | some phase =>
+      simp only [normalizeSupportStep, key] at computed
+      by_cases narrow : raw.coefficient.numerator < -((2 : Int) ^ 127) ∨
+          (2 : Int) ^ 127 ≤ raw.coefficient.numerator
+      · simp only [narrow, ite_true] at computed
+        cases computed
+      · simp only [narrow, ite_false] at computed
+        cases reduced : normalizedCoefficientReference raw.coefficient.numerator
+            raw.coefficient.exponent with
+        | error error => simp only [reduced] at computed; cases computed
+        | ok optional =>
+          cases optional with
+          | none =>
+            have same : stored = result := by
+              simpa only [reduced, Except.ok.injEq, Option.some.injEq] using computed
+            have value : coefficientEvaluation raw.coefficient = 0 := by
+              rw [coefficientEvaluation_eq]
+              exact (normalizedCoefficient_evaluation _ _ _ reduced).symm
+            simp [← same, termEvaluation, value]
+          | some coefficient =>
+            simp only [reduced] at computed
+            split at computed
+            · cases computed
+            · cases inserted : accumulateProduct stored ⟨phase, coefficient⟩ with
+              | error error => simp [inserted, Except.map] at computed
+              | ok next =>
+                have same : next = result := by simpa [inserted, Except.map] using computed
+                subst result
+                have value : coefficientEvaluation coefficient = coefficientEvaluation raw.coefficient := by
+                  rw [coefficientEvaluation_eq raw.coefficient]
+                  exact normalizedCoefficient_evaluation _ _ _ reduced
+                rw [accumulateProduct_evaluation _ _ _ inserted]
+                simp [termEvaluation, value, normalizeBasis_evaluation _ _ key]
+
+private theorem normalizeSupportFrom_evaluation (stored result : Array Term) (raw : List Term)
+    (computed : normalizeSupportFrom stored raw = .ok (some result)) :
+    evaluateTerms result.toList = evaluateTerms stored.toList + evaluateTerms raw := by
+  induction raw generalizing stored with
+  | nil =>
+    have same : stored = result := by simpa [normalizeSupportFrom] using computed
+    simp [← same, evaluateTerms]
+  | cons term rest ih =>
+    cases step : normalizeSupportStep stored term with
+    | error error => simp [normalizeSupportFrom, step] at computed
+    | ok optional =>
+      cases optional with
+      | none => simp [normalizeSupportFrom, step] at computed
+      | some next =>
+        simp only [normalizeSupportFrom, step] at computed
+        rw [ih next computed, normalizeSupportStep_evaluation _ _ _ step, evaluateTerms_cons, add_assoc]
+
+/-- The production raw support normalizer preserves exact complex evaluation. -/
+theorem checkedNormalize_evaluation (raw : List Term) (result : Scalar)
+    (computed : checkedNormalize raw = .ok (some result)) :
+    evaluation result = evaluateTerms raw := by
+  unfold checkedNormalize at computed
+  split at computed
+  · cases computed
+  · cases gathered : normalizeSupportFrom #[] raw with
+    | error error => simp [gathered, Except.map] at computed
+    | ok optional =>
+      cases optional with
+      | none => simp [gathered, Except.map] at computed
+      | some terms =>
+        have mapped := congrArg (Except.map (Option.map Scalar.terms)) computed
+        have same : terms.toList = result.terms := by simpa [gathered, Except.map] using mapped
+        unfold evaluation
+        rw [← same, normalizeSupportFrom_evaluation #[] terms raw gathered]
+        simp [evaluateTerms]
+
 private theorem normalizedTerms_evaluation (terms : List Term) (narrowed : List (Option Term))
     (computed : terms.mapM (fun term =>
       (normalizedCoefficientReference term.coefficient.numerator term.coefficient.exponent).map
@@ -1106,6 +1192,7 @@ theorem rustModelEvaluation_eq_iff (left right : RInfScalarModel.CanonicalRust) 
 #print axioms checkedPhase_evaluation
 #print axioms checkedConj_evaluation
 #print axioms checkedMul_evaluation
+#print axioms checkedNormalize_evaluation
 #print axioms checkedFromLegacy_basis_evaluation
 #print axioms checkedToLegacy_basis_evaluation
 

@@ -1,6 +1,6 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use qleisli::contract::exact::Exact;
-use qleisli::exact_scalar::{ScalarError, SparseScalar};
+use qleisli::exact_scalar::{RawTerm, ScalarError, SparseScalar};
 use std::fmt::Write;
 
 #[test]
@@ -19,6 +19,42 @@ fn byte_transport_matches_the_scalar_wire_fixtures() {
     );
     assert_eq!(
         SparseScalar::decode_bytes(&vec![0xff; 256 * 1024 + 1]),
+        Err(ScalarError::Capacity)
+    );
+}
+
+#[test]
+fn raw_support_normalization_matches_canonical_bytes() {
+    let raw =
+        |phase_numerator, phase_exponent, coefficient_numerator, coefficient_exponent| RawTerm {
+            phase_numerator,
+            phase_exponent,
+            coefficient_numerator,
+            coefficient_exponent,
+        };
+    let input = [
+        raw(1, 2, 2, 1),
+        raw(2, 4, -4, 2),
+        raw(0, 4096, -6, 2),
+        raw(1, 3, 1, 0),
+        raw(1, 4096, 8, 2),
+        raw(3, 3, 0, 5),
+        raw(1, 2, 6, 2),
+    ];
+    let normalized = SparseScalar::checked_normalize(&input).unwrap().unwrap();
+    let expected = include_bytes!("fixtures/rinf_scalar/normalized-support.wire");
+    assert_eq!(normalized.encode_bytes(), expected);
+    assert_eq!(SparseScalar::decode_bytes(expected).unwrap(), normalized);
+    assert_eq!(
+        SparseScalar::checked_normalize(&[raw(0, 0, -3, 1), raw(1, 4096, 2, 0), raw(1, 2, 5, 1)]),
+        Ok(Some(normalized))
+    );
+    assert_eq!(
+        SparseScalar::checked_normalize(&[raw(1, 1, 0, 0)]),
+        Ok(None)
+    );
+    assert_eq!(
+        SparseScalar::checked_normalize(&[raw(0, 0, 1, 1_000_001)]),
         Err(ScalarError::Capacity)
     );
 }

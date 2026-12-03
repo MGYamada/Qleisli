@@ -13,6 +13,7 @@ private def wireVersion := "rinfty-sparse-v1"
 private def maxExponent := 1000000
 def maxTerms := 4096
 def maxProductPairs := 1000000
+def maxNormalizeTerms := 1000000
 private def maxWireBytes := 256 * 1024
 private def signedLimit : Int := 2 ^ 63
 private def unsignedLimit : Nat := 2 ^ 64
@@ -1018,6 +1019,47 @@ theorem checkedMul_terms (left right : Scalar) :
   split
   · rfl
   · cases multiplySupportsReference #[] right.terms left.terms <;> rfl
+
+/-- Reduce a raw basis key without accepting a signed phase outside the basis. -/
+def normalizeBasisReference (raw : Phase) : Except Error (Option Phase) :=
+  if raw.numerator = 0 then .ok (some Phase.zero)
+  else if raw.numerator ≥ unsignedLimit then .error .capacity
+  else
+    let reduced := normalize 128 (Int.ofNat raw.numerator) raw.exponent
+    let phase : Phase := ⟨reduced.numerator.toNat, reduced.exponent⟩
+    if !phase.valid then .ok none
+    else if phase.exponent > maxExponent then .error .capacity
+    else .ok (some phase)
+
+/-- Reduce a raw term before merging it into the sorted support. -/
+def normalizeSupportStep (stored : Array Term) (raw : Term) : Except Error (Option (Array Term)) :=
+  match normalizeBasisReference raw.phase with
+  | .error error => .error error
+  | .ok none => .ok none
+  | .ok (some phase) =>
+    let numerator := raw.coefficient.numerator
+    if numerator < -((2 : Int) ^ 127) ∨ (2 : Int) ^ 127 ≤ numerator then .error .capacity
+    else
+      match normalizedCoefficientReference numerator raw.coefficient.exponent with
+      | .error error => .error error
+      | .ok none => .ok (some stored)
+      | .ok (some value) =>
+        if value.exponent > maxExponent then .error .capacity
+        else (accumulateProduct stored ⟨phase, value⟩).map some
+
+/-- Accumulate the remaining raw terms into the already normalized support. -/
+def normalizeSupportFrom (stored : Array Term) : List Term → Except Error (Option (Array Term))
+  | [] => .ok (some stored)
+  | raw :: rest =>
+    match normalizeSupportStep stored raw with
+    | .error error => .error error
+    | .ok none => .ok none
+    | .ok (some next) => normalizeSupportFrom next rest
+
+/-- Normalize raw basis terms in input order. An invalid basis key returns none. -/
+def checkedNormalize (raw : List Term) : Except Error (Option Scalar) :=
+  if raw.length > maxNormalizeTerms then .error .capacity
+  else (normalizeSupportFrom #[] raw).map (Option.map fun terms => ⟨terms.toList⟩)
 
 /-- The legacy dyadic coordinates in `a, b, c, d` order. -/
 structure LegacyCoordinates where
@@ -4003,6 +4045,338 @@ theorem checkedMul_canonical (left right result : Scalar) (leftGood : left.Canon
           (fun term member => (leftGood.validTerms term member).1)
           (fun term member => (rightGood.validTerms term member).1) supports
 
+/-- A canonical exact dyadic reduction determines basis normalization on machine inputs. -/
+theorem normalizeBasisReference_of_reduction (raw : Phase) (value : Coefficient)
+    (nonzero : raw.numerator ≠ 0) (within : raw.numerator < 2 ^ 64)
+    (reduced : ∃ shift, value.exponent + shift = raw.exponent ∧
+      value.numerator * (2 : Int) ^ shift = Int.ofNat raw.numerator)
+    (canonical : value.exponent = 0 ∨ ¬ (2 : Int) ∣ value.numerator) :
+    normalizeBasisReference raw =
+      let phase : Phase := ⟨value.numerator.toNat, value.exponent⟩
+      if !phase.valid then .ok none
+      else if phase.exponent > 1000000 then .error .capacity else .ok (some phase) := by
+  have small : ¬ raw.numerator ≥ unsignedLimit := Nat.not_le.mpr within
+  have wide : (Int.ofNat raw.numerator).natAbs < 2 ^ 128 :=
+    Nat.lt_trans within (by decide : (2 : Nat) ^ 64 < 2 ^ 128)
+  simp only [normalizeBasisReference, nonzero, small, ite_false,
+    normalize_agrees_with_reduction (Int.ofNat raw.numerator) raw.exponent wide value reduced canonical]
+  rfl
+
+private theorem normalizeBasisReference_nonzero (raw phase : Phase) (nonzero : raw.numerator ≠ 0)
+    (computed : normalizeBasisReference raw = .ok (some phase)) :
+    let reduced := normalize 128 (Int.ofNat raw.numerator) raw.exponent
+    phase = ⟨reduced.numerator.toNat, reduced.exponent⟩ ∧ phase.valid = true ∧
+      raw.numerator < unsignedLimit ∧ phase.exponent ≤ maxExponent := by
+  unfold normalizeBasisReference at computed
+  simp only [nonzero, ite_false] at computed
+  split at computed
+  · cases computed
+  · rename_i within
+    let reduced := normalize 128 (Int.ofNat raw.numerator) raw.exponent
+    let found : Phase := ⟨reduced.numerator.toNat, reduced.exponent⟩
+    change (if !found.valid then Except.ok none
+      else if found.exponent > maxExponent then Except.error Error.capacity
+      else Except.ok (some found)) = Except.ok (some phase) at computed
+    cases valid : found.valid with
+    | false => simp [valid] at computed
+    | true =>
+      by_cases large : found.exponent > maxExponent
+      · simp [valid, large] at computed
+      · have same : found = phase := by simpa [valid, large] using computed
+        exact ⟨same.symm, same ▸ valid, Nat.lt_of_not_ge within, same ▸ Nat.le_of_not_gt large⟩
+
+theorem normalizeBasisReference_valid (raw phase : Phase)
+    (computed : normalizeBasisReference raw = .ok (some phase)) : phase.valid = true := by
+  by_cases zero : raw.numerator = 0
+  · have same : Phase.zero = phase := by simpa [normalizeBasisReference, zero] using computed
+    subst phase
+    decide
+  · exact (normalizeBasisReference_nonzero raw phase zero computed).2.1
+
+theorem normalizeBasisReference_value (raw phase : Phase)
+    (computed : normalizeBasisReference raw = .ok (some phase)) :
+    ∃ shift : Nat, phase.exponent + shift = raw.exponent ∧
+      phase.numerator * 2 ^ shift = raw.numerator := by
+  by_cases zero : raw.numerator = 0
+  · have same : Phase.zero = phase := by simpa [normalizeBasisReference, zero] using computed
+    subst phase
+    exact ⟨raw.exponent, by simp [Phase.zero], by simp [Phase.zero, zero]⟩
+  · rw [(normalizeBasisReference_nonzero raw phase zero computed).1]
+    obtain ⟨shift, exponent, exactValue⟩ := normalize_value 128 (Int.ofNat raw.numerator) raw.exponent
+    refine ⟨shift, exponent, ?_⟩
+    have powerPos : 0 < (2 : Int) ^ shift := Int.pow_pos (by decide)
+    have nonnegative : 0 ≤ (normalize 128 (Int.ofNat raw.numerator) raw.exponent).numerator := by
+      apply Int.nonneg_of_mul_nonneg_left _ powerPos
+      rw [exactValue]
+      exact Int.natCast_nonneg _
+    have natural := congrArg Int.toNat exactValue
+    rw [Int.toNat_mul nonnegative (Int.le_of_lt powerPos)] at natural
+    have power : ((2 : Int) ^ shift).toNat = (2 : Nat) ^ shift := by
+      have cast : (((2 : Nat) ^ shift : Nat) : Int) = (2 : Int) ^ shift := Int.natCast_pow 2 shift
+      rw [← cast, Int.toNat_natCast]
+    rw [power] at natural
+    exact natural
+
+private def NormalizationTermFits (term : Term) : Prop :=
+  term.phase.numerator < unsignedLimit ∧ term.phase.exponent ≤ maxExponent ∧
+    coefficientFits term.coefficient.numerator = true ∧ term.coefficient.exponent ≤ maxExponent
+
+private structure NormalizationSupport (terms : Array Term) : Prop where
+  canonical : CanonicalTerms terms.toList
+  size : terms.size ≤ maxTerms
+  termsFit : ∀ term ∈ terms, NormalizationTermFits term
+
+private theorem normalizeBasisReference_fits (raw phase : Phase)
+    (computed : normalizeBasisReference raw = .ok (some phase)) :
+    phase.numerator < unsignedLimit ∧ phase.exponent ≤ maxExponent := by
+  by_cases zero : raw.numerator = 0
+  · have same : Phase.zero = phase := by simpa [normalizeBasisReference, zero] using computed
+    subst phase
+    decide
+  · obtain ⟨_, _, rawFits, exponentFits⟩ := normalizeBasisReference_nonzero raw phase zero computed
+    obtain ⟨shift, _, scaled⟩ := normalizeBasisReference_value raw phase computed
+    have less : phase.numerator ≤ phase.numerator * 2 ^ shift := Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)
+    exact ⟨Nat.lt_of_le_of_lt (scaled ▸ less) rawFits, exponentFits⟩
+
+private theorem normalizedCoefficientReference_fits {numerator : Int} {exponent : Nat} {result : Coefficient}
+    (computed : normalizedCoefficientReference numerator exponent = .ok (some result)) :
+    coefficientFits result.numerator = true ∧ result.exponent ≤ exponent := by
+  have value := normalizedCoefficientReference_value _ _ (some result) computed
+  have exponentFits : result.exponent ≤ exponent := by obtain ⟨_, exactExponent, _⟩ := value; omega
+  simp only [normalizedCoefficientReference, Coefficient.finish, bind, Except.bind, pure, Except.pure] at computed
+  split at computed
+  · cases computed
+  · split at computed
+    · contradiction
+    · rename_i accepted
+      cases computed
+      constructor
+      · cases fits : coefficientFits (normalize 128 numerator exponent).numerator with
+        | false => simp [fits] at accepted
+        | true => rfl
+      · exact exponentFits
+
+private theorem coefficientAddReference_fits {left right result : Coefficient}
+    (computed : coefficientAddReference left right = .ok (some result)) :
+    coefficientFits result.numerator = true ∧ result.exponent ≤ max left.exponent right.exponent := by
+  unfold coefficientAddReference Coefficient.add Coefficient.combine at computed
+  dsimp only at computed
+  split at computed
+  · cases computed
+  · exact normalizedCoefficientReference_fits computed
+
+private theorem accumulateProduct_termsFit {stored result : Array Term} {input : Term}
+    (storedFits : ∀ term ∈ stored, NormalizationTermFits term)
+    (inputFits : NormalizationTermFits input) (computed : accumulateProduct stored input = .ok result) :
+    ∀ term ∈ result, NormalizationTermFits term := by
+  have insert {index : Nat} (within : index ≤ stored.size)
+      (inserted : ((if stored.size = maxTerms then .error .capacity
+        else .ok (stored.insertIdx index input within)) : Except Error (Array Term)) = .ok result) :
+      ∀ term ∈ result, NormalizationTermFits term := by
+    split at inserted
+    · cases inserted
+    · cases inserted
+      intro term member
+      rcases Array.mem_insertIdx.mp member with rfl | found
+      · exact inputFits
+      · exact storedFits term found
+  unfold accumulateProduct accumulateProductAt at computed
+  dsimp only at computed
+  split at computed
+  · rename_i present
+    split at computed
+    · generalize addition : coefficientAddReference _ _ = combined at computed
+      cases combined with
+      | error error => cases computed
+      | ok optional =>
+        cases optional with
+        | none =>
+          simp [Except.map] at computed
+          subst result
+          exact fun term member => storedFits term (Array.mem_of_mem_eraseIdx member)
+        | some coefficient =>
+          simp [Except.map] at computed
+          subst result
+          intro term member
+          rcases Array.mem_or_eq_of_mem_set member with old | rfl
+          · exact storedFits term old
+          · have existing := storedFits _ (Array.getElem_mem present)
+            obtain ⟨numFits, expFits⟩ := coefficientAddReference_fits addition
+            exact ⟨existing.1, existing.2.1, numFits, Nat.le_trans expFits
+              (Nat.max_le.mpr ⟨existing.2.2.2, inputFits.2.2.2⟩)⟩
+    · exact insert _ computed
+  · exact insert _ computed
+
+private theorem normalizeSupportStep_preserves (stored result : Array Term) (raw : Term)
+    (good : NormalizationSupport stored) (computed : normalizeSupportStep stored raw = .ok (some result)) :
+    NormalizationSupport result := by
+  cases key : normalizeBasisReference raw.phase with
+  | error error => simp [normalizeSupportStep, key] at computed
+  | ok optional =>
+    cases optional with
+    | none => simp [normalizeSupportStep, key] at computed
+    | some phase =>
+      simp only [normalizeSupportStep, key] at computed
+      by_cases narrow : raw.coefficient.numerator < -((2 : Int) ^ 127) ∨
+          (2 : Int) ^ 127 ≤ raw.coefficient.numerator
+      · simp only [narrow, ite_true] at computed
+        cases computed
+      · simp only [narrow, ite_false] at computed
+        cases reduced : normalizedCoefficientReference raw.coefficient.numerator
+            raw.coefficient.exponent with
+        | error error => rw [reduced] at computed; cases computed
+        | ok optional =>
+          cases optional with
+          | none =>
+            have same : stored = result := by
+              simpa only [reduced, Except.ok.injEq, Option.some.injEq] using computed
+            exact same ▸ good
+          | some coefficient =>
+            rw [reduced] at computed
+            by_cases large : coefficient.exponent > maxExponent
+            · simp only [large, ite_true] at computed
+              cases computed
+            · simp only [large, ite_false] at computed
+              cases inserted : accumulateProduct stored ⟨phase, coefficient⟩ with
+              | error error =>
+                simp only [inserted, Except.map] at computed
+                cases computed
+              | ok next =>
+                have same : next = result := by
+                  simpa only [inserted, Except.map, Except.ok.injEq, Option.some.injEq] using computed
+                subst result
+                obtain ⟨phaseNumerator, phaseExponent⟩ := normalizeBasisReference_fits _ _ key
+                exact ⟨accumulateProduct_canonical good.canonical
+                    ⟨normalizeBasisReference_valid _ _ key,
+                      normalizedCoefficientReference_some_valid _ _ _ reduced⟩ inserted,
+                  accumulateProduct_support_bound _ _ _ good.size inserted,
+                  accumulateProduct_termsFit good.termsFit
+                    ⟨phaseNumerator, phaseExponent, (normalizedCoefficientReference_fits reduced).1,
+                      Nat.le_of_not_gt large⟩ inserted⟩
+
+private theorem normalizeSupportFrom_preserves (stored result : Array Term) (raw : List Term)
+    (good : NormalizationSupport stored) (computed : normalizeSupportFrom stored raw = .ok (some result)) :
+    NormalizationSupport result := by
+  induction raw generalizing stored with
+  | nil =>
+    have same : stored = result := by simpa [normalizeSupportFrom] using computed
+    exact same ▸ good
+  | cons term rest ih =>
+    cases step : normalizeSupportStep stored term with
+    | error error => simp [normalizeSupportFrom, step] at computed
+    | ok optional =>
+      cases optional with
+      | none => simp [normalizeSupportFrom, step] at computed
+      | some next =>
+        apply ih next (normalizeSupportStep_preserves stored next term good step)
+        simpa [normalizeSupportFrom, step] using computed
+
+private theorem normalizationSupport_empty : NormalizationSupport #[] :=
+  ⟨zero_canonical, by decide, by simp⟩
+
+private theorem checkedNormalize_support (raw : List Term) (result : Scalar)
+    (computed : checkedNormalize raw = .ok (some result)) : NormalizationSupport result.terms.toArray := by
+  unfold checkedNormalize at computed
+  split at computed
+  · cases computed
+  · cases gathered : normalizeSupportFrom #[] raw with
+    | error error => simp [gathered, Except.map] at computed
+    | ok optional =>
+      cases optional with
+      | none => simp [gathered, Except.map] at computed
+      | some terms =>
+        have same : Scalar.mk terms.toList = result := by simpa [gathered, Except.map] using computed
+        subst result
+        simpa using normalizeSupportFrom_preserves #[] terms raw normalizationSupport_empty gathered
+
+/-- Successful normalization of raw support returns strictly ordered canonical terms. -/
+theorem checkedNormalize_canonical (raw : List Term) (result : Scalar)
+    (computed : checkedNormalize raw = .ok (some result)) : result.Canonical := by
+  simpa using (checkedNormalize_support raw result computed).canonical
+
+private theorem normalizeBasisReference_fixed (phase : Phase) (valid : phase.valid = true)
+    (numeratorFits : phase.numerator < unsignedLimit) (exponentFits : phase.exponent ≤ maxExponent) :
+    normalizeBasisReference phase = .ok (some phase) := by
+  by_cases zero : phase.numerator = 0
+  · obtain ⟨numerator, exponent⟩ := phase
+    simp only at zero
+    subst numerator
+    have exponentZero : exponent = 0 := by simpa [Phase.valid] using valid
+    subst exponent
+    rfl
+  · have odd := (Phase.valid_iff phase).mp valid
+    simp only [zero, ite_false] at odd
+    have canonical : (⟨Int.ofNat phase.numerator, phase.exponent⟩ : Coefficient).Canonical := by
+      right
+      change (phase.numerator : Int) % 2 ≠ 0
+      omega
+    have reduced := normalize_of_canonical 128 _ canonical
+    have within : ¬ phase.numerator ≥ unsignedLimit := Nat.not_le.mpr numeratorFits
+    simp only [normalizeBasisReference, zero, within, ite_false]
+    change (if !(⟨(normalize 128 (Int.ofNat phase.numerator) phase.exponent).numerator.toNat,
+      (normalize 128 (Int.ofNat phase.numerator) phase.exponent).exponent⟩ : Phase).valid then
+        Except.ok none else _) = Except.ok (some phase)
+    rw [show normalize 128 (Int.ofNat phase.numerator) phase.exponent =
+      ⟨Int.ofNat phase.numerator, phase.exponent⟩ from reduced]
+    have same : (⟨(Int.ofNat phase.numerator).toNat, phase.exponent⟩ : Phase) = phase := by
+      cases phase
+      rfl
+    simp only [same, valid, Bool.not_true, Bool.false_eq_true, ite_false, Nat.not_lt.mpr exponentFits]
+
+private theorem normalizeSupportStep_append (stored : Array Term) (term : Term)
+    (before : ∀ prior ∈ stored.toList, phaseOrder prior.phase term.phase = .lt)
+    (room : stored.size < maxTerms) (phaseValid : term.phase.valid = true)
+    (coefficientValid : term.coefficient.valid = true) (fits : NormalizationTermFits term) :
+    normalizeSupportStep stored term = .ok (some (stored.push term)) := by
+  have freshPhase := normalizeBasisReference_fixed term.phase phaseValid fits.1 fits.2.1
+  have coefficientFits' := (coefficient_fits_iff _).mp fits.2.2.1
+  have parts := coefficientValid
+  simp only [Coefficient.valid, Bool.and_eq_true, bne_iff_ne, Bool.or_eq_true, beq_iff_eq] at parts
+  have canonical : term.coefficient.Canonical := parts.2
+  have narrowed : ¬ (term.coefficient.numerator < -((2 : Int) ^ 127) ∨
+      (2 : Int) ^ 127 ≤ term.coefficient.numerator) := by omega
+  simp only [normalizeSupportStep, freshPhase, narrowed, ite_false,
+    normalizedCoefficientReference_of_canonical _ canonical, parts.1, coefficientFits', and_self, ite_true,
+    Nat.not_lt.mpr fits.2.2.2]
+  unfold accumulateProduct
+  have position := productPosition_eq_of_partition stored term.phase 0 stored.size stored.size
+    (Nat.le_refl _) ⟨Nat.zero_le _, Nat.le_refl _⟩ fun i present =>
+      ⟨fun _ => present, fun _ => before _ (List.getElem_mem (show i < stored.toList.length from present))⟩
+  simp only [position, accumulateProductAt, Nat.lt_irrefl, dite_false,
+    Nat.ne_of_lt room, ite_false, Array.insertIdx_size_self, Except.map]
+
+private theorem normalizeSupportFrom_append (stored : Array Term) (raw : List Term)
+    (ordered : CanonicalTerms (stored.toList ++ raw))
+    (bounded : stored.size + raw.length ≤ maxTerms)
+    (fit : ∀ term ∈ raw, NormalizationTermFits term) :
+    normalizeSupportFrom stored raw = .ok (some (stored.toList ++ raw).toArray) := by
+  induction raw generalizing stored with
+  | nil => simp [normalizeSupportFrom]
+  | cons term rest ih =>
+    have whole := List.pairwise_append.mp ordered.increasing
+    obtain ⟨phaseValid, coefficientValid⟩ := ordered.validTerms term (by simp)
+    have room : stored.size < maxTerms := by simp only [List.length_cons] at bounded; omega
+    rw [normalizeSupportFrom, normalizeSupportStep_append stored term
+      (fun prior member => whole.2.2 prior member term (by simp)) room phaseValid coefficientValid (fit _ (by simp))]
+    simpa only [Array.toList_push, List.append_assoc, List.singleton_append] using
+      ih (stored.push term)
+        (by simpa only [Array.toList_push, List.append_assoc, List.singleton_append] using ordered)
+        (by simp only [Array.size_push, List.length_cons] at bounded ⊢; omega)
+        (fun term member => fit term (List.mem_cons_of_mem _ member))
+
+/-- Every successful support normalization is unchanged by a second normalization. -/
+theorem checkedNormalize_idempotent (raw : List Term) (result : Scalar)
+    (computed : checkedNormalize raw = .ok (some result)) : checkedNormalize result.terms = .ok (some result) := by
+  have support := checkedNormalize_support raw result computed
+  have sizeBound : result.terms.length ≤ maxTerms := by simpa using support.size
+  have listBound : ¬ result.terms.length > maxNormalizeTerms :=
+    Nat.not_lt.mpr (Nat.le_trans sizeBound (by decide))
+  have good : CanonicalTerms (#[].toList ++ result.terms) := by simpa using support.canonical
+  have fitted : ∀ term ∈ result.terms, NormalizationTermFits term := by simpa using support.termsFit
+  unfold checkedNormalize
+  simp only [listBound, ite_false, normalizeSupportFrom_append #[] result.terms good (by simpa using sizeBound) fitted,
+    List.nil_append, Except.map, Option.map_some]
+
 #print axioms phase_order_exact
 #print axioms Phase.valid_iff
 #print axioms Phase.valid_nonzero_exponent
@@ -4063,5 +4437,9 @@ theorem checkedMul_canonical (left right result : Scalar) (leftGood : left.Canon
 #print axioms checkedAdd_support_bound
 #print axioms checkedAdd_canonical
 #print axioms checkedConj_canonical
+#print axioms normalizeBasisReference_valid
+#print axioms normalizeBasisReference_value
+#print axioms checkedNormalize_canonical
+#print axioms checkedNormalize_idempotent
 
 end QleisliKernel.RInfScalar

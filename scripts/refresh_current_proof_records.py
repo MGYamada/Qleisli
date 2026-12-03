@@ -38,7 +38,8 @@ FOLLOW_UP_REF = "refs/heads/codex/v031-follow-up"
 FOLLOW_UP_BASE = "38553188dac398f8fe449357c097e6c6a6f0d096"  # Merged and fully checked PR #806.
 SCALAR_REF = "refs/heads/codex/rinf-lean-normalization-339"
 SCALAR_BASE = "9c95864cf85c602efa261ecfa81bb704cdf3747c"  # Merged and fully checked PR #812.
-CHECKED_MAIN_BASES = {FOLLOW_UP_REF: FOLLOW_UP_BASE, SCALAR_REF: SCALAR_BASE}
+INTEGRATION_REF = "refs/heads/codex/v031-integrated-339"
+CHECKED_MAIN_BASES = {FOLLOW_UP_REF: FOLLOW_UP_BASE, SCALAR_REF: SCALAR_BASE, INTEGRATION_REF: SCALAR_BASE}
 KERNEL = "lean-kernel/.lake/build/bin/qleisli-kernel"
 HOSTED_REFS = frozenset(("refs/heads/codex/beta-finite-adts",
     "refs/heads/codex/beta-ordinary-adts", "refs/heads/codex/beta-typed-ordinary-runtime",
@@ -122,7 +123,7 @@ HOSTED_REFS = frozenset(("refs/heads/codex/beta-finite-adts",
     "refs/heads/codex/beta-215-inline-coherent-arms",
     "refs/heads/codex/beta-76-original-static-fold",
     "refs/heads/codex/beta-29-original-access", "refs/heads/codex/review-679",
-    "refs/heads/codex/qleisli-030-stable", FOLLOW_UP_REF, SCALAR_REF))
+    "refs/heads/codex/qleisli-030-stable", FOLLOW_UP_REF, SCALAR_REF, INTEGRATION_REF))
 FIXED = (
     ("review", "lean", guarantees.REVIEW_ARGV, guarantees.REVIEW_STDOUT),
     ("binding", "lean", guarantees.BINDING_ARGV, guarantees.BINDING_STDOUT),
