@@ -317,7 +317,7 @@ pub(super) fn parse(
         return Err(Error::format("truncated or trailing native response"));
     }
     if !mode.base.permits(scope)
-        || mode.selection == Some(FiniteChoice::IncludeR3) && scope != Scope::Execution
+        || mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection
         || fields[1] != mode.base.status()
         || fields[2] != edition.as_str()
         || fields[3] != env!("CARGO_PKG_VERSION")

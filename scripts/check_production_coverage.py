@@ -761,7 +761,8 @@ PATHS = {
         ('src/interop/openqasm.rs', ['pub fn import_openqasm3_with_kernel(']),
         ('lean-kernel/Cli/Validity.lean', ['Native.ordinary bytes']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def ordinary ', 'theorem ordinary_original', 'theorem ordinary_root_safe']),
-        ('src/interchange/native/binding.rs', ['fn check_bound(', 'prepared.bind(native)', 'Self::submit_subject']),
+        ('src/interchange/native/binding.rs', [
+            'fn check_bound(', 'prepared.bind_with_caller(native, caller.cloned())', 'Self::submit_subject']),
         ('lean-kernel/Protocol/Validity.lean', ['def check ', 'theorem check_acceptance', 'theorem check_ownershipSafe']),
         ('lean/Qleisli/NativeValidity.lean', ['theorem check_sound', 'theorem check_scopeSafe']),
     ], [('tests/native_paths.rs', 'native_report_retains_the_exact_artifact_request_and_reconstructed_program'),
@@ -2305,13 +2306,19 @@ PATHS['finite-coefficient-selection'] = path_rule(
             'supportsFiniteSelection mode = true',
             'check request', 'some request.selector', 'theorem finite_binding ',
             'finiteAdmitted .r3 scalar ∧ finiteAdmitted .rInfinity scalar',
-            'request.includesR3 ∧ decision.scope ≠ .execution']),
+            'request.includesR3 ∧ decision.scope = .inspection',
+            'theorem ordinary_caller_inclusion_binding ', 'CheckedCaller.finite_binding _ _ _ _ _ _ _ compared']),
         ('src/interchange/native_context.rs', [
-            "argument.split_once('+')", 'base.supports_finite_selection()', 'fields[4] != mode.argument()']),
+            "argument.split_once('+')", 'base.supports_finite_selection()', 'fields[4] != mode.argument()',
+            'mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection']),
         ('src/interchange/native.rs', [
             'VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?',
             '.rechecking(program.native.context)?', 'decision.context.finite_paradigm()',
-            'pub fn check_r3_inclusion(', 'Some(FiniteChoice::IncludeR3)']),
+            'pub fn check_r3_inclusion(', 'Some(FiniteChoice::IncludeR3)',
+            '(Scope::Caller, Some(origin)) => Some(origin.parts())']),
+        ('src/interchange/native/binding.rs', [
+            'caller: caller.map(|origin| origin.parts())',
+            'prepared.bind_with_caller(native, caller.cloned())']),
         ('src/bin/qleisli/interop.rs', [
             'kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))',
             'project.compile_with_kernel(&kernel)?', 'load(format, root, &selected_kernel(edition)?)?']),
@@ -2321,7 +2328,8 @@ PATHS['finite-coefficient-selection'] = path_rule(
         ('tests/cli_json.rs', 'interop_checks_every_input_under_the_selected_exact_paradigm'),
         ('src/interchange/native/runtime.rs', 'finite_reply_requires_the_same_obligation_and_selected_domain'),
         ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain'),
-        ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view')])
+        ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view'),
+        ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases')])
 
 # Main routes all native modes through this common adapter. The retained older
 # IO modules above remain in the source/audit inventory; their existence is not

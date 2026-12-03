@@ -445,11 +445,15 @@ Higher dyadic phases use the selected hierarchy profile.
 `native::Kernel::check_r3_inclusion` takes a live finite `R_3` execution
 handle. It submits the same artifact, complete original request and retained
 execution view with the `+R_3-inclusion` selector. Lean checks the original
-obligation and execution scope and establishes admission in both domains for
-each exact finite coefficient. Both interpretations use the same embedded
+obligation in the same scope and establishes admission in both domains for
+each exact finite coefficient. When the original scope is `caller`, the
+adapter also retains and sends the exact caller view and alias indices.
+Lean independently compares those aliases with the original evidence table.
+Both interpretations use the same embedded
 basis terms. The new handle records `R_infty` and the `R_3` inclusion source.
 Rechecking it repeats the inclusion selector. The method supports ordinary
-Raw execution and typed roots that retain their complete request view.
+Raw execution and caller checks, and typed roots with a complete retained
+request view. Inspection scope supplies no execution handle for inclusion.
 
 When migrating a finite artifact between QIRF versions, the Rust adapter
 submits the original and converted bytes under scope 1 with the same request

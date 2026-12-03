@@ -31,7 +31,8 @@ development milestones from the scope of their evidence.
   Bind `--paradigm=R_3` or `--paradigm=R_infty` to the original Lean decision,
   including typed roots and rechecks (#309).
 - Recheck finite `R_3` execution handles under canonical inclusion into
-  `R_infty`, preserving their original typed request and execution view (#309).
+  `R_infty`, preserving their original typed request, execution view,
+  and any checked caller aliases (#309).
 - Check exact correspondence between distinct finite pure implementations
   against one shared operator, including global phase (#309).
 - Verify equality of distinct bounded pure hierarchy roots with exact sparse

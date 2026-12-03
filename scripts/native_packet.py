@@ -121,7 +121,7 @@ def parse_reply(output, *, edition, product, mode, scope):
         return Reply('error', None, (fields[2],))
     claim, scopes = MODES[base]
     if (len(fields) < 8 or fields[-1] != '' or scope not in scopes
-            or domain == 'R_3-inclusion' and scope != 'execution'
+            or domain == 'R_3-inclusion' and scope == 'inspection'
             or fields[1:6] != [claim, edition, product, mode, scope]):
         raise ValueError('native reply context disagrees with the invocation')
     payload = tuple(fields[6:-1])

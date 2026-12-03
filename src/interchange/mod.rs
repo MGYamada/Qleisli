@@ -405,17 +405,17 @@ fn encode_caller(
     program: &RawProgram,
     interface: Option<&RootInterface>,
     encoder: Encoder,
-) -> Result<(Vec<u8>, native_packet::Caller)> {
+) -> Result<(Vec<u8>, Arc<native_packet::Caller>)> {
     let (root, encoder) = prepare_proposal(program, interface, encoder)?;
     let origin = execution_view::finite::caller::Origin::collect(
         program,
         interface,
         &encoder.canonical_evidence,
     )?;
-    let caller = native_packet::Caller {
+    let caller = Arc::new(native_packet::Caller {
         bytes: origin.describe()?,
         indices: origin.alias_indices(),
-    };
+    });
     Ok((finish_proposal(root, interface, encoder)?, caller))
 }
 

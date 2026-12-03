@@ -1,0 +1,19 @@
+{
+  "command": [
+    "/private/tmp/qleisli-309-caller-r3-kernel",
+    "--verify-request"
+  ],
+  "recorded_utc": "2026-12-03T16:03:01Z",
+  "exit_code": 0,
+  "transcript": "qleisli.native-result 3\naccepted\n2026\n0.3.0\n--qirf-native+R_3-inclusion\ncaller\n715\n0\n",
+  "selector": "--qirf-native+R_3-inclusion",
+  "recipe_name": "equal-parent-snapshots-distinct-child-arcs",
+  "aliases": [
+    0,
+    1,
+    0,
+    1
+  ],
+  "packet_sha256": "5d18f36c3c1210b5ffd8a11d6defe26fefe914efb43577cfe1d15b486fd6798e",
+  "kernel_sha256": "d2e78bc44ccd856a1219285a3af51f27aead781c0e479ee191097da8474178eb"
+}

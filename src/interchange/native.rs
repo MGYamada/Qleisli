@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::native_context::{CheckedContext, FiniteChoice, Mode, VerificationMode};
+use super::native_packet::{Caller, Scope};
 use super::{Encoder, Error, Imported, Result, RootInterface, Version};
 use crate::edition::Edition;
 use crate::ir::RawProgram;
@@ -131,16 +132,30 @@ impl Prepared {
     }
 
     fn bind(self, native: NativeChecked) -> Result<Checked> {
+        self.bind_with_caller(native, None)
+    }
+
+    fn bind_with_caller(
+        self,
+        native: NativeChecked,
+        caller: Option<Arc<Caller>>,
+    ) -> Result<Checked> {
         if !Arc::ptr_eq(&self.subject, &native.subject) {
             return Err(Error::new(
                 "kernel",
                 "native decision belongs to a different subject",
             ));
         }
-        if native.context.scope() == super::native_packet::Scope::Inspection {
+        if native.context.scope() == Scope::Inspection {
             return Err(Error::new(
                 "kernel",
                 "inspection does not authorize an execution view",
+            ));
+        }
+        if (native.context.scope() == Scope::Caller) != caller.is_some() {
+            return Err(Error::new(
+                "kernel",
+                "native decision and retained caller scope differ",
             ));
         }
         let root_interface = self.decoded.interface.clone();
@@ -148,6 +163,7 @@ impl Prepared {
             program: AcceptedProgram {
                 native: Arc::new(native.clone()),
                 decoded: self.decoded,
+                caller,
                 interface: root_interface.clone(),
                 derived_effect: self.derived_effect,
                 output_ports: self.output_ports,
@@ -354,11 +370,11 @@ impl Kernel {
 
     /// Recheck an immutable finite R₃ execution handle under canonical inclusion
     /// into R∞. The original artifact, typed request and execution view are
-    /// compared by Lean before issuing the target handle.
+    /// compared by Lean before issuing the target handle. A caller decision
+    /// also retains and rechecks its original view and evidence aliases.
     pub fn check_r3_inclusion(&self, source: &AcceptedProgram) -> Result<Checked> {
-        use super::native_packet::Scope;
         if source.coefficient_paradigm() != Some(CoefficientParadigm::R3)
-            || source.native.context.scope() != Scope::Execution
+            || source.native.context.scope() == Scope::Inspection
         {
             return Err(Error::new(
                 "coefficient_domain",
@@ -389,6 +405,15 @@ impl Kernel {
                 "accepted program belongs to a different edition",
             ));
         }
+        let caller = match (program.native.context.scope(), program.caller.as_deref()) {
+            (Scope::Execution, None) => None,
+            (Scope::Caller, Some(origin)) => Some(origin.parts()),
+            _ => {
+                return Err(Error::format(
+                    "recheck requires the original execution or caller view",
+                ));
+            }
+        };
         // Compare the exact immutable graph and metadata the caller will keep
         // using. Decoding the original artifact again would compare a different
         // allocation and could hide a divergent retained execution view.
@@ -436,7 +461,7 @@ impl Kernel {
             mode,
             Some(super::native_packet::View {
                 graph: &graph,
-                caller: None,
+                caller,
             }),
         )?;
         let retained = AcceptedProgram {
@@ -713,6 +738,8 @@ pub struct AcceptedProgram {
     // Retain the complete actual graph for #362's native comparison. Execution
     // reads the root Arc in this graph; it is never decoded again to run.
     decoded: Arc<super::DecodedGraph>,
+    // The compared caller encoding and alias indices stay with a caller decision.
+    caller: Option<Arc<Caller>>,
     interface: Option<RootInterface>,
     derived_effect: crate::ir::Effect,
     output_ports: Vec<crate::ir::QuantumPort>,

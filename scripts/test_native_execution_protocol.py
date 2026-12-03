@@ -137,8 +137,8 @@ class Probe:
             assert reply.context.scope == scope, (scope, result)
             if reply.claim == 'accepted':
                 assert len(reply.payload) == 2 and 0 <= int(reply.payload[0]) <= EXACT_WORK_LIMIT, reply
-                requested = mode in ('--qirf-contract', '--carrier-pure-check',
-                                     '--ordinary-root-check', '--qmatch-source-check')
+                requested = mode.partition('+')[0] in ('--qirf-contract', '--carrier-pure-check',
+                                                       '--ordinary-root-check', '--qmatch-source-check')
                 assert reply.payload[1] == ('1' if requested else '0'), reply
             else:
                 check_pending_payload(mode, reply.payload)
@@ -216,15 +216,26 @@ def finite_selection(kernel):
     inclusion = '--qirf-native+R_3-inclusion'
     original = inner(row['artifact'])
     probe.check(inclusion, envelope('2026', original), error='format')
-    caller = json.loads((FIXTURE / 'caller-alias-recipes.json').read_text())[0]
-    caller_packet = envelope('2026', inner(caller['artifact']), qdv(caller['graph_view']),
-                             qdv(caller['view']), caller['indices'])
-    probe.check('--qirf-native+R_3', caller_packet, 'caller')
-    probe.check(inclusion, caller_packet, error='format')
+    for caller in json.loads((FIXTURE / 'caller-alias-recipes.json').read_text()):
+        original, graph = inner(caller['artifact']), qdv(caller['graph_view'])
+        caller_packet = envelope('2026', original, graph, qdv(caller['view']), caller['indices'])
+        probe.check('--qirf-native+R_3', caller_packet, 'caller')
+        assert probe.check(inclusion, caller_packet, 'caller').context.mode == inclusion
+        wrong = qdv(['wrong-caller', *caller['view'][1:]])
+        probe.check(inclusion, envelope('2026', original, graph, wrong, caller['indices']),
+                    error='decoded_view')
+        if len(caller['artifact']['evidence']) > 1:
+            changed = [1 - caller['indices'][0], *caller['indices'][1:]]
+            probe.check(inclusion, envelope('2026', original, graph, qdv(caller['view']), changed),
+                        error='decoded_view')
+        absent = [len(caller['artifact']['evidence']), *caller['indices'][1:]]
+        probe.check(inclusion, envelope('2026', original, graph, qdv(caller['view']), absent),
+                    error='invalid_ir')
     return probe.count + 4
 
 
 def contracts(probe):
+    selected = Probe(probe.kernel, edition=probe.edition)
     sources = json.loads((FIXTURE / 'contract-walker-vectors.json').read_text())
     for row in json.loads((FIXTURE / 'complete-contract-vectors.json').read_text()):
         source = sources[row['source_index']]
@@ -240,8 +251,10 @@ def contracts(probe):
         actual = row['actual_graph']
         caller = ['caller-origin', actual[2], actual[6], []]
         probe.check('--qirf-contract', envelope('2026', original, qdv(view), qdv(caller)), 'caller')
+        selected.check('--qirf-contract+R_3-inclusion', envelope('2026', original, qdv(view), qdv(caller)), 'caller')
         probe.check('--qirf-contract', envelope('2026', original, qdv(view), qdv(['wrong-caller', *caller[1:]])),
                     error='decoded_view')
+    return selected.count
 
 
 def callers(probe):
@@ -346,10 +359,10 @@ def main():
     check_response_contexts()
     probe = Probe(args.kernel.resolve(), edition='2026', legacy_kernel=args.legacy_kernel)
     finite(probe)
-    contracts(probe)
+    selected_count = contracts(probe)
     callers(probe)
     qmatch(probe)
-    count = probe.count + finite_selection(args.kernel.resolve())
+    count = probe.count + selected_count + finite_selection(args.kernel.resolve())
     print(f'VerificationRequest v1 finite/contract/caller/qmatch checks: {count} passed')
 
 

@@ -176,6 +176,112 @@ fn finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases() {
+    use crate::interchange::{json, verification_trace};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let restricted = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let rows = json::parse(include_bytes!(
+        "../../../tests/fixtures/verification_v030/execution-view-binding/caller-alias-recipes.json"
+    ))
+    .unwrap();
+    let recipe = rows
+        .array()
+        .unwrap()
+        .iter()
+        .find(|row| {
+            row.field("name").unwrap().text().unwrap()
+                == "equal-parent-snapshots-distinct-child-arcs"
+        })
+        .unwrap();
+    let artifact = json::encode(recipe.field("artifact").unwrap()).unwrap();
+    let decoded = restricted.check(&artifact, None).unwrap().into_program();
+    let source = restricted
+        .check_raw(decoded.raw(), decoded.root_interface(), Version::V2, None)
+        .unwrap()
+        .into_program();
+    let caller = source.caller.as_ref().unwrap();
+    assert!(!caller.indices.is_empty());
+    assert_eq!(source.native.context.scope(), Scope::Caller);
+    let (result, original) = verification_trace::capture(|| kernel.check_program(&source));
+    assert!(Arc::ptr_eq(
+        result.unwrap().program().caller.as_ref().unwrap(),
+        caller
+    ));
+    assert_eq!(original.requests.len(), 1);
+    assert_eq!(original.requests[0].scope, Some("caller"));
+    assert_eq!(original.requests[0].obligation, "--qirf-native+R_3");
+    let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&source));
+    let included = result.unwrap().into_program();
+    assert_eq!(trace.requests.len(), 1);
+    assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3-inclusion");
+    assert_eq!(trace.requests[0].scope, Some("caller"));
+    assert_eq!(included.native.context.scope(), Scope::Caller);
+    assert_eq!(included.artifact(), source.artifact());
+    assert_eq!(
+        included.coefficient_paradigm(),
+        Some(CoefficientParadigm::RInfinity)
+    );
+    assert_eq!(
+        included.coefficient_inclusion_source(),
+        Some(CoefficientParadigm::R3)
+    );
+    assert!(Arc::ptr_eq(included.caller.as_ref().unwrap(), caller));
+    assert!(Arc::ptr_eq(&included.decoded, &source.decoded));
+    let (result, repeated) = verification_trace::capture(|| kernel.check_program(&included));
+    assert!(Arc::ptr_eq(
+        result.unwrap().program().caller.as_ref().unwrap(),
+        caller
+    ));
+    assert_eq!(repeated.requests.len(), 1);
+    assert_eq!(repeated.requests[0].scope, Some("caller"));
+    assert_eq!(repeated.requests[0].identity, trace.requests[0].identity);
+    assert_eq!(
+        repeated.requests[0].obligation,
+        "--qirf-native+R_3-inclusion"
+    );
+
+    let mut stale = source.clone();
+    let mut changed = caller.bytes.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    stale.caller = Some(Arc::new(Caller {
+        bytes: changed,
+        indices: caller.indices.clone(),
+    }));
+    let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&stale));
+    assert_eq!(result.unwrap_err().code, "decoded_view");
+    assert_eq!(trace.requests[0].scope, Some("caller"));
+    stale.caller = None;
+    let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&stale));
+    assert_eq!(result.unwrap_err().code, "format");
+    assert!(trace.requests.is_empty());
+
+    let requested = restricted
+        .check(ARTIFACT, Some(REQUEST))
+        .unwrap()
+        .into_program();
+    let requested = restricted
+        .check_raw(
+            requested.raw(),
+            requested.root_interface(),
+            Version::V2,
+            Some(REQUEST),
+        )
+        .unwrap()
+        .into_program();
+    let included = kernel.check_r3_inclusion(&requested).unwrap();
+    assert_eq!(included.request(), Some(REQUEST));
+    assert!(included.imported().request_checked);
+    assert_eq!(included.program().native.context.scope(), Scope::Caller);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn recheck_rejects_divergent_retained_graph_and_metadata() {
     let kernel = Kernel::selected(Edition::E2026).unwrap();
     for mutation in 0..4 {

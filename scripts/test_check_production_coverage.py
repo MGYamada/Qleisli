@@ -494,6 +494,8 @@ class ProductionCoverage(unittest.TestCase):
             ('lean-kernel/Protocol/VerificationRequest.lean', [
                 'let some ⟨obligation, finiteSelection⟩ := readSelector name',
                 'some request.selector', 'theorem finite_binding ',
+                'theorem ordinary_caller_inclusion_binding ',
+                'request.includesR3 ∧ decision.scope = .inspection',
             ]),
             ('lean-kernel/Protocol/ExecutionView/Packet.lean', [
                 'else if u32 bytes 4 != 2026 then .error .edition',

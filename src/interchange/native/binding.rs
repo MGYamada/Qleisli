@@ -59,7 +59,7 @@ impl Kernel {
         request: Option<&[u8]>,
         mode: &str,
         describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
-        caller: Option<&Caller>,
+        caller: Option<&Arc<Caller>>,
     ) -> Result<Checked> {
         self.check_bound_with_view(artifact, request, mode, describe, caller, None)
     }
@@ -70,7 +70,7 @@ impl Kernel {
         request: Option<&[u8]>,
         mode: &str,
         describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
-        caller: Option<&Caller>,
+        caller: Option<&Arc<Caller>>,
         expected: Option<&[u8]>,
     ) -> Result<Checked> {
         let subject = self.subject(artifact, request)?;
@@ -92,7 +92,7 @@ impl Kernel {
             mode,
             Some(View {
                 graph: expected.unwrap_or(&graph),
-                caller: caller.map(|c| (c.bytes.as_slice(), c.indices.as_slice())),
+                caller: caller.map(|origin| origin.parts()),
             }),
         )?;
         // The compared bytes must also describe the actual output allocations.
@@ -102,6 +102,6 @@ impl Kernel {
                 "the retained output does not match the Lean-checked execution view",
             ));
         }
-        prepared.bind(native)
+        prepared.bind_with_caller(native, caller.cloned())
     }
 }

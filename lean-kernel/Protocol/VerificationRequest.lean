@@ -105,14 +105,14 @@ def check (request : Request) :
   let checked := (NativeContext.run request.obligation productVersion request.packet).run request.work
   match checked with
   | (.ok decision, left) =>
-    if request.includesR3 ∧ decision.scope ≠ .execution then (.error .packet, left) else checked
+    if request.includesR3 ∧ decision.scope = .inspection then (.error .packet, left) else checked
   | _ => checked
 
 private theorem checked_obligation (request : Request)
     (decision : NativeContext.Decision request.obligation) (left : Nat)
     (ok : check request = (.ok decision,left)) :
     (NativeContext.run request.obligation productVersion request.packet).run request.work =
-      (.ok decision,left) ∧ (request.includesR3 → decision.scope = .execution) := by
+      (.ok decision,left) ∧ (request.includesR3 → decision.scope ≠ .inspection) := by
   unfold check at ok
   cases original : (NativeContext.run request.obligation productVersion request.packet).run request.work with
   | mk result remaining =>
@@ -122,14 +122,11 @@ private theorem checked_obligation (request : Request)
       change (Except.error error, remaining) = (Except.ok decision, left) at ok
       cases ok
     | ok value =>
-      by_cases refused : request.includesR3 ∧ value.scope ≠ .execution
+      by_cases refused : request.includesR3 ∧ value.scope = .inspection
       · simp [refused] at ok
       · simp only [if_neg refused] at ok
         cases ok
-        exact ⟨rfl, fun included => by
-          by_cases execution : decision.scope = .execution
-          · exact execution
-          · exact False.elim (refused ⟨included, execution⟩)⟩
+        exact ⟨rfl, fun included inspection => refused ⟨included, inspection⟩⟩
 
 def resultLines (requestBytes : ByteArray) (lines : List String) : List String :=
   "qleisli.native-result 4" :: RequestDigest.sha256 requestBytes :: lines
@@ -179,7 +176,7 @@ theorem finite_binding (request : Request) (selection : FiniteSelection request.
         (.ok decision.value,left) ∧
       NativeContext.scope request.obligation decision.value = input.scope) ∧
     (∀ scalar, selection.choice.admitted scalar) ∧
-    (selection.choice = .includeR3 → decision.scope = .execution) := by
+    (selection.choice = .includeR3 → decision.scope ≠ .inspection) := by
   have source : request.obligation ≠ .openQasmPlacement := by
     intro wrong
     have eligible := selection.eligible
@@ -190,5 +187,39 @@ theorem finite_binding (request : Request) (selection : FiniteSelection request.
       (checked_obligation request decision left ok).2 (by simp [Request.includesR3, selected, included])⟩
 
 #print axioms finite_binding
+
+/-- The actual inclusion decision in caller scope covers the original QIRF,
+the finite graph, and every alias in the original caller packet. -/
+theorem ordinary_caller_inclusion_binding (selection : FiniteSelection .ordinary)
+    (inclusion : selection.choice = .includeR3) (packet : ByteArray)
+    (decision : NativeContext.Decision .ordinary) (work left : Nat)
+    (caller : decision.scope = .caller)
+    (ok : check ⟨.ordinary,some selection,work,packet⟩ = (.ok decision,left)) :
+    ∃ input checked,
+      Packet.read packet = .ok input ∧ input.scope = .caller ∧ decision.value = .caller checked ∧
+      Nonempty (CheckedCaller.FiniteBinding input.original input.graph input.caller input.indices
+        checked work left) ∧
+      ∀ scalar, finiteAdmitted .r3 scalar ∧ finiteAdmitted .rInfinity scalar := by
+  let request : Request := ⟨.ordinary,some selection,work,packet⟩
+  obtain ⟨_,⟨input,read,_,scope,checked,_⟩,admitted,_⟩ :=
+    finite_binding request selection rfl decision left ok
+  have inputCaller := scope.symm.trans caller
+  change ((Gate.lift (Packet.read packet)) >>= Native.ordinaryInput).run work =
+    (.ok decision.value,left) at checked
+  change Packet.read packet = .ok input at read
+  rw [Gate.bind_run, read] at checked
+  change (Native.ordinaryInput input).run work = (.ok decision.value,left) at checked
+  simp only [Native.ordinaryInput, inputCaller] at checked
+  obtain ⟨result,remaining,compared,returned⟩ := Gate.bind_success _ _ _ _ _ checked
+  change ((.ok (.caller result) : Except Gate.Error Native.Ordinary),remaining) =
+    (.ok decision.value,left) at returned
+  have value := (Except.ok.inj (congrArg Prod.fst returned)).symm
+  have budget : remaining = left := congrArg Prod.snd returned
+  subst remaining
+  refine ⟨input,result,read,inputCaller,value,CheckedCaller.finite_binding _ _ _ _ _ _ _ compared,?_⟩
+  have both : ∀ scalar, selection.choice.admitted scalar := admitted
+  simpa [inclusion, FiniteChoice.admitted] using both
+
+#print axioms ordinary_caller_inclusion_binding
 
 end QleisliKernel.Protocol.VerificationRequest
