@@ -122,6 +122,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | `--hierarchy-control-pending` | 1 | `hierarchy-plan` |
 | `--hierarchy-coefficient-check` | 1 | `hierarchy-plan` with a checked coefficient domain |
 | `--hierarchy-equivalence-check` | 1 | Two `hierarchy-plan` views with one shared coefficient domain |
+| `--hierarchy-openqasm-check` | 1 | Original `hierarchy-plan` for an exact literal OpenQASM gate realization |
 | `--carrier-pure-check` | 1 | [`finite-carrier-pure-v1`](#the-carrier-view) |
 | `--ordinary-root-check` | 1 | [`finite-ordinary-root-v2`](#the-ordinary-root-view) |
 | `--engineering-openqasm-check` | 1 | [`engineering-openqasm`](#the-engineering-openqasm-view) |
@@ -761,6 +762,20 @@ and use the existing six-qubit matrix evaluation limit. A successful reply
 carries `equivalent`, the domain, and the exact work used. The Rust result
 retains both checked handles. Realization and resource-binding requests use
 their respective verification paths.
+
+The exact OpenQASM gate realization uses the original `hierarchy-plan` as its
+graph view. The original section starts with `QHT1` followed by four
+little-endian `u32` fields. They give the coefficient domain (0 for R₃,
+1 for R∞), the gate ceiling, the T/TDG ceiling, and the source payload
+length. The two nonempty sections that follow are the original pure hierarchy
+composition payload and the complete canonical OpenQASM gate definition.
+QLR1 binds this envelope including the source view, target and ceilings.
+
+Lean checks the original composition and independently compares the QDV1
+view. It checks the target's ordered ports, compares the whole exact action
+including global phase, and counts literal gates from the same decoded target
+used for the comparison. The `realization-checked` reply carries the domain,
+target profile, exact work, wire count, gate count and T/TDG count in that order.
 
 A domain refusal uses `coefficient_domain`. The scan
 covers the checked definition and meaning tables and the request's meaning

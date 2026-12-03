@@ -16,7 +16,7 @@ structure Input where
   source : SideInput
   output : SideInput
 
-private def splitAtLength (bytes : ByteArray) (offset : Nat) :
+def splitAtLength (bytes : ByteArray) (offset : Nat) :
     Except Gate.Error (ByteArray × ByteArray) := do
   let start := offset + 4
   let endAt := start + Packet.u32 bytes offset

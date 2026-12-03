@@ -1,0 +1,44 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/controlled.qli",
+    "--ir-profile=hierarchy",
+    "--paradigm=R_3",
+    "--format=json",
+    "--lean-kernel=/private/tmp/qleisli-309-hierarchy-equivalence-final-kernel"
+  ],
+  "recorded_utc": "2026-12-03T15:23:48Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "status": "checked",
+      "profile": "sized-unitary",
+      "contract": "composition",
+      "verification": {
+        "scope": "producer-consistency",
+        "request_origin": "producer",
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "checker_path": "/private/tmp/qleisli-309-hierarchy-equivalence-final-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": true,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false,
+      "coefficient_paradigm": "R_3",
+      "entry": "main::turn",
+      "ir_profile": "hierarchy",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "stderr": ""
+}

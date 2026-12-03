@@ -1528,6 +1528,7 @@ NATIVE_DISPATCH = {
     '--coefficient-check': '.coefficient',
     '--hierarchy-coefficient-check': '.hierarchyCoefficient',
     '--hierarchy-equivalence-check': '.hierarchyEquivalence',
+    '--hierarchy-openqasm-check': '.hierarchyOpenQasm',
     '--qirf-contract': '.contract',
     '--carrier-pure-check': '.carrierPure',
     '--engineering-openqasm-check': '.engineeringOpenQasm',
@@ -2266,6 +2267,23 @@ PATHS['hierarchy-equivalence'] = path_rule(
             'source.signature = output.signature', 'chargeComparison output']),
     ], [('src/interchange/hierarchical/equivalence.rs',
          'compared_hierarchies_use_exact_sparse_coefficients_and_original_views')])
+
+PATHS['hierarchy-openqasm-realization'] = path_rule(
+    'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-openqasm-check', [
+        ('src/interchange/hierarchical/realization.rs', [
+            'pub fn check_openqasm_gate_realization_native', 'comparison_side(source)?',
+            'pair_frame(&header, &payload, target)?',
+            'native_context::parse(reply, self.edition, mode, scope)?']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyOpenQasm.lean', [
+            'checkSide input.source input.paradigm', 'checkBlock input.target input.limits',
+            'circuitMatrix [] (circuit target.ports target.instructions)',
+            'SparseControlAccess.fromFinite actual',
+            'SparseControlAccess.checkEqual source.action action.val', 'theorem run_binding ']),
+        ('lean-kernel/Protocol/NativeContext/Bindings.lean', [
+            'theorem run_hierarchy_openqasm_resources ',
+            'block.counts.within decision.value.input.limits = true']),
+    ], [('src/interchange/hierarchical/realization/tests.rs',
+         'exact_openqasm_realization_binds_the_actual_gate_word_and_counts')])
 
 PATHS['finite-coefficient-selection'] = path_rule(
     'native-acceptance', 'qirf source sized-source-proposal',

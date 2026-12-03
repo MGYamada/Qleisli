@@ -124,11 +124,11 @@ impl Kernel {
     }
 }
 
-fn comparison_side(checked: &NativeChecked) -> Result<(Vec<u8>, Vec<u8>)> {
+pub(super) fn comparison_side(checked: &NativeChecked) -> Result<(Vec<u8>, Vec<u8>)> {
     let unsupported = || {
         Error::new(
             "unsupported",
-            "hierarchy equivalence requires a pure composition request",
+            "exact hierarchy checks require a pure composition request",
         )
     };
     if checked.is_instrument()
@@ -145,7 +145,7 @@ fn comparison_side(checked: &NativeChecked) -> Result<(Vec<u8>, Vec<u8>)> {
     Ok((decoded.bridge, checked.execution()?.view(&[])?))
 }
 
-fn pair_frame(header: &[u8], source: &[u8], output: &[u8]) -> Result<Vec<u8>> {
+pub(super) fn pair_frame(header: &[u8], source: &[u8], output: &[u8]) -> Result<Vec<u8>> {
     let length = header.len() + 4 + source.len() + output.len();
     if source.is_empty() || output.is_empty() || length > 64 << 20 {
         return Err(Error::limit("hierarchy pair exceeds transport limits"));

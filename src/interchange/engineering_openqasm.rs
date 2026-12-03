@@ -27,7 +27,7 @@ const COMPOSITION: &str = "single-component-v1";
 const ERROR_CATEGORY: &str = "implementation-distance";
 const MAX_FILE_BYTES: usize = 16 << 20;
 
-/// Total literal gate lines and the T/TDG subset in the one-qubit terminal model.
+/// Total literal OpenQASM gate lines and their T/TDG subset.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GateCounts {
     pub gates: usize,

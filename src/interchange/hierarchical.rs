@@ -4,9 +4,11 @@
 
 mod bridge;
 mod equivalence;
+mod realization;
 mod runtime;
 pub(crate) use bridge::ControlRequest;
 pub use equivalence::CheckedHierarchyEquivalence;
+pub use realization::CheckedOpenQasmGateRealization;
 use runtime::{CoefficientCheck, Mode};
 pub mod execution;
 

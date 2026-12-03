@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 bind the exact OpenQASM realization and literal resource limits",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "4ef6617ba8e4fd3df6a892f33ecf8d2597f3670c",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Check the original concrete pure hierarchies before connecting the emitted target gates.",
+      "sha256": {
+        "phase.qli": "753e9ed24e5f85e61981423e90662d2d4b5680865f5f775639c081da8ecbe37a",
+        "controlled.qli": "dd7c44b1d9158b3aa8009cf3dcff2ebccad4d37c943e2812abe8cfa9c5449c01",
+        "wide.qli": "a87d3d12be6b22dea308dd1bd75621b1c991e6e8f4f3b97821fc3185d174ac74"
+      },
+      "observations": [
+        "original-phase.json",
+        "original-controlled.json",
+        "original-wide.json",
+        "realization-regression.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "target-words",
+      "reason": "Preserve literal target bytes and the source edition.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2",
+        "tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/s.qasm": "e7b1970b3cc8c5be8ac56c1e38a2655e133065cc587cb64fa545899d1e9e2c3e",
+        "tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/tt.qasm": "25aa5133559e932bc860aebcffc164da2ad9a26ddfcc3413fa8f7ea07c638005",
+        "tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/global-shift.qasm": "040becead520d0da36b696ecd409f0764b8d23c9cdc1aec79a0630dab958c739",
+        "tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/cx.qasm": "0687a6391f8dab2bec50ec7ef1478f10369f36ead6b8b5aaa618fc04b19c78aa",
+        "tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/reversed.qasm": "58af8a28fc9b582efd5897a2f0fb16f48df5bd1392a04acd86abb2c0c845ce07"
+      }
+    }
+  ]
+}

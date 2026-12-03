@@ -54,6 +54,7 @@ MODES = {
     '--coefficient-check': ('coefficient-checked', ('inspection',)),
     '--hierarchy-coefficient-check': ('pending', ('execution',)),
     '--hierarchy-equivalence-check': ('equivalent', ('execution',)),
+    '--hierarchy-openqasm-check': ('realization-checked', ('execution',)),
     '--qirf-contract': ('accepted', ('inspection', 'execution', 'caller')),
     '--carrier-pure-check': ('accepted', ('execution',)),
     '--ordinary-root-check': ('accepted', ('execution',)),
@@ -137,7 +138,15 @@ def parse_reply(output, *, edition, product, mode, scope):
         if len(payload) != 2 or payload[0] not in DOMAINS:
             raise ValueError('invalid hierarchy equivalence payload')
         numbers = payload[1:]
+    if base == '--hierarchy-openqasm-check':
+        if (len(payload) != 6 or payload[0] not in DOMAINS
+                or payload[1] != 'openqasm3-canonical-ordered-gate-r8-v1'
+                or payload[3] not in ('1', '2')):
+            raise ValueError('invalid exact OpenQASM realization payload')
+        numbers = payload[2:]
     if any(not value.isascii() or not value.isdecimal() or len(value) > 10
            or len(value) > 1 and value.startswith('0') for value in numbers):
         raise ValueError('noncanonical native payload integer')
+    if base == '--hierarchy-openqasm-check' and not 0 <= int(payload[5]) <= int(payload[4]) <= 8:
+        raise ValueError('invalid literal gate counts')
     return Reply(claim, Context(edition, product, mode, scope), payload)

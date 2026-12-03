@@ -58,6 +58,11 @@ def check_response_contexts():
             elif mode == '--hierarchy-equivalence-check':
                 payload = ('R_infty', '42')
                 malformed = (('R_infinity', '42'), ('R_infty', '042'))
+            elif mode == '--hierarchy-openqasm-check':
+                payload = ('R_infty', 'openqasm3-canonical-ordered-gate-r8-v1', '42', '1', '2', '1')
+                malformed = (('R_infinity', *payload[1:]), (payload[0], 'other-profile', *payload[2:]),
+                             (*payload[:2], '042', *payload[3:]), (*payload[:3], '0', *payload[4:]),
+                             (*payload[:-1], '3'))
             else:
                 payload = ('42',)
                 malformed = (('042',), ('42 ',))

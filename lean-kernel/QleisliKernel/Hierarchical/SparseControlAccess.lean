@@ -61,13 +61,15 @@ private def Matrix.tabulate (rows cols : Nat) (cell : Nat → Nat → WorkM Coef
   let cells ← (List.range (rows * cols)).mapM fun index => cell (index / cols) (index % cols)
   return ⟨rows,cols,cells.toArray⟩
 
-private def readLeaf (leaf : LeafReader) : Reader Matrix := fun bytes interface => do
-  let matrix ← leaf bytes interface
+def fromFinite (matrix : Semantics.Exact.Matrix) : WorkM Matrix := do
   guard (Exact.matrixValid matrix.rows matrix.cols &&
     matrix.entries.length == matrix.rows * matrix.cols) .limit
   exactWork (Exact.charge (8 * matrix.entries.length))
   let cells ← matrix.entries.mapM fromLegacy
   return ⟨matrix.rows,matrix.cols,cells.toArray⟩
+
+private def readLeaf (leaf : LeafReader) : Reader Matrix := fun bytes interface => do
+  fromFinite (← leaf bytes interface)
 
 private def identity (bits : Nat) : WorkM Matrix :=
   Matrix.tabulate (2^bits) (2^bits) fun row col => pure (if row == col then one else zero)

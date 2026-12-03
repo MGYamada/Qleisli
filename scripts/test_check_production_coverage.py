@@ -23,8 +23,8 @@ class ProductionCoverage(unittest.TestCase):
         self.assertEqual(result['authority'], 'Lean')
         self.assertEqual(result['target_authority'], 'Lean')
         self.assertEqual(result['migration'], 'single-lean-acceptance-implemented')
-        self.assertEqual(result['production_paths'], 47)
-        self.assertEqual(result['native_modes'], 26)
+        self.assertEqual(result['production_paths'], 48)
+        self.assertEqual(result['native_modes'], 27)
         self.assertEqual(result['published_baseline'], '0.2.9')
         product = tomllib.loads((coverage.ROOT / 'Cargo.toml').read_text())['package']
         self.assertEqual(result['development_version'], product['version'])

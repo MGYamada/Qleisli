@@ -1,0 +1,14 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-309-openqasm-realization-kernel",
+    "cargo",
+    "test",
+    "--locked",
+    "--lib",
+    "interchange::hierarchical::realization"
+  ],
+  "recorded_utc": "2026-12-03T15:27:32Z",
+  "exit_code": 0,
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-paradigm-309)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.36s\n     Running unittests src/lib.rs (target/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 2 tests\ntest interchange::hierarchical::realization::tests::realization_response_rejects_relabeling_and_out_of_budget_counts ... ok\ntest interchange::hierarchical::realization::tests::exact_openqasm_realization_binds_the_actual_gate_word_and_counts ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 714 filtered out; finished in 1.05s\n\n"
+}
