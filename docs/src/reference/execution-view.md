@@ -748,10 +748,12 @@ and compares the execution view of all three stages.
 
 Canonical inclusion through `Kernel::check_r3_inclusion_native` takes a live
 explicit R₃ hierarchy decision and submits its original artifact and
-request to a fresh native check. It includes the original control roles
-for pure control requests and the complete packet for instruments. Lean verifies the execution view and
-R₃ restriction, then uses the shared exact representation to bind the
-same checked hierarchy under R∞. Inclusion replies also carry the
+request to a fresh native check. The supplied execution view describes the
+plan retained by the source decision. It includes the original control roles
+for pure control requests and the preparation and readout for instruments.
+Lean compares this view, checks the R₃ restriction and binds the same
+checked hierarchy under R∞ through the shared exact representation. The
+target retains the same immutable plan. Inclusion replies carry the
 `R_3-inclusion` field before the hierarchy work counts. The retained target
 reports R∞ and the R₃ inclusion source.
 

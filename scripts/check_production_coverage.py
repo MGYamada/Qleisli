@@ -2255,14 +2255,19 @@ PATHS['hierarchy-coefficient-admission'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-coefficient-check', [
         ('src/interchange/hierarchical.rs', [
             'pub fn check_against_native_in_paradigm(', 'pub fn check_r3_inclusion_native(',
-            'pub fn check_instrument_native_in_paradigm(']),
+            'pub fn check_instrument_native_in_paradigm(',
+            'execution: Ok(Arc::clone(execution))',
+            'self.check_prepared_hierarchy(prepared, decoded, controls, coefficient)',
+            'self.check_prepared_instrument(prepared, decoded, coefficient)']),
         ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean', [
             'selection input.original', 'input.scope = .execution',
             'CheckedHierarchy.Modes.checkMode profile.mode',
             'coreAdmitted obligation.input hierarchy.core = true', 'theorem run_binding ']),
     ], [ROUTES['hierarchy-coefficient'],
         ('tests/rinf_scalar.rs', 'hierarchy_r3_inclusion_rechecks_the_live_source_context'),
-        ('tests/rinf_scalar.rs', 'native_instrument_checks_exact_circuit_request_and_typed_inclusion')])
+        ('tests/rinf_scalar.rs', 'native_instrument_checks_exact_circuit_request_and_typed_inclusion'),
+        ('src/interchange/hierarchical/equivalence.rs',
+         'hierarchy_inclusion_checks_the_retained_pure_and_instrument_views')])
 
 PATHS['hierarchy-equivalence'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-equivalence-check', [

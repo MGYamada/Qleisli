@@ -164,6 +164,97 @@ mod tests {
     use crate::edition::Edition;
     use crate::frontend::compile::ParsedProgram;
     use crate::interchange::verification_trace;
+    use std::sync::Arc;
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn hierarchy_inclusion_checks_the_retained_pure_and_instrument_views() {
+        let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+        let admit = |source: &str, entry: &str, instrument| {
+            let proposal =
+                ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
+                    .unwrap()
+                    .instantiate(entry, Default::default(), Default::default())
+                    .unwrap()
+                    .elaborate_with_sparse_phases()
+                    .unwrap()
+                    .lower()
+                    .unwrap();
+            let payload = proposal.payload();
+            let request = proposal.comparison_request();
+            let domain = CoefficientParadigm::R3;
+            if instrument {
+                kernel
+                    .check_instrument_native_in_paradigm(payload, request, domain)
+                    .unwrap()
+            } else {
+                kernel
+                    .check_against_native_in_paradigm(payload, request, domain)
+                    .unwrap()
+            }
+        };
+        let mut refusal = Vec::new();
+        for (source, replacement, entry, instrument) in [
+            (
+                include_str!(
+                    "../../../tests/fixtures/authoring_sessions/hierarchy-inclusion-v031/attempt-01/pure.qli"
+                ),
+                include_str!(
+                    "../../../tests/fixtures/authoring_sessions/hierarchy-inclusion-v031/attempt-01/pure-other.qli"
+                ),
+                "main::turn",
+                false,
+            ),
+            (
+                include_str!(
+                    "../../../tests/fixtures/authoring_sessions/hierarchy-inclusion-v031/attempt-01/instrument.qli"
+                ),
+                include_str!(
+                    "../../../tests/fixtures/authoring_sessions/hierarchy-inclusion-v031/attempt-01/instrument-other.qli"
+                ),
+                "main::route",
+                true,
+            ),
+        ] {
+            let mut source = admit(source, entry, instrument);
+            let replacement = admit(replacement, entry, instrument);
+            let included = kernel.check_r3_inclusion_native(&source).unwrap();
+            assert!(Arc::ptr_eq(&included.payload, &source.payload));
+            assert!(Arc::ptr_eq(
+                included.request.as_ref().unwrap(),
+                source.request.as_ref().unwrap(),
+            ));
+            assert!(std::ptr::eq(
+                included.execution().unwrap(),
+                source.execution().unwrap(),
+            ));
+            assert_eq!(
+                included.coefficient_inclusion_source(),
+                Some(CoefficientParadigm::R3)
+            );
+            assert_eq!(
+                included.coefficient_paradigm(),
+                Some(CoefficientParadigm::RInfinity)
+            );
+            let legitimate = source.execution().unwrap().view(&[]).unwrap();
+            let stale = replacement.execution().unwrap().view(&[]).unwrap();
+            assert_ne!(legitimate, stale);
+            source.execution = replacement.execution;
+            let (result, trace) =
+                verification_trace::capture(|| kernel.check_r3_inclusion_native(&source));
+            assert_eq!(trace.requests.len(), 1);
+            assert_eq!(
+                trace.requests[0].obligation,
+                "--hierarchy-coefficient-check"
+            );
+            assert_eq!(trace.requests[0].scope, Some("execution"));
+            refusal.push(result.err().map(|error| error.code));
+        }
+        assert_eq!(refusal, [Some("decoded_view"), Some("decoded_view")]);
+    }
 
     #[cfg_attr(
         not(qleisli_native_tests),

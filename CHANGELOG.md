@@ -32,7 +32,8 @@ development milestones from the scope of their evidence.
 - Evaluate selected hierarchy `ctrl` sectors with canonical sparse
   coefficients and retain explicit R₃ domain restrictions (#309).
 - Bind canonical inclusion from a live R₃ hierarchy to the same exact
-  request and immutable R∞ execution view in a fresh Lean check (#309).
+  request and retained execution plan in a fresh Lean check. The target R∞
+  handle shares that same plan (#309).
 - Default to `R_infty` for project, Raw QIRF and composed hierarchy checks.
   Bind `--paradigm=R_3` or `--paradigm=R_infty` to the original Lean decision,
   including typed roots and rechecks (#309).

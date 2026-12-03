@@ -1,0 +1,27 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-031-integrated-native",
+    "python3",
+    "-B",
+    "scripts/run_msrv.py",
+    "test",
+    "--locked",
+    "--lib",
+    "interchange::hierarchical::equivalence::tests::hierarchy_inclusion_checks_the_retained_pure_and_instrument_views",
+    "--",
+    "--exact"
+  ],
+  "recorded_utc": "2026-12-03T17:09:59+00:00",
+  "exit_code": 101,
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-paradigm-309)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.60s\n     Running unittests src/lib.rs (target/debug/deps/qleisli-077f15ec14ad8c43)\n\nrunning 1 test\ntest interchange::hierarchical::equivalence::tests::hierarchy_inclusion_checks_the_retained_pure_and_instrument_views ... FAILED\n\nfailures:\n\n---- interchange::hierarchical::equivalence::tests::hierarchy_inclusion_checks_the_retained_pure_and_instrument_views stdout ----\n\nthread 'interchange::hierarchical::equivalence::tests::hierarchy_inclusion_checks_the_retained_pure_and_instrument_views' panicked at src/interchange/hierarchical/equivalence.rs:239:9:\nassertion `left == right` failed\n  left: [None, None]\n right: [Some(\"decoded_view\"), Some(\"decoded_view\")]\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    interchange::hierarchical::equivalence::tests::hierarchy_inclusion_checks_the_retained_pure_and_instrument_views\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 717 filtered out; finished in 0.21s\n\nerror: test failed, to rerun pass `--lib`\n",
+  "kernel_sha256": "2449aac6603c336d1010c244062a2521b18dbce217f55c68ddf5bdffecc9c0d3",
+  "observed_refusals": [
+    null,
+    null
+  ],
+  "expected_refusals": [
+    "decoded_view",
+    "decoded_view"
+  ]
+}

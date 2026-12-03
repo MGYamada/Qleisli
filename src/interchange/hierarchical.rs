@@ -43,7 +43,7 @@ struct Prepared {
     payload: Arc<[u8]>,
     request: Option<Arc<[u8]>>,
     candidate: Option<Arc<[u8]>>,
-    execution: Result<Box<execution::Plan>>,
+    execution: Result<Arc<execution::Plan>>,
 }
 
 impl Prepared {
@@ -55,7 +55,7 @@ impl Prepared {
         instrument: bool,
     ) -> Self {
         let payload: Arc<[u8]> = Arc::from(payload);
-        let execution = execution::Plan::prepare(&payload, instrument).map(Box::new);
+        let execution = execution::Plan::prepare(&payload, instrument).map(Arc::new);
         Self {
             edition,
             payload,
@@ -91,7 +91,7 @@ pub struct Reconstructed {
     structural_work: usize,
     exact_work: usize,
     native_exact_work: usize,
-    execution: Result<Box<execution::Plan>>,
+    execution: Result<Arc<execution::Plan>>,
 }
 
 impl Reconstructed {
@@ -154,7 +154,7 @@ impl Reconstructed {
     fn execution(&self) -> Result<&execution::Plan> {
         self.execution
             .as_ref()
-            .map(Box::as_ref)
+            .map(Arc::as_ref)
             .map_err(Clone::clone)
     }
 }
@@ -225,7 +225,7 @@ pub struct NativeChecked {
     instrument: bool,
     structural_work: usize,
     exact_work: usize,
-    execution: Result<Box<execution::Plan>>,
+    execution: Result<Arc<execution::Plan>>,
 }
 
 impl NativeChecked {
@@ -307,7 +307,7 @@ impl NativeChecked {
     fn execution(&self) -> Result<&execution::Plan> {
         self.execution
             .as_ref()
-            .map(Box::as_ref)
+            .map(Arc::as_ref)
             .map_err(Clone::clone)
     }
 }
@@ -344,7 +344,8 @@ impl Kernel {
     }
 
     /// Recheck a live, explicitly admitted R₃ hierarchy under canonical inclusion.
-    /// The fresh decision covers the same artifact, exact request and controls.
+    /// The fresh decision covers the same artifact, exact request, controls,
+    /// and retained execution plan.
     pub fn check_r3_inclusion_native(&self, source: &NativeChecked) -> Result<NativeChecked> {
         if source.edition() != self.edition {
             return Err(Error::new(
@@ -352,7 +353,9 @@ impl Kernel {
                 "R_3 inclusion needs the source edition",
             ));
         }
-        if source.coefficient_paradigm() != Some(CoefficientParadigm::R3) {
+        if source.coefficient_paradigm() != Some(CoefficientParadigm::R3)
+            || source.context.scope() != super::native_packet::Scope::Execution
+        {
             return Err(Error::new(
                 "coefficient_domain",
                 "canonical inclusion needs a live explicit R_3 hierarchy admission",
@@ -361,19 +364,22 @@ impl Kernel {
         let request = source
             .request()
             .ok_or_else(|| Error::format("R_3 inclusion needs the original hierarchy request"))?;
+        let execution = source.execution.as_ref().map_err(Clone::clone)?;
+        let prepared = Prepared {
+            edition: source.edition(),
+            payload: Arc::clone(&source.payload),
+            request: source.request.clone(),
+            candidate: source.candidate.clone(),
+            execution: Ok(Arc::clone(execution)),
+        };
+        let coefficient = Some(CoefficientCheck::IncludeR3);
         if source.is_instrument() {
-            return self.check_instrument_native_with_coefficient(
-                source.payload(),
-                request,
-                Some(CoefficientCheck::IncludeR3),
-            );
+            let decoded = bridge::decode_instrument(source.payload(), request)?;
+            return self.check_prepared_instrument(prepared, decoded, coefficient);
         }
-        self.check_against_native_with_coefficient(
-            source.payload(),
-            request,
-            source.control_requests(),
-            Some(CoefficientCheck::IncludeR3),
-        )
+        let controls = source.control_requests();
+        let decoded = bridge::decode_with_controls(source.payload(), request, controls)?;
+        self.check_prepared_hierarchy(prepared, decoded, controls, coefficient)
     }
 
     pub(crate) fn check_against_native_with_controls(
@@ -383,23 +389,19 @@ impl Kernel {
         controls: &[ControlRequest],
         paradigm: Option<CoefficientParadigm>,
     ) -> Result<NativeChecked> {
-        self.check_against_native_with_coefficient(
-            payload,
-            request,
-            controls,
-            paradigm.map(CoefficientCheck::Membership),
-        )
+        let decoded = bridge::decode_with_controls(payload, request, controls)?;
+        let prepared = Prepared::new(self.edition, payload, Some(request), None, false);
+        let coefficient = paradigm.map(CoefficientCheck::Membership);
+        self.check_prepared_hierarchy(prepared, decoded, controls, coefficient)
     }
 
-    fn check_against_native_with_coefficient(
+    fn check_prepared_hierarchy(
         &self,
-        payload: &[u8],
-        request: &[u8],
+        mut prepared: Prepared,
+        decoded: bridge::BoundDecoded,
         controls: &[ControlRequest],
         coefficient: Option<CoefficientCheck>,
     ) -> Result<NativeChecked> {
-        let decoded = bridge::decode_with_controls(payload, request, controls)?;
-        let mut prepared = Prepared::new(self.edition, payload, Some(request), None, false);
         let mode = if decoded.fourier_width.is_some() {
             Mode::Fourier
         } else if controls.is_empty() {
@@ -464,7 +466,16 @@ impl Kernel {
         coefficient: Option<CoefficientCheck>,
     ) -> Result<NativeChecked> {
         let decoded = bridge::decode_instrument(payload, request)?;
-        let mut prepared = Prepared::new(self.edition, payload, Some(request), None, true);
+        let prepared = Prepared::new(self.edition, payload, Some(request), None, true);
+        self.check_prepared_instrument(prepared, decoded, coefficient)
+    }
+
+    fn check_prepared_instrument(
+        &self,
+        mut prepared: Prepared,
+        decoded: bridge::InstrumentDecoded,
+        coefficient: Option<CoefficientCheck>,
+    ) -> Result<NativeChecked> {
         let view = prepared.view(&[]);
         if let (Some(_), Err(error)) = (coefficient, &prepared.execution) {
             return Err(error.clone());

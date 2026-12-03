@@ -1,0 +1,5 @@
+pub observe fn route() -> Bits<1> {
+    let q = h(init0());
+    let q = phase[1,2](q);
+    prepend_bit[0](measure_z(h(q)), empty_bits())
+}
