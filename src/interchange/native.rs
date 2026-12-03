@@ -875,7 +875,10 @@ impl Kernel {
     }
 
     /// Run the same admission as `accept` and retain the origin of a failure.
-    pub fn accept_with_provenance(&self, proposal: &Proposal) -> AdmissionResult<AcceptedProgram> {
+    pub fn accept_with_provenance(
+        &self,
+        proposal: &Proposal,
+    ) -> std::result::Result<AcceptedProgram, AdmissionFailure> {
         self.check_admission(proposal.artifact(), proposal.request())
             .map(Checked::into_program)
     }
