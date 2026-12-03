@@ -81,7 +81,7 @@ private theorem row_loop_agrees (remaining : Nat) (terms : Vec Term) (left : Ter
     unfold multiply_row_loop
     rw [loop.eq_def]
     simp [multiply_row_loop.body, closed, List.drop_eq_nil_iff.2 exhausted,
-      RInfScalar.multiplyRowReference, arrayAnswer, supportFits, fits]
+      RInfScalar.multiplyRowReference_nil, arrayAnswer, supportFits, fits]
   | succ remaining ih =>
     have available : index.val < right.length := by omega
     have openRange : index < Slice.len right := by
@@ -112,7 +112,7 @@ private theorem row_loop_agrees (remaining : Nat) (terms : Vec Term) (left : Ter
     apply spec_bind (extracted_term_product_agrees left current leftFits currentFits)
     intro pair matched
     rw [List.drop_eq_getElem_cons available, ← found, List.map_cons,
-      RInfScalar.multiplyRowReference, matched]
+      RInfScalar.multiplyRowReference_cons, matched]
     cases pair with
     | Err error =>
       simp [core.result.Result.Insts.CoreOpsTry.branch,
@@ -170,7 +170,7 @@ private theorem supports_loop_agrees (remaining : Nat) (terms left right : Vec T
     unfold SparseScalar.checked_mul_loop
     rw [loop.eq_def]
     simp [SparseScalar.checked_mul_loop.body, closed, List.drop_eq_nil_iff.2 exhausted,
-      RInfScalar.multiplySupportsReference, arrayAnswer, supportFits, fits]
+      RInfScalar.multiplySupportsReference_nil, arrayAnswer, supportFits, fits]
   | succ remaining ih =>
     have available : index.val < left.length := by omega
     have openRange : index < Vec.len left := by
@@ -190,7 +190,7 @@ private theorem supports_loop_agrees (remaining : Nat) (terms left right : Vec T
     apply spec_bind (row_agrees terms current (Vec.deref right) fits currentFits
       (by simpa [Vec.deref] using rightFits))
     intro row matched
-    rw [List.drop_eq_getElem_cons available, ← found, List.map_cons, RInfScalar.multiplySupportsReference]
+    rw [List.drop_eq_getElem_cons available, ← found, List.map_cons, RInfScalar.multiplySupportsReference_cons]
     have rightTerms : ((Vec.deref right).val.map toKernelTerm) = right.val.map toKernelTerm := by
       simp [Vec.deref]
     rw [rightTerms] at matched

@@ -58,7 +58,7 @@ private theorem position_loop_agrees (terms : Slice Term) (phase : Phase) (lower
         ((kernelTerms terms)[lower.val + (upper.val - lower.val) / 2]'(by
           rw [kernelTerms_size]; omega)).phase = toKernelPhase current.phase := by
       simp [kernelTerms, read, middleValue, toKernelTerm]
-    rw [RInfScalar.productPosition, dite_eq_left openRange]
+    rw [RInfScalar.productPosition_step, dite_eq_left openRange]
     dsimp only
     rw [phaseRead]
     by_cases earlier : RInfScalar.phaseOrder (toKernelPhase current.phase) (toKernelPhase phase) = .lt
@@ -73,7 +73,7 @@ private theorem position_loop_agrees (terms : Slice Term) (phase : Phase) (lower
       simpa only [product_position_loop, product_position_loop.body, middleValue] using
         position_loop_agrees terms phase lower middle (by omega) reducedWithin
   · rw [ite_eq_right (show ¬ lower < upper from openRange)]
-    rw [RInfScalar.productPosition, dite_eq_right openRange]
+    rw [RInfScalar.productPosition_step, dite_eq_right openRange]
     simp only [Std.bind_ok, spec_ok]
 termination_by upper.val - lower.val
 decreasing_by all_goals omega

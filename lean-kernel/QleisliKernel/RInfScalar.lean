@@ -785,26 +785,79 @@ def checkedConj (scalar : Scalar) : Except Error Scalar :=
     if first.phase.numerator == 0 then (rest.reverse.mapM Term.checkedConj).map (⟨first :: ·⟩)
     else (scalar.terms.reverse.mapM Term.checkedConj).map Scalar.mk
 
-/-- Search the half-open interval for the insertion position of a phase. -/
-def productPosition (terms : Array Term) (phase : Phase) (lower upper : Nat)
-    (within : upper ≤ terms.size) : Nat :=
+private abbrev ProductSearch (terms : Array Term) :=
+  (lower upper : Nat) → upper ≤ terms.size → Nat
+
+private def productPositionStep (terms : Array Term) (phase : Phase)
+    (search : ProductSearch terms) : ProductSearch terms := fun lower upper within =>
   if openRange : lower < upper then
     let middle := lower + (upper - lower) / 2
     let existing := terms[middle]'(by omega)
     if phaseOrder existing.phase phase = .lt then
-      productPosition terms phase (middle + 1) upper within
+      search (middle + 1) upper within
     else
-      productPosition terms phase lower middle (by omega)
+      search lower middle (by omega)
   else lower
-termination_by upper - lower
-decreasing_by all_goals omega
+
+private def productPositionWithFuel (terms : Array Term) (phase : Phase) (fuel : Nat) :
+    ProductSearch terms :=
+  Nat.repeat (productPositionStep terms phase) fuel (fun lower _ _ => lower)
+
+/-- Search the half-open interval for the insertion position of a phase. -/
+def productPosition (terms : Array Term) (phase : Phase) (lower upper : Nat)
+    (within : upper ≤ terms.size) : Nat :=
+  productPositionWithFuel terms phase ((upper - lower).log2 + 1) lower upper within
+
+private theorem productPositionWithFuel_eq (terms : Array Term) (phase : Phase) (fuel other : Nat)
+    (lower upper : Nat) (within : upper ≤ terms.size)
+    (enough : upper - lower < 2 ^ fuel) (otherEnough : upper - lower < 2 ^ other) :
+    productPositionWithFuel terms phase fuel lower upper within =
+      productPositionWithFuel terms phase other lower upper within := by
+  induction fuel generalizing other lower upper with
+  | zero =>
+    have closed : ¬ lower < upper := by simp only [Nat.pow_zero] at enough; omega
+    cases other with
+    | zero => rfl
+    | succ other => simp [productPositionWithFuel, Nat.repeat, productPositionStep, closed]
+  | succ fuel ih =>
+    cases other with
+    | zero =>
+      have closed : ¬ lower < upper := by simp only [Nat.pow_zero] at otherEnough; omega
+      simp [productPositionWithFuel, Nat.repeat, productPositionStep, closed]
+    | succ other =>
+      simp only [productPositionWithFuel, Nat.repeat, productPositionStep]
+      split
+      · rename_i openRange
+        simp only [Nat.pow_succ] at enough otherEnough
+        split <;> apply ih <;> omega
+      · rfl
+
+/-- One binary search step gives the same result with a fresh budget on the smaller interval. -/
+theorem productPosition_step (terms : Array Term) (phase : Phase) (lower upper : Nat)
+    (within : upper ≤ terms.size) : productPosition terms phase lower upper within =
+    if openRange : lower < upper then
+      let middle := lower + (upper - lower) / 2
+      let existing := terms[middle]'(by omega)
+      if phaseOrder existing.phase phase = .lt then
+        productPosition terms phase (middle + 1) upper within
+      else
+        productPosition terms phase lower middle (by omega)
+    else lower := by
+  conv => lhs; unfold productPosition productPositionWithFuel; rw [Nat.repeat]
+  unfold productPositionStep
+  split
+  · have enough := Nat.lt_log2_self (n := upper - lower)
+    rw [Nat.pow_succ] at enough
+    dsimp only
+    split <;> apply productPositionWithFuel_eq <;> first | omega | exact Nat.lt_log2_self
+  · rfl
 
 /-- The returned insertion position stays inside the starting bounds. -/
 theorem productPosition_within (terms : Array Term) (phase : Phase) (lower upper : Nat)
     (within : upper ≤ terms.size) (ordered : lower ≤ upper) :
     lower ≤ productPosition terms phase lower upper within ∧
       productPosition terms phase lower upper within ≤ upper := by
-  rw [productPosition]
+  rw [productPosition_step]
   split
   · rename_i openRange
     dsimp only
@@ -826,7 +879,7 @@ theorem productPosition_eq_of_partition (terms : Array Term) (phase : Phase) (lo
     (partition : ∀ index (valid : index < terms.size),
       phaseOrder (terms[index]'valid).phase phase = .lt ↔ index < cut) :
     productPosition terms phase lower upper within = cut := by
-  rw [productPosition]
+  rw [productPosition_step]
   split
   · rename_i openRange
     dsimp only
@@ -901,26 +954,51 @@ theorem accumulateProduct_support_bound (terms result : Array Term) (term : Term
     · exact inserted _ computed
   · exact inserted _ computed
 
-/-- Accumulate one left term against the right support in order. -/
-def multiplyRowReference (terms : Array Term) (left : Term) : List Term → Except Error (Array Term)
-  | [] => .ok terms
-  | right :: rest =>
+private def multiplyRowStep (left : Term) (terms : Array Term) (right : Term) :
+    Except Error (Array Term) := do
+  match ← termProductReference left right with
+  | none => return terms
+  | some product => accumulateProduct terms product
+
+/-- Accumulate one row of pairwise products from left to right. -/
+def multiplyRowReference (terms : Array Term) (left : Term) (right : List Term) :
+    Except Error (Array Term) := right.foldlM (multiplyRowStep left) terms
+
+@[simp] theorem multiplyRowReference_nil (terms : Array Term) (left : Term) :
+    multiplyRowReference terms left [] = .ok terms := rfl
+
+theorem multiplyRowReference_cons (terms : Array Term) (left right : Term) (rest : List Term) :
+    multiplyRowReference terms left (right :: rest) =
     match termProductReference left right with
     | .error error => .error error
     | .ok none => multiplyRowReference terms left rest
     | .ok (some product) =>
       match accumulateProduct terms product with
       | .error error => .error error
-      | .ok next => multiplyRowReference next left rest
+      | .ok next => multiplyRowReference next left rest := by
+  cases evaluated : termProductReference left right with
+  | error error => simp [multiplyRowReference, multiplyRowStep, evaluated, bind, Except.bind]
+  | ok candidate =>
+    cases candidate with
+    | none => simp [multiplyRowReference, multiplyRowStep, evaluated, bind, Except.bind, pure, Except.pure]
+    | some product =>
+      cases accumulated : accumulateProduct terms product <;>
+        simp [multiplyRowReference, multiplyRowStep, evaluated, accumulated, bind, Except.bind]
 
 /-- Accumulate the product one left term at a time. -/
-def multiplySupportsReference (terms : Array Term) (right : List Term) :
-    List Term → Except Error (Array Term)
-  | [] => .ok terms
-  | left :: rest =>
+def multiplySupportsReference (terms : Array Term) (right left : List Term) :
+    Except Error (Array Term) := left.foldlM (fun terms term => multiplyRowReference terms term right) terms
+
+@[simp] theorem multiplySupportsReference_nil (terms : Array Term) (right : List Term) :
+    multiplySupportsReference terms right [] = .ok terms := rfl
+
+theorem multiplySupportsReference_cons (terms : Array Term) (right : List Term) (left : Term)
+    (rest : List Term) : multiplySupportsReference terms right (left :: rest) =
     match multiplyRowReference terms left right with
     | .error error => .error error
-    | .ok next => multiplySupportsReference next right rest
+    | .ok next => multiplySupportsReference next right rest := by
+  cases row : multiplyRowReference terms left right <;>
+    simp [multiplySupportsReference, List.foldlM_cons, row, bind, Except.bind]
 
 /-- Multiply and accumulate term pairs in their canonical operand order. -/
 def checkedMul (left right : Scalar) : Except Error Scalar :=
@@ -2270,6 +2348,20 @@ private def merge (left right : List Term) : Except Error (List Term) :=
 def coefficientSubReference (left right : Coefficient) : Except Error (Option Coefficient) :=
   left.sub right
 
+private def mergeReferenceStep (tailResult : List Term → List Term → Except Error (List Term)) :
+    List Term → List Term → Except Error (List Term)
+  | [], right => .ok right
+  | left, [] => .ok left
+  | a :: as, b :: bs =>
+    match compare (a.phase.numerator * 2 ^ b.phase.exponent)
+        (b.phase.numerator * 2 ^ a.phase.exponent) with
+    | .lt => (tailResult as (b :: bs)).map (a :: ·)
+    | .gt => (tailResult (a :: as) bs).map (b :: ·)
+    | .eq => do
+      let coefficient ← coefficientAddReference a.coefficient b.coefficient
+      let tail ← tailResult as bs
+      return coefficient.toList.map (Term.mk a.phase) ++ tail
+
 /-- Subtraction changes the sign of the aligned wide numerator before normalization. -/
 theorem coefficientSubReference_eq_add_neg (left right : Coefficient) :
     coefficientSubReference left right =
@@ -2279,11 +2371,18 @@ theorem coefficientSubReference_eq_add_neg (left right : Coefficient) :
 
 -- Proof-only specification for the merge loop. Each recursive call consumes
 -- one step of fuel and at least one input term.
-def mergeReference : Nat → List Term → List Term → Except Error (List Term)
-  | 0, left, right => .ok (left ++ right)
-  | _ + 1, [], right => .ok right
-  | _ + 1, left, [] => .ok left
-  | fuel + 1, a :: as, b :: bs =>
+def mergeReference (fuel : Nat) : List Term → List Term → Except Error (List Term) :=
+  Nat.repeat mergeReferenceStep fuel (fun left right => .ok (left ++ right))
+
+theorem mergeReference_zero (left right : List Term) :
+    mergeReference 0 left right = .ok (left ++ right) := rfl
+
+theorem mergeReference_succ (fuel : Nat) (left right : List Term) :
+    mergeReference (fuel + 1) left right =
+  match left, right with
+  | [], right => .ok right
+  | left, [] => .ok left
+  | a :: as, b :: bs =>
     match compare (a.phase.numerator * 2 ^ b.phase.exponent)
         (b.phase.numerator * 2 ^ a.phase.exponent) with
     | .lt => (mergeReference fuel as (b :: bs)).map (a :: ·)
@@ -2291,52 +2390,53 @@ def mergeReference : Nat → List Term → List Term → Except Error (List Term
     | .eq => do
       let coefficient ← coefficientAddReference a.coefficient b.coefficient
       let tail ← mergeReference fuel as bs
-      return coefficient.toList.map (Term.mk a.phase) ++ tail
+      return coefficient.toList.map (Term.mk a.phase) ++ tail := by
+  cases left <;> cases right <;> rfl
 
 private theorem merge_loop_eq (indices : List Nat) (left right reversed : List Term) :
     (forIn indices (⟨left, reversed, right⟩ : MergeState) merge_step).map finish_merge =
       (mergeReference indices.length left right).map (reversed.reverse ++ ·) := by
   induction indices generalizing left right reversed with
-  | nil => simp [mergeReference, finish_merge, Except.map, pure, Except.pure, List.append_assoc]
+  | nil => simp [mergeReference_zero, finish_merge, Except.map, pure, Except.pure, List.append_assoc]
   | cons index remaining ih =>
     rw [List.length_cons]
     cases left with
     | nil =>
-      simp [merge_step, mergeStep, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+      simp [merge_step, mergeStep, mergeReference_succ, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
     | cons a as =>
       cases right with
       | nil =>
-        simp [merge_step, mergeStep, mergeReference, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
+        simp [merge_step, mergeStep, mergeReference_succ, finish_merge, Except.map, bind, Except.bind, pure, Except.pure]
       | cons b bs =>
         cases order : phaseOrder a.phase b.phase with
         | lt =>
           simp only [List.forIn_cons, merge_step, mergeStep, order, bind, Except.bind,
-            mergeReference, ← phase_order_exact]
+            mergeReference_succ, ← phase_order_exact]
           rw [ih]
           cases mergeReference remaining.length as (b :: bs) <;>
             simp [Except.map, List.reverse_cons, List.append_assoc]
         | gt =>
           simp only [List.forIn_cons, merge_step, mergeStep, order, bind, Except.bind, pure, Except.pure,
-            mergeReference, ← phase_order_exact]
+            mergeReference_succ, ← phase_order_exact]
           rw [ih]
           cases mergeReference remaining.length (a :: as) bs <;>
             simp [Except.map, List.reverse_cons, List.append_assoc]
         | eq =>
           cases addition : a.coefficient.add b.coefficient with
           | error error =>
-            simp [merge_step, mergeStep, mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
+            simp [merge_step, mergeStep, mergeReference_succ, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind, Except.map]
           | ok coefficient =>
             cases coefficient with
             | none =>
               simp only [List.forIn_cons, merge_step, mergeStep, order, coefficientAddReference, addition, bind, Except.bind,
                 pure, Except.pure, Option.toList, List.map_nil, List.nil_append,
-                mergeReference, ← phase_order_exact]
+                mergeReference_succ, ← phase_order_exact]
               rw [ih]
               cases mergeReference remaining.length as bs <;> rfl
             | some coefficient =>
               simp only [List.forIn_cons, merge_step, mergeStep, order, coefficientAddReference, addition, bind, Except.bind,
                 pure, Except.pure, Option.toList, List.map_cons, List.map_nil, List.cons_append,
-                List.nil_append, mergeReference, ← phase_order_exact]
+                List.nil_append, mergeReference_succ, ← phase_order_exact]
               rw [ih]
               cases mergeReference remaining.length as bs <;>
                 simp [Except.map, List.reverse_cons, List.append_assoc]
@@ -2450,12 +2550,35 @@ def checkedSub (left right : Scalar) : Except Error Scalar := do
   if terms.length > maxTerms then throw .capacity
   return ⟨terms⟩
 
+private def subtractReferenceStep (tailResult : List Term → List Term → Except Error (List Term)) :
+    List Term → List Term → Except Error (List Term)
+  | [], right => right.mapM termNegReference
+  | left, [] => .ok left
+  | a :: as, b :: bs =>
+    match compare (a.phase.numerator * 2 ^ b.phase.exponent)
+        (b.phase.numerator * 2 ^ a.phase.exponent) with
+    | .lt => (tailResult as (b :: bs)).map (a :: ·)
+    | .gt => do
+      let negative ← termNegReference b
+      (tailResult (a :: as) bs).map (negative :: ·)
+    | .eq => do
+      let coefficient ← coefficientSubReference a.coefficient b.coefficient
+      let tail ← tailResult as bs
+      return coefficient.toList.map (Term.mk a.phase) ++ tail
+
 /-- List specification of subtraction, with exact phase comparisons and lazy sign reversal. -/
-def subtractReference : Nat → List Term → List Term → Except Error (List Term)
-  | 0, left, right => (right.mapM termNegReference).map (left ++ ·)
-  | _ + 1, [], right => right.mapM termNegReference
-  | _ + 1, left, [] => .ok left
-  | fuel + 1, a :: as, b :: bs =>
+def subtractReference (fuel : Nat) : List Term → List Term → Except Error (List Term) :=
+  Nat.repeat subtractReferenceStep fuel (fun left right => (right.mapM termNegReference).map (left ++ ·))
+
+theorem subtractReference_zero (left right : List Term) :
+    subtractReference 0 left right = (right.mapM termNegReference).map (left ++ ·) := rfl
+
+theorem subtractReference_succ (fuel : Nat) (left right : List Term) :
+    subtractReference (fuel + 1) left right =
+  match left, right with
+  | [], right => right.mapM termNegReference
+  | left, [] => .ok left
+  | a :: as, b :: bs =>
     match compare (a.phase.numerator * 2 ^ b.phase.exponent)
         (b.phase.numerator * 2 ^ a.phase.exponent) with
     | .lt => (subtractReference fuel as (b :: bs)).map (a :: ·)
@@ -2465,7 +2588,8 @@ def subtractReference : Nat → List Term → List Term → Except Error (List T
     | .eq => do
       let coefficient ← coefficientSubReference a.coefficient b.coefficient
       let tail ← subtractReference fuel as bs
-      return coefficient.toList.map (Term.mk a.phase) ++ tail
+      return coefficient.toList.map (Term.mk a.phase) ++ tail := by
+  cases left <;> cases right <;> rfl
 
 private theorem subtract_loop_eq (indices : List Nat) (left right reversed : List Term) :
     (forIn indices (⟨left, reversed, right⟩ : MergeState) subtract_step).bind finish_subtract =
@@ -2473,7 +2597,7 @@ private theorem subtract_loop_eq (indices : List Nat) (left right reversed : Lis
   induction indices generalizing left right reversed with
   | nil =>
     cases negated : right.mapM termNegReference <;>
-      simp [subtractReference, finish_subtract, finish_merge, Except.map, bind, Except.bind,
+      simp [subtractReference_zero, finish_subtract, finish_merge, Except.map, bind, Except.bind,
         pure, Except.pure, List.append_assoc, negated]
   | cons index remaining ih =>
     simp only [Except.bind] at ih
@@ -2481,18 +2605,18 @@ private theorem subtract_loop_eq (indices : List Nat) (left right reversed : Lis
     cases left with
     | nil =>
       cases negated : right.mapM termNegReference <;>
-        simp [subtract_step, mergeStep, subtractReference, finish_subtract, finish_merge,
+        simp [subtract_step, mergeStep, subtractReference_succ, finish_subtract, finish_merge,
           Except.map, bind, Except.bind, pure, Except.pure, negated]
     | cons a as =>
       cases right with
       | nil =>
-        simp [subtract_step, mergeStep, subtractReference, finish_subtract, finish_merge,
+        simp [subtract_step, mergeStep, subtractReference_succ, finish_subtract, finish_merge,
           Except.map, bind, Except.bind, pure, Except.pure]
       | cons b bs =>
         cases order : phaseOrder a.phase b.phase with
         | lt =>
           simp only [List.forIn_cons, subtract_step, mergeStep, order, bind, Except.bind,
-            subtractReference, ← phase_order_exact]
+            subtractReference_succ, ← phase_order_exact]
           rw [ih]
           cases subtractReference remaining.length as (b :: bs) <;>
             simp [Except.map, List.reverse_cons, List.append_assoc]
@@ -2500,32 +2624,32 @@ private theorem subtract_loop_eq (indices : List Nat) (left right reversed : Lis
           cases negation : termNegReference b with
           | error error =>
             have executable : b.checkedNeg = .error error := negation
-            simp [subtract_step, mergeStep, subtractReference, ← phase_order_exact, order,
+            simp [subtract_step, mergeStep, subtractReference_succ, ← phase_order_exact, order,
               executable, negation, bind, Except.bind, Except.map]
           | ok negative =>
             have executable : b.checkedNeg = .ok negative := negation
             simp only [List.forIn_cons, subtract_step, mergeStep, order, executable, negation,
-              bind, Except.bind, pure, Except.pure, subtractReference, ← phase_order_exact]
+              bind, Except.bind, pure, Except.pure, subtractReference_succ, ← phase_order_exact]
             rw [ih]
             cases subtractReference remaining.length (a :: as) bs <;>
               simp [Except.map, List.reverse_cons, List.append_assoc]
         | eq =>
           cases difference : a.coefficient.sub b.coefficient with
           | error error =>
-            simp [subtract_step, mergeStep, subtractReference, coefficientSubReference,
+            simp [subtract_step, mergeStep, subtractReference_succ, coefficientSubReference,
               ← phase_order_exact, order, difference, bind, Except.bind, Except.map]
           | ok coefficient =>
             cases coefficient with
             | none =>
               simp only [List.forIn_cons, subtract_step, mergeStep, order, coefficientSubReference,
                 difference, bind, Except.bind, pure, Except.pure, Option.toList, List.map_nil,
-                List.nil_append, subtractReference, ← phase_order_exact]
+                List.nil_append, subtractReference_succ, ← phase_order_exact]
               rw [ih]
               cases subtractReference remaining.length as bs <;> rfl
             | some coefficient =>
               simp only [List.forIn_cons, subtract_step, mergeStep, order, coefficientSubReference,
                 difference, bind, Except.bind, pure, Except.pure, Option.toList, List.map_cons,
-                List.map_nil, List.cons_append, List.nil_append, subtractReference, ← phase_order_exact]
+                List.map_nil, List.cons_append, List.nil_append, subtractReference_succ, ← phase_order_exact]
               rw [ih]
               cases subtractReference remaining.length as bs <;>
                 simp [Except.map, List.reverse_cons, List.append_assoc]
@@ -2873,32 +2997,32 @@ private theorem merge_reference_bound (fuel : Nat) (left right output : List Ter
         cases order : phaseOrder a.phase b.phase with
         | lt =>
           cases suffix : mergeReference fuel as (b :: bs) with
-          | error error => simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+          | error error => simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at evaluated
           | ok terms =>
             have shorter := ih as (b :: bs) terms suffix
-            simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+            simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at evaluated
             subst output
             simp only [List.length_cons] at shorter ⊢
             omega
         | gt =>
           cases suffix : mergeReference fuel (a :: as) bs with
-          | error error => simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+          | error error => simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at evaluated
           | ok terms =>
             have shorter := ih (a :: as) bs terms suffix
-            simp [mergeReference, ← phase_order_exact, order, suffix, Except.map] at evaluated
+            simp [mergeReference_succ, ← phase_order_exact, order, suffix, Except.map] at evaluated
             subst output
             simp only [List.length_cons] at shorter ⊢
             omega
         | eq =>
           cases addition : a.coefficient.add b.coefficient with
-          | error error => simp [mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind] at evaluated
+          | error error => simp [mergeReference_succ, coefficientAddReference, ← phase_order_exact, order, addition, bind, Except.bind] at evaluated
           | ok coefficient =>
             cases suffix : mergeReference fuel as bs with
             | error error =>
-              simp [mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, suffix, bind, Except.bind] at evaluated
+              simp [mergeReference_succ, coefficientAddReference, ← phase_order_exact, order, addition, suffix, bind, Except.bind] at evaluated
             | ok terms =>
               have shorter := ih as bs terms suffix
-              simp [mergeReference, coefficientAddReference, ← phase_order_exact, order, addition, suffix, bind, Except.bind, pure, Except.pure]
+              simp [mergeReference_succ, coefficientAddReference, ← phase_order_exact, order, addition, suffix, bind, Except.bind, pure, Except.pure]
                 at evaluated
               subst output
               cases coefficient <;> simp only [Option.toList, List.map_nil, List.map_cons,

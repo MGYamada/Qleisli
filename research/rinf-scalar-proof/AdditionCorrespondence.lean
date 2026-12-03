@@ -49,24 +49,24 @@ private theorem list_references_agree (fuel : Nat) (left right accumulator : Lis
         (RInfScalar.mergeReference fuel (left.map toKernelTerm) (right.map toKernelTerm))) := by
   induction fuel generalizing left right accumulator with
   | zero =>
-    simp only [referenceMerge, RInfScalar.mergeReference, Std.bind_ok]
+    simp only [referenceMerge, RInfScalar.mergeReference_zero, Std.bind_ok]
     exact congrArg Result.ok (reference_finish_appended accumulator left right)
   | succ fuel ih =>
     cases left with
     | nil =>
-      simpa only [referenceMerge, RInfScalar.mergeReference, Std.bind_ok, List.map_nil, List.nil_append]
+      simpa only [referenceMerge, RInfScalar.mergeReference_succ, Std.bind_ok, List.map_nil, List.nil_append]
         using congrArg Result.ok (reference_finish_appended accumulator [] right)
     | cons a leftTail =>
       cases right with
       | nil =>
-        simpa only [referenceMerge, RInfScalar.mergeReference, Std.bind_ok, List.map_nil, List.map_cons, List.append_nil]
+        simpa only [referenceMerge, RInfScalar.mergeReference_succ, Std.bind_ok, List.map_nil, List.map_cons, List.append_nil]
           using congrArg Result.ok (reference_finish_appended accumulator (a :: leftTail) [])
       | cons b rightTail =>
         have phaseEq :
             compare ((toKernelTerm a).phase.numerator * 2 ^ (toKernelTerm b).phase.exponent)
               ((toKernelTerm b).phase.numerator * 2 ^ (toKernelTerm a).phase.exponent) =
                 phaseCompare a.phase b.phase := rfl
-        simp only [referenceMerge, List.map_cons, RInfScalar.mergeReference, phaseEq]
+        simp only [referenceMerge, List.map_cons, RInfScalar.mergeReference_succ, phaseEq]
         cases order : phaseCompare a.phase b.phase with
         | lt =>
           simp only [mergeStep, order, Std.bind_ok, List.drop_succ_cons, List.drop_zero, Option.toList]

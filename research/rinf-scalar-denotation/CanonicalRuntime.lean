@@ -182,27 +182,27 @@ private theorem mergedTerms_evaluation (fuel : Nat) (left right result : List Te
             (b.phase.numerator * 2 ^ a.phase.exponent) with
         | lt =>
           cases tail : mergeReference fuel as (b :: bs) with
-          | error error => simp [mergeReference, order, tail, Except.map] at merged
+          | error error => simp [mergeReference_succ, order, tail, Except.map] at merged
           | ok terms =>
-            simp [mergeReference, order, tail, Except.map] at merged
+            simp [mergeReference_succ, order, tail, Except.map] at merged
             subst result
             rw [evaluateTerms_cons a terms, ih _ _ _ tail, evaluateTerms_cons a as, add_assoc]
         | gt =>
           cases tail : mergeReference fuel (a :: as) bs with
-          | error error => simp [mergeReference, order, tail, Except.map] at merged
+          | error error => simp [mergeReference_succ, order, tail, Except.map] at merged
           | ok terms =>
-            simp [mergeReference, order, tail, Except.map] at merged
+            simp [mergeReference_succ, order, tail, Except.map] at merged
             subst result
             rw [evaluateTerms_cons, ih _ _ _ tail, evaluateTerms_cons b bs]
             ring
         | eq =>
           cases addition : coefficientAddReference a.coefficient b.coefficient with
-          | error error => simp [mergeReference, order, addition, bind, Except.bind] at merged
+          | error error => simp [mergeReference_succ, order, addition, bind, Except.bind] at merged
           | ok coefficient =>
             cases tail : mergeReference fuel as bs with
-            | error error => simp [mergeReference, order, addition, tail, bind, Except.bind] at merged
+            | error error => simp [mergeReference_succ, order, addition, tail, bind, Except.bind] at merged
             | ok terms =>
-              simp [mergeReference, order, addition, tail, bind, Except.bind, pure, Except.pure] at merged
+              simp [mergeReference_succ, order, addition, tail, bind, Except.bind, pure, Except.pure] at merged
               subst result
               rw [evaluateTerms_append, evaluateTerms_coefficient, ih _ _ _ tail,
                 addedCoefficient_evaluation _ _ _ addition, evaluateTerms_cons, evaluateTerms_cons]
@@ -238,9 +238,9 @@ private theorem subtractedTerms_evaluation (fuel : Nat) (left right result : Lis
   induction fuel generalizing left right result with
   | zero =>
     cases negated : right.mapM termNegReference with
-    | error error => simp [subtractReference, negated, Except.map] at subtracted
+    | error error => simp [subtractReference_zero, negated, Except.map] at subtracted
     | ok negative =>
-      simp [subtractReference, negated, Except.map] at subtracted
+      simp [subtractReference_zero, negated, Except.map] at subtracted
       subst result
       rw [evaluateTerms_append, negatedTerms_evaluation _ _ negated, sub_eq_add_neg]
   | succ fuel ih =>
@@ -257,32 +257,32 @@ private theorem subtractedTerms_evaluation (fuel : Nat) (left right result : Lis
             (b.phase.numerator * 2 ^ a.phase.exponent) with
         | lt =>
           cases tail : subtractReference fuel as (b :: bs) with
-          | error error => simp [subtractReference, order, tail, Except.map] at subtracted
+          | error error => simp [subtractReference_succ, order, tail, Except.map] at subtracted
           | ok terms =>
-            simp [subtractReference, order, tail, Except.map] at subtracted
+            simp [subtractReference_succ, order, tail, Except.map] at subtracted
             subst result
             rw [evaluateTerms_cons a terms, ih _ _ _ tail, evaluateTerms_cons a as, add_sub_assoc]
         | gt =>
           cases negated : termNegReference b with
-          | error error => simp [subtractReference, order, negated, bind, Except.bind] at subtracted
+          | error error => simp [subtractReference_succ, order, negated, bind, Except.bind] at subtracted
           | ok negative =>
             cases tail : subtractReference fuel (a :: as) bs with
-            | error error => simp [subtractReference, order, negated, tail, bind, Except.bind, Except.map] at subtracted
+            | error error => simp [subtractReference_succ, order, negated, tail, bind, Except.bind, Except.map] at subtracted
             | ok terms =>
-              simp [subtractReference, order, negated, tail, bind, Except.bind, Except.map] at subtracted
+              simp [subtractReference_succ, order, negated, tail, bind, Except.bind, Except.map] at subtracted
               subst result
               rw [evaluateTerms_cons negative terms, termNeg_evaluation _ _ negated, ih _ _ _ tail,
                 evaluateTerms_cons b bs]
               ring
         | eq =>
           cases difference : coefficientSubReference a.coefficient b.coefficient with
-          | error error => simp [subtractReference, order, difference, bind, Except.bind] at subtracted
+          | error error => simp [subtractReference_succ, order, difference, bind, Except.bind] at subtracted
           | ok coefficient =>
             cases tail : subtractReference fuel as bs with
             | error error =>
-              simp [subtractReference, order, difference, tail, bind, Except.bind] at subtracted
+              simp [subtractReference_succ, order, difference, tail, bind, Except.bind] at subtracted
             | ok terms =>
-              simp [subtractReference, order, difference, tail, bind, Except.bind, pure, Except.pure] at subtracted
+              simp [subtractReference_succ, order, difference, tail, bind, Except.bind, pure, Except.pure] at subtracted
               subst result
               rw [evaluateTerms_append, evaluateTerms_coefficient, ih _ _ _ tail,
                 subtractedCoefficient_evaluation _ _ _ difference, evaluateTerms_cons, evaluateTerms_cons]
@@ -743,20 +743,20 @@ private theorem multiplyRow_evaluation (left : Term) (right : List Term) (terms 
     simp [← same, evaluateTerms]
   | cons first rest ih =>
     cases product : termProductReference left first with
-    | error error => simp [multiplyRowReference, product] at computed
+    | error error => simp [multiplyRowReference_cons, product] at computed
     | ok productTerm =>
       have evaluated := termProduct_evaluation left first productTerm product
       cases productTerm with
       | none =>
         have canceled : termEvaluation left * termEvaluation first = 0 := by
           simpa [evaluateTerms] using evaluated.symm
-        simp only [multiplyRowReference, product] at computed
+        simp only [multiplyRowReference_cons, product] at computed
         rw [ih _ _ computed, evaluateTerms_cons, mul_add, canceled, zero_add]
       | some term =>
         cases next : accumulateProduct terms term with
-        | error error => simp [multiplyRowReference, product, next] at computed
+        | error error => simp [multiplyRowReference_cons, product, next] at computed
         | ok updated =>
-          simp only [multiplyRowReference, product, next] at computed
+          simp only [multiplyRowReference_cons, product, next] at computed
           have meaning : termEvaluation term = termEvaluation left * termEvaluation first := by
             simpa [evaluateTerms] using evaluated
           rw [ih _ _ computed, accumulateProduct_evaluation _ _ _ next, meaning, evaluateTerms_cons]
@@ -771,9 +771,9 @@ private theorem multiplySupports_evaluation (left right : List Term) (terms resu
     simp [← same, evaluateTerms]
   | cons first rest ih =>
     cases row : multiplyRowReference terms first right with
-    | error error => simp [multiplySupportsReference, row] at computed
+    | error error => simp [multiplySupportsReference_cons, row] at computed
     | ok updated =>
-      simp only [multiplySupportsReference, row] at computed
+      simp only [multiplySupportsReference_cons, row] at computed
       rw [ih _ _ computed, multiplyRow_evaluation _ _ _ _ row, evaluateTerms_cons]
       ring
 

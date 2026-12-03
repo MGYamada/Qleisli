@@ -24,14 +24,14 @@ private theorem remaining_cons (source : SparseScalar) (index : Usize)
 private theorem subtract_reference_empty_right (fuel : Nat) (left : List RInfScalar.Term) :
     RInfScalar.subtractReference fuel left [] = .ok left := by
   cases fuel with
-  | zero => simp [RInfScalar.subtractReference, Except.map, pure, Except.pure]
+  | zero => simp [RInfScalar.subtractReference_zero, Except.map, pure, Except.pure]
   | succ fuel => cases left <;> rfl
 
 private theorem subtract_reference_empty_left (fuel : Nat) (right : List RInfScalar.Term) :
     RInfScalar.subtractReference fuel [] right = right.mapM RInfScalar.termNegReference := by
   cases fuel with
   | zero =>
-    simp only [RInfScalar.subtractReference]
+    simp only [RInfScalar.subtractReference_zero]
     cases right.mapM RInfScalar.termNegReference <;> rfl
   | succ fuel => rfl
 
@@ -116,7 +116,7 @@ private theorem reference_consumes_right (left right : SparseScalar) (leftIndex 
   by_cases leftOpen : leftIndex.val < left.length
   · simp only [orderAt, dite_eq_left leftOpen] at order
     rw [remaining_cons left leftIndex leftOpen left.val[leftIndex.val] rfl]
-    simp only [RInfScalar.subtractReference]
+    simp only [RInfScalar.subtractReference_succ]
     change (match phaseCompare left.val[leftIndex.val].phase head.phase with
       | .lt => _ | .gt => _ | .eq => _) = _
     rw [order]
@@ -135,7 +135,7 @@ private theorem reference_consumes_left (left right : SparseScalar) (leftIndex r
       (RInfScalar.subtractReference fuel (remainingTerms left (leftIndex.val + 1))
         (remainingTerms right rightIndex.val)).map (toKernelTerm a :: ·) := by
   rw [remaining_cons left leftIndex leftOpen a atLeft, remaining_cons right rightIndex rightOpen b atRight]
-  simp only [RInfScalar.subtractReference]
+  simp only [RInfScalar.subtractReference_succ]
   change (match phaseCompare a.phase b.phase with | .lt => _ | .gt => _ | .eq => _) = _
   rw [order]
 
@@ -156,7 +156,7 @@ private theorem reference_consumes_both (left right : SparseScalar) (leftIndex r
       prepend_difference a (RInfScalar.subtractReference fuel
         (remainingTerms left (leftIndex.val + 1)) (remainingTerms right (rightIndex.val + 1))) result := by
   rw [remaining_cons left leftIndex leftOpen a atLeft, remaining_cons right rightIndex rightOpen b atRight]
-  simp only [RInfScalar.subtractReference]
+  simp only [RInfScalar.subtractReference_succ]
   change (match phaseCompare a.phase b.phase with | .lt => _ | .gt => _ | .eq => _) = _
   rw [order]
   change (RInfScalar.coefficientSubReference (toKernelCoefficient a.coefficient)
