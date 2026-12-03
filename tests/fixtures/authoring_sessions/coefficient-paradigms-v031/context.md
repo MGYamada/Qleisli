@@ -13,5 +13,3 @@ The planned finite domain R₃ should admit the first two and refuse the
 third. The planned R∞ domain should admit all three. This study exercises
 the current project check, selected Raw closed entry and selected hierarchy
 unitary entry. Those routes already have their own target restrictions.
-
-The baseline results and project manifests are recorded in ["README.md"](README.md).

@@ -1,5 +1,7 @@
 # Exact phase coefficient baseline
 
+The [original authoring context](context.md) records the initial expectations.
+
 The first three [sources](attempt-01/) reached the retired `std::observe`
 import diagnostic in all nine checks. The [second attempt](attempt-02/)
 removes both retired import declarations and calls the same primitives
