@@ -87,6 +87,95 @@ fn recheck_uses_the_original_coefficient_domain() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view() {
+    use crate::frontend::project::Project;
+    use crate::interchange::verification_trace;
+
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/finite-coefficient-inclusion-v031/attempt-01");
+    let (kernel, log) = Kernel::selected(Edition::E2026).unwrap().recording();
+    let r3 = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let phase = Project::load(&source)
+        .unwrap()
+        .compile_with_kernel(&r3)
+        .unwrap();
+    let phase = r3
+        .check(phase.portable_artifact().unwrap(), None)
+        .unwrap()
+        .into_program();
+    let with_request = kernel
+        .check_finite_in_paradigm(ARTIFACT, Some(REQUEST), CoefficientParadigm::R3)
+        .unwrap()
+        .into_program();
+    for source in [&phase, &with_request] {
+        assert_eq!(source.coefficient_paradigm(), Some(CoefficientParadigm::R3));
+        assert_eq!(source.coefficient_inclusion_source(), None);
+        let previous = log.summary().decisions();
+        let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(source));
+        let included = result.unwrap().into_program();
+        assert_eq!(log.summary().decisions(), previous + 1);
+        assert_eq!(trace.requests.len(), 1);
+        assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3-inclusion");
+        assert_eq!(trace.requests[0].scope, Some("execution"));
+        assert_eq!(included.artifact(), source.artifact());
+        assert_eq!(included.request(), source.request());
+        assert!(Arc::ptr_eq(&included.decoded, &source.decoded));
+        assert_eq!(
+            included.coefficient_paradigm(),
+            Some(CoefficientParadigm::RInfinity)
+        );
+        assert_eq!(
+            included.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        let (result, trace) = verification_trace::capture(|| kernel.check_program(&included));
+        let repeated = result.unwrap().into_program();
+        assert_eq!(
+            repeated.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3-inclusion");
+        assert_eq!(
+            kernel.check_r3_inclusion(&repeated).unwrap_err().code,
+            "coefficient_domain"
+        );
+        assert_eq!(
+            r3.check_r3_inclusion(source).unwrap_err().code,
+            "coefficient_domain"
+        );
+        let mut changed = source.clone();
+        changed.derived_effect = Effect::Isometry;
+        let error = kernel.check_r3_inclusion(&changed).unwrap_err();
+        assert_eq!(error.code, "decoded_view");
+        assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+        let absent = Kernel::new("/missing-finite-inclusion-kernel", Edition::E2026);
+        assert_eq!(absent.check_r3_inclusion(source).unwrap_err().code, "io");
+    }
+    let unchecked_domain = kernel.check(ARTIFACT, None).unwrap().into_program();
+    assert_eq!(
+        kernel
+            .check_r3_inclusion(&unchecked_domain)
+            .unwrap_err()
+            .code,
+        "coefficient_domain"
+    );
+
+    let direct = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::RInfinity)
+        .check(ARTIFACT, Some(REQUEST))
+        .unwrap()
+        .into_program();
+    assert_eq!(direct.coefficient_inclusion_source(), None);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn recheck_rejects_divergent_retained_graph_and_metadata() {
     let kernel = Kernel::selected(Edition::E2026).unwrap();
     for mutation in 0..4 {

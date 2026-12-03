@@ -30,6 +30,8 @@ development milestones from the scope of their evidence.
 - Default to `R_infty` for project, Raw QIRF and composed hierarchy checks.
   Bind `--paradigm=R_3` or `--paradigm=R_infty` to the original Lean decision,
   including typed roots and rechecks (#309).
+- Recheck finite `R_3` execution handles under canonical inclusion into
+  `R_infty`, preserving their original typed request and execution view (#309).
 - Verify finite QIRF format conversions against the original Lean-checked
   execution view, preserving exact relative and global phase (#309).
 - Compare independent pure hierarchy phase requests by exact dyadic turns

@@ -198,13 +198,21 @@ def finite_selection(kernel):
     row = json.loads((FIXTURE / 'finite-graph-vectors.json').read_text())[0]
     body = envelope('2026', inner(row['artifact']), qdv(row['view']))
     probe = Probe(kernel, edition='2026')
-    for selector in ('--qirf-native+R_3', '--qirf-native+R_infty'):
+    for selector in ('--qirf-native+R_3', '--qirf-native+R_infty', '--qirf-native+R_3-inclusion'):
         reply = probe.check(selector, body, 'execution')
         assert reply.context.mode == selector
     for selector in ('--qirf-r3-check+R_infty', '--hierarchy-pending+R_infty',
                      '--qirf-native+R_infinity', '--qirf-native+R_3+R_infty'):
         result, frame = probe.request(selector, body)
         assert (result.returncode, frame) == (1, b'qleisli.native-result 3\nerror\nformat\n')
+    inclusion = '--qirf-native+R_3-inclusion'
+    original = inner(row['artifact'])
+    probe.check(inclusion, envelope('2026', original), error='format')
+    caller = json.loads((FIXTURE / 'caller-alias-recipes.json').read_text())[0]
+    caller_packet = envelope('2026', inner(caller['artifact']), qdv(caller['graph_view']),
+                             qdv(caller['view']), caller['indices'])
+    probe.check('--qirf-native+R_3', caller_packet, 'caller')
+    probe.check(inclusion, caller_packet, error='format')
     return probe.count + 4
 
 

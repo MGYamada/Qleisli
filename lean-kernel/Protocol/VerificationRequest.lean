@@ -15,10 +15,29 @@ private def supportsFiniteSelection : NativeContext.Mode → Bool
   | .qmatchSource | .qmatchSourceV5 => true
   | _ => false
 
+inductive FiniteChoice where
+  | membership (paradigm : Paradigm)
+  | includeR3
+  deriving DecidableEq
+
+def FiniteChoice.name : FiniteChoice → String
+  | .membership paradigm => paradigm.name
+  | .includeR3 => "R_3-inclusion"
+
+def FiniteChoice.admitted : FiniteChoice → Semantics.Exact.Scalar → Prop
+  | .membership paradigm => finiteAdmitted paradigm
+  | .includeR3 => fun scalar => finiteAdmitted .r3 scalar ∧ finiteAdmitted .rInfinity scalar
+
+private theorem FiniteChoice.admits (choice : FiniteChoice) (scalar : Semantics.Exact.Scalar) :
+    choice.admitted scalar :=
+  match choice with
+  | .membership paradigm => finite_admitted paradigm scalar
+  | .includeR3 => ⟨finite_admitted .r3 scalar, finite_admitted .rInfinity scalar⟩
+
 structure FiniteSelection (mode : NativeContext.Mode) where
-  paradigm : Paradigm
+  choice : FiniteChoice
   eligible : supportsFiniteSelection mode = true
-  admits : ∀ scalar, finiteAdmitted paradigm scalar
+  admits : ∀ scalar, choice.admitted scalar
 
 structure Request where
   obligation : NativeContext.Mode
@@ -34,19 +53,26 @@ private def readSelector (name : String) :
     return ⟨mode, none⟩
   | [base, domain] =>
     let mode ← NativeContext.Mode.parse base
-    let paradigm ← match domain with
-      | "R_3" => some .r3
-      | "R_infty" => some .rInfinity
+    let choice ← match domain with
+      | "R_3" => some (.membership .r3)
+      | "R_infty" => some (.membership .rInfinity)
+      | "R_3-inclusion" => some .includeR3
       | _ => none
     if eligible : supportsFiniteSelection mode = true then
-      return ⟨mode, some ⟨paradigm, eligible, finite_admitted paradigm⟩⟩
+      return ⟨mode, some ⟨choice, eligible, choice.admits⟩⟩
     else none
   | _ => none
 
 private def Request.selector (request : Request) : String :=
   match request.finiteSelection with
   | none => request.obligation.name
-  | some selection => request.obligation.name ++ "+" ++ selection.paradigm.name
+  | some selection => request.obligation.name ++ "+" ++ selection.choice.name
+
+private def Request.includesR3 (request : Request) : Prop :=
+  request.finiteSelection.map FiniteSelection.choice = some .includeR3
+
+instance (request : Request) : Decidable request.includesR3 :=
+  inferInstanceAs (Decidable (_ = _))
 
 /-- QLR1, work and two little-endian string lengths, exact product and
 obligation, then the complete inner packet. Its own reader binds edition,
@@ -76,7 +102,34 @@ def read (bytes : ByteArray) : Except Gate.Error Request := do
 
 def check (request : Request) :
     Except Gate.Error (NativeContext.Decision request.obligation) × Nat :=
-  (NativeContext.run request.obligation productVersion request.packet).run request.work
+  let checked := (NativeContext.run request.obligation productVersion request.packet).run request.work
+  match checked with
+  | (.ok decision, left) =>
+    if request.includesR3 ∧ decision.scope ≠ .execution then (.error .packet, left) else checked
+  | _ => checked
+
+private theorem checked_obligation (request : Request)
+    (decision : NativeContext.Decision request.obligation) (left : Nat)
+    (ok : check request = (.ok decision,left)) :
+    (NativeContext.run request.obligation productVersion request.packet).run request.work =
+      (.ok decision,left) ∧ (request.includesR3 → decision.scope = .execution) := by
+  unfold check at ok
+  cases original : (NativeContext.run request.obligation productVersion request.packet).run request.work with
+  | mk result remaining =>
+    rw [original] at ok
+    cases result with
+    | error error =>
+      change (Except.error error, remaining) = (Except.ok decision, left) at ok
+      cases ok
+    | ok value =>
+      by_cases refused : request.includesR3 ∧ value.scope ≠ .execution
+      · simp [refused] at ok
+      · simp only [if_neg refused] at ok
+        cases ok
+        exact ⟨rfl, fun included => by
+          by_cases execution : decision.scope = .execution
+          · exact execution
+          · exact False.elim (refused ⟨included, execution⟩)⟩
 
 def resultLines (requestBytes : ByteArray) (lines : List String) : List String :=
   "qleisli.native-result 4" :: RequestDigest.sha256 requestBytes :: lines
@@ -110,7 +163,7 @@ theorem source_binding (request : Request)
       NativeContext.scope request.obligation decision.value = input.scope := by
   obtain ⟨input, parsed, _, edition, scope, checked, checkedScope⟩ :=
     NativeContext.run_binding request.obligation productVersion request.packet decision
-      request.work left source ok
+      request.work left source (checked_obligation request decision left ok).1
   exact ⟨input, parsed, edition, scope, checked, checkedScope⟩
 
 /-- An accepted finite selection retains the original checked obligation and
@@ -119,20 +172,22 @@ theorem finite_binding (request : Request) (selection : FiniteSelection request.
     (selected : request.finiteSelection = some selection)
     (decision : NativeContext.Decision request.obligation) (left : Nat)
     (ok : check request = (.ok decision,left)) :
-    request.selector = request.obligation.name ++ "+" ++ selection.paradigm.name ∧
+    request.selector = request.obligation.name ++ "+" ++ selection.choice.name ∧
     (∃ input, Packet.read request.packet = .ok input ∧ decision.edition = input.edition ∧
       decision.scope = input.scope ∧
       (NativeContext.check request.obligation request.packet).run request.work =
         (.ok decision.value,left) ∧
       NativeContext.scope request.obligation decision.value = input.scope) ∧
-    (∀ scalar, finiteAdmitted selection.paradigm scalar) := by
+    (∀ scalar, selection.choice.admitted scalar) ∧
+    (selection.choice = .includeR3 → decision.scope = .execution) := by
   have source : request.obligation ≠ .openQasmPlacement := by
     intro wrong
     have eligible := selection.eligible
     rw [wrong] at eligible
     contradiction
   exact ⟨by simp [Request.selector, selected],
-    source_binding request decision left source ok, selection.admits⟩
+    source_binding request decision left source ok, selection.admits, fun included =>
+      (checked_obligation request decision left ok).2 (by simp [Request.includesR3, selected, included])⟩
 
 #print axioms finite_binding
 

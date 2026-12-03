@@ -164,9 +164,31 @@ impl Mode {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum FiniteChoice {
+    Admit(CoefficientParadigm),
+    IncludeR3,
+}
+
+impl FiniteChoice {
+    pub(super) fn paradigm(self) -> CoefficientParadigm {
+        match self {
+            Self::Admit(paradigm) => paradigm,
+            Self::IncludeR3 => CoefficientParadigm::RInfinity,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Admit(paradigm) => paradigm.as_str(),
+            Self::IncludeR3 => "R_3-inclusion",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct VerificationMode {
     pub(super) base: Mode,
-    selection: Option<CoefficientParadigm>,
+    selection: Option<FiniteChoice>,
 }
 
 impl From<Mode> for VerificationMode {
@@ -179,7 +201,7 @@ impl From<Mode> for VerificationMode {
 }
 
 impl VerificationMode {
-    pub(super) fn new(base: Mode, selection: Option<CoefficientParadigm>) -> Result<Self> {
+    pub(super) fn new(base: Mode, selection: Option<FiniteChoice>) -> Result<Self> {
         if selection.is_some() && !base.supports_finite_selection() {
             return Err(Error::format(
                 "native mode does not support a coefficient selection",
@@ -192,17 +214,18 @@ impl VerificationMode {
         let Some((base, selection)) = argument.split_once('+') else {
             return Ok(Mode::parse(argument)?.into());
         };
-        let paradigm = match selection {
-            "R_3" => CoefficientParadigm::R3,
-            "R_infty" => CoefficientParadigm::RInfinity,
+        let choice = match selection {
+            "R_3" => FiniteChoice::Admit(CoefficientParadigm::R3),
+            "R_infty" => FiniteChoice::Admit(CoefficientParadigm::RInfinity),
+            "R_3-inclusion" => FiniteChoice::IncludeR3,
             _ => return Err(Error::format("unknown native coefficient selection")),
         };
-        Self::new(Mode::parse(base)?, Some(paradigm))
+        Self::new(Mode::parse(base)?, Some(choice))
     }
 
     pub(super) fn argument(self) -> Cow<'static, str> {
         match self.selection {
-            Some(paradigm) => format!("{}+{}", self.base.argument(), paradigm.as_str()).into(),
+            Some(choice) => format!("{}+{}", self.base.argument(), choice.name()).into(),
             None => self.base.argument().into(),
         }
     }
@@ -226,14 +249,14 @@ impl CheckedContext {
         self.mode.base.argument()
     }
 
-    pub(super) fn finite_selection(self) -> Option<CoefficientParadigm> {
+    pub(super) fn finite_selection(self) -> Option<FiniteChoice> {
         self.mode.selection
     }
 
     pub(super) fn finite_paradigm(self) -> Option<CoefficientParadigm> {
         match self.mode.base {
             Mode::FiniteCoefficient(paradigm) => Some(paradigm),
-            _ => self.finite_selection(),
+            _ => self.finite_selection().map(FiniteChoice::paradigm),
         }
     }
 
@@ -284,6 +307,7 @@ pub(super) fn parse(
         return Err(Error::format("truncated or trailing native response"));
     }
     if !mode.base.permits(scope)
+        || mode.selection == Some(FiniteChoice::IncludeR3) && scope != Scope::Execution
         || fields[1] != mode.base.status()
         || fields[2] != edition.as_str()
         || fields[3] != env!("CARGO_PKG_VERSION")

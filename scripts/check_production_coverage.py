@@ -2076,7 +2076,7 @@ PATHS['foreign-export']['tests'].extend([
 PATHS['ordinary-acceptance']['source_bindings'].extend([
     dict(path='src/interchange/native.rs', markers=[
         'pub fn check_program(',
-        'let mode = program.native.mode();',
+        '.check_retained_program(program, program.native.mode())',
         '.subject(program.artifact(), program.request())?',
         'let graph = match mode', '"--runtime-root-check" => {',
         'program.execution_view_description()?',
@@ -2240,17 +2240,21 @@ PATHS['finite-coefficient-selection'] = path_rule(
         ('lean-kernel/Protocol/VerificationRequest.lean', [
             'let some ⟨obligation, finiteSelection⟩ := readSelector name',
             'supportsFiniteSelection mode = true',
-            'check request', 'some request.selector', 'theorem finite_binding ']),
+            'check request', 'some request.selector', 'theorem finite_binding ',
+            'finiteAdmitted .r3 scalar ∧ finiteAdmitted .rInfinity scalar',
+            'request.includesR3 ∧ decision.scope ≠ .execution']),
         ('src/interchange/native_context.rs', [
             "argument.split_once('+')", 'base.supports_finite_selection()', 'fields[4] != mode.argument()']),
         ('src/interchange/native.rs', [
             'VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?',
-            '.rechecking(program.native.context)?', 'decision.context.finite_paradigm()']),
+            '.rechecking(program.native.context)?', 'decision.context.finite_paradigm()',
+            'pub fn check_r3_inclusion(', 'Some(FiniteChoice::IncludeR3)']),
         ('src/interchange/process.rs', ['sha256(&request)', 'strip_prefix(frame.as_bytes())']),
     ], [('tests/cli_json.rs', 'project_and_raw_commands_report_the_lean_selected_coefficient_domain'),
         ('tests/selected_source_cli.rs', 'selected_raw_uses_the_native_coefficient_selection_through_execution'),
         ('src/interchange/native/runtime.rs', 'finite_reply_requires_the_same_obligation_and_selected_domain'),
-        ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain')])
+        ('src/interchange/native/recheck_tests.rs', 'recheck_uses_the_original_coefficient_domain'),
+        ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view')])
 
 # Main routes all native modes through this common adapter. The retained older
 # IO modules above remain in the source/audit inventory; their existence is not

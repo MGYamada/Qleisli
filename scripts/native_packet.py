@@ -110,7 +110,7 @@ def parse_reply(output, *, edition, product, mode, scope):
     base, separator, domain = mode.partition('+')
     if (edition != '2026' or not product or base not in MODES
             or scope not in ('inspection', 'execution', 'caller')
-            or separator and (base not in FINITE_MODES or domain not in DOMAINS)):
+            or separator and (base not in FINITE_MODES or domain not in DOMAINS | {'R_3-inclusion'})):
         raise ValueError('invalid explicit native invocation context')
     fields = output.decode('ascii').split('\n')
     if fields[:1] != ['qleisli.native-result 3']:
@@ -119,6 +119,7 @@ def parse_reply(output, *, edition, product, mode, scope):
         return Reply('error', None, (fields[2],))
     claim, scopes = MODES[base]
     if (len(fields) < 8 or fields[-1] != '' or scope not in scopes
+            or domain == 'R_3-inclusion' and scope != 'execution'
             or fields[1:6] != [claim, edition, product, mode, scope]):
         raise ValueError('native reply context disagrees with the invocation')
     payload = tuple(fields[6:-1])

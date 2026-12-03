@@ -26,7 +26,7 @@ pub use reporting::NativeDecisionSummary;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::native_context::{CheckedContext, Mode, VerificationMode};
+use super::native_context::{CheckedContext, FiniteChoice, Mode, VerificationMode};
 use super::{Encoder, Error, Imported, Result, RootInterface, Version};
 use crate::edition::Edition;
 use crate::ir::RawProgram;
@@ -50,7 +50,7 @@ pub(crate) struct Subject {
     request: Option<Arc<[u8]>>,
     checker: PathBuf,
     decisions: Option<DecisionLog>,
-    finite_selection: Option<CoefficientParadigm>,
+    finite_selection: Option<FiniteChoice>,
 }
 
 impl Subject {
@@ -71,7 +71,7 @@ impl NativeChecked {
             edition: self.edition(),
             executable: self.checker().to_owned(),
             decisions: self.subject.decisions.clone(),
-            finite_selection: self.context.finite_paradigm(),
+            finite_selection: self.context.finite_paradigm().map(FiniteChoice::Admit),
         }
     }
     pub fn edition(&self) -> Edition {
@@ -180,7 +180,7 @@ pub struct Kernel {
     edition: Edition,
     executable: PathBuf,
     decisions: Option<DecisionLog>,
-    finite_selection: Option<CoefficientParadigm>,
+    finite_selection: Option<FiniteChoice>,
 }
 
 /// Metadata for a fresh native decision and its decoded execution view.
@@ -224,12 +224,13 @@ impl Kernel {
 
     /// Select the exact domain for finite checks issued by this checker.
     pub fn with_coefficient_paradigm(mut self, paradigm: CoefficientParadigm) -> Self {
-        self.finite_selection = Some(paradigm);
+        self.finite_selection = Some(FiniteChoice::Admit(paradigm));
         self
     }
 
     fn rechecking(&self, original: CheckedContext) -> Result<Self> {
-        if self.finite_selection.is_some() && self.finite_selection != original.finite_paradigm() {
+        let selected = self.finite_selection.map(FiniteChoice::paradigm);
+        if selected.is_some() && selected != original.finite_paradigm() {
             return Err(Error::new(
                 "coefficient_domain",
                 "the requested paradigm differs from the original native decision",
@@ -292,7 +293,7 @@ impl Kernel {
     ) -> Result<Checked> {
         if self
             .finite_selection
-            .is_some_and(|selection| selection != paradigm)
+            .is_some_and(|selection| selection.paradigm() != paradigm)
         {
             return Err(Error::new(
                 "coefficient_domain",
@@ -323,13 +324,47 @@ impl Kernel {
     /// All nested evidence and both branch arms reach the kernel. Modes whose
     /// complete typed request view is not retained here reject without erasure.
     pub fn check_program(&self, program: &AcceptedProgram) -> Result<Checked> {
+        self.rechecking(program.native.context)?
+            .check_retained_program(program, program.native.mode())
+    }
+
+    /// Recheck an immutable finite R₃ execution handle under canonical inclusion
+    /// into R∞. The original artifact, typed request and execution view are
+    /// compared by Lean before issuing the target handle.
+    pub fn check_r3_inclusion(&self, source: &AcceptedProgram) -> Result<Checked> {
+        use super::native_packet::Scope;
+        if source.coefficient_paradigm() != Some(CoefficientParadigm::R3)
+            || source.native.context.scope() != Scope::Execution
+        {
+            return Err(Error::new(
+                "coefficient_domain",
+                "canonical inclusion requires an explicit R_3 execution decision",
+            ));
+        }
+        if self.finite_selection == Some(FiniteChoice::Admit(CoefficientParadigm::R3)) {
+            return Err(Error::new(
+                "coefficient_domain",
+                "canonical inclusion requires R_infty as the target",
+            ));
+        }
+        let mode = match source.native.mode() {
+            "--qirf-r3-check" => "--qirf-native",
+            mode => mode,
+        };
+        Self {
+            finite_selection: Some(FiniteChoice::IncludeR3),
+            ..self.clone()
+        }
+        .check_retained_program(source, mode)
+    }
+
+    fn check_retained_program(&self, program: &AcceptedProgram, mode: &str) -> Result<Checked> {
         if program.edition() != self.edition {
             return Err(Error::new(
                 "edition",
                 "accepted program belongs to a different edition",
             ));
         }
-        let mode = program.native.mode();
         // Compare the exact immutable graph and metadata the caller will keep
         // using. Decoding the original artifact again would compare a different
         // allocation and could hide a divergent retained execution view.
@@ -371,9 +406,7 @@ impl Kernel {
                 ));
             }
         };
-        let subject = self
-            .rechecking(program.native.context)?
-            .subject(program.artifact(), program.request())?;
+        let subject = self.subject(program.artifact(), program.request())?;
         let native = Self::submit_subject(
             subject,
             mode,
@@ -790,6 +823,12 @@ impl AcceptedProgram {
     /// Coefficient selection confirmed in the retained native execution decision.
     pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
         self.native.context.finite_paradigm()
+    }
+
+    /// The source domain recorded by a fresh finite canonical inclusion check.
+    pub fn coefficient_inclusion_source(&self) -> Option<CoefficientParadigm> {
+        (self.native.context.finite_selection() == Some(FiniteChoice::IncludeR3))
+            .then_some(CoefficientParadigm::R3)
     }
 
     pub(crate) fn has_raw_execution_check(&self) -> bool {

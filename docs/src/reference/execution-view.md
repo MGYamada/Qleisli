@@ -438,6 +438,15 @@ choices before sparse wire capacity limits apply. The Lean theorem
 interpretations on all coordinate tuples, including their global phase.
 Higher dyadic phases use the selected hierarchy profile.
 
+`native::Kernel::check_r3_inclusion` takes a live finite `R_3` execution
+handle. It submits the same artifact, complete original request and retained
+execution view with the `+R_3-inclusion` selector. Lean checks the original
+obligation and execution scope and establishes admission in both domains for
+each exact finite coefficient. Both interpretations use the same embedded
+basis terms. The new handle records `R_infty` and the `R_3` inclusion source.
+Rechecking it repeats the inclusion selector. The method supports ordinary
+Raw execution and typed roots that retain their complete request view.
+
 When migrating a finite artifact between QIRF versions, the Rust adapter
 submits the original and converted bytes under scope 1 with the same request
 and canonical `finite-graph` view. Lean independently reconstructs both

@@ -185,6 +185,20 @@ mod tests {
         ] {
             assert_eq!(check(&altered).err().unwrap().code, "format");
         }
+        let inclusion = VerificationMode::parse("--ordinary-root-check+R_3-inclusion").unwrap();
+        let validation = |reply: &str| {
+            response_bound(
+                reply.as_bytes(),
+                true,
+                Scope::Execution,
+                Edition::E2026,
+                inclusion,
+            )
+        };
+        assert!(validation(&reply).is_err());
+        let included = reply.replace("+R_infty", "+R_3-inclusion");
+        assert!(validation(&included).is_ok());
+        assert!(check(&included).is_err());
         for selector in [
             "--hierarchy-pending+R_infty",
             "--qirf-r3-check+R_infty",
