@@ -126,7 +126,7 @@ and the second is zero. With the same reflection, the simulator reports
 
 You have built one Grover iteration for a search with one marked input
 among four. You can see how the bundled example packages that iteration
-as a reusable function in `$QLEISLI_REPO/examples/grover/search.qli`.
+as a reusable function in the [v0.3.0 Grover example](https://github.com/MGYamada/Qleisli/blob/v0.3.0/examples/grover/search.qli).
 The [standard library reference](../reference/stdlib.md) describes the
 operations used here. The [v1 algorithm goals](../imaginary-v1/index.md#marked-search)
 describe the larger search problem.

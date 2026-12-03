@@ -31,6 +31,8 @@ development milestones from the scope of their evidence.
 - Keep the historical v0.2.9 debt-repayment source map in the full source
   archive and omit it from registry packaging to stay under 10 MB.
 
+- Document the published compiler and matching native checker in a shared
+  installation guide for the README and Book (#284).
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).

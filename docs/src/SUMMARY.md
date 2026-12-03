@@ -4,6 +4,7 @@
 
 # Learning Qleisli
 
+- [Installing Qleisli](learn/install.md)
 - [Measuring your first qubit](learn/first-qubit.md)
 - [Following a quantum owner](learn/ownership.md)
 - [Building a Bell pair](learn/bell-pair.md)

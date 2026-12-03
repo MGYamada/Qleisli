@@ -12,10 +12,11 @@ contracts. Its Rust frontend produces IR checked independently by a native
 Lean verifier. Human-written and AI-generated programs use the same checks.
 Qleisli is [pronounced exactly like Kleisli](docs/src/reference/project-identity.md).
 
-**Development version: 0.3.0**.
+**Current stable release: [v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0).**
 
-[v0.3.0-beta](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
-was published as a public prerelease on 2026-11-20.
+Follow the [installation guide](docs/src/learn/install.md) to install the
+versioned `qleisli` CLI and select its matching native checker. Then try
+the Bell-pair example below or [measure your first qubit](docs/src/learn/first-qubit.md).
 
 ## Reporting issues
 
@@ -55,7 +56,7 @@ edition = "2026"
 ```
 <!-- /quickstart:manifest -->
 
-With an already configured compatible compiler and native verifier:
+With the CLI and native checker configured:
 
 ```sh
 qleisli check bell
@@ -66,13 +67,6 @@ qleisli sample bell --shots=8 --seed=0
 The reference simulation returns `00` and `11` with probabilities approximately
 0.5 each. These are simulated results. Measurement consumes its quantum owner;
 reusing that owner is rejected. The standard library is embedded.
-
-## Distribution
-
-**macOS distribution is under consideration.**
-
-Checking and execution require a compatible native Lean verifier. A missing,
-incompatible or failing verifier rejects without a fallback or automatic download.
 
 ## Experimental adapters
 

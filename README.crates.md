@@ -13,9 +13,10 @@ frontend and independent native Lean verifier support small reference simulation
 Package version: **0.3.0**.
 Package, executable and Rust library name: **`qleisli`**.
 
-The [beta crate](https://crates.io/crates/qleisli/0.3.0-beta) and its
-[GitHub prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
-are available.
+The [stable v0.3.0 release](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0)
+provides matching native verifier archives for Linux x86_64 and Apple Silicon.
+Follow the [installation guide](https://github.com/MGYamada/Qleisli/blob/main/docs/src/learn/install.md)
+to install the CLI and select the verifier.
 
 ## Edition
 
@@ -58,13 +59,6 @@ qleisli sample bell --shots=8 --seed=0
 The reference simulation returns `00` and `11` with probabilities approximately
 0.5 each. These are simulated results. Measurement consumes its quantum owner;
 reusing that owner is rejected. The standard library is embedded.
-
-## Distribution
-
-**macOS distribution is under consideration.**
-
-Checking and execution require a compatible native Lean verifier. A missing,
-incompatible or failing verifier rejects without a fallback or automatic download.
 
 ## Experimental adapters
 
