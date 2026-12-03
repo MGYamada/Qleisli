@@ -32,3 +32,11 @@ The archive, its audited native manifest, and the manifest's source and
 payload hashes were verified before extraction. The checker SHA-256 was
 `23e80515335af2d08ce3df8b06e46a2075960ce5437bcc39df7ebdd2b59e2e42`.
 Recorded commands and temporary paths are inert history.
+
+## Project manifests
+
+| Source | First attempt | Import repair |
+| --- | --- | --- |
+| Eighth root | [Manifest](attempt-01/eighth/Qlirgo.toml) | [Manifest](attempt-02/eighth/Qlirgo.toml) |
+| Reduced eighth root | [Manifest](attempt-01/reduced-eighth/Qlirgo.toml) | [Manifest](attempt-02/reduced-eighth/Qlirgo.toml) |
+| Sixteenth root | [Manifest](attempt-01/sixteenth/Qlirgo.toml) | [Manifest](attempt-02/sixteenth/Qlirgo.toml) |
