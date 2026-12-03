@@ -83,6 +83,8 @@ development milestones from the scope of their evidence.
 - Specify the internal Source Evidence Checker obligation set and exercise
   occurrence-specific diagnostic handoff with bounded Lean and Rust fixtures
   (#628).
+- Document the published compiler and matching native checker in a shared
+  installation guide for the README and Book (#284).
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).
