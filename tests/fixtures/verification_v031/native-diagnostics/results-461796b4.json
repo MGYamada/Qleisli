@@ -1,0 +1,3571 @@
+{
+  "format": "qleisli.native-diagnostic-replay",
+  "version": 1,
+  "status": "passed",
+  "source_commit": "461796b474895b27c890dd35ab1ee75484e38d1d",
+  "native_protocol": 4,
+  "baseline_sha256": "3b5f3bf8d5d7311114b302bfe78e3eb0ec76ef4700af6b8fe4cf339bf6d1c699",
+  "expectations_sha256": "97c9523dcf6db8851b3679499759414c8b330e383e8f84336ccc396bcb8cb4de",
+  "binary_sha256": {
+    "cli": "ab58dbd01a06512246474c80f75d0ffc43891e35079303329bd8bfbc5cc8dd43",
+    "runner": "46c597e1052fc6465e4955a66d4f6185329b4a71bd4f77e305ce1fbf0fe58c5b",
+    "kernel": "22c2492add9a092ba22e86afd300d331c2846843044f8c64702c5781cb439491"
+  },
+  "observations": [
+    {
+      "name": "pure/dirty_auxiliary",
+      "artifact_sha256": "3ec42e4f293f4bcd3336fa6d2870b708e74a128d47de593cff7fb5400f14f897",
+      "request_sha256": null,
+      "observed": {
+        "index": 181,
+        "origin": "native-rejection",
+        "native_code": "clean_workspace",
+        "cli_code": "contract"
+      },
+      "admission_diagnostic_code": "contract"
+    },
+    {
+      "name": "pure/wrong_logical",
+      "artifact_sha256": "19bce56742e3fdaeecc321501e88c64fe18a297db7edd9504917fa02d33d8eab",
+      "request_sha256": null,
+      "observed": {
+        "index": 182,
+        "origin": "native-rejection",
+        "native_code": "clean_workspace",
+        "cli_code": "contract"
+      },
+      "admission_diagnostic_code": "contract"
+    },
+    {
+      "name": "pure/changed_predicate",
+      "artifact_sha256": "b9dae5661666cc58927b6891bdf86ca422890dff684888bd51aff6af265435d8",
+      "request_sha256": null,
+      "observed": {
+        "index": 183,
+        "origin": "native-rejection",
+        "native_code": "clean_workspace",
+        "cli_code": "contract"
+      },
+      "admission_diagnostic_code": "contract"
+    },
+    {
+      "name": "pure/missing_dependency",
+      "artifact_sha256": "07080c610f2b40bbe7476d1c759035d35bbfa98e409ff89034583d6f739d8a90",
+      "request_sha256": null,
+      "observed": {
+        "index": 191,
+        "origin": "native-rejection",
+        "native_code": "invalid_ir",
+        "cli_code": "invalid_ir"
+      },
+      "admission_diagnostic_code": "invalid_ir"
+    },
+    {
+      "name": "json/empty",
+      "artifact_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "request_sha256": null,
+      "observed": {
+        "index": 297,
+        "origin": "proposal-bound",
+        "native_code": null,
+        "cli_code": "limit"
+      },
+      "admission_diagnostic_code": "limit"
+    },
+    {
+      "name": "json/truncated",
+      "artifact_sha256": "04eb4330cc97bbe74e7a87cf980ff29de5143ec8780665ab7319a9a836c87066",
+      "request_sha256": null,
+      "observed": {
+        "index": 298,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/trailing",
+      "artifact_sha256": "5ed9755bd83083a147d9ef6d8b9abdcd96d9cca4599b6dfd5901d6c7707b9658",
+      "request_sha256": null,
+      "observed": {
+        "index": 299,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/duplicate-key",
+      "artifact_sha256": "d861b9031d7f79ccf0c9fb3d5eef49e5d27a672aa2ec118e9ebdbfcd3cf81411",
+      "request_sha256": null,
+      "observed": {
+        "index": 300,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/fractional-version",
+      "artifact_sha256": "cf9fe20a4681d097d709e613afeb5d5c44901f96c68e5e16ebc41ba8463fadc2",
+      "request_sha256": null,
+      "observed": {
+        "index": 301,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/negative-version",
+      "artifact_sha256": "ffa0107d20cc15f76f9fe75a8a0114ab6efd9094c6fdaf2f78585126001a45fc",
+      "request_sha256": null,
+      "observed": {
+        "index": 302,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/leading-zero",
+      "artifact_sha256": "fed17ad14054ced7e44229a71e8d358cb0d5e2b4f2c693deb872648f2ffc52aa",
+      "request_sha256": null,
+      "observed": {
+        "index": 303,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/invalid-utf8",
+      "artifact_sha256": "1264320e839c91e6a10a94d448c5bddb01ea86fe650e97d287aaa429e471d7bf",
+      "request_sha256": null,
+      "observed": {
+        "index": 304,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/non-object",
+      "artifact_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "request_sha256": null,
+      "observed": {
+        "index": 305,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/version/3",
+      "artifact_sha256": "58c0c6a2f524e8ee9b6b4439b03793a306836bc8e46623d281351012e1600915",
+      "request_sha256": null,
+      "observed": {
+        "index": 308,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/root/-1",
+      "artifact_sha256": "b93e449ace6e03f4f8c65f0989d74382732ce0a31073d0aed56b89b3c2be784f",
+      "request_sha256": null,
+      "observed": {
+        "index": 309,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/root/4294967296",
+      "artifact_sha256": "06d3a31e188af4304d9e2dac54d28b6ab69fc2cbea5e770873b8535b02e1a2cf",
+      "request_sha256": null,
+      "observed": {
+        "index": 310,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/profile/unknown",
+      "artifact_sha256": "caf091d8faa66f89e1c4cf6b4372367350accccf7e3e48cfa9584dd47a27abab",
+      "request_sha256": null,
+      "observed": {
+        "index": 311,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "json/programs/[]",
+      "artifact_sha256": "a5088cff7646313e0db4056265a953d9eede60d3722d268e840f4696ab8dd208",
+      "request_sha256": null,
+      "observed": {
+        "index": 312,
+        "origin": "native-rejection",
+        "native_code": "invalid_ir",
+        "cli_code": "invalid_ir"
+      },
+      "admission_diagnostic_code": "invalid_ir"
+    },
+    {
+      "name": "json/accepted/True",
+      "artifact_sha256": "6ec55a8363ed52feb9eed218390ee248e2007dfee3e792f399e2e516f868e462",
+      "request_sha256": null,
+      "observed": {
+        "index": 313,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "request-json/truncated",
+      "artifact_sha256": "c501d8a02e31cfe95df16106b904568354e6b77970f2d005dd41cbf77138ae05",
+      "request_sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+      "observed": {
+        "index": 314,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "request-json/duplicate",
+      "artifact_sha256": "c501d8a02e31cfe95df16106b904568354e6b77970f2d005dd41cbf77138ae05",
+      "request_sha256": "fb735be231a56558d73953971b93216b409366469e5ca623cbed063e1d7afa18",
+      "observed": {
+        "index": 315,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "request-json/unknown",
+      "artifact_sha256": "c501d8a02e31cfe95df16106b904568354e6b77970f2d005dd41cbf77138ae05",
+      "request_sha256": "fa6ff50178b5c24e66ffe820b7e407291a058b3d40c743f9a209a7f4fed17a22",
+      "observed": {
+        "index": 316,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/0/pure/random_phase_control_28/programs/0/operations/0/steps/0/action/indices/0",
+      "artifact_sha256": "fa5af2c561b7c1b57b0858574626c60cb5f00b0d28b4aa3df1e360a9d34866e6",
+      "request_sha256": null,
+      "observed": {
+        "index": 317,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/2/corpus/quantum_katas/bell_change_zx2/programs/0/operations/0/wire",
+      "artifact_sha256": "e71879e3755d146d9bc0dff8be6270eae56e810c405f44b6dd76405e4c35321f",
+      "request_sha256": null,
+      "observed": {
+        "index": 319,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/3/corpus/quantum_katas/bell_singlet2/programs/0/operations/7/tag",
+      "artifact_sha256": "8289a293561d174eca17c92e4267ce5aad3215fbdb5563a7cac552ac751d3884",
+      "request_sha256": null,
+      "observed": {
+        "index": 320,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/4/corpus/qualtran/xor2/programs/0/operations/4/left",
+      "artifact_sha256": "121bede95b5e187407f58c4e85ce4258d737b86845a62a120838e07197cc8187",
+      "request_sha256": null,
+      "observed": {
+        "index": 321,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/6/corpus/quantum_katas/two_bitstrings3/programs/0/operations/7/tag",
+      "artifact_sha256": "7eb34a63a953553ae7ccf3926356a1c809eaed9015f530e313eb25a1a87aacc9",
+      "request_sha256": null,
+      "observed": {
+        "index": 323,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/11/pure/random_phase_control_33/programs/0/operations/0/steps/1/action/permutation/0",
+      "artifact_sha256": "a273f5a4210a951809c5a4069065a8d247a9f28c74b5016c747bea8ea36406e3",
+      "request_sha256": null,
+      "observed": {
+        "index": 328,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/13/corpus/pennylane_demos/qaoa_edge_layer2/programs/0/operations/7/steps/0",
+      "artifact_sha256": "6ff4fd15489d79c1e3f66f8dfa8e2e9cb51369874afcaf1c4be741958b7aedeb",
+      "request_sha256": null,
+      "observed": {
+        "index": 330,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/14/pure/random_phase_control_0/programs/0/declared_effect",
+      "artifact_sha256": "7466f7378ba309d2dc8e2ed4d216436dfbd90fc29a67754b8723592dfb15bffd",
+      "request_sha256": null,
+      "observed": {
+        "index": 331,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/15/observation/nested_scope_False/programs/0/operations/0/else_ops/0/output",
+      "artifact_sha256": "d9439c50caaa7c2304e3a39a33e31864b6d397eafe60a1074b35cfba60601521",
+      "request_sha256": null,
+      "observed": {
+        "index": 332,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/18/pure/random_phase_control_24/programs/0/operations/0/tag",
+      "artifact_sha256": "11fa19928907e8e632c17e944c8e2eaba33439e34b726dc80d3d1d5a88a6ef9e",
+      "request_sha256": null,
+      "observed": {
+        "index": 335,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/19/corpus/quantum_katas/qpe3/programs/0/operations/33",
+      "artifact_sha256": "8936da8757de416e115495c63ce17423616fe540f46193a15e944b1ec8e9a380",
+      "request_sha256": null,
+      "observed": {
+        "index": 336,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/22/pure/random_phase_control_38/programs/0/operations/0/output",
+      "artifact_sha256": "416ffc408db8b74eee8e57120e3bcc53e40ab56785dc349e9a111e0251eabcd4",
+      "request_sha256": null,
+      "observed": {
+        "index": 339,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/23/pure/injective_lift/programs/0/quantum_outputs/0",
+      "artifact_sha256": "24aff6bb53f4a4d0bebf97fe17f0e7801dcaebb29b4955eecdf8730847f05245",
+      "request_sha256": null,
+      "observed": {
+        "index": 340,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/24/corpus/quantum_katas/odd_parity3/programs/0/operations/4/tag",
+      "artifact_sha256": "cda843dfcc7d15c9f9f6bcfcf353c92c06a4c179a1fcc9ec6807572de22367ef",
+      "request_sha256": null,
+      "observed": {
+        "index": 341,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/25/pure/certified_[1, 1]/programs/0/operations/0/logical_steps/0/action/tag",
+      "artifact_sha256": "a80e0d9ffa5e6c39f3bea6b4cd5f8e0108c8a3334ff07b0f8810ee9ba3a5e724",
+      "request_sha256": null,
+      "observed": {
+        "index": 342,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/29/corpus/qualtran/reflection_zero2/programs/0/operations/14/output",
+      "artifact_sha256": "d0cc7a9a49292c6082bbc5d786fc1257785bd06944ba0709381e5de3ca23aef3",
+      "request_sha256": null,
+      "observed": {
+        "index": 346,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/30/pure/random_phase_control_27/programs/0/quantum_outputs/0",
+      "artifact_sha256": "b7b28d6a9eebb216d061b4cdec4d5602b7c291c53d1414207a3be1841aeb2f88",
+      "request_sha256": null,
+      "observed": {
+        "index": 347,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/31/corpus/quantum_katas/two_bitstrings3/programs/0/operations/10/right",
+      "artifact_sha256": "cfaeed32c6c1beaa67fc59281454a54a21fffbb637429f241d7c063df5f6689b",
+      "request_sha256": null,
+      "observed": {
+        "index": 348,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/32/corpus/quantum_katas/qpe3/programs/0/operations/5/tag",
+      "artifact_sha256": "e82aa8b2ae5ad11b372acb278c24e7303df88b607e5c4135c66c4a695579d8bf",
+      "request_sha256": null,
+      "observed": {
+        "index": 349,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/35/tests/fixtures/verification_v022/source/examples_feedback.qirf/programs/0/operations/3",
+      "artifact_sha256": "8065b1166e9de33c59b6af5f9155f5f6c027113e172cc8c76760d5ced125b98f",
+      "request_sha256": null,
+      "observed": {
+        "index": 351,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/36/observation/pure_branch_False/root_interface",
+      "artifact_sha256": "79ef3ea586bb9f185bdd4b5617594bb41120958dd54c563e9bc2d4c4d06f038e",
+      "request_sha256": null,
+      "observed": {
+        "index": 352,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/40/pure/random_phase_control_5/programs/0/operations/0/steps/0",
+      "artifact_sha256": "238b39ae4f205049e5eeb03988c261219ef25ed07530a19e7012b091552f33fa",
+      "request_sha256": null,
+      "observed": {
+        "index": 356,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/42/tests/fixtures/verification_v022/source/corpus_qualtran_bitwise_not2.qirf/programs/0/operations/10/tag",
+      "artifact_sha256": "f19a806ca8510546d19613666b17ab8db974296fff2bae0360806da394149cad",
+      "request_sha256": null,
+      "observed": {
+        "index": 358,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/43/pure/protected_phase/programs/0/operations/0/use_ops/0/controls/0/bit/index",
+      "artifact_sha256": "fc908c2dde9a81e7dae2eebe8a2b6b5507af9769b7a8afca5915078ec863331f",
+      "request_sha256": null,
+      "observed": {
+        "index": 359,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/45/corpus/qualtran/reflection_minus1/programs/0/operations/4/steps/2/action/tag",
+      "artifact_sha256": "dbe74fcb7d81ef0d186a205645ee22bc340aa808ba422775587ee9cefaa8a0e9",
+      "request_sha256": null,
+      "observed": {
+        "index": 361,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/47/tests/fixtures/verification_v022/finite/unit_phase.v1.qirf/root_interface/input/tag",
+      "artifact_sha256": "3949cef6d4eda5cfd1fe785e3ecbd6f9b10e46fcac729f02a5cfbb4e055c90d0",
+      "request_sha256": null,
+      "observed": {
+        "index": 363,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/51/pure/random_phase_control_24/programs/0/operations/0/steps/1/action",
+      "artifact_sha256": "6a3cef96f36cc4585683717e9ae06bca0f08410f85871d3c7982b1df74a0faf9",
+      "request_sha256": null,
+      "observed": {
+        "index": 366,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/54/observation/classical_truth_00/programs",
+      "artifact_sha256": "75d670515d1af0b5c479a84f86bc530d370473e26994e21c4d620c41fa2a822c",
+      "request_sha256": null,
+      "observed": {
+        "index": 369,
+        "origin": "native-rejection",
+        "native_code": "invalid_ir",
+        "cli_code": "invalid_ir"
+      },
+      "admission_diagnostic_code": "invalid_ir"
+    },
+    {
+      "name": "mutation/55/pure/random_phase_control_2/programs/0",
+      "artifact_sha256": "74647b36e7f1a4557fdbfda31c000a10bc09e968857c043cca007d567cabd7f5",
+      "request_sha256": null,
+      "observed": {
+        "index": 370,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/58/observation/discard_effect_observe/programs/0/quantum_inputs/0",
+      "artifact_sha256": "6af034e4cb2df6f1cbb83230a11e294ccfc4a9cef47627d7c74af1de99ac0503",
+      "request_sha256": null,
+      "observed": {
+        "index": 373,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/59/observation/discard_two_bits/root_interface",
+      "artifact_sha256": "446e4461e970192002d07f73177fee737719ad7dab64003d4379fb5b489e2c8a",
+      "request_sha256": null,
+      "observed": {
+        "index": 374,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/60/pure/protected_unit_ancilla/programs/0/operations/0/use_ops/0/controls",
+      "artifact_sha256": "a7f2c6f992d8b7874f65fa683d9c62a909e8f4008d4050e9f523156ee87f8c07",
+      "request_sha256": null,
+      "observed": {
+        "index": 375,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/62/corpus/qualtran/qrom1/root_interface",
+      "artifact_sha256": "6325d7124aae296583d406e3cc2707f0252f90d843b475f411ff9f1ba1f61c5a",
+      "request_sha256": null,
+      "observed": {
+        "index": 377,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/63/observation/classical_phi_False/programs/0/operations/0/then_ops/0",
+      "artifact_sha256": "4d721bc6fc2e507681397a7af744f9045fb53c0dfcb76b9efaeaf1870c59d656",
+      "request_sha256": null,
+      "observed": {
+        "index": 378,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/64/observation/discard_two_bits/programs/0/operations/0",
+      "artifact_sha256": "d1084b839c7b106d60a43f94aa31882f2c8ab28d3ac21f3e6d9f251d067cf746",
+      "request_sha256": null,
+      "observed": {
+        "index": 379,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/69/pure/random_phase_control_19/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "d764c2f54de3e622cd28b4d0daff613ae1c58e52bce057c765e67156d20a0cfc",
+      "request_sha256": null,
+      "observed": {
+        "index": 384,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/70/pure/random_phase_control_32/programs/0/operations/0/steps/4/action",
+      "artifact_sha256": "3accdc3424027622c30bc9fc13e881c369aad76ce0016723799b180eb4fe95d1",
+      "request_sha256": null,
+      "observed": {
+        "index": 385,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/71/corpus/qualtran/add_minus_one2/programs/0/classical_outputs/1",
+      "artifact_sha256": "03389d66521136d34cbfc222940ed106543f3d20cc3d6f17c8de3609f8dc75e8",
+      "request_sha256": null,
+      "observed": {
+        "index": 386,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/72/tests/fixtures/verification_v022/finite/unit_phase.v2.qirf/programs/0/quantum_inputs/0",
+      "artifact_sha256": "ce764d13e42d11f10c50a126e406c02be11b070184b60dee028d14b4c51c2308",
+      "request_sha256": null,
+      "observed": {
+        "index": 387,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/73/pure/injective_lift/programs/0",
+      "artifact_sha256": "3f0087225d963bb550fcfa6a5f94172f7fd2ce546e16f465b0bc565c6b91dd88",
+      "request_sha256": null,
+      "observed": {
+        "index": 388,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/74/corpus/qualtran/reflection_basis_one2/programs/0/operations/1/tag",
+      "artifact_sha256": "7148b6e0f9e24ecbff01edf87bc146facd8127c0bb3c8d978c995fb59ebca211",
+      "request_sha256": null,
+      "observed": {
+        "index": 389,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/76/observation/unit_frame_branch_False/programs/0/quantum_inputs/0",
+      "artifact_sha256": "498c8633534b8b3cd3d121cac8e893285b49d03a41d186342e759fdadf2e2c1f",
+      "request_sha256": null,
+      "observed": {
+        "index": 390,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/77/observation/whole_caller_frame_False/programs/0/operations/0/quantum_phis/1/output_wires/0",
+      "artifact_sha256": "6803c8ced48640441bfc0618cccebf2a378e3503a0b6c8efdfb74aa5ff203eb1",
+      "request_sha256": null,
+      "observed": {
+        "index": 391,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/78/observation/reset_effect_observe/programs/0/quantum_outputs/0",
+      "artifact_sha256": "63ae6b8728126c40fd4d7f3e9c9181ad2ee4fb086c29d202306d00b52b505997",
+      "request_sha256": null,
+      "observed": {
+        "index": 392,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/81/corpus/qualtran/equals_constant2/programs/0/operations/7/tag",
+      "artifact_sha256": "b7fff304eea400ea8157740beceb992a84d549e7a6a8c036b40bc928f607d614",
+      "request_sha256": null,
+      "observed": {
+        "index": 395,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/83/tests/fixtures/verification_v022/finite/toffoli.v1.qirf/root_interface/input",
+      "artifact_sha256": "0f8189bb22b7f90bc004ab6406ff85ba8ac4ed9e959c4cddf62a9132ee9ed345",
+      "request_sha256": null,
+      "observed": {
+        "index": 397,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/84/observation/whole_caller_frame_False/programs/0/operations/0/quantum_phis/0/output_wires/0",
+      "artifact_sha256": "c21366c1f8d9a1d89344562e5ca33ea7dcecd21f005939d7847f5d77cb407929",
+      "request_sha256": null,
+      "observed": {
+        "index": 398,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/86/pure/certified_changes_protected_labels/programs/0/operations/0/use_steps/1/action/tag",
+      "artifact_sha256": "0279dc385ebb60dab1c6909a5c797c86c26ca7e3602c12e787d69000d944b6c4",
+      "request_sha256": null,
+      "observed": {
+        "index": 400,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/87/corpus/pennylane_demos/ising_zz_quarter2/programs/0/operations/6",
+      "artifact_sha256": "37735d8056a0db745788a16f85b72f07a577052e5313a2f46ceb95ad56d5424a",
+      "request_sha256": null,
+      "observed": {
+        "index": 401,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/88/corpus/quantum_katas/ghz3/programs/0/operations/1/tag",
+      "artifact_sha256": "20a17d5746b0f49ec53bd498bde7f7b5571a8c02c4d47166eebe65a556c993c0",
+      "request_sha256": null,
+      "observed": {
+        "index": 402,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/91/pure/quantum_if_3/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "b4626784adc52ed8366ab5149d2e023ba7c956a498e26ac907bd4f3175ef6a15",
+      "request_sha256": null,
+      "observed": {
+        "index": 405,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/92/pure/certified_changes_protected_superposition/programs/0/operations/0/logical_steps/0/controls",
+      "artifact_sha256": "8f85e9d2bbebd0dd7cc2728e08b2ce648c54568a6e0cfb94e11b7d70eb0c8b70",
+      "request_sha256": null,
+      "observed": {
+        "index": 406,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/93/corpus/quantum_katas/bell_measure/programs/0/operations/5/input",
+      "artifact_sha256": "04a01343e9b702da066666eea8c90d736bef0f1aa04076d440346784b922fc96",
+      "request_sha256": null,
+      "observed": {
+        "index": 407,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/94/corpus/quantum_katas/bernstein_vazirani/programs/0/operations/5",
+      "artifact_sha256": "74d4b22be838ddc326b005db21af1dcd06237ad8304e203e7637eea6bc570ca8",
+      "request_sha256": null,
+      "observed": {
+        "index": 408,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/95/pure/random_phase_control_24/programs/0/operations/0/steps/1/controls/0/index",
+      "artifact_sha256": "54ca7f8b4e89292d6dba7b8db05ec6d653173da06fca76efd7c80df2250f9e37",
+      "request_sha256": null,
+      "observed": {
+        "index": 409,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/97/pure/random_phase_control_10/programs/0/operations/0/steps/1/action/indices/0",
+      "artifact_sha256": "ef0b206661a746951b9d7c79c0ad60d33008719e1213b60a11ca04bee8bef8db",
+      "request_sha256": null,
+      "observed": {
+        "index": 411,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/98/pure/unit_owner_2/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "4ae17c1cdc37cbefcb9e8ab6ddaf16e23b403a9be6f15369b9941c706972330d",
+      "request_sha256": null,
+      "observed": {
+        "index": 412,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/99/tests/fixtures/verification_v022/finite/unit_phase.v1.qirf/root_interface/input",
+      "artifact_sha256": "287cc3e014d266b095af28c114ff7b397b75aaa7b97e2b837ece14b1d5d70a98",
+      "request_sha256": null,
+      "observed": {
+        "index": 413,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/100/pure/random_phase_control_39/root_interface",
+      "artifact_sha256": "6e7c33ae6eaa9b38ce0ec024f25c0d163af27b1421af5c1ac13296dd0c43c06f",
+      "request_sha256": null,
+      "observed": {
+        "index": 414,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/101/observation/discard_two_bits/evidence",
+      "artifact_sha256": "34421f37fdecce82432274738437885863ea8956b0265aa9c8f2da45129dc2a3",
+      "request_sha256": null,
+      "observed": {
+        "index": 415,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/102/corpus/qualtran/reflection2/programs/0/operations/2/left",
+      "artifact_sha256": "4e6c6e7d324b12a3463ea37cdae6c72397d86752e75e4c86d51eb303ffe202a6",
+      "request_sha256": null,
+      "observed": {
+        "index": 416,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/105/observation/hidden_measurement_coarse_graining/programs/0/operations/1/tag",
+      "artifact_sha256": "135c85742ee65548b32aed6451e529e0ec1f5dace905d014f99dc1ca3fe005e5",
+      "request_sha256": null,
+      "observed": {
+        "index": 419,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/107/observation/classical_truth_00/programs/0/classical_inputs/1",
+      "artifact_sha256": "1d054a6c9c60ddd48ce268b8519d3c4cfc8e8a39497a703c9b8cb203aa2a9cbf",
+      "request_sha256": null,
+      "observed": {
+        "index": 421,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/109/tests/fixtures/verification_v022/source/corpus_quantum_katas_fredkin3.qirf/programs/0/operations/15/right",
+      "artifact_sha256": "475a68ca3cabc5e31ddbf44ee2371f3b1a7066166d21cc93a4329a04bcfd027e",
+      "request_sha256": null,
+      "observed": {
+        "index": 423,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/110/corpus/quantum_katas/bell_measure/programs/0/operations/6/tag",
+      "artifact_sha256": "550cc18a7ecb8c6b9e3736841c07c68c84c706d139a2fcd108c4a727b1642b66",
+      "request_sha256": null,
+      "observed": {
+        "index": 424,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/113/observation/classical_phi_False/programs/0/classical_outputs/0",
+      "artifact_sha256": "5feeae06491ee89c8d14e10819512fa430f40670f03f94f390e3378e97d45a56",
+      "request_sha256": null,
+      "observed": {
+        "index": 427,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/115/tests/fixtures/verification_v029/generic/programs/0/quantum_inputs",
+      "artifact_sha256": "e4c3ee7620a6fbc99b4ab1b926aa74bec0c6f6ddf3b7571d4b891d18791d13bf",
+      "request_sha256": null,
+      "observed": {
+        "index": 429,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/116/tests/fixtures/verification_v022/source/corpus_pennylane_demos_rx_quarter.qirf/programs/0/operations/3/use_ops/5",
+      "artifact_sha256": "7a3da726faae300aed5b7868741f702bfcfd2e7cae80de23b2c3cdf57419f8b9",
+      "request_sha256": null,
+      "observed": {
+        "index": 430,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/117/observation/residual_reference_reset/programs/0/quantum_inputs/1/shape/bits",
+      "artifact_sha256": "8c70f12a73ca64f17d1e273e04a957e4e7cc5062a005954ae28ee57c72bc3ebb",
+      "request_sha256": null,
+      "observed": {
+        "index": 431,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/118/pure/init0/programs/0/operations/0",
+      "artifact_sha256": "810feec7a4c923434bfa2eedcd06bb3adcc4a3652c62b8764c19459113d5da59",
+      "request_sha256": null,
+      "observed": {
+        "index": 432,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/119/corpus/pennylane_demos/qaoa_maxcut/programs/0/operations/29/tag",
+      "artifact_sha256": "01e922df63d5c5d239a550c9191005939a0a3fd8ef8d9962d1397ffa6590d893",
+      "request_sha256": null,
+      "observed": {
+        "index": 433,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/124/tests/fixtures/verification_v022/finite/h.v2.qirf/root_interface/input",
+      "artifact_sha256": "8f255bd035e6e7646862ebe28a7d694f301b4e8eb023afbc5447f47a31a5b67b",
+      "request_sha256": null,
+      "observed": {
+        "index": 438,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/128/pure/random_phase_control_13/programs/0/operations/0/steps/6/controls",
+      "artifact_sha256": "6de7f40287b0751fe9c5c6d480965cfc17ea0d2f0d8baccd2e2c7ca37909c145",
+      "request_sha256": null,
+      "observed": {
+        "index": 442,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/129/corpus/pennylane_demos/ising_zz_negative2/programs/0/operations/7",
+      "artifact_sha256": "eeb84768e5e844955ee98378daeeaaaf9847e1f9e9025538d62d820f4d029762",
+      "request_sha256": null,
+      "observed": {
+        "index": 443,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/130/corpus/qualtran/qpe2/programs/0/operations/5/tag",
+      "artifact_sha256": "99bfaa0fd4c8822807f04e74c2218c1f1f0784353bd57e355d5479ee66eebdb1",
+      "request_sha256": null,
+      "observed": {
+        "index": 444,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/138/corpus/pennylane_demos/rotation_half_x/programs/0/operations/2/steps/0/action/tag",
+      "artifact_sha256": "ced059893a9f2ef402248e342791f5c5d491296531a2bd814f281a4cf5e53626",
+      "request_sha256": null,
+      "observed": {
+        "index": 451,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/139/pure/unit_owner_2/programs/0/operations/1",
+      "artifact_sha256": "86c62731efa8399a9006dbfb4fba51a314c0efaa4159acb208efb679b2945707",
+      "request_sha256": null,
+      "observed": {
+        "index": 452,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/140/tests/fixtures/verification_v022/finite/raw_computed_target.v2.qirf/programs/0/operations/1",
+      "artifact_sha256": "0c3a63380a5623f47bc92ed2690591de759c2740ca25c26f6b1d9ab2da6ec547",
+      "request_sha256": null,
+      "observed": {
+        "index": 453,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/143/corpus/qualtran/equals_constant2/programs/0/operations/9/gate",
+      "artifact_sha256": "be4f3e354ad5be63bbd55b7ba578bf6f9f70c0aeebd4a6dad31fe029a3d6c645",
+      "request_sha256": null,
+      "observed": {
+        "index": 456,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/145/corpus/qualtran/greater_constant2/programs/0/operations/11/left",
+      "artifact_sha256": "377bdbab39e2524f5e913a51142a554b4f3e3cef3763798311803fac4af82ec3",
+      "request_sha256": null,
+      "observed": {
+        "index": 458,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/146/pure/random_phase_control_38/programs/0/quantum_inputs/0",
+      "artifact_sha256": "cfc1b8f363b07be9cbdcb4f1638c947a433b2aac48e9cb6d7cdf5eed54ca1798",
+      "request_sha256": null,
+      "observed": {
+        "index": 459,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/149/corpus/qualtran/add2/programs/0/operations/1/tag",
+      "artifact_sha256": "f01477967232b647e64a03d15cca8a74a271e16d8cd539bea6f697ab733dff8b",
+      "request_sha256": null,
+      "observed": {
+        "index": 462,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/150/corpus/pennylane_demos/qaoa_vertex_cover/programs/0/operations/28/steps/17/action/permutation/0",
+      "artifact_sha256": "e61042bfede9ec827af3f3eb3ea2a8f2e57f8d51832295698346cd9151c9a416",
+      "request_sha256": null,
+      "observed": {
+        "index": 463,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/152/pure/random_phase_control_6/programs/0/quantum_outputs/0",
+      "artifact_sha256": "4a691aa78c0bbe0b040eac86dd0ec410c6d5f93338e66c580f2ffdcf7bd56679",
+      "request_sha256": null,
+      "observed": {
+        "index": 465,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/153/corpus/qualtran/add_minus_one2/programs/0/operations/1/wire",
+      "artifact_sha256": "024beda80e94b5f59cc8f02c2bcecc235b1ce31ae2c183230849c5b8ec8422c5",
+      "request_sha256": null,
+      "observed": {
+        "index": 466,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/154/corpus/pennylane_demos/rotation_mixed_sign/programs/0/operations/0",
+      "artifact_sha256": "9ed9144487f59c9a1747bb1a70934a507413af2db9202d94677b93540cd21baf",
+      "request_sha256": null,
+      "observed": {
+        "index": 467,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/155/tests/fixtures/verification_v022/source/corpus_pennylane_demos_phase_kickback1.qirf/programs/0/operations/8",
+      "artifact_sha256": "b6a51e027125fd3fbcb7c3eb7aa22c16bd45d0b4c47bc3260862cf4186123516",
+      "request_sha256": null,
+      "observed": {
+        "index": 468,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/156/pure/random_phase_control_34/programs/0/operations/0/steps/0/controls/0/index",
+      "artifact_sha256": "6bc1bde91d676440920609d30ad8a3ed3d0112db23e6b6885ccc86f581801848",
+      "request_sha256": null,
+      "observed": {
+        "index": 469,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/157/pure/random_phase_control_20/programs/0/quantum_inputs/0",
+      "artifact_sha256": "44e58ceca45a37666a60301774da364089d1fa8892d6c25dacff9aeda6bd2d6a",
+      "request_sha256": null,
+      "observed": {
+        "index": 470,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/159/pure/quantum_if_3/programs/0/operations/1/tag",
+      "artifact_sha256": "5df294a254d538089f8f059c1fb10b8f6ce70f596c2880e1140074da5cb8730d",
+      "request_sha256": null,
+      "observed": {
+        "index": 472,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/164/tests/fixtures/verification_v022/source/corpus_quantum_katas_swap2.qirf/programs/0/operations/11/input",
+      "artifact_sha256": "0f062912ed9a5ed9faf2a5235415ff807db1d49c14e1ba7bb8f70cbfa4ef2a6c",
+      "request_sha256": null,
+      "observed": {
+        "index": 477,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/165/pure/random_phase_control_28/programs/0/operations/0/steps/0/controls",
+      "artifact_sha256": "89cceb342a2eb7920e31e05b830e8c3fa19f131eb346a76bfca53f566c4479ac",
+      "request_sha256": null,
+      "observed": {
+        "index": 478,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/167/corpus/quantum_katas/phased_uniform2/programs/0/operations/3/left_bits",
+      "artifact_sha256": "13a0e6cb3a1f434926e3620b8cbfb91139c2afe794554dc1f1a7bb9282bd4a0f",
+      "request_sha256": null,
+      "observed": {
+        "index": 480,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/168/pure/gate_h/programs/0/quantum_outputs/0",
+      "artifact_sha256": "1045616bc2667212ad0122a5ff5bd81fa231df63c001123caaa40efadae34f62",
+      "request_sha256": null,
+      "observed": {
+        "index": 481,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/171/pure/random_phase_control_46/programs/0/operations/0/tag",
+      "artifact_sha256": "813e941c5d3dacf0a1eea41b8ffcd30298cbc8558fca3a2763db92586e9288a6",
+      "request_sha256": null,
+      "observed": {
+        "index": 484,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/172/corpus/quantum_katas/phased_uniform2/programs/0/operations/6",
+      "artifact_sha256": "5e1caa0742dfaf1a40ba0568ca79991eee58ac05d409acb04d3b21e6e5f000d1",
+      "request_sha256": null,
+      "observed": {
+        "index": 485,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/173/pure/unit_owner_0/programs/0/operations/0/right",
+      "artifact_sha256": "95092aefa8c2a0374148d35d945c4ab07efe49e2658edc5e6090b8a5b7975826",
+      "request_sha256": null,
+      "observed": {
+        "index": 486,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/174/corpus/pennylane_demos/qaoa_negative_edge_layer2/programs/0/operations/4/control",
+      "artifact_sha256": "9d0709ed4d02701a45ee7ce4497bb8576af7764e75954e2fed69f49e9eafbf51",
+      "request_sha256": null,
+      "observed": {
+        "index": 487,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/176/corpus/quantum_katas/even_numbers3/programs/0/operations/5",
+      "artifact_sha256": "d58c9651d6462df5d7037d748eb8946786ccc3f010be3704b578bedac0dfb5c7",
+      "request_sha256": null,
+      "observed": {
+        "index": 489,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/177/corpus/pennylane_demos/qpe3/programs/0/operations/13/steps/0/action",
+      "artifact_sha256": "111e70970ce77bf98a24625e10dbfbce6fd368e9fee4b7cd0ea32f2d184814af",
+      "request_sha256": null,
+      "observed": {
+        "index": 490,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/179/corpus/pennylane_demos/qaoa_vertex_cover/programs/0/operations/24/steps/3/action",
+      "artifact_sha256": "17e2792f90787543944e72e03ce9cf15607b5a13bdb393c0b6ff824a7d9128df",
+      "request_sha256": null,
+      "observed": {
+        "index": 492,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/180/pure/random_phase_control_39/programs/0",
+      "artifact_sha256": "d19a09255d667e8c156d9484739aed634f034747019fdd97e66d9acc7061a890",
+      "request_sha256": null,
+      "observed": {
+        "index": 493,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/181/pure/toffoli/programs/0/operations/1",
+      "artifact_sha256": "8a55d86acca31f3b4c562e1a17f22589246f5f73fd6d8f13cde3d1350cb5fce7",
+      "request_sha256": null,
+      "observed": {
+        "index": 494,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/184/corpus/pennylane_demos/rotation_mixed_sign/programs/0/operations/3/gate",
+      "artifact_sha256": "47a5f95795bad286b7dfb9a74a53dffa8d1af93a3ca0d55d71c16c44fae5e868",
+      "request_sha256": null,
+      "observed": {
+        "index": 497,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/186/corpus/quantum_katas/even_numbers3/programs/0/operations/6/tag",
+      "artifact_sha256": "f989814688c7bdb1605288b62fb300787113b87dc276531cb6a8cbd321e28084",
+      "request_sha256": null,
+      "observed": {
+        "index": 499,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/189/corpus/qualtran/reflection2/programs/0/operations/3/tag",
+      "artifact_sha256": "07475fecfa626b7d59720f329461c9046956df9a75014848ce1bc295c95f2e8a",
+      "request_sha256": null,
+      "observed": {
+        "index": 502,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/190/corpus/quantum_katas/phased_uniform2/programs/0/operations/0",
+      "artifact_sha256": "35b5502549848bf9a7e1e217a9e8934cadbd07c72ce06a2db3e10d15540818c1",
+      "request_sha256": null,
+      "observed": {
+        "index": 503,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/191/pure/cnot/programs/0/operations/0/tag",
+      "artifact_sha256": "ac62e7d62bceadc6279d2d72e3abcab2e3d7d8ddd121700eee6cddfd93a7d3a9",
+      "request_sha256": null,
+      "observed": {
+        "index": 504,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/195/observation/nested_scope_False/programs/0/operations/0/classical_phis/0/output",
+      "artifact_sha256": "c0699c93488046758d6b0a589212ee664790d059e7ef661a33aa6699154f00d8",
+      "request_sha256": null,
+      "observed": {
+        "index": 508,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/197/corpus/pennylane_demos/qaoa_negative_edge_layer2/programs/0/operations/7/input",
+      "artifact_sha256": "1693b4c9a4c17278b94f50c295f6ff0650db10254930f1425a5bf5c61c99078f",
+      "request_sha256": null,
+      "observed": {
+        "index": 510,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/198/pure/random_phase_control_42/programs/0/operations/0/steps/1/action/tag",
+      "artifact_sha256": "4b2f5e03e97d5a5529345e040ce6e415b6550ce87e4ab955c900bb6d557c98af",
+      "request_sha256": null,
+      "observed": {
+        "index": 511,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/199/corpus/pennylane_demos/qpe3/programs/0/operations/33/input",
+      "artifact_sha256": "cdba373e5c6717d5cb23bc423c4590acd4cc6c41dc0bd3f30b50fa5303902633",
+      "request_sha256": null,
+      "observed": {
+        "index": 512,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/200/corpus/qualtran/add_minus_one2/programs/0/quantum_inputs",
+      "artifact_sha256": "da4a0151f7ca0453a908b09eac4988b7341dd3c83c12612089bda22ad96b5b6d",
+      "request_sha256": null,
+      "observed": {
+        "index": 513,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/203/pure/gate_x/programs/0/quantum_inputs/0",
+      "artifact_sha256": "7441a896cf70696317c975bc35ebf40e7a21786496ad1363c8bfc489ca7dc3bd",
+      "request_sha256": null,
+      "observed": {
+        "index": 515,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/206/pure/random_phase_control_31/programs/0/operations/0/steps/0",
+      "artifact_sha256": "78348938e5e1445d45f5e29bf903d6e65d68eb7314074bc0964b4f271d1ee06a",
+      "request_sha256": null,
+      "observed": {
+        "index": 517,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/207/pure/random_phase_control_1/programs/0/operations/0/steps/6/controls",
+      "artifact_sha256": "b4c5aad34bb8723181d5d0f90f1f64a41dca6f2be7912a7ac84a232067c0fb9b",
+      "request_sha256": null,
+      "observed": {
+        "index": 518,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/209/pure/protected_unit_ancilla/programs/0/quantum_inputs/0",
+      "artifact_sha256": "56eea32d489703e984c8663d43fde02b2fe7b331627dc615104f450099d7a7ec",
+      "request_sha256": null,
+      "observed": {
+        "index": 520,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/212/corpus/quantum_katas/grover2/programs/0/operations/18/output",
+      "artifact_sha256": "5c048b805e7dc512dca872751cee99e1e31253e2fb65147dc43dd931ed793bf8",
+      "request_sha256": null,
+      "observed": {
+        "index": 523,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/213/corpus/qualtran/less_than_one2/programs/0/operations/6",
+      "artifact_sha256": "00ef8c28b73c5053757a7cdee05d6bf0377446f6b3e390077707f13dac57de37",
+      "request_sha256": null,
+      "observed": {
+        "index": 524,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/214/observation/whole_caller_frame_False/programs/0/operations/0/else_ops/0/tag",
+      "artifact_sha256": "72c96fbd0fd504d9970b7a5e16ec9d6c67495b8a991aad38da0619f7c975c9f8",
+      "request_sha256": null,
+      "observed": {
+        "index": 525,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/216/corpus/quantum_katas/phased_uniform2/programs/0/operations/11/tag",
+      "artifact_sha256": "492e3de2de929d16f6c1e0a697a56cfe841cacfd2daa056156635d7b6e111448",
+      "request_sha256": null,
+      "observed": {
+        "index": 527,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/217/corpus/pennylane_demos/vqe_excitation/programs/0/operations/9/use_ops/0/bit",
+      "artifact_sha256": "c71f7804b8c92f7f1c878556013d17edd95e2a90418dd29ad5fdc7eb67daf302",
+      "request_sha256": null,
+      "observed": {
+        "index": 528,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/219/corpus/qualtran/greater_constant2/programs/0/operations/6/right",
+      "artifact_sha256": "819caa0733ad8feebc6d1b54440fa01cf3c392cdf239bf07f71392638514c2d6",
+      "request_sha256": null,
+      "observed": {
+        "index": 530,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/221/tests/fixtures/verification_v022/source/corpus_quantum_katas_fredkin3.qirf/programs/0/operations/10/tag",
+      "artifact_sha256": "d285e08f891f60d61e60e1b060c73f344a34e8eca9a0653dafd1be9eda1ee56e",
+      "request_sha256": null,
+      "observed": {
+        "index": 532,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/222/observation/phase_before_erasure/programs/0/operations/0/gate",
+      "artifact_sha256": "c0e1702715c3d56bf5cf42880aedf929ec266457928559bfdf7e61c7f61e38cf",
+      "request_sha256": null,
+      "observed": {
+        "index": 533,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/223/corpus/quantum_katas/phased_uniform2/programs/0/operations/8/tag",
+      "artifact_sha256": "c13de0193a369b8eee6cd3435ddac6b91a34614674883b37d842d76f3d969e0c",
+      "request_sha256": null,
+      "observed": {
+        "index": 534,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/224/corpus/pennylane_demos/ry_negative_quarter/programs/0/operations/1/gate",
+      "artifact_sha256": "83c343399f729a2ec11c3ed9ce289dc077bb8adbf356ac31aa697ca20705cc41",
+      "request_sha256": null,
+      "observed": {
+        "index": 535,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/225/pure/init0/programs/0/quantum_inputs",
+      "artifact_sha256": "4b5cda0847c9c49851bd4e9df8558bc6b302662bf582007ec884be8660a1d6c2",
+      "request_sha256": null,
+      "observed": {
+        "index": 536,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/226/corpus/qualtran/xor_constant3/programs/0/operations/1/wire",
+      "artifact_sha256": "406a051e8f5afc21c84a71013c501cc02c7076c365602704e036f1d45b8b2d5c",
+      "request_sha256": null,
+      "observed": {
+        "index": 537,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/227/pure/init0_with_reference/programs/0/operations/1/left",
+      "artifact_sha256": "90ed9ed69affbd206e96160d4b30567d765d932b3466b21faccfab31468aa6a7",
+      "request_sha256": null,
+      "observed": {
+        "index": 538,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/228/pure/random_phase_control_38/programs/0/operations/0/input",
+      "artifact_sha256": "e1c4144e1515d80d07d1ee35ebbbb6ea4295e7f22df67d0a960b904afc60c342",
+      "request_sha256": null,
+      "observed": {
+        "index": 539,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/229/corpus/qualtran/xor_constant3/programs/0/operations/12/input",
+      "artifact_sha256": "00cd95ed371ecf067e3e682a0b3c322bbf46146bf574670215e2d30d003fe663",
+      "request_sha256": null,
+      "observed": {
+        "index": 540,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/230/tests/fixtures/verification_v022/finite/t.v1.qirf/root_interface",
+      "artifact_sha256": "8029cadba5685eb63fc331e98625d449c86ae9fee4f9e59019347547d9b95713",
+      "request_sha256": null,
+      "observed": {
+        "index": 541,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/231/pure/random_phase_control_38/programs/0/operations/0/steps/0/controls",
+      "artifact_sha256": "b615bb023fb73afd8ecd926f8e37061613add3e7c01790b4929f1c96f3a776d9",
+      "request_sha256": null,
+      "observed": {
+        "index": 542,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/234/corpus/pennylane_demos/classifier_layer/programs/0/operations/26/right",
+      "artifact_sha256": "ee55efc2b2b24a18b633c8c4b4b7dd285c8b8f42766ede21ea7fdb6b32302424",
+      "request_sha256": null,
+      "observed": {
+        "index": 545,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/237/corpus/pennylane_demos/qaoa_path_cost3/programs/0/operations/11/target",
+      "artifact_sha256": "570003e3b01df542620fb74c6b225078730abdc07e24b286af50f49a8b4f3aaf",
+      "request_sha256": null,
+      "observed": {
+        "index": 548,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/238/tests/fixtures/verification_v022/finite/raw_qif_unit.v1.qirf/programs/0/quantum_inputs/0/wires/0",
+      "artifact_sha256": "ea4489fa0786ad9960fda5c57341c9ac7091e34d119680eb3996a0d6c19d61b2",
+      "request_sha256": null,
+      "observed": {
+        "index": 549,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/240/pure/random_phase_control_11/programs/0",
+      "artifact_sha256": "8a8143704c1e15f4f9b548c80d3d16e3533f679365952f05982c68dec13ce7a7",
+      "request_sha256": null,
+      "observed": {
+        "index": 551,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/242/corpus/quantum_katas/toffoli3/programs/0/operations/11/left",
+      "artifact_sha256": "0e0e9e4b5f4391d4f8cd044331eae8f98b0e26d762068c9ca1099fe8b7a64e2f",
+      "request_sha256": null,
+      "observed": {
+        "index": 553,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/244/corpus/quantum_katas/phased_uniform2/root_interface",
+      "artifact_sha256": "29211881a7e203f8bd13ec60006a8571bd4525bab4141553034b8ab148156a39",
+      "request_sha256": null,
+      "observed": {
+        "index": 555,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/245/pure/random_phase_control_35/programs/0/operations/0/steps/0",
+      "artifact_sha256": "32ff179c964534b413083339af2b9c880f82086ffff560d6bc04fa21bdd8c6b6",
+      "request_sha256": null,
+      "observed": {
+        "index": 556,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/246/corpus/pennylane_demos/qaoa_maxcut/programs/0/operations/19/target",
+      "artifact_sha256": "3981f90dd29a23a1685692391ce77d919ee0db8dbc7996d92b5a6c1c913c57ca",
+      "request_sha256": null,
+      "observed": {
+        "index": 557,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/247/tests/fixtures/verification_v022/source/corpus_quantum_katas_swap2.qirf/programs/0/operations/7",
+      "artifact_sha256": "dbd087afa4de29efec9c72234f2d68b4fb156e5534f5456f2e73774273ba15e5",
+      "request_sha256": null,
+      "observed": {
+        "index": 558,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/249/tests/fixtures/verification_v022/finite/unit_phase.v2.qirf/programs/0/classical_inputs",
+      "artifact_sha256": "b252b37a21cd725b0ce0e8cff3ebce609ec107180965edd477426a2a61bb3630",
+      "request_sha256": null,
+      "observed": {
+        "index": 560,
+        "origin": "native-rejection",
+        "native_code": "contract",
+        "cli_code": "contract"
+      },
+      "admission_diagnostic_code": "contract"
+    },
+    {
+      "name": "mutation/250/corpus/qualtran/controlled_increment2/programs/0/operations/8",
+      "artifact_sha256": "313aa76d4c686c082c463dff0f18ed8974dc650d17f66d1bb357e996758f06d0",
+      "request_sha256": null,
+      "observed": {
+        "index": 561,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/252/corpus/qualtran/qrom2/programs/0/operations/20/tag",
+      "artifact_sha256": "9df3189927544ada43fd834958c2f08d4c0452d3fb1e467effafd66ab66e46b4",
+      "request_sha256": null,
+      "observed": {
+        "index": 563,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/253/corpus/qualtran/qpe2/programs",
+      "artifact_sha256": "46b5fce8b60ab7aa221e4fd53abc45de1cd3f221a16dd388ed0e416502a7e475",
+      "request_sha256": null,
+      "observed": {
+        "index": 564,
+        "origin": "native-rejection",
+        "native_code": "invalid_ir",
+        "cli_code": "invalid_ir"
+      },
+      "admission_diagnostic_code": "invalid_ir"
+    },
+    {
+      "name": "mutation/260/pure/random_phase_control_19/programs/0/quantum_inputs/0/token",
+      "artifact_sha256": "5e26d9e7ad70d6bac3b37798eee19e900afc419809040f30b392956303c60826",
+      "request_sha256": null,
+      "observed": {
+        "index": 570,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/262/tests/fixtures/verification_v022/finite/unit_phase.v1.qirf/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "dc92d8d73e5f0d79c83951205b13bcd3ac0cd7583608e87a637d8563142445c8",
+      "request_sha256": null,
+      "observed": {
+        "index": 572,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/263/corpus/qualtran/reflection2/programs/0/operations/6/output",
+      "artifact_sha256": "95173cee1981a76948e7fc1918aebd5a10e464ead6130883d5665adc6da67838",
+      "request_sha256": null,
+      "observed": {
+        "index": 573,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/264/pure/random_phase_control_33/programs/0/operations/0/steps/0",
+      "artifact_sha256": "c598fad487df7795c3d82fdca56cc51398f3724a3c32bf527957fc54c54befb0",
+      "request_sha256": null,
+      "observed": {
+        "index": 574,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/265/pure/gate_h/programs/0/quantum_inputs/0",
+      "artifact_sha256": "73396e9eb26dd425b5da129b06320a21019cf225e97c02d584ece1c9a15be2fa",
+      "request_sha256": null,
+      "observed": {
+        "index": 575,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/268/pure/protected_target_with_negative_control/programs/0/operations/0",
+      "artifact_sha256": "ce2c52dbee56643f40659990b1ca7eade3a28220fb1489f7a56aabc3b0378383",
+      "request_sha256": null,
+      "observed": {
+        "index": 577,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/271/corpus/quantum_katas/toffoli3/programs/0/operations/10",
+      "artifact_sha256": "57958ac9eeb58f8cad232f4d8640ec08085023195558423aeba591854d816ff7",
+      "request_sha256": null,
+      "observed": {
+        "index": 580,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/273/corpus/pennylane_demos/kernel_overlap2/programs/0/operations/11/steps/4/action/tag",
+      "artifact_sha256": "6e0b3c0565d33e0e2b1bc932ed69e4a23c454061f803501ef0372613147ad3c3",
+      "request_sha256": null,
+      "observed": {
+        "index": 582,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/274/corpus/pennylane_demos/kernel_overlap2/programs/0/operations/4/steps/7/action/phases/1",
+      "artifact_sha256": "c2b5cce02f0cf6d1a4d4b2f24f7b98f69b66d6ad4d4567106a40b03064bf73b2",
+      "request_sha256": null,
+      "observed": {
+        "index": 583,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/275/pure/certified_changes_protected_superposition/programs/0/operations/0/use_steps/2/action",
+      "artifact_sha256": "145caa07823bc5d071f52b4fb58da7c1e6741e0f606ce1e6bdc5d22317ec1ec5",
+      "request_sha256": null,
+      "observed": {
+        "index": 584,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/276/corpus/pennylane_demos/qaoa_maxcut/programs/0/operations/54",
+      "artifact_sha256": "b8e445a1d8233546ee3e3c885af8b31c74baf259d926fd78399e9099f5348e27",
+      "request_sha256": null,
+      "observed": {
+        "index": 585,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/277/corpus/quantum_katas/phased_uniform2/programs/0/operations/0/output",
+      "artifact_sha256": "d5e2bdfa96340cd141ed38a035dc160fab7b5b1c9de07723246cf226cb8c81ad",
+      "request_sha256": null,
+      "observed": {
+        "index": 586,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/278/corpus/pennylane_demos/qaoa_negative_mixer2/programs/0/operations/4/steps/4/controls",
+      "artifact_sha256": "38d4e475090b9b2fcb7e133f60a238f6754043f7ad50feaf8d137c54d4ba6e13",
+      "request_sha256": null,
+      "observed": {
+        "index": 587,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/279/corpus/qualtran/add_constant3/programs/0/quantum_inputs",
+      "artifact_sha256": "e3e7e9a4a7b022028116c621a38d2500af236d63c9b25c0cf160aeefb3bbd925",
+      "request_sha256": null,
+      "observed": {
+        "index": 588,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/282/corpus/quantum_katas/bernstein_vazirani/programs/0/operations/11/right",
+      "artifact_sha256": "736a4880776a550bfe90bf0442ca116392ecaf3d328e02f96689d2caabe0b2b2",
+      "request_sha256": null,
+      "observed": {
+        "index": 590,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/283/tests/fixtures/verification_v022/finite/h.v2.qirf/programs/0/operations/0/tag",
+      "artifact_sha256": "d2a6841ebe38c3fde01764280423e6c107b6702ca11d773bd9549696e549bcac",
+      "request_sha256": null,
+      "observed": {
+        "index": 591,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/285/corpus/qualtran/equals_constant2/programs/0/operations/2",
+      "artifact_sha256": "d5570a88e99eb03c6e061933eb058e8460d9b8d3802db319d90c5cbf1e54ee6b",
+      "request_sha256": null,
+      "observed": {
+        "index": 593,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/294/tests/fixtures/verification_v022/source/corpus_qualtran_xor_constant2.qirf/programs/0/declared_effect",
+      "artifact_sha256": "03d8d9dc4018dc63101029e2e8314ee87a3352ba9fc4e079b6110c59c3f3bac6",
+      "request_sha256": null,
+      "observed": {
+        "index": 601,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/295/pure/protected_target_with_negative_control/programs/0/operations/1/tag",
+      "artifact_sha256": "c8bfbf4efd8b2e568a9bda241d155cf8b0b96e0da21dddd4ea42c294aaad49c3",
+      "request_sha256": null,
+      "observed": {
+        "index": 602,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/296/corpus/qualtran/equals1/programs/0/operations/4",
+      "artifact_sha256": "1c2f729f5880b57aedea83284cea4532db978876875f8c4627adae7082d6d393",
+      "request_sha256": null,
+      "observed": {
+        "index": 603,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/300/corpus/pennylane_demos/qaoa_maxcut/programs/0/operations/57/tag",
+      "artifact_sha256": "bd6818e22797ccc56c501204cdcbb44b38ae7ef95522c8f45215bcd0e3f5b1b0",
+      "request_sha256": null,
+      "observed": {
+        "index": 607,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/301/pure/width_preserving_lift/programs/0/operations/0/table/2",
+      "artifact_sha256": "227560cc35b4a43a68c8e9df3815b1e2cfe4e122283b039de912d6fb70bee401",
+      "request_sha256": null,
+      "observed": {
+        "index": 608,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/302/pure/init0/evidence",
+      "artifact_sha256": "aca374d939e299c7fbc3d4dc3f2c223385d7dbaf11fa61a96cac2953e295a72c",
+      "request_sha256": null,
+      "observed": {
+        "index": 609,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/305/pure/random_phase_control_30/programs/0/operations/0/steps/1/action",
+      "artifact_sha256": "b4093653bcd5b74358b8abe6f8d9b2485d344831ef70b2d5f06195b35450e669",
+      "request_sha256": null,
+      "observed": {
+        "index": 612,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/306/pure/quantum_if_3/programs/0/operations/1/one_ops/0",
+      "artifact_sha256": "bd4802c2c553ae9daf297670d557051dc64ce4ae92ec82f172c6b9120ce4f0c5",
+      "request_sha256": null,
+      "observed": {
+        "index": 613,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/312/tests/fixtures/verification_v022/finite/h.v2.qirf/root_interface",
+      "artifact_sha256": "e9a7780b35ab86c230a1aafa299533e5fa8cd4d55f52ed7f135b272b31efb9cd",
+      "request_sha256": null,
+      "observed": {
+        "index": 619,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/313/pure/gate_z/evidence",
+      "artifact_sha256": "2f59dec05306dd1ee27f14c113b539f84e7a93ba765fa1217ccee8ed5c06b305",
+      "request_sha256": null,
+      "observed": {
+        "index": 620,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/314/pure/random_phase_control_47/programs/0/operations/0/steps/4/action",
+      "artifact_sha256": "54b01aefb6c92ab81a8291b622e89b772340f9c9f27d198c63762ef1ea774b39",
+      "request_sha256": null,
+      "observed": {
+        "index": 621,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/318/observation/whole_caller_frame_False/programs/0/operations/0/quantum_phis/0/else_token",
+      "artifact_sha256": "9ba52195adc51a42a55e23b3480bb54ed42c97e6605d1e4e76e2f234d281f46c",
+      "request_sha256": null,
+      "observed": {
+        "index": 625,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/320/corpus/pennylane_demos/rotation_half_x/programs/0/operations/3/output",
+      "artifact_sha256": "ee4cac5fd460f4af43829198ee6c008e318f5eebd809bc14578c893f4154153d",
+      "request_sha256": null,
+      "observed": {
+        "index": 627,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/324/corpus/pennylane_demos/rotation_half_y/programs/0/operations/3",
+      "artifact_sha256": "aa683f67595ff6b634a14c1eabefd1992b631a33084bc0fc5ddc59049b1497f1",
+      "request_sha256": null,
+      "observed": {
+        "index": 631,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/325/corpus/quantum_katas/bell_singlet2/programs/0/operations/5",
+      "artifact_sha256": "d06ed1623e8d6ee8f1a5b026c08d2cc56b7f16faf865c9aeab1a931a1df0e54b",
+      "request_sha256": null,
+      "observed": {
+        "index": 632,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/326/pure/random_phase_control_29/root_interface",
+      "artifact_sha256": "26ce976dd372d5a1ea84a7fe33cf5c4b9e80e7d265d674796b7e7d6b94209d99",
+      "request_sha256": null,
+      "observed": {
+        "index": 633,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/329/pure/random_phase_control_24/programs/0/operations/0/steps/4/action/phases/1",
+      "artifact_sha256": "f48614550c28ab2c8e7aac26994e1247a289165aeb3434a9fb5cbdd6963bd4e6",
+      "request_sha256": null,
+      "observed": {
+        "index": 636,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/333/corpus/pennylane_demos/qaoa_mixer2/programs/0/operations/10",
+      "artifact_sha256": "f555af560ba10060e11a7e25723795e8feb0b29d2fbc6627a5cbdcab25166b9f",
+      "request_sha256": null,
+      "observed": {
+        "index": 640,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/334/corpus/qualtran/less_than_one2/programs/0/operations/9/tag",
+      "artifact_sha256": "70e2c1e90f79b7414935d3a6dd43bfc98d9e4a3fd138fec8dfe57670fd36e901",
+      "request_sha256": null,
+      "observed": {
+        "index": 641,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/335/corpus/qualtran/qft2/programs/0/operations/0",
+      "artifact_sha256": "569ab747e3aac63596aaf71d96704d64025a0785b30495b3deaa5e6a75739c86",
+      "request_sha256": null,
+      "observed": {
+        "index": 642,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/337/observation/reset_effect_observe/programs/0/operations/0/input",
+      "artifact_sha256": "4afd98c436c1b1f239b24c4f59af8fbf4fb97ad0b00ab7b0410d486b21dc1ad9",
+      "request_sha256": null,
+      "observed": {
+        "index": 644,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/339/pure/random_phase_control_22/programs/0/operations/0/steps/1/action/tag",
+      "artifact_sha256": "eea9e0c27a6aa54b58b94fd7cce35eb8aab4aec30b5ad5ccc293983b76e775a6",
+      "request_sha256": null,
+      "observed": {
+        "index": 645,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/340/observation/pure_branch_False/programs/0",
+      "artifact_sha256": "4938d44e9a5e82f7d51b760809475c9621436d737a78dc289fa90e0e0f52a78b",
+      "request_sha256": null,
+      "observed": {
+        "index": 646,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/341/corpus/quantum_katas/bell_measure/programs/0",
+      "artifact_sha256": "ee1616a310a1befed10d223db96c6742f83b98598e508510367bb5ed5b6c2102",
+      "request_sha256": null,
+      "observed": {
+        "index": 647,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/343/corpus/qualtran/add2/programs/0/operations/20",
+      "artifact_sha256": "e268b2c9272fccbbaa9bb4bfad57ec5b2a1faff8af09f65ad2202e5c592ab484",
+      "request_sha256": null,
+      "observed": {
+        "index": 649,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/344/pure/random_phase_control_5/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "4f8e3fa88bec1cb31ceb47a3db76259bc681e6dc4e9196670172e8abecba7a5d",
+      "request_sha256": null,
+      "observed": {
+        "index": 650,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/345/corpus/quantum_katas/ghz3/programs/0/operations/13/right",
+      "artifact_sha256": "018f9720e286e0637d9b72806fda4ef3176d3774678e12f664f31c09d6377b8a",
+      "request_sha256": null,
+      "observed": {
+        "index": 651,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/347/pure/random_phase_control_42/programs/0/operations/0/steps/1/controls/0",
+      "artifact_sha256": "24dc3d9584590c41521d28c9f06298c70c65e8ca5df5a9d83ed45aff2e9a4761",
+      "request_sha256": null,
+      "observed": {
+        "index": 653,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/350/pure/toffoli/programs/0/operations/3/right",
+      "artifact_sha256": "19d3d7b9693c73246152430cc71cf06f039515b4c34087fdbbc84a38ea6884f5",
+      "request_sha256": null,
+      "observed": {
+        "index": 655,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/351/corpus/quantum_katas/odd_parity3/programs/0/operations/5/right",
+      "artifact_sha256": "23f4e9f651479ca391d3f3b59eb74cc4af9d05d3685188c0f8fd1fa3d52f4324",
+      "request_sha256": null,
+      "observed": {
+        "index": 656,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/352/observation/adaptive_measurement_reversed_results/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "cbe6373e1a5cc3824aea2b6385eff8ae055d4f2e50d5edcbc8a13f4ceb8b2343",
+      "request_sha256": null,
+      "observed": {
+        "index": 657,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/355/corpus/quantum_katas/uniform3/programs/0/quantum_inputs",
+      "artifact_sha256": "88912628d7018f179f2f8ab12ce00d8febb4085490becb8e5a663ee6c7bc8c6a",
+      "request_sha256": null,
+      "observed": {
+        "index": 659,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/357/pure/protected_unit_ancilla/programs/0/quantum_inputs/0/shape",
+      "artifact_sha256": "d7f1392ef18b1de591cbb1693a245be56fb8ef641acedcfad8b4db0952364adf",
+      "request_sha256": null,
+      "observed": {
+        "index": 661,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/361/corpus/pennylane_demos/ising_zz_negative2/programs/0/operations/9",
+      "artifact_sha256": "59b0dd3e25bc4d15671e1c430e325e89bfaf8c062e691e44aecf40a22e587cb4",
+      "request_sha256": null,
+      "observed": {
+        "index": 665,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/362/corpus/quantum_katas/graph_state2/programs/0/operations/5/input",
+      "artifact_sha256": "e4a73fb26f980ce5af9b43179eddd00793f7302c41aa864e52519f9aa9509e13",
+      "request_sha256": null,
+      "observed": {
+        "index": 666,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/365/pure/random_phase_control_0/programs/0/operations/0/steps/2/action/tag",
+      "artifact_sha256": "a36d60f5586ce4f47796d220828c8fed437f77b2a27f526e4b4a8ea98a20d3ca",
+      "request_sha256": null,
+      "observed": {
+        "index": 669,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/367/observation/residual_reference_measure_z/root_interface",
+      "artifact_sha256": "29fb03c43ce2158100aaf04c9d48ea2cd5099b864e535c2d6bf03595711b29c8",
+      "request_sha256": null,
+      "observed": {
+        "index": 671,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/371/pure/protected_target_with_negative_control/programs/0/operations/2/tag",
+      "artifact_sha256": "2d53ae0415932072adf42a4a88d65c6058c2a0418e1f5dbab6b21db1b64e4d2c",
+      "request_sha256": null,
+      "observed": {
+        "index": 675,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/375/pure/certified_[0, 1]/programs/0/operations/0/source_out",
+      "artifact_sha256": "ee4a860a451ab2bb4d380cbe656df2c9e900f5ce41d26add9cf0798ec3999258",
+      "request_sha256": null,
+      "observed": {
+        "index": 679,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/376/corpus/quantum_katas/bell_singlet2/programs/0/operations/6/gate",
+      "artifact_sha256": "eb1ca14aebc94d2459c838f3a57bb927fe4d35f1279401ad85289a07948cfe43",
+      "request_sha256": null,
+      "observed": {
+        "index": 680,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/377/pure/random_phase_control_23/programs/0/operations/0/steps/0/action",
+      "artifact_sha256": "84b4c3233a140c1da1137b3111e97a8ea814387207c8c9c99b2cdc8549d498c7",
+      "request_sha256": null,
+      "observed": {
+        "index": 681,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/379/corpus/pennylane_demos/rx_negative_quarter/programs/0/operations/3/tag",
+      "artifact_sha256": "b7881b0b33df3ff4129b92d06ef658f81deffb213cc01895dccb2ed24ce154ac",
+      "request_sha256": null,
+      "observed": {
+        "index": 682,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/382/pure/init0_with_reference/programs/0/operations/0",
+      "artifact_sha256": "b1d2d76989cb4eefcf44f86f8e0d4db5d4d00afa51ecd7f573f56dd580105558",
+      "request_sha256": null,
+      "observed": {
+        "index": 684,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/384/pure/gate_t/programs/0/quantum_inputs/0/shape/bits",
+      "artifact_sha256": "463f148f578cb168b1743e1dc2fd179d0e87e5ef40395348e18f7adc3535e3ee",
+      "request_sha256": null,
+      "observed": {
+        "index": 686,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/385/corpus/pennylane_demos/qaoa_maxcut/programs/0/operations/18/tag",
+      "artifact_sha256": "2e7df083b57c813947c8b8dea333de050039024bd02e6447ba9a3e231fac0cfa",
+      "request_sha256": null,
+      "observed": {
+        "index": 687,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/386/corpus/quantum_katas/two_bitstrings3/programs/0/operations/15/input",
+      "artifact_sha256": "4dc3e902e800b586c532375456dbc7f81f12013001e88f290992e0d350bbf18c",
+      "request_sha256": null,
+      "observed": {
+        "index": 688,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/387/tests/fixtures/verification_v022/source/corpus_quantum_katas_fredkin3.qirf/programs/0/operations/0/tag",
+      "artifact_sha256": "502cea6b690cec41b60fa5289cdde3128a30120058a8fb4c8c32bd4799ac744e",
+      "request_sha256": null,
+      "observed": {
+        "index": 689,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/389/corpus/quantum_katas/zero_control_x2/programs/0/classical_outputs/1",
+      "artifact_sha256": "2f87163e55af24eff89da8425e6e046534e3c607d3b3c13eb28b7f8d5b7bcdb0",
+      "request_sha256": null,
+      "observed": {
+        "index": 691,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/390/observation/measurement_in_selected_arm_False/evidence",
+      "artifact_sha256": "3934890f25dd85f7f4d38fbf2c3e1ae644cf286bd57ae2307c96a5f71ced7cf1",
+      "request_sha256": null,
+      "observed": {
+        "index": 692,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/392/pure/unit_scalar_phase/programs/0/operations/0",
+      "artifact_sha256": "170fc570ed1f52751dbf1cf6eed21a2ecbf610b472dd53c0d04411dfb0ccd1f9",
+      "request_sha256": null,
+      "observed": {
+        "index": 693,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/395/corpus/qualtran/reflection2/programs/0/operations/10",
+      "artifact_sha256": "e50f7deaec7a96652fa1a53503e38981ddff8d318ab13de24311141962bdb013",
+      "request_sha256": null,
+      "observed": {
+        "index": 696,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/397/corpus/quantum_katas/measure_plus/programs/0/quantum_inputs",
+      "artifact_sha256": "e5b22367580f3a5933a67749b3f444eb538dd0ae147436745debef81887c9416",
+      "request_sha256": null,
+      "observed": {
+        "index": 698,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/399/pure/random_phase_control_3/programs/0/operations/0/output",
+      "artifact_sha256": "abcee5ebe40ea3a359c3084f5b1662d68380c0d4ca6cacea0aad60c7cd31f56b",
+      "request_sha256": null,
+      "observed": {
+        "index": 700,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/400/pure/random_phase_control_5/programs/0/operations/0",
+      "artifact_sha256": "77dc7d1dcdfb3441f9f8b50769dac689fc6d30b74e00b3142a8bbf621ae5b2b7",
+      "request_sha256": null,
+      "observed": {
+        "index": 701,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/401/pure/random_phase_control_45/programs/0/operations/0/tag",
+      "artifact_sha256": "3b11b734ebdeafc6b10dac4ba272494066e0c7ebe13cd10c873306f84af172d8",
+      "request_sha256": null,
+      "observed": {
+        "index": 702,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/403/corpus/quantum_katas/even_parity3/programs/0/operations/14/right",
+      "artifact_sha256": "b812b56f9843d5f33ae20d6b1da709187b8191a76e68a456b716b4539440f502",
+      "request_sha256": null,
+      "observed": {
+        "index": 704,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/404/observation/residual_reference_reset/programs/0/declared_effect",
+      "artifact_sha256": "754847460283dc159397a96ae503d97c30b4889425a1aae30c09a53aa2e529c3",
+      "request_sha256": null,
+      "observed": {
+        "index": 705,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/405/corpus/quantum_katas/global_phase/programs/0/operations/1/input",
+      "artifact_sha256": "8a217e5d3e60f8330f2b09205c8196f1f4f5d8b740518c85656d16d0646fd29e",
+      "request_sha256": null,
+      "observed": {
+        "index": 706,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/411/corpus/pennylane_demos/qaoa_mixer2/programs/0/operations/9/steps/0/action/permutation/0",
+      "artifact_sha256": "bd7a44112803a22f1be95d0346fc9c2998207282d54cd4acceea75dd2c67ddca",
+      "request_sha256": null,
+      "observed": {
+        "index": 711,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/413/corpus/qualtran/add_minus_one3/programs/0/operations/5",
+      "artifact_sha256": "313b32527c76ffc4bba9e018e4d89c413c70fefe4612bdb85bedfdb696794eca",
+      "request_sha256": null,
+      "observed": {
+        "index": 712,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/415/corpus/quantum_katas/even_numbers3/programs/0/operations/10/left",
+      "artifact_sha256": "6183162268c2af6e11f310092f8e2dd1ad5ca11c35e6dbe6a63db221d44af3d6",
+      "request_sha256": null,
+      "observed": {
+        "index": 714,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/416/pure/gate_h/programs/0/operations/0",
+      "artifact_sha256": "d8be6e81067a12cb69ec448f0bfd5e940a139271e55a298b1508274ceebeb504",
+      "request_sha256": null,
+      "observed": {
+        "index": 715,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/421/observation/whole_caller_frame_False/programs/0/operations/0/tag",
+      "artifact_sha256": "52cc8121641496ce266e8c3377667357339c4ce62628a3c1297bbe640a0c1bee",
+      "request_sha256": null,
+      "observed": {
+        "index": 720,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/426/tests/fixtures/verification_v022/source/corpus_qualtran_bitwise_not2.qirf/programs/0/operations/3/tag",
+      "artifact_sha256": "ae4ec9b261eb14847f7e799fe7a715ef8ddce2e44303ef3598650ce22bff25e4",
+      "request_sha256": null,
+      "observed": {
+        "index": 723,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/427/tests/fixtures/verification_v022/finite/raw_qif_unit.v2.qirf/programs/0/classical_inputs",
+      "artifact_sha256": "24b1998c36e8fec077d27a8ad32d3807c50b1e9bb21d3689753476e73907099a",
+      "request_sha256": null,
+      "observed": {
+        "index": 724,
+        "origin": "native-rejection",
+        "native_code": "contract",
+        "cli_code": "contract"
+      },
+      "admission_diagnostic_code": "contract"
+    },
+    {
+      "name": "mutation/428/tests/fixtures/verification_v022/finite/unit_phase.v2.qirf/root_interface",
+      "artifact_sha256": "ba7ce3d54fddcd7bac24834b953cb4015c2015ccde61a31b80005a954e2ad7e6",
+      "request_sha256": null,
+      "observed": {
+        "index": 725,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/430/corpus/pennylane_demos/teleport/programs/0/operations/12/quantum_phis/0/output_wires/0",
+      "artifact_sha256": "8d22944a4103ee284f25bddbb8c7f66949d6912b08075f16862303c5d52a00af",
+      "request_sha256": null,
+      "observed": {
+        "index": 727,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/436/corpus/quantum_katas/dense_coding/programs/0/operations/0",
+      "artifact_sha256": "0bfe6e03ad8795d2a418e00d8de314061e6e069ee8488df4c6e8899100e33211",
+      "request_sha256": null,
+      "observed": {
+        "index": 733,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/437/pure/unit_scalar_phase/programs/0/operations/0/steps/0/action/tag",
+      "artifact_sha256": "74dbc450122cf893adc3b563dacfe73c7bbcd11bb7e87ed879d1117e262a833b",
+      "request_sha256": null,
+      "observed": {
+        "index": 734,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/438/observation/discard_unit/root_interface",
+      "artifact_sha256": "639e0cdf9829908b56c7dfcf789451f7275dc778f1303bbe512e1e4bc523d0db",
+      "request_sha256": null,
+      "observed": {
+        "index": 735,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/439/pure/random_phase_control_26/programs/0/operations/0/steps/5",
+      "artifact_sha256": "1d9de133116d85299edf5ff6d6f7ae60eb1ca6a056d5740cd6c91c75c5595294",
+      "request_sha256": null,
+      "observed": {
+        "index": 736,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/441/pure/random_phase_control_34/root_interface",
+      "artifact_sha256": "e495e931900a44c6029d6477e081bb02ea8fc35b5dfeb9d8d98ab09f4cf947a8",
+      "request_sha256": null,
+      "observed": {
+        "index": 738,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/442/tests/fixtures/verification_v022/source/corpus_qualtran_xor_constant2.qirf/programs/0/operations/3/tag",
+      "artifact_sha256": "5bbae53aba62c618a17de1e7028ea0b7d123fb60395487b23ab8286d3642e5fd",
+      "request_sha256": null,
+      "observed": {
+        "index": 739,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/445/corpus/qualtran/qpe2/programs/0/operations/17/steps/1/action/tag",
+      "artifact_sha256": "9cd4b61fbed12fbef8f3d65d3e78bb97e314a589675df12bb85f8120ee4d850c",
+      "request_sha256": null,
+      "observed": {
+        "index": 741,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/447/corpus/quantum_katas/bell_measure/programs/0/operations/3/target",
+      "artifact_sha256": "20e887de6eca9109341e4ba5df38e8ecde605f37565353af6f1ffb689301e81a",
+      "request_sha256": null,
+      "observed": {
+        "index": 743,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/448/observation/adaptive_measurement_reversed_results/evidence",
+      "artifact_sha256": "5c3fc5ebea675a7ccab9a8f69d16ccb0f4529ce30d068e4e18b34b43f68c7e51",
+      "request_sha256": null,
+      "observed": {
+        "index": 744,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/449/pure/random_phase_control_33/programs/0/operations/0/steps/2/action/tag",
+      "artifact_sha256": "56dba8309c751b38bf1333dc0ab50828437ab693b6e89878c400e6d9e0de5a1a",
+      "request_sha256": null,
+      "observed": {
+        "index": 745,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/451/pure/random_phase_control_45/evidence",
+      "artifact_sha256": "a9bd04d0557f56b29e4593f18a770582144733999b97069880cc00d0d615cf88",
+      "request_sha256": null,
+      "observed": {
+        "index": 746,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/454/pure/reordered_split_join/programs/0/operations/1",
+      "artifact_sha256": "1d806f9fec99dcdb2b965c0edb6b9c4e22d1406869ac0a007cf55d06de17977e",
+      "request_sha256": null,
+      "observed": {
+        "index": 749,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/456/pure/random_phase_control_18/programs/0/operations/0/steps/2/action/permutation/1",
+      "artifact_sha256": "b17cfc58af0437b993dde9331a3085061263be8c868619dcfa8a59b8ace32f99",
+      "request_sha256": null,
+      "observed": {
+        "index": 751,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/459/corpus/qualtran/less_than_constant2/programs/0/operations/3/tag",
+      "artifact_sha256": "b06a911288287967fe1c0bad7f9bb168ef5de0e156a830953a926dceb0a30ce8",
+      "request_sha256": null,
+      "observed": {
+        "index": 753,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/460/corpus/quantum_katas/ghz3/programs/0/operations/15",
+      "artifact_sha256": "59a7287e49f0e3232aa7fb10cb7ccc4a2ac2465df2f41f2d472b27a012122bd5",
+      "request_sha256": null,
+      "observed": {
+        "index": 754,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/464/pure/random_phase_control_22/programs/0/operations/0/steps/2/action/indices/0",
+      "artifact_sha256": "d82d14a1ac3e23d8dfc672b9549b341ed21a1a20d936f0425efdc51a7bf3be46",
+      "request_sha256": null,
+      "observed": {
+        "index": 758,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/465/corpus/qualtran/reflection_zero2/programs/0/operations/7/steps/0/action",
+      "artifact_sha256": "584c8a6e66cb02572e8ff987ce0910bf4f0c60541e92abb397024f2af35a36e5",
+      "request_sha256": null,
+      "observed": {
+        "index": 759,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/468/observation/hidden_measurement_coarse_graining/programs/0/quantum_inputs/0/shape/bits",
+      "artifact_sha256": "e79e8cde49c137087ea04930f9fab3cd9a1728683e759da31e3e76a1ce2da483",
+      "request_sha256": null,
+      "observed": {
+        "index": 761,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/469/corpus/pennylane_demos/classifier_layer/programs/0/operations/14/tag",
+      "artifact_sha256": "935d1aaf1d4f5ec026748a32ba3db5c37b63586850ebff18f7379cf772b851db",
+      "request_sha256": null,
+      "observed": {
+        "index": 762,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/470/pure/gate_z/programs/0/quantum_inputs/0/token",
+      "artifact_sha256": "83906202a3dca8c6c1305a25890aa0a011150d340a8d8a7180e42e3b5b183e52",
+      "request_sha256": null,
+      "observed": {
+        "index": 763,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/471/pure/random_phase_control_9/programs/0/operations/0/steps/0/action/permutation/0",
+      "artifact_sha256": "00913ee6272b5836960327ca5c070dd8fb76f47f37c44a11969e6ea25a1a0638",
+      "request_sha256": null,
+      "observed": {
+        "index": 764,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/473/pure/random_phase_control_21/programs/0/operations/0/tag",
+      "artifact_sha256": "20e1d466c1ffb6e740c0c87811c82b48e21ae733cacee02b71b845e1fb94d939",
+      "request_sha256": null,
+      "observed": {
+        "index": 765,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/474/corpus/quantum_katas/toffoli3/programs/0",
+      "artifact_sha256": "d05572a9a200db93e6cbe4a058132977732f6e7fef5c333f8c48051c903861cc",
+      "request_sha256": null,
+      "observed": {
+        "index": 766,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/475/corpus/quantum_katas/phase_negative_eighth1/root_interface",
+      "artifact_sha256": "4f786ece62d06dd4399bf16d779808302db34eda6d0d0b914db0074d12205578",
+      "request_sha256": null,
+      "observed": {
+        "index": 767,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/476/corpus/qualtran/xor2/programs/0/operations/9",
+      "artifact_sha256": "1f1d25d5f45a1056818299d0269db3c449801ac81fcae93c518f277432681357",
+      "request_sha256": null,
+      "observed": {
+        "index": 768,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/477/pure/gate_t/programs/0/operations/0/gate",
+      "artifact_sha256": "0d53e5bc750007a78cf6cc391092bb8084ce1cb8b827d0a551941eec31264531",
+      "request_sha256": null,
+      "observed": {
+        "index": 769,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/480/corpus/quantum_katas/phased_uniform2/evidence",
+      "artifact_sha256": "702f5c54b4a659d8d051d1eb8eb141ebdc54781e21786cee31b0f11250ec503d",
+      "request_sha256": null,
+      "observed": {
+        "index": 770,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/482/tests/fixtures/verification_v022/finite/raw_computed_target.v2.qirf/programs",
+      "artifact_sha256": "531db2a674e57b2723f3cd23970245fd5d7cc2db67a91b931c803651a6ca3dba",
+      "request_sha256": null,
+      "observed": {
+        "index": 772,
+        "origin": "native-rejection",
+        "native_code": "invalid_ir",
+        "cli_code": "invalid_ir"
+      },
+      "admission_diagnostic_code": "invalid_ir"
+    },
+    {
+      "name": "mutation/485/corpus/quantum_katas/zero_bitstring3/programs/0/operations/13/tag",
+      "artifact_sha256": "502b3b5b8b128c4176d8fa6098253d31c0cd4984644617258c9b9b3637b674ee",
+      "request_sha256": null,
+      "observed": {
+        "index": 775,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/486/corpus/pennylane_demos/qaoa_negative_edge_layer2/programs/0/operations/4",
+      "artifact_sha256": "0be7260d47319ae7a89ff707cb769a4180a602a6a15342a67619911e04060aee",
+      "request_sha256": null,
+      "observed": {
+        "index": 776,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/487/corpus/quantum_katas/deutsch_jozsa3/programs/0/operations/12/use_ops/0",
+      "artifact_sha256": "06a9f39e72361986f76c7f68cf6470cdb013ba37a62209ae15230047cf44c11e",
+      "request_sha256": null,
+      "observed": {
+        "index": 777,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/490/corpus/quantum_katas/uniform3/programs/0/operations/0",
+      "artifact_sha256": "4b8da372db5662be64c2d8d858d2af6f50972b9641324882f6291a5f9478717c",
+      "request_sha256": null,
+      "observed": {
+        "index": 780,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/495/corpus/qualtran/equals1/programs/0/operations/2",
+      "artifact_sha256": "f01446e7a4a2341e59e86ea1137a5e6906ae4244ccad6d3a0c9bd23b4b9733cf",
+      "request_sha256": null,
+      "observed": {
+        "index": 784,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/497/corpus/pennylane_demos/qaoa_path_layer3/programs/0/operations/5/right",
+      "artifact_sha256": "4ddb0a9dd84cf423f160930d7c8cf3d519a71a9f40a46bd9c41552fe41bf442c",
+      "request_sha256": null,
+      "observed": {
+        "index": 786,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/498/corpus/quantum_katas/teleport/root_interface",
+      "artifact_sha256": "e095e8b3b178fe5617cd33be0bb0d964f1cc6548daf192704fa5dc4eb52874ac",
+      "request_sha256": null,
+      "observed": {
+        "index": 787,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/500/pure/random_phase_control_17/programs/0/operations/0/steps/4",
+      "artifact_sha256": "6b21e824abf7c304dd171048a9fdf8dc7397d23f674179e6c32843205da7dc6a",
+      "request_sha256": null,
+      "observed": {
+        "index": 789,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/503/pure/random_phase_control_32/programs/0/operations/0/steps/3",
+      "artifact_sha256": "b52d2a7947fdbb9bba71ec8b669c9ed44c97b543d8142c2dfa17ea331a120041",
+      "request_sha256": null,
+      "observed": {
+        "index": 791,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/507/corpus/quantum_katas/zero_control_x2/programs/0/operations/0",
+      "artifact_sha256": "a306d8b098abc816a688f23091e48382c27813d00fea2d7a1614c92bbc075a46",
+      "request_sha256": null,
+      "observed": {
+        "index": 794,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/508/pure/unit_owner_0/programs/0/quantum_outputs/0",
+      "artifact_sha256": "976433a27d8bd0b47cbbc5303e76d75b1a3843a099311f89c1ea4570d90b9b6a",
+      "request_sha256": null,
+      "observed": {
+        "index": 795,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/510/corpus/pennylane_demos/qaoa_vertex_cover/programs/0/operations/18/steps/8/action/tag",
+      "artifact_sha256": "8641cd88abecc1a9b75f94e5e325dbe9b92af8084fc05a3ec62440458318cfbf",
+      "request_sha256": null,
+      "observed": {
+        "index": 797,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    },
+    {
+      "name": "mutation/511/pure/random_phase_control_15/programs/0/operations/0/output",
+      "artifact_sha256": "3d46e89068e1a07e820c4efdeeb4f682753eac4968b9da19903f4b8bf4a5058f",
+      "request_sha256": null,
+      "observed": {
+        "index": 798,
+        "origin": "native-rejection",
+        "native_code": "format",
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    }
+  ],
+  "infrastructure_controls": {
+    "unavailable-checker": {
+      "name": "tests/fixtures/verification_v022/finite/h.v1.qirf",
+      "artifact_sha256": "b127738c411e7368bb52afc14f547d8085ca2c032a4cad48e6815e0084d311ea",
+      "request_sha256": null,
+      "observed": {
+        "index": 0,
+        "origin": "infrastructure",
+        "native_code": null,
+        "cli_code": "project"
+      },
+      "admission_diagnostic_code": "io"
+    },
+    "wrong-request-digest": {
+      "name": "tests/fixtures/verification_v022/finite/h.v1.qirf",
+      "artifact_sha256": "b127738c411e7368bb52afc14f547d8085ca2c032a4cad48e6815e0084d311ea",
+      "request_sha256": null,
+      "observed": {
+        "index": 0,
+        "origin": "infrastructure",
+        "native_code": null,
+        "cli_code": "format"
+      },
+      "admission_diagnostic_code": "format"
+    }
+  },
+  "failures": []
+}

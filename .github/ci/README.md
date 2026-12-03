@@ -879,6 +879,9 @@ and one empty proposal (297). The three workspace restoration refusals keep
 their native reason and share the public `contract` code. The replay also
 checks an unavailable checker and a mismatched request digest.
 See [historical QIRF diagnostic expectations](../../tests/fixtures/verification_v031/native-diagnostics/expectations.json).
+The [local replay at `461796b4`](../../tests/fixtures/verification_v031/native-diagnostics/results-461796b4.json)
+records all 294 case results, the two infrastructure controls and the binary
+identities. A release candidate reruns both replay lanes on its own build.
 
 The same group checks the streaming JSON prescan's rejection rules and host
 memory use on macOS/Linux. Long strings and arrays are measured at 1, 4, 8 and
