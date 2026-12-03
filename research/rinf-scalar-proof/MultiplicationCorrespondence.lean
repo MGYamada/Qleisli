@@ -436,7 +436,7 @@ private theorem normalization_loop_agrees (raw : Slice RawTerm) (remaining : Nat
     unfold SparseScalar.checked_normalize_loop
     rw [loop.eq_def]
     simp [SparseScalar.checked_normalize_loop.body, closed, List.drop_eq_nil_iff.2 exhausted,
-      RInfScalar.normalizeSupportFrom, normalizationAnswer]
+      RInfScalar.normalizeSupportFrom_nil, normalizationAnswer]
   | succ remaining ih =>
     have available : index.val < raw.length := by omega
     have openRange : index < Slice.len raw := by
@@ -453,7 +453,7 @@ private theorem normalization_loop_agrees (raw : Slice RawTerm) (remaining : Nat
     intro current found
     apply spec_bind (normalization_step_agrees terms current fits)
     intro answer observed
-    rw [List.drop_eq_getElem_cons available, ← found, List.map_cons, RInfScalar.normalizeSupportFrom, observed.1]
+    rw [List.drop_eq_getElem_cons available, ← found, List.map_cons, RInfScalar.normalizeSupportFrom_cons, observed.1]
     cases answer with
     | Err error =>
       simp [core.result.Result.Insts.CoreOpsTry.branch,

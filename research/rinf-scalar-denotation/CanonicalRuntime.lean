@@ -856,16 +856,16 @@ private theorem normalizeSupportFrom_evaluation (stored result : Array Term) (ra
     evaluateTerms result.toList = evaluateTerms stored.toList + evaluateTerms raw := by
   induction raw generalizing stored with
   | nil =>
-    have same : stored = result := by simpa [normalizeSupportFrom] using computed
+    have same : stored = result := by simpa only [normalizeSupportFrom_nil, Except.ok.injEq, Option.some.injEq] using computed
     simp [← same, evaluateTerms]
   | cons term rest ih =>
     cases step : normalizeSupportStep stored term with
-    | error error => simp [normalizeSupportFrom, step] at computed
+    | error error => simp [normalizeSupportFrom_cons, step] at computed
     | ok optional =>
       cases optional with
-      | none => simp [normalizeSupportFrom, step] at computed
+      | none => simp [normalizeSupportFrom_cons, step] at computed
       | some next =>
-        simp only [normalizeSupportFrom, step] at computed
+        simp only [normalizeSupportFrom_cons, step] at computed
         rw [ih next computed, normalizeSupportStep_evaluation _ _ _ step, evaluateTerms_cons, add_assoc]
 
 /-- The production raw support normalizer preserves exact complex evaluation. -/

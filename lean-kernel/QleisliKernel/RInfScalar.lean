@@ -1047,14 +1047,27 @@ def normalizeSupportStep (stored : Array Term) (raw : Term) : Except Error (Opti
         if value.exponent > maxExponent then .error .capacity
         else (accumulateProduct stored ⟨phase, value⟩).map some
 
-/-- Accumulate the remaining raw terms into the already normalized support. -/
-def normalizeSupportFrom (stored : Array Term) : List Term → Except Error (Option (Array Term))
-  | [] => .ok (some stored)
-  | raw :: rest =>
-    match normalizeSupportStep stored raw with
-    | .error error => .error error
-    | .ok none => .ok none
-    | .ok (some next) => normalizeSupportFrom next rest
+/-- Accumulate raw terms, stopping on an invalid key or a capacity error. -/
+def normalizeSupportFrom (stored : Array Term) (raw : List Term) : Except Error (Option (Array Term)) :=
+  (raw.foldlM (m := OptionT (Except Error)) normalizeSupportStep stored).run
+
+@[simp] theorem normalizeSupportFrom_nil (stored : Array Term) :
+    normalizeSupportFrom stored [] = .ok (some stored) := rfl
+
+theorem normalizeSupportFrom_cons (stored : Array Term) (raw : Term) (rest : List Term) :
+    normalizeSupportFrom stored (raw :: rest) =
+      match normalizeSupportStep stored raw with
+      | .error error => .error error
+      | .ok none => .ok none
+      | .ok (some next) => normalizeSupportFrom next rest := by
+  cases step : normalizeSupportStep stored raw with
+  | error error =>
+    simp [normalizeSupportFrom, List.foldlM_cons, bind, OptionT.bind, OptionT.run, OptionT.mk,
+      step, Except.bind]
+  | ok optional =>
+    cases optional <;>
+      simp [normalizeSupportFrom, List.foldlM_cons, bind, OptionT.bind, OptionT.run, OptionT.mk,
+        step, Except.bind, pure, Except.pure]
 
 /-- Normalize raw basis terms in input order. An invalid basis key returns none. -/
 def checkedNormalize (raw : List Term) : Except Error (Option Scalar) :=
@@ -4259,17 +4272,17 @@ private theorem normalizeSupportFrom_preserves (stored result : Array Term) (raw
     NormalizationSupport result := by
   induction raw generalizing stored with
   | nil =>
-    have same : stored = result := by simpa [normalizeSupportFrom] using computed
+    have same : stored = result := by simpa only [normalizeSupportFrom_nil, Except.ok.injEq, Option.some.injEq] using computed
     exact same ▸ good
   | cons term rest ih =>
     cases step : normalizeSupportStep stored term with
-    | error error => simp [normalizeSupportFrom, step] at computed
+    | error error => simp [normalizeSupportFrom_cons, step] at computed
     | ok optional =>
       cases optional with
-      | none => simp [normalizeSupportFrom, step] at computed
+      | none => simp [normalizeSupportFrom_cons, step] at computed
       | some next =>
         apply ih next (normalizeSupportStep_preserves stored next term good step)
-        simpa [normalizeSupportFrom, step] using computed
+        simpa [normalizeSupportFrom_cons, step] using computed
 
 private theorem normalizationSupport_empty : NormalizationSupport #[] :=
   ⟨zero_canonical, by decide, by simp⟩
@@ -4351,12 +4364,12 @@ private theorem normalizeSupportFrom_append (stored : Array Term) (raw : List Te
     (fit : ∀ term ∈ raw, NormalizationTermFits term) :
     normalizeSupportFrom stored raw = .ok (some (stored.toList ++ raw).toArray) := by
   induction raw generalizing stored with
-  | nil => simp [normalizeSupportFrom]
+  | nil => simp
   | cons term rest ih =>
     have whole := List.pairwise_append.mp ordered.increasing
     obtain ⟨phaseValid, coefficientValid⟩ := ordered.validTerms term (by simp)
     have room : stored.size < maxTerms := by simp only [List.length_cons] at bounded; omega
-    rw [normalizeSupportFrom, normalizeSupportStep_append stored term
+    rw [normalizeSupportFrom_cons, normalizeSupportStep_append stored term
       (fun prior member => whole.2.2 prior member term (by simp)) room phaseValid coefficientValid (fit _ (by simp))]
     simpa only [Array.toList_push, List.append_assoc, List.singleton_append] using
       ih (stored.push term)
