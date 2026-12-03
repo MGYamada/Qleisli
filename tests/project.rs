@@ -149,7 +149,7 @@ fn bell_module_and_bundled_imports_resolve() {
     );
     root.write(
         "main.qli",
-        "use bell::entangle;\n\nuse std::state::init0;\nuse std::basis::xor2;\n\nobserve fn main() -> Bit { measure_z(init0()) }",
+        "use bell::entangle;\n\nuse std::state::init0;\nuse std::gate::swap;\n\nobserve fn main() -> Bit { measure_z(init0()) }",
     );
     root.write(
         "nested/helper.qli",
@@ -163,13 +163,39 @@ fn bell_module_and_bundled_imports_resolve() {
     assert_eq!(main.imports["entangle"].module, "bell");
     assert_eq!(main.imports["entangle"].origin, ImportOrigin::Local);
     assert!(!main.imports.contains_key("h"));
-    assert_eq!(main.imports["xor2"].origin, ImportOrigin::Bundled);
+    assert_eq!(main.imports["swap"].origin, ImportOrigin::Bundled);
     assert!(!main.imports.contains_key("measure_z"));
     assert_eq!(main.imports["init0"].origin, ImportOrigin::Bundled);
-    let basis = project.module("std::basis").unwrap();
-    assert_eq!(basis.origin, ModuleOrigin::Bundled);
-    assert_eq!(basis.ast.decls.len(), 2);
+    let gates = project.module("std::gate").unwrap();
+    assert_eq!(gates.origin, ModuleOrigin::Bundled);
+    assert!(
+        gates
+            .ast
+            .decls
+            .iter()
+            .any(|decl| decl.public && decl.name.text == "swap")
+    );
+    assert!(project.module("std::basis").is_none());
     assert!(project.module("std::quantum").is_none());
+}
+
+#[test]
+fn retired_std_basis_import_explains_the_operator_migration() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+
+    let root = TempRoot::new();
+    let source = "use std::basis::{xor2, and2};\n";
+    root.write("main.qli", source);
+    let project = Project::load(root.path()).unwrap_err();
+    let selected =
+        ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into()).unwrap_err();
+    for message in [&project.message, selected.message()] {
+        assert!(message.contains("missing module `std::basis`"), "{message}");
+        assert!(message.contains("`x xor y`"), "{message}");
+        assert!(message.contains("`x and y`"), "{message}");
+    }
+    assert_eq!(selected.code(), "module");
 }
 
 #[test]

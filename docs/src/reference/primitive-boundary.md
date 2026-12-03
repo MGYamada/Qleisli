@@ -594,14 +594,13 @@ The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.
 
-The **bundled library** is the set of eight ordinary source modules that the
-compiler embeds under `std::`. It has 26 public definitions, six transparent
+The **bundled library** is the set of seven ordinary source modules that the
+compiler embeds under `std::`. It has 24 public definitions, six transparent
 prelude reexports and five private helpers. The helpers serve reflection,
 scalar phase, parameterized phase, packed CNOT and fixed Bit identity.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |
-| `std::basis`, `stdlib/src/basis.qli` | `xor2`, `and2` | Total finite ordinary maps of basis labels. Neither is injective over its two-input domain. A coherent enclosing construction must meet its own obligations. |
 | `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft2`, `qft3` | Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width. |
 | `std::reflection`, `stdlib/src/reflection.qli` | `reflect_uniform2` | Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private `nonzero2` is a normal basis helper. Hadamard comes from ordinary transform source. |
 | `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
@@ -663,7 +662,7 @@ The project route reports every import that fails to resolve with the code
 `project`. The selected-entry route reports the class that the rule names.
 
 > **Implementation note.** `src/frontend/source.rs::BundledRegistry` embeds
-> the eight sources and their fixed manifest. Both loaders retain the complete
+> the seven sources and their fixed manifest. Both loaders retain the complete
 > original sources, their provenance and their original ASTs. Each loader
 > checks the bundled bytes under its own byte policy before it parses or
 > copies them.
@@ -952,7 +951,7 @@ the adapter reports.
   type nodes or more than 64 levels (`limit`).
 - Aggregate type, width, depth, work and native limits also apply.
 - A refusal of an adapter never retries through a retired route.
-- The selected loader reserves all eight bundled module slots and counts
+- The selected loader reserves all seven bundled module slots and counts
   their bytes toward its aggregate limit. The finite loader has separate
   bounded and explicit legacy byte policies and local limits on filesystem
   discovery.

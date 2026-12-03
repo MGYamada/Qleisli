@@ -905,3 +905,7 @@ in the #309 representation conversion check.
 
 The [finite coefficient study](finite-coefficient-selection-v031/README.md)
 retains the default Raw execution and the first explicit selection refusals.
+
+The [stdlib basis migration](stdlib-basis-retirement-v031/README.md) retains
+both the pre-retirement coherent predicate and its equivalent operator-only
+source, with their original execution results.

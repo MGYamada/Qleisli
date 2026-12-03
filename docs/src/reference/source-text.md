@@ -65,13 +65,13 @@ Rules:
   definition is requested, the result is an eligibility failure with a
   location. The original body is not skipped, and the failure is not a
   fallback source approval.
-- Both loaders add the eight ordinary source modules of the fixed registry and
+- Both loaders add the seven ordinary source modules of the fixed registry and
   validate its edition-2026 manifest. The bundled modules undergo the same
   common judgment as caller source.
 - Each loader applies its byte policy to bundled bytes before copying or
   parsing. A module placed under `std::` is exempt from no check.
-- The selected loader reserves all eight bundled module slots. It accepts 1
-  through 56 supplied modules. [Status and limits](#status-and-limits) gives
+- The selected loader reserves all seven bundled module slots. It accepts 1
+  through 57 supplied modules. [Status and limits](#status-and-limits) gives
   its byte limits.
 
 > **Implementation note.** `src/frontend/check.rs` and the modules under
@@ -1597,7 +1597,7 @@ The loaders, the parser and the common judgment each stop at fixed limits:
 
 | Limit | Value | Applies to |
 | --- | --- | --- |
-| Supplied modules | 1 through 56. The eight bundled modules count toward the 64-module ceiling. | Selected loader |
+| Supplied modules | 1 through 57. The seven bundled modules count toward the 64-module ceiling. | Selected loader |
 | Source bytes | 64 KiB for each module and 1 MiB in aggregate. The bundled modules count toward the aggregate. | Selected loader |
 | Tokens | 10,000 non-EOF tokens | Selected loader |
 | Block-comment depth | 64 | Selected loader |

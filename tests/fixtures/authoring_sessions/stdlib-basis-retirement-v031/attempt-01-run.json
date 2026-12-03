@@ -1,0 +1,30 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "run",
+    "/private/tmp/qleisli-v031-retire-std-basis/tests/fixtures/authoring_sessions/stdlib-basis-retirement-v031/attempt-01",
+    "--lean-kernel=/private/tmp/qleisli-710-installed-baseline/qleisli-kernel",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-03T13:34:38Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "distribution": [
+        {
+          "bits": [
+            true,
+            true
+          ],
+          "probability": 1
+        }
+      ]
+    }
+  },
+  "stderr": ""
+}

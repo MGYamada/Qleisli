@@ -23,10 +23,10 @@ The [canonical-version Reference](../../docs/src/reference/stdlib.md#canonical-d
 explains the remaining qargo pairing/record, stale-content identity and
 [#255](https://github.com/MGYamada/Qleisli/issues/255) edition-binding gaps.
 
-The compiler embeds seven ordinary [source modules](../src): `std::basis`,
-`std::transform`, `std::reflection`, `std::measurement`, `std::gate` and
-`std::structure` and `std::state`, with twenty-five public definitions and five private reflection,
-scalar-phase, phase-provider, packed-control and fixed-identity helpers. Their edition manifest is
+The compiler embeds seven ordinary [source modules](../src). They comprise
+`std::transform`, `std::reflection`, `std::measurement`, `std::gate`,
+`std::structure`, `std::state` and `std::prelude`, with twenty-four public
+definitions and five private helpers. Their edition manifest is
 embedded in the distribution too. It reads no installed qargo executable to use
 them. Their mathematical admission rules, exact contracts and path migration
 are specified by the [stdlib Reference](../../docs/src/reference/stdlib.md);
@@ -65,12 +65,11 @@ qlirgo check --manifest-path=stdlib/Qlirgo.toml
 Qargo chooses its linked checker; record that tool identity separately from
 this qrate's version and edition. A successful qlirgo check is ordinary source/IR
 validation, not an algorithm proof or certification of all intended contracts.
-The recorded qargo 0.1.3 development experiment linked Qleisli 0.2.1 and
-failed after manifest capture: its local-module loader rejects `basis.qli` as a
-reserved module name. Standalone std-qrate checking needs a specified namespace
-adapter in qargo; a full manifest alone does not supply it. Keep the existing
-`std::basis` API and embedded-library checking intact. This observed integration
-gap is tracked in [Issue 96](https://github.com/MGYamada/Qleisli/issues/96).
+The v0.3.1 [operator migration](../../docs/src/reference/stdlib.md#std-basis-migration)
+removes the former `std::basis` module. The removal also clears the reserved
+`basis.qli` path that blocked the standalone maintained-source lint. The
+candidate companion qualification checks the resulting stdlib inventory.
+[#324](https://github.com/MGYamada/Qleisli/issues/324)
 QLT execution is still deferred. The [test-root note](../tests/README.md)
 identifies the current regression checks.
 

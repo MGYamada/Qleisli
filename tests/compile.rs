@@ -227,27 +227,10 @@ observe fn main() -> Bit {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn bundled_basis_functions_control_a_product_register() {
-    let root = SourceRoot::new(
-        r#"
-use std::basis::and2;
-use std::basis::xor2;
-use std::state::init0;
-
-use std::gate::x;
-use std::gate::z;
-
-
-
-classical fn predicate((a,b): (Bit,Bit)) -> Bit { xor2(and2(a, b), 0) }
-observe fn main() -> (Bit, Bit) {
-    let q = join(h(init0()), x(init0()));
-    let q = with_computed(q, predicate) { |a| z(a) };
-    let (a, b) = split(q);
-    (measure_z(h(a)), measure_z(b))
-}
-"#,
-    );
+fn inline_basis_operators_control_a_product_register() {
+    let root = SourceRoot::new(include_str!(
+        "fixtures/authoring_sessions/stdlib-basis-retirement-v031/attempt-02/main.qli"
+    ));
     probability(&run(&root.0), &[true, true], 1.0);
 }
 

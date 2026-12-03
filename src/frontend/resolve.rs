@@ -103,6 +103,14 @@ pub(super) struct Failure {
     pub kind: FailureKind,
 }
 
+pub(super) fn missing_module_message(module: &str) -> String {
+    let mut message = format!("missing module `{module}`");
+    if module == "std::basis" {
+        message.push_str("; help: replace `xor2(x, y)` with `x xor y` and `and2(x, y)` with `x and y`; remove the old import");
+    }
+    message
+}
+
 pub(super) fn retired_public_name_hint(module: &str, name: &str) -> Option<&'static str> {
     match (module, name) {
         ("std::gate", "permute_axes") => Some(

@@ -12,6 +12,10 @@ development milestones from the scope of their evidence.
   Distinguish malformed QIRF from invalid dependency graphs and replay the
   native and CLI diagnostics for all 294 historical disagreements.
 
+- **Breaking, MINOR-classified for v0.3.1.** Retire public `std::basis` and
+  replace `xor2` and `and2` with the ordinary `xor` and `and` Bit operators.
+  See the [migration](docs/src/reference/stdlib.md#std-basis-migration) (#324).
+
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).

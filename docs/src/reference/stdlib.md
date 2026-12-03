@@ -122,7 +122,6 @@ common.
 
 | Namespace | An API belongs here if and only if ... | Ordinary source |
 | --- | --- | --- |
-| `std::basis` | Its defining contract is a total finite map on ordinary basis labels, with no quantum owner transition and no observation. Coherent use must satisfy the separate obligations of the enclosing construction. | `stdlib/src/basis.qli` |
 | `std::transform` | Its defining contract is a mathematical basis transform with an explicit whole-input operator and ordered coordinates, such as a Hadamard or a Fourier transformation. A contract defined as a reflection about a subspace belongs in `reflection`. A measurement belongs in `measurement`. | `stdlib/src/transform.qli` |
 | `std::reflection` | Its defining contract is a phase-fixed reflection about a specified state or subspace, including the exact projector, the sign and the owner interface. Being unitary alone is not this classification. | `stdlib/src/reflection.qli` |
 | `std::measurement` | Its defining mathematical operation is a complete measurement instrument with declared classical outcomes and residual quantum owners. This includes a destructive measurement and a measurement that retains data. An arbitrary observing routine is not enough. | `stdlib/src/measurement.qli` |
@@ -164,17 +163,16 @@ Rules:
   are not a prelude.
 - `std::quantum`, `std::observe`, `std::registers` and `std::classical` are
   retired without aliases.
-- An ordinary module, including `std::basis`, has no primitive privilege.
+- Ordinary standard-library modules have no primitive privilege.
 
 ## Inventory
 
-The standard library has 8 bundled ordinary modules. They expose 26 public
+The standard library has 7 bundled ordinary modules. They expose 24 public
 definitions and 6 transparent prelude reexports, and they contain 5 private
 helpers.
 
 | Module | Public definitions | Private helpers |
 | --- | --- | --- |
-| `std::basis` | 2: `xor2`, `and2` | None |
 | `std::transform` | 3: `hadamard2`, `qft2`, `qft3` | `bit_identity`, a fixed Bit identity |
 | `std::reflection` | 1: `reflect_uniform2` | `nonzero2`, a classical predicate |
 | `std::measurement` | 3: `measure_x`, `measure_z2`, `parity_zz` | None |
@@ -188,7 +186,7 @@ the six reexported members, their lookup priority and the explicit opt-out.
 
 Rules:
 
-- A contract identifier, such as B001 or R003, names a source contract. It is
+- A contract identifier, such as R001 or R003, names a source contract. It is
   not a constitutional ledger entry and not a verification badge.
 
 ## Interfaces and contracts
@@ -219,14 +217,23 @@ Rules:
 - No measurement result authorizes an implicit discard, a clean release, or
   inverse or controlled access.
 
-### `std::basis`
+<a id="std-basis-migration"></a>
 
-| Path | Declaration | Contract |
+### `std::basis` migration
+
+v0.3.1 removes the two public functions from the v0.3.0 `std::basis` module.
+Delete its imports and use the ordinary Bit operators.
+
+| v0.3.0 call | v0.3.1 expression | Truth table for inputs `00`, `01`, `10`, `11` |
 | --- | --- | --- |
-| `std::basis::xor2` | `pub classical fn xor2(x: Bit, y: Bit) -> Bit` | B001: total XOR on the four pairs of input labels. The map is not injective on the product domain. |
-| `std::basis::and2` | `pub classical fn and2(x: Bit, y: Bit) -> Bit` | B002: total AND on the four pairs of input labels. The map is not injective on the product domain. |
+| `std::basis::xor2(x, y)` | `x xor y` | B001: `0`, `1`, `1`, `0` |
+| `std::basis::and2(x, y)` | `x and y` | B002: `0`, `0`, `0`, `1` |
 
-Each function takes two arguments, not one pair.
+If operands are evaluated expressions, bind them once in the original order
+with `let` before applying the operator. Both maps are noninjective on the
+product domain. The `basis` expression, `Basis` constraint and separate
+coherent access and injectivity checks retain their existing contracts.
+[#324](https://github.com/MGYamada/Qleisli/issues/324)
 
 ### `std::transform`
 
