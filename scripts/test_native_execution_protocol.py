@@ -50,8 +50,9 @@ def check_response_contexts():
     for mode, (claim, scopes) in MODES.items():
         for scope in scopes:
             if mode == '--coefficient-check':
-                payload = ('R_infty',)
-                malformed = (('R_infinity',), ('R_3', 'R_3-inclusion'))
+                payload = ('R_infty', 'membership')
+                malformed = (('R_3',), ('R_infty',), ('R_infinity', 'membership'),
+                             ('R_3', 'R_3-inclusion'), ('R_infty', 'unknown'))
             elif mode == '--hierarchy-coefficient-check':
                 payload = ('R_infty', '0', '42')
                 malformed = (('R_infty', '4', '42'), ('R_3', '0', '042'))
@@ -356,6 +357,25 @@ def hierarchy(kernel, directory):
     return probe.count
 
 
+def scalar_coefficients(kernel):
+    mode = '--coefficient-check'
+    probe = Probe(kernel, edition='2026')
+    one = b'rinfty-sparse-v1\n1\n0 0 1 0\n'
+    sixteenth = b'rinfty-sparse-v1\n1\n1 4 1 0\n'
+    cases = (
+        (b'\0' + one, 0, 'coefficient-checked', ('R_3', 'membership')),
+        (b'\1' + sixteenth, 0, 'coefficient-checked', ('R_infty', 'membership')),
+        (b'\2' + struct.pack('<I', len(one)) + one + one,
+         0, 'coefficient-checked', ('R_infty', 'R_3-inclusion')),
+        (b'\0' + sixteenth, 1, 'error', ('coefficient_domain',)),
+    )
+    for original, expected_exit, claim, payload in cases:
+        result, frame = probe.request(mode, envelope('2026', original))
+        reply = parse_reply(frame, edition='2026', product=VERSION, mode=mode, scope='inspection')
+        assert (result.returncode, reply.claim, reply.payload) == (expected_exit, claim, payload), reply
+    return len(cases)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', type=Path, default=os.environ.get('QLEISLI_KERNEL',
@@ -363,13 +383,14 @@ def main():
     parser.add_argument('--legacy-kernel', type=Path, help='separate offline differential replay executable')
     args = parser.parse_args()
     check_response_contexts()
-    probe = Probe(args.kernel.resolve(), edition='2026', legacy_kernel=args.legacy_kernel)
+    kernel = args.kernel.resolve()
+    probe = Probe(kernel, edition='2026', legacy_kernel=args.legacy_kernel)
     finite(probe)
     selected_count = contracts(probe)
     callers(probe)
     qmatch(probe)
-    count = probe.count + selected_count + finite_selection(args.kernel.resolve())
-    print(f'VerificationRequest v1 finite/contract/caller/qmatch checks: {count} passed')
+    count = probe.count + selected_count + finite_selection(kernel) + scalar_coefficients(kernel)
+    print(f'VerificationRequest v1 finite/contract/caller/qmatch/coefficient checks: {count} passed')
 
 
 if __name__ == '__main__':
