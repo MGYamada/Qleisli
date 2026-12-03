@@ -217,6 +217,8 @@ development milestones from the scope of their evidence.
   before decoding it (#759).
 - Document ordinary maintainer decisions in the Issues ledger and community
   deliberation in Discussions under the ratified Constitution (#492, #493).
+- Specify shared exact coefficient semantics for human-facing and canonical
+  generated source notation (#314).
 
 ## 0.3.0 — 2026-11-22
 

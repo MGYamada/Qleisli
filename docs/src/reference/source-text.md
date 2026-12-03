@@ -326,6 +326,47 @@ Rules:
   This rule does not change static-Nat literals, and it infers no quantum
   owner from a numeral.
 
+### Exact coefficient and phase syntax
+
+Applying `phase[j,k]` to `q` in the selected hierarchy specifies the exact
+turn `j / 2^k`. Static expressions supply the integer operands. The
+compiler retains the original source and exact operands for checking. The
+native execution view carries the exact operands of the checked artifact.
+[Execution-view encoding](execution-view.md)
+
+Human-facing notation can favor familiar mathematical expressions.
+Canonical notation for generated programs and phase tables favors explicit
+exact data. Both surfaces use one semantic representation for the selected
+paradigm and one admission check in Lean. Equivalent literals must lower to
+the same exact value. A generator must be able to print, parse and print
+canonical data again with deterministic text and no loss of exact values.
+
+The lexical boundary preserves the original spelling and source location.
+From lexing through admission, use integers, exact rationals or another
+specified exact representation. A future decimal literal needs an exact
+meaning derived from its digits and scale. Numerical execution and optional
+display can use `f32` or `f64` after exact admission. Approximate display
+values carry no semantic authority.
+
+Report values outside the selected coefficient domain with
+`coefficient_domain`. Syntax and capacity failures have separate diagnostics.
+An admission diagnostic identifies the selected domain and the source
+location of the exact input. A numerical rendering can accompany the
+exact value in tooling output.
+
+The grammar of additional literal forms remains open while the coefficient
+interface stabilizes. An externally synthesized QSVT table supplies exact
+phase data once its dyadic literals are written. The algorithm's relationship
+to the synthesis target belongs to the algorithm specification.
+
+The syntax policy applies the edition 2026 exactness rule to the coefficient
+interface and follows the QSVT phase-data boundary.
+[Syntax policy](https://github.com/MGYamada/Qleisli/issues/314)
+[Coefficient paradigms](https://github.com/MGYamada/Qleisli/issues/309)
+[Canonical scalar representation](https://github.com/MGYamada/Qleisli/issues/339)
+[Edition 2026 exact semantics](https://github.com/MGYamada/Qleisli/issues/311)
+[QSVT phase boundary](https://github.com/MGYamada/Qleisli/issues/313)
+
 ## Bindings, patterns and evaluation order
 
 A pattern names the parts of a value where a program binds it: in a
