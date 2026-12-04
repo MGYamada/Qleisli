@@ -37,6 +37,13 @@ commuting operation. Its amplitude theorem identifies the resulting action
 with the positive staircase in the original coordinates. The probe checks
 the reversal and independently checks the selected Hadamards as before.
 
+The next replay calls the audited original-body inspector in `lean-kernel/`.
+Its theorem binds the gate word and frame changes to the original definitions,
+including the child order, checked phase target and exact Hadamard leaf index.
+The coefficient proof identifies that word after reversal with the independent
+positive Fourier formula on every input wave. The named observing receipt
+still binds its provider, complete schedule and observing boundaries separately.
+
 The direct probe examines the forward Fourier operand of the measured QPE
 circuit. A full named QPE decision also binds the caller's provider equation,
 the power schedule, zero preparation, and ordered readout to the same original

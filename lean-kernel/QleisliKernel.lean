@@ -190,6 +190,7 @@ import QleisliKernel.Hierarchical.ControlAccess
 import QleisliKernel.Hierarchical.Root
 import QleisliKernel.Hierarchical.Gradient
 import QleisliKernel.Hierarchical.FourierWord
+import QleisliKernel.Hierarchical.FourierRoute
 import QleisliKernel.Hierarchical.FourierStage
 import QleisliKernel.Hierarchical.FourierBase
 import QleisliKernel.Hierarchical.Hadamard

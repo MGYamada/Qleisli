@@ -39,6 +39,9 @@ development milestones from the scope of their evidence.
 - Prove that the bounded Fourier gate-word comparison preserves the action on
   every complex input, accounting for exact dyadic turns and commutation on
   the original register coordinates (#353).
+- Prove the Fourier coefficient formula for the checked word followed by
+  reversal. Derive the bounded word from the original typed dependencies and
+  axis routes, retaining the exact original indices for Hadamard checks (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when
