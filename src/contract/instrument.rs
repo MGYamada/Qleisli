@@ -566,10 +566,16 @@ mod tests {
             .is_err()
         );
         assert!(good.validate(&mut Budget::new(1)).is_err());
+        Signature {
+            input: BasisType::Bit,
+            result: vec![ResultAtom::Quantum(BasisType::Bits(7))],
+        }
+        .validate(&mut work())
+        .unwrap();
         assert!(
             Signature {
                 input: BasisType::Bit,
-                result: vec![ResultAtom::Quantum(BasisType::Bits(7))]
+                result: vec![ResultAtom::Quantum(BasisType::Bits(8))]
             }
             .validate(&mut work())
             .is_err()

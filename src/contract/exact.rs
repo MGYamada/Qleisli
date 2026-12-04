@@ -760,7 +760,14 @@ mod tests {
 
     #[test]
     fn dimensions_entries_and_getters_are_bounded() {
-        for (rows, cols) in [(0, 1), (1, 0), (65, 1), (1, 65), (usize::MAX, 2)] {
+        let too_large = MAX_MATRIX_DIMENSION + 1;
+        for (rows, cols) in [
+            (0, 1),
+            (1, 0),
+            (too_large, 1),
+            (1, too_large),
+            (usize::MAX, 2),
+        ] {
             assert_eq!(
                 Matrix::new(rows, cols, vec![]),
                 Err(ExactError::Dimension { rows, cols })
@@ -773,8 +780,8 @@ mod tests {
                 actual: 1
             })
         );
-        let identity = Matrix::identity(64).unwrap();
-        assert_eq!(identity.entries().len(), 4096);
+        let identity = Matrix::identity(MAX_MATRIX_DIMENSION).unwrap();
+        assert_eq!(identity.entries().len(), MAX_MATRIX_DIMENSION.pow(2));
         assert_eq!(identity.get(usize::MAX, 0), None);
         assert_eq!(identity.get(0, usize::MAX), None);
         assert!(identity.tensor(&x(), &mut budget()).is_err());
