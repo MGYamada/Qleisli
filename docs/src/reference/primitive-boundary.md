@@ -955,14 +955,9 @@ the adapter reports.
   their bytes toward its aggregate limit. The finite loader has separate
   bounded and explicit legacy byte policies and local limits on filesystem
   discovery.
-- Generic QFT completion and the correspondence between fixed and generic
-  forms are outside all of v0.3.0 and the current goal. The role assignment
-  adds no generic QFT to the 0.3.0 scope and claims no completed independent
-  library decomposition.
-- The consolidation of the specialized Fourier and QPE components, a generic
-  prototype and the migration of the compatibility paths are planned work.
-  The common frontend of 0.3.0 and its specified namespace migration are
-  separate from that work.
+- In v0.3.1, the standard library provides the canonical sized
+  [`std::transform::qft[n]`](stdlib.md#stdtransform). Its fixed-size adapters
+  and the inverse Fourier stage of checked QPE share that implementation.
 
 The project separates code, tests, proof, preservation and specification
 review:
