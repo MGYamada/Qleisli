@@ -631,9 +631,9 @@ class ProductionCoverage(unittest.TestCase):
         for path, marker in [('lean-kernel/QleisliKernel/Hierarchical/Artifact.lean', 'theorem prepare_proofEndpoints'),
          ('lean-kernel/QleisliKernel/Hierarchical/TypedRule.lean', 'theorem preparedOrdinary_eq'),
          ('lean-kernel/QleisliKernel/Hierarchical/NodeTyping.lean',
-          'let charge := legacy - maps + selectedMapsCost artifact definition'),
+          'let charge := selectedRowCost definition scan legacy maps requestBudget +'),
          ('lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean',
-          'let charge := legacy - value.mapsCost artifact + value.selectedMapsCost artifact'),
+          'let charge := value.selectedRowCost scan legacy (value.mapsCost artifact) requestBudget +'),
          ('lean-kernel/QleisliKernel/Hierarchical/Ports.lean', 'theorem fastPermutation_eq'),
          ('lean-kernel/QleisliKernel/Hierarchical/Ports.lean', 'theorem shapeAfterHeaders_eq'),
          ('lean-kernel/QleisliKernel/Layout.lean', 'theorem identity_structureValid')]:
@@ -648,7 +648,11 @@ class ProductionCoverage(unittest.TestCase):
          ('lean-kernel/QleisliKernel/Hierarchical/CircuitTrace.lean',
           'scan atoms d + 8 * (1 + node.children.length) * (1 + events) * (1 + span)^2'),
          ('lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
-          'match CircuitTrace.inspect artifact (atoms candidate) candidate.traceOrder')]:
+          'match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation'),
+         ('lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean',
+          'if precedes ranks index node.children then'),
+         ('lean/Qleisli/HierarchicalQpeSchedule.lean',
+          'HierarchicalCircuitTraceStream.walks_evaluates')]:
             with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
                 self.check_changed_source(path, marker, 'removed prepared binding')
 

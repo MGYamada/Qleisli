@@ -51,7 +51,9 @@ trace checker. The replay compares both traces and exercises changed output
 routes, event coordinates and event order across the nine width pairs.
 
 The direct probe examines the forward Fourier operand of the measured QPE
-circuit. A full named QPE decision also binds the caller's provider equation,
-the power schedule, zero preparation, and ordered readout to the same original
-artifact and request. The records measure feasibility for the Fourier part
-and leave that combined native decision as a separate obligation.
+circuit. The named QPE checker now uses the streamed trace when binding the
+provider equation, power schedule, zero preparation, and ordered readout to
+the original artifact and request. All twelve retained requests passed. At
+precision three, a separately elaborated request also passed the source-to-Lean
+check with target widths one through four. The older source rewrite still
+rejects the precision-four standard QFT case before native checking.

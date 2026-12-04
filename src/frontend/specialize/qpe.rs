@@ -746,6 +746,91 @@ mod tests {
         ignore = "native-kernel gate: requires QLEISLI_KERNEL"
     )]
     #[test]
+    fn native_named_qpe_binds_a_separately_elaborated_provider() {
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
+            crate::edition::Edition::E2026,
+        );
+        for n in 1..=4 {
+            // Choose the caller's request in a separate elaboration with the standard QFT.
+            let caller =
+                source_with_fourier(n, 3, 1, Some(FourierSource::Standard), "measurement::qpe");
+            let provider = frozen_provider(&caller);
+            let actual = source(n, 3, 1);
+            let binding = actual.qpe_binding(&provider).unwrap();
+            let checked = kernel
+                .check_qpe_instrument(actual.payload(), binding.request(), binding.candidate())
+                .unwrap_or_else(|error| panic!("target width {n}: {error}"));
+            let instrument = checked.instrument();
+            actual.validate_initialization_moves(instrument).unwrap();
+            let reconstruction = instrument.reconstruction();
+            assert!(reconstruction.structural_work() <= 2_000_000);
+            let mut input = vec![[0.0, 0.0]; 1 << n];
+            input[1][0] = 1.0;
+            let result = instrument
+                .execute(
+                    &input,
+                    1,
+                    ExecutionLimits {
+                        max_amplitudes: 1 << 20,
+                        max_steps: 10_000_000,
+                    },
+                )
+                .unwrap();
+            assert_eq!(result.branches.len(), 8);
+            for (outcome, branch) in result.branches.iter().enumerate() {
+                for (target, amplitude) in branch.iter().enumerate() {
+                    let expected = if outcome == 1 && target == 1 {
+                        1.0
+                    } else {
+                        0.0
+                    };
+                    assert!((amplitude[0] - expected).abs() < 1e-12);
+                    assert!(amplitude[1].abs() < 1e-12);
+                }
+            }
+
+            let changed = source(n, 3, 3);
+            let altered = changed.qpe_binding(&provider).unwrap();
+            let refused = kernel
+                .check_qpe_instrument_native(
+                    changed.payload(),
+                    altered.request(),
+                    altered.candidate(),
+                )
+                .unwrap_err();
+            assert_eq!(refused.code, "contract");
+            if n == 1 {
+                let Value::Object(mut reversed) = json::parse(binding.candidate()).unwrap() else {
+                    panic!("expected a named QPE candidate object");
+                };
+                let Some(Value::Array(order)) = reversed.get_mut("trace_order") else {
+                    panic!("expected a dependency order");
+                };
+                order.reverse();
+                let reversed = json::encode(&Value::Object(reversed)).unwrap();
+                assert_eq!(
+                    kernel
+                        .check_qpe_instrument_native(actual.payload(), binding.request(), &reversed)
+                        .unwrap_err()
+                        .code,
+                    "contract"
+                );
+            }
+            eprintln!(
+                "target_bits={n} precision_bits=3 structural_work={} exact_work={} changed_provider={}",
+                reconstruction.structural_work(),
+                reconstruction.exact_work(),
+                refused.code,
+            );
+        }
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
     fn ordinary_precision_four_matches_the_named_instrument_exactly() {
         use crate::interchange::native::CoefficientParadigm;
 

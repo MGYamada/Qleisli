@@ -68,19 +68,43 @@ private def runNode (artifact : Artifact) (expected : Array Event) (work : Nat)
       return {b with frame := {b.frame with axes := a.frame.axes ++ b.frame.axes}}
   | _,_ => throw .contract
 
-private def charge (atoms : Array Atom) (d : Definition) (width : Nat) : Nat :=
-  Wiring.scan d + 2*atoms.size + 8*(1+width)^2
+private abbrev Ranks := Array (Option Nat)
+
+private def precedes (ranks : Option Ranks) (index : Nat) (children : List Nat) : Bool :=
+  match ranks with
+  | none => true
+  | some ranks =>
+    match (ranks[index]?).bind id with
+    | none => false
+    | some parent => children.all (fun child =>
+      ((ranks[child]?).bind id).any (· < parent))
+
+private def buildRanks (definitions : Nat) (order : Array Nat) : Except Error Ranks := do
+  let (ranks,_) ← order.toList.foldlM (fun (ranks,next) index =>
+    match ranks[index]? with
+    | some none => .ok (ranks.setIfInBounds index (some next),next+1)
+    | _ => .error .invalidIr) ((Array.replicate definitions none : Ranks),0)
+  return ranks
+
+private def orderWork (artifact : Artifact) (order : Array Nat) : Nat :=
+  32 + artifact.definitions.size + 8*order.size
+
+private def charge (atoms : Array Atom) (ranks : Option Ranks) (d : Definition) (width : Nat) : Nat :=
+  Wiring.scan d + 2*atoms.size + 8*(1+width)^2 +
+    (if ranks.isSome then 2*Wiring.bodySize d else 0)
 
 private def walk (artifact : Artifact) (atoms : Array Atom) (expected : Array Event)
-    (work fuel : Nat) : Nat → Cursor → Except Error Cursor :=
+    (ranks : Option Ranks) (work fuel : Nat) : Nat → Cursor → Except Error Cursor :=
   Nat.rec (fun _ _ => .error .limit) (fun _ recurse index state => do
     let d ← require artifact.definitions[index]?
     let width := state.frame.axes.length
-    let cost := charge atoms d width
+    let cost := charge atoms ranks d width
     if state.visits+cost > work then throw .limit else
       if !aligned d width then throw .contract else
         let (node,extra) ← projectChecked atoms (work-state.visits-cost) index d
-        runNode artifact expected work recurse node {state with visits := state.visits+cost+extra}) fuel
+        if precedes ranks index node.children then
+          runNode artifact expected work recurse node {state with visits := state.visits+cost+extra}
+        else throw .contract) fuel
 
 private def setup (atoms : Array Atom) (expected : Trace) (remaining : Nat) : Except Error Nat := do
   guard (remaining ≤ Limits.maxVisits && expected.width ≤ 16 && atoms.size ≤ 17 &&
@@ -96,17 +120,35 @@ private def setup (atoms : Array Atom) (expected : Trace) (remaining : Nat) : Ex
   guard (valid expected.width expected && (atoms.map Atom.index).toList.Nodup) .contract
   return startup
 
+private def inspectWithRanks (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
+    (ranks : Option Ranks) (remaining : Nat) : Except Error Nat := do
+  let startup ← setup atoms expected remaining
+  let done ← walk artifact atoms expected.events ranks remaining Limits.maxDepth root
+    ⟨⟨List.range expected.width,0⟩,startup⟩
+  if done.frame.axes = expected.route ∧ done.frame.next = expected.events.size then
+    pure done.visits else throw .contract
+
 /-- Check every ordered event and the final frame against the independent
 trace. The two caps of 17 cover the short schedule of up to eight Hadamards,
 eight controlled powers, and the final inverse. Per-node work is charged
 before routes, child lists, endpoint headers, or atom equality are read. -/
 def inspect (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
-    (remaining : Nat) : Except Error Nat := do
-  let startup ← setup atoms expected remaining
-  let done ← walk artifact atoms expected.events remaining Limits.maxDepth root
-    ⟨⟨List.range expected.width,0⟩,startup⟩
-  if done.frame.axes = expected.route ∧ done.frame.next = expected.events.size then
-    pure done.visits else throw .contract
+    (remaining : Nat) : Except Error Nat :=
+  inspectWithRanks artifact atoms root expected none remaining
+
+/-- Also verify that the legacy scheduling hint covers the visited definitions
+and places each evaluated child before its parent. The hint cannot supply
+wire coordinates, atom interfaces, the event sequence or the output route. -/
+def inspectOrdered (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
+    (order : Array Nat) (remaining : Nat) : Except Error Nat :=
+  let cost := orderWork artifact order
+  if remaining > Limits.maxVisits || cost > remaining then .error .limit else
+    match buildRanks artifact.definitions.size order with
+    | .error error => .error error
+    | .ok ranks =>
+      match inspectWithRanks artifact atoms root expected (some ranks) (remaining-cost) with
+      | .error error => .error error
+      | .ok used => .ok (cost+used)
 
 structure Segment where
   root : Nat
@@ -289,8 +331,8 @@ private theorem runNode_walks (artifact : Artifact) (atoms : Array Atom) (events
               .tensor index left right before.frame a.frame b.frame leftDef read leftLookup traceL traceR⟩
 
 private theorem walk_reads (artifact : Artifact) (atoms : Array Atom) (events : Array Event)
-    (work fuel root : Nat) (before after : Cursor)
-    (accepted : walk artifact atoms events work fuel root before = .ok after) :
+    (ranks : Option Ranks) (work fuel root : Nat) (before after : Cursor)
+    (accepted : walk artifact atoms events ranks work fuel root before = .ok after) :
     Reached artifact atoms events work root before after := by
   induction fuel generalizing root before after with
   | zero => contradiction
@@ -298,12 +340,14 @@ private theorem walk_reads (artifact : Artifact) (atoms : Array Atom) (events : 
     change (do
       let d ← require artifact.definitions[root]?
       let width := before.frame.axes.length
-      let cost := charge atoms d width
+      let cost := charge atoms ranks d width
       if before.visits+cost > work then Except.error Error.limit else
         if !aligned d width then Except.error Error.contract else
           let (node,extra) ← projectChecked atoms (work-before.visits-cost) root d
-          runNode artifact events work (walk artifact atoms events work fuel) node
-            {before with visits := before.visits+cost+extra}) = .ok after at accepted
+          if precedes ranks root node.children then
+            runNode artifact events work (walk artifact atoms events ranks work fuel) node
+              {before with visits := before.visits+cost+extra}
+          else Except.error Error.contract) = .ok after at accepted
     cases found : artifact.definitions[root]? with
     | none => simp [found,require,bind,Except.bind] at accepted
     | some d =>
@@ -315,32 +359,36 @@ private theorem walk_reads (artifact : Artifact) (atoms : Array Atom) (events : 
         next invalid => contradiction
         next header =>
           have aligned : aligned d before.frame.axes.length = true := by simpa using header
-          cases projected : projectChecked atoms (work-before.visits-charge atoms d before.frame.axes.length) root d with
+          cases projected : projectChecked atoms (work-before.visits-charge atoms ranks d before.frame.axes.length) root d with
           | error e => simp [projected] at accepted
           | ok checked =>
             obtain ⟨node,used⟩ := checked
             simp only [projected] at accepted
-            obtain ⟨projection,budget⟩ := checkedNode atoms _ root d node used projected
-            have cap : before.visits + charge atoms d before.frame.axes.length + used ≤ work := by omega
-            let charged : Cursor := {before with visits := before.visits+charge atoms d before.frame.axes.length+used}
-            obtain ⟨increased,cap',traversal⟩ :=
-              runNode_walks artifact atoms events work _ ih root charged after node
-                ⟨d,found,aligned,projection⟩ cap accepted
-            exact ⟨Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) increased),cap',traversal⟩
+            split at accepted
+            next ordered =>
+              obtain ⟨projection,budget⟩ := checkedNode atoms _ root d node used projected
+              have cap : before.visits + charge atoms ranks d before.frame.axes.length + used ≤ work := by omega
+              let charged : Cursor := {before with visits := before.visits+charge atoms ranks d before.frame.axes.length+used}
+              obtain ⟨increased,cap',traversal⟩ :=
+                runNode_walks artifact atoms events work _ ih root charged after node
+                  ⟨d,found,aligned,projection⟩ cap accepted
+              exact ⟨Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) increased),cap',traversal⟩
+            next missing => contradiction
 
 /-- A successful trace check binds all events, in order, and the full output
 frame to the original typed definitions under the shared allowance. -/
-theorem inspect_walks (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
-    (available used : Nat) (accepted : inspect artifact atoms root expected available = .ok used) :
+private theorem inspectWithRanks_walks (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
+    (ranks : Option Ranks) (available used : Nat)
+    (accepted : inspectWithRanks artifact atoms root expected ranks available = .ok used) :
     used ≤ available ∧
     Walks artifact atoms expected.events root ⟨List.range expected.width,0⟩
       ⟨expected.route,expected.events.size⟩ := by
-  unfold inspect at accepted
+  unfold inspectWithRanks at accepted
   cases ready : setup atoms expected available with
   | error e => simp [ready,bind,Except.bind] at accepted
   | ok startup =>
     simp only [ready,bind,Except.bind] at accepted
-    cases visited : walk artifact atoms expected.events available Limits.maxDepth root
+    cases visited : walk artifact atoms expected.events ranks available Limits.maxDepth root
         ⟨⟨List.range expected.width,0⟩,startup⟩ with
     | error e => simp [visited] at accepted
     | ok done =>
@@ -348,13 +396,42 @@ theorem inspect_walks (artifact : Artifact) (atoms : Array Atom) (root : Nat) (e
       split at accepted
       next equal =>
         cases Except.ok.inj accepted
-        obtain ⟨_,budget,walked⟩ := walk_reads artifact atoms expected.events available Limits.maxDepth root _ done visited
+        obtain ⟨_,budget,walked⟩ := walk_reads artifact atoms expected.events ranks available Limits.maxDepth root _ done visited
         refine ⟨budget,?_⟩
         have frame : done.frame = ⟨expected.route,expected.events.size⟩ := by
           calc done.frame = ⟨done.frame.axes,done.frame.next⟩ := by cases done.frame; rfl
                _ = _ := by rw [equal.1,equal.2]
         simpa only [frame] using walked
       next mismatch => contradiction
+
+theorem inspect_walks (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
+    (available used : Nat) (accepted : inspect artifact atoms root expected available = .ok used) :
+    used ≤ available ∧
+    Walks artifact atoms expected.events root ⟨List.range expected.width,0⟩
+      ⟨expected.route,expected.events.size⟩ :=
+  inspectWithRanks_walks artifact atoms root expected none available used accepted
+
+theorem inspectOrdered_walks (artifact : Artifact) (atoms : Array Atom) (root : Nat) (expected : Trace)
+    (order : Array Nat) (available used : Nat)
+    (accepted : inspectOrdered artifact atoms root expected order available = .ok used) :
+    used ≤ available ∧
+    Walks artifact atoms expected.events root ⟨List.range expected.width,0⟩
+      ⟨expected.route,expected.events.size⟩ := by
+  unfold inspectOrdered at accepted
+  dsimp only at accepted
+  split at accepted
+  next outside => contradiction
+  next inside =>
+    split at accepted
+    next invalid => contradiction
+    next ranks ordered =>
+      split at accepted
+      next failed => contradiction
+      next traced checked =>
+        cases Except.ok.inj accepted
+        obtain ⟨budget,walked⟩ := inspectWithRanks_walks artifact atoms root expected (some ranks) _ traced checked
+        simp only [Bool.or_eq_true,decide_eq_true_eq,not_or] at inside
+        exact ⟨by omega,walked⟩
 
 theorem route_fields (positions before after : List Nat) (applied : followRoute positions before = some after) :
     positions.length = before.length ∧ positions.Nodup ∧

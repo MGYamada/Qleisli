@@ -1,0 +1,73 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--offline",
+    "--lib",
+    "native_named_qpe_",
+    "--",
+    "--nocapture"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T15:06:32.306218+00:00",
+  "baseline_commit": "fb072793a3c83fcec9d469906138448baf86afda",
+  "kernel_sha256": "abb800896456099ae061db41211727799906e7f333f271abca2dbd8042556633",
+  "driver_files": {
+    "lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean": "65f4f6600c28769307491a7c46c93a7dc0327162ce662d5649d46f54bceae6ef",
+    "lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean": "521d8050dea2c7c213fb0b4052862cf3947934509ca75c5ca46799c7efd845f8",
+    "lean/Qleisli/HierarchicalCircuitTraceStream.lean": "eebdedad97df409ea5571060dde4435ab4d5aa7774288ab996eb94ce97c59085",
+    "lean/Qleisli/HierarchicalQpeSchedule.lean": "036239dcc0abbb69acfbc835206627948e6983244084b7feba103cce119e735e",
+    "src/frontend/specialize/qpe.rs": "4d43294b796317cd620a141a324b1fd46876d0ea91ef33f4c93c495617e74362"
+  },
+  "scope": "The source tests pass a separately chosen provider request from a separate elaboration into the named instrument path. They check outcome amplitudes and reject a changed provider and a reversed schedule. The typed Fourier replacement itself remains subject to the existing producer guard.",
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.19s\n     Running unittests src/lib.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 3 tests\ntarget_bits=1 precision_bits=3 structural_work=996430 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation ... ok\nnamed QPE n=1,m=2: textbook (\"ok\", Some(632468), Some(724)), delayed (\"ok\", Some(632468), Some(724)), standard (\"ok\", Some(632468), Some(724))\ntarget_bits=2 precision_bits=3 structural_work=1041969 exact_work=1086 changed_provider=contract\ntarget_bits=3 precision_bits=3 structural_work=1089924 exact_work=1086 changed_provider=contract\nnamed QPE n=1,m=3: textbook (\"ok\", Some(996430), Some(1086)), delayed (\"ok\", Some(996430), Some(1086)), standard (\"ok\", Some(996430), Some(1086))\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome ... ok\ntarget_bits=4 precision_bits=3 structural_work=1140295 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_binds_a_separately_elaborated_provider ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 721 filtered out; finished in 29.84s\n\n",
+  "retained_packet_replay": {
+    "command": [
+      "/private/tmp/qleisli-v031-named-qpe-surface/inventory"
+    ],
+    "kernel_environment": "QLEISLI_KERNEL",
+    "driver_sha256": "31e615acbdad2c685d9b382f3f40d3f37f2998c60542dd2bb8d4adee236940bb",
+    "packet_directory": "/private/tmp/qleisli-v031-named-qpe-surface/packets",
+    "packet_sha256": {
+      "1-4.candidate.json": "a4985a294fe0f8e60808ffa54af73f8273a34b2e7c71930ce784b0661b3e80e7",
+      "1-4.payload.json": "6508a282ba92933996e5193619c04d1beed3549af6398efe763cef2722bbd7bf",
+      "1-4.request.json": "f2a8bdeb574ddb9d599cd54a09cb842df69bdaff3ec762a1276b758ed0ae0cf2",
+      "2-4.candidate.json": "783761f584cc53c586384d05af43fd4c86bc6f87dba97f3c11e46f8fb36afad1",
+      "2-4.payload.json": "5fa017dfc898a152e89e0c408da7e1e99ed4e371d6dec071c3d72a21081c6e78",
+      "2-4.request.json": "414c310556c49a743afcf97e32d350a60ca3d7e63d8bf1bf80a490915df07c1a",
+      "3-4.candidate.json": "f07595811cba19e8013ebbbb4a8b04dd74a4bbb18bc80e8a5f5baf0391e3682b",
+      "3-4.payload.json": "deeab0b1ae7faa4a7768c3dfca99f9cc1508ccb4b73ecfd81d67a3394c3ac8b6",
+      "3-4.request.json": "99133cc4a99e789e62187b4ebbed83aff0bed027a2b96c66663daa84384128f1",
+      "4-3.candidate.json": "70d2a7744bc9a3d79240d6e430f13d0ac0b1ce1ff16556f4ff7cc59cec1f1f13",
+      "4-3.payload.json": "21ed62cd94e634f10d72324b6c401e99ca211bd1a9c4ef25a35b6f1375917a42",
+      "4-3.request.json": "9df612dcae8aa0e3c41bb6b3e170ec3c2be1d9c0500347afe27c21c84a53f491",
+      "4-4.candidate.json": "d08db6de10718c7dd71ad780fcdb0b2b3842cdfc1bb881866af9bbcf7ff43116",
+      "4-4.payload.json": "9aa179d6df78542c2fd97b7dccfc92d2c3a9a807b1f349fc1b74071104b8cd7e",
+      "4-4.request.json": "138af99173128a19c21b92a8e0f05434a59271f76ae8813c03f7933c8c0df7b2",
+      "5-2.candidate.json": "3da56b94597bc49c4f9a78baddc33037085e90cf05735c53756ed52bb189ca1b",
+      "5-2.payload.json": "0d0dd75196948e125b48a1f77fe990e47ab7c9a477d49e3c0a6a3edc1203566c",
+      "5-2.request.json": "adff212927812cf9ccb28cdface00ddb6b5a886eab45afc90f152e3827e8133a",
+      "5-3.candidate.json": "9a8ca734385fee385116272a646f0ac84e03343a6a83cd67617218fd3fbda8f8",
+      "5-3.payload.json": "398323de15bd9a95b918f163df9f020db2bd0506d5ea52e757ec38f41b0af87c",
+      "5-3.request.json": "7793e822d869825b8c8c8db5378e57ac83ccdb2f6a4e5533f709998915ca099c",
+      "6-1.candidate.json": "a2135c1fff50634d80764375d9799f4397a4687dbcddd030eb63497220d91ea5",
+      "6-1.payload.json": "ce158a0e3994d2117f2e1144d53d89c57007d9d8f14699598e3b630ae610c780",
+      "6-1.request.json": "c046609c517d6fe3386dcff7e9bc4e52617a6d5158087a6f039264c435de3bd2",
+      "6-2.candidate.json": "ff8a84c2f1b6bed5e798658fe0879d040f5f9b84da10e174d45a30a11a79c6fd",
+      "6-2.payload.json": "27f9c41ff4882f0cca413c56025ad195fa7fc3546b4637458370b612833466ee",
+      "6-2.request.json": "c970268d302c1cda8376c5fcf5a379b5e0d268bd88113f3704b2a32a3cefe5b9",
+      "7-1.candidate.json": "2d6f3f67a7052688db5b6d3976b3b1e23aef38fc1f0ade99aa007cd0b9fda4ec",
+      "7-1.payload.json": "c52bfbf8c1c7e82b38c733034bf7ab95ee0807478f2d1cc94d732c660ed91984",
+      "7-1.request.json": "2e0e7a806dce3713055d6fc69e857a515f7954e5e6406c61f2633bd82bbdb821",
+      "8-1.candidate.json": "8808f98395ed8faf12cf7ee5c9c243e887b9cae4185dd3ba30fee18af52e2704",
+      "8-1.payload.json": "5cb3b74125d550582d5d812bad8638c304f22de5f45a5acacf523c4d0511b40c",
+      "8-1.request.json": "1a1e05cb7c38643a5e8f3504158daf3d820cf2122cf8f31327bb61de1e231417",
+      "8-2.candidate.json": "50a0f67a8275fb2adacec0e7e9085d4618c76e31841c6ce86dfe0908d71bff5a",
+      "8-2.payload.json": "52096a7c91daf7b964976f2e6a2218d33ee4a40ec9db67a382be43efe5b9d2bc",
+      "8-2.request.json": "2de9c21b8ef102544bb3cb6dcfbc1bbf4ca02dde2b90aecd4c5946285beae8f9"
+    },
+    "previous_transcript": "1|4|5|checked|1764251|5476\n2|4|6|checked|1869612|5635\n3|4|7|limit|Lean named-QPE instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\n4|3|7|checked|1406565|4266\n5|2|7|checked|918860|2901\n5|3|8|checked|1503180|4424\n6|1|7|checked|493279|1369\n6|2|8|checked|989737|3042\n7|1|8|checked|540050|1493\n8|1|9|checked|589941|1625\n8|2|10|checked|1146275|3348\n4|4|8|limit|Lean named-QPE instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\n",
+    "transcript": "1|4|5|checked|1011098|5476\n2|4|6|checked|1042651|5635\n3|4|7|checked|1087155|5838\n4|3|7|checked|780818|4266\n5|2|7|checked|522408|2901\n5|3|8|checked|810778|4424\n6|1|7|checked|277038|1369\n6|2|8|checked|546583|3042\n7|1|8|checked|294980|1493\n8|1|9|checked|313738|1625\n8|2|10|checked|598437|3348\n4|4|8|checked|1102751|5915\n"
+  },
+  "remaining_frontend_diagnostic": "called `Result::unwrap()` on an `Err` value: Error { code: \"preservation\", module: None, span: Span { start: 0, end: 0 }, message: \"actual Fourier replacement differs from the complete source trace\", boundary: None, location: None }"
+}

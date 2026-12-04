@@ -1512,14 +1512,21 @@ PATHS['hierarchy-qpe']['source_bindings'].extend(
       'markers': ['let checked ← Conditional.checkAll packet.artifact packet.order',
                   'theorem checkAll_conditions']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
-      'markers': ['match CircuitTrace.inspect artifact (atoms candidate) candidate.traceOrder',
-                  'theorem inspect_derives']}]
+      'markers': ['match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation',
+                  'CircuitTraceStream.inspectOrdered_walks']},
+     {'path': 'lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean',
+      'markers': ['if precedes ranks index node.children then',
+                  'theorem inspectOrdered_walks']},
+     {'path': 'lean/Qleisli/HierarchicalQpeSchedule.lean',
+      'markers': ['HierarchicalCircuitTraceStream.walks_evaluates']}]
 )
 PATHS['hierarchy-qpe']['tests'].extend(
     [{'path': 'src/frontend/specialize/qpe.rs',
       'test': 'native_named_qpe_commuting_fourier_variants_have_the_same_outcome'},
      {'path': 'src/frontend/specialize/qpe.rs',
       'test': 'native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation'},
+     {'path': 'src/frontend/specialize/qpe.rs',
+      'test': 'native_named_qpe_binds_a_separately_elaborated_provider'},
      {'path': 'tests/hierarchical_qpe_host.rs',
       'test': 'qpe_host_rejects_missing_duplicate_and_substituted_runtime_obligations'}]
 )

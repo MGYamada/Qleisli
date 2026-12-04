@@ -454,12 +454,23 @@ theorem origin_evaluates (leaves : Leaves Operator) (artifact : Artifact) (atoms
         (HierarchicalWiring.project_code d wiring wireFound),actual]
       rfl
 
+/-- A full streamed traversal evaluates to the supplied trace under the
+independently established equations of its selected opaque operations. -/
+theorem walks_evaluates (leaves : Leaves Operator) (artifact : Artifact) (atoms : Array CircuitTrace.Atom)
+    (operations : Nat → Operator) (atomEquations : AtomEquations leaves artifact atoms operations)
+    (root : Nat) (expected : CircuitTrace.Trace)
+    (walked : Walks artifact atoms expected.events root ⟨List.range expected.width,0⟩
+      ⟨expected.route,expected.events.size⟩) :
+    ∃ fuel op, physical algebra leaves artifact fuel root = some op ∧ At operations expected op := by
+  obtain ⟨trace,origin,placed⟩ := walks_normalizes walked
+  exact origin_evaluates leaves artifact atoms operations atomEquations root expected (placed.finish ▸ origin)
+
 theorem inspect_evaluates (leaves : Leaves Operator) (artifact : Artifact) (atoms : Array CircuitTrace.Atom)
     (operations : Nat → Operator) (atomEquations : AtomEquations leaves artifact atoms operations)
     (root : Nat) (expected : CircuitTrace.Trace) (remaining used : Nat)
     (checked : inspect artifact atoms root expected remaining = .ok used) :
     ∃ fuel op, physical algebra leaves artifact fuel root = some op ∧ At operations expected op :=
-  origin_evaluates leaves artifact atoms operations atomEquations root expected
-    (inspect_normalizes artifact atoms root expected remaining used checked).2
+  walks_evaluates leaves artifact atoms operations atomEquations root expected
+    (inspect_walks artifact atoms root expected remaining used checked).2
 
 end Qleisli.HierarchicalCircuitTraceStream

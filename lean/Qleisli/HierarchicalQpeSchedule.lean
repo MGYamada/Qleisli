@@ -1,4 +1,4 @@
-import Qleisli.HierarchicalCircuitTraceEvaluation
+import Qleisli.HierarchicalCircuitTraceStream
 import Qleisli.HierarchicalQpeLayout
 import Qleisli.HierarchicalRoutedPower
 import QleisliKernel.Hierarchical.QpeSchedule
@@ -294,10 +294,11 @@ theorem inspect_evaluates (leaves : Leaves Operator) (artifact : Artifact)
     (hi : provider.inputWidth = request.target.size) (ho : provider.outputWidth = request.target.size) :
     ∃ fuel op, physical algebra leaves artifact fuel artifact.entry.implementation = some op ∧
       HierarchicalCircuitTrace.At (selected leaves artifact) (QpeSchedule.expected request candidate) op := by
-  exact HierarchicalCircuitTrace.derives_evaluates leaves artifact (QpeSchedule.atoms candidate)
+  obtain ⟨_,_,_,_,_,_,_,_,walked,_,_,_⟩ :=
+    QpeSchedule.inspect_conditions artifact request candidate remaining pending checked
+  exact HierarchicalCircuitTraceStream.walks_evaluates leaves artifact (QpeSchedule.atoms candidate)
     (selected leaves artifact) (inspected_atoms leaves artifact request candidate remaining pending checked
-      equations fourierEquations providerFuel provider evaluated hi ho) _ _
-    (QpeSchedule.inspect_derives artifact request candidate remaining pending checked)
+      equations fourierEquations providerFuel provider evaluated hi ho) _ _ walked
 
 /-- A complete target branch of an actual root in the request's checked physical
 frames. The frame proof is obtained from `QpeSchedule.inspect_conditions`. -/
