@@ -1074,6 +1074,13 @@ separate reviewed base with the same independent owner approval. The
 v0.3.1 candidate and companion qualification policy remains tracked in
 [#703](https://github.com/MGYamada/Qleisli/issues/703).
 
+Pre-tag and tagged v0.3.1 runs use the checked site from the same run and
+attempt. The readiness check compares the site's producer digest, both API
+receipts, the approved companion pin and the joined distribution receipt.
+It checks the original crate digest and the bundled std manifest and
+module bytes against the stdlib API receipt. A mismatched package or site
+blocks readiness for the pair.
+
 ### Alpha snapshot scope
 
 The separately approved [alpha snapshot scope](../../release/alpha-scope-proposal.md)

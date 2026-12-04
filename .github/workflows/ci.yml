@@ -1073,7 +1073,7 @@ jobs:
   release-readiness:
     # A later gate: never make a producer depend on its own aggregate result.
     if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
-    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion]
+    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1094,6 +1094,12 @@ jobs:
         with:
           pattern: stable-companion-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence
+      - name: Download the same-run versioned site and its API receipts
+        if: needs.changes.outputs.product == '0.3.1'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}
       - name: Require exact-commit scoped readiness
         env:
           RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}

@@ -505,13 +505,24 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     snapshot = Snapshot()
     version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
     if version == "0.3.1":
+        from release_site_readiness import JOB as SITE_JOB, verify_site
         from stable_readiness import approved_next_requirements
 
         if context["event"] == "push":
             require(env.get("GITHUB_REF") == "refs/tags/v0.3.1", "release tag and product version differ")
         else:
             require(env.get("GITHUB_REF") == "refs/heads/main", "pre-tag stable readiness requires main")
-        approved_next_requirements(root, base_ref, env.get("RELEASE_APPROVAL_COMMIT"))
+        approved = approved_next_requirements(root, base_ref, env.get("RELEASE_APPROVAL_COMMIT"))
+        require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
+        directory = Path(evidence or env["RELEASE_EVIDENCE"]).resolve()
+        require(not directory.is_relative_to(root), "verification receipts must be outside candidate commit")
+        needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
+        site_job = needs.pop(SITE_JOB, {})
+        needs.pop("check-stable-companion", None)
+        files = receipts(directory, needs, context, snapshot)
+        verify_site(root, directory, site_job, context, approved, files["check-distribution"], snapshot)
+        snapshot.unchanged()
+        require(hosted_context(root, env) == context, "candidate changed during readiness verification")
         raise PacketError("v0.3.1 candidate and companion qualification policy is pending (#703)")
     require(re.fullmatch(r"0\.3\.0(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", version), "gate supports only scoped 0.3.0 product releases")
     expected, raw = requirements(root, base_ref, snapshot, product_version=version)
@@ -539,6 +550,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     require(not directory.is_relative_to(root), "verification receipts must be outside candidate commit")
     needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
     companion_job = needs.pop("check-stable-companion", {})
+    needs.pop("check-versioned-site", None)
     files = receipts(directory, needs, context, snapshot)
     proof_files = files["check-lean"]
     require(proof_files.keys() == {"constitution.json"}, "missing live constitutional proof receipt")

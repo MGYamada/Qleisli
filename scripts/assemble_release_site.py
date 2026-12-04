@@ -113,18 +113,21 @@ def record_qptl(root, directory, record):
 
 def read_qptl(root, directory, record, identity, context):
     raw = record.read_bytes()
+    files = inventory(directory)
+    validate_qptl(root, raw, files, identity, context)
+    return files, hashlib.sha256(raw).hexdigest()
+
+
+def validate_qptl(root, raw, files, identity, context):
     receipt = json_object(raw, "QPTL input receipt")
     envelope(receipt, "release-qptl-input", {"candidate", "context", "toolchain", "files"})
     require(receipt["candidate"] == identity and receipt["context"] == context,
             "QPTL output is for a different candidate or run")
     require(receipt["toolchain"] == qptl_toolchain(root), "QPTL API used a different toolchain or dependencies")
-    files = inventory(directory)
     require(files and receipt["files"] == files, "QPTL HTML differs from its input receipt")
-    return files, hashlib.sha256(raw).hexdigest()
 
 
-def check_stdlib_qualification(qualification, expected_digest, files, identity, context):
-    raw = qualification.read_bytes()
+def read_stdlib_reference(raw, expected_digest, identity, context):
     require(isinstance(expected_digest, str) and SHA.fullmatch(expected_digest)
             and hashlib.sha256(raw).hexdigest() == expected_digest,
             "stdlib API qualification differs from the producer digest")
@@ -139,6 +142,11 @@ def check_stdlib_qualification(qualification, expected_digest, files, identity, 
     require(context is None or isinstance(report.get("package_report_sha256"), str)
             and SHA.fullmatch(report["package_report_sha256"]),
             "hosted stdlib API must identify its checked package report")
+    return report
+
+
+def check_stdlib_qualification(qualification, expected_digest, files, identity, context):
+    report = read_stdlib_reference(qualification.read_bytes(), expected_digest, identity, context)
     require(files and report.get("markdown") == files, "stdlib API qualification has a different document inventory")
 
 

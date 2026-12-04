@@ -135,8 +135,16 @@ class SyntheticRelease(unittest.TestCase):
                     env = dict(self.env, GITHUB_EVENT_NAME=event, RELEASE_APPROVAL_COMMIT=approved)
                     with self.assertRaisesRegex(PacketError, diagnostic):
                         checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=wrong_ref))
-                    with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
-                        checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=right_ref))
+                    site_job = {"result": "success"}
+                    env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({"check-versioned-site": site_job}))
+                    distribution = {"package.crate": b"verified by producer"}
+                    with patch("check_release_ready.receipts", return_value={"check-distribution": distribution}), \
+                            patch("release_site_readiness.verify_site") as site:
+                        with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
+                            checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                        site.assert_called_once()
+                        self.assertEqual(site.call_args.args[2:6], (site_job, checker.hosted_context(self.root, env),
+                                                                    requirements, distribution))
 
         for change in (
             {"product_version": "0.3.0"},
