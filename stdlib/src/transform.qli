@@ -6,29 +6,30 @@
 use std::gate::t;
 use std::gate::s;
 use std::gate::id;
-
 /// Fixed Bit identity for the zero arm of a coherent conditional.
 /// Instantiate the Basis argument before selecting the provider.
-unitary fn bit_identity(q: Q<Bit>) -> Q<Bit> { id[type(Bit)](q) }
-
+unitary fn bit_identity(q: Q<Bit>) -> Q<Bit> {
+    id[type(Bit)](q)
+}
 /// Apply H tensor H to a two-bit register, preserving both owners and order.
 /// This unitary has no input-state promise and uses no auxiliary.
 pub unitary fn hadamard2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     let (a, b) = split(q);
     join(h(a), h(b))
 }
-
 /// Apply F4: |x> maps to sum_y exp(2*pi*i*x*y/4)|y>/2 for every input.
 /// The leftmost bit has weight 1; output reversal is part of the exact unitary.
 /// Consume and return both owners without measurement or auxiliary allocation.
 pub unitary fn qft2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     let (a, b) = split(q);
     let b = h(b);
-    let (a, b) = qif(a, b) { 0 => bit_identity, 1 => s };
+    let (a, b) = qif (a, b) {
+        0 => bit_identity,
+        1 => s
+    };
     let a = h(a);
     join(b, a)
 }
-
 /// Apply F8: |x> maps to sum_y exp(2*pi*i*x*y/8)|y>/sqrt(8) for every input.
 /// For input ((a,b),c), x = a + 2*b + 4*c; output reversal is included.
 /// Consume and return all three owners with no measurement or auxiliary.
@@ -36,10 +37,19 @@ pub unitary fn qft3(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
     let (ab, c) = split(q);
     let (a, b) = split(ab);
     let c = h(c);
-    let (b, c) = qif(b, c) { 0 => bit_identity, 1 => s };
-    let (a, c) = qif(a, c) { 0 => bit_identity, 1 => t };
+    let (b, c) = qif (b, c) {
+        0 => bit_identity,
+        1 => s
+    };
+    let (a, c) = qif (a, c) {
+        0 => bit_identity,
+        1 => t
+    };
     let b = h(b);
-    let (a, b) = qif(a, b) { 0 => bit_identity, 1 => s };
+    let (a, b) = qif (a, b) {
+        0 => bit_identity,
+        1 => s
+    };
     let a = h(a);
     join(join(c, b), a)
 }

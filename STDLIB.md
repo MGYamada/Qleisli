@@ -19,10 +19,9 @@ continues; existing fixed-QFT implementations retain their contracts and
 regression evidence. Historical family studies are not current release gates.
 
 The normative [semantic namespace Reference](docs/src/reference/stdlib.md)
-defines mathematical admission and naming rules. The eight ordinary bundled
-modules are `std::basis`, `std::transform`, `std::reflection`,
-`std::measurement`, `std::gate`, `std::structure`, `std::state` and
-`std::prelude`, with twenty-six public
+defines mathematical admission and naming rules. The seven ordinary bundled
+modules are `std::transform`, `std::reflection`, `std::measurement`,
+`std::gate`, `std::structure`, `std::state` and `std::prelude`, with twenty-four public
 definitions and five private reflection, scalar-phase, phase-provider,
 packed-control and fixed-identity helpers. The prelude transparently reexports
 six existing derived declarations; it adds no function body or primitive.
@@ -34,6 +33,8 @@ and fixed interfaces alone promise no available generic family.
 `std::arithmetic` is reserved for reusable parameterized arithmetic/number theory.
 `modexp<N>` is a representative intended shape and `primefact<N>` reserves the
 v1 factorization identity; neither spelling is an implemented syntax/API.
+The [v0.3.1 migration](docs/src/reference/stdlib.md#std-basis-migration)
+replaces the former `std::basis` calls with ordinary Bit operators.
 The fixed A001–A003 circuits now live in the ordinary local
 [order-finding arithmetic source](examples/order_finding/arithmetic.qli).
 `std::routines` and `std::transforms` have no compatibility aliases. Current

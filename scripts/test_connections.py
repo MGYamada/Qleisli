@@ -90,7 +90,8 @@ class Connections(unittest.TestCase):
                 self.assertEqual(json.loads(result.stdout)["diagnostics"][0]["code"], "project")
 
     def test_independent_qir_text_bitcode_order(self):
-        expected = {"distribution": [{"bits": [False, True], "probability": 1.0}]}
+        expected = {"distribution": [{"bits": [False, True], "probability": 1.0}],
+                    "coefficient_paradigm": "R_infty"}
         self.assertEqual(self.client.from_qir(self.qir).run(), expected)
         module = pyqir.Module.from_ir(pyqir.Context(), self.qir)
         self.assertIsNone(module.verify())
@@ -184,7 +185,8 @@ class Connections(unittest.TestCase):
             "  call void @__quantum__rt__result_record_output(ptr inttoptr (i64 1 to ptr), ptr @second)\n", "")
         self.assertEqual(self.client.from_qir(hidden).run()["distribution"][0]["bits"], [False])
         self.assertEqual(self.client.from_qir(self.client.from_openqasm("OPENQASM 3.0;").to_qir()).run(),
-                         {"distribution": [{"bits": [], "probability": 1.0}]})
+                         {"distribution": [{"bits": [], "probability": 1.0}],
+                          "coefficient_paradigm": "R_infty"})
 
     def test_project_and_raw_ir_reverification(self):
         p = self.client.compile_project(current_source_fixture(FIXTURES / "terminal"))
@@ -196,6 +198,7 @@ class Connections(unittest.TestCase):
             "ordinary_result_checked": False,
             "runtime_result_checked": False,
             "source_preservation_verified": False,
+            "coefficient_paradigm": "R_infty",
         })
         for mutated in [b"{}", p.artifact.rstrip()[:-1], p.artifact + b"garbage"]:
             with self.subTest(mutated=mutated[:50]), self.assertRaises(QleisliError):

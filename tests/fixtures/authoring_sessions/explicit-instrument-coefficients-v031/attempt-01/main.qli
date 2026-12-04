@@ -1,0 +1,5 @@
+pub observe fn route() -> Bit {
+    let q = h(init0());
+    let q = phase[1,4](q);
+    measure_z(h(q))
+}

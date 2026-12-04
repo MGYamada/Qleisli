@@ -226,6 +226,7 @@ import Qleisli.ControlledPowers
 import Qleisli.HierarchicalPower
 import Qleisli.HierarchicalSemantics
 import Qleisli.HierarchicalOperators
+import Qleisli.FiniteCoefficientEmbedding
 import Qleisli.HierarchicalEvaluation
 import Qleisli.HierarchicalUnitary
 import Qleisli.HierarchicalTyping

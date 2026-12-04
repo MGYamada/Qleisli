@@ -258,7 +258,10 @@ fn runtime_static_actuals_are_original_complete_and_freshly_retained() {
     // This unused Nat can change without altering the runtime graph, but the
     // retained view must still agree with the exact original request bytes.
     let mut changed = program.clone();
-    Arc::make_mut(changed.runtime_result.as_mut().unwrap()).static_naturals[0].1 = 2;
+    let RetainedRequest::Runtime(retained) = &mut changed.retained_request else {
+        panic!("expected the retained runtime request");
+    };
+    Arc::make_mut(retained).static_naturals[0].1 = 2;
     assert!(kernel.check_program(&changed).is_err());
     let mut fresh = request;
     fresh.static_naturals[0].1 = 2;
@@ -304,9 +307,9 @@ fn runtime_full_request_is_retained_by_execution_clone_and_fresh_recheck() {
     let rechecked = kernel.check_program(&program).unwrap().into_program();
     assert_eq!(rechecked.runtime_result(), Some(&request));
     assert!(Arc::ptr_eq(&program.decoded, &rechecked.decoded));
-    assert!(Arc::ptr_eq(
-        program.runtime_result.as_ref().unwrap(),
-        rechecked.runtime_result.as_ref().unwrap()
+    assert!(std::ptr::eq(
+        program.runtime_result().unwrap(),
+        rechecked.runtime_result().unwrap(),
     ));
     assert_eq!(program.native.mode(), "--runtime-root-check");
     assert!(program.portable_artifact().is_err());
@@ -328,7 +331,10 @@ fn runtime_stale_retained_type_storage_and_graph_cannot_borrow_original_bytes() 
         .into_program();
     for variant in 0..6 {
         let mut changed = original.clone();
-        let retained = Arc::make_mut(changed.runtime_result.as_mut().unwrap());
+        let RetainedRequest::Runtime(retained) = &mut changed.retained_request else {
+            panic!("expected the retained runtime request");
+        };
+        let retained = Arc::make_mut(retained);
         match variant {
             0 => retained.parameters.reverse(),
             1 => {

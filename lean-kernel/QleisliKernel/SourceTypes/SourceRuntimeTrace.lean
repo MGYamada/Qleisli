@@ -35,16 +35,33 @@ structure OriginalSetup {sources owner name} (signature : Signature sources owne
     (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue reachable).run before =
       (.ok generic,after)
 
-private def readOriginalSetup {sources owner name} (signature : Signature sources owner name)
+private abbrev OriginalTree {sources owner name} (original : OrdinarySignature.Original sources owner name) :=
+  {tree : SourceSyntax.Tree original.occurrence.body //
+    SourceSyntax.read (original.occurrence.body.length+1) 0 true original.occurrence.body = .ok tree}
+
+private def retainedOriginalTree {sources owner name} (original : OrdinarySignature.Original sources owner name)
     (reachable : Option (RuntimeGenericAnalysis.Reachable sources)) :
+    Finite.WorkM (Option (OriginalTree original)) := do
+  if let some scope := reachable then
+    if let some entry ← scope.find owner name then
+      return some (GenericCatalogue.parsedTree entry.body entry.sameOwner entry.sameName original
+        (scope.parsed entry.body (List.getElem_mem entry.index.isLt)))
+  return none
+
+private def readOriginalSetup {sources owner name} (signature : Signature sources owner name)
+    (reachable : Option (RuntimeGenericAnalysis.Reachable sources))
+    (retained : Option (OriginalTree signature.original)) :
     Finite.WorkM (OriginalSetup signature) := do
-  let tokens := signature.original.occurrence.body
-  match parsed : SourceSyntax.read (tokens.length+1) 0 true tokens with
-  | .error _ => throw .request
-  | .ok tree =>
-    let generic ← NaturalAffine.witness
-      (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue reachable)
-    return ⟨tree,parsed,reachable,generic.val,by with_reducible exact generic.property⟩
+  let ⟨tree,parsed⟩ ← match retained with
+    | some tree => pure tree
+    | none =>
+      let tokens := signature.original.occurrence.body
+      match parsed : SourceSyntax.read (tokens.length+1) 0 true tokens with
+      | .error _ => throw .request
+      | .ok tree => pure ⟨tree,by simpa only [tokens] using parsed⟩
+  let generic ← NaturalAffine.witness
+    (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue reachable)
+  return ⟨tree,parsed,reachable,generic.val,by with_reducible exact generic.property⟩
 
 def originalSetup {sources owner name signature} (summary : @Summary sources owner name signature) :
     OriginalSetup signature :=
@@ -859,9 +876,9 @@ private def readNestedTracedUsing (sources : Sources) : (fuel : Nat) → (active
     let frame := callFrame signature
     let _ ← SourceCallStack.read active frame
     let tokens := signature.original.occurrence.body
-    -- A retained setup already paid for reading and checking these exact body
-    -- tokens. The header, owner environment and closed traversal still run.
-    if provided.isNone then Finite.exactWork (Exact.charge (SourceTrace.Meter.syntaxWork tokens))
+    let retained ← if provided.isNone then retainedOriginalTree signature.original reachable else pure none
+    if provided.isNone && retained.isNone then
+      Finite.exactWork (Exact.charge (SourceTrace.Meter.syntaxWork tokens))
     Finite.exactWork (Exact.charge (SourceTrace.Meter.syntaxWork signature.original.occurrence.header+
       64*((signature.parameters.map fun part => part.tree.length).sum+1)))
     match parameters : QuantumOperands.parameterPatterns signature.original with
@@ -876,7 +893,7 @@ private def readNestedTracedUsing (sources : Sources) : (fuel : Nat) → (active
           Finite.guard (initial.all fun cell => !signature.staticNames.contains cell.name) .request
           let setup ← match provided with
             | some setup => pure setup
-            | none => readOriginalSetup signature reachable
+            | none => readOriginalSetup signature reachable retained
           let tree := setup.tree
           let generic := setup.generic
           Finite.guard (!signature.original.parsedHeader.ordinaryOnly || !generic.quantumUse) .request
@@ -1056,9 +1073,10 @@ def readWithSignature {sources owner name} (signature : Signature sources owner 
     Finite.WorkM (Checked sources owner name) := do
   return (← readBodyWithSignature signature).checked
 
-def read (sources : Sources) (owner name : String) (arguments : StaticTypes.Arguments := {}) :
+def read (sources : Sources) (owner name : String) (arguments : StaticTypes.Arguments := {})
+    (original : Option (OrdinarySignature.Original sources owner name) := none) :
     Finite.WorkM (Checked sources owner name) := do
-  readWithSignature (← readSignature sources owner name arguments)
+  readWithSignature (← readSignature sources owner name arguments (original := original))
 
 structure InlineArmBody {sources owner} (site : SelectionEvent sources owner) (index : Nat) where
   armIndex : index < site.parsed.arms.length

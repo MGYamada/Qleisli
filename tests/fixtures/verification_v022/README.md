@@ -18,6 +18,10 @@ oracle functions, source cases, requests, commands and success assertions are
 unchanged, as are the 60-second deadline and per-stream 1 MiB limit. Historical
 artifacts and results are not rebaselined; fresh native CI remains required.
 
+The v0.3.1 comparison checks that the current CLI reports the default
+`R_infty` coefficient paradigm when it verifies both the historical and
+current artifacts. The comparison-source pin records this assertion.
+
 The #58 prelude integration reviews fourteen changed frontend source pins and
 adds the ordinary export resolver and `stdlib/src/prelude.qli`. The two new
 lexer tokens describe only the leading module header. The public AST records

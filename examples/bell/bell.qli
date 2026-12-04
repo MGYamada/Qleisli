@@ -1,3 +1,5 @@
 pub isometry fn entangle(q: Q<Bit>) -> Q<(Bit, Bit)> {
-    basis q as x { (x, x) }
+    basis q as x {
+        (x, x)
+    }
 }

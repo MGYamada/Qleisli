@@ -137,6 +137,56 @@ theorem run_hierarchy_binding (mode : CheckedHierarchy.Modes.Mode) (product : St
   obtain ⟨_,_,_,_,_,checked,_⟩ := run_binding _ _ _ _ _ _ Mode.noConfusion ok
   exact Native.hierarchy_binding mode bytes decision.value work left checked
 
+/-- Bind the native result, both original composition checks and the exact
+matrix comparison to one execution-scoped packet and one work allowance. -/
+theorem run_hierarchy_equivalence_binding (product : String) (bytes : ByteArray)
+    (decision : Decision .hierarchyEquivalence) (work left : Nat)
+    (ok : (run .hierarchyEquivalence product bytes).run work = (.ok decision,left)) :
+    ∃ packet input middle after,
+      Packet.read bytes = .ok packet ∧ decision.edition = packet.edition ∧
+      decision.scope = .execution ∧ CheckedHierarchyEquivalence.read bytes = .ok input ∧
+      decision.value.paradigm = input.paradigm ∧
+      CheckedHierarchyEquivalence.SideBinding input.source input.paradigm
+        decision.value.source work middle ∧
+      CheckedHierarchyEquivalence.SideBinding input.output input.paradigm
+        decision.value.output middle after ∧
+      (Hierarchical.SparseControlAccess.checkEqual decision.value.source.action
+        decision.value.output.action).run after = (.ok decision.value.exactOperator,left) ∧
+      (reply .hierarchyEquivalence work (.ok decision) left).lines.drop 6 =
+        [decision.value.paradigm.name,toString (work-left)] := by
+  obtain ⟨packet,parsed,_,edition,scope,checked,registered⟩ := run_binding _ _ _ _ _ _ (by decide) ok
+  obtain ⟨input,middle,after,framed,paradigm,source,output,comparison⟩ :=
+    CheckedHierarchyEquivalence.run_binding bytes decision.value work left checked
+  exact ⟨packet,input,middle,after,parsed,edition,scope.trans registered.symm,framed,
+    paradigm,source,output,comparison,rfl⟩
+
+#print axioms run_hierarchy_equivalence_binding
+
+theorem run_hierarchy_openqasm_resources (product : String) (bytes : ByteArray)
+    (decision : Decision .hierarchyOpenQasm) (work left : Nat)
+    (ok : (run .hierarchyOpenQasm product bytes).run work = (.ok decision,left)) :
+    ∃ packet middle,
+      Packet.read bytes = .ok packet ∧ decision.edition = packet.edition ∧ decision.scope = .execution ∧
+      CheckedHierarchyOpenQasm.read bytes = .ok decision.value.input ∧
+      CheckedHierarchyEquivalence.SideBinding decision.value.input.source decision.value.input.paradigm
+        decision.value.source work middle ∧
+      (CheckedHierarchyOpenQasm.checkTarget decision.value.input decision.value.source).run middle =
+        (.ok decision.value.target,left) ∧
+      let block := decision.value.target.literal.block
+      Qirf.EngineeringOpenQasmGate.decode decision.value.input.target = some block ∧
+      block.counts.within decision.value.input.limits = true ∧
+      (reply .hierarchyOpenQasm work (.ok decision) left).lines.drop 6 =
+        [decision.value.input.paradigm.name,CheckedHierarchyOpenQasm.profile,toString (work-left),
+          toString (Semantics.Finite.width block.ports.basis),toString block.counts.gates,
+          toString block.counts.tGates] := by
+  obtain ⟨packet,parsed,_,edition,scope,checked,registered⟩ := run_binding _ _ _ _ _ _ (by decide) ok
+  obtain ⟨middle,framed,source,realized⟩ :=
+    CheckedHierarchyOpenQasm.run_binding bytes decision.value work left checked
+  exact ⟨packet,middle,parsed,edition,scope.trans registered.symm,framed,source,realized,
+    decision.value.target.literal.read,decision.value.target.literal.within,rfl⟩
+
+#print axioms run_hierarchy_openqasm_resources
+
 theorem run_engineering_pure_binding (product : String) (bytes : ByteArray)
     (decision : Decision .engineeringPure) (work left : Nat)
     (ok : (run .engineeringPure product bytes).run work = (.ok decision,left)) :

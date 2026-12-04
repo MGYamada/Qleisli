@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 compare original and replacement finite implementations in one domain",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "a7099aee0d882f2a950d8f52d3e8cee0c9d95a1d",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Retain independently valid candidates for exact operator comparison.",
+      "sha256": {
+        "original.qli": "cf02261f20bb44b7af8afa5beb749e71324fd8b46f7a1e1907db7a503068e0fa",
+        "replacement.qli": "9e633164884bf82dace6bcbe8afce26646b827ce51d79d185cdc4a87acbcba06",
+        "identity.qli": "9f0022b9771d99eb69ddbceb9a8d813b8daf1986792e1a03c477bac8b3955f62",
+        "shifted.qli": "459cbf373b557e120dc8608105389e94829d4fd55e9ead985ed07c2d512de6d6"
+      },
+      "observations": [
+        "first-original.json",
+        "first-replacement.json",
+        "first-identity.json",
+        "first-shifted.json",
+        "first-pair-check.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Use two five-eighth turns to reach the same quarter turn with a different Raw implementation.",
+      "sha256": {
+        "replacement.qli": "1470accf03775fa65a1bf59a976e655f7f22e46786642a430e656b3bc9d591b0"
+      },
+      "observations": [
+        "second-replacement.json",
+        "second-pair-check.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "edition-manifest",
+      "reason": "Retain the source edition.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    }
+  ]
+}

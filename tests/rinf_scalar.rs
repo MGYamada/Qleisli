@@ -530,3 +530,506 @@ fn ordered_merge_measures_the_support_after_cancellation() {
     );
     assert_eq!(full.checked_mul(&full), Err(ScalarError::Capacity));
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_coefficient_admission_uses_the_canonical_phase_level() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let eighth = SparseScalar::checked_phase(2, 4).unwrap().encode_bytes();
+    let legacy = SparseScalar::checked_from_legacy(Exact::phase(1))
+        .unwrap()
+        .encode_bytes();
+    assert_eq!(eighth, legacy);
+    let even_integer = b"rinfty-sparse-v1\n1\n0 0 2 0\n";
+    let small_dyadic = b"rinfty-sparse-v1\n1\n0 0 1 1000000\n";
+    let zero = b"rinfty-sparse-v1\n0\n";
+    for wire in [&eighth[..], even_integer, small_dyadic, zero] {
+        for domain in [Domain::R3, Domain::RInfinity] {
+            let checked = kernel.check_coefficient(domain, wire).unwrap();
+            assert_eq!(checked.edition(), Edition::E2026);
+            assert_eq!(checked.paradigm(), domain);
+            assert_eq!(checked.scalar(), wire);
+            assert_eq!(checked.inclusion_source(), None);
+        }
+    }
+
+    for exponent in [4, 4096] {
+        let wire = SparseScalar::checked_phase(1, exponent)
+            .unwrap()
+            .encode_bytes();
+        assert_eq!(
+            kernel
+                .check_coefficient(Domain::R3, &wire)
+                .unwrap_err()
+                .code,
+            "coefficient_domain"
+        );
+        let checked = kernel.check_coefficient(Domain::RInfinity, &wire).unwrap();
+        assert_eq!(checked.scalar(), wire);
+        assert!(wire.len() < 40);
+    }
+
+    let malformed = [
+        "rinfty-sparse-v1\n1\n0 1 1 0\n",
+        "rinfty-sparse-v1\n1\n0 0 0 1\n",
+        "rinfty-sparse-v1\n1\n2 4 1 0\n",
+        "rinfty-sparse-v1\n1\n1 1 1 0\n",
+    ];
+    for wire in malformed {
+        for domain in [Domain::R3, Domain::RInfinity] {
+            assert_eq!(
+                kernel
+                    .check_coefficient(domain, wire.as_bytes())
+                    .unwrap_err()
+                    .code,
+                "format"
+            );
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_coefficient_inclusion_binds_both_exact_operands() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let phase = |numerator, exponent| {
+        SparseScalar::checked_phase(numerator, exponent)
+            .unwrap()
+            .encode_bytes()
+    };
+    let i = phase(1, 2);
+    let one = phase(0, 0);
+    let negate_i = phase(-1, 2);
+    let sixteenth = phase(1, 4);
+    let checked = kernel.check_coefficient_inclusion(&i, &i).unwrap();
+    assert_eq!(checked.paradigm(), Domain::RInfinity);
+    assert_eq!(checked.scalar(), i);
+    assert_eq!(checked.inclusion_source(), Some(i.as_slice()));
+
+    // Each output is valid on its own. Neither is the input's exact value.
+    for other in [&one, &negate_i] {
+        kernel.check_coefficient(Domain::RInfinity, other).unwrap();
+        assert_eq!(
+            kernel
+                .check_coefficient_inclusion(&i, other)
+                .unwrap_err()
+                .code,
+            "contract"
+        );
+    }
+    assert_eq!(
+        kernel
+            .check_coefficient_inclusion(&sixteenth, &sixteenth)
+            .unwrap_err()
+            .code,
+        "coefficient_domain"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_large_phases_require_the_explicit_sparse_scope() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    for exponent in [1075, 4096, 1_000_000] {
+        let source =
+            format!("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {{ phase[1,{exponent}](q) }}");
+        let proposal =
+            ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+                .unwrap()
+                .instantiate("main::turn", BTreeMap::new(), BTreeMap::new())
+                .unwrap()
+                .elaborate_with_sparse_phases()
+                .unwrap()
+                .lower()
+                .unwrap();
+        let artifact = proposal.payload();
+        let request = proposal.comparison_request();
+        assert_eq!(
+            kernel.inspect_native(artifact).unwrap_err().code,
+            "invalid_ir"
+        );
+        assert_eq!(
+            kernel
+                .check_against_native(artifact, request)
+                .unwrap_err()
+                .code,
+            "invalid_ir"
+        );
+        assert_eq!(
+            kernel
+                .check_against_native_in_paradigm(artifact, request, Domain::R3)
+                .unwrap_err()
+                .code,
+            "coefficient_domain"
+        );
+        let checked = kernel
+            .check_against_native_in_paradigm(artifact, request, Domain::RInfinity)
+            .unwrap();
+        assert_eq!(checked.payload(), artifact);
+        assert_eq!(checked.request(), Some(request));
+        assert_eq!(checked.coefficient_paradigm(), Some(Domain::RInfinity));
+        assert!(checked.exact_work() < 1000);
+        let limits = ExecutionLimits {
+            max_amplitudes: 4,
+            max_steps: 32,
+        };
+        let sample = checked
+            .execute_pure(&[[0.0, 0.0], [1.0, 0.0]], 1, limits)
+            .unwrap();
+        assert_eq!(sample.amplitudes[1][0], 1.0);
+        if exponent == 1075 {
+            assert!(sample.amplitudes[1][1] > 0.0);
+        }
+        if exponent == 1_000_000 {
+            let beyond = |bytes: &[u8]| {
+                let original = std::str::from_utf8(bytes).unwrap();
+                assert!(original.contains("\"k\":1000000"));
+                original.replace("\"k\":1000000", "\"k\":1000001")
+            };
+            let artifact = beyond(artifact);
+            let request = beyond(request);
+            assert_eq!(
+                kernel
+                    .check_against_native_in_paradigm(
+                        artifact.as_bytes(),
+                        request.as_bytes(),
+                        Domain::RInfinity,
+                    )
+                    .unwrap_err()
+                    .code,
+                "limit"
+            );
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_hierarchy_rejects_identity_against_the_original_quarter_turn() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::Kernel;
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let proposal = |literal| {
+        let source = format!("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {{ phase[{literal}](q) }}");
+        ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+            .unwrap()
+            .instantiate("main::turn", BTreeMap::new(), BTreeMap::new())
+            .unwrap()
+            .elaborate_with_sparse_phases()
+            .unwrap()
+            .lower()
+            .unwrap()
+    };
+    let original = proposal("1,2");
+    let identity = proposal("0,0");
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    for program in [&original, &identity] {
+        kernel
+            .check_against_native_in_paradigm(
+                program.payload(),
+                program.comparison_request(),
+                Domain::RInfinity,
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        kernel
+            .check_against_native_in_paradigm(
+                identity.payload(),
+                original.comparison_request(),
+                Domain::RInfinity,
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn hierarchy_r3_inclusion_rechecks_the_live_source_context() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let source =
+        include_str!("fixtures/authoring_sessions/rinf-control-sectors-v031/attempt-01/main.qli")
+            .replace("phase[1,4](q)", "phase[1,2](q)");
+    let program = ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+        .unwrap()
+        .instantiate("main::route", BTreeMap::new(), BTreeMap::new())
+        .unwrap()
+        .elaborate_with_sparse_phases()
+        .unwrap()
+        .lower_hierarchy_with_controls()
+        .unwrap();
+    let request = program.comparison_request();
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let r3 = program
+        .check_pure_in_paradigm_with_native(&kernel, request, Domain::R3)
+        .unwrap();
+    let included = kernel.check_r3_inclusion_native(&r3).unwrap();
+    assert_eq!(included.payload(), r3.payload());
+    assert_eq!(included.request(), r3.request());
+    assert_eq!(included.coefficient_paradigm(), Some(Domain::RInfinity));
+    assert_eq!(included.coefficient_inclusion_source(), Some(Domain::R3));
+
+    let limits = ExecutionLimits {
+        max_amplitudes: 4,
+        max_steps: 32,
+    };
+    let one = [[0.0, 0.0], [1.0, 0.0]];
+    let r3_result = r3.execute_pure(&one, 1, limits).unwrap();
+    let rinf_result = included.execute_pure(&one, 1, limits).unwrap();
+    assert_eq!(r3_result.amplitudes, rinf_result.amplitudes);
+
+    let legacy = program.check_pure_with_native(&kernel, request).unwrap();
+    for other in [&legacy, &included] {
+        assert_eq!(
+            kernel.check_r3_inclusion_native(other).unwrap_err().code,
+            "coefficient_domain"
+        );
+    }
+    let missing = Kernel::new("/missing/qleisli-inclusion-checker", Edition::E2026);
+    assert_eq!(
+        missing.check_r3_inclusion_native(&r3).unwrap_err().code,
+        "io"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_hierarchy_compares_independent_exact_dyadic_turns() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::Kernel;
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let actual = include_str!(
+        "fixtures/authoring_sessions/dyadic-phase-comparison-v031/attempt-01/actual.qli"
+    );
+    let required = include_str!(
+        "fixtures/authoring_sessions/dyadic-phase-comparison-v031/attempt-01/required.qli"
+    );
+    let propose = |source: &str| {
+        ParsedProgram::parse(
+            Edition::E2026,
+            BTreeMap::from([("main".into(), source.to_owned())]),
+        )
+        .unwrap()
+        .instantiate("main::turn", BTreeMap::new(), BTreeMap::new())
+        .unwrap()
+        .elaborate_with_sparse_phases()
+        .unwrap()
+        .lower()
+        .unwrap()
+    };
+    let original = propose(actual);
+    let reduced = propose(required);
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let artifact = original.payload();
+    let request = reduced.comparison_request();
+    for domain in [Domain::R3, Domain::RInfinity] {
+        let checked = kernel
+            .check_against_native_in_paradigm(artifact, request, domain)
+            .unwrap();
+        assert_eq!(checked.payload(), artifact);
+        assert_eq!(checked.request(), Some(request));
+        assert_eq!(checked.coefficient_paradigm(), Some(domain));
+    }
+    assert_eq!(
+        kernel
+            .check_against_native(artifact, request)
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+
+    let zero = propose(&actual.replace("2,4", "0,1000000"));
+    let zero_request = propose(&required.replace("1,3", "0,0"));
+    kernel
+        .check_against_native_in_paradigm(
+            zero.payload(),
+            zero_request.comparison_request(),
+            Domain::R3,
+        )
+        .unwrap();
+
+    let controlled = "use std::gate::controlled_phase;
+        pub unitary fn turn(s: Q<Bit>, q: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+            controlled_phase[2,4096](s,q)
+        }";
+    let sparse = propose(controlled);
+    let equal = propose(&controlled.replace("2,4096", "1,4095"));
+    let different = propose(&controlled.replace("2,4096", "1,4096"));
+    let artifact = sparse.payload();
+    let request = equal.comparison_request();
+    kernel
+        .check_against_native_in_paradigm(artifact, request, Domain::RInfinity)
+        .unwrap();
+    for (request, domain, code) in [
+        (request, Domain::R3, "coefficient_domain"),
+        (
+            different.comparison_request(),
+            Domain::RInfinity,
+            "contract",
+        ),
+    ] {
+        assert_eq!(
+            kernel
+                .check_against_native_in_paradigm(artifact, request, domain)
+                .unwrap_err()
+                .code,
+            code
+        );
+    }
+
+    let malformed = std::str::from_utf8(zero_request.comparison_request())
+        .unwrap()
+        .replace("\"k\":0", "\"k\":1000001");
+    assert_eq!(
+        kernel
+            .check_against_native_in_paradigm(
+                zero.payload(),
+                malformed.as_bytes(),
+                Domain::RInfinity
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_instrument_checks_exact_circuit_request_and_typed_inclusion() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let source = include_str!(
+        "fixtures/authoring_sessions/explicit-instrument-coefficients-v031/attempt-02/main.qli"
+    );
+    let propose = |angle: &str| {
+        let source = source.replace("1,4", angle);
+        ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+            .unwrap()
+            .instantiate("main::route", BTreeMap::new(), BTreeMap::new())
+            .unwrap()
+            .elaborate_with_sparse_phases()
+            .unwrap()
+            .lower()
+            .unwrap()
+    };
+    let actual = propose("2,4");
+    let required = propose("1,3");
+    let different = propose("1,4");
+    let artifact = actual.payload();
+    let request = required.comparison_request();
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+
+    let r3 = kernel
+        .check_instrument_native_in_paradigm(artifact, request, Domain::R3)
+        .unwrap();
+    assert!(r3.is_instrument());
+    assert_eq!(r3.coefficient_paradigm(), Some(Domain::R3));
+    let included = kernel.check_r3_inclusion_native(&r3).unwrap();
+    assert!(included.is_instrument());
+    assert_eq!(included.payload(), artifact);
+    assert_eq!(included.request(), Some(request));
+    assert_eq!(included.coefficient_paradigm(), Some(Domain::RInfinity));
+    assert_eq!(included.coefficient_inclusion_source(), Some(Domain::R3));
+
+    let limits = ExecutionLimits {
+        max_amplitudes: 64,
+        max_steps: 128,
+    };
+    let input = [[1.0, 0.0]];
+    let original = r3.execute_instrument(&input, 1, limits).unwrap();
+    let embedded = included.execute_instrument(&input, 1, limits).unwrap();
+    assert_eq!(embedded.measured_bits, 1);
+    assert_eq!(embedded.residual_quantum_bits, 0);
+    assert_eq!(embedded.branches, original.branches);
+    let theta = std::f64::consts::TAU / 8.0;
+    let wanted = [
+        [(1.0 + theta.cos()) / 2.0, theta.sin() / 2.0],
+        [(1.0 - theta.cos()) / 2.0, -theta.sin() / 2.0],
+    ];
+    assert_eq!(embedded.branches.len(), wanted.len());
+    for (branch, expected) in embedded.branches.iter().zip(wanted) {
+        assert_eq!(branch.len(), 1);
+        for (actual, expected) in branch[0].iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-12, "{branch:?}");
+        }
+    }
+
+    assert_eq!(
+        kernel
+            .check_instrument_native_in_paradigm(
+                artifact,
+                different.comparison_request(),
+                Domain::RInfinity,
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+    let request = std::str::from_utf8(request).unwrap();
+    let (before, readout) = request.split_once("\"readout\":").unwrap();
+    let (readout_prefix, owners) = readout.split_once("\"owners\":[").unwrap();
+    let (owner, after) = owners.split_once(']').unwrap();
+    assert!(!owner.is_empty());
+    let missing_owner = format!("{before}\"readout\":{readout_prefix}\"owners\":[]{after}");
+    assert_eq!(
+        kernel
+            .check_instrument_native_in_paradigm(
+                artifact,
+                missing_owner.as_bytes(),
+                Domain::RInfinity,
+            )
+            .unwrap_err()
+            .code,
+        "contract"
+    );
+}

@@ -778,8 +778,15 @@ impl Instantiation {
     /// Elaborate bounded concrete source bodies into an untrusted, source-order
     /// ownership proposal. No IR verification seal or execution authority is made.
     pub fn elaborate(&self) -> Result<ElaboratedProgram> {
-        elaborate::elaborate(self)
+        elaborate::elaborate(self, 8)
     }
+
+    /// Prepare a hierarchy proposal with the bounded sparse phase syntax.
+    /// The selected native request must still admit its coefficient paradigm.
+    pub fn elaborate_with_sparse_phases(&self) -> Result<ElaboratedProgram> {
+        elaborate::elaborate(self, crate::exact_scalar::MAX_EXPONENT)
+    }
+
     pub fn program(&self) -> &ParsedProgram {
         &self.program
     }

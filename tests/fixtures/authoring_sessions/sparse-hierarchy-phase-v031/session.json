@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 exact large exponent in selected hierarchy",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "b33fa3e5596c0d97303203a6d13d3bf529d76c64",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "First literal phase with denominator exponent 4096.",
+      "sha256": {
+        "main.qli": "6d84dabafd081d68368251db170f8e8665054a509bf1d108688ae5ebaaebac8d"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "first-check.json",
+        "after-r-infinity.json",
+        "after-r3.json",
+        "after-legacy.json",
+        "after-run.json"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+pub unitary fn turn(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(a, b);
+    join(a, b)
+}

@@ -6,6 +6,16 @@
       "session": "cli-playground-v030/session.json",
       "session_sha256": "e1c9b65e97725952205cf4cd9839933ad29f2631c1083bb4b04e879673081bae",
       "id": "existing-grover",
+      "path": "examples/grover/main.qli",
+      "sha256": "97c950b95f1a6b771bc35cd04b564ddb6314e267c4bb314b0a48a2e345637297",
+      "git_commit": "c10ae87119f5d7ce3ad5bd9b594d7a50f9b801ad",
+      "git_blob": "0b5468219a8597549570fc51b04ecdd1f38bd401"
+    },
+    {
+      "kind": "source_record",
+      "session": "cli-playground-v030/session.json",
+      "session_sha256": "e1c9b65e97725952205cf4cd9839933ad29f2631c1083bb4b04e879673081bae",
+      "id": "existing-grover",
       "path": "examples/grover/oracle.qli",
       "sha256": "b5a3b7925eb6d7b792d89a326fef1ae8f8ef0187bf6322c763347c37a6709a5c",
       "git_commit": "5ddbe7316df901414fb3d1c48fe039914d5c2097",
@@ -20,6 +30,16 @@
       "sha256": "3123f5b9ce146ee3948f1857f1af061fa89830f9b1e3e35d4a4d9ead79a282b5",
       "git_commit": "5ddbe7316df901414fb3d1c48fe039914d5c2097",
       "git_blob": "228175c0a621c406007834725ceddd7008529d43"
+    },
+    {
+      "kind": "source_record",
+      "session": "cli-playground-v030/session.json",
+      "session_sha256": "e1c9b65e97725952205cf4cd9839933ad29f2631c1083bb4b04e879673081bae",
+      "id": "existing-bernstein_vazirani",
+      "path": "examples/bernstein_vazirani/main.qli",
+      "sha256": "a01bca887bb713335058bf0551712e7214f1f0ca676e792daab96df33e8f32a9",
+      "git_commit": "c10ae87119f5d7ce3ad5bd9b594d7a50f9b801ad",
+      "git_blob": "c15d0f82d17bf49b61f804975e355b99fcc5f2aa"
     },
     {
       "kind": "source_record",

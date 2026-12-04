@@ -394,11 +394,14 @@ fn boolean_operands_are_eager_and_preserve_pending_quantum_ownership() {
 )]
 #[test]
 fn basis_call_arity_is_distinct_from_lift_injectivity() {
-    for (name, constant, identity) in [("xor2", "x", "0"), ("and2", "0", "1")] {
-        let import = format!("use std::basis::{name};");
+    for (name, operator, constant, identity) in
+        [("xor2", "xor", "x", "0"), ("and2", "and", "0", "1")]
+    {
+        let declaration =
+            format!("classical fn {name}(x: Bit, y: Bit) -> Bit {{ x {operator} y }}");
         rejected(
             &format!(
-                "{import}
+                "{declaration}
                 unitary fn invalid(q: Q<(Bit,Bit)>) -> Q<Bit> {{
                     basis q as p {{ {name}(p) }}
                 }}"
@@ -409,7 +412,7 @@ fn basis_call_arity_is_distinct_from_lift_injectivity() {
         // unary table is constant: xor2(x,x)=0 and and2(x,0)=0.
         rejected(
             &format!(
-                "{import}
+                "{declaration}
                 unitary fn invalid(q: Q<Bit>) -> Q<Bit> {{
                     basis q as x {{ {name}(x,{constant}) }}
                 }}"
@@ -418,7 +421,7 @@ fn basis_call_arity_is_distinct_from_lift_injectivity() {
         );
         rejected(
             &format!(
-                "{import}
+                "{declaration}
                 unitary fn invalid(q: Q<(Bit,Bit)>) -> Q<Bit> {{
                     basis q as (a,b) {{ {name}(a,b) }}
                 }}"
@@ -426,13 +429,13 @@ fn basis_call_arity_is_distinct_from_lift_injectivity() {
             ErrorCode::Effect,
         );
         accepted(&format!(
-            "{import}
+            "{declaration}
             isometry fn retain_inputs(q: Q<(Bit,Bit)>) -> Q<((Bit,Bit),Bit)> {{
                 basis q as (a,b) {{ ((a,b),{name}(a,b)) }}
             }}"
         ));
         accepted(&format!(
-            "{import}
+            "{declaration}
             unitary fn identity(q: Q<Bit>) -> Q<Bit> {{
                 basis q as x {{ {name}(x,{identity}) }}
             }}"

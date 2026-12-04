@@ -58,7 +58,8 @@ end Meaning
 /-- Classical output order is checked against the actual intermediate CBit
 names, in the same request that binds the quantum instrument. -/
 theorem checkAll_classical (request : Instrument.Request) (packet : Instrument.Packet)
-    (pending : Instrument.Pending) (accepted : Instrument.checkAll request packet = .ok pending)
+    (pending : Instrument.Pending) {sparsePhases : Bool}
+    (accepted : Instrument.checkAll request packet sparsePhases = .ok pending)
     (values : Nat → Bool) :
     request.outputs.classical = request.readout.inputs.classical.push
         ⟨request.readout.result,#[.bits request.readout.owners.size]⟩ ∧
@@ -77,7 +78,7 @@ residual/reference states. Neither a whole-graph interpretation equation nor a
 claimed algorithm conclusion is a premise. -/
 theorem checkAll_branches {Reference : Type} (leaves : Leaves Operator)
     (request : Instrument.Request) (packet : Instrument.Packet) (pending : Instrument.Pending)
-    (accepted : Instrument.checkAll request packet = .ok pending)
+    {sparsePhases : Bool} (accepted : Instrument.checkAll request packet sparsePhases = .ok pending)
     (implementations : ∀ leaf ∈ pending.circuit.artifact.state.requests.toList, Equation leaves leaf)
     (meanings : ∀ i ∈ pending.circuit.binding.requests, ∀ obligation,
       Root.finitePair packet.artifact request.circuit packet.pairs i = some obligation →
@@ -92,9 +93,10 @@ theorem checkAll_branches {Reference : Type} (leaves : Leaves Operator)
   obtain ⟨_,axes,measured,axisFound,measureFound,_,_,axisMatch⟩ :=
     Readout.valid_binding request.readout packet.readout
       (Readout.check_conditions _ _ _ _ readCheck).2.2
-  obtain ⟨fuel,operator,physical,logical⟩ := HierarchicalRoot.checkAll_denotes
+  obtain ⟨fuel,operator,physical,logical⟩ := HierarchicalRoot.checkAll_denotes_with
     algebra leaves packet.artifact packet.order request.circuit packet.pairs packet.pairOrder
-    pending.circuit stages.1 implementations meanings
+    pending.circuit (fun _ => HierarchicalRoot.complex_respects_dyadic_turns)
+    stages.1 implementations meanings
   have rootChecks := Root.checkAll_conditions _ _ _ _ _ _ stages.1
   have root := Root.inspect_conditions _ _ _ _ _ _ rootChecks.2
   obtain ⟨definition,proof,pair,definitionFound,_,_,_,_,_,header,_,_⟩ :=
@@ -112,7 +114,8 @@ The caller's joint input may contain arbitrary coherences or entanglement.
 This is not merely equality of measurement probabilities. -/
 theorem checkAll_density {Reference : Type} [Fintype Reference] [DecidableEq Reference]
     (leaves : Leaves Operator) (request : Instrument.Request) (packet : Instrument.Packet)
-    (pending : Instrument.Pending) (accepted : Instrument.checkAll request packet = .ok pending)
+    (pending : Instrument.Pending) {sparsePhases : Bool}
+    (accepted : Instrument.checkAll request packet sparsePhases = .ok pending)
     (implementations : ∀ leaf ∈ pending.circuit.artifact.state.requests.toList, Equation leaves leaf)
     (meanings : ∀ i ∈ pending.circuit.binding.requests, ∀ obligation,
       Root.finitePair packet.artifact request.circuit packet.pairs i = some obligation →

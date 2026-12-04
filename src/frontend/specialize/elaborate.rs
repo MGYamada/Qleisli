@@ -634,6 +634,7 @@ impl SourceDefinition {
 #[derive(Clone, Debug)]
 pub struct ElaboratedProgram {
     instance: Instantiation,
+    phase_limit: u32,
     definitions: Arc<[SourceDefinition]>,
     root: usize,
     calls: usize,
@@ -1009,6 +1010,7 @@ struct Key {
 }
 struct Builder<'a> {
     program: &'a ParsedProgram,
+    phase_limit: u32,
     definitions: Vec<SourceDefinition>,
     cache: BTreeMap<Key, usize>,
     active: BTreeSet<Key>,
@@ -1049,14 +1051,14 @@ struct Frame {
     peak: usize,
 }
 
-pub(super) fn elaborate(instance: &Instantiation) -> Result<ElaboratedProgram> {
-    build(instance, &[]).map(|(source, _)| source)
+pub(super) fn elaborate(instance: &Instantiation, phase_limit: u32) -> Result<ElaboratedProgram> {
+    build_profile(instance, &[], false, phase_limit).map(|(source, _)| source)
 }
 
 // The only caller immediately emits and independently checks a sealed typed
 // carrier request. Never return this preparation through an ordinary API.
 pub(super) fn carrier_preparation(instance: &Instantiation) -> Result<(ElaboratedProgram, usize)> {
-    build_profile(instance, &[], true)
+    build_profile(instance, &[], true, 8)
 }
 
 /// Rebuild the same selected graph first, then append closed original bodies
@@ -1121,21 +1123,18 @@ pub(super) fn with_control_roots(
     if roots.is_empty() {
         return Ok(None);
     }
-    let (audited, work) = build(&source.instance, &roots)?;
+    let (audited, work) = build_profile(&source.instance, &roots, false, source.phase_limit)?;
     budget
         .charge(work)
         .map_err(|e| error("limit", span, e.to_string()))?;
     Ok(Some(audited))
 }
 
-fn build(instance: &Instantiation, extra_roots: &[DefId]) -> Result<(ElaboratedProgram, usize)> {
-    build_profile(instance, extra_roots, false)
-}
-
 fn build_profile(
     instance: &Instantiation,
     extra_roots: &[DefId],
     carrier: bool,
+    phase_limit: u32,
 ) -> Result<(ElaboratedProgram, usize)> {
     let mut cells = 0;
     if !carrier {
@@ -1154,6 +1153,7 @@ fn build_profile(
     }
     let mut builder = Builder {
         program: &instance.program,
+        phase_limit,
         definitions: Vec::new(),
         cache: BTreeMap::new(),
         active: BTreeSet::new(),
@@ -1249,6 +1249,7 @@ fn build_profile(
     Ok((
         ElaboratedProgram {
             instance: instance.clone(),
+            phase_limit,
             definitions: builder.definitions.into(),
             root,
             calls: builder.calls,
@@ -2656,6 +2657,7 @@ impl Builder<'_> {
                 &naturals,
                 &values.iter().map(|value| &value.ty).collect::<Vec<_>>(),
                 span,
+                self.phase_limit,
             )?;
             self.step(
                 StepKind::Primitive(kind, naturals),
@@ -3410,6 +3412,7 @@ fn primitive(
     ns: &[u32],
     inputs: &[&SourceType],
     span: Span,
+    phase_limit: u32,
 ) -> Result<(Vec<SourceType>, SourceType, Effect)> {
     let signature = kind.signature();
     if ns.len() != signature.natural_arity {
@@ -3452,11 +3455,13 @@ fn primitive(
     // These are concrete preparation capacities, not generic source premises.
     match kind {
         Primitive::Phase | Primitive::ControlledPhase => {
-            if ns[1] > 8 || ns[0] >= (1u32 << ns[1]) {
+            let [numerator, exponent] = [ns[0], ns[1]];
+            let numerator_bits = u32::BITS - numerator.leading_zeros();
+            if exponent > phase_limit || numerator_bits > exponent {
                 return Err(error(
                     "limit",
                     span,
-                    "dyadic phase requires k <= 8 and j < 2^k",
+                    format!("dyadic phase requires k <= {phase_limit} and j < 2^k"),
                 ));
             }
         }

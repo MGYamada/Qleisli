@@ -1,0 +1,8 @@
+format = 1
+
+# Development pairing while Cargo.toml still declares 0.3.0.
+[pair."0.3.0"]
+version = "0.2.7"
+commit = "88d4db8ec1db2e6060a931ef43366171ccbf5f09"
+lock_sha256 = "0e89ca811e5f395f12d5adfbb002ead340afc2d5ba2a084812095a67baa9827f"
+linter = "qlinties"

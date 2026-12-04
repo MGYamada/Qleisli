@@ -65,13 +65,13 @@ Rules:
   definition is requested, the result is an eligibility failure with a
   location. The original body is not skipped, and the failure is not a
   fallback source approval.
-- Both loaders add the eight ordinary source modules of the fixed registry and
+- Both loaders add the seven ordinary source modules of the fixed registry and
   validate its edition-2026 manifest. The bundled modules undergo the same
   common judgment as caller source.
 - Each loader applies its byte policy to bundled bytes before copying or
   parsing. A module placed under `std::` is exempt from no check.
-- The selected loader reserves all eight bundled module slots. It accepts 1
-  through 56 supplied modules. [Status and limits](#status-and-limits) gives
+- The selected loader reserves all seven bundled module slots. It accepts 1
+  through 57 supplied modules. [Status and limits](#status-and-limits) gives
   its byte limits.
 
 > **Implementation note.** `src/frontend/check.rs` and the modules under
@@ -325,6 +325,46 @@ Rules:
   `0`/`1` with one shared recognizer. Other numerals are not Bit values.
   This rule does not change static-Nat literals, and it infers no quantum
   owner from a numeral.
+
+### Exact coefficient and phase syntax
+
+Applying `phase[j,k]` to `q` in the selected hierarchy specifies the exact
+turn `j / 2^k`. Static expressions supply the integer operands. The
+compiler retains the original source and exact operands for checking. The
+native execution view carries the exact operands of the checked artifact.
+[Execution-view encoding](execution-view.md)
+
+Human-facing notation can favor familiar mathematical expressions.
+Canonical notation for generated programs and phase tables favors explicit
+exact data. Both surfaces use one semantic representation for the selected
+paradigm and one admission check in Lean. Equivalent literals must lower to
+the same exact value. A generator must be able to print, parse and print
+canonical data again with deterministic text and no loss of exact values.
+
+One candidate for canonical generated source uses a hexadecimal significand
+and a binary exponent. Read the digits at their full written precision as
+`s * 2^e`, with a signed integer exponent. For example, `0x8p-6` and
+`0x1p-3` both denote exactly 1/8. The source can keep either significand.
+The spelling and span stay available for diagnostics. Canonicalization of the
+exact value for Lean admission and equality follows the sparse scalar rules.
+
+The lexical boundary preserves the original spelling and source location.
+From lexing through admission, use integers, exact rationals or another
+specified exact representation. A future decimal literal needs an exact
+meaning derived from its digits and scale. Numerical execution and optional
+display can use `f32` or `f64` after exact admission. Approximate display
+values carry no semantic authority.
+
+Report values outside the selected coefficient domain with
+`coefficient_domain`. Syntax and capacity failures have separate diagnostics.
+An admission diagnostic identifies the selected domain and the source
+location of the exact input. A numerical rendering can accompany the
+exact value in tooling output.
+
+Additional literal forms await a stable coefficient interface. An externally
+synthesized QSVT table supplies exact phase data once its dyadic literals
+are written. The algorithm's relationship to the synthesis target belongs
+to the algorithm specification.
 
 ## Bindings, patterns and evaluation order
 
@@ -1549,7 +1589,7 @@ The loaders, the parser and the common judgment each stop at fixed limits:
 
 | Limit | Value | Applies to |
 | --- | --- | --- |
-| Supplied modules | 1 through 56. The eight bundled modules count toward the 64-module ceiling. | Selected loader |
+| Supplied modules | 1 through 57. The seven bundled modules count toward the 64-module ceiling. | Selected loader |
 | Source bytes | 64 KiB for each module and 1 MiB in aggregate. The bundled modules count toward the aggregate. | Selected loader |
 | Tokens | 10,000 non-EOF tokens | Selected loader |
 | Block-comment depth | 64 | Selected loader |
@@ -1875,6 +1915,14 @@ bounded migration evidence:
 
 ## History
 
+- The exact source syntax policy connects coefficient paradigms and their
+  canonical scalar representation to the edition 2026 exactness rule and
+  QSVT phase data.
+  [Syntax policy](https://github.com/MGYamada/Qleisli/issues/314)
+  [Coefficient paradigms](https://github.com/MGYamada/Qleisli/issues/309)
+  [Canonical scalar representation](https://github.com/MGYamada/Qleisli/issues/339)
+  [Edition 2026 exact semantics](https://github.com/MGYamada/Qleisli/issues/311)
+  [QSVT phase boundary](https://github.com/MGYamada/Qleisli/issues/313)
 - This chapter describes the scanner and the parser of `0.3.0-beta`.
 - The common frontend is the decision of
   [Issue #32](https://github.com/MGYamada/Qleisli/issues/32): one scanner,

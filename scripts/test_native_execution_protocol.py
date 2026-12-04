@@ -49,10 +49,29 @@ def check_response_contexts():
     assert set(MODES) == check_native_dispatch(ROOT)
     for mode, (claim, scopes) in MODES.items():
         for scope in scopes:
-            frame = f'qleisli.native-result 3\n{claim}\n2026\n{VERSION}\n{mode}\n{scope}\n42\n'.encode()
+            if mode == '--coefficient-check':
+                payload = ('R_infty', 'membership')
+                malformed = (('R_3',), ('R_infty',), ('R_infinity', 'membership'),
+                             ('R_3', 'R_3-inclusion'), ('R_infty', 'unknown'))
+            elif mode == '--hierarchy-coefficient-check':
+                payload = ('R_infty', '0', '42')
+                malformed = (('R_infty', '4', '42'), ('R_3', '0', '042'))
+            elif mode == '--hierarchy-equivalence-check':
+                payload = ('R_infty', '42')
+                malformed = (('R_infinity', '42'), ('R_infty', '042'))
+            elif mode == '--hierarchy-openqasm-check':
+                payload = ('R_infty', 'openqasm3-canonical-ordered-gate-r8-v1', '42', '1', '2', '1')
+                malformed = (('R_infinity', *payload[1:]), (payload[0], 'other-profile', *payload[2:]),
+                             (*payload[:2], '042', *payload[3:]), (*payload[:3], '0', *payload[4:]),
+                             (*payload[:-1], '3'))
+            else:
+                payload = ('42',)
+                malformed = (('042',), ('42 ',))
+            header = f'qleisli.native-result 3\n{claim}\n2026\n{VERSION}\n{mode}\n{scope}\n'.encode()
+            frame = header + ('\n'.join(payload) + '\n').encode()
             context = dict(edition='2026', product=VERSION, mode=mode, scope=scope)
             reply = parse_reply(frame, **context)
-            assert reply.claim == claim and reply.payload == ('42',)
+            assert reply.claim == claim and reply.payload == payload
             assert (reply.context.edition, reply.context.product, reply.context.mode,
                     reply.context.scope) == ('2026', VERSION, mode, scope)
             for changed in (
@@ -63,8 +82,7 @@ def check_response_contexts():
                     frame.replace(mode.encode(), b'--unknown-native-mode'),
                     frame.replace(f'\n{scope}\n'.encode(), b'\nwrong-scope\n'),
                     frame.replace(f'\n{claim}\n'.encode(), b'\nunverified\n'),
-                    frame.replace(b'\n42\n', b'\n042\n'),
-                    frame.replace(b'\n42\n', b'\n42 \n'),
+                    *(header + ('\n'.join(bad) + '\n').encode() for bad in malformed),
                     frame[:-1], frame + b'\n', frame + b'extra\n'):
                 try:
                     parse_reply(changed, **context)
@@ -120,8 +138,8 @@ class Probe:
             assert reply.context.scope == scope, (scope, result)
             if reply.claim == 'accepted':
                 assert len(reply.payload) == 2 and 0 <= int(reply.payload[0]) <= EXACT_WORK_LIMIT, reply
-                requested = mode in ('--qirf-contract', '--carrier-pure-check',
-                                     '--ordinary-root-check', '--qmatch-source-check')
+                requested = mode.partition('+')[0] in ('--qirf-contract', '--carrier-pure-check',
+                                                       '--ordinary-root-check', '--qmatch-source-check')
                 assert reply.payload[1] == ('1' if requested else '0'), reply
             else:
                 check_pending_payload(mode, reply.payload)
@@ -185,7 +203,41 @@ def finite(probe):
         probe.check('--qirf-native', good[:4] + struct.pack('<I', edition) + good[8:], error='edition')
 
 
+def finite_selection(kernel):
+    row = json.loads((FIXTURE / 'finite-graph-vectors.json').read_text())[0]
+    body = envelope('2026', inner(row['artifact']), qdv(row['view']))
+    probe = Probe(kernel, edition='2026')
+    for selector in ('--qirf-native+R_3', '--qirf-native+R_infty', '--qirf-native+R_3-inclusion'):
+        reply = probe.check(selector, body, 'execution')
+        assert reply.context.mode == selector
+    for selector in ('--qirf-r3-check+R_infty', '--hierarchy-pending+R_infty',
+                     '--qirf-native+R_infinity', '--qirf-native+R_3+R_infty'):
+        result, frame = probe.request(selector, body)
+        assert (result.returncode, frame) == (1, b'qleisli.native-result 3\nerror\nformat\n')
+    inclusion = '--qirf-native+R_3-inclusion'
+    original = inner(row['artifact'])
+    probe.check(inclusion, envelope('2026', original), error='format')
+    for caller in json.loads((FIXTURE / 'caller-alias-recipes.json').read_text()):
+        original, graph = inner(caller['artifact']), qdv(caller['graph_view'])
+        caller_packet = envelope('2026', original, graph, qdv(caller['view']), caller['indices'])
+        probe.check('--qirf-native+R_3', caller_packet, 'caller')
+        assert probe.check(inclusion, caller_packet, 'caller').context.mode == inclusion
+        wrong = qdv(['wrong-caller', *caller['view'][1:]])
+        probe.check(inclusion, envelope('2026', original, graph, wrong, caller['indices']),
+                    error='decoded_view')
+        if len(caller['artifact']['evidence']) > 1:
+            changed = [1 - caller['indices'][0], *caller['indices'][1:]]
+            probe.check(inclusion, envelope('2026', original, graph, qdv(caller['view']), changed),
+                        error='decoded_view')
+        absent = [len(caller['artifact']['evidence']), *caller['indices'][1:]]
+        probe.check(inclusion, envelope('2026', original, graph, qdv(caller['view']), absent),
+                    error='invalid_ir')
+    return probe.count + 4
+
+
 def contracts(probe):
+    selected = Probe(probe.kernel, edition=probe.edition)
+    inclusion = '--qirf-contract+R_3-inclusion'
     sources = json.loads((FIXTURE / 'contract-walker-vectors.json').read_text())
     for row in json.loads((FIXTURE / 'complete-contract-vectors.json').read_text()):
         source = sources[row['source_index']]
@@ -195,14 +247,21 @@ def contracts(probe):
         view = ['native-contract', source['view'], row['actual_graph'], row['expected_graph']]
         probe.check('--qirf-contract', envelope('2026', original), 'inspection')
         probe.check('--qirf-contract', envelope('2026', original, qdv(view)), 'execution')
+        selected.check(inclusion, envelope('2026', original), error='format')
+        selected.check(inclusion, envelope('2026', original, qdv(view)), 'execution')
+        wrong_request = ['wrong-request', *source['view'][1:]]
+        selected.check(inclusion, envelope('2026', original, qdv([view[0], wrong_request, *view[2:]])),
+                       error='decoded_view')
         probe.check('--qirf-contract', envelope('2026', original, qdv(['wrong-contract', *view[1:]])),
                     error='decoded_view')
         probe.check('--qirf-contract', original, error='format')
         actual = row['actual_graph']
         caller = ['caller-origin', actual[2], actual[6], []]
         probe.check('--qirf-contract', envelope('2026', original, qdv(view), qdv(caller)), 'caller')
+        selected.check(inclusion, envelope('2026', original, qdv(view), qdv(caller)), 'caller')
         probe.check('--qirf-contract', envelope('2026', original, qdv(view), qdv(['wrong-caller', *caller[1:]])),
                     error='decoded_view')
+    return selected.count
 
 
 def callers(probe):
@@ -298,6 +357,25 @@ def hierarchy(kernel, directory):
     return probe.count
 
 
+def scalar_coefficients(kernel):
+    mode = '--coefficient-check'
+    probe = Probe(kernel, edition='2026')
+    one = b'rinfty-sparse-v1\n1\n0 0 1 0\n'
+    sixteenth = b'rinfty-sparse-v1\n1\n1 4 1 0\n'
+    cases = (
+        (b'\0' + one, 0, 'coefficient-checked', ('R_3', 'membership')),
+        (b'\1' + sixteenth, 0, 'coefficient-checked', ('R_infty', 'membership')),
+        (b'\2' + struct.pack('<I', len(one)) + one + one,
+         0, 'coefficient-checked', ('R_infty', 'R_3-inclusion')),
+        (b'\0' + sixteenth, 1, 'error', ('coefficient_domain',)),
+    )
+    for original, expected_exit, claim, payload in cases:
+        result, frame = probe.request(mode, envelope('2026', original))
+        reply = parse_reply(frame, edition='2026', product=VERSION, mode=mode, scope='inspection')
+        assert (result.returncode, reply.claim, reply.payload) == (expected_exit, claim, payload), reply
+    return len(cases)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', type=Path, default=os.environ.get('QLEISLI_KERNEL',
@@ -305,12 +383,14 @@ def main():
     parser.add_argument('--legacy-kernel', type=Path, help='separate offline differential replay executable')
     args = parser.parse_args()
     check_response_contexts()
-    probe = Probe(args.kernel.resolve(), edition='2026', legacy_kernel=args.legacy_kernel)
+    kernel = args.kernel.resolve()
+    probe = Probe(kernel, edition='2026', legacy_kernel=args.legacy_kernel)
     finite(probe)
-    contracts(probe)
+    selected_count = contracts(probe)
     callers(probe)
     qmatch(probe)
-    print(f'VerificationRequest v1 finite/contract/caller/qmatch checks: {probe.count} passed')
+    count = probe.count + selected_count + finite_selection(kernel) + scalar_coefficients(kernel)
+    print(f'VerificationRequest v1 finite/contract/caller/qmatch/coefficient checks: {count} passed')
 
 
 if __name__ == '__main__':

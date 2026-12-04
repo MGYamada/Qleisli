@@ -4,7 +4,6 @@
 use bell::prepare;
 use bell::measure;
 use corrections::pauli;
-
 /// Consume psi; return ((phase bit, parity bit), the corrected receiver).
 /// psi and the sender's Bell half are measured; the receiver is a new owner.
 pub observe fn teleport(psi: Q<Bit>) -> ((Bit, Bit), Q<Bit>) {

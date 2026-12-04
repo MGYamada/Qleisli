@@ -1,0 +1,33 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_VERIFICATION_TRACE=1",
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "interop",
+    "check",
+    "/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/interop/bell.qasm",
+    "--input=qasm",
+    "--edition=2026",
+    "--lean-kernel=/private/tmp/qleisli-309-openqasm-realization-kernel"
+  ],
+  "recorded_utc": "2026-12-03T15:51:44Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "interop check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "checker_path": "/private/tmp/qleisli-309-openqasm-realization-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": false,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false,
+      "coefficient_paradigm": "R_infty"
+    }
+  },
+  "stderr": "{\"format\":\"qleisli.verification-trace\",\"version\":1,\"route\":\"interop\",\"source_policy\":null,\"success\":true,\"diagnostic\":null,\"native_protocol\":\"qleisli.native-result 4\",\"product\":\"0.3.0\",\"requests\":[{\"request_sha256\":\"d597d56ff63bfd2437364a55381fea659c0cd54c4967736b8b53c47ef7a5c60f\",\"subject_sha256\":\"3f8e46197cb9ce99ec64775887d59dde1b6b04b09dde43b12ab8c9cfa0557e4d\",\"obligation\":\"--qirf-native+R_infty\",\"edition\":2026,\"scope\":\"caller\",\"decision\":\"accepted\",\"diagnostic\":null}],\"omitted\":0}\n",
+  "binary_sha256": "140e738fa0057f4ebbd2bccccaf25cdf7ecd3c051d4243fe2a30f0607bee8df5"
+}

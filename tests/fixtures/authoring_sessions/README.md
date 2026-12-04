@@ -360,6 +360,7 @@ Analytical expectations, actual outputs and executable identities distinguish
 numerical observations from general proofs and source-preservation claims.
 
 Six related example files later received the language-primitive import migration.
+Formatting also changed the Grover and Bernstein–Vazirani entry points.
 Their original logical paths, hashes and session JSON remain unchanged. The
 [retained-source index](retained-source-records-v1.json) binds exact Git-recovered
 bytes in inert `.qli.txt` copies to that original session and each source record.
@@ -889,3 +890,23 @@ control, including both selected-profile refusals and the closed truth tables.
 The [unified source comparison](unified-source-comparison-v030/README.md)
 records v0.2.9 and beta observations for finite and sized programs, the fixed
 standard library and shipped examples, including the first observer refusal.
+
+The [exact phase coefficient study](coefficient-paradigms-v031/README.md)
+retains three first programs, their import-only repair and 18 observations.
+The existing project, selected Raw and selected hierarchy results give the
+baseline for explicit coefficient-domain selection in Issue #309.
+
+The [sparse hierarchy phase study](sparse-hierarchy-phase-v031/README.md)
+preserves a one-qubit source at exponent 4096, its original elaboration
+refusal, and its subsequent explicit coefficient-domain checks.
+
+The [finite conversion study](finite-conversion-v031/README.md) retains the
+first independently accepted identity, quarter turn and global phase used
+in the #309 representation conversion check.
+
+The [finite coefficient study](finite-coefficient-selection-v031/README.md)
+retains the default Raw execution and the first explicit selection refusals.
+
+The [stdlib basis migration](stdlib-basis-retirement-v031/README.md) retains
+both the pre-retirement coherent predicate and its equivalent operator-only
+source, with their original execution results.

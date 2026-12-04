@@ -129,7 +129,7 @@ private def structural {α : Type} (result : Except Artifact.Failure α) : Excep
   result.mapError (fun error => .hierarchy error.kind error.atNode)
 
 /-- All modes use the existing whole-artifact checker exactly once. -/
-def checkCore (mode : Mode) (bytes : ByteArray) : Except Gate.Error Core := do
+def checkCore (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := false) : Except Gate.Error Core := do
   match mode with
   | .inspect =>
     let (artifact,order) ← parsed (Protocol.Hierarchical.parse bytes)
@@ -138,7 +138,7 @@ def checkCore (mode : Mode) (bytes : ByteArray) : Except Gate.Error Core := do
   | .request | .controlRequest =>
     let p ← parsed (Protocol.Hierarchical.parseRequest bytes)
     if p.controls.isEmpty != (mode == .request) then throw .packet
-    let checked ← structural (Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder)
+    let checked ← structural (Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder sparseCoefficients)
     return .request p checked
   | .fourier =>
     let p ← parsed (Protocol.Hierarchical.parseFourier bytes)
@@ -146,7 +146,7 @@ def checkCore (mode : Mode) (bytes : ByteArray) : Except Gate.Error Core := do
     return .fourier p checked
   | .instrument =>
     let p ← parsed (Protocol.Hierarchical.parseInstrument bytes)
-    let checked ← structural (Instrument.checkAll p.request p.packet)
+    let checked ← structural (Instrument.checkAll p.request p.packet sparseCoefficients)
     return .instrument p checked
   | .qpeInstrument =>
     let p ← parsed (Protocol.Hierarchical.parseQpeInstrument bytes)
@@ -155,10 +155,10 @@ def checkCore (mode : Mode) (bytes : ByteArray) : Except Gate.Error Core := do
 
 /-- Independent pair and phase-fixed H checks keep their original obligations.
 They share the same remaining budget as the actual-leaf reconstruction. -/
-def Core.extra : Core → Finite.WorkM Unit
+def Core.extra (sparseCoefficients : Bool) : Core → Finite.WorkM Unit
   | .request p c => do
     HierarchicalFinite.checkPairs p.artifact p.request p.pairs c.binding.requests
-    HierarchicalFinite.checkControls p.artifact p.controls
+    HierarchicalFinite.checkControls p.artifact p.controls sparseCoefficients
   | .fourier p c => HierarchicalFinite.checkHadamards p.artifact
       (c.binding.body.requests.map Hadamard.Request.leafIndex)
   | .instrument p c => HierarchicalFinite.checkPairs p.packet.artifact
@@ -182,16 +182,16 @@ def Core.plan (core : Core) (matrices : HierarchyView.Matrices) : Finite.WorkM V
         p.packet.circuit.pairs,p.packet.circuit.pairOrder,p.packet.readout⟩ matrices
 
 /-- Binding to the original mode, complete packet and actual structural call. -/
-def CoreBound (mode : Mode) (bytes : ByteArray) : Core → Prop
+def CoreBound (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool) : Core → Prop
   | .inspect a o c => mode = .inspect ∧ Protocol.Hierarchical.parse bytes = .ok (a,o) ∧
       Conditional.checkAll a o = .ok c
   | .request p c => (mode = .request ∨ mode = .controlRequest) ∧
       p.controls.isEmpty = (mode == .request) ∧ Protocol.Hierarchical.parseRequest bytes = .ok p ∧
-      Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder = .ok c
+      Root.checkAll p.artifact p.order p.request p.pairs p.pairOrder sparseCoefficients = .ok c
   | .fourier p c => mode = .fourier ∧ Protocol.Hierarchical.parseFourier bytes = .ok p ∧
       FourierRoot.checkAll p.artifact p.order p.request p.wiringOrder = .ok c
   | .instrument p c => mode = .instrument ∧ Protocol.Hierarchical.parseInstrument bytes = .ok p ∧
-      Instrument.checkAll p.request p.packet = .ok c
+      Instrument.checkAll p.request p.packet sparseCoefficients = .ok c
   | .qpeInstrument p c => mode = .qpeInstrument ∧ Protocol.Hierarchical.parseQpeInstrument bytes = .ok p ∧
       QpeInstrument.checkAll p.request p.packet = .ok c
 
@@ -216,7 +216,8 @@ private theorem step_bound {α β γ : Type} (input : Except Protocol.Error α)
       exact ⟨a,b,rfl,hc,Except.ok.inj ok⟩
 
 theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
-    (ok : checkCore mode bytes = .ok core) : CoreBound mode bytes core := by
+    (sparseCoefficients : Bool) (ok : checkCore mode bytes sparseCoefficients = .ok core) :
+    CoreBound mode bytes sparseCoefficients core := by
   cases mode with
   | inspect =>
     obtain ⟨p,c,hp,hc,rfl⟩ := step_bound (Protocol.Hierarchical.parse bytes)
@@ -231,7 +232,7 @@ theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
       split at ok
       next refused => contradiction
       next roles =>
-        cases hc : Root.checkAll packet.artifact packet.order packet.request packet.pairs packet.pairOrder with
+        cases hc : Root.checkAll packet.artifact packet.order packet.request packet.pairs packet.pairOrder sparseCoefficients with
         | error error => simp [hc,structural,Except.mapError,pure,Except.pure] at ok
         | ok result =>
           have same : Core.request packet result = core := by
@@ -244,7 +245,7 @@ theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
     exact ⟨rfl,hp,hc⟩
   | instrument =>
     obtain ⟨p,c,hp,hc,rfl⟩ := step_bound (Protocol.Hierarchical.parseInstrument bytes)
-      (fun p => Instrument.checkAll p.request p.packet) Core.instrument core ok
+      (fun p => Instrument.checkAll p.request p.packet sparseCoefficients) Core.instrument core ok
     exact ⟨rfl,hp,hc⟩
   | qpeInstrument =>
     obtain ⟨p,c,hp,hc,rfl⟩ := step_bound (Protocol.Hierarchical.parseQpeInstrument bytes)
@@ -255,36 +256,86 @@ structure Inspected where
   core : Core
   matrices : HierarchyView.Matrices
 
+private def legacyDefinition (definition : Artifact.Definition) : Bool :=
+  match definition.body with
+  | .dyadicPhase _ _ k => k ≤ 8
+  | _ => true
+
+private def legacyMeanings (meanings : Array Artifact.Meaning) : Bool :=
+  meanings.all fun item => match item.body with
+    | .phase _ k => k ≤ 8
+    | _ => true
+
+private def legacyArtifact (artifact : Artifact.Artifact) : Bool :=
+  artifact.definitions.all legacyDefinition && legacyMeanings artifact.meanings
+
+def Core.legacyPhaseBounds : Core → Bool
+  | .inspect artifact _ _ => legacyArtifact artifact
+  | .request p _ => legacyArtifact p.artifact && legacyMeanings p.request.meanings
+  | .fourier p _ => legacyArtifact p.artifact
+  | .instrument p _ => legacyArtifact p.packet.artifact && legacyMeanings p.request.circuit.meanings
+  | .qpeInstrument p _ => legacyArtifact p.packet.circuit.artifact &&
+      legacyMeanings p.request.circuit.provider.meanings
+
 /-- Inspection remains available independently of execution capability. -/
-def inspectMode (mode : Mode) (bytes : ByteArray) : CheckM Inspected := do
-  let core ← lift (checkCore mode bytes)
+def inspectMode (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := false) : CheckM Inspected := do
+  let core ← lift (checkCore mode bytes sparseCoefficients)
+  guard (sparseCoefficients || core.legacyPhaseBounds) (.hierarchy .invalidIr none)
   let matrices ← native (HierarchyView.reconstructLeaves core.requests)
-  native core.extra
+  native (core.extra sparseCoefficients)
   return ⟨core,matrices⟩
 
-structure InspectionBinding (mode : Mode) (bytes : ByteArray) (checked : Inspected) (work left : Nat) where
+structure InspectionBinding (mode : Mode) (bytes : ByteArray) (checked : Inspected)
+    (work left : Nat) (sparseCoefficients : Bool := false) where
   afterLeaves : Nat
-  original : CoreBound mode bytes checked.core
-  coreBound : checkCore mode bytes = .ok checked.core
+  original : CoreBound mode bytes sparseCoefficients checked.core
+  coreBound : checkCore mode bytes sparseCoefficients = .ok checked.core
+  phaseBounds : (sparseCoefficients || checked.core.legacyPhaseBounds) = true
   leavesBound : (HierarchyView.reconstructLeaves checked.core.requests).run work =
     (.ok checked.matrices,afterLeaves)
-  extraBound : checked.core.extra.run afterLeaves = (.ok (),left)
+  extraBound : (checked.core.extra sparseCoefficients).run afterLeaves = (.ok (),left)
 
 theorem inspectMode_binding (mode : Mode) (bytes : ByteArray) (checked : Inspected) (work left : Nat)
-    (ok : (inspectMode mode bytes).run work = (.ok checked,left)) :
-    Nonempty (InspectionBinding mode bytes checked work left) := by
+    (sparseCoefficients : Bool := false)
+    (ok : (inspectMode mode bytes sparseCoefficients).run work = (.ok checked,left)) :
+    Nonempty (InspectionBinding mode bytes checked work left sparseCoefficients) := by
   unfold inspectMode at ok
-  obtain ⟨core,w₁,hc,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨core,w₀,hc,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,w₁,hp,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨matrices,w₂,hm,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨unitResult,w₃,hx,h⟩ := bind_success _ _ _ _ _ h
   cases unitResult
   cases h
   have original := lift_success _ _ _ _ hc
   have nativeExtra := native_success _ _ _ _ hx
+  have phase := guard_success _ _ _ _ hp
   have coreWork := original.2
-  subst w₁
-  exact ⟨⟨w₂,checkCore_bound mode bytes core original.1,original.1,
+  have phaseWork := phase.2
+  subst w₀; subst w₁
+  exact ⟨⟨w₂,checkCore_bound mode bytes core sparseCoefficients original.1,original.1,phase.1,
     native_success _ _ _ _ hm,nativeExtra⟩⟩
+
+private theorem inspectMode_controlWork (bytes : ByteArray) (checked : Inspected)
+    (work left : Nat) (sparseCoefficients : Bool)
+    (binding : InspectionBinding .controlRequest bytes checked work left sparseCoefficients) :
+    ∃ packet structural middle,
+      checked.core = .request packet structural ∧
+      Protocol.Hierarchical.parseRequest bytes = .ok packet ∧
+      packet.controls.isEmpty = false ∧
+      (HierarchicalFinite.checkControls packet.artifact packet.controls sparseCoefficients).run
+        middle = (.ok (),left) := by
+  have original := binding.original
+  have extra := binding.extraBound
+  cases h : checked.core with
+  | request packet structural =>
+    rw [h] at original extra
+    obtain ⟨_,present,parsed,_⟩ := original
+    unfold Core.extra at extra
+    obtain ⟨_,middle,_,controls⟩ := Finite.bind_success _ _ _ _ _ extra
+    exact ⟨packet,structural,middle,rfl,parsed,present,controls⟩
+  | inspect _ _ _ | fourier _ _ | instrument _ _ | qpeInstrument _ _ =>
+    rw [h] at original
+    simp [CoreBound] at original
 
 theorem inspectMode_controls (bytes : ByteArray) (checked : Inspected) (work left : Nat)
     (ok : (inspectMode .controlRequest bytes).run work = (.ok checked,left)) :
@@ -294,42 +345,47 @@ theorem inspectMode_controls (bytes : ByteArray) (checked : Inspected) (work lef
       packet.controls.isEmpty = false ∧
       ∀ request ∈ packet.controls.toList, ∃ actual a b,
         (HierarchicalFinite.checkControl packet.artifact request).run a = (.ok actual,b) := by
-  obtain ⟨binding⟩ := inspectMode_binding .controlRequest bytes checked work left ok
-  have original := binding.original
-  have extra := binding.extraBound
-  cases h : checked.core with
-  | request packet structural =>
-    rw [h] at original extra
-    obtain ⟨_,present,parsed,_⟩ := original
-    unfold Core.extra at extra
-    obtain ⟨_,middle,_,controls⟩ := Finite.bind_success _ _ _ _ _ extra
-    exact ⟨packet,structural,rfl,parsed,present,
-      HierarchicalFinite.checkControls_each _ _ middle left controls⟩
-  | inspect _ _ _ | fourier _ _ | instrument _ _ | qpeInstrument _ _ =>
-    rw [h] at original
-    simp [CoreBound] at original
+  obtain ⟨binding⟩ := inspectMode_binding .controlRequest bytes checked work left (ok := ok)
+  obtain ⟨packet,structural,_,same,parsed,present,controls⟩ :=
+    inspectMode_controlWork bytes checked work left false binding
+  exact ⟨packet,structural,same,parsed,present,
+    HierarchicalFinite.checkControls_each _ _ _ left controls⟩
+
+theorem inspection_sparse_controls (bytes : ByteArray) (checked : Inspected) (work left : Nat)
+    (binding : InspectionBinding .controlRequest bytes checked work left true) :
+    ∃ packet structural,
+      checked.core = .request packet structural ∧
+      Protocol.Hierarchical.parseRequest bytes = .ok packet ∧
+      packet.controls.isEmpty = false ∧
+      ∀ request ∈ packet.controls.toList, ∃ actual a b,
+        (HierarchicalFinite.checkSparseControl packet.artifact request).run a = (.ok actual,b) := by
+  obtain ⟨packet,structural,_,same,parsed,present,controls⟩ :=
+    inspectMode_controlWork bytes checked work left true binding
+  exact ⟨packet,structural,same,parsed,present,
+    HierarchicalFinite.checkSparseControls_each _ _ _ left controls⟩
 
 /-- Compare a plan derived from this call's exact original checks. -/
-def checkMode (mode : Mode) (bytes supplied : ByteArray) : CheckM Inspected := do
+def checkMode (mode : Mode) (bytes supplied : ByteArray) (sparseCoefficients : Bool := false) : CheckM Inspected := do
   guard (framed supplied) .invalidView
-  let checked ← inspectMode mode bytes
+  let checked ← inspectMode mode bytes sparseCoefficients
   let description ← native (checked.core.plan checked.matrices)
   let expected ← lift ((encode description).mapError fun _ => .encoding)
   guard (supplied.data == expected.data) .decodedView
   return checked
 
 structure ComparisonBinding (mode : Mode) (bytes supplied : ByteArray) (checked : Inspected)
-    (work left : Nat) where
+    (work left : Nat) (sparseCoefficients : Bool := false) where
   afterInspection : Nat
   description : Value
   framedView : framed supplied = true
-  inspection : InspectionBinding mode bytes checked work afterInspection
+  inspection : InspectionBinding mode bytes checked work afterInspection sparseCoefficients
   viewBound : (checked.core.plan checked.matrices).run afterInspection = (.ok description,left)
   compared : encode description = .ok supplied
 
 theorem checkMode_binding (mode : Mode) (bytes supplied : ByteArray) (checked : Inspected) (work left : Nat)
-    (ok : (checkMode mode bytes supplied).run work = (.ok checked,left)) :
-    Nonempty (ComparisonBinding mode bytes supplied checked work left) := by
+    (sparseCoefficients : Bool := false)
+    (ok : (checkMode mode bytes supplied sparseCoefficients).run work = (.ok checked,left)) :
+    Nonempty (ComparisonBinding mode bytes supplied checked work left sparseCoefficients) := by
   unfold checkMode at ok
   obtain ⟨_,w₀,hf,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨inspected,w₁,hi,h⟩ := bind_success _ _ _ _ _ h
@@ -349,7 +405,7 @@ theorem checkMode_binding (mode : Mode) (bytes supplied : ByteArray) (checked : 
   have encodingWork := encoded.2
   have comparisonWork := same.2
   subst w₀; subst w₃; subst left
-  obtain ⟨inspection⟩ := inspectMode_binding mode bytes checked work w₁ hi
+  obtain ⟨inspection⟩ := inspectMode_binding mode bytes checked work w₁ sparseCoefficients hi
   exact ⟨⟨w₁,description,frame.1,inspection,native_success _ _ _ _ hv,encoding⟩⟩
 
 end QleisliKernel.Protocol.ExecutionView.CheckedHierarchy.Modes

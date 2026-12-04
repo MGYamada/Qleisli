@@ -248,7 +248,11 @@ impl Program {
                     let target = owner_axis(inputs, index(body.field("target")?)?)?;
                     let j = index(body.field("j")?)?;
                     let k = index(body.field("k")?)?;
-                    width_dimension(k)?;
+                    if k > crate::exact_scalar::MAX_EXPONENT as usize {
+                        return Err(Error::limit(
+                            "execution phase exponent exceeds the sparse bound",
+                        ));
+                    }
                     Op::Phase { target, j, k }
                 }
                 tag => {

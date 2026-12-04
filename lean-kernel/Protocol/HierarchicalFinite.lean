@@ -1,7 +1,7 @@
 import Protocol.Hierarchical
 import Protocol.FiniteCodec
 import QleisliKernel.Hierarchical.FiniteBinding
-import QleisliKernel.Hierarchical.ControlAccess
+import QleisliKernel.Hierarchical.SparseControlAccess
 import Protocol.Qirf
 
 /-! Unproved decoding adapter for fresh VM-27 independent finite requests.
@@ -56,14 +56,22 @@ theorem checkControl_bound (artifact : Artifact.Artifact) (request : ControlAcce
         (ControlAccess.controlledAxes request.controls root.interface.inputs) :=
   ControlAccess.check_bound readLeaf artifact request actual work left ok
 
-private def checkControlRequest (artifact : Artifact.Artifact) (request : ControlAccess.Request) :
-    QleisliKernel.Finite.WorkM Unit := do
-  let _ ← checkControl artifact request
+def checkSparseControl : Artifact.Artifact → ControlAccess.Request →
+    QleisliKernel.Finite.WorkM SparseControlAccess.Matrix :=
+  SparseControlAccess.check readLeaf
+
+private def checkControlRequest {matrix : Type}
+    (check : ControlAccess.Request → QleisliKernel.Finite.WorkM matrix)
+    (request : ControlAccess.Request) : QleisliKernel.Finite.WorkM Unit := do
+  let _ ← check request
   pure ()
 
-def checkControls (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request) :
-    QleisliKernel.Finite.WorkM Unit :=
-  requests.toList.foldlM (fun _ request => checkControlRequest artifact request) ()
+def checkControls (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request)
+    (sparse : Bool := false) : QleisliKernel.Finite.WorkM Unit :=
+  if sparse then
+    requests.toList.foldlM (fun _ request => checkControlRequest (checkSparseControl artifact) request) ()
+  else
+    requests.toList.foldlM (fun _ request => checkControlRequest (checkControl artifact) request) ()
 
 def matrix (bytes : ByteArray) : QleisliKernel.Finite.WorkM Semantics.Exact.Matrix := do
   let text ← QleisliKernel.Finite.lift (match String.fromUTF8? bytes with
@@ -132,14 +140,27 @@ theorem fold_each {A : Type} (items : List A) (check : A → WorkM Unit) (work l
     · exact ih middle remaining actual inside
 
 open QleisliKernel.Finite in
-theorem checkControls_each (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request)
-    (work left : Nat) (ok : (checkControls artifact requests).run work = (.ok (),left)) :
-    ∀ request ∈ requests.toList, ∃ actual a b,
-      (checkControl artifact request).run a = (.ok actual,b) := by
+private theorem checkControlRequests_each {matrix : Type} (requests : Array ControlAccess.Request)
+    (check : ControlAccess.Request → WorkM matrix) (work left : Nat)
+    (ok : (requests.toList.foldlM (fun _ request => checkControlRequest check request) ()).run
+      work = (.ok (),left)) :
+    ∀ request ∈ requests.toList, ∃ actual a b, (check request).run a = (.ok actual,b) := by
   intro request member
   obtain ⟨a,b,checked⟩ := fold_each _ _ _ _ ok request member
   obtain ⟨actual,middle,success,_⟩ := bind_success _ _ _ _ _ checked
   exact ⟨actual,a,middle,success⟩
+
+theorem checkControls_each (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request)
+    (work left : Nat) (ok : (checkControls artifact requests).run work = (.ok (),left)) :
+    ∀ request ∈ requests.toList, ∃ actual a b,
+      (checkControl artifact request).run a = (.ok actual,b) :=
+  checkControlRequests_each requests (checkControl artifact) work left ok
+
+theorem checkSparseControls_each (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request)
+    (work left : Nat) (ok : (checkControls artifact requests true).run work = (.ok (),left)) :
+    ∀ request ∈ requests.toList, ∃ actual a b,
+      (checkSparseControl artifact request).run a = (.ok actual,b) :=
+  checkControlRequests_each requests (checkSparseControl artifact) work left ok
 
 theorem checkLeaves_each (requests : Array Finite.Request) (work left : Nat)
     (ok : (checkLeaves requests).run work = (.ok (),left)) :
@@ -266,7 +287,7 @@ theorem checkHadamards_each (artifact : Artifact.Artifact) (indices : List Nat) 
 
 def errorCode : QleisliKernel.Finite.Error → String
   | .limit | .arithmetic .workLimit | .arithmetic .arithmeticCapacity => "limit"
-  | .invalid => "format"
+  | .format | .invalid => "format"
   | _ => "contract"
 
 end QleisliKernel.Protocol.HierarchicalFinite

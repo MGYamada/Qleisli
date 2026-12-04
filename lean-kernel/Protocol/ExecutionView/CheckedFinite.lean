@@ -95,6 +95,22 @@ theorem check_binding (bytes supplied : ByteArray) (checked : Checked) (work lef
     native_success _ _ _ _ ha,native_success _ _ _ _ hr,
     native_success _ _ _ _ hc,native_success _ _ _ _ hv,encoding⟩⟩
 
+/-- Independent native checks against one canonical finite view establish
+agreement of the encodings of both freshly recovered graphs. Each check keeps
+its original payload, request, and work history in the binding. -/
+theorem check_shared_view (source target supplied : ByteArray) (before after : Checked)
+    (sourceWork sourceLeft targetWork targetLeft : Nat)
+    (sourceChecked : (check source supplied).run sourceWork = (.ok before,sourceLeft))
+    (targetChecked : (check target supplied).run targetWork = (.ok after,targetLeft)) :
+    ∃ a : Binding source supplied before sourceWork sourceLeft,
+    ∃ b : Binding target supplied after targetWork targetLeft,
+      encode a.description = encode b.description := by
+  obtain ⟨a⟩ := check_binding _ _ _ _ _ sourceChecked
+  obtain ⟨b⟩ := check_binding _ _ _ _ _ targetChecked
+  exact ⟨a,b,a.compared.trans b.compared.symm⟩
+
+#print axioms check_shared_view
+
 /-- Checked transport to the original ordinary packet guarantee. The core
 finishes before view derivation, and the original root identity is unchanged. -/
 def Binding.original {bytes supplied : ByteArray} {checked : Checked} {work left : Nat}

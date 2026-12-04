@@ -740,7 +740,7 @@ impl Project {
         use super::resolve::FailureKind;
         let message = match failure.kind {
             FailureKind::InvalidPath => "import needs a module and a name".into(),
-            FailureKind::MissingModule(module) => format!("missing module `{module}`"),
+            FailureKind::MissingModule(module) => super::resolve::missing_module_message(&module),
             FailureKind::MissingName { module, name } => format!(
                 "module `{module}` has no name `{name}`{}",
                 self.public_name_hint(&name, &module)

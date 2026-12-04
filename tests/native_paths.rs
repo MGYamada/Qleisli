@@ -140,3 +140,54 @@ fn raw_exports_conversions_and_native_reports_share_the_original_byte_gate() {
             .is_err()
     );
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn finite_admission_retains_coefficient_and_independent_request() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::CoefficientParadigm;
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let artifact = include_bytes!("fixtures/verification_v022/finite/t.v2.qirf");
+    let request = br#"{"format":"qleisli.request","version":1,"signature":{"tag":"bit"},"meaning":{"tag":"phase8","table":[0,1]},"source_snapshot":null}"#;
+    let wrong = br#"{"format":"qleisli.request","version":1,"signature":{"tag":"bit"},"meaning":{"tag":"phase8","table":[0,0]},"source_snapshot":null}"#;
+    for paradigm in [CoefficientParadigm::R3, CoefficientParadigm::RInfinity] {
+        let first = kernel
+            .check_finite_in_paradigm(artifact, Some(request), paradigm)
+            .unwrap();
+        assert_eq!(first.program().coefficient_paradigm(), Some(paradigm));
+        assert_eq!(first.request(), Some(request.as_slice()));
+        let rechecked = kernel.check_program(first.program()).unwrap();
+        assert_eq!(rechecked.program().coefficient_paradigm(), Some(paradigm));
+        assert_eq!(rechecked.artifact(), artifact);
+        assert_eq!(rechecked.request(), first.request());
+        assert_eq!(
+            kernel
+                .check_finite_in_paradigm(artifact, Some(wrong), paradigm)
+                .unwrap_err()
+                .code,
+            "contract"
+        );
+        let report = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args([
+                "verify-ir",
+                concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/verification_v022/finite/t.v2.qirf"
+                ),
+                "--edition=2026",
+                "--format=json",
+            ])
+            .arg(format!("--paradigm={}", paradigm.as_str()))
+            .output()
+            .unwrap();
+        assert!(report.status.success(), "{:?}", report);
+        assert!(String::from_utf8(report.stdout).unwrap().contains(&format!(
+            "\"coefficient_paradigm\":\"{}\"",
+            paradigm.as_str()
+        )));
+    }
+}

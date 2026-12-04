@@ -84,4 +84,20 @@ theorem check_postcondition (artifact : Artifact) (order : Array Nat) (domain co
     live.1.1,live.1.2,live.2,dims.1,dims.2,⟨f,g,ha⟩,⟨g,j,gram⟩,
     beq_iff_eq.mp (guard_success _ _ _ _ he).1⟩
 
+/-- Two checked original bodies in the same complete domain and codomain
+agree as full exact matrices when they discharge the same equation. -/
+theorem Postcondition.same_requested_operator
+    {source output : Artifact} {sourceOrder outputOrder : Array Nat}
+    {domain codomain : Basis}
+    {sourceIn sourceOut outputIn outputOut : Semantics.Raw.Port}
+    {required : Matrix} {before after : Checked} {sourceWork outputWork : Nat}
+    (sourceCheck : Postcondition source sourceOrder domain codomain
+      sourceIn sourceOut required before sourceWork)
+    (outputCheck : Postcondition output outputOrder domain codomain
+      outputIn outputOut required after outputWork) :
+    before.actual = after.actual :=
+  sourceCheck.equation.trans outputCheck.equation.symm
+
+#print axioms Postcondition.same_requested_operator
+
 end QleisliKernel.Qirf.PureLeaf

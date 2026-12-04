@@ -1,0 +1,15 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "cargo",
+    "test",
+    "--lib",
+    "finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view",
+    "--",
+    "--nocapture"
+  ],
+  "recorded_utc": "2026-12-03T13:55:04Z",
+  "exit_code": 0,
+  "transcript": "\nrunning 1 test\ntest interchange::native::recheck_tests::finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 711 filtered out; finished in 1.66s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n"
+}

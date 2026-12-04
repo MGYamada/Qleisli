@@ -145,7 +145,7 @@ impl Compiler<'_> {
                     };
                     // A caller-scope decision does not supply the execution
                     // check of the same original graph and nested evidence.
-                    let checked = self.kernel.check_program(body).map_err(|error| {
+                    let checked = self.kernel.check_program_execution(body).map_err(|error| {
                         self.error(
                             module,
                             span,

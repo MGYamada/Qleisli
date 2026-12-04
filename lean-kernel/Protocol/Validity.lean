@@ -61,7 +61,7 @@ def readRequest (required : Option ByteArray) : QleisliKernel.Finite.WorkM (Opti
   match required with
   | none => pure none
   | some bytes => do
-    let r ← QleisliKernel.Finite.lift ((request bytes).mapError fun _ => .invalid)
+    let r ← QleisliKernel.Finite.lift ((request bytes).mapError fun _ => .format)
     pure (some r)
 
 def check (bytes : ByteArray) : QleisliKernel.Finite.WorkM Bool := do

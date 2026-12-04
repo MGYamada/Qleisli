@@ -1,0 +1,34 @@
+{
+  "recorded_utc": "2026-12-03T11:52:14+00:00",
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-01/eighth",
+    "--lean-kernel=/private/tmp/qleisli-309-native.RQ8VXy/qleisli-kernel-0.3.0-aarch64-apple-darwin/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "project",
+        "severity": "error",
+        "message": "retired compiler-owned module `std::observe` has no public name `measure_z`; help: call the language primitive `measure_z` without an import",
+        "primary": {
+          "path": "main.qli",
+          "start": 103,
+          "end": 112,
+          "line": 2,
+          "column": 19
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 exact equality of independently supplied dyadic phase meanings",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "2232ce1b67ab7935ab0725b607bb61195cd4ab1e",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Compare a reducible dyadic literal with its reduced form in the independent request.",
+      "sha256": {
+        "actual.qli": "58ef4bbfbd6806521c93576b650d2dfc9ee8e46e87d9bcbf3f1253c511e3d86a",
+        "required.qli": "acc1483cd20459eda93f4eda3fb5f976e7bb7670ad126a94991eafa1f3baa2d3"
+      },
+      "observations": [
+        "baseline.json"
+      ]
+    }
+  ]
+}

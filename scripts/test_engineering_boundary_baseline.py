@@ -170,11 +170,13 @@ def phase_live(cli, kernel):
                 (target / filename).write_bytes(files[name + '/' + filename])
         calls = 0
 
-        def invoke(command, source, profile, expected, code=None):
+        def invoke(command, source, profile, expected, code=None, *, paradigm=None):
             nonlocal calls
             args = [cli, command, '--entry=main::f',
                     '--module=main=' + str(directory / source / 'main.qli'),
                     '--ir-profile=' + profile, '--format=json']
+            if paradigm is not None:
+                args.append('--paradigm=' + paradigm)
             if command == 'emit-proposal':
                 args.append('--output=' + str(directory / 'proposal.json'))
             else:
@@ -202,7 +204,11 @@ def phase_live(cli, kernel):
             'tag': 'dyadic_phase', 'j': 1, 'k': 4, 'target': 101}
         assert proposal['meanings'][0]['body'] == {'tag': 'phase', 'j': 1, 'k': 4}
         invoke('check', 'pi8', 'raw', 1, 'unsupported')
-        invoke('check', 'outside-profile', 'hierarchy', 1, 'limit')
+        expanded = invoke('check', 'outside-profile', 'hierarchy', 0)['result']
+        assert expanded['coefficient_paradigm'] == 'R_infty'
+        assert expanded['request_checked'] is True
+        invoke('check', 'outside-profile', 'hierarchy', 1, 'coefficient_domain',
+               paradigm='R_3')
         print(json.dumps({'fresh_symbolic_profile_cases': calls,
                           'maximum_physical_qubits': 1, 'status': 'passed'}))
 

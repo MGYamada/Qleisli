@@ -1,0 +1,5 @@
+use std::gate::x;
+
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    phase[1,4095](x(phase[1,4095](x(phase[1,4095](q)))))
+}

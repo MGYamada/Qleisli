@@ -1,0 +1,47 @@
+{
+  "recorded_utc": "2026-12-03T12:31:28+00:00",
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "--entry=main::turn",
+    "--module=main=tests/fixtures/authoring_sessions/sparse-hierarchy-phase-v031/attempt-01/main.qli",
+    "--ir-profile=hierarchy",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json",
+    "--paradigm=R_infinity",
+    "--basis=1"
+  ],
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "quantum_bits": 1,
+      "amplitudes": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "verification": {
+        "scope": "producer-consistency",
+        "request_origin": "producer",
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "coefficient_paradigm": "R_infinity",
+      "entry": "main::turn",
+      "ir_profile": "hierarchy",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "stderr": ""
+}

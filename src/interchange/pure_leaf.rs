@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use super::{Error, Result, contract_error};
+use super::{Error, Result, contract_error, native::Kernel};
 use crate::AcceptedProgram;
 use crate::contract::exact::{Budget, Matrix};
 use crate::contract::{BasisType, ContractError, DEFAULT_EXACT_WORK};
@@ -78,8 +78,61 @@ pub struct CheckedPureLeaf {
     payload: Arc<[u8]>,
     boundary: PureBoundary,
     program: AcceptedProgram,
-    meaning: Matrix,
+    meaning: Arc<Matrix>,
     exact_work: usize,
+}
+
+/// Correspondence between two original finite implementations checked against
+/// the same exact operator in the source's coefficient domain.
+#[derive(Debug)]
+pub struct CheckedPureReplacement {
+    source: CheckedPureLeaf,
+    output: CheckedPureLeaf,
+}
+
+impl CheckedPureReplacement {
+    pub fn source(&self) -> &CheckedPureLeaf {
+        &self.source
+    }
+
+    pub fn output(&self) -> &CheckedPureLeaf {
+        &self.output
+    }
+}
+
+impl Kernel {
+    /// Check two complete pure bodies against one exact operator proposal.
+    /// Each body independently satisfies its own ordered interface and Gram
+    /// checks in Lean. The source view comes from the retained live handle.
+    pub fn check_pure_replacement(
+        &self,
+        source: &AcceptedProgram,
+        output: &[u8],
+        source_boundary: &PureBoundary,
+        output_boundary: &PureBoundary,
+        meaning: &Matrix,
+        budget: &mut Budget,
+    ) -> Result<CheckedPureReplacement> {
+        let kernel = self.rechecking_pure_source(source)?;
+        if source_boundary.domain() != output_boundary.domain()
+            || source_boundary.codomain() != output_boundary.codomain()
+        {
+            return Err(Error::new(
+                "contract",
+                "pure replacement requires identical full domain and codomain trees",
+            ));
+        }
+        let source = check_leaf(
+            &kernel,
+            source.artifact(),
+            source_boundary,
+            meaning,
+            budget,
+            Some(source),
+        )?;
+        let output = check_with_kernel(&kernel, output, output_boundary, meaning, budget)?;
+        Ok(CheckedPureReplacement { source, output })
+    }
 }
 
 /// Two independently checked bodies with the same requested two-port meaning.
@@ -152,7 +205,7 @@ impl CheckedPureLeaf {
 
     /// Compare complete values, never a producer hash or pointer identity.
     pub fn matches(&self, payload: &[u8], boundary: &PureBoundary, meaning: &Matrix) -> bool {
-        self.payload.as_ref() == payload && &self.boundary == boundary && &self.meaning == meaning
+        self.payload.as_ref() == payload && &self.boundary == boundary && self.meaning() == meaning
     }
 }
 
@@ -166,7 +219,7 @@ pub fn check_pure(
     budget: &mut Budget,
 ) -> Result<CheckedPureLeaf> {
     check_with_kernel(
-        &super::native::Kernel::selected(edition)?,
+        &Kernel::selected(edition)?,
         payload,
         boundary,
         meaning,
@@ -175,11 +228,22 @@ pub fn check_pure(
 }
 
 pub(crate) fn check_with_kernel(
-    kernel: &super::native::Kernel,
+    kernel: &Kernel,
     payload: &[u8],
     boundary: &PureBoundary,
     meaning: &Matrix,
     budget: &mut Budget,
+) -> Result<CheckedPureLeaf> {
+    check_leaf(kernel, payload, boundary, meaning, budget, None)
+}
+
+fn check_leaf(
+    kernel: &Kernel,
+    payload: &[u8],
+    boundary: &PureBoundary,
+    meaning: &Matrix,
+    budget: &mut Budget,
+    original: Option<&AcceptedProgram>,
 ) -> Result<CheckedPureLeaf> {
     if budget.remaining() > DEFAULT_EXACT_WORK {
         return Err(Error::limit(
@@ -195,7 +259,9 @@ pub(crate) fn check_with_kernel(
             "pure leaf meaning dimensions differ from the required types",
         ));
     }
-    let program = kernel.check_pure_leaf(payload, boundary, meaning)?;
+    let payload = original.map_or(payload, AcceptedProgram::artifact);
+    let meaning = Arc::new(meaning.clone());
+    let program = kernel.check_pure_leaf(payload, boundary, Arc::clone(&meaning), original)?;
     budget
         .charge(program.native_exact_work())
         .map_err(ContractError::from)
@@ -204,7 +270,7 @@ pub(crate) fn check_with_kernel(
         payload: Arc::from(payload),
         boundary: boundary.clone(),
         program,
-        meaning: meaning.clone(),
+        meaning,
         exact_work: before - budget.remaining(),
     })
 }

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use qleisli::frontend::compile::ProjectCheckReport;
 use qleisli::frontend::diagnostic::{Diagnostic, DiagnosticWithRelated};
 use qleisli::frontend::project::{Project, QrateSource, SourcePolicy};
+use qleisli::interchange::native::CoefficientParadigm;
 use qleisli::sim::{
     ExactZeroUnavailable, Sample, SimulationError, SimulationLimits, run_closed,
     terminal_exact_zeros,
@@ -73,11 +74,13 @@ pub(super) enum Success {
     Distribution {
         probabilities: BTreeMap<Vec<bool>, f64>,
         exact_zeros: Option<Result<BTreeSet<Vec<bool>>, ExactZeroUnavailable>>,
+        coefficient_paradigm: Option<CoefficientParadigm>,
     },
     Samples {
         shots: Vec<Sample>,
         seed: u64,
         execution_steps: u64,
+        coefficient_paradigm: Option<CoefficientParadigm>,
     },
 }
 
@@ -122,6 +125,7 @@ fn execute(
         ));
     }
     let program = project.compile_with_related(&kernel)?;
+    let coefficient_paradigm = program.coefficient_paradigm();
     if options.command == "sample" {
         let seed = options.seed.expect("parsed sample seed");
         let (shots, execution_steps) =
@@ -130,6 +134,7 @@ fn execute(
             shots,
             seed,
             execution_steps,
+            coefficient_paradigm,
         });
     }
     let distribution = run_closed(&program, SimulationLimits::default())
@@ -140,6 +145,7 @@ fn execute(
     Ok(Success::Distribution {
         probabilities: distribution,
         exact_zeros,
+        coefficient_paradigm,
     })
 }
 

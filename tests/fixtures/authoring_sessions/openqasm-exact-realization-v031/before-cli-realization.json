@@ -1,0 +1,33 @@
+{
+  "command": [
+    "/private/tmp/qleisli-309-before-openqasm-cli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/phase.qli",
+    "--target-openqasm=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/s.qasm",
+    "--max-gates=1",
+    "--max-t-gates=0",
+    "--format=json",
+    "--lean-kernel=/private/tmp/qleisli-309-openqasm-realization-kernel"
+  ],
+  "recorded_utc": "2026-12-03T15:40:10Z",
+  "exit_code": 2,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "usage",
+        "severity": "error",
+        "message": "usage: qleisli <check|run|sample|emit-proposal> --entry=module::function\n  --module=name=PATH (repeat) --type=name=TYPE --nat=name=N (repeat)\n  [--operation=name=module::function --operation-nat=name.parameter=N] (repeat)\n  [--operation-type=name.parameter=TYPE] (repeat)\n  [--ir-profile=auto|raw|hierarchy] [--lean-kernel=PATH]\n  [--request=PATH | --qpe-provider=PATH] [--format=json]\n  [--paradigm=R_3|R_infty] selects coefficients for Raw or hierarchy (default: R_infty).\n  [--basis=N] [--shots=N --seed=N] [--output=PATH]\n  --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.\n  Raw run/sample require zero runtime parameters and no quantum result.\n  --basis is hierarchy run/sample-only (default 0); it is never ordinary input.\n  --type binds an exact closed ordinary Basis; it does not select runtime input.\n  Selected-source sample requires shots in 1..1024 and a seed.\n  emit-proposal requires output. Source contracts and Meaning checks use the selected kernel.\n  Module-map checking covers every declaration, native checking the selected instance.\ndiscovery: qleisli help ecosystem introduces language/tools without a project/kernel.\n  QLT: mathematical tests; QDB: failure/obligation navigation; QCP: circuit/resource profiling.\n  These analysis commands are planned for future releases.\n  Documentation: https://github.com/MGYamada/Qleisli/blob/main/docs/src/introduction.md",
+        "primary": null,
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": "",
+  "binary_commit": "eef85d4ca7b9b6e2e4506deb4f473c9a5839b87b"
+}

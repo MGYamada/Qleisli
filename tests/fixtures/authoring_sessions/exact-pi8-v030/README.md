@@ -10,9 +10,14 @@ proposal remains untrusted. A numerical basis-column observation is separate
 from the symbolic representation and existing phase theorems. Selected checking
 reports producer consistency, with no source-meaning/preservation claim.
 
-The ordinary finite and selected Raw profiles explicitly reject this phase;
-the hierarchy rejects denominator exponent 9. The first `emit-proposal` call
-wrongly supplied a checker flag and returned usage failure. The separately
-recorded repair removes only that flag. No source is repaired or overwritten.
+In the first study, the ordinary finite and selected Raw profiles rejected
+this phase, and the hierarchy rejected denominator exponent 9. The first
+`emit-proposal` call wrongly supplied a checker flag and returned usage failure.
+The separately recorded repair removes only that flag. No source is repaired
+or overwritten.
 This one-qubit study adds no coefficient domain, general literal/const feature,
 QFT implementation, target realization or approximation certificate.
+
+The live comparison checks that selected hierarchy accepts `phase[1,9]` in
+the default `R_infty` paradigm and reports `coefficient_domain` with explicit
+`R_3`. The current translations retain both original phase literals.

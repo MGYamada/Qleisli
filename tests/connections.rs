@@ -226,6 +226,10 @@ fn malformed_artifact_pointer_matches_the_verify_ir_envelope() {
     let expected = String::from_utf8(direct.stdout)
         .unwrap()
         .replace("\"command\":\"verify-ir\"", "\"command\":\"interop check\"");
-    assert!(expected.contains("\"code\":\"invalid_ir\""), "{expected}");
+    assert!(expected.contains("\"code\":\"format\""), "{expected}");
+    assert!(
+        expected.contains("\"message\":\"json_pointer: /root\""),
+        "{expected}"
+    );
     assert_eq!(String::from_utf8(interop.stdout).unwrap(), expected);
 }

@@ -347,7 +347,6 @@ fn measured_qpe_dependency_closure_and_concrete_entry_bindings() {
     // Compare the complete independent namespace set, including ordinary std.
     let mut expected: Vec<_> = files.keys().map(String::as_str).collect();
     expected.extend([
-        "std::basis",
         "std::gate",
         "std::measurement",
         "std::prelude",
@@ -703,11 +702,11 @@ fn preparation_limits_and_utf8_diagnostics_are_explicit() {
         "limit",
     );
     // Eight ordinary bundled modules consume their actual fixed-cap slots.
-    let at_limit = (0..56)
+    let at_limit = (0..57)
         .map(|i| (format!("m{i}"), prefix.to_owned()))
         .collect();
     ParsedProgram::parse(qleisli::edition::Edition::E2026, at_limit).unwrap();
-    for count in [57, 65] {
+    for count in [58, 65] {
         let many = (0..count)
             .map(|i| (format!("m{i}"), prefix.to_owned()))
             .collect();
@@ -716,7 +715,7 @@ fn preparation_limits_and_utf8_diagnostics_are_explicit() {
         assert!(
             error
                 .message()
-                .contains("8 bundled modules count toward 64")
+                .contains("7 bundled modules count toward 64")
         );
     }
     let text = "pub unitary fn f(q: Q<Bit>) -> Q<Bit> { α }";

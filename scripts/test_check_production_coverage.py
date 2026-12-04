@@ -18,13 +18,13 @@ class ProductionCoverage(unittest.TestCase):
     def test_current_review_accounts_for_all_groups_and_boundaries(self):
         result = coverage.check(coverage.ROOT, self.data, self.inventory)
         self.assertEqual(result['groups'], len(self.inventory['groups']))
-        self.assertEqual(result['groups'], 51)
-        self.assertEqual(result['public_boundaries'], 29)
+        self.assertEqual(result['groups'], 53)
+        self.assertEqual(result['public_boundaries'], 31)
         self.assertEqual(result['authority'], 'Lean')
         self.assertEqual(result['target_authority'], 'Lean')
         self.assertEqual(result['migration'], 'single-lean-acceptance-implemented')
-        self.assertEqual(result['production_paths'], 43)
-        self.assertEqual(result['native_modes'], 21)
+        self.assertEqual(result['production_paths'], 48)
+        self.assertEqual(result['native_modes'], 27)
         self.assertEqual(result['published_baseline'], '0.2.9')
         product = tomllib.loads((coverage.ROOT / 'Cargo.toml').read_text())['package']
         self.assertEqual(result['development_version'], product['version'])
@@ -491,14 +491,20 @@ class ProductionCoverage(unittest.TestCase):
                 'guard (decide (scope mode value = input.scope)) .packet',
                 'theorem run_edition ',
             ]),
+            ('lean-kernel/Protocol/VerificationRequest.lean', [
+                'let some ⟨obligation, finiteSelection⟩ := readSelector name',
+                'some request.selector', 'theorem finite_binding ',
+                'theorem ordinary_caller_inclusion_binding ', 'theorem contract_inclusion_binding ',
+                'request.includesR3 ∧ decision.scope = .inspection',
+            ]),
             ('lean-kernel/Protocol/ExecutionView/Packet.lean', [
                 'else if u32 bytes 4 != 2026 then .error .edition',
             ]),
             ('src/interchange/native_context.rs', [
-                'fields[1] != mode.status()', 'fields[2] != edition.as_str()',
+                'fields[1] != mode.base.status()', 'fields[2] != edition.as_str()',
                 'fields[3] != env!("CARGO_PKG_VERSION")',
                 'fields[4] != mode.argument()', 'fields[5] != scope.name()',
-                '!mode.permits(scope)',
+                '!mode.base.permits(scope)',
             ]),
             ('lean-kernel/Protocol/NativeContext/Bindings.lean', [
                 'theorem run_ordinary_root_safe ', 'theorem run_contract_binding ',

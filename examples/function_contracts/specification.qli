@@ -1,4 +1,5 @@
 use std::gate::z;
-
 // The client's fixed logical contract: |b> maps to (-1)^b |b>.
-pub unitary fn phase(q: Q<Bit>) -> Q<Bit> { z(q) }
+pub unitary fn phase(q: Q<Bit>) -> Q<Bit> {
+    z(q)
+}

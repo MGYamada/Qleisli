@@ -6,6 +6,21 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Record native replay outcomes with a versioned decision origin. Count only
+  request-bound Lean decisions and the reviewed empty-proposal rejection when
+  comparing the historical acceptance corpus (#275).
+  Distinguish malformed QIRF from invalid dependency graphs and replay the
+  native and CLI diagnostics for all 294 historical disagreements.
+
+- **Breaking, MINOR-classified for v0.3.1.** Retire public `std::basis` and
+  replace `xor2` and `and2` with the ordinary `xor` and `and` Bit operators.
+  See the [migration](docs/src/reference/stdlib.md#std-basis-migration) (#324).
+
+- Format the bundled stdlib and maintained examples for the paired qlifmt
+  check (#699).
+- Keep the historical v0.2.9 debt-repayment source map in the full source
+  archive and omit it from registry packaging to stay under 10 MB.
+
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).
@@ -17,6 +32,45 @@ development milestones from the scope of their evidence.
   500,000- and 250,000-line stages (#397).
 - Keep the historical qmatch source-coupling catalog in the complete source
   archive to keep the registry package within its publication size limit.
+- Check exact scalar membership in R₃ or R∞ and verify explicit R₃ inclusion
+  using the canonical sparse wire and a fresh Lean decision (#309).
+- Select R₃ or R∞ for pure hierarchy requests and bind the choice to the
+  native-checked execution view and exact phase checks (#309).
+- Admit bounded large dyadic phase exponents through selected pure hierarchy
+  requests and preserve both literal coordinates in the native view (#309).
+- Evaluate selected hierarchy `ctrl` sectors with canonical sparse
+  coefficients and retain explicit R₃ domain restrictions (#309).
+- Bind canonical inclusion from a live R₃ hierarchy to the same exact
+  request and retained execution plan in a fresh Lean check. The target R∞
+  handle shares that same plan (#309).
+- Default to `R_infty` for project, Raw QIRF and composed hierarchy checks.
+  Bind `--paradigm=R_3` or `--paradigm=R_infty` to the original Lean decision,
+  including typed roots and rechecks (#309).
+- Issue a fresh execution decision under the original coefficient selection
+  before reusing a closed Raw body from caller scope (#309).
+- Recheck finite `R_3` execution handles under canonical inclusion into
+  `R_infty`, preserving their original typed request, execution view,
+  and any checked caller aliases. Recheck unitary and rectangular pure-leaf
+  handles against their retained exact contract (#309).
+- Check exact correspondence between distinct finite pure implementations
+  against one shared operator, including global phase (#309).
+- Verify equality of distinct bounded pure hierarchy roots with exact sparse
+  coefficients. Recheck both original requests and execution views in Lean
+  before comparing the complete operators, including global phase (#309).
+- Check exact canonical OpenQASM gate realizations of pure hierarchies and
+  bind literal gate and T/TDG ceilings to the actual emitted bytes. Selected
+  `check` accepts a target file and reports the checked counts (#309).
+- Verify finite QIRF format conversions against the original Lean-checked
+  execution view, preserving exact relative and global phase (#309).
+- Compare independent pure hierarchy phase requests by exact dyadic turns
+  under explicit R₃ and R∞ selection (#309).
+- Select exact coefficient domains for composed hierarchy instruments and
+  bind typed R₃ inclusion to the checked preparation, circuit and readout (#309).
+- Use `R_infty` for the R∞ coefficient paradigm in CLI usage and native
+  replies (#309).
+- Use the same exact coefficient selection for `interop` project, QIRF,
+  and OpenQASM inputs, with `R_infty` as the default. Report the checked
+  coefficient paradigm for interop runs and samples (#309).
 - Normalize bounded raw exact scalar supports in Rust and Lean (#339).
   Match canonical bytes with Julia after reduction, sorting, duplicate-phase
   coalescing and zero removal. Prove canonical output, exact evaluation,
@@ -186,6 +240,8 @@ development milestones from the scope of their evidence.
   before decoding it (#759).
 - Document ordinary maintainer decisions in the Issues ledger and community
   deliberation in Discussions under the ratified Constitution (#492, #493).
+- Specify shared exact coefficient semantics for human-facing and canonical
+  generated source notation (#314).
 
 ## 0.3.0 — 2026-11-22
 

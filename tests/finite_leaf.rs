@@ -472,7 +472,7 @@ fn malformed_payload_matrix_and_outside_six_bit_boundary_reject() {
         )
         .unwrap_err()
         .code,
-        "invalid_ir"
+        "format"
     );
     let seven = BasisType::Tuple(vec![BasisType::Bit; 7]);
     assert_eq!(

@@ -215,6 +215,7 @@ class CIActions(unittest.TestCase):
             'check-interop': ('1.98.1', '', '', 'false'),
             'check-lean-kernel': ('1.98.1', '', '', 'false'),
             'check-distribution-package': ('1.98.1', '', '', 'true'),
+            'check-qleisli': ('1.98.1', '', '', 'true'),
             'stable-companion-host': ('1.85.0', '', '', 'true'),
         }
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
@@ -234,6 +235,12 @@ class CIActions(unittest.TestCase):
                                     block.index('rustup target add --toolchain 1.85.0'))
                     self.assertLess(block.index('rustup target add --toolchain 1.85.0'),
                                     block.index('scripts/qualify_stable_companion.py'))
+                    continue
+                if name == 'check-qleisli':
+                    self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
+                                    block.index('uses: ./.github/actions/native-runtime'))
+                    self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
+                                    block.index('scripts/check_qleisli_sources.py'))
                     continue
                 self.assertIn("if: needs.changes.outputs.profile == 'full'", block)
                 self.assertLess(block.index('uses: ./.github/actions/cargo-archives'),
@@ -259,6 +266,17 @@ class CIActions(unittest.TestCase):
                              if 'cargo +1.98.1 fetch' in step]
                     self.assertEqual(len(fetch), 1)
                     self.assertNotIn('        if:', fetch[0])
+
+    def test_maintained_qleisli_audit_uses_the_same_run_package(self):
+        block = job('check-qleisli')
+        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn("needs.changes.outputs.profile == 'full'", block)
+        self.assertIn("github.event_name == 'pull_request'", block)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", block)
+        self.assertIn('distribution-package-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
+        self.assertIn('--package-report "$RUNNER_TEMP/maintained-package/qleisli-distribution.json"', block)
+        self.assertIn('--kernel "$QLEISLI_KERNEL"', block)
 
     def test_distribution_joins_current_run_and_keeps_package_checks_parallel(self):
         package = job('check-distribution-package')

@@ -2,9 +2,9 @@
 //! The Lean checker independently validates every proposed reference and rule.
 mod request;
 pub(crate) use request::ControlRequest;
-pub(super) use request::{decode_request, decode_with_controls};
+pub(super) use request::{BoundDecoded, decode_request, decode_with_controls};
 mod instrument;
-pub(super) use instrument::decode_instrument;
+pub(super) use instrument::{InstrumentDecoded, decode_instrument};
 mod qpe;
 pub(super) use qpe::decode_qpe_instrument;
 

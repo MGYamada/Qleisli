@@ -42,6 +42,23 @@ impl TransportLimits {
         )
     }
 
+    pub(in crate::interchange) fn invoke_reply<T>(
+        self,
+        executable: &std::path::Path,
+        packet: Vec<u8>,
+        mode: &str,
+        decode: impl FnOnce(&[u8]) -> super::Result<super::Reply<T>>,
+    ) -> super::Result<super::Reply<T>> {
+        super::invoke_reply(
+            executable,
+            packet,
+            mode,
+            self.timeout,
+            self.response_bytes,
+            decode,
+        )
+    }
+
     // Test deadlines may be shorter without changing any production profile.
     #[cfg(test)]
     pub(crate) fn with_timeout(self, timeout: Duration) -> Self {

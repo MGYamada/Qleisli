@@ -571,7 +571,27 @@ When executable implementations are available, also extract `qlt`, `qdb` and
 explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
+
+The `check-qleisli` job runs for full-profile pull requests and pushes to
+`main`. It uses the checked package from the same run and a native checker
+built and audited from the candidate checkout. The job links the pinned
+qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
+Version changes require a compatible entry in that pin file. The existing
+entry qualifies development builds whose Cargo version is 0.3.0.
+
+The audit runs lint with denied warnings and formatting in check mode under
+each maintained manifest in `stdlib/` and `examples/`. Its report records
+every input path, excluded source trees, embedded std, tool hashes and the
+qlidoc inventory. It also exercises successful checking, denied lint and
+format-only failure on disposable inputs.
+
 ## Native comparisons (#206)
+
+The native-acceptance task also replays the frozen 799 artifact/request pairs
+in explicit `R_3` and `R_infty` domains. Every originally accepted pair
+requires a fresh Lean check of canonical inclusion. The runner checks that
+the inclusion handle retains the original artifact, request and live Raw
+view. Process and protocol failures fail the comparison.
 
 Local reproduction uses the same command manifests as hosted checks:
 
@@ -864,6 +884,24 @@ including receipt-path coverage, as a distinct command. The obsolete two-verifie
 current Rust adapters are not described as an independent semantic verifier.
 Transport failures never count as matched semantic rejection. Existing pure
 component proofs, independent semantic oracles and audit jobs remain required.
+
+The diagnostic replay uses the same build to check the 294 historical
+classification disagreements through the native runner and the public JSON
+CLI. It verifies the original artifact and request hashes and records the
+checkout, protocol and binary digests under the native-acceptance group.
+The expectations use the decoder and request reader from `fe8f326a` to
+identify malformed inputs and dependency failures. The typed historical replay
+identifies the native reason for pairs that reached semantic checking.
+
+The 294 rows cover 283 malformed artifacts or requests, five dependency graph
+failures (191, 312, 369, 564, 772), five semantic refusals (181–183, 560, 724),
+and one empty proposal (297). The three workspace restoration refusals keep
+their native reason and share the public `contract` code. The replay also
+checks an unavailable checker and a mismatched request digest.
+See [historical QIRF diagnostic expectations](../../tests/fixtures/verification_v031/native-diagnostics/expectations.json).
+The [local replay at `461796b4`](../../tests/fixtures/verification_v031/native-diagnostics/results-461796b4.json)
+records all 294 case results, the two infrastructure controls and the binary
+identities. A release candidate reruns both replay lanes on its own build.
 
 The same group checks the streaming JSON prescan's rejection rules and host
 memory use on macOS/Linux. Long strings and arrays are measured at 1, 4, 8 and

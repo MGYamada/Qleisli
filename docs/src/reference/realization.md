@@ -1038,6 +1038,58 @@ the ideal requires a fresh check. A timeout or a refusal returns an error.
 > **Implementation note.** The execution view holds the original bytes, the
 > decoded ordered instructions, the closed budgets and the fresh ideal graphs.
 
+## Exact realization of a pure hierarchy by a literal gate
+
+```text
+qleisli check --entry=main::turn --module=main=phase.qli \
+  --target-openqasm=implementation.qasm --max-gates=1 --max-t-gates=0 \
+  --paradigm=R_infty --format=json
+```
+
+For this invocation, `phase.qli` contains the selected unitary.
+
+```qli
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    phase[1,3](phase[1,3](q))
+}
+```
+
+`implementation.qasm` contains the complete gate definition.
+
+```text
+OPENQASM 3.0;
+include "stdgates.inc";
+gate implementation a {
+s a;
+}
+```
+
+Supply both ceilings with `--target-openqasm`. This option selects the exact
+hierarchy route for `check`. The `realization` result records the checked
+profile, the target path and SHA-256, and the resource counts and ceilings.
+The target check retains the source verification scope of the selected entry.
+
+`hierarchical::Kernel::check_openqasm_gate_realization_native` takes a live
+pure hierarchy composition checked under an explicit coefficient paradigm,
+the complete canonical OpenQASM gate bytes, and ceilings for literal gates
+and T/TDG gates. It checks the `openqasm3-canonical-ordered-gate-r8-v1` target
+profile. Its gate grammar, eight-line and 1,024-byte limits, and ordered
+`Bit` or `(Bit, Bit)` boundary are those specified for the literal OpenQASM
+gate definition above. Formal `a` is the low axis and `b` is the high axis.
+
+Lean rechecks the original hierarchy and its retained view. It decodes the
+target, counts its literal instructions, and embeds their finite exact
+action into the same canonical sparse carrier as the hierarchy's action.
+The comparison includes global phase. Both resource ceilings apply to these
+target bytes. The result retains the original hierarchy, target, paradigm,
+profile and ceilings and reports the checks on that instance.
+
+One `s a;` and two consecutive `t a;` instructions both realize the action
+of two eighth-turn phases on one wire. Their literal resource counts are one
+gate with zero T gates and two gates with two T gates, respectively. A ceiling
+of one gate and zero T gates admits the first artifact. The second artifact
+requires a fresh check with ceilings that cover its own counts.
+
 ## Quantitative resource claims
 
 A realization says that an artifact implements a program. A resource claim

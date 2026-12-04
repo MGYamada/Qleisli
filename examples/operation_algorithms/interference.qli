@@ -1,21 +1,16 @@
 //! Hadamard tests of a supplied phase-fixed operation on a supplied target.
 //! Retain the target owner: reading the meter does not discard the target.
 use std::state::init0;
-
 use std::gate::t;
-
-
 /// E[(-1)^bit] = Re Tr(rho U). The target is returned after meter observation.
-pub observe fn real_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit,Q<Bit>)
-requires Controllable(U) {
-    let (meter,q) = controlled(U)(h(init0()),q);
-    (measure_z(h(meter)),q)
+pub observe fn real_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit, Q<Bit>) requires Controllable(U) {
+    let (meter, q) = controlled(U)(h(init0()), q);
+    (measure_z(h(meter)), q)
 }
-
 /// E[(-1)^bit] = Im Tr(rho U), using S† before the final Hadamard.
-pub observe fn imaginary_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit,Q<Bit>)
-requires Controllable(U) {
-    let (meter,q) = controlled(U)(h(init0()),q);
+pub observe fn imaginary_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit, Q<Bit>) requires
+    Controllable(U) {
+    let (meter, q) = controlled(U)(h(init0()), q);
     let meter = adjoint(t)(adjoint(t)(meter));
-    (measure_z(h(meter)),q)
+    (measure_z(h(meter)), q)
 }

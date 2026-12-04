@@ -88,14 +88,15 @@ private def visit (nodes : Hierarchical.Graph.Nodes) (fuel : Nat) :
     return (colors.set! index 2,order.push index)) fuel
 
 def read (bytes : ByteArray) : QleisliKernel.Finite.WorkM (QleisliKernel.Qirf.Artifact × Array Nat) := do
-  let parsed : Except String (QleisliKernel.Qirf.Artifact × Array Nat) := do
+  let decoded : Except String QleisliKernel.Qirf.Artifact := do
     let some text := String.fromUTF8? bytes | throw "invalid QIRF UTF-8"
-    let artifact ← artifact (← FiniteCodec.parseWithDepth text 128)
-    if artifact.programs.size + artifact.entries.size > 65536 then throw "QIRF table limit"
-    let nodes := QleisliKernel.Qirf.nodes artifact
-    let (_,order) ← visit nodes 33 artifact.root (Array.replicate nodes.size 0,#[])
-    return (artifact,order)
-  QleisliKernel.Finite.lift (parsed.mapError (fun _ => .invalid))
+    artifact (← FiniteCodec.parseWithDepth text 128)
+  let artifact ← QleisliKernel.Finite.lift (decoded.mapError fun _ => .format)
+  if artifact.programs.size + artifact.entries.size > 65536 then throw .limit
+  let nodes := QleisliKernel.Qirf.nodes artifact
+  let (_,order) ← QleisliKernel.Finite.lift
+    ((visit nodes 33 artifact.root (Array.replicate nodes.size 0,#[])).mapError fun _ => .invalid)
+  return (artifact,order)
 
 /-- Propose a complete order for profiles with several independently checked
 subjects. This supplies no roots or source-usage authority: the pure profile

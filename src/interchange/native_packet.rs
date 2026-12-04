@@ -26,9 +26,16 @@ pub(super) struct View<'a> {
     pub(super) caller: Option<(&'a [u8], &'a [usize])>,
 }
 
+#[derive(Debug)]
 pub(super) struct Caller {
     pub(super) bytes: Vec<u8>,
     pub(super) indices: Vec<usize>,
+}
+
+impl Caller {
+    pub(super) fn parts(&self) -> (&[u8], &[usize]) {
+        (&self.bytes, &self.indices)
+    }
 }
 
 pub(super) fn encode(

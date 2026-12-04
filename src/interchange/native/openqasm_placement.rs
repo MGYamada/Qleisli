@@ -36,7 +36,7 @@ impl AcceptedProgram {
         target: &[u8],
         alignment: &[u8],
     ) -> std::result::Result<OpenQasmResources, PlacementFailure> {
-        let request = self.qmatch_result.as_deref().ok_or_else(|| {
+        let request = self.qmatch_request().ok_or_else(|| {
             Error::new(
                 "unsupported",
                 "placement checking requires a retained v5 source request",

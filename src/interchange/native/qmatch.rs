@@ -101,7 +101,7 @@ impl Kernel {
             }),
         )?;
         let mut checked = prepared.bind(native)?;
-        checked.imported.program.qmatch_result = Some(Arc::new(request));
+        checked.imported.program.retained_request = RetainedRequest::Qmatch(Arc::new(request));
         Ok(checked)
     }
 

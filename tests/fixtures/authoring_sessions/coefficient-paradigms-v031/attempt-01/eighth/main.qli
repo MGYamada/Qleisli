@@ -1,0 +1,11 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+use std::observe::measure_z;
+use std::quantum::{h, init0, phase};
+
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    phase[1,3](q)
+}
+
+pub observe fn main() -> Bit {
+    measure_z(h(turn(h(init0()))))
+}

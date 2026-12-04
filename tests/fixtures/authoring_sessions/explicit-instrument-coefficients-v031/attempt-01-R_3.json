@@ -1,0 +1,38 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "--format=json",
+    "run",
+    "--entry=main::route",
+    "--module=main=/private/tmp/qleisli-309-instrument-initial/main.qli",
+    "--ir-profile=hierarchy",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--paradigm=R_3"
+  ],
+  "recorded_utc": "2026-12-03T13:01:40Z",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "unsupported",
+        "severity": "error",
+        "message": "selected sized lowering profile requires an observe root returning exactly one Bits value",
+        "primary": {
+          "module": "main",
+          "path": "/private/tmp/qleisli-309-instrument-initial/main.qli",
+          "start": 0,
+          "end": 104,
+          "line": 1,
+          "column": 1
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

@@ -61,6 +61,254 @@ fn recheck_retains_original_request_interface_and_graph_allocations() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn recheck_uses_the_original_coefficient_domain() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let restricted = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let original = restricted
+        .check(ARTIFACT, Some(REQUEST))
+        .unwrap()
+        .into_program();
+    let rebound = kernel.check_program(&original).unwrap();
+    assert_eq!(
+        rebound.program().coefficient_paradigm(),
+        Some(CoefficientParadigm::R3)
+    );
+    let wide = kernel.with_coefficient_paradigm(CoefficientParadigm::RInfinity);
+    assert_eq!(
+        wide.check_program(&original).unwrap_err().code,
+        "coefficient_domain"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn finite_inclusion_rechecks_the_live_source_and_keeps_its_exact_view() {
+    use crate::frontend::project::Project;
+    use crate::interchange::verification_trace;
+
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/finite-coefficient-inclusion-v031/attempt-01");
+    let (kernel, log) = Kernel::selected(Edition::E2026).unwrap().recording();
+    let r3 = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let phase = Project::load(&source)
+        .unwrap()
+        .compile_with_kernel(&r3)
+        .unwrap();
+    let phase = r3
+        .check(phase.portable_artifact().unwrap(), None)
+        .unwrap()
+        .into_program();
+    let with_request = kernel
+        .check_finite_in_paradigm(ARTIFACT, Some(REQUEST), CoefficientParadigm::R3)
+        .unwrap()
+        .into_program();
+    for source in [&phase, &with_request] {
+        assert_eq!(source.coefficient_paradigm(), Some(CoefficientParadigm::R3));
+        assert_eq!(source.coefficient_inclusion_source(), None);
+        let previous = log.summary().decisions();
+        let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(source));
+        let included = result.unwrap().into_program();
+        assert_eq!(log.summary().decisions(), previous + 1);
+        assert_eq!(trace.requests.len(), 1);
+        assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3-inclusion");
+        assert_eq!(trace.requests[0].scope, Some("execution"));
+        assert_eq!(included.artifact(), source.artifact());
+        assert_eq!(included.request(), source.request());
+        assert!(Arc::ptr_eq(&included.decoded, &source.decoded));
+        assert_eq!(
+            included.coefficient_paradigm(),
+            Some(CoefficientParadigm::RInfinity)
+        );
+        assert_eq!(
+            included.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        let (result, trace) = verification_trace::capture(|| kernel.check_program(&included));
+        let repeated = result.unwrap().into_program();
+        assert_eq!(
+            repeated.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3-inclusion");
+        assert_eq!(
+            kernel.check_r3_inclusion(&repeated).unwrap_err().code,
+            "coefficient_domain"
+        );
+        assert_eq!(
+            r3.check_r3_inclusion(source).unwrap_err().code,
+            "coefficient_domain"
+        );
+        let mut changed = source.clone();
+        changed.derived_effect = Effect::Isometry;
+        let error = kernel.check_r3_inclusion(&changed).unwrap_err();
+        assert_eq!(error.code, "decoded_view");
+        assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+        let absent = Kernel::new("/missing-finite-inclusion-kernel", Edition::E2026);
+        assert_eq!(absent.check_r3_inclusion(source).unwrap_err().code, "io");
+    }
+    let unchecked_domain = kernel.check(ARTIFACT, None).unwrap().into_program();
+    assert_eq!(
+        kernel
+            .check_r3_inclusion(&unchecked_domain)
+            .unwrap_err()
+            .code,
+        "coefficient_domain"
+    );
+
+    let direct = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::RInfinity)
+        .check(ARTIFACT, Some(REQUEST))
+        .unwrap()
+        .into_program();
+    assert_eq!(direct.coefficient_inclusion_source(), None);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases() {
+    use crate::interchange::{json, verification_trace};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let restricted = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let rows = json::parse(include_bytes!(
+        "../../../tests/fixtures/verification_v030/execution-view-binding/caller-alias-recipes.json"
+    ))
+    .unwrap();
+    let recipe = rows
+        .array()
+        .unwrap()
+        .iter()
+        .find(|row| {
+            row.field("name").unwrap().text().unwrap()
+                == "equal-parent-snapshots-distinct-child-arcs"
+        })
+        .unwrap();
+    let artifact = json::encode(recipe.field("artifact").unwrap()).unwrap();
+    let decoded = restricted.check(&artifact, None).unwrap().into_program();
+    let source = restricted
+        .check_raw(decoded.raw(), decoded.root_interface(), Version::V2, None)
+        .unwrap()
+        .into_program();
+    let caller = source.caller.as_ref().unwrap();
+    assert!(!caller.indices.is_empty());
+    assert_eq!(source.native.context.scope(), Scope::Caller);
+    let (result, original) = verification_trace::capture(|| kernel.check_program(&source));
+    assert!(Arc::ptr_eq(
+        result.unwrap().program().caller.as_ref().unwrap(),
+        caller
+    ));
+    assert_eq!(original.requests.len(), 1);
+    assert_eq!(original.requests[0].scope, Some("caller"));
+    assert_eq!(original.requests[0].obligation, "--qirf-native+R_3");
+
+    let (result, execution) =
+        verification_trace::capture(|| kernel.check_program_execution(&source));
+    let executed = result.unwrap().into_program();
+    assert!(executed.has_raw_execution_check());
+    assert!(executed.caller.is_none());
+    assert!(Arc::ptr_eq(&executed.decoded, &source.decoded));
+    assert_eq!(executed.artifact(), source.artifact());
+    assert_eq!(executed.request(), source.request());
+    assert_eq!(execution.requests.len(), 1);
+    assert_eq!(execution.requests[0].scope, Some("execution"));
+    assert_eq!(execution.requests[0].obligation, "--qirf-native+R_3");
+    assert!(kernel.check_program(&executed).is_ok());
+    let mut changed_execution = source.clone();
+    changed_execution.derived_effect = Effect::Isometry;
+    assert_eq!(
+        kernel
+            .check_program_execution(&changed_execution)
+            .unwrap_err()
+            .code,
+        "decoded_view"
+    );
+
+    let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&source));
+    let included = result.unwrap().into_program();
+    assert_eq!(trace.requests.len(), 1);
+    assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3-inclusion");
+    assert_eq!(trace.requests[0].scope, Some("caller"));
+    assert_eq!(included.native.context.scope(), Scope::Caller);
+    assert_eq!(included.artifact(), source.artifact());
+    assert_eq!(
+        included.coefficient_paradigm(),
+        Some(CoefficientParadigm::RInfinity)
+    );
+    assert_eq!(
+        included.coefficient_inclusion_source(),
+        Some(CoefficientParadigm::R3)
+    );
+    assert!(Arc::ptr_eq(included.caller.as_ref().unwrap(), caller));
+    assert!(Arc::ptr_eq(&included.decoded, &source.decoded));
+    let (result, repeated) = verification_trace::capture(|| kernel.check_program(&included));
+    assert!(Arc::ptr_eq(
+        result.unwrap().program().caller.as_ref().unwrap(),
+        caller
+    ));
+    assert_eq!(repeated.requests.len(), 1);
+    assert_eq!(repeated.requests[0].scope, Some("caller"));
+    assert_eq!(repeated.requests[0].identity, trace.requests[0].identity);
+    assert_eq!(
+        repeated.requests[0].obligation,
+        "--qirf-native+R_3-inclusion"
+    );
+
+    let mut stale = source.clone();
+    let mut changed = caller.bytes.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    stale.caller = Some(Arc::new(Caller {
+        bytes: changed,
+        indices: caller.indices.clone(),
+    }));
+    let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&stale));
+    assert_eq!(result.unwrap_err().code, "decoded_view");
+    assert_eq!(trace.requests[0].scope, Some("caller"));
+    stale.caller = None;
+    let (result, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&stale));
+    assert_eq!(result.unwrap_err().code, "format");
+    assert!(trace.requests.is_empty());
+
+    let requested = restricted
+        .check(ARTIFACT, Some(REQUEST))
+        .unwrap()
+        .into_program();
+    let requested = restricted
+        .check_raw(
+            requested.raw(),
+            requested.root_interface(),
+            Version::V2,
+            Some(REQUEST),
+        )
+        .unwrap()
+        .into_program();
+    let executed = kernel.check_program_execution(&requested).unwrap();
+    assert_eq!(executed.request(), Some(REQUEST));
+    assert!(executed.imported().request_checked);
+    assert!(executed.program().has_raw_execution_check());
+    let included = kernel.check_r3_inclusion(&requested).unwrap();
+    assert_eq!(included.request(), Some(REQUEST));
+    assert!(included.imported().request_checked);
+    assert_eq!(included.program().native.context.scope(), Scope::Caller);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn recheck_rejects_divergent_retained_graph_and_metadata() {
     let kernel = Kernel::selected(Edition::E2026).unwrap();
     for mutation in 0..4 {
@@ -106,25 +354,344 @@ fn recheck_rejects_divergent_retained_graph_and_metadata() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
-fn recheck_refuses_contract_handle_without_ordinary_fallback() {
+fn finite_contract_recheck_keeps_unitary_and_rectangular_requests() {
+    use crate::contract::exact::{Budget, Exact, Matrix};
+    use crate::contract::meaning::FiniteMeaning;
+    use crate::frontend::compile::ParsedProgram;
+    use crate::interchange::{finite_leaf, pure_leaf, verification_trace};
+
     let (kernel, log) = Kernel::selected(Edition::E2026).unwrap().recording();
-    let raw = kernel.check(ARTIFACT, None).unwrap().into_program();
-    let boundary = crate::interchange::finite_leaf::UnitaryBoundary::new(
+    let r3 = kernel
+        .clone()
+        .with_coefficient_paradigm(CoefficientParadigm::R3);
+    let raw = r3.check(ARTIFACT, None).unwrap().into_program();
+    let boundary = finite_leaf::UnitaryBoundary::new(
         BasisType::Bit,
         raw.raw().quantum_inputs[0].clone(),
         raw.output_ports()[0].clone(),
     )
     .unwrap();
-    let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
-    let meaning = crate::contract::meaning::FiniteMeaning::phase(BasisType::Bit, vec![0, 1])
+    let mut budget = Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+    let meaning = FiniteMeaning::phase(BasisType::Bit, vec![0, 1])
         .unwrap()
         .matrix(&mut budget)
         .unwrap();
-    let contract = kernel.check_leaf(ARTIFACT, &boundary, &meaning).unwrap();
-    assert_eq!(contract.native.mode(), "--qirf-contract");
-    assert!(contract.request().is_some());
-    let before = log.summary();
-    assert_eq!(kernel.check_program(&contract).unwrap_err().code, "kernel");
-    assert_eq!(log.summary().decisions(), before.decisions());
-    assert_eq!(log.summary().requests_checked(), before.requests_checked());
+    let (unitary, unitary_trace) = verification_trace::capture(|| {
+        finite_leaf::check_with_kernel(&r3, ARTIFACT, &boundary, &meaning, &mut budget)
+    });
+    let unitary = unitary.unwrap();
+    let wrong_unitary = LeafRequest::Unitary(boundary, Arc::new(Matrix::identity(2).unwrap()));
+
+    let source = include_str!(
+        "../../../tests/fixtures/authoring_sessions/finite-coefficient-inclusion-v031/attempt-03/main.qli"
+    );
+    let compiled = ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
+        .unwrap()
+        .instantiate("main::prepare", Default::default(), Default::default())
+        .unwrap()
+        .elaborate()
+        .unwrap()
+        .lower_raw()
+        .unwrap();
+    let raw = r3.check(compiled.payload(), None).unwrap().into_program();
+    let subject = Proposal::from_raw(
+        raw.raw(),
+        Some(&RootInterface {
+            input: BasisType::Unit,
+            output: BasisType::Bit,
+        }),
+        Version::V2,
+        None,
+    )
+    .unwrap();
+    let boundary = pure_leaf::PureBoundary::new(
+        BasisType::Unit,
+        BasisType::Bit,
+        raw.raw().quantum_inputs[0].clone(),
+        raw.output_ports()[0].clone(),
+    )
+    .unwrap();
+    let meaning = Matrix::new(2, 1, vec![Exact::one(), Exact::zero()]).unwrap();
+    let (pure, pure_trace) = verification_trace::capture(|| {
+        pure_leaf::check_with_kernel(&r3, subject.artifact(), &boundary, &meaning, &mut budget)
+    });
+    let pure = pure.unwrap();
+    let wrong_pure = Matrix::new(2, 1, vec![Exact::zero(), Exact::one()]).unwrap();
+    let wrong_pure = LeafRequest::Pure(boundary, Arc::new(wrong_pure));
+
+    for (source, initial, wrong) in [
+        (unitary.program(), unitary_trace, wrong_unitary),
+        (pure.program(), pure_trace, wrong_pure),
+    ] {
+        assert_eq!(source.native.mode(), "--qirf-contract");
+        assert!(source.request().is_some());
+        let RetainedRequest::Leaf(leaf) = &source.retained_request else {
+            panic!("expected the retained leaf request");
+        };
+        let before = log.summary();
+        let (rechecked, recheck_trace) =
+            verification_trace::capture(|| kernel.check_program(source));
+        let rechecked = rechecked.unwrap().into_program();
+        assert_eq!(recheck_trace.requests.len(), 1);
+        assert_eq!(
+            recheck_trace.requests[0].identity,
+            initial.requests[0].identity
+        );
+        assert_eq!(
+            rechecked.coefficient_paradigm(),
+            Some(CoefficientParadigm::R3)
+        );
+
+        let (included, inclusion_trace) =
+            verification_trace::capture(|| kernel.check_r3_inclusion(source));
+        let included = included.unwrap().into_program();
+        assert_eq!(inclusion_trace.requests.len(), 1);
+        assert_eq!(
+            inclusion_trace.requests[0].obligation,
+            "--qirf-contract+R_3-inclusion"
+        );
+        assert_eq!(inclusion_trace.requests[0].scope, Some("execution"));
+        assert_eq!(
+            included.coefficient_paradigm(),
+            Some(CoefficientParadigm::RInfinity)
+        );
+        assert_eq!(
+            included.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        let (repeated, repeat_trace) =
+            verification_trace::capture(|| kernel.check_program(&included));
+        assert_eq!(repeat_trace.requests.len(), 1);
+        assert_eq!(
+            repeat_trace.requests[0].identity,
+            inclusion_trace.requests[0].identity
+        );
+        for accepted in [rechecked, included, repeated.unwrap().into_program()] {
+            assert_eq!(accepted.artifact(), source.artifact());
+            assert_eq!(accepted.request(), source.request());
+            assert!(Arc::ptr_eq(&accepted.decoded, &source.decoded));
+            let RetainedRequest::Leaf(rechecked) = &accepted.retained_request else {
+                panic!("recheck lost the retained leaf request");
+            };
+            assert!(Arc::ptr_eq(rechecked, leaf));
+            assert!(!Arc::ptr_eq(&accepted.native, &source.native));
+        }
+        assert_eq!(
+            log.summary().requests_checked(),
+            before.requests_checked() + 3
+        );
+
+        let mut changed = source.clone();
+        changed.retained_request = RetainedRequest::Leaf(Arc::new(wrong));
+        let (rejected, trace) = verification_trace::capture(|| kernel.check_r3_inclusion(&changed));
+        assert_eq!(rejected.unwrap_err().code, "decoded_view");
+        assert_eq!(trace.requests.len(), 1);
+        assert_eq!(
+            trace.requests[0].obligation,
+            "--qirf-contract+R_3-inclusion"
+        );
+        changed.retained_request = source.retained_request.clone();
+        changed.derived_effect = Effect::Observe;
+        assert_eq!(
+            kernel.check_program(&changed).unwrap_err().code,
+            "decoded_view"
+        );
+        changed.retained_request = RetainedRequest::None;
+        let (rejected, trace) = verification_trace::capture(|| kernel.check_program(&changed));
+        assert_eq!(rejected.unwrap_err().code, "format");
+        assert!(trace.requests.is_empty());
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn finite_conversion_binds_relative_and_global_phase_to_the_original_view() {
+    use crate::frontend::compile::ParsedProgram;
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let proposal = |text: &str| {
+        ParsedProgram::parse(Edition::E2026, [("main".into(), text.into())].into())
+            .unwrap()
+            .instantiate("main::route", Default::default(), Default::default())
+            .unwrap()
+            .elaborate()
+            .unwrap()
+            .lower_raw()
+            .unwrap()
+    };
+    let identity = proposal(include_str!(
+        "../../../tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-02/main.qli"
+    ));
+    kernel.check(identity.payload(), None).unwrap();
+    for source in [
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-01/main.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-conversion-v031/attempt-03/main.qli"
+        ),
+    ] {
+        let source = proposal(source);
+        let before = kernel.check(source.payload(), None).unwrap();
+        let error = kernel
+            .check_against_finite_view(before.program(), identity.payload())
+            .unwrap_err();
+        assert_eq!(error.code, "decoded_view");
+        assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+
+        let view = before.program().execution_view_description().unwrap();
+        let legacy = kernel
+            .convert(before.artifact(), Version::V1, None)
+            .unwrap();
+        let current = kernel
+            .convert(legacy.artifact(), Version::V2, None)
+            .unwrap();
+        for output in [legacy, current] {
+            assert_eq!(output.program().execution_view_description().unwrap(), view);
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase() {
+    use crate::contract::meaning::FiniteMeaning;
+    use crate::frontend::compile::ParsedProgram;
+    use crate::interchange::{pure_leaf::PureBoundary, verification_trace};
+
+    let sources = [
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/original.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-02/replacement.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/identity.qli"
+        ),
+        include_str!(
+            "../../../tests/fixtures/authoring_sessions/finite-exact-replacement-v031/attempt-01/shifted.qli"
+        ),
+    ];
+    let proposals = sources.map(|text| {
+        ParsedProgram::parse(Edition::E2026, [("main".into(), text.into())].into())
+            .unwrap()
+            .instantiate("main::route", Default::default(), Default::default())
+            .unwrap()
+            .elaborate()
+            .unwrap()
+            .lower_raw()
+            .unwrap()
+    });
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let boundary = |program: &AcceptedProgram| {
+        let interface = program.root_interface().unwrap();
+        let [input] = &program.raw().quantum_inputs[..] else {
+            panic!("expected one input")
+        };
+        let [output] = program.output_ports() else {
+            panic!("expected one output")
+        };
+        PureBoundary::new(
+            interface.input.clone(),
+            interface.output.clone(),
+            input.clone(),
+            output.clone(),
+        )
+        .unwrap()
+    };
+    let budget = || crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+    let operator = FiniteMeaning::phase(BasisType::Bit, vec![0, 2])
+        .unwrap()
+        .matrix(&mut budget())
+        .unwrap();
+    for paradigm in [CoefficientParadigm::R3, CoefficientParadigm::RInfinity] {
+        let selected = kernel.clone().with_coefficient_paradigm(paradigm);
+        let programs = proposals
+            .each_ref()
+            .map(|proposal| selected.accept(proposal.proposal()).unwrap());
+        let [source, target, identity, shifted] = programs;
+        assert_ne!(source.raw(), target.raw());
+        let source_boundary = boundary(&source);
+        let target_boundary = boundary(&target);
+        let (result, trace) = verification_trace::capture(|| {
+            kernel.check_pure_replacement(
+                &source,
+                target.artifact(),
+                &source_boundary,
+                &target_boundary,
+                &operator,
+                &mut budget(),
+            )
+        });
+        let verified = result.unwrap();
+        assert_eq!(verified.source().payload(), source.artifact());
+        assert_eq!(verified.output().payload(), target.artifact());
+        assert_eq!(verified.output().program().raw(), target.raw());
+        assert_eq!(
+            verified.source().program().coefficient_paradigm(),
+            Some(paradigm)
+        );
+        assert_eq!(
+            verified.output().program().coefficient_paradigm(),
+            Some(paradigm)
+        );
+        assert_eq!(trace.requests.len(), 2);
+        for request in &trace.requests {
+            assert_eq!(
+                request.obligation,
+                format!("--qirf-contract+{}", paradigm.as_str())
+            );
+            assert_eq!(request.scope, Some("execution"));
+            assert!(request.subject.is_some());
+            assert_eq!(request.decision, "accepted");
+        }
+        assert_ne!(trace.requests[0].identity, trace.requests[1].identity);
+        kernel
+            .check_pure_replacement(
+                verified.output().program(),
+                source.artifact(),
+                &target_boundary,
+                &source_boundary,
+                &operator,
+                &mut budget(),
+            )
+            .unwrap();
+
+        for wrong in [&identity, &shifted] {
+            let error = kernel
+                .check_pure_replacement(
+                    &source,
+                    wrong.artifact(),
+                    &source_boundary,
+                    &boundary(wrong),
+                    &operator,
+                    &mut budget(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, "contract");
+            assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+        }
+
+        let mut altered = source.clone();
+        altered.derived_effect = Effect::Isometry;
+        let error = kernel
+            .check_pure_replacement(
+                &altered,
+                target.artifact(),
+                &source_boundary,
+                &target_boundary,
+                &operator,
+                &mut budget(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, "decoded_view");
+        assert_eq!(error.message, runtime::REJECTION_MESSAGE);
+    }
 }

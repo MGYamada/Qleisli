@@ -73,6 +73,7 @@ fn proposal(row: &json::Value) -> (Arc<Subject>, Request) {
             request: Some(request.into()),
             checker: PathBuf::from("comparison-data-only"),
             decisions: None,
+            finite_selection: None,
         }),
         decoded,
     )

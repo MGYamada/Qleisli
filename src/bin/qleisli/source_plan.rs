@@ -24,7 +24,7 @@ use std::{
 #[path = "source_plan/options.rs"]
 mod options;
 use super::json::{boundary_json, quoted};
-use options::{IrProfile, Options};
+use options::{IrProfile, OpenQasmTarget, Options};
 
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -298,17 +298,21 @@ impl PreparedIr {
     }
 }
 
-fn read(path: &Path) -> Result<Vec<u8>> {
+fn read_bounded(path: &Path, limit: usize, limit_message: &str) -> Result<Vec<u8>> {
     let mut bytes = vec![];
     super::artifacts::open_regular(path)
         .map_err(|e| Failure::new("io", e.to_string()))?
-        .take((16 << 20) + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| Failure::new("io", e.to_string()))?;
-    if bytes.len() > 16 << 20 {
-        return Err(Failure::new("limit", "request exceeds 16 MiB"));
+    if bytes.len() > limit {
+        return Err(Failure::new("limit", limit_message));
     }
     Ok(bytes)
+}
+
+fn read(path: &Path) -> Result<Vec<u8>> {
+    read_bounded(path, 16 << 20, "request exceeds 16 MiB")
 }
 fn quantum(ty: &SourceType) -> bool {
     ty.is_quantum() || ty.fields().iter().any(quantum)
@@ -382,10 +386,8 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
                 "--basis is quantum hierarchy input, not ordinary data",
             ));
         }
-        let compiled = instantiation.compile_runtime_with_kernel(&native::Kernel::new(
-            kernel_path(options)?,
-            program.edition(),
-        ))?;
+        let kernel = finite_kernel(options, kernel_path(options)?, program.edition());
+        let compiled = instantiation.compile_runtime_with_kernel(&kernel)?;
         if matches!(options.command.as_str(), "run" | "sample")
             && compiled.runtime_parameters() != 0
         {
@@ -396,12 +398,19 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         }
         return Ok(PreparedIr::Runtime(Box::new(compiled)));
     }
-    let source = instantiation.elaborate()?;
+    let source = if options.command != "emit-proposal"
+        && options.provider.is_none()
+        && (options.ir_profile == IrProfile::Hierarchy || options.request.is_some())
+    {
+        instantiation.elaborate_with_sparse_phases()?
+    } else {
+        instantiation.elaborate()?
+    };
     let mut source_budget =
         qleisli::contract::exact::Budget::new(qleisli::contract::DEFAULT_EXACT_WORK);
     let source = if source.has_function_contracts() {
         source.check_function_contracts(
-            &native::Kernel::new(kernel_path(options)?, source.edition()),
+            &finite_kernel(options, kernel_path(options)?, source.edition()),
             &mut source_budget,
         )?
     } else {
@@ -444,7 +453,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         }
         // Full Raw capability checking is mandatory. A failure is final.
         let proposal = if source.has_operation_meanings() {
-            let kernel = native::Kernel::new(kernel_path(options)?, source.edition());
+            let kernel = finite_kernel(options, kernel_path(options)?, source.edition());
             source
                 .check_operation_meanings(&kernel, &mut source_budget)?
                 .lower_raw(&kernel, &mut source_budget)?
@@ -453,7 +462,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             source.lower_raw()?
         } else {
             source.lower_raw_with_kernel(
-                &native::Kernel::new(kernel_path(options)?, source.edition()),
+                &finite_kernel(options, kernel_path(options)?, source.edition()),
                 &mut source_budget,
             )?
         };
@@ -480,6 +489,14 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
     };
     // Selection is already fixed. Neither lowering nor checking can reroute it.
     let root = &source.definitions()[source.root()];
+    if options.openqasm_target.is_some()
+        && (root.effect() != "unitary" || source.has_control_obligations())
+    {
+        return Err(Failure::at_root(
+            &source,
+            "exact OpenQASM gate realization requires a pure composition entry without source control requests",
+        ));
+    }
     if root.effect() != "observe" && (options.provider.is_some() || options.command == "sample") {
         return Err(Failure::new(
             "unsupported",
@@ -489,7 +506,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
     let proposal = if source.has_operation_meanings() {
         source
             .check_operation_meanings(
-                &native::Kernel::new(kernel_path(options)?, source.edition()),
+                &finite_kernel(options, kernel_path(options)?, source.edition()),
                 &mut source_budget,
             )?
             .lower_hierarchy()?
@@ -533,11 +550,19 @@ fn kernel_path(options: &Options) -> Result<PathBuf> {
             )
         })
 }
+fn finite_kernel(
+    options: &Options,
+    path: PathBuf,
+    edition: qleisli::edition::Edition,
+) -> native::Kernel {
+    native::Kernel::new(path, edition).with_coefficient_paradigm(options.coefficient_paradigm())
+}
+
 fn raw_execute(options: &Options, proposal: &RawSourceProposal, kernel: PathBuf) -> Result<String> {
-    let checked =
-        native::Kernel::new(kernel, proposal.source().edition()).accept(proposal.proposal())?;
+    let kernel = finite_kernel(options, kernel, proposal.source().edition());
+    let checked = kernel.accept(proposal.proposal())?;
     proposal.validate_source_steps(&checked)?;
-    let result = match options.command.as_str() {
+    let mut result = match options.command.as_str() {
         "check" => fields(
             "{\"status\":\"checked\"}".into(),
             &super::check_report::ArtifactReport::new(&checked).json_fields()?,
@@ -556,6 +581,14 @@ fn raw_execute(options: &Options, proposal: &RawSourceProposal, kernel: PathBuf)
                 .map_err(super::json::simulation_failure)?,
         )?,
     };
+    if options.command != "check" {
+        if let Some(paradigm) = checked.coefficient_paradigm() {
+            result = fields(
+                result,
+                &format!("\"coefficient_paradigm\":{}", quoted(paradigm.as_str())),
+            );
+        }
+    }
     Ok(fields(
         result,
         "\"verification\":{\"scope\":\"native-validity\",\"request_origin\":\"none\",\"source_steps_checked\":true,\"source_meaning_verified\":false},\"execution_authority\":\"checked-produced-ir\"",
@@ -626,19 +659,36 @@ fn hierarchy_execute(
         "unitary"
     };
     let checking_error = |error| Failure::hierarchy(error, profile, scope);
+    let coefficient_field = |checked: &hierarchical::NativeChecked| {
+        checked
+            .coefficient_paradigm()
+            .map_or_else(String::new, |p| {
+                format!(",\"coefficient_paradigm\":{}", quoted(p.as_str()))
+            })
+    };
     if proposal.is_instrument() {
-        let checked = match request {
-            PreparedRequest::NamedQpe(binding) => kernel.check_qpe_instrument_native(
+        let checked = match (request, options.paradigm) {
+            (PreparedRequest::NamedQpe(_), Some(_)) => {
+                return Err(Failure::new(
+                    "unsupported",
+                    "explicit coefficient selection is unavailable for a named QPE request",
+                ));
+            }
+            (PreparedRequest::NamedQpe(binding), None) => kernel.check_qpe_instrument_native(
                 proposal.payload(),
                 binding.request(),
                 binding.candidate(),
             ),
-            PreparedRequest::Composition { bytes, .. } => {
-                kernel.check_instrument_native(proposal.payload(), bytes)
-            }
+            (PreparedRequest::Composition { bytes, .. }, _) => kernel
+                .check_instrument_native_in_paradigm(
+                    proposal.payload(),
+                    bytes,
+                    options.coefficient_paradigm(),
+                ),
         }
         .map_err(checking_error)?;
         proposal.validate_initialization_moves_native(&checked)?;
+        let coefficient = coefficient_field(&checked);
         if options.command == "check" {
             let profile = if isometry {
                 "sized-isometry"
@@ -646,7 +696,7 @@ fn hierarchy_execute(
                 "sized-instrument"
             };
             return Ok(format!(
-                "{{\"status\":\"checked\",\"profile\":\"{profile}\",\"contract\":\"{contract}\",{verification},{}}}",
+                "{{\"status\":\"checked\",\"profile\":\"{profile}\",\"contract\":\"{contract}\",{verification},{}{coefficient}}}",
                 super::check_report::ArtifactReport::from_checker(
                     checked.checker(),
                     checked.request().is_some(),
@@ -667,7 +717,7 @@ fn hierarchy_execute(
                 },
             )?;
             return Ok(format!(
-                "{{\"measured_bits\":{},\"outcomes\":{:?},{verification}}}",
+                "{{\"measured_bits\":{},\"outcomes\":{:?},{verification}{coefficient}}}",
                 output.measured_bits,
                 output.shots.iter().map(|s| s.outcome).collect::<Vec<_>>()
             ));
@@ -683,43 +733,85 @@ fn hierarchy_execute(
             // Preserve the actual unnormalized coefficient vector, including
             // its scalar phase. Shape checking is not an isometry proof.
             return Ok(format!(
-                "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}}}",
+                "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}{coefficient}}}",
                 output.residual_quantum_bits, output.branches[0]
             ));
         }
         Ok(format!(
-            "{{\"measured_bits\":{},\"residual_bits\":{},\"branches\":{:?},{verification}}}",
+            "{{\"measured_bits\":{},\"residual_bits\":{},\"branches\":{:?},{verification}{coefficient}}}",
             output.measured_bits, output.residual_quantum_bits, output.branches
         ))
     } else {
         let PreparedRequest::Composition { bytes, .. } = request else {
             unreachable!("named QPE requires an observing entry during preparation")
         };
+        let paradigm = options.coefficient_paradigm();
         let checked = if proposal.source().has_control_obligations() {
-            proposal.check_pure_with_native(&kernel, bytes)?
+            proposal.check_pure_in_paradigm_with_native(&kernel, bytes, paradigm)?
         } else {
             let checked = kernel
-                .check_against_native(proposal.payload(), bytes)
+                .check_against_native_in_paradigm(proposal.payload(), bytes, paradigm)
                 .map_err(checking_error)?;
             proposal.validate_pure_source_steps(&checked)?;
             checked
         };
+        let coefficient = coefficient_field(&checked);
         if options.command == "check" {
-            return Ok(format!(
-                "{{\"status\":\"checked\",\"profile\":\"sized-unitary\",\"contract\":\"{contract}\",{verification},{}}}",
+            let object = format!(
+                "{{\"status\":\"checked\",\"profile\":\"sized-unitary\",\"contract\":\"{contract}\",{verification},{}{coefficient}}}",
                 super::check_report::ArtifactReport::from_checker(
                     checked.checker(),
                     checked.request().is_some(),
                 )
                 .json_fields()?,
-            ));
+            );
+            return match &options.openqasm_target {
+                Some(target) => Ok(fields(
+                    object,
+                    &openqasm_realization(&kernel, &checked, target)?,
+                )),
+                None => Ok(object),
+            };
         }
         let output = checked.execute_pure(input.expect("prepared execution input"), 1, limits)?;
         Ok(format!(
-            "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}}}",
+            "{{\"quantum_bits\":{},\"amplitudes\":{:?},{verification}{coefficient}}}",
             output.quantum_bits, output.amplitudes
         ))
     }
+}
+
+fn openqasm_realization(
+    kernel: &hierarchical::Kernel,
+    source: &hierarchical::NativeChecked,
+    target: &OpenQasmTarget,
+) -> Result<String> {
+    let bytes = read_bounded(
+        &target.path,
+        interchange::engineering_openqasm_gate::MAX_TARGET_BYTES,
+        "OpenQASM gate target exceeds 1024 bytes",
+    )?;
+    let checked = kernel.check_openqasm_gate_realization_native(source, &bytes, target.limits)?;
+    let counts = checked.counts();
+    let limits = checked.limits();
+    Ok(format!(
+        concat!(
+            "\"realization\":{{\"kind\":\"exact-openqasm-gate\",\"target_profile\":{},",
+            "\"target_path\":{},\"target_sha256\":\"sha256:{}\",\"checker_path\":{},",
+            "\"resource_counts\":{{\"wires\":{},\"gates\":{},\"t_gates\":{}}},",
+            "\"resource_limits\":{{\"gates\":{},\"t_gates\":{}}},\"exact_work\":{}}}"
+        ),
+        quoted(checked.target_profile()),
+        quoted(&target.path.to_string_lossy()),
+        super::digest::sha256(checked.target()),
+        quoted(&checked.checker().to_string_lossy()),
+        checked.wires(),
+        counts.gates,
+        counts.t_gates,
+        limits.gates,
+        limits.t_gates,
+        checked.exact_work(),
+    ))
 }
 
 /// Extend a JSON object emitted by one of our own result constructors.

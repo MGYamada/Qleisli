@@ -39,6 +39,7 @@ exclude = [
     "/tests/fixtures/**/*.json",
     "!/tests/fixtures/**/*source-map.json",
     "!/tests/fixtures/verification_v022/hierarchy/**",
+    "/tests/fixtures/releases/v0.2.9/debt-repayment/native-source-map.json",
 ]
 
 [lib]

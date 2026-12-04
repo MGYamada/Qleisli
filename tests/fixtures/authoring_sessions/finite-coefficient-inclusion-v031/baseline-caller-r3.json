@@ -1,0 +1,19 @@
+{
+  "command": [
+    "/private/tmp/qleisli-309-openqasm-realization-kernel",
+    "--verify-request"
+  ],
+  "recorded_utc": "2026-12-03T15:56:54Z",
+  "exit_code": 0,
+  "transcript": "qleisli.native-result 3\naccepted\n2026\n0.3.0\n--qirf-native+R_3\ncaller\n715\n0\n",
+  "selector": "--qirf-native+R_3",
+  "recipe_name": "equal-parent-snapshots-distinct-child-arcs",
+  "aliases": [
+    0,
+    1,
+    0,
+    1
+  ],
+  "packet_sha256": "518e1b9066da228c16385444f78eec138246bd3a410a280480a5001cb68b3969",
+  "kernel_sha256": "6ceb3f812b0f491ded858ea6e95bd5b75a99b799e86b26e12e4e187a83f664c5"
+}

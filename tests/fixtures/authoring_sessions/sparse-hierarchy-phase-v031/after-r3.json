@@ -1,0 +1,31 @@
+{
+  "recorded_utc": "2026-12-03T12:31:28+00:00",
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=tests/fixtures/authoring_sessions/sparse-hierarchy-phase-v031/attempt-01/main.qli",
+    "--ir-profile=hierarchy",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json",
+    "--paradigm=R_3"
+  ],
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "coefficient_domain",
+        "severity": "error",
+        "message": "coefficient_domain: Lean composition-request checking: a coefficient lies outside the selected domain R_3; sized unitary profile, producer-consistency contract",
+        "primary": null,
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}
