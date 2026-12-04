@@ -216,6 +216,7 @@ class CIActions(unittest.TestCase):
             'check-lean-kernel': ('1.98.1', '', '', 'false'),
             'check-distribution-package': ('1.98.1', '', '', 'true'),
             'check-qleisli': ('1.98.1', '', '', 'true'),
+            'check-stdlib-api': ('1.98.1', '', '', 'true'),
             'stable-companion-host': ('1.85.0', '', '', 'true'),
         }
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
@@ -236,11 +237,12 @@ class CIActions(unittest.TestCase):
                     self.assertLess(block.index('rustup target add --toolchain 1.85.0'),
                                     block.index('scripts/qualify_stable_companion.py'))
                     continue
-                if name == 'check-qleisli':
+                if name in ('check-qleisli', 'check-stdlib-api'):
+                    driver = 'check_qleisli_sources' if name == 'check-qleisli' else 'stage_stdlib_api'
                     self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
                                     block.index('uses: ./.github/actions/native-runtime'))
                     self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
-                                    block.index('scripts/check_qleisli_sources.py'))
+                                    block.index(f'scripts/{driver}.py'))
                     continue
                 self.assertIn("if: needs.changes.outputs.profile == 'full'", block)
                 self.assertLess(block.index('uses: ./.github/actions/cargo-archives'),
@@ -277,6 +279,18 @@ class CIActions(unittest.TestCase):
         self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
         self.assertIn('--package-report "$RUNNER_TEMP/maintained-package/qleisli-distribution.json"', block)
         self.assertIn('--kernel "$QLEISLI_KERNEL"', block)
+
+    def test_stdlib_api_does_not_depend_on_lint_and_retains_the_bound_artifact(self):
+        block = job('check-stdlib-api')
+        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
+        self.assertIn('distribution-package-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn('scripts/check_qleisli_sources.py --pin', block)
+        self.assertIn('--package-report "$RUNNER_TEMP/stdlib-package/qleisli-distribution.json"', block)
+        self.assertIn('stdlib-api-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn('if-no-files-found: error', block)
+        self.assertNotIn('continue-on-error', block)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.release_readiness", block)
 
     def test_distribution_joins_current_run_and_keeps_package_checks_parallel(self):
         package = job('check-distribution-package')

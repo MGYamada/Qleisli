@@ -666,6 +666,54 @@ jobs:
           path: ${{ runner.temp }}/maintained-qleisli.json
           if-no-files-found: warn
 
+  check-stdlib-api:
+    needs: [changes, check-distribution-package]
+    if: >-
+      needs.changes.outputs.profile == 'full' &&
+      (github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
+    runs-on: ubuntu-latest
+    outputs:
+      reference_sha256: ${{ steps.stdlib-api.outputs.reference_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the tested Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.98.1'
+          set-default: 'true'
+      - name: Prepare the audited checker from this checkout
+        uses: ./.github/actions/native-runtime
+      - name: Download this run's checked candidate package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stdlib-package
+      - name: Stage the bundled standard library reference
+        id: stdlib-api
+        env:
+          PACKAGE_REPORT_SHA256: ${{ needs['check-distribution-package'].outputs.package_sha256 }}
+        run: |
+          commit=$(python3 -B scripts/check_qleisli_sources.py --pin)
+          companion="$RUNNER_TEMP/stdlib-qlirgo"
+          git init "$companion"
+          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
+          git -C "$companion" checkout --detach FETCH_HEAD
+          python3 -B scripts/stage_stdlib_api.py --companion "$companion" \
+            --package-report "$RUNNER_TEMP/stdlib-package/qleisli-distribution.json" \
+            --kernel "$QLEISLI_KERNEL" --output "$RUNNER_TEMP/stdlib-api"
+          digest=$(sha256sum "$RUNNER_TEMP/stdlib-api/reference.json" | cut -d' ' -f1)
+          echo "reference_sha256=$digest" >> "$GITHUB_OUTPUT"
+      - name: Retain the bound public Markdown and reference receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stdlib-api-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stdlib-api/
+          if-no-files-found: error
+
   check-docs:
     needs: changes
     outputs:

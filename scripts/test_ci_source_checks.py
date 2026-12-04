@@ -72,6 +72,7 @@ class SourceChecksTests(unittest.TestCase):
             'check_whitespace', 'test_check_whitespace', 'test_check_pr_size',
             'test_check_fixture_budget', 'test_check_fixture_references',
             'test_ci_profiles', 'test_ci_source_checks', 'test_check_qleisli_sources',
+            'test_stage_stdlib_api',
             'test_ci_rust_producers', 'test_ci_rust_artifacts', 'test_rust_test_partition',
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_refresh_current_proof_records', 'test_check_release_ready',

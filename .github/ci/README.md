@@ -585,6 +585,15 @@ every input path, excluded source trees, embedded std, tool hashes and the
 qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
 
+The `check-stdlib-api` job independently uses that same pinned companion and
+candidate package. It checks the effective bundled `std` with the candidate's
+native checker, then runs `qlidoc --stdlib --output-format=markdown`. The job
+checks the public module index, generated file digests and full constrained
+signatures. Its `stdlib-api-<commit>-<attempt>` artifact contains `markdown/`
+and `reference.json`, which binds those bytes to the candidate, the exact
+package, the audited kernel, and the locally built companion. The site build
+can consume this artifact without waiting for lint or a registry release.
+
 ## Native comparisons (#206)
 
 The native-acceptance task also replays the frozen 799 artifact/request pairs
