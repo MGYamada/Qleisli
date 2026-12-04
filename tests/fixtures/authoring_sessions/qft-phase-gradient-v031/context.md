@@ -23,3 +23,16 @@ The stored attempts copy the source bytes used for each observation. The
 integrated source adds documentation and whitespace to the final attempt.
 The `transcript` fields retain actual output. A successful width-probe process
 can include findings of individual capacity refusals.
+
+Attempt six compares retained trace caches with a single coordinate walk after
+ordinary artifact typing. The walk records each Hadamard and each routed phase
+of a controlled gradient. It checks that each controlled phase falls between
+the Hadamards on its high and low axes, then checks the complete final reversal.
+Finite reconstruction checks the original leaves against their declared
+matrices and separately checks the selected leaves against phase-fixed H.
+
+The direct probe examines the forward Fourier operand of the measured QPE
+circuit. A full named QPE decision also binds the caller's provider equation,
+the power schedule, zero preparation, and ordered readout to the same original
+artifact and request. The records measure feasibility for the Fourier part
+and leave that combined native decision as a separate obligation.

@@ -1,0 +1,6 @@
+use std::transform::qft;
+
+pub unitary fn forward[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+requires n >= 1 {
+    qft[n](q)
+}

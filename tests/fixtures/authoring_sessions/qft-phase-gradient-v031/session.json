@@ -70,6 +70,18 @@
         "observations/ordinary-cli-qft-cutover.json",
         "observations/ordinary-cli-textbook-width-eight.json"
       ]
+    },
+    {
+      "id": "attempt-06",
+      "reason": "Compare shared trace caches with a single coordinate walk of the same ordinary Fourier program, then test the actual inverse operand of measured QPE.",
+      "sha256": {
+        "forward.qli": "cedf5bf607b0d7e1f20cb9cbbc32eb7492201367135e89340948f06784e396e5",
+        "wrong_route.qli": "735ef010eacf3e037a72ffe358c46602754decae24820c3b59cf77abf2fe1e2e"
+      },
+      "observations": [
+        "observations/attempt-06-cached-routed-word.json",
+        "observations/attempt-06-direct-routed-word.json"
+      ]
     }
   ]
 }

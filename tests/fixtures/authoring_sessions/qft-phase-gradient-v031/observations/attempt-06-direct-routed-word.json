@@ -1,0 +1,32 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay.py",
+    "--cli",
+    "/private/tmp/qleisli-v031-qft-current-main-cargo-msrv/debug/qleisli",
+    "--traversal",
+    "direct",
+    "--record",
+    "/private/tmp/qleisli-v031-qft-native-schedule/checked-direct.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T14:15:51.969115+00:00",
+  "baseline_commit": "fb7a5a8492d6077bd8fc77b1e56498649971c86d",
+  "driver_files": {
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/Trace.lean": "50602272a339a15e868dc626534c9d0d42229989ba03558f5018bf8c48b0fe43",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay.py": "74a7b240e1db37fe3730b4d57cf7bc2dc2c8ffbfcaecbadf5985a6c42b40387d"
+  },
+  "driver_sha256": "4d2bae97dad69042c3769c40e2351bf9871e167630ccb6bf392d4bbf36df10d4",
+  "binary_sha256": "56d9022ea16183f6588d5de3e34da47708457b49c176344c75a21f7e0828a40b",
+  "structural_work_limit": 2000000,
+  "columns": [
+    "artifact_typing",
+    "routing_walk",
+    "total_structural",
+    "exact_work",
+    "hadamards"
+  ],
+  "transcript": "std-1|27572|688|28260|258|1\nstd-2|138909|4347|143256|516|2\nstd-3|235165|9740|244905|774|3\nstd-4|427202|22603|449805|1032|4\nstd-5|607186|39916|647102|1290|5\nstd-6|908215|71915|980130|1548|6\nstd-7|1202075|111976|1314051|1806|7\nstd-8|1646532|176499|1823031|2064|8\nwrong-phase|427202|QleisliKernel.Hierarchical.Artifact.Error.contract\nequivalent-phase|427202|22603|449805|1032|4\nwrong-route|436038|QleisliKernel.Hierarchical.Artifact.Error.contract\nwrong-h-global-phase|427202|22603|phase-fixed-h|QleisliKernel.Finite.Error.equation\nqpe-1-4|1305998|22368|1328366|1580|4\nqpe-2-4|1340489|22368|1362857|1580|4\nqpe-4-4|1410671|22368|1433039|1580|4\nqpe-5-3|977516|9577|987093|1185|3\nqpe-8-2|704522|4240|708762|790|2\nqpe-1-6|precheck|{ kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.encoding, index := 40 } }\nqpe-1-8|precheck|{ kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.definition, index := 641 } }\n",
+  "scope": "One coordinate walk per routed operation occurrence after ordinary artifact typing. The forward operand of each named inverse is examined in the original ordinary QPE circuit. Finite reconstruction checks all original leaves and independently checks H, including global phase. The caller-provider equation, complete QPE schedule, instrument boundary and execution receipt are outside this diagnostic run."
+}
