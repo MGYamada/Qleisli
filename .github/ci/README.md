@@ -594,6 +594,19 @@ and `reference.json`, which binds those bytes to the candidate, the exact
 package, the audited kernel, and the locally built companion. The site build
 can consume this artifact without waiting for lint or a registry release.
 
+The `check-versioned-site` job consumes the checked stdlib reference and the
+Book from the same run. It builds `QPTL:docs` in the isolated doc-gen4 workspace
+and checks the Lean and library locks against the candidate. mdBook renders
+the stdlib Markdown beside the generated QPTL HTML. The job serves the release
+under `/Qleisli/v<version>/`, checks both API entries, a commit-bound theorem
+link and a nested Mathlib page, then rehearses a later main Book deployment
+with the release payload preserved byte for byte.
+
+The main Pages publisher composes its archive with each checked release in
+the current Pages mirror. The release-site artifact supplies the verified
+input for the separately qualified release promotion. Ordinary main pushes
+carry forward the retained releases alongside the moving root Book.
+
 ## Native comparisons (#206)
 
 The native-acceptance task also replays the frozen 799 artifact/request pairs
