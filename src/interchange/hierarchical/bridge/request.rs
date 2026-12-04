@@ -92,45 +92,6 @@ pub(crate) struct BoundDecoded {
     pub word_count: usize,
 }
 
-/// Propose a dependency order for only the actual outer routing nodes. This
-/// makes no acceptance decision; the fresh Lean cache validates every body.
-fn wiring_order(actual: &Value, order: &[usize]) -> Result<Vec<usize>> {
-    let definitions = actual.field("definitions")?.array()?;
-    let root = number(actual.field("entry")?.field("implementation")?)? as usize;
-    let body = definitions[root].field("body")?;
-    if body.field("tag")?.text()? != "sequence" {
-        return Ok(vec![]);
-    }
-    let children = body.field("children")?.array()?;
-    let mut stack = Vec::new();
-    for (i, child) in children.iter().enumerate() {
-        if i != 1 {
-            stack.push(number(child)? as usize);
-        }
-    }
-    let mut selected = vec![false; definitions.len()];
-    while let Some(index) = stack.pop() {
-        if selected[index] {
-            continue;
-        }
-        selected[index] = true;
-        let body = definitions[index].field("body")?;
-        match body.field("tag")?.text()? {
-            "sequence" => {
-                for child in body.field("children")?.array()? {
-                    stack.push(number(child)? as usize);
-                }
-            }
-            "tensor" => {
-                stack.push(number(body.field("left")?)? as usize);
-                stack.push(number(body.field("right")?)? as usize);
-            }
-            _ => {}
-        }
-    }
-    Ok(order.iter().copied().filter(|i| selected[*i]).collect())
-}
-
 fn children(meaning: &Value) -> Result<Vec<usize>> {
     let body = meaning.field("body")?;
     let fields: &[&str] = match body.field("tag")?.text()? {
@@ -249,11 +210,10 @@ pub(crate) fn decode_with_controls(
         }
         let width = number(requested[0].field("body")?.field("width")?)? as usize;
         w.bytes[..4].copy_from_slice(b"QLF1");
-        let order = wiring_order(&decoded.value, &decoded.definition_order)?;
-        w.word(order.len() as u32)?;
-        for index in order {
-            w.word(index as u32)?;
-        }
+        // Lean uses this root hint after typing the entire dependency graph,
+        // then checks the Fourier routing and gates inside the actual graph.
+        w.word(1)?;
+        w.field(decoded.value.field("entry")?, "implementation")?;
         return Ok(BoundDecoded {
             actual: decoded.value,
             request: required,

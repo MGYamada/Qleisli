@@ -236,6 +236,10 @@ fn inspect_authored_qft_hierarchies() {
     for &width in widths {
         let path = std::path::Path::new(&directory).join(format!("qft-{width}.json"));
         let payload = std::fs::read(path).unwrap();
+        let request = std::fs::read(
+            std::path::Path::new(&directory).join(format!("qft-request-{width}.json")),
+        )
+        .unwrap();
         match kernel.inspect(&payload) {
             Ok(checked) => {
                 println!(
@@ -244,38 +248,32 @@ fn inspect_authored_qft_hierarchies() {
                     checked.exact_work(),
                     checked.leaves().len()
                 );
-                let request = std::fs::read(
-                    std::path::Path::new(&directory).join(format!("qft-request-{width}.json")),
-                )
-                .unwrap();
-                if shared {
-                    let bound = kernel.check_against(&payload, &request).unwrap();
-                    assert_eq!(bound.request(), request);
-                    assert_eq!(bound.reconstruction().payload(), payload);
-                    assert!(bound.reconstruction().structural_work() <= 2_000_000);
-                    // Each distinct H leaf is reconstructed once; shared uses
-                    // do not repeat the native finite-leaf charge.
-                    let leaves = bound.reconstruction().leaves();
-                    assert_eq!(leaves.len(), width);
-                    let leaf_work: usize = leaves.iter().map(|(_, l)| l.exact_work()).sum();
-                    assert!(leaf_work > 0);
-                    assert_eq!(bound.reconstruction().exact_work(), leaf_work);
-                    assert!(bound.reconstruction().native_exact_work() > leaf_work);
-                    println!(
-                        "FOURIER|{width}|accepted|{}|{}",
-                        bound.reconstruction().structural_work(),
-                        bound.reconstruction().exact_work()
-                    );
-                } else {
-                    // The lifted construction is a distinct unsupported shape.
-                    assert!(kernel.check_against(&payload, &request).is_err());
-                }
+                let bound = kernel.check_against(&payload, &request).unwrap();
+                assert_eq!(bound.request(), request);
+                assert_eq!(bound.reconstruction().payload(), payload);
+                assert!(bound.reconstruction().structural_work() <= 2_000_000);
+                // The host reconstructs each distinct H leaf once.
+                let leaves = bound.reconstruction().leaves();
+                assert_eq!(leaves.len(), width);
+                let leaf_work: usize = leaves.iter().map(|(_, l)| l.exact_work()).sum();
+                assert!(leaf_work > 0);
+                assert_eq!(bound.reconstruction().exact_work(), leaf_work);
+                assert!(bound.reconstruction().native_exact_work() > leaf_work);
+                println!(
+                    "FOURIER|{width}|accepted|{}|{}",
+                    bound.reconstruction().structural_work(),
+                    bound.reconstruction().exact_work()
+                );
             }
             Err(error) => {
                 // The remaining capacity failure is recorded, not accepted as
                 // completion of the full width-eight profile.
                 assert!(!shared && width == 8, "{width}: {error}");
                 assert_eq!(error.code, "limit", "{width}: {error}");
+                assert_eq!(
+                    kernel.check_against(&payload, &request).unwrap_err().code,
+                    "limit"
+                );
                 println!("QFT|{width}|{}|{}", error.code, error.message);
             }
         }
