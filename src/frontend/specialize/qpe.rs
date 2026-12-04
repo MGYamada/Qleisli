@@ -618,6 +618,46 @@ mod tests {
         ignore = "native-kernel gate: requires QLEISLI_KERNEL"
     )]
     #[test]
+    fn standard_fourier_preserves_the_exact_observing_estimation_operator() {
+        use crate::interchange::native::CoefficientParadigm;
+
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").unwrap(),
+            crate::edition::Edition::E2026,
+        );
+        for (n, m) in [(1, 1), (1, 2), (1, 3), (2, 2)] {
+            let admit = |fourier, j| {
+                let proposal = source_with_fourier(n, m, j, fourier, "measurement::qpe");
+                kernel
+                    .check_instrument_native_in_paradigm(
+                        proposal.payload(),
+                        proposal.comparison_request(),
+                        CoefficientParadigm::RInfinity,
+                    )
+                    .unwrap_or_else(|error| panic!("n={n}, m={m}, j={j}: {error}"))
+            };
+            let original = admit(None, 1);
+            let standard = admit(Some(FourierSource::Standard), 1);
+            let receipt = kernel
+                .check_exact_equivalence_native(&original, &standard)
+                .unwrap_or_else(|error| panic!("n={n}, m={m}: {error}"));
+            assert!(receipt.exact_work() > 0);
+            let wrong_provider = admit(Some(FourierSource::Standard), 2);
+            assert_eq!(
+                kernel
+                    .check_exact_equivalence_native(&original, &wrong_provider)
+                    .unwrap_err()
+                    .code,
+                "contract"
+            );
+        }
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
     fn native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation() {
         let kernel = Kernel::new(
             std::env::var_os("QLEISLI_KERNEL")

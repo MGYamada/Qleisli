@@ -122,6 +122,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | `--hierarchy-control-pending` | 1 | `hierarchy-plan` |
 | `--hierarchy-coefficient-check` | 1 | `hierarchy-plan` with a checked coefficient domain |
 | `--hierarchy-equivalence-check` | 1 | Two `hierarchy-plan` views with one shared coefficient domain |
+| `--hierarchy-instrument-equivalence-check` | 1 | Two instrument `hierarchy-plan` views with one shared coefficient domain |
 | `--hierarchy-openqasm-check` | 1 | Original `hierarchy-plan` for an exact literal OpenQASM gate realization |
 | `--carrier-pure-check` | 1 | [`finite-carrier-pure-v1`](#the-carrier-view) |
 | `--ordinary-root-check` | 1 | [`finite-ordinary-root-v2`](#the-ordinary-root-view) |
@@ -781,6 +782,14 @@ and use the existing six-qubit matrix evaluation limit. A successful reply
 carries `equivalent`, the domain, and the exact work used. The Rust result
 retains both checked handles. Realization and resource-binding requests use
 their respective verification paths.
+
+The same method compares two live ordinary instrument decisions with
+`--hierarchy-instrument-equivalence-check` and the `QHI1` original-section tag.
+Lean independently checks both instruments and their complete execution views.
+It checks matching ordered input and output bases and axes, fresh-zero ports,
+coherent boundaries, and ordered measurement axes. The coherent operators must
+agree entry by entry, including global phase. Both sides and the comparison
+share one exact-work allowance and the same bounded matrix reconstruction.
 
 The exact OpenQASM gate realization uses the original `hierarchy-plan` as its
 graph view. The original section starts with `QHT1` followed by four

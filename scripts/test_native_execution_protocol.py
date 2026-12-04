@@ -56,7 +56,7 @@ def check_response_contexts():
             elif mode == '--hierarchy-coefficient-check':
                 payload = ('R_infty', '0', '42')
                 malformed = (('R_infty', '4', '42'), ('R_3', '0', '042'))
-            elif mode == '--hierarchy-equivalence-check':
+            elif mode in ('--hierarchy-equivalence-check', '--hierarchy-instrument-equivalence-check'):
                 payload = ('R_infty', '42')
                 malformed = (('R_infinity', '42'), ('R_infty', '042'))
             elif mode == '--hierarchy-openqasm-check':
