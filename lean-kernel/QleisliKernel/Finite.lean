@@ -415,6 +415,60 @@ theorem matrixRead_value (input result : Matrix) (work left : Nat)
   have result_eq := Exact.matrix_make_value _ _ _ _ made
   exact ⟨by cases input; simpa using result_eq.1, canonical⟩
 
+/-- The circuit's step charges do not change the evaluated coefficients when
+the available work increases. The original charge order remains observable. -/
+private theorem stepCharges_extend (dependencies : List Dependency) (dimension : Nat)
+    (steps : List Step) (work left added : Nat)
+    (ok : (steps.foldlM (fun _ step =>
+      exactWork (Exact.charge (dimension * dimension * stepCost dependencies step))) ()).run work =
+      (.ok (),left)) :
+    (steps.foldlM (fun _ step =>
+      exactWork (Exact.charge (dimension * dimension * stepCost dependencies step))) ()).run (work + added) =
+      (.ok (),left + added) := by
+  induction steps generalizing work with
+  | nil => cases ok; rfl
+  | cons step rest ih =>
+    simp only [List.foldlM_cons] at ok ⊢
+    obtain ⟨⟨⟩,middle,head,tail⟩ := bind_success _ _ _ _ _ ok
+    let charge := dimension * dimension * stepCost dependencies step
+    have enough : charge ≤ work := by
+      by_cases short : work < charge
+      · have impossible := exactWork_success (Exact.charge charge) () work middle head
+        rw [Exact.charge_failure charge work short] at impossible
+        cases impossible
+      · exact Nat.le_of_not_gt short
+    have first (budget : Nat) (bound : charge ≤ budget) :
+        (exactWork (Exact.charge charge)).run budget = (.ok (), budget - charge) := by
+      change (arithmetic ((Exact.charge charge).run budget).1, ((Exact.charge charge).run budget).2) = _
+      rw [Exact.charge_success charge budget bound]
+      rfl
+    have remaining := congrArg Prod.snd (head.symm.trans (first work enough))
+    dsimp only at remaining
+    subst middle
+    rw [bind_run,first (work + added) (by omega)]
+    simpa only [show work + added - charge = work - charge + added by omega] using ih _ tail
+
+theorem circuitMatrix_extend (dependencies : List Dependency) (circuit : Circuit)
+    (matrix : Matrix) (work left added : Nat)
+    (ok : (circuitMatrix dependencies circuit).run work = (.ok matrix,left)) :
+    (circuitMatrix dependencies circuit).run (work + added) = (.ok matrix,left + added) := by
+  unfold circuitMatrix at ok ⊢
+  obtain ⟨⟨⟩,before,valid,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨predicate,same⟩ := guard_success _ _ _ _ valid
+  subst before
+  obtain ⟨⟨⟩,middle,charged,computed⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨columns,after,eval,made⟩ := bind_success _ _ _ _ _ computed
+  obtain ⟨ran,rfl⟩ := lift_success _ _ _ _ eval
+  obtain ⟨result,rfl⟩ := lift_success _ _ _ _ made
+  rw [bind_run,show (guard (circuitValid dependencies circuit)).run (work+added) = (.ok (),work+added) by simp [guard,predicate]; rfl]
+  dsimp only
+  rw [bind_run,stepCharges_extend _ _ _ _ _ added charged]
+  dsimp only
+  rw [bind_run,show (lift _).run (left+added) = (.ok columns,left+added) from by rw [ran]; rfl]
+  dsimp only
+  rw [result]
+  rfl
+
 theorem matrixRead_admitted (input result : Matrix) (work left : Nat)
     (ok : (matrixRead input).run work = (.ok result,left)) : Exact.Matrix.Admitted result := by
   obtain ⟨same,canonical⟩ := matrixRead_value _ _ _ _ ok

@@ -769,7 +769,7 @@ PATHS = {
             'fn check_bound_admission(', '.bind_with_caller(native, caller.cloned())',
             'Self::submit_subject_admission']),
         ('src/interchange/native/runtime.rs', [
-            '.invoke_reply(executable, packet, &mode.argument()',
+            '.invoke_reply_with_work(',
             'AdmissionFailure::NativeRejection { code, diagnostic }']),
         ('src/interchange/process.rs', ['Err(rejection) if status.code() == Some(1) => Ok(Err(rejection))']),
         ('lean-kernel/Protocol/Validity.lean', ['def check ', 'theorem check_acceptance', 'theorem check_ownershipSafe']),
@@ -803,7 +803,7 @@ PATHS = {
     'contract-acceptance': path_rule('native-acceptance', 'contract finite-leaf', '--qirf-contract', [
         ('src/interchange/native/contracts.rs', ['fn check_encoded(', 'fn check_leaf(', 'fn check_pure_leaf(', 'fn check_instrument(', '"--qirf-contract"']),
         ('src/interchange/pure_leaf.rs', ['pub struct CheckedPureLeaf', 'pub fn check_pure(',
-         'pub struct SourcePureEquation', 'kernel.check_pure_leaf(payload, boundary, Arc::clone(&meaning), original)?']),
+         'pub struct SourcePureEquation', 'let program = kernel.check_pure_leaf(', '        native_work,\n    )?']),
         ('src/frontend/compile/operations/pure.rs', ['fn pure_provider_program(', 'SourcePureEquation::bind(',
          'crate::frontend::pure::check(']),
         ('src/frontend/compile/lower/operations.rs', ['fn apply_operation(', 'self.raw.operations[start..].to_vec()',
@@ -2126,7 +2126,7 @@ PATHS['ordinary-acceptance']['source_bindings'].extend([
         '.check_retained_program(program, context.mode(), context.scope())',
         'fn check_program_execution(',
         '.check_retained_program(program, context.mode(), Scope::Execution)',
-        '.subject(program.artifact(), program.request())?',
+        'program.native.subject.exact_work_limit,',
         'let graph = match mode', '"--runtime-root-check" => {',
         'program.execution_view_description()?',
         'let retained = AcceptedProgram {',
@@ -2193,12 +2193,25 @@ PATHS['ordinary-acceptance']['tests'].extend([
          test='successful_common_checking_cannot_open_selected_native_transport'),
 ])
 PATHS['contract-acceptance']['source_bindings'].extend([
+    dict(path='lean-kernel/Protocol/NativeContract.lean',
+         markers=['def permitsWide ', 'def checkAllowance ', 'QleisliKernel.Qirf.PureLeaf.workLimit domain codomain']),
+    dict(path='lean-kernel/QleisliKernel/Qirf/PureLeaf.lean',
+         markers=['def workLimit ', 'min work exactWorkLimit', 'reconstruct_execution ']),
+    dict(path='lean-kernel/QleisliKernel/Raw/BranchFunction.lean',
+         markers=['def reconstructSingleChecked ', 'theorem reconstructSingle_execution ',
+                  'Exact.Matrix.compose_identity_left', 'Exact.Matrix.compose_identity_right']),
+])
+PATHS['contract-acceptance']['tests'].append(
+    dict(path='tests/pure_leaf.rs',
+         test='eight_bit_dense_pure_leaf_checks_the_complete_matrix_with_forty_million_work'))
+
+PATHS['contract-acceptance']['source_bindings'].extend([
     dict(path='src/interchange/pure_leaf.rs', markers=[
         'pub struct CheckedPureReplacement', 'pub fn check_pure_replacement(',
         'self.rechecking_pure_source(source)?', 'source_boundary.domain() != output_boundary.domain()',
         'check_with_kernel(&kernel, output, output_boundary, meaning, budget)?']),
     dict(path='src/interchange/native/contracts.rs', markers=[
-        'leaf.describe(program.execution_view_graph())', 'self.check_bound_with_view(', 'expected.as_deref()',
+        'leaf.describe(program.execution_view_graph())', 'Self::check_subject_bound(', 'expected.as_deref()',
         'checked.imported.program.retained_request = RetainedRequest::Leaf(Arc::new(leaf))',
         'view::complete(request, graph, None)']),
     dict(path='src/interchange/native.rs', markers=[

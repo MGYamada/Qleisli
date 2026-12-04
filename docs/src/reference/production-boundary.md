@@ -1672,34 +1672,40 @@ Rules for compatibility:
 ### Dense exact matrices
 
 The dense finite matrix reader admits rows and columns independently in
-`1..=128`. The seven-bit boundary applies to matrix arithmetic, built-in
-finite Meaning equations and exact pure-leaf endpoint dimensions. Matrix
-entries keep their exact order, canonical dyadics and complex phase.
+`1..=256`. Each entry retains its exact coefficient, position and complex
+phase. A complete request also needs to fit its own work and transport limits.
+A nine-bit dense dimension returns `limit` before allocating matrix entries.
 
 - Composition precharges `2 * left.rows * left.cols * right.cols` units.
   Tensor products also check both output dimensions. The scalar overflow
   and canonical encoding checks apply to every coefficient.
-- A seven-bit matrix dimension can fit the reader while a larger checking
-  request exhausts its total allowance. Encoded checks spend work on both
-  code maps and the original operator. For example, an encoded Hadamard
-  with seven physical bits and a full seven-bit logical code exceeds the
-  allowance. Instrument checks spend work on every hidden history and the
-  complete applicable coefficient equations.
+- A square eight-bit pure-leaf execution request may use up to 40,000,000
+  shared exact-work units. Its original checked trace must be a single
+  full-width circuit followed by the identity output permutation. Lean
+  checks the entire required matrix and its exact Gram matrix.
+- Encoded checks spend work on both code maps and the original operator.
+  An encoded Hadamard with seven physical bits and a full seven-bit logical
+  code exceeds its work allowance. Observing contract reconstruction allows
+  at most seven quantum bits in its input, residual output and event
+  matrices. It checks every hidden history and the complete applicable
+  coefficient equations.
 - The finite JSON reader limits its input to 16 MiB and one million values.
   Transport, exact-work and process limits apply independently.
 - Nominal carrier enumeration, exact sectors, computed workspaces,
-  engineering comparisons, and exact-zero presentation have their own
-  six-bit bounds. See the specific
-  rules for each path and the independent limits on source and execution.
+  engineering comparisons, and exact-zero presentation use their own
+  six-bit bounds. See the rules for each path and the independent limits on
+  source and execution.
 
 ### Shared exact-work ceiling
 
 - Ordinary and source-`qmatch` checks share a public ceiling of 20,000,000
   exact-work units per request. The limit is inclusive.
-- Decoding, source and graph checks, and execution-view comparison spend from
-  the same counter.
-- Rust also charges native receipts against the unspent exact work of the
-  compilation, across all sites and calls.
+- The square eight-bit pure-leaf allowance covers the original request and
+  complete comparison. Its original root validation uses at most 20,000,000
+  of the available work. The equation uses the unspent work from the same
+  counter.
+- Rust charges native receipts against the unspent exact work of the caller,
+  across all sites and calls.
 
 ### CLI success reports
 

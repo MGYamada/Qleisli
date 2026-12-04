@@ -117,6 +117,26 @@ pub(super) fn invoke_reply<T>(
     maximum: usize,
     decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
 ) -> Result<Reply<T>> {
+    invoke_reply_with_work(
+        executable,
+        packet,
+        mode,
+        timeout,
+        maximum,
+        crate::contract::DEFAULT_EXACT_WORK,
+        decode,
+    )
+}
+
+pub(super) fn invoke_reply_with_work<T>(
+    executable: &Path,
+    packet: Vec<u8>,
+    mode: &str,
+    timeout: Duration,
+    maximum: usize,
+    work: usize,
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
     #[cfg(test)]
     if mode == "--test" {
         return invoke_raw(
@@ -139,7 +159,8 @@ pub(super) fn invoke_reply<T>(
     }
     let mut request = Vec::with_capacity(16 + version.len() + selector.len() + packet.len());
     request.extend_from_slice(b"QLR1");
-    request.extend_from_slice(&(crate::contract::DEFAULT_EXACT_WORK as u32).to_le_bytes());
+    let work = u32::try_from(work).map_err(|_| Error::limit("exact-work allowance exceeds u32"))?;
+    request.extend_from_slice(&work.to_le_bytes());
     request.extend_from_slice(&(version.len() as u32).to_le_bytes());
     request.extend_from_slice(&(selector.len() as u32).to_le_bytes());
     request.extend_from_slice(version);

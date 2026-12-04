@@ -34,8 +34,8 @@ ORIGINAL = {
 
 CURRENT = {
     **ORIGINAL,
-    # Seven-bit matrix and capacity cases introduced by #620.
-    'lean-exact': '3eb20bc9e45b994048adbbb9b81b8683f493b3921e13cd24b5d1d3adead535a8',
+    # Eight-bit matrix capacity and nine-bit refusals introduced by #620.
+    'lean-exact': '557438a824c904ea78e218c42335efb7f2014eb02a964186e433fec9d7d7bd6d',
 }
 
 

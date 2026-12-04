@@ -252,7 +252,7 @@ the circuit reversal.
 
 Each stage applies H to the selected high axis, then controls a phase
 gradient on the lower axes. At stage `s`, the turn on lower axis `i` is
-`1/2^(n-s-i)`. The gradient is an ordinary typed function on the remaining
+`1/2^(n-s-i)`. The gradient is an ordinary typed function on the lower
 register and preserves the higher axes.
 
 Rules:

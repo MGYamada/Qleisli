@@ -1,6 +1,6 @@
 //! Independent small rectangular equations; no sampled state is an oracle.
 use qleisli::contract::exact::{Budget, Exact, Matrix};
-use qleisli::contract::{BasisType, DEFAULT_EXACT_WORK};
+use qleisli::contract::{BasisType, DEFAULT_EXACT_WORK, WIDE_PURE_LEAF_EXACT_WORK};
 use qleisli::interchange::native::Proposal;
 use qleisli::interchange::pure_leaf::{PureBoundary, check_pure};
 use qleisli::interchange::{RootInterface, Version};
@@ -306,6 +306,20 @@ fn observation_cannot_be_hidden_behind_pure_effects_or_unreturned_results() {
 }
 
 #[test]
+fn nine_bit_pure_leaf_reports_the_dense_width_limit_without_a_matrix() {
+    let wires: Vec<_> = (0..9).collect();
+    let error = PureBoundary::new(
+        BasisType::Bits(9),
+        BasisType::Bits(9),
+        port(0, &wires),
+        port(1, &wires),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "limit");
+    assert!(error.message.contains("at most 8 physical/logical bits"));
+}
+
+#[test]
 fn mismatched_ports_dimensions_and_exhausted_budgets_fail_closed() {
     let b = boundary();
     let bytes = proposal(&preparation(), &b, Version::V2);
@@ -592,5 +606,79 @@ fn seven_bit_rectangular_equation_keeps_phase_and_ordered_axes() {
             .code,
             "contract"
         );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn eight_bit_dense_pure_leaf_checks_the_complete_matrix_with_forty_million_work() {
+    // Native work and resource measurements are recorded in
+    // "tests/fixtures/verification_v023/dense-eight-pure-leaf.json"
+    let wires: Vec<_> = (0..8).collect();
+    let input = port(0, &wires);
+    let output = port(1, &wires);
+    let mut raw = raw(
+        input.clone(),
+        vec![RawOp::ApplyUnitary {
+            input: input.token,
+            output: output.token,
+            steps: (0..8)
+                .map(|target| CircuitStep {
+                    controls: Vec::new(),
+                    action: CircuitAction::Hadamard { target },
+                })
+                .collect(),
+        }],
+        output.token.0,
+    );
+    raw.declared_effect = Effect::Unitary;
+    let boundary =
+        PureBoundary::new(BasisType::Bits(8), BasisType::Bits(8), input, output).unwrap();
+    let bytes = proposal(&raw, &boundary, Version::V2);
+    // Every input/output coefficient of the Walsh matrix has magnitude 1/16.
+    let coefficient = Exact::new([1, 0, 0, 0], 4).unwrap();
+    let negative = coefficient.neg().unwrap();
+    let entries = (0u16..256)
+        .flat_map(|out| {
+            (0u16..256).map(move |input| {
+                if (out & input).count_ones() % 2 == 0 {
+                    coefficient
+                } else {
+                    negative
+                }
+            })
+        })
+        .collect();
+    let expected = Matrix::new(256, 256, entries).unwrap();
+    let mut budget = Budget::new(WIDE_PURE_LEAF_EXACT_WORK);
+    let checked = check_pure(
+        qleisli::edition::Edition::E2026,
+        &bytes,
+        &boundary,
+        &expected,
+        &mut budget,
+    )
+    .unwrap();
+    assert!(checked.matches(&bytes, &boundary, &expected));
+    assert_eq!(checked.program().raw(), &raw);
+    assert!(checked.exact_work() > DEFAULT_EXACT_WORK);
+    assert_eq!(
+        checked.exact_work() + budget.remaining(),
+        WIDE_PURE_LEAF_EXACT_WORK
+    );
+
+    for allowance in [DEFAULT_EXACT_WORK, WIDE_PURE_LEAF_EXACT_WORK + 1] {
+        let error = check_pure(
+            qleisli::edition::Edition::E2026,
+            &bytes,
+            &boundary,
+            &expected,
+            &mut Budget::new(allowance),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "limit");
     }
 }

@@ -1,0 +1,119 @@
+{
+  "format": "qleisli.dense-exact-pure-leaf-measurement",
+  "version": 1,
+  "issue": 620,
+  "baseline_commit": "ca91aef7fe8b60d393cc4816e07b1ecd1d9d4ff5",
+  "kernel_sha256": "590b5d50429229ef1ae61b5d3da508da41495ba90ada00b32c43fea86b7c6200",
+  "platform": "Darwin arm64",
+  "test": [
+    "cargo",
+    "test",
+    "--test",
+    "pure_leaf",
+    "eight_bit_dense_pure_leaf_checks_the_complete_matrix_with_forty_million_work",
+    "--",
+    "--exact"
+  ],
+  "scope": "One execution-bound square eight-bit original pure leaf. Its original input and output axes have identical order. The circuit applies Hadamard to every axis. The expectation is the complete independently generated Walsh matrix with entries \u00b11/16.",
+  "coefficient_encoding": "zeta8-dyadic-v1",
+  "matrix": {
+    "rows": 256,
+    "columns": 256,
+    "nonzero_entries": 65536
+  },
+  "transport": {
+    "artifact_bytes": 891,
+    "request_json_bytes": 10387714,
+    "compared_view_bytes": 8488561,
+    "verification_request_bytes": 18877242,
+    "native_deadline_seconds": 60
+  },
+  "acceptance": {
+    "request_sha256": "b8d2bfdc6492ed32336553c7baf1756a3922b09aace7cc3be27c886a55a889e5",
+    "result": "accepted",
+    "allowance": 40000000,
+    "charged": 37355623,
+    "remaining": 2644377,
+    "work_breakdown": {
+      "required_matrix_decode": 262144,
+      "eight_hadamards": 3145728,
+      "reconstructed_matrix_admission": 262144,
+      "gram_adjoint": 65536,
+      "gram_composition": 33554432,
+      "complete_required_equation": 65536,
+      "other_checked_stages": 103
+    },
+    "native_wall_seconds": 12.145,
+    "native_peak_rss_bytes": 439025664
+  },
+  "original_allowance": {
+    "request_sha256": "d7c5b9d84bdf38b37fd3389eb54ad0b766762614afe879830544ebbf578aa499",
+    "result": "limit",
+    "allowance": 20000000,
+    "native_wall_seconds": 4.216
+  },
+  "regressions": [
+    {
+      "case": "nine_bit_dense_matrix_dimension",
+      "result": "limit",
+      "request_sha256": "2567317b0758f68b9c74c702c74edaffadc47a20e4adaae4f05d0e29d11ee9be",
+      "seconds": 0.461
+    },
+    {
+      "case": "one_unit_below_complete_charge",
+      "result": "limit",
+      "request_sha256": "ef5b81c4d99de36b49b33988f7024633624c0f60f3690416e6b0dfcf6239eebd",
+      "seconds": 24.281
+    },
+    {
+      "case": "unrelated_ordinary_mode",
+      "result": "limit",
+      "request_sha256": "cc101c5bfa169298ab92153255faa6d11dc06934862914267ede18fba4a2ec7f",
+      "seconds": 1.321
+    },
+    {
+      "case": "contract_inspection_scope",
+      "result": "limit",
+      "request_sha256": "833a5d2be337fd2f86e81f9daa94e8f2c02c40ac8b727025964104050f22d4bc",
+      "seconds": 0.725
+    },
+    {
+      "case": "square_leaf_width_requirement",
+      "result": "limit",
+      "request_sha256": "f3c6acaef036734985dadff58b34427ea9e31e45f38b2a54a0086f05a8dda824",
+      "seconds": 4.249
+    },
+    {
+      "case": "wrong_ordered_input_axes",
+      "result": "contract",
+      "request_sha256": "ad6a4e25a8d48973a80e5470d8dbcde95165247362ce3c86492f4e3da1717957",
+      "seconds": 21.464
+    },
+    {
+      "case": "wrong_global_phase",
+      "result": "contract",
+      "request_sha256": "b2f2bb06ed417c88ce1a4052f3368c570a15e0983bda69361ac59772bd08b015",
+      "seconds": 20.898
+    },
+    {
+      "case": "nonisometric_expected_matrix",
+      "result": "contract",
+      "request_sha256": "bc47fb036dc3c1c18eae57d46c9e33e69ce253e90801452999bbb00462587a5f",
+      "seconds": 14.299
+    },
+    {
+      "case": "i128_numerator_overflow",
+      "result": "invalid_ir",
+      "request_sha256": "021737c173bba9091befac6e2b1680237c4b69ed71015268a199d5f7a07ceffc",
+      "seconds": 2.115
+    }
+  ],
+  "open_profiles": [
+    "full-width encoded contracts",
+    "eight-bit general instrument checking",
+    "release-host qualification"
+  ],
+  "test_environment": {
+    "QLEISLI_KERNEL": "Path to the audited native executable"
+  }
+}

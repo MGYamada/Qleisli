@@ -11,6 +11,10 @@ development milestones from the scope of their evidence.
   presentation have separate limits. Coefficient normalization returns early
   for reduced inputs and caps the halving loop by the denominator exponent
   with the same exact result (#620).
+- Admit up to 256 rows and columns for dense exact matrices. A square
+  eight-bit pure leaf can use 40,000,000 shared work units for an original
+  full-width circuit with unchanged output order, including its exact Gram
+  check. Real dyadic products use a verified reduced computation (#620).
 - Add the sized positive Fourier transform `std::transform::qft`. The
   `qft2` and `qft3` wrappers preserve their existing tuple interfaces and
   exact phase (#353).
