@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5195f36f.js";
+            window.path_to_searchindex_js = "../searchindex-da33c086.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -1426,7 +1426,7 @@ operation descriptions that they materialize. The table states them.</p>
 <tr><td>A repetition count, at every nesting level</td><td><code>0..=4096</code>, also inside an outer zero count</td><td>At most 256</td></tr>
 <tr><td>The exponent <code>e</code> of a count <code>2^e</code></td><td>The count <code>2^e</code> must fit <code>0..=4096</code></td><td>At most 8</td></tr>
 <tr><td>The product of nested repetition counts</td><td>At most 4096 in a direct runtime transform</td><td>At most 256</td></tr>
-<tr><td>An operation description that the route materializes</td><td>Seven bits and 1024 steps, within the shared work limit</td><td>The aggregate limits of <a href="#capacities">Capacities</a></td></tr>
+<tr><td>An operation description that the route materializes</td><td>Eight bits and 1024 steps, within the applicable shared work limit</td><td>The aggregate limits of <a href="#capacities">Capacities</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -1437,11 +1437,11 @@ natural bindings and checked unsigned 32-bit intermediates.</li>
 <li>The product guard is specific to direct runtime transforms. An opaque
 operation description keeps its own materialization step and work limits.</li>
 <li>A controlled application uses the checked construction of a controlled
-circuit, and native evidence. The operation limit of seven bits and 1024
+circuit, and native evidence. The operation limit of eight bits and 1024
 steps applies, and so does the shared work limit.</li>
 <li>A constructed adjoint such as <code>adjoint(power(U, k))(q)</code> uses the closed
 operation-provider profile, the exact basis and Adjointable evidence. Four
-limits apply: the literal-count limit, the seven-bit operation limit, the
+limits apply: the literal-count limit, the eight-bit operation limit, the
 step limit and the shared work limit. An adjoint of a bare name,
 <code>adjoint(name)(q)</code>, uses the finite transform path of the direct power of
 a name.</li>

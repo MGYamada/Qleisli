@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5195f36f.js";
+            window.path_to_searchindex_js = "../searchindex-da33c086.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -1912,34 +1912,40 @@ compilation or the entire pipeline correct.</li>
 </ul>
 <h3 id="dense-exact-matrices"><a class="header" href="#dense-exact-matrices">Dense exact matrices</a></h3>
 <p>The dense finite matrix reader admits rows and columns independently in
-<code>1..=128</code>. The seven-bit boundary applies to matrix arithmetic, built-in
-finite Meaning equations and exact pure-leaf endpoint dimensions. Matrix
-entries keep their exact order, canonical dyadics and complex phase.</p>
+<code>1..=256</code>. Each entry retains its exact coefficient, position and complex
+phase. A complete request also needs to fit its own work and transport limits.
+A nine-bit dense dimension returns <code>limit</code> before allocating matrix entries.</p>
 <ul>
 <li>Composition precharges <code>2 * left.rows * left.cols * right.cols</code> units.
 Tensor products also check both output dimensions. The scalar overflow
 and canonical encoding checks apply to every coefficient.</li>
-<li>A seven-bit matrix dimension can fit the reader while a larger checking
-request exhausts its total allowance. Encoded checks spend work on both
-code maps and the original operator. For example, an encoded Hadamard
-with seven physical bits and a full seven-bit logical code exceeds the
-allowance. Instrument checks spend work on every hidden history and the
-complete applicable coefficient equations.</li>
+<li>A square eight-bit pure-leaf execution request may use up to 40,000,000
+shared exact-work units. Its original checked trace must be a single
+full-width circuit followed by the identity output permutation. Lean
+checks the entire required matrix and its exact Gram matrix.</li>
+<li>Encoded checks spend work on both code maps and the original operator.
+An encoded Hadamard with seven physical bits and a full seven-bit logical
+code exceeds its work allowance. Observing contract reconstruction allows
+at most seven quantum bits in its input, residual output and event
+matrices. It checks every hidden history and the complete applicable
+coefficient equations.</li>
 <li>The finite JSON reader limits its input to 16 MiB and one million values.
 Transport, exact-work and process limits apply independently.</li>
 <li>Nominal carrier enumeration, exact sectors, computed workspaces,
-engineering comparisons, and exact-zero presentation have their own
-six-bit bounds. See the specific
-rules for each path and the independent limits on source and execution.</li>
+engineering comparisons, and exact-zero presentation use their own
+six-bit bounds. See the rules for each path and the independent limits on
+source and execution.</li>
 </ul>
 <h3 id="shared-exact-work-ceiling"><a class="header" href="#shared-exact-work-ceiling">Shared exact-work ceiling</a></h3>
 <ul>
 <li>Ordinary and source-<code>qmatch</code> checks share a public ceiling of 20,000,000
 exact-work units per request. The limit is inclusive.</li>
-<li>Decoding, source and graph checks, and execution-view comparison spend from
-the same counter.</li>
-<li>Rust also charges native receipts against the unspent exact work of the
-compilation, across all sites and calls.</li>
+<li>The square eight-bit pure-leaf allowance covers the original request and
+complete comparison. Its original root validation uses at most 20,000,000
+of the available work. The equation uses the unspent work from the same
+counter.</li>
+<li>Rust charges native receipts against the unspent exact work of the caller,
+across all sites and calls.</li>
 </ul>
 <h3 id="cli-success-reports"><a class="header" href="#cli-success-reports">CLI success reports</a></h3>
 <p>A successful check prints a report. This section states what the fields of

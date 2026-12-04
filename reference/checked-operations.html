@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5195f36f.js";
+            window.path_to_searchindex_js = "../searchindex-da33c086.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -368,7 +368,7 @@ those uses.</li>
 </ul>
 <blockquote>
 <p><strong>Implementation note.</strong> For monomial operands, <code>compose</code> and <code>tensor</code>
-normalize their targets within the seven-bit dense bound and the work limits.
+normalize their targets within the eight-bit matrix dimensions and the applicable work limits.
 A reference graph is retained even when its denotation is monomial, such as
 a reference to the identity or <code>compose(H, H)</code>. The public monomial-only
 <code>FiniteMeaning</code> accessor rejects every graph that contains a reference.</p>
@@ -479,7 +479,7 @@ bindings to force byte equality.</li>
 <tr><th>Limit</th><th>Value</th></tr>
 </thead>
 <tbody>
-<tr><td>Finite Meaning equations</td><td>The seven-bit dense bound, with arithmetic and work limits</td></tr>
+<tr><td>Finite Meaning equations</td><td>Up to eight bits in the matrix carrier, subject to the selected exact-check profile</td></tr>
 <tr><td>Cells of a reference expression graph</td><td>4,096</td></tr>
 <tr><td>Depth of a reference expression graph</td><td>64</td></tr>
 <tr><td>Aggregate materialized artifact bytes of a reference expression graph</td><td>100,000</td></tr>
