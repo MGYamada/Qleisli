@@ -11,6 +11,8 @@ development milestones from the scope of their evidence.
   exact phase (#353).
 - Compare two checked ordinary hierarchy instruments in Lean using exact
   coherent operators, ordered zero preparation and ordered readout (#353).
+- Group each QFT stage's phases into an ordinary typed gradient to reduce
+  the structural work of checking measured QPE (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

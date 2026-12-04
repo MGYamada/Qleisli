@@ -54,6 +54,10 @@ preserves the first source and the manifest, syntax and quantum-carry
 diagnostics. The repaired source checks sized Fourier, inverse and tuple
 adapters in the recorded coefficient paradigms.
 
+The [typed QFT phase gradient study](qft-phase-gradient-v031/session.json)
+preserves the recursive and fixed-width implementations, their diagnostics,
+and separate ordinary, exact comparison, and named QPE checks.
+
 The [recursive register study](recursive-register-check-v030/README.md) retains
 the reported 11-bit program and its original project work-limit diagnostic.
 

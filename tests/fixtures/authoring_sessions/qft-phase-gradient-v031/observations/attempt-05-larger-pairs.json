@@ -1,0 +1,12 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-qft-cutover/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/compare_exports",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/exports-factored",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/exports-ordinary"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T06:11:26.846914+00:00",
+  "transcript": "2|3|legacy work 1668706|standard work 1814163|exact Ok(7605970)\n3|3|legacy work 1755529|standard work 1900986|exact Err(\"limit\")\n"
+}

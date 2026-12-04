@@ -78,7 +78,7 @@ impl HierarchyProposal {
     pub fn source_trace_graph(&self) -> &[u8] {
         &self.retained_source_proposal().graph
     }
-    fn retained_source_proposal(&self) -> &Self {
+    pub(super) fn retained_source_proposal(&self) -> &Self {
         self.fourier_transport
             .as_ref()
             .map_or(self, |transport| &transport.original)
