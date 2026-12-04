@@ -71,6 +71,14 @@ The named QPE command now checks the original typed inverse operand in the
 same native decision as the independently requested provider and observing
 boundaries. The precision-four source test compares every complex output
 coefficient for target widths one through four and rejects substitutions of
-the provider phase. Twelve retained packets also pass with the factored
-selector. This run establishes compatibility for those recorded packets and
-keeps the standalone Fourier request among the remaining cutover work.
+the provider phase. Twelve retained packets also passed at that checkpoint.
+
+Standalone Fourier and named QPE now use the same native coordinate walk.
+The walk reads each repeated phase-only child once, checks that it restores
+its framed order, and scales its exact angles by the original count. The
+matrix proof applies the original power to the child's diagonal operator,
+including its full complex phase. The shared-gradient requests pass at widths
+one through eight. The lifted width-eight construction retains its capacity
+refusal, and smaller lifted circuits retain their previous standalone request
+behavior. The retained named QPE packets still pass their routing-order and
+finite checks through the shared verifier.

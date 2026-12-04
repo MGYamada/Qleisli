@@ -162,22 +162,6 @@ fn build(proposal: &HierarchyProposal, provider: &[u8]) -> DecodeResult<QpeBindi
         .ok_or_else(|| fail("provider has no proposed proof"))?;
     let inverse = inverses[0];
     let forward = index(s.definition(inverse)?.field("body")?.field("definition")?)?;
-    let fourier_order = if proposal.has_factored_fourier() {
-        let shell = s.definition(forward)?.field("body")?;
-        let children = shell.field("children")?.array()?;
-        if shell.field("tag")?.text()? != "sequence" || children.len() < 3 {
-            return Err(fail("factored Fourier operand requires a routing shell"));
-        }
-        let mut wiring = Selection::new(definitions);
-        for (position, child) in children.iter().enumerate() {
-            if position != 1 {
-                wiring.walk(index(child)?, true, 0)?;
-            }
-        }
-        wiring.order
-    } else {
-        vec![forward]
-    };
     let interface = s.definition(root)?.field("interface")?.clone();
     let input = axes(interface.field("inputs")?)?;
     let route = axes(interface.field("outputs")?)?
@@ -218,7 +202,7 @@ fn build(proposal: &HierarchyProposal, provider: &[u8]) -> DecodeResult<QpeBindi
         ("inverse_fourier", s.atom(inverse)?),
         ("trace_order", numbers(s.order)),
         ("power_orders", Value::Array(power_orders)),
-        ("fourier_order", numbers(fourier_order)),
+        ("fourier_order", numbers([forward])),
     ]);
     Ok(QpeBindingProposal {
         request: json::encode(&request)?,

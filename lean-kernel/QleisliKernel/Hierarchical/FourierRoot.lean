@@ -168,49 +168,11 @@ theorem inspect_conditions (artifact : Artifact) (request : Request) (order : Ar
                     change charge request d + body.visits + wiring.visits ≤ remaining
                     omega
 
-structure Checked where
-  artifact : Conditional.Pending
-  binding : Pending
-
 /-- The published named qft meaning has one closed Bits register. More general
 coordinate interfaces covered by `inspect` are not this named contract. -/
 def namedBoundary (request : Request) : Bool :=
   request.interface.inputs == request.interface.outputs &&
     ContractTyping.onePort request.interface.inputs #[.bits request.width]
-
-/-- A single entry point performs complete artifact checking before the named
-Fourier inspection. Neither caller-provided typed flags nor reset budgets occur. -/
-def checkAll (artifact : Artifact) (order : Array Nat) (request : Request)
-    (wiringOrder : Array Nat) : Except Failure Checked := do
-  let checked ← Conditional.checkAll artifact order
-  let binding ← match inspect artifact request wiringOrder (Limits.maxVisits-checked.state.visits) with
-    | .error kind => .error ⟨kind,none⟩
-    | .ok pending => .ok pending
-  -- Full endpoint comparisons are prepaid by the inspector's header charge.
-  if !namedBoundary request then throw ⟨.contract,none⟩
-  return ⟨checked,binding⟩
-
-theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (request : Request)
-    (wiringOrder : Array Nat) (checked : Checked)
-    (accepted : checkAll artifact order request wiringOrder = .ok checked) :
-    Conditional.checkAll artifact order = .ok checked.artifact ∧
-      inspect artifact request wiringOrder (2000000-checked.artifact.state.visits) = .ok checked.binding ∧
-      namedBoundary request = true := by
-  unfold checkAll at accepted
-  cases ha : Conditional.checkAll artifact order with
-  | error e => simp [ha,bind,Except.bind] at accepted
-  | ok pending =>
-    simp only [ha,bind,Except.bind] at accepted
-    cases hb : inspect artifact request wiringOrder (2000000-pending.state.visits) with
-    | error e => simp [hb] at accepted
-    | ok binding =>
-      simp only [hb] at accepted
-      split at accepted
-      next invalid => contradiction
-      next valid =>
-        have same : (⟨pending,binding⟩ : Checked) = checked := by simpa [pure,Except.pure] using accepted
-        subst checked
-        exact ⟨rfl,hb,by simpa using valid⟩
 
 structure RoutedPending where
   selected : FourierRoute.Pending
@@ -266,5 +228,141 @@ theorem inspectRouted_conditions (artifact : Artifact) (root : Nat) (request : R
               change charge request d + result.visits ≤ remaining
               omega
 
+
+/-- Validate the original phase-free order carried by existing packets. New
+packets name just the actual forward root, using the complete typing order
+already checked by the caller. Neither spelling selects a different Fourier
+meaning or bypasses inspection of any actual gate. -/
+private def checkOrder (artifact : Artifact) (root : Nat) (request : Request)
+    (order : Array Nat) (remaining : Nat) : Except Error Nat :=
+  if order = #[root] then .ok 0 else
+    match artifact.definitions[root]? with
+    | none => .error .invalidIr
+    | some d =>
+      if arity d < 3 || arity d > 16 || scan request d > remaining then .error .limit else
+      let cost := charge request d
+      if cost > remaining then .error .limit else
+      match project d with
+      | none => .error .contract
+      | some shell =>
+        match Wiring.inspect artifact order (remaining-cost) with
+        | .error error => .error error
+        | .ok wiring =>
+          match routes request.width shell wiring.cache with
+          | none => .error .contract
+          | some _ => .ok (cost+wiring.visits)
+
+private theorem checkOrder_budget (artifact : Artifact) (root : Nat) (request : Request)
+    (order : Array Nat) (remaining used : Nat)
+    (accepted : checkOrder artifact root request order remaining = .ok used) : used ≤ remaining := by
+  unfold checkOrder at accepted
+  split at accepted
+  next selected =>
+    cases Except.ok.inj accepted
+    omega
+  next legacy =>
+    split at accepted
+    next missing => contradiction
+    next d found =>
+      split at accepted
+      next outside => contradiction
+      next within =>
+        dsimp only at accepted
+        split at accepted
+        next outside => contradiction
+        next paid =>
+          split at accepted
+          next invalid => contradiction
+          next shell projected =>
+            split at accepted
+            next failed => contradiction
+            next wiring examined =>
+              split at accepted
+              next missing => contradiction
+              next scopes routed =>
+                cases Except.ok.inj accepted
+                have work := (Wiring.inspect_sound _ _ _ _ examined).2.1
+                omega
+
+structure ScheduledPending where
+  routed : RoutedPending
+  orderVisits : Nat
+  deriving Repr
+
+def ScheduledPending.visits (pending : ScheduledPending) : Nat :=
+  pending.orderVisits + pending.routed.visits
+
+def ScheduledPending.hadamards (pending : ScheduledPending) : List Nat :=
+  pending.routed.selected.gates.toList.filterMap FourierRoute.Gate.leaf
+
+/-- Both candidate spellings check the same original typed Fourier word. -/
+def inspectScheduled (artifact : Artifact) (root : Nat) (request : Request)
+    (order : Array Nat) (remaining : Nat) : Except Error ScheduledPending :=
+  if remaining > Limits.maxVisits || request.width = 0 || request.width > 8 then .error .limit else do
+    let orderVisits ← checkOrder artifact root request order remaining
+    let routed ← inspectRouted artifact root request (remaining-orderVisits)
+    return ⟨routed,orderVisits⟩
+
+theorem inspectScheduled_conditions (artifact : Artifact) (root : Nat) (request : Request)
+    (order : Array Nat) (remaining : Nat) (pending : ScheduledPending)
+    (accepted : inspectScheduled artifact root request order remaining = .ok pending) :
+    pending.visits ≤ remaining ∧
+      inspectRouted artifact root request (remaining-pending.orderVisits) = .ok pending.routed := by
+  unfold inspectScheduled at accepted
+  split at accepted
+  next outside => contradiction
+  next inside =>
+    simp only [bind,Except.bind] at accepted
+    cases ord : checkOrder artifact root request order remaining with
+    | error e => simp [ord] at accepted
+    | ok used =>
+      simp only [ord] at accepted
+      cases result : inspectRouted artifact root request (remaining-used) with
+      | error e => simp [result] at accepted
+      | ok inspected =>
+        simp only [result,pure,Except.pure] at accepted
+        cases Except.ok.inj accepted
+        have ran := (inspectRouted_conditions _ _ _ _ _ result).1
+        have paid := checkOrder_budget _ _ _ _ _ _ ord
+        exact ⟨by change used + inspected.visits ≤ remaining; omega,result⟩
+
+structure Checked where
+  artifact : Conditional.Pending
+  binding : ScheduledPending
+
+/-- The full typed artifact and independently requested closed Bits interface
+are checked before finite Hadamards can contribute to a named result. -/
+def checkAll (artifact : Artifact) (order : Array Nat) (request : Request)
+    (wiringOrder : Array Nat) : Except Failure Checked := do
+  let checked ← Conditional.checkAll artifact order
+  let binding ← (inspectScheduled artifact artifact.entry.implementation request wiringOrder
+    (Limits.maxVisits-checked.state.visits)).mapError (fun kind => ⟨kind,none⟩)
+  if !namedBoundary request then throw ⟨.contract,none⟩
+  return ⟨checked,binding⟩
+
+theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (request : Request)
+    (wiringOrder : Array Nat) (checked : Checked)
+    (accepted : checkAll artifact order request wiringOrder = .ok checked) :
+    Conditional.checkAll artifact order = .ok checked.artifact ∧
+      inspectScheduled artifact artifact.entry.implementation request wiringOrder
+        (2000000-checked.artifact.state.visits) = .ok checked.binding ∧
+      namedBoundary request = true := by
+  unfold checkAll at accepted
+  cases typed : Conditional.checkAll artifact order with
+  | error e => simp [typed,bind,Except.bind] at accepted
+  | ok pending =>
+    simp only [typed,bind,Except.bind,Limits.maxVisits] at accepted
+    cases ordinary : inspectScheduled artifact artifact.entry.implementation request wiringOrder
+        (2000000-pending.state.visits) with
+    | error e => simp [ordinary,Except.mapError] at accepted
+    | ok binding =>
+      simp only [ordinary,Except.mapError] at accepted
+      split at accepted
+      next invalid => contradiction
+      next header =>
+        have same : (⟨pending,binding⟩ : Checked) = checked := by
+          simpa [pure,Except.pure] using accepted
+        subst checked
+        exact ⟨rfl,ordinary,by simpa using header⟩
 
 end QleisliKernel.Hierarchical.FourierRoot

@@ -2,6 +2,7 @@ import Qleisli.HierarchicalFourierBody
 import Qleisli.HierarchicalWiring
 import Qleisli.HierarchicalFiniteUnitary
 import QleisliKernel.Hierarchical.FourierRoot
+import Qleisli.HierarchicalFourierRoute
 
 /-! Actual outer Fourier coefficients under the bound finite H equations.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
@@ -176,14 +177,15 @@ theorem checkAll_unitary (leaves : Leaves Operator) (artifact : Artifact)
     (accepted : FourierRoot.checkAll artifact order request wiringOrder = .ok checked)
     (implementations : ∀ r ∈ checked.artifact.state.requests.toList,
       HierarchicalFiniteUnitary.Leaf leaves r)
-    (hadamards : ∀ r ∈ checked.binding.body.requests, HierarchicalHadamard.Equation leaves r) :
+    (hadamards : HierarchicalFourierRoute.ScheduledEquations leaves artifact checked.binding) :
     ∃ fuel actual, physical algebra leaves artifact fuel artifact.entry.implementation = some actual ∧
       HierarchicalTyping.UnitaryInterface request.interface actual ∧
       matrixAt request.width request.width actual = fourier request.width := by
   obtain ⟨ha,hb,_⟩ := FourierRoot.checkAll_conditions artifact order request wiringOrder checked accepted
-  obtain ⟨fuel,actual,evaluated,_,_,matrix⟩ := inspect_evaluates leaves artifact request wiringOrder _ checked.binding hb hadamards
-  obtain ⟨_,_,_,_,d,shell,found,projected,aligned,_⟩ :=
-    FourierRoot.inspect_conditions artifact request wiringOrder _ checked.binding hb
+  obtain ⟨fuel,actual,evaluated,_,_,matrix⟩ := HierarchicalFourierRoute.inspectScheduled_evaluates leaves
+    artifact artifact.entry.implementation request wiringOrder _ checked.binding hb hadamards
+  have routed := (FourierRoot.inspectScheduled_conditions _ _ _ _ _ _ hb).2
+  obtain ⟨_,_,_,d,found,aligned,_⟩ := FourierRoot.inspectRouted_conditions _ _ _ _ _ routed
   have unitary := HierarchicalFiniteUnitary.checked_denotation_unitary leaves artifact order
     checked.artifact ha implementations d found fuel actual evaluated
   have header := (FourierRoot.aligned_fields request d aligned).2.1
@@ -197,7 +199,7 @@ theorem checkAll_reference_laws {R : Type} [Fintype R] [DecidableEq R]
     (accepted : FourierRoot.checkAll artifact order request wiringOrder = .ok checked)
     (implementations : ∀ r ∈ checked.artifact.state.requests.toList,
       HierarchicalFiniteUnitary.Leaf leaves r)
-    (hadamards : ∀ r ∈ checked.binding.body.requests, HierarchicalHadamard.Equation leaves r) :
+    (hadamards : HierarchicalFourierRoute.ScheduledEquations leaves artifact checked.binding) :
     ∃ fuel actual, physical algebra leaves artifact fuel artifact.entry.implementation = some actual ∧
       matrixAt request.width request.width actual = fourier request.width ∧
       let n := width request.interface.inputs

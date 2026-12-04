@@ -73,128 +73,226 @@ theorem diagonal_event (atoms : Nat → Operator) (n : Nat) (event : CircuitTrac
       simp [CoordinateOperators.lift,outside,distinct,equal]
     · simp [CoordinateOperators.lift,outside,equal]
 
-theorem coordinate_mapped {n : Nat} (bits : Fin n → Bool) (axes : List Nat)
-    (inside : ∀ i ∈ axes, i < n) (i : Nat) (inFrame : i < axes.length) :
-    coordinate (bits ∘ positions n axes inside) i = coordinate bits (QleisliKernel.Layout.indexAt axes i) := by
-  have global := inside axes[i] (List.getElem_mem inFrame)
-  simp [coordinate,positions,QleisliKernel.Layout.indexAt,inFrame,global]
-
-noncomputable def diagonalValue (artifact : Artifact) (n : Nat) (event : CircuitTrace.Event)
-    (bits : Fin n → Bool) : ℂ :=
-  match artifact.definitions[event.atom]? with
-  | some d => match d.body with
-    | .dyadicPhase _ j k => if coordinate bits (event.positions.headD 0) then phase j k else 1
-    | _ => 1
-  | none => 1
-
-noncomputable def gateFactor {n : Nat} (bits : Fin n → Bool) : Gate → ℂ
-  | .phase _ axis j k => if coordinate bits axis then phase j k else 1
+noncomputable def gateFactor (bits : Nat → Bool) : Gate → ℂ
+  | .phase _ axis j k => if bits axis then phase j k else 1
   | .hadamard .. => 1
 
-private theorem local_phase {artifact : Artifact} {anchor : Nat} {frame : List Nat}
-    {event : CircuitTrace.Event} {gates : List Gate}
-    (block : Block artifact (some anchor) (CircuitTrace.transport frame event) gates) :
-    ∃ i d port owner j k, event.positions = [i] ∧ artifact.definitions[event.atom]? = some d ∧
-      d.body = .dyadicPhase owner j k ∧ d.interface.inputs.quantum = #[port] ∧ port.owner = owner ∧
-      Ports.wireCount d.interface.inputs = 1 ∧ Ports.wireCount d.interface.outputs = 1 ∧
-      gates = [.phase anchor (QleisliKernel.Layout.indexAt frame i) j k] := by
-  generalize identify : CircuitTrace.transport frame event = moved at block
-  cases block with
-  | phase index active axis owner j k d port found body ports owns input output =>
-    have atomEq := congrArg CircuitTrace.Event.atom identify
-    have positionsEq := congrArg CircuitTrace.Event.positions identify
-    change event.atom = index at atomEq
-    change event.positions.map (QleisliKernel.Layout.indexAt frame) = [axis] at positionsEq
-    obtain ⟨i,iEq,axisEq⟩ := List.map_eq_singleton_iff.mp positionsEq
-    exact ⟨i,d,port,owner,j,k,iEq,by simpa only [atomEq] using found,body,ports,owns,input,output,by rw [axisEq]⟩
+private theorem scaled_factor (bits : Nat → Bool) (count : Nat) (gate : Gate) :
+    gateFactor bits (Gate.scaled count gate) = gateFactor bits gate ^ count := by
+  cases gate with
+  | hadamard index axis => simp [Gate.scaled,gateFactor]
+  | phase anchor axis j k =>
+    cases selected : bits axis
+    · simp [Gate.scaled,gateFactor,selected]
+    · simp [Gate.scaled,gateFactor,selected,Nat.mul_comm count j,HierarchicalDiagonal.phase_power]
 
-theorem phase_event (leaves : Leaves Operator) (artifact : Artifact) (operations : Nat → Operator)
-    (equations : AtomEquations leaves artifact (originalAtoms artifact) operations)
-    (n anchor : Nat) (frame : List Nat) (event : CircuitTrace.Event) (gates : List Gate)
-    (inside : ∀ i ∈ event.positions, i < n)
-    (block : Block artifact (some anchor) (CircuitTrace.transport frame event) gates) :
-    eventMatrix operations n event = Matrix.diagonal (diagonalValue artifact n event) := by
-  obtain ⟨i,d,port,owner,j,k,axes,found,body,ports,owns,hi,ho,_⟩ := local_phase block
-  rw [Ports.wireCount_eq_wires] at hi ho
-  obtain ⟨index,coordinates⟩ := event
-  change coordinates = [i] at axes
-  subst coordinates
-  have operation := phase_operation leaves artifact operations equations index d owner j k found body
-  have h := single_phase_at d.interface port owner j k ports owns hi ho
-  have diagonal : matrixAt 1 1 (operations index) =
-      Matrix.diagonal (fun bits => if bits 0 then phase j k else 1) := operation ▸ h.2.2
-  rw [diagonal_event operations n ⟨index,[i]⟩ inside _ diagonal]
+private theorem scaled_product (bits : Nat → Bool) (count : Nat) (gates : List Gate) :
+    ((gates.map (Gate.scaled count)).map (gateFactor bits)).prod =
+      ((gates.map (gateFactor bits)).prod)^count := by
+  induction gates with
+  | nil => simp
+  | cons gate rest ih =>
+    simp only [List.map_cons,List.prod_cons,scaled_factor,ih,mul_pow]
+
+/-- A phase-only atom is diagonal on its exact local register. Its diagonal
+coefficient is the product of the checked turns on the original axis names. -/
+private structure DiagonalBlock (operations : Nat → Operator) (event : CircuitTrace.Event)
+    (gates : List Gate) : Prop where
+  off : ∀ out input : List Bool, out.length = event.positions.length →
+    input.length = event.positions.length → out ≠ input →
+    (operations event.atom).coefficient out input = 0
+  on : ∀ bits : Nat → Bool,
+    (operations event.atom).coefficient (event.positions.map bits) (event.positions.map bits) =
+      (gates.map (gateFactor bits)).prod
+
+private def readLabels (n : Nat) (frame : List Nat) (bits : Nat → Bool) : Fin n → Bool :=
+  fun i => bits (QleisliKernel.Layout.indexAt frame i.val)
+
+private theorem readLabels_list (frame : List Nat) (bits : Nat → Bool) :
+    List.ofFn (readLabels frame.length frame bits) = frame.map bits := by
+  apply List.ext_getElem
+  · simp
+  · intro i left right
+    have bound : i < frame.length := by simpa using right
+    simp [readLabels,QleisliKernel.Layout.indexAt,bound]
+
+private theorem diagonal_off (n : Nat) (op : Operator) (a : (Fin n → Bool) → ℂ)
+    (checked : matrixAt n n op = Matrix.diagonal a) (out input : List Bool)
+    (hi : out.length = n) (ho : input.length = n) (different : out ≠ input) :
+    op.coefficient out input = 0 := by
+  let outBits : Fin n → Bool := fun i => out[i.val]'(by rw [hi]; exact i.isLt)
+  let inBits : Fin n → Bool := fun i => input[i.val]'(by rw [ho]; exact i.isLt)
+  have outList : List.ofFn outBits = out := by
+    apply List.ext_getElem
+    · simp [hi]
+    · intro i left right
+      simp [outBits]
+  have inList : List.ofFn inBits = input := by
+    apply List.ext_getElem
+    · simp [ho]
+    · intro i left right
+      simp [inBits]
+  have unequal : outBits ≠ inBits := fun same => different (by rw [← outList, ← inList, same])
+  have entry := congrFun (congrFun checked outBits) inBits
+  simpa only [matrixAt,outList,inList,Matrix.diagonal_apply_ne _ unequal] using entry
+
+private theorem diagonal_on (op : Operator) (frame : List Nat) (a : (Fin frame.length → Bool) → ℂ)
+    (checked : matrixAt frame.length frame.length op = Matrix.diagonal a) (bits : Nat → Bool) :
+    op.coefficient (frame.map bits) (frame.map bits) = a (readLabels frame.length frame bits) := by
+  have atBits := congrFun (congrFun checked (readLabels frame.length frame bits))
+    (readLabels frame.length frame bits)
+  simpa only [matrixAt,readLabels_list,Matrix.diagonal_apply_eq] using atBits
+
+private noncomputable def eventValue (operations : Nat → Operator) (n : Nat) (event : CircuitTrace.Event)
+    (bits : Fin n → Bool) : ℂ := eventMatrix operations n event bits bits
+
+private noncomputable def traceValue (operations : Nat → Operator) (trace : CircuitTrace.Trace)
+    (bits : Fin trace.width → Bool) : ℂ :=
+  (trace.events.toList.map (fun event => eventValue operations trace.width event bits)).prod
+
+private theorem event_diagonal_of_block (operations : Nat → Operator) (n : Nat)
+    (event : CircuitTrace.Event) (frame : List Nat) (gates : List Gate)
+    (bounded : ∀ i ∈ event.positions, i < n)
+    (block : DiagonalBlock operations (CircuitTrace.transport frame event) gates) :
+    eventMatrix operations n event = Matrix.diagonal (eventValue operations n event) := by
+  classical
+  let localValues := fun bits => matrixAt event.positions.length event.positions.length (operations event.atom) bits bits
+  have localDiagonal : matrixAt event.positions.length event.positions.length (operations event.atom) =
+      Matrix.diagonal localValues := by
+    ext output input
+    by_cases same : output = input
+    · subst output
+      simp [localValues]
+    · rw [Matrix.diagonal_apply_ne _ same]
+      apply block.off
+      · simp [CircuitTrace.transport]
+      · simp [CircuitTrace.transport]
+      · simpa using same
+  have lifted := diagonal_event operations n event bounded localValues localDiagonal
+  rw [lifted]
   congr 1
   funext bits
-  have bound : i < n := inside i (by simp)
-  simp [diagonalValue,found,body,coordinate,bound,positions]
+  simp only [eventValue,lifted,Matrix.diagonal_apply_eq]
 
-private theorem diagonal_product (artifact : Artifact) (anchor n m : Nat) (frame : List Nat)
-    (localBits : Fin n → Bool) (bits : Fin m → Bool)
-    (coordinates : ∀ i, i < n → coordinate localBits i = coordinate bits (QleisliKernel.Layout.indexAt frame i))
+private theorem event_factors (operations : Nat → Operator) (n : Nat) (event : CircuitTrace.Event)
+    (frame : List Nat) (gates : List Gate) (bits : Nat → Bool)
+    (bounded : ∀ i ∈ event.positions, i < n)
+    (block : DiagonalBlock operations (CircuitTrace.transport frame event) gates) :
+    eventValue operations n event (readLabels n frame bits) = (gates.map (gateFactor bits)).prod := by
+  classical
+  have selected : HierarchicalWiring.select event.positions (List.ofFn (readLabels n frame bits)) =
+      (CircuitTrace.transport frame event).positions.map bits := by
+    rw [HierarchicalCircuitTrace.selected_ofFn n event.positions bounded]
+    simp only [CircuitTrace.transport,List.map_map]
+    apply List.ext_getElem
+    · simp
+    · intro i left right
+      simp [readLabels,positions]
+  rw [eventValue,eventMatrix,if_pos (fun _ _ => rfl),selected]
+  exact block.on bits
+
+private theorem trace_factors_aux (operations : Nat → Operator) (n : Nat) (frame : List Nat)
     (events : List CircuitTrace.Event) (blocks : Blocks)
-    (mapped : events.map (CircuitTrace.transport frame) = blocks.map Prod.fst)
+    (matched : events.map (CircuitTrace.transport frame) = blocks.map Prod.fst)
     (bounded : ∀ event ∈ events, ∀ i ∈ event.positions, i < n)
-    (original : ∀ block ∈ blocks, Block artifact (some anchor) block.1 block.2) :
-    (events.map (fun event => diagonalValue artifact n event localBits)).prod =
+    (diagonal : ∀ entry ∈ blocks, DiagonalBlock operations entry.1 entry.2)
+    (bits : Nat → Bool) :
+    (events.map (fun e => eventValue operations n e (readLabels n frame bits))).prod =
       ((blocks.flatMap Prod.snd).map (gateFactor bits)).prod := by
   induction events generalizing blocks with
   | nil =>
-    have empty : blocks = [] := by simpa using mapped.symm
+    have empty : blocks = [] := by simpa using matched.symm
     simp [empty]
   | cons event rest ih =>
     cases blocks with
-    | nil => simp at mapped
+    | nil => simp at matched
     | cons entry restBlocks =>
-      simp only [List.map_cons,List.cons.injEq] at mapped
-      have h : Block artifact (some anchor) (CircuitTrace.transport frame event) entry.2 :=
-        mapped.1 ▸ original entry List.mem_cons_self
-      obtain ⟨i,d,port,owner,j,k,axes,found,body,_,_,_,_,gates⟩ := local_phase h
-      have room : i < n := bounded event List.mem_cons_self i (by simp [axes])
-      have next := ih restBlocks mapped.2 (fun e mem => bounded e (List.mem_cons_of_mem _ mem))
-        (fun entry mem => original entry (List.mem_cons_of_mem _ mem))
-      rw [List.map_cons,List.prod_cons,next]
-      simp [diagonalValue,found,body,axes,coordinates i room,gateFactor,gates,List.flatMap_cons]
+      simp only [List.map_cons,List.cons.injEq] at matched
+      have placed : DiagonalBlock operations (CircuitTrace.transport frame event) entry.2 :=
+        matched.1 ▸ diagonal entry List.mem_cons_self
+      have here := event_factors operations n event frame entry.2 bits (bounded event List.mem_cons_self) placed
+      have tail := ih restBlocks matched.2 (fun e h => bounded e (List.mem_cons_of_mem _ h))
+        (fun e h => diagonal e (List.mem_cons_of_mem _ h))
+      simp only [List.map_cons,List.prod_cons,List.flatMap_cons,List.map_append,List.prod_append,here,tail]
 
-/-- The diagonal child acts by the product of the exact phases at its original
-selected positions, with its actual output routing restored to the input. -/
-theorem phase_trace (leaves : Leaves Operator) (artifact : Artifact) (operations : Nat → Operator)
-    (equations : AtomEquations leaves artifact (originalAtoms artifact) operations)
-    (anchor : Nat) (frame : List Nat) (gates : List Gate) (trace : CircuitTrace.Trace) (blocks : Blocks)
-    (matched : Matches artifact (some anchor) trace frame frame gates blocks) (distinct : frame.Nodup) :
-    HierarchicalCircuitTrace.meaning operations trace =
-      Matrix.diagonal (fun bits => (trace.events.toList.map (fun event => diagonalValue artifact trace.width event bits)).prod) := by
+/-- Closed phase words use the same full local coordinates in their diagonal
+matrix and in their ordered product of exact coefficients. -/
+private theorem trace_diagonal_of_blocks (operations : Nat → Operator) (trace : CircuitTrace.Trace)
+    (frame : List Nat) (blocks : Blocks) (framed : Framed trace frame frame)
+    (matched : framedEvents trace frame = blocks.map Prod.fst) (distinct : frame.Nodup)
+    (diagonal : ∀ entry ∈ blocks, DiagonalBlock operations entry.1 entry.2) :
+    HierarchicalCircuitTrace.meaning operations trace = Matrix.diagonal (traceValue operations trace) ∧
+      ∀ bits : Nat → Bool, traceValue operations trace (readLabels trace.width frame bits) =
+        ((blocks.flatMap Prod.snd).map (gateFactor bits)).prod := by
   have route := HierarchicalFourierWord.range_of_restored_axes trace.route frame
-    (by simpa only [matched.framed.width] using matched.framed.routing.1) distinct matched.framed.route.symm
-  rw [← matched.framed.width] at route
-  apply HierarchicalFourierWord.trace_diagonal operations trace route (diagonalValue artifact trace.width)
-  intro event member
-  have mapped : CircuitTrace.transport frame event ∈ blocks.map Prod.fst := by
-    rw [← matched.events]
-    exact List.mem_map.mpr ⟨event,member,rfl⟩
-  obtain ⟨entry,occurs,placed⟩ := List.mem_map.mp mapped
-  have original : Block artifact (some anchor) (CircuitTrace.transport frame event) entry.2 :=
-    placed ▸ matched.original entry occurs
-  exact phase_event leaves artifact operations equations trace.width anchor frame event entry.2
-    (matched.framed.routing.2 event member) original
+    (by simpa only [framed.width] using framed.routing.1) distinct framed.route.symm
+  rw [← framed.width] at route
+  refine ⟨HierarchicalFourierWord.trace_diagonal operations trace route (eventValue operations trace.width) ?_,?_⟩
+  · intro event member
+    have mapped : CircuitTrace.transport frame event ∈ blocks.map Prod.fst := by
+      rw [← matched]
+      exact List.mem_map.mpr ⟨event,member,rfl⟩
+    obtain ⟨entry,occurs,placed⟩ := List.mem_map.mp mapped
+    exact event_diagonal_of_block operations trace.width event frame entry.2 (framed.routing.2 event member)
+      (placed ▸ diagonal entry occurs)
+  · intro bits
+    exact trace_factors_aux operations trace.width frame trace.events.toList blocks matched framed.routing.2 diagonal bits
 
-theorem phase_trace_product (artifact : Artifact) (anchor m : Nat) (frame : List Nat)
-    (gates : List Gate) (trace : CircuitTrace.Trace) (blocks : Blocks)
-    (matched : Matches artifact (some anchor) trace frame frame gates blocks)
-    (localBits : Fin trace.width → Bool) (bits : Fin m → Bool)
-    (coordinates : ∀ i, i < trace.width →
-      coordinate localBits i = coordinate bits (QleisliKernel.Layout.indexAt frame i)) :
-    (trace.events.toList.map (fun event => diagonalValue artifact trace.width event localBits)).prod =
-      (gates.map (gateFactor bits)).prod := by
-  rw [matched.word]
-  exact diagonal_product artifact anchor trace.width m frame localBits bits coordinates trace.events.toList blocks
-    matched.events matched.framed.routing.2 matched.original
+private theorem block_diagonal (leaves : Leaves Operator) (artifact : Artifact) (operations : Nat → Operator)
+    (equations : AtomEquations leaves artifact (originalAtoms artifact) operations)
+    {mode : Option Nat} {event : CircuitTrace.Event} {gates : List Gate}
+    (block : Block artifact mode event gates) (phaseOnly : mode.isSome = true)
+    (distinct : event.positions.Nodup) : DiagonalBlock operations event gates := by
+  induction block with
+  | leaf => contradiction
+  | control => contradiction
+  | phase index anchor axis owner j k d port found body ports owns input output =>
+    rw [Ports.wireCount_eq_wires] at input output
+    have op := phase_operation leaves artifact operations equations index d owner j k found body
+    have shape := single_phase_at d.interface port owner j k ports owns input output
+    have diagonal : matrixAt 1 1 (operations index) = Matrix.diagonal (fun bits => if bits 0 then phase j k else 1) :=
+      op ▸ shape.2.2
+    refine ⟨diagonal_off 1 (operations index) _ diagonal,?_⟩
+    intro bits
+    simpa [readLabels,QleisliKernel.Layout.indexAt,gateFactor] using
+      diagonal_on (operations index) [axis] _ diagonal bits
+  | repetition index child count anchor d axes gates found body trace blocks origin framed events word
+      originals childDistinct input output ih =>
+    have closed := trace_diagonal_of_blocks operations trace axes blocks framed events distinct
+      (fun entry member => ih entry member rfl (childDistinct distinct entry member))
+    obtain ⟨fuel,childOp,read,childTrace⟩ :=
+      origin_evaluates leaves artifact (originalAtoms artifact) operations equations child trace origin
+    obtain ⟨size,route,traceEvents⟩ := trace
+    have widthEq : size = axes.length := framed.width
+    subst size
+    let trace : CircuitTrace.Trace := ⟨axes.length,route,traceEvents⟩
+    let values := traceValue operations trace
+    have diagonal : HierarchicalDiagonal.At axes.length childOp values :=
+      ⟨childTrace.1,childTrace.2.1,childTrace.2.2.trans closed.1⟩
+    have presented : physical algebra leaves artifact (fuel+1) index =
+        some (apply d.interface (.power count) [childOp]) := by
+      rw [physical_step algebra leaves artifact fuel index d (.power count) [child] found
+        (by simp [physicalCode,body])]
+      simp [read]
+      rfl
+    obtain ⟨more,evaluated,_,_⟩ := original_equation leaves artifact operations equations index d found
+      (by simp [atomicBody,body])
+    have actual : operations index = apply d.interface (.power count) [childOp] :=
+      evaluate_unique algebra (definition leaves artifact) _ _ _ _ _ evaluated presented
+    rw [Ports.wireCount_eq_wires] at input output
+    have repeated := HierarchicalDiagonal.apply_power_at d.interface axes.length count childOp values input output diagonal
+    have obs : matrixAt axes.length axes.length (operations index) =
+        Matrix.diagonal (fun bits => values bits ^ count) := actual ▸ repeated.2.2
+    refine ⟨diagonal_off axes.length (operations index) _ obs,?_⟩
+    intro bits
+    rw [diagonal_on (operations index) axes _ obs bits,scaled_product]
+    exact congrArg (fun v : ℂ => v^count) (by simpa only [word] using closed.2 bits)
 
 private theorem act_phase_group (anchor n : Nat) (gates : List Gate)
     (phases : ∀ gate ∈ gates, ∃ axis j k, gate = .phase anchor axis j k)
     (wave : Wave n) (bits : Fin n → Bool) :
     ((gates.map Gate.event).foldl act wave) bits =
-      (if coordinate bits anchor then (gates.map (gateFactor bits)).prod else 1) * wave bits := by
+      (if coordinate bits anchor then (gates.map (gateFactor (coordinate bits))).prod else 1) * wave bits := by
   induction gates generalizing wave with
   | nil => simp
   | cons gate tail ih =>
@@ -229,11 +327,12 @@ theorem controlled_block (leaves : Leaves Operator) (artifact : Artifact) (opera
   have tSize : tWidth = axes.length := matched.framed.width
   subst tWidth
   let trace : CircuitTrace.Trace := ⟨axes.length,route,events⟩
-  let value : (Fin axes.length → Bool) → ℂ :=
-    fun bits => (events.toList.map (fun event => diagonalValue artifact axes.length event bits)).prod
+  let value := traceValue operations trace
+  have closed := trace_diagonal_of_blocks operations trace axes blocks matched.framed matched.events distinct
+    (fun entry member => block_diagonal leaves artifact operations equations
+      (matched.original entry member) rfl (matched.distinct distinct entry member))
   have diagonal : HierarchicalDiagonal.At axes.length childOp value :=
-    ⟨childTrace.1,childTrace.2.1,childTrace.2.2.trans
-      (phase_trace leaves artifact operations equations anchor axes gates trace blocks matched distinct)⟩
+    ⟨childTrace.1,childTrace.2.1,childTrace.2.2.trans closed.1⟩
   have presented : physical algebra leaves artifact (childFuel+1) index =
       some (apply d.interface (.control true) [childOp]) := by
     rw [physical_step algebra leaves artifact childFuel index d (.control true) [child] found
@@ -257,19 +356,17 @@ theorem controlled_block (leaves : Leaves Operator) (artifact : Artifact) (opera
   have anchorBit : bits (positions n (anchor::axes) inside 0) = coordinate bits anchor := by
     have room := inside anchor List.mem_cons_self
     simp [positions,coordinate,room]
-  have axisInside : ∀ i ∈ axes, i < n := fun i member => inside i (List.mem_cons_of_mem _ member)
   have tailBits : (fun i : Fin axes.length => bits (positions n (anchor::axes) inside i.succ)) =
-      bits ∘ positions n axes axisInside := by
+      readLabels axes.length axes (coordinate bits) := by
     funext i
-    rfl
-  have factors := phase_trace_product artifact anchor n axes gates trace blocks matched
-    (bits ∘ positions n axes axisInside) bits (fun i room => coordinate_mapped bits axes axisInside i room)
+    have bound : axes[i.val] < n := inside _ (List.mem_cons_of_mem _ (List.getElem_mem i.isLt))
+    simp [readLabels,coordinate,positions,QleisliKernel.Layout.indexAt,bound]
   change (if bits (positions n (anchor::axes) inside 0) = true then
     value (fun i : Fin axes.length => bits (positions n (anchor::axes) inside i.succ)) else 1) * wave bits = _
   rw [anchorBit,tailBits]
-  change (if coordinate bits anchor = true then
-    (trace.events.toList.map (fun e => diagonalValue artifact trace.width e (bits ∘ positions n axes axisInside))).prod
-    else 1) * wave bits = _
+  have factors : value (readLabels axes.length axes (coordinate bits)) =
+      (gates.map (gateFactor (coordinate bits))).prod := by
+    simpa only [matched.word] using closed.2 (coordinate bits)
   rw [factors]
 
 

@@ -55,6 +55,10 @@ development milestones from the scope of their evidence.
 - Check the original ordinary inverse Fourier operand in named QPE. Bind its
   Hadamards to actual leaf bytes and preserve the independently requested
   provider, complete phase schedule, preparation and readout (#353).
+- Use one verifier for standalone Fourier requests and the inverse operator in
+  QPE. Check repeated diagonal bodies once and scale their exact turns by the
+  original repetition count after verifying that they restore their wire order
+  (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

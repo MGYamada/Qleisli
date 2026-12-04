@@ -12,7 +12,7 @@ open CircuitTraceStream (Reads reads_header)
 /-- Leaves are bound to their finite realization, and a positive control is
 bound to the selected diagonal body. Their interfaces come from the original IR. -/
 def atomicBody : Body → Bool
-  | .leaf _ | .dyadicPhase .. | .control _ true => true
+  | .leaf _ | .dyadicPhase .. | .control _ true | .repeatOp .. => true
   | _ => false
 
 def originalAtoms (artifact : Artifact) : Array CircuitTrace.Atom :=
@@ -74,6 +74,8 @@ theorem project_wiring (artifact : Artifact) (i : Nat) (d : Definition) {node : 
     routed,bind,Option.bind,pure]
   cases node.operation <;> rfl
 
+abbrev Blocks := List (CircuitTrace.Event × List Gate)
+
 /-- Each block describes one original atom in its actual ordered coordinates.
 A positive control retains its own checked walk through the diagonal child. -/
 inductive Block (artifact : Artifact) : Option Nat → CircuitTrace.Event → List Gate → Prop where
@@ -91,8 +93,18 @@ inductive Block (artifact : Artifact) : Option Nat → CircuitTrace.Event → Li
       (input : Ports.wireCount d.interface.inputs = axes.length + 1)
       (output : Ports.wireCount d.interface.outputs = axes.length + 1) :
       Block artifact none ⟨index,anchor::axes⟩ gates
-
-abbrev Blocks := List (CircuitTrace.Event × List Gate)
+  | repetition (index child count anchor : Nat) (d : Definition) (axes : List Nat) (gates : List Gate)
+      (found : artifact.definitions[index]? = some d) (body : d.body = .repeatOp count child)
+      (trace : CircuitTrace.Trace) (blocks : Blocks)
+      (origin : Origin artifact (originalAtoms artifact) child trace)
+      (framed : Framed trace axes axes)
+      (events : framedEvents trace axes = blocks.map Prod.fst)
+      (word : gates = blocks.flatMap Prod.snd)
+      (original : ∀ entry ∈ blocks, Block artifact (some anchor) entry.1 entry.2)
+      (distinct : axes.Nodup → ∀ entry ∈ blocks, entry.1.positions.Nodup)
+      (input : Ports.wireCount d.interface.inputs = axes.length)
+      (output : Ports.wireCount d.interface.outputs = axes.length) :
+      Block artifact (some anchor) ⟨index,axes⟩ (gates.map (Gate.scaled count))
 
 structure Matches (artifact : Artifact) (control : Option Nat) (trace : CircuitTrace.Trace)
     (input output : List Nat) (gates : List Gate) (blocks : Blocks) : Prop where
@@ -217,6 +229,18 @@ theorem normalize {artifact : Artifact} {control : Option Nat} {root : Nat}
     rcases List.mem_singleton.mp member with rfl
     obtain ⟨input,output⟩ := read_widths found read
     exact Block.control i child anchor d axes gates found body inner input output
+  | repetition i child count anchor d axes gates found body header inner ih =>
+    have read : Reads artifact (originalAtoms artifact) i axes.length (.atom i) [] :=
+      ⟨d,found,header,project_original artifact i d found (by simp [atomicBody,body])⟩
+    obtain ⟨trace,blocks,origin,matched⟩ := ih
+    obtain ⟨framed,events⟩ := Framed.atomic axes i
+    refine ⟨_,[(⟨i,axes⟩,gates.map (Gate.scaled count))],atom_origin artifact i axes read,
+      framed,events,by simp,?_,by simp⟩
+    intro entry member
+    rcases List.mem_singleton.mp member with rfl
+    obtain ⟨input,output⟩ := read_widths found read
+    exact Block.repetition i child count anchor d axes gates found body trace blocks origin
+      matched.framed matched.events matched.word matched.original matched.distinct input output
   | sequence control i d children input output steps found body header indices links walked ih =>
     have init : Matches artifact control (CircuitTrace.identity input.length) input input [] [] :=
       ⟨Framed.identity input,rfl,rfl,by simp,by simp⟩

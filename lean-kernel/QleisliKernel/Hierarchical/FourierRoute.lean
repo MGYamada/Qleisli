@@ -23,6 +23,15 @@ def Gate.leaf : Gate → Option Nat
   | .hadamard index _ => some index
   | .phase .. => none
 
+/-- Scaling is used only on the emitted phase word of a closed diagonal child. -/
+def Gate.scaled (count : Nat) : Gate → Gate
+  | .hadamard index axis => .hadamard index axis
+  | .phase anchor target j k => .phase anchor target (count*j) k
+
+private def Gate.boundedPhase : Gate → Bool
+  | .hadamard .. => false
+  | .phase _ _ j k => angleValid j k
+
 structure Cursor where
   axes : List Nat
   gates : Array Gate
@@ -89,6 +98,20 @@ private def runBody (artifact : Artifact) (work : Nat)
       let next ← recurse child (some anchor) {state with axes := axes}
       if next.axes == axes then return {next with axes := state.axes} else throw .contract
     | _,_ => throw .contract
+  | .repeatOp count child =>
+    match control with
+    | none => throw .contract
+    | some _ =>
+      if count > 4096 then throw .contract else
+        let checked ← recurse child control {state with gates := #[]}
+        let paid := checked.visits + 24 + 16 * checked.gates.size
+        if paid > work then throw .limit else
+        if checked.axes = state.axes then
+          if state.gates.size + checked.gates.size > 36 then throw .limit else
+            let scaled := checked.gates.map (Gate.scaled count)
+            if scaled.all Gate.boundedPhase then return {state with gates := state.gates ++ scaled, visits := paid}
+            else throw .contract
+        else throw .contract
   | .sequence children =>
     children.toList.foldlM (fun current child => recurse child control current) state
   | .tensor left right =>
@@ -158,6 +181,11 @@ inductive Traverses (artifact : Artifact) : Option Nat → Nat → List Nat → 
       (header : aligned d (anchor::axes).length = true)
       (inner : Traverses artifact (some anchor) child axes axes gates) :
       Traverses artifact none i (anchor::axes) (anchor::axes) gates
+  | repetition (i child count anchor : Nat) (d : Definition) (axes : List Nat) (gates : List Gate)
+      (found : artifact.definitions[i]? = some d) (body : d.body = .repeatOp count child)
+      (header : aligned d axes.length = true)
+      (inner : Traverses artifact (some anchor) child axes axes gates) :
+      Traverses artifact (some anchor) i axes axes (gates.map (Gate.scaled count))
   | sequence (control : Option Nat) (i : Nat) (d : Definition) (children : Array Nat)
       (input output : List Nat) (steps : List Segment)
       (found : artifact.definitions[i]? = some d) (body : d.body = .sequence children)
@@ -300,6 +328,50 @@ private theorem runBody_traverses (artifact : Artifact) (work : Nat)
         have same := beq_iff_eq.mp same
         simpa only [inside,same] using reached
       next changed => contradiction
+  case repeatOp count child =>
+    cases control with
+    | none => contradiction
+    | some anchor =>
+      by_cases tooLarge : count > 4096
+      · simp [tooLarge] at done
+      simp only [tooLarge,if_false] at done
+      let start : Cursor := {before with gates := #[]}
+      change (recurse child (some anchor) start >>= fun next =>
+        let paid := next.visits + 24 + 16 * next.gates.size
+        if paid > work then .error .limit else
+        if next.axes = before.axes then
+          if before.gates.size + next.gates.size > 36 then .error .limit else
+            let scaled := next.gates.map (Gate.scaled count)
+            if scaled.all Gate.boundedPhase then
+              .ok {before with gates := before.gates ++ scaled, visits := paid}
+            else .error .contract
+        else .error .contract) = .ok after at done
+      cases result : recurse child (some anchor) start with
+      | error e => simp [result,bind,Except.bind] at done
+      | ok next =>
+        simp only [result,bind,Except.bind] at done
+        split at done
+        next tooMuch => contradiction
+        next paid =>
+          split at done
+          next restored =>
+            split at done
+            next tooMany => contradiction
+            next within =>
+              split at done
+              next legal =>
+                cases Except.ok.inj done
+                obtain ⟨increased,_,read,appended,walked⟩ := sound child (some anchor) start next result available
+                have actualWord : next.gates.toList = read := by simpa [start] using appended
+                refine ⟨?_,Nat.le_of_not_gt paid,read.map (Gate.scaled count),?_,
+                  .repetition index child count anchor d before.axes read found body header ?_⟩
+                · change before.visits ≤ next.visits + 24 + 16 * next.gates.size
+                  change before.visits ≤ next.visits at increased
+                  omega
+                · simp [Array.toList_append,Array.toList_map,actualWord]
+                · simpa only [start,restored] using walked
+              next invalid => contradiction
+          next changed => contradiction
   case sequence children =>
     obtain ⟨increased,within,steps,indices,links,appended,walked⟩ :=
       fold_traverses artifact work control recurse (fun i => sound i control) children.toList before after available done
@@ -438,6 +510,11 @@ private theorem control_gates {artifact : Artifact} {mode : Option Nat} {root : 
   | leaf => simp
   | phase => simp
   | control => simp
+  | repetition i child count anchor d axes gates found body header inner ih =>
+    intro selected picked gate appears
+    obtain ⟨before,inWord,rfl⟩ := List.mem_map.mp appears
+    obtain ⟨axis,j,k,rfl⟩ := ih selected picked before inWord
+    exact ⟨axis,count*j,k,rfl⟩
   | sequence control i d children input output steps found body header indices links childrenWalk ih =>
     intro anchor chosen gate occurs
     obtain ⟨step,member,shown⟩ := List.mem_flatMap.mp occurs
@@ -471,6 +548,7 @@ theorem Traverses.header {artifact : Artifact} {mode : Option Nat} {root : Nat}
     | leaf _ _ d _ found _ header => exact ⟨d,found,header⟩
     | phase _ _ _ _ _ _ d found _ header => exact ⟨d,found,header⟩
     | control _ _ _ d _ _ found _ header => exact ⟨d,found,header⟩
+    | repetition _ _ _ _ d _ _ found _ header _ => exact ⟨d,found,header⟩
     | sequence _ _ d _ _ _ _ found _ header => exact ⟨d,found,header⟩
     | tensor _ _ _ _ d _ _ _ _ _ _ found _ header => exact ⟨d,found,header⟩
     | route _ _ d _ _ found header => exact ⟨d,found,header⟩

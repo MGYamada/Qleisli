@@ -1496,6 +1496,22 @@ PATHS['hierarchy-inspect']['tests'].extend(
      {'path': 'tests/hierarchical_host.rs',
       'test': 'native_actual_counts_premises_and_encodings_are_checked'}]
 )
+PATHS['hierarchy-fourier']['source_bindings'].extend([
+    {'path': 'lean-kernel/QleisliKernel/Hierarchical/FourierRoot.lean',
+     'markers': ['let routed ← inspectRouted artifact root request (remaining-orderVisits)',
+                 'theorem inspectScheduled_conditions']},
+    {'path': 'lean-kernel/QleisliKernel/Hierarchical/FourierRoute.lean',
+     'markers': ['checked.gates.map (Gate.scaled count)',
+                 'theorem inspect_traverses']},
+    {'path': 'lean/Qleisli/HierarchicalFourierRoutePhase.lean',
+     'markers': ['theorem block_diagonal', 'HierarchicalDiagonal.apply_power_at']},
+    {'path': 'lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean',
+     'markers': ['| .fourier _ c => c.binding.hadamards']},
+])
+PATHS['hierarchy-fourier']['tests'].append(
+    {'path': 'tests/qft_hierarchy.rs', 'test': 'native_fourier_request_faults'}
+)
+
 PATHS['hierarchy-qpe']['source_bindings'].extend(
     [{'path': 'lean-kernel/QleisliKernel/Hierarchical/CircuitTrace.lean',
       'markers': ['def summarizeProjected',
@@ -1514,7 +1530,7 @@ PATHS['hierarchy-qpe']['source_bindings'].extend(
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
       'markers': ['match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation',
                   'CircuitTraceStream.inspectOrdered_walks',
-                  'FourierRoot.inspectRouted artifact view.child request remaining']},
+                  'let fourier ← FourierRoot.inspectScheduled artifact view.child ⟨width,view.forward.interface⟩ order remaining']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/FourierRoot.lean',
       'markers': ['let selected ← FourierRoute.inspect artifact root request.width (remaining-cost)',
                   'theorem inspectRouted_conditions']},
@@ -1529,7 +1545,7 @@ PATHS['hierarchy-qpe']['source_bindings'].extend(
                   'theorem inspectOrdered_walks']},
      {'path': 'lean/Qleisli/HierarchicalQpeSchedule.lean',
       'markers': ['HierarchicalCircuitTraceStream.walks_evaluates',
-                  'HierarchicalFourierRoute.inspect_evaluates leaves artifact operations actual']}]
+                  'HierarchicalFourierRoute.inspectScheduled_evaluates leaves']}]
 )
 PATHS['hierarchy-qpe']['tests'].extend(
     [{'path': 'src/frontend/specialize/qpe.rs',

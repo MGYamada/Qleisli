@@ -116,7 +116,7 @@ def Core.pairs : Core → List Nat
   | _ => []
 
 def Core.hadamards : Core → List Nat
-  | .fourier _ c => c.binding.body.requests.map Hadamard.Request.leafIndex
+  | .fourier _ c => c.binding.hadamards
   | .qpeInstrument p c =>
     ((p.packet.circuit.candidate.hadamards.toList.map (·.index)) ++
       c.circuit.schedule.inverse.fourier.hadamards).eraseDups
@@ -160,7 +160,7 @@ def Core.extra (sparseCoefficients : Bool) : Core → Finite.WorkM Unit
     HierarchicalFinite.checkPairs p.artifact p.request p.pairs c.binding.requests
     HierarchicalFinite.checkControls p.artifact p.controls sparseCoefficients
   | .fourier p c => HierarchicalFinite.checkHadamards p.artifact
-      (c.binding.body.requests.map Hadamard.Request.leafIndex)
+      (c.binding.hadamards)
   | .instrument p c => HierarchicalFinite.checkPairs p.packet.artifact
       p.request.circuit p.packet.pairs c.circuit.binding.requests
   | .qpeInstrument p c => do

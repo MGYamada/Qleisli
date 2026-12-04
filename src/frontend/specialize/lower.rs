@@ -83,9 +83,6 @@ impl HierarchyProposal {
             .as_ref()
             .map_or(self, |transport| &transport.original)
     }
-    pub(super) fn has_factored_fourier(&self) -> bool {
-        self.fourier_transport.is_some()
-    }
     pub(super) fn validate_fourier_transport(&self) -> Result<()> {
         fourier_transport::validate(self)
     }

@@ -1,5 +1,6 @@
 import Qleisli.HierarchicalFourierRoutePhase
 import Qleisli.HierarchicalHadamard
+import QleisliKernel.Hierarchical.FourierRoot
 
 /-! Exact Fourier matrix of the original hierarchical operator accepted by the coordinate walk.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
@@ -118,5 +119,26 @@ theorem inspect_evaluates (leaves : Leaves Operator) (artifact : Artifact) (oper
   have fourier := HierarchicalFourierWord.trace_fourier_matrix operations trace
     (pending.gates.map Gate.event) (available-routed) compared wordCheck route _ ordered agrees
   exact ⟨fuel,op,evaluated,atTrace.1,atTrace.2.1,atTrace.2.2.trans fourier⟩
+
+/-- The finite reader equations for a routed Fourier request fix the selected
+bytes and bind the operations to the actual artifact. -/
+def ScheduledEquations (leaves : Leaves Operator) (artifact : Artifact)
+    (pending : FourierRoot.ScheduledPending) : Prop :=
+  ∃ operations, AtomEquations leaves artifact (originalAtoms artifact) operations ∧
+    HadamardLeaves leaves artifact pending.routed.selected.gates.toList
+
+theorem inspectScheduled_evaluates (leaves : Leaves Operator) (artifact : Artifact)
+    (root : Nat) (request : FourierRoot.Request) (order : Array Nat) (remaining : Nat)
+    (pending : FourierRoot.ScheduledPending)
+    (accepted : FourierRoot.inspectScheduled artifact root request order remaining = .ok pending)
+    (equations : ScheduledEquations leaves artifact pending) :
+    ∃ fuel op, HierarchicalFiniteEvaluation.physical algebra leaves artifact fuel root = some op ∧
+      op.inputWidth = request.width ∧ op.outputWidth = request.width ∧
+      matrixAt request.width request.width op = HierarchicalFourier.fourier request.width := by
+  obtain ⟨operations,actual,hadamards⟩ := equations
+  have routed := (FourierRoot.inspectScheduled_conditions _ _ _ _ _ _ accepted).2
+  obtain ⟨_,_,_,d,_,_,read⟩ := FourierRoot.inspectRouted_conditions _ _ _ _ _ routed
+  have fixed := phaseFixed_from_leaves leaves artifact operations actual _ hadamards
+  exact inspect_evaluates leaves artifact operations actual root request.width _ pending.routed.selected read fixed
 
 end Qleisli.HierarchicalFourierRoute
