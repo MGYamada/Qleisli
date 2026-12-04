@@ -496,6 +496,19 @@ private theorem finishPrepared_conditions (optimized : Bool) (artifact : Artifac
         exact ⟨Nat.le_of_not_gt charged,
           by simpa only [subjectAfterHeaders_eq optimized artifact headers ref value found] using complete⟩
 
+/-- Prepared sequence, power, inverse and control meanings inspect the
+referenced headers by ordered comparison or a linear wire count. Layout
+validation of those references was charged by preparation. -/
+private def Subject.preparedHeaderCost (artifact : Artifact) (value : Subject) : Nat :=
+  let full := value.headerCost sideCharge artifact
+  match value with
+  | .meaning m => match m.body with
+    | .sequence _ | .inverse _ | .control _ _ | .power _ _ =>
+      min full (value.interface.charge + value.references.foldl
+        (fun sum ref => sum + 1 + NodeTyping.refCost sideFields artifact ref) 0)
+    | _ => full
+  | .encoding _ => full
+
 private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) : Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
   match subject artifact ref with
@@ -505,7 +518,8 @@ private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) : 
     if initial > remaining then .error .limit else
     let scan := initial + value.headerCost sideScan artifact
     if scan > remaining then .error .limit else
-    let original := fullCharge artifact value
+    let original := scan +
+      16 * (1 + value.bodyCharge + value.preparedHeaderCost artifact) + value.mapsCost artifact
     let legacy := preparedCharge original value.interface
     let upper := value.mapAttempts Ports.identityAttemptUpper artifact
     if legacy ≤ remaining && legacy + upper > remaining then

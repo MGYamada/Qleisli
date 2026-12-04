@@ -63,7 +63,8 @@
         "observations/attempt-05-sized-fourier.json"
       ],
       "reports": [
-        "observations/native-compatibility-samples.json"
+        "observations/native-compatibility-samples.json",
+        "observations/ordinary-caller-provider.json"
       ]
     }
   ]

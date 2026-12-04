@@ -234,6 +234,7 @@ impl HierarchyProposal {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{ElaboratedProgram, lower::lower_ordinary_for_test};
     use super::*;
     use crate::frontend::compile::{OperationBinding, ParsedProgram};
     use crate::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
@@ -268,6 +269,16 @@ mod tests {
         fourier: Option<FourierSource<'_>>,
         entry: &str,
     ) -> HierarchyProposal {
+        elaborate_qpe(n, m, (j, 3), fourier, entry).lower().unwrap()
+    }
+
+    fn elaborate_qpe(
+        n: u32,
+        m: u32,
+        phase: (u32, u32),
+        fourier: Option<FourierSource<'_>>,
+        entry: &str,
+    ) -> ElaboratedProgram {
         let modules = [
             ("measurement", "corpus/sized/measured_qpe/measurement.qli"),
             (
@@ -310,14 +321,16 @@ mod tests {
                     "U".into(),
                     OperationBinding::new(
                         "evolution::evolve",
-                        BTreeMap::from([("n".into(), n), ("j".into(), j), ("d".into(), 3)]),
+                        BTreeMap::from([
+                            ("n".into(), n),
+                            ("j".into(), phase.0),
+                            ("d".into(), phase.1),
+                        ]),
                     ),
                 )]),
             )
             .unwrap()
             .elaborate()
-            .unwrap()
-            .lower()
             .unwrap()
     }
     // This freezes a previously chosen provider graph for mutation regressions.
@@ -652,6 +665,60 @@ mod tests {
                     .unwrap_err()
                     .code,
                 "contract"
+            );
+        }
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn ordinary_qpe_binds_a_separately_elaborated_caller_provider() {
+        use crate::interchange::native::CoefficientParadigm;
+
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
+            crate::edition::Edition::E2026,
+        );
+        for (n, m) in [(1, 3), (4, 3), (5, 3), (8, 2)] {
+            let elaborate = |phase| {
+                elaborate_qpe(
+                    n,
+                    m,
+                    phase,
+                    Some(FourierSource::Standard),
+                    "measurement::qpe",
+                )
+            };
+            // The caller's provider is elaborated separately before the actual
+            // artifact. Its turn of 2/16 is exact and has different syntax.
+            let caller = lower_ordinary_for_test(&elaborate((2, 4))).unwrap();
+            let request = caller.comparison_request();
+            let actual = lower_ordinary_for_test(&elaborate((1, 3))).unwrap();
+            assert_ne!(request, actual.comparison_request());
+            let check = |proposal: &HierarchyProposal| {
+                kernel.check_instrument_native_in_paradigm(
+                    proposal.payload(),
+                    request,
+                    CoefficientParadigm::RInfinity,
+                )
+            };
+            let checked = check(&actual).unwrap_or_else(|err| panic!("n={n}, m={m}: {err}"));
+            assert_eq!(checked.payload(), actual.payload());
+            let changed = lower_ordinary_for_test(&elaborate((3, 3))).unwrap();
+            let refused = check(&changed).unwrap_err();
+            assert_eq!(refused.code, "contract", "n={n}, m={m}: {refused}");
+            assert!(
+                refused
+                    .message
+                    .contains("Lean composition-instrument checking")
+            );
+            eprintln!(
+                "target_bits={n} precision_bits={m} structural_work={} exact_work={} changed_provider={}",
+                checked.structural_work(),
+                checked.exact_work(),
+                refused.message,
             );
         }
     }

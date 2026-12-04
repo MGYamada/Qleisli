@@ -393,6 +393,17 @@ private theorem finishPrepared_conditions (optimized : Bool) (artifact : Artifac
       exact ⟨Nat.le_of_not_gt charged,
         by simpa only [preparedConditions_eq optimized artifact headers definition valid] using complete⟩
 
+/-- Prepared sequence, power, inverse and control bodies use ordered header
+comparisons. The control frame adds one owner and one wire; its freshness
+scans each child side once. Preparation has already validated the references. -/
+private def preparedHeaderCost (artifact : Artifact) (definition : Definition) : Nat :=
+  let full := headerCost sideCharge artifact definition
+  match definition.body with
+  | .sequence _ | .repeatOp _ _ | .inverse _ | .control _ _ =>
+    min full (definition.interface.charge + definition.body.references.foldl
+      (fun sum ref => sum + 1 + refCost sideFields artifact ref) 0)
+  | _ => full
+
 private def preparedCheck (artifact : Artifact) (index remaining : Nat) : Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
   match artifact.definitions[index]? with
@@ -403,7 +414,8 @@ private def preparedCheck (artifact : Artifact) (index remaining : Nat) : Except
     let scan := initial + headerCost sideScan artifact definition
     if scan > remaining then .error .limit else
     let maps := mapsCost artifact definition
-    let original := scan + 16 * (1 + definition.body.charge + headerCost sideCharge artifact definition) + maps
+    let original := scan +
+      16 * (1 + definition.body.charge + preparedHeaderCost artifact definition) + maps
     let legacy := preparedCharge original definition.interface
     -- This raw-size guard does not run an identity selector. If the old route
     -- fits but optional full scan/fallback could reach the boundary, retain

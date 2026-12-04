@@ -2442,6 +2442,20 @@ fn lower_inner<'a>(
     native_operations: &'a [NativeOperation<'a>],
     controls: bool,
 ) -> Result<HierarchyProposal> {
+    fourier_transport::propose(lower_ordinary(source, native_operations, controls)?)
+}
+
+#[cfg(test)]
+pub(super) fn lower_ordinary_for_test(source: &ElaboratedProgram) -> Result<HierarchyProposal> {
+    source.require_unrefined()?;
+    lower_ordinary(source, &[], false)
+}
+
+fn lower_ordinary<'a>(
+    source: &'a ElaboratedProgram,
+    native_operations: &'a [NativeOperation<'a>],
+    controls: bool,
+) -> Result<HierarchyProposal> {
     source.require_function_contracts()?;
     if controls {
         check_profile_for(source, true)?;
@@ -2691,5 +2705,5 @@ fn lower_inner<'a>(
     if instrument {
         preservation::validate(&result)?;
     }
-    fourier_transport::propose(result)
+    Ok(result)
 }

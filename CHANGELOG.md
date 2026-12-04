@@ -20,6 +20,9 @@ development milestones from the scope of their evidence.
   the structural work of checking measured QPE (#353).
 - Index nonzero row entries during exact sparse matrix multiplication and prove
   equality with the complete ordered dot product (#353).
+- Charge prepared sequence, power, inverse and control references for ordered
+  header comparisons. The ordinary measured QPE checker verifies a separately
+  elaborated caller request at target width five and precision three (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when
