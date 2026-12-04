@@ -91,6 +91,16 @@ def stepEventWithin (maxBits : Nat) (dependencies : List Dependency)
 
 def stepEvent := stepEventWithin Exact.maxDenseBits
 
+theorem stepEvent_pure (dependencies : List Dependency)
+    (recurse : List Event → History → WorkM (List History)) (operation : Semantics.Raw.Event)
+    (history : History) :
+    stepEvent dependencies recurse (.pure operation) history = (do
+      exactWork (Exact.charge 1)
+      let operator ← Raw.ProtectedEvaluation.eventMatrix dependencies operation
+      let actual ← exactWork (Exact.Matrix.composeWork operator history.operator)
+      return [{history with operator := actual}]) := by
+  simp only [stepEvent,stepEventWithin,eventMatrixWithin,Nat.lt_irrefl,↓reduceIte,apply,bind_assoc,pure_bind]
+
 def runEventsWithin (maxBits : Nat) (dependencies : List Dependency) (fuel : Nat) :
     List Event → History → WorkM (List History) :=
   Nat.rec (fun _ _ => throw .limit) (fun _ recurse events initial =>

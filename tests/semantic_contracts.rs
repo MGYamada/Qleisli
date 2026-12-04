@@ -697,7 +697,7 @@ fn capacity_and_shared_work_exhaustion_fail_closed() {
     }
     assert!(matches!(too_deep.bits(), Err(ContractError::Limit(_))));
     let mut too_wide = BasisType::Bit;
-    for _ in 0..7 {
+    for _ in 0..8 {
         too_wide = BasisType::pair(BasisType::Bit, too_wide);
     }
     assert!(matches!(too_wide.bits(), Err(ContractError::Limit(_))));

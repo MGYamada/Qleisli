@@ -150,7 +150,7 @@ fn reject_unknown_envelopes_dimensions_counts_and_json_ambiguities() {
             "{bad}"
         );
     }
-    for (rows, cols) in [(0, 1), (1, 0), (129, 1), (1, 129), (u64::MAX, 1)] {
+    for (rows, cols) in [(0, 1), (1, 0), (257, 1), (1, 257), (u64::MAX, 1)] {
         assert_eq!(
             decode(
                 envelope(rows, cols, &one).as_bytes(),

@@ -10,11 +10,11 @@ open QleisliKernel.Semantics.ObservingFunction QleisliKernel.Semantics.Observati
 open QleisliKernel.Semantics.Exact QleisliKernel.Raw.BranchFunction QleisliKernel.Finite
 open Qleisli.Semantics.ObservingFunction
 
-theorem reconstruct_denotes (dependencies : List QleisliKernel.Semantics.Finite.Dependency)
+theorem reconstruction_denotes (dependencies : List QleisliKernel.Semantics.Finite.Dependency)
     (program : Program) (closed : program.classicalInputs = []) (actual : Matrix)
-    (work left : Nat) (ok : (reconstruct dependencies program).run work = (.ok actual,left)) :
+    (checked : Reconstruction dependencies program actual) :
     BodyMeaning dependencies program actual := by
-  rcases reconstruct_execution _ _ _ _ _ ok with ⟨checked,initial,history,a,b,c,d,hv,hi,he,hm,hh⟩
+  rcases checked with ⟨checked,initial,history,a,b,c,d,hv,hi,he,hm,hh⟩
   have original := (QleisliKernel.Raw.Observation.verify_conditions _ _ _ _ _ hv).2.2
   have identity := Qleisli.Exact.identity_meaning _ _ hi
   have run := Instrument.Denotation.run_reference _ _ _ _ _ _ _ he
@@ -23,6 +23,12 @@ theorem reconstruct_denotes (dependencies : List QleisliKernel.Semantics.Finite.
   · exact ⟨identity.2.1,identity.2.2.1,fun row col hr hc => identity.2.2.2 row col
       (identity.2.1 ▸ hr) (identity.2.2.1 ▸ hc)⟩
   · simpa [Instrument.Denotation.reference,closed,hm,hh] using run
+
+theorem reconstruct_denotes (dependencies : List QleisliKernel.Semantics.Finite.Dependency)
+    (program : Program) (closed : program.classicalInputs = []) (actual : Matrix)
+    (work left : Nat) (ok : (reconstruct dependencies program).run work = (.ok actual,left)) :
+    BodyMeaning dependencies program actual :=
+  reconstruction_denotes dependencies program closed actual (reconstruct_execution _ _ _ _ _ ok)
 
 theorem checkEntry_semantics (before : List Receipt) (input : Input) (binding : Binding)
     (receipt : Receipt) (work left : Nat)

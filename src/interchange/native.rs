@@ -83,6 +83,7 @@ pub(crate) struct Subject {
     checker: PathBuf,
     decisions: Option<DecisionLog>,
     finite_selection: Option<FiniteChoice>,
+    exact_work_limit: usize,
 }
 
 impl Subject {
@@ -527,7 +528,11 @@ impl Kernel {
                 ));
             }
         };
-        let subject = self.subject(program.artifact(), program.request())?;
+        let subject = self.subject_with_work(
+            program.artifact(),
+            program.request(),
+            program.native.subject.exact_work_limit,
+        )?;
         let native = Self::submit_subject(
             subject,
             mode,
@@ -639,6 +644,15 @@ impl Kernel {
     }
 
     fn subject(&self, artifact: &[u8], request: Option<&[u8]>) -> Result<Arc<Subject>> {
+        self.subject_with_work(artifact, request, crate::contract::DEFAULT_EXACT_WORK)
+    }
+
+    fn subject_with_work(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        exact_work_limit: usize,
+    ) -> Result<Arc<Subject>> {
         if artifact.is_empty()
             || artifact.len() > 16 << 20
             || request.is_some_and(|r| r.is_empty() || r.len() > 16 << 20)
@@ -656,6 +670,7 @@ impl Kernel {
             checker,
             decisions: self.decisions.clone(),
             finite_selection: self.finite_selection,
+            exact_work_limit,
         }))
     }
 
@@ -698,13 +713,21 @@ impl Kernel {
         let request = &subject.request;
         let mode = VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?;
         let (packet, scope) = Self::encode_subject(&subject, view)?;
+        let work = if mode.base == Mode::Contract && scope == Scope::Execution {
+            subject.exact_work_limit
+        } else {
+            crate::contract::DEFAULT_EXACT_WORK
+        };
         let decision = runtime::check_mode(
             subject.checker(),
             packet,
-            request.is_some(),
-            &mode.argument(),
-            scope,
-            subject.edition,
+            mode,
+            runtime::Invocation {
+                requested: request.is_some(),
+                scope,
+                edition: subject.edition,
+                work,
+            },
         )?;
         if let Some(decisions) = &subject.decisions {
             decisions.record(

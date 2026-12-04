@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::{Error, Result, contract_error, native::Kernel};
 use crate::AcceptedProgram;
 use crate::contract::exact::{Budget, Matrix};
-use crate::contract::{BasisType, ContractError, DEFAULT_EXACT_WORK};
+use crate::contract::{BasisType, ContractError, DEFAULT_EXACT_WORK, WIDE_PURE_LEAF_EXACT_WORK};
 use crate::ir::QuantumPort;
 
 /// Independently requested exact domain, codomain and ordered owner ports.
@@ -61,6 +61,14 @@ impl PureBoundary {
 
     pub fn output(&self) -> &QuantumPort {
         &self.output
+    }
+
+    fn work_limit(&self) -> usize {
+        if self.input.shape.bits == 8 && self.output.shape.bits == 8 {
+            WIDE_PURE_LEAF_EXACT_WORK
+        } else {
+            DEFAULT_EXACT_WORK
+        }
     }
 }
 
@@ -245,7 +253,8 @@ fn check_leaf(
     budget: &mut Budget,
     original: Option<&AcceptedProgram>,
 ) -> Result<CheckedPureLeaf> {
-    if budget.remaining() > DEFAULT_EXACT_WORK {
+    let ceiling = boundary.work_limit();
+    if budget.remaining() > ceiling {
         return Err(Error::limit(
             "pure leaf budget exceeds the shared exact-work ceiling",
         ));
@@ -261,7 +270,18 @@ fn check_leaf(
     }
     let payload = original.map_or(payload, AcceptedProgram::artifact);
     let meaning = Arc::new(meaning.clone());
-    let program = kernel.check_pure_leaf(payload, boundary, Arc::clone(&meaning), original)?;
+    let native_work = if ceiling == WIDE_PURE_LEAF_EXACT_WORK {
+        before
+    } else {
+        ceiling
+    };
+    let program = kernel.check_pure_leaf(
+        payload,
+        boundary,
+        Arc::clone(&meaning),
+        original,
+        native_work,
+    )?;
     budget
         .charge(program.native_exact_work())
         .map_err(ContractError::from)

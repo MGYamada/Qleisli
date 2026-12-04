@@ -15,7 +15,7 @@ def minNumerator : Int := -(2 ^ 127)
 def maxNumerator : Int := 2 ^ 127 - 1
 def maxExponent : Nat := 126
 def maxInputExponent : Nat := 2 ^ 32 - 1
-def maxDenseBits : Nat := 7
+def maxDenseBits : Nat := 8
 def maxDimension : Nat := 2 ^ maxDenseBits
 
 def numeratorValid (n : Int) : Bool := minNumerator ≤ n && n ≤ maxNumerator
@@ -179,6 +179,9 @@ abbrev WorkM := ExceptT Error (StateM Nat)
 
 /-- Initial exact-work allowance shared by ordinary and source-qmatch decisions. -/
 def _root_.QleisliKernel.exactWorkLimit : Nat := 20000000
+
+/-- Shared allowance for a directly checked square eight-bit pure leaf. -/
+def _root_.QleisliKernel.widePureLeafWorkLimit : Nat := 40000000
 
 def charge (amount : Nat) : WorkM Unit := fun remaining =>
   if amount > remaining then (.error .workLimit, remaining)
@@ -365,11 +368,56 @@ private theorem smallExponents_bound (v : Scalar) (safe : smallExponents v = tru
   · exact safe.1.2
   · exact safe.2
 
-/-- Matrix coefficients are often zero. Check the other coefficient's
-exponents before omitting the zero products, since raw scalars can be malformed. -/
+theorem make_valid (n : Int) (e : Nat) (x : Coefficient) (ok : Coefficient.make n e = .ok x) :
+    Coefficient.valid x = true := by
+  unfold Coefficient.make at ok
+  split at ok
+  · cases ok
+  · split at ok
+    · cases ok
+    · dsimp only at ok
+      split at ok <;> simp_all
+
+theorem coefficient_mul_valid (x y value : Coefficient) (ok : Coefficient.mul x y = .ok value) :
+    Coefficient.valid value = true := by
+  unfold Coefficient.mul at ok
+  cases found : checkedInt (x.numerator*y.numerator) with
+  | error error =>
+    rw [found] at ok
+    cases ok
+  | ok numerator =>
+    rw [found] at ok
+    exact make_valid _ _ _ ok
+
+private def real (x : Coefficient) : Scalar :=
+  ⟨x,.integer 0,.integer 0,.integer 0⟩
+
+private def multiplyReal (x y : Coefficient) : Except Error Scalar :=
+  (Coefficient.mul x y).map real
+
+private theorem multiplyReal_equiv (x y : Coefficient) (hx : x.exponent ≤ maxInputExponent)
+    (hy : y.exponent ≤ maxInputExponent) : multiplyReal x y = Scalar.mul (real x) (real y) := by
+  cases h : Coefficient.mul x y with
+  | error failure =>
+    simp [multiplyReal,real,Scalar.mul,coefficientPairs,show List.range 4 = [0,1,2,3] by decide,
+      multiplyTerm,Scalar.zero,Scalar.get,bind,Except.bind,Except.map,h]
+  | ok value =>
+    have addZero := coefficient_add_zero value (coefficient_mul_valid _ _ _ h)
+    simp [multiplyReal,real,Scalar.mul,coefficientPairs,show List.range 4 = [0,1,2,3] by decide,
+      multiplyTerm,Scalar.zero,Scalar.get,Scalar.set,bind,Except.bind,pure,Except.pure,Except.map,h,addZero,
+      coefficient_mul_zero x hx,coefficient_zero_mul y hy,coefficient_zero_add,
+      show Coefficient.mul (.integer 0) (.integer 0) = .ok (.integer 0) from rfl,
+      show Coefficient.mul (.integer 0) (.integer 2) = .ok (.integer 0) from rfl,
+      show Coefficient.neg (.integer 0) = .ok (.integer 0) from rfl]
+
+/-- The matrix evaluator can skip zero terms and retain a single real dyadic
+product when both operands have exactly that form. The exponent guards keep
+the same arithmetic failures for malformed raw scalars. -/
 def mulZeroFast (a b : Scalar) : Except Error Scalar :=
   if a == Scalar.zero && smallExponents b then .ok Scalar.zero
   else if b == Scalar.zero && smallExponents a then .ok Scalar.zero
+  else if a == real a.a && b == real b.a && a.a.exponent ≤ maxInputExponent && b.a.exponent ≤ maxInputExponent then
+    multiplyReal a.a b.a
   else Scalar.mul a b
 
 theorem mulZeroFast_equiv (a b : Scalar) : mulZeroFast a b = Scalar.mul a b := by
@@ -384,7 +432,12 @@ theorem mulZeroFast_equiv (a b : Scalar) : mulZeroFast a b = Scalar.mul a b := b
       obtain ⟨zero,safe⟩ := Bool.and_eq_true_iff.mp h
       rw [beq_iff_eq.mp zero]
       exact (scalar_mul_zero a (smallExponents_bound a safe)).symm
-    · rfl
+    · split
+      · rename_i inputs
+        simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at inputs
+        have fast := multiplyReal_equiv a.a b.a inputs.1.2 inputs.2
+        exact fast.trans (by rw [← inputs.1.1.1,← inputs.1.1.2])
+      · rfl
 
 def Matrix.composeWork (x y : Matrix) : WorkM Matrix := do
   if x.cols ≠ y.rows then throw .shapeMismatch
@@ -457,16 +510,6 @@ theorem checkedInt_value (n value : Int) (ok : checkedInt n = .ok value) : value
   unfold checkedInt at ok
   split at ok <;> simp_all
 
-theorem make_valid (n : Int) (e : Nat) (x : Coefficient) (ok : Coefficient.make n e = .ok x) :
-    Coefficient.valid x = true := by
-  unfold Coefficient.make at ok
-  split at ok
-  · cases ok
-  · split at ok
-    · cases ok
-    · dsimp only at ok
-      split at ok <;> simp_all
-
 theorem charge_success (amount remaining : Nat) (enough : amount ≤ remaining) :
     (charge amount).run remaining = (.ok (), remaining - amount) := by
   change (if remaining < amount then (Except.error Error.workLimit, remaining)
@@ -491,11 +534,6 @@ theorem checkedInt_valid (n value : Int) (ok : checkedInt n = .ok value) :
     numeratorValid value = true := by
   unfold checkedInt at ok
   split at ok <;> simp_all
-
-theorem coefficient_mul_valid (x y z : Coefficient)
-    (ok : Coefficient.mul x y = .ok z) : Coefficient.valid z = true := by
-  obtain ⟨n, _, result⟩ := bind_success _ _ z ok
-  exact make_valid n (x.exponent + y.exponent) z result
 
 theorem coefficient_add_valid (x y z : Coefficient)
     (vx : Coefficient.valid x = true) (vy : Coefficient.valid y = true)

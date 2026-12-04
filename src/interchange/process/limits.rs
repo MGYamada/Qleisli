@@ -42,19 +42,21 @@ impl TransportLimits {
         )
     }
 
-    pub(in crate::interchange) fn invoke_reply<T>(
+    pub(in crate::interchange) fn invoke_reply_with_work<T>(
         self,
         executable: &std::path::Path,
         packet: Vec<u8>,
         mode: &str,
+        work: usize,
         decode: impl FnOnce(&[u8]) -> super::Result<super::Reply<T>>,
     ) -> super::Result<super::Reply<T>> {
-        super::invoke_reply(
+        super::invoke_reply_with_work(
             executable,
             packet,
             mode,
             self.timeout,
             self.response_bytes,
+            work,
             decode,
         )
     }

@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use super::exact::Budget;
 use super::function::RetainedIdentity;
-use super::{BasisType, ContractError, MAX_CONTRACT_BITS};
+use super::{BasisType, ContractError};
 use crate::interchange::native::{AcceptedProgram, Kernel, NativeChecked};
 use crate::ir::RawProgram;
 
 const MAX_NODES: usize = 4096;
 const MAX_DEPTH: usize = 64;
+const MAX_QUANTUM_BITS: usize = 7;
 
 /// Untrusted prefix result-tree atoms. Validate a complete tree with
 /// [`InstrumentSignature::new`] before using it as request data.
@@ -87,7 +88,7 @@ impl Signature {
                     quantum_width = quantum_width
                         .checked_add(basis_width(basis, budget)?)
                         .ok_or(ContractError::Limit("instrument quantum width overflow"))?;
-                    if quantum_width > MAX_CONTRACT_BITS {
+                    if quantum_width > MAX_QUANTUM_BITS {
                         return Err(ContractError::Limit(
                             "instrument output exceeds seven quantum bits",
                         ));
@@ -152,7 +153,7 @@ fn basis_width(basis: &BasisType, budget: &mut Budget) -> Result<usize, Contract
         width = width
             .checked_add(extra)
             .ok_or(ContractError::Limit("instrument basis width overflow"))?;
-        if width > MAX_CONTRACT_BITS {
+        if width > MAX_QUANTUM_BITS {
             return Err(ContractError::Limit(
                 "instrument basis exceeds seven quantum bits",
             ));

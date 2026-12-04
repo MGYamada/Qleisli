@@ -146,9 +146,10 @@ private def adapter {α : Type} (result : Except String α) : QleisliKernel.Fini
 
 /-- Read the published description under the same shared work ceiling. Nested
 coefficient fields are inspected after the four-per-entry charge, as in Rust. -/
-def readMatrixValue (value : Json) : QleisliKernel.Finite.WorkM Matrix := do
+def readMatrixValue (value : Json) (limit : Nat := QleisliKernel.exactWorkLimit) :
+    QleisliKernel.Finite.WorkM Matrix := do
   let work ← get
-  QleisliKernel.Finite.guard (work ≤ QleisliKernel.exactWorkLimit) .limit
+  QleisliKernel.Finite.guard (work ≤ limit) .limit
   adapter (fields value ["format","version","domain","rows","cols","entries"])
   let profile ← adapter (do
     return (← (← field value "format").getStr?) == "qleisli.finite-matrix" &&

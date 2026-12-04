@@ -246,7 +246,10 @@ def contracts(probe):
         original = inner(source['artifact'], request)
         view = ['native-contract', source['view'], row['actual_graph'], row['expected_graph']]
         probe.check('--qirf-contract', envelope('2026', original), 'inspection')
-        probe.check('--qirf-contract', envelope('2026', original, qdv(view)), 'execution')
+        execution = envelope('2026', original, qdv(view))
+        probe.check('--qirf-contract', execution, 'execution')
+        if request['kind'] == 'pure-leaf':
+            probe.budget('--qirf-contract', execution, 'execution')
         selected.check(inclusion, envelope('2026', original), error='format')
         selected.check(inclusion, envelope('2026', original, qdv(view)), 'execution')
         wrong_request = ['wrong-request', *source['view'][1:]]

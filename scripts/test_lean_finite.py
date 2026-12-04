@@ -139,7 +139,7 @@ def cases():
         'unknown_domain': lambda x: x.update(domain='float'),
         'unknown_field': lambda x: x.update(accepted=True),
         'zero_dimension': lambda x: x.update(rows=0),
-        'too_large_dimension': lambda x: x.update(rows=129),
+        'too_large_dimension': lambda x: x.update(rows=257),
         'wrong_entry_count': lambda x: x.update(entries=[]),
         'missing_coefficient': lambda x: x['entries'][0].pop(),
         'unreduced': lambda x: x['entries'][0][0].update(numerator='2',denominator_bits=1),
@@ -175,7 +175,7 @@ def cases():
     for budget in [6143,6144]:
         add(f'unit_step_capacity_{budget}','circuit',budget==6144,body=unit_body,budget=budget,oracle=identity(1))
     add('excess_step_capacity','circuit',False,body=dict(basis=['unit'],steps=unit_body['steps']+[mono([],[0],[0])]))
-    add('excess_width_capacity','circuit',False,body=dict(basis=['tuple:8']+['bit']*8,steps=[]))
+    add('excess_width_capacity','circuit',False,body=dict(basis=['tuple:9']+['bit']*9,steps=[]))
     add('excess_type_depth','circuit',False,body=dict(basis=['pair','unit']*33+['unit'],steps=[]))
     rng = random.Random(24102026)
     for _ in range(40):

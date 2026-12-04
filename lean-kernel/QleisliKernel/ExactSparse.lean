@@ -206,6 +206,19 @@ private theorem compose_from_dense_entries (x y : Matrix) :
   simp only [Matrix.composeWork_list,denseComposition,denseEntries,dotStep,mulZeroFast_equiv,
     bind_pure,← lift_exact_bind,← lift_exact_fold,← lift_exact_map]
 
+theorem Matrix.composeWork_extend (x y value : Matrix) (work left extra : Nat)
+    (ok : (composeWork x y).run work = (.ok value,left)) :
+    (composeWork x y).run (work+extra) = (.ok value,left+extra) := by
+  obtain ⟨shape,enough,remaining⟩ := compose_success_cost x y value work left ok
+  let cost := 2*x.rows*x.cols*y.cols
+  simp only [compose_from_dense_entries,if_neg (not_not_intro shape),pure_bind] at ok ⊢
+  rw [charged_run cost work _ enough] at ok
+  have result := (work_lift_success _ _ _ _ ok).1
+  rw [charged_run cost (work+extra) _ (by omega),result]
+  change (Except.ok value,work+extra-cost) = (.ok value,left+extra)
+  congr 1
+  omega
+
 private theorem compose_at_cost (x y result : Matrix) (same : x.cols = y.rows)
     (value : denseComposition x y = .ok result) :
     (Matrix.composeWork x y).run (2*x.rows*x.cols*y.cols) = (.ok result,0) := by
