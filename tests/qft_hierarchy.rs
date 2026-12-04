@@ -90,6 +90,19 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
         wide.coefficient_paradigm(),
         Some(CoefficientParadigm::RInfinity)
     );
+    for width in [7, 8] {
+        let checked = admit(
+            &original,
+            "main::fourier",
+            width,
+            CoefficientParadigm::RInfinity,
+        );
+        assert!(checked.structural_work() <= 2_000_000);
+        assert_eq!(
+            checked.coefficient_paradigm(),
+            Some(CoefficientParadigm::RInfinity)
+        );
+    }
 }
 
 #[test]

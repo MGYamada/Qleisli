@@ -504,22 +504,21 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             "named QPE and sampling require an observing entry",
         ));
     }
-    // The producer-owned observing route uses the ordinary typed source graph.
-    // Pure entries retain the established capacity for factored source circuits.
-    // Explicit requests can refer to the factored hierarchy.
-    let ordinary_instrument = observing && options.request.is_none() && options.provider.is_none();
+    // Producer-owned requests use the ordinary typed source graph. An explicit
+    // request can refer to the factored hierarchy.
+    let ordinary_composition = options.request.is_none() && options.provider.is_none();
     let check_controls = source.has_control_obligations() && options.command != "emit-proposal";
     let proposal = if source.has_operation_meanings() {
         let checked = source.check_operation_meanings(
             &finite_kernel(options, kernel_path(options)?, source.edition()),
             &mut source_budget,
         )?;
-        if ordinary_instrument {
+        if ordinary_composition {
             checked.lower_composition_hierarchy()?
         } else {
             checked.lower_hierarchy()?
         }
-    } else if ordinary_instrument {
+    } else if ordinary_composition {
         source.lower_composition_hierarchy(check_controls)?
     } else if check_controls {
         source.lower_hierarchy_with_controls()?

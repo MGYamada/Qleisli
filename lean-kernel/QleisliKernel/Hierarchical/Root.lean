@@ -262,7 +262,7 @@ structure Checked where
 
 def checkAll (artifact : Artifact) (order : Array Nat) (request : Request)
     (pairs : Array Pair) (pairOrder : Array Nat) (sparsePhases : Bool := false) : Except Failure Checked := do
-  let pending ← Conditional.checkAll artifact order
+  let pending ← Conditional.checkAll artifact order (requestBudget := true)
   let binding ← match inspect artifact request pairs pairOrder (Limits.maxVisits-pending.state.visits) sparsePhases with
     | .error kind => .error ⟨kind,none⟩
     | .ok binding => .ok binding
@@ -272,10 +272,10 @@ theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (request :
     (pairs : Array Pair) (pairOrder : Array Nat) (checked : Checked)
     {sparsePhases : Bool}
     (accepted : checkAll artifact order request pairs pairOrder sparsePhases = .ok checked) :
-    Conditional.checkAll artifact order = .ok checked.artifact ∧
+    Conditional.checkAll artifact order (requestBudget := true) = .ok checked.artifact ∧
       inspect artifact request pairs pairOrder (2000000-checked.artifact.state.visits) sparsePhases = .ok checked.binding := by
   unfold checkAll at accepted
-  cases ha : Conditional.checkAll artifact order with
+  cases ha : Conditional.checkAll artifact order (requestBudget := true) with
   | error e => simp [ha,bind,Except.bind] at accepted
   | ok pending =>
     simp only [ha,bind,Except.bind] at accepted

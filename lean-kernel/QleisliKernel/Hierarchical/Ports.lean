@@ -189,16 +189,67 @@ def shapeValid (source destination : Side) (map : PortMap) : Bool :=
   Layout.structureValid (layout source destination map) (witness source map) &&
   decide (ClassicalMatch source destination map)
 
-/-- Exact positional identity only. Canonical coordinate-port equality
-compares every ordered basis tree and per-port axis range, including Unit and
-Bits0 owners; it neither sorts IDs nor compares only flattened widths. -/
+/-- Count ordered wires by reading port lengths. -/
+def wireCount (side : Side) : Nat := side.quantum.foldl (fun n p => n + p.axes.size) 0
+
+private theorem widthFold (ports : List QuantumPort) (start : Nat) :
+    ports.foldl (fun n p => n + p.axes.size) start = start + coordinateWidth ports := by
+  induction ports generalizing start with
+  | nil => simp [coordinateWidth]
+  | cons port rest ih => simp [coordinateWidth, ih, Nat.add_assoc]
+
+private theorem wireCount_eq_wires (side : Side) : wireCount side = (wires side).size := by
+  rw [wireCount, wires, ← Array.foldl_toList, ← Array.foldl_toList, widthFold, physicalFold_width]
+  simp
+
+private def portShape (port : QuantumPort) : Basis × Nat := (port.basis, port.axes.size)
+
+private theorem coordinatesFrom_of_shapes {a b : List QuantumPort} (offset : Nat)
+    (same : a.map portShape = b.map portShape) : coordinatesFrom offset a = coordinatesFrom offset b := by
+  induction a generalizing b offset with
+  | nil =>
+    cases b with
+    | nil => rfl
+    | cons port rest => simp at same
+  | cons a as ih =>
+    cases b with
+    | nil => simp at same
+    | cons b bs =>
+      simp only [List.map_cons, List.cons.injEq] at same
+      have basis : a.basis = b.basis := congrArg Prod.fst same.1
+      have width : a.axes.size = b.axes.size := congrArg Prod.snd same.1
+      rw [coordinatesFrom_cons, coordinatesFrom_cons, basis, width, ih _ same.2]
+
+private theorem coordinateShapes (ports : List QuantumPort) (offset : Nat) :
+    (coordinatesFrom offset ports).map (fun p => (p.basis.toArray, p.axes.length)) =
+      ports.map portShape := by
+  induction ports generalizing offset with
+  | nil => simp [coordinatesFrom]
+  | cons port rest ih =>
+    simpa [coordinatesFrom_cons, portShape] using congrArg
+      (fun ps => (port.basis, port.axes.size) :: ps) (ih (offset + port.axes.size))
+
+private def quantumShapes (side : Side) : List (Basis × Nat) :=
+  side.quantum.toList.map portShape
+
+private theorem quantumShapes_eq (a b : Side) :
+    quantumShapes a = quantumShapes b ↔ coordinates a = coordinates b := by
+  constructor
+  · exact coordinatesFrom_of_shapes 0
+  · intro same
+    have shaped := congrArg (List.map (fun (p : Layout.Port) => (p.basis.toArray, p.axes.length))) same
+    simpa only [coordinates, coordinateShapes, quantumShapes] using shaped
+
+/-- Positional identity compares every ordered basis tree and per-port
+width. Those fields determine the canonical local coordinates. Unit and
+zero-width owners remain in both ordered port lists. -/
 def positionalIdentity (source destination : Side) (map : PortMap) : Bool :=
   source.quantum.size == destination.quantum.size &&
   source.classical.size == destination.classical.size &&
   map.owners == Array.range source.quantum.size &&
-  map.axes == Array.range (wires source).size &&
+  map.axes == Array.range (wireCount source) &&
   map.classical == Array.range source.classical.size &&
-  decide (coordinates source = coordinates destination) &&
+  decide (quantumShapes source = quantumShapes destination) &&
   decide (source.classical.map ClassicalPort.basis = destination.classical.map ClassicalPort.basis)
 
 private theorem identityClassical (source destination : Side) (map : PortMap)
@@ -224,9 +275,12 @@ private theorem positionalIdentity_sound (source destination : Side) (map : Port
       ClassicalMatch source destination map := by
   simp only [positionalIdentity, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at identity
   obtain ⟨⟨⟨⟨⟨⟨quantumCount, classicalCount⟩, owners⟩, axes⟩, classical⟩, ports⟩, bases⟩ := identity
+  have coordinatesMatch := (quantumShapes_eq source destination).mp ports
+  have axisMap : map.axes = Array.range (wires source).size := by
+    simpa only [wireCount_eq_wires] using axes
   constructor
-  · simpa only [layout, witness, owners, axes, inverse_range, Array.toList_range,
-      ← ports, coordinates_length, coordinates_wires_length] using
+  · simpa only [layout, witness, owners, axisMap, inverse_range, Array.toList_range,
+      ← coordinatesMatch, coordinates_length, coordinates_wires_length] using
       Layout.identity_structureValid (coordinates source) (coordinates_interfaceValid source before)
   · exact identityClassical source destination map classicalCount classical bases
 
@@ -383,6 +437,30 @@ private theorem fastPermutation_eq (n : Nat) (forward : Array Nat) :
     · simp [valid]
     · exact False.elim (valid (fastPermutation_sound n forward obtained))
 
+private def arrayPortsMatch (layout : Layout.Rewire) : Bool :=
+  let absent : Layout.Port := ⟨[.unit], []⟩
+  let inputs := layout.inputs.toArray
+  let outputs := layout.outputs.toArray
+  let owners := layout.owners.toArray
+  let axes := layout.axes.toArray
+  (Array.range outputs.size).all fun j =>
+    let output := outputs[j]?.getD absent
+    let input := inputs[(arrayIndex owners j)]?.getD absent
+    decide (output.basis = input.basis ∧ output.axes.map (arrayIndex axes) = input.axes)
+
+private theorem arrayPortsMatch_eq (layout : Layout.Rewire) :
+    arrayPortsMatch layout = decide (Layout.PortsMatch layout) := by
+  apply Bool.eq_iff_iff.mpr
+  unfold arrayPortsMatch arrayIndex
+  rw [← Array.all_toList, Array.toList_range]
+  simp only [List.all_eq_true, List.mem_range, List.size_toArray,
+    List.getElem?_toArray, decide_eq_true_eq]
+  constructor
+  · intro all j
+    exact all j.val j.isLt
+  · intro all j inside
+    exact all ⟨j, inside⟩
+
 /-- Check the actual owner and axis maps and every complete typed port. The
 prepared side headers already establish validity of both coordinate lists. -/
 private def shapeOfPreparedPorts (source destination : Side) (map : PortMap) : Bool :=
@@ -391,13 +469,14 @@ private def shapeOfPreparedPorts (source destination : Side) (map : PortMap) : B
   decide ((Layout.wires l.inputs).length = (Layout.wires l.outputs).length) &&
   fastPermutation source.quantum.size map.owners &&
   fastPermutation (wires source).size map.axes &&
-  decide (Layout.PortsMatch l) && decide (ClassicalMatch source destination map)
+  arrayPortsMatch l && decide (ClassicalMatch source destination map)
 
 private theorem shapeOfPreparedPorts_eq (source destination : Side) (map : PortMap)
     (before : sideValid source = true) (after : sideValid destination = true) :
     shapeOfPreparedPorts source destination map = shapeValid source destination map := by
+  apply Bool.eq_iff_iff.mpr
   simp [shapeOfPreparedPorts, shapeValid, Layout.structureValid, layout, witness, before, after,
-    fastPermutation_eq, coordinates_length, coordinates_wires_length,
+    fastPermutation_eq, arrayPortsMatch_eq, coordinates_length, coordinates_wires_length,
     coordinates_interfaceValid source before, coordinates_interfaceValid destination after]
 
 /-- Validated immutable side headers permit the positional identity test or
@@ -421,9 +500,6 @@ def atoms (side : Side) : Nat :=
   side.quantum.foldl (fun n p => n + p.basis.size) 0 +
   side.classical.foldl (fun n p => n + p.basis.size) 0
 
-/-- Read array sizes without allocating flattened coordinates on rejected input. -/
-def wireCount (side : Side) : Nat := side.quantum.foldl (fun n p => n + p.axes.size) 0
-
 /-- Constant-time array sizes are charged before any traversal. -/
 def scanCharge (source destination : Side) (map : PortMap) : Nat :=
   8 * (1 + sideScan source + sideScan destination + mapCharge map)^2
@@ -444,10 +520,15 @@ def identityScanCharge (source destination : Side) (map : PortMap) : Nat :=
 range and coordinate construction, complete type/classical comparisons, and
 all field scans used to select the charge. A failed selector adds the
 separate allowance for checking the actual prepared map. -/
-def identityAttemptCharge (source destination : Side) (map : PortMap) : Nat :=
+def identityAttemptCharge (source destination : Side) (map : PortMap)
+    (requestBudget : Bool := false) : Nat :=
+  let fields := 1 + sideScan source + sideScan destination + mapCharge map
   identityScanCharge source destination map +
-    16 * (1 + sideScan source + sideScan destination + mapCharge map +
-      atoms source + atoms destination + wireCount source + wireCount destination)
+    if requestBudget then
+      -- Both selector passes build port shape records and compare their
+      -- corresponding fields. The lengths cover the three range maps.
+      8 * (fields + sideScan source + sideScan destination + atoms source)
+    else 16 * (fields + atoms source + atoms destination + wireCount source + wireCount destination)
 
 /-- A raw-size upper bound used only to select the unchanged legacy route
 before any optional selector or per-port attempt-cost scan. Complete checked
@@ -507,36 +588,41 @@ private theorem sideIdentityBounds (side : Side) (valid : sideValid side = true)
 /-- The pre-selector legacy routing bound is proved from complete checked
 headers, including every zero-width port and every ordered type tree. -/
 theorem identityAttemptCharge_le_upper (source destination : Side) (map : PortMap)
-    (before : sideValid source = true) (after : sideValid destination = true) :
-    identityAttemptCharge source destination map ≤ identityAttemptUpper source destination map := by
+    (before : sideValid source = true) (after : sideValid destination = true)
+    (requestBudget : Bool := false) :
+    identityAttemptCharge source destination map requestBudget ≤ identityAttemptUpper source destination map := by
   have s := sideIdentityBounds source before
   have d := sideIdentityBounds destination after
-  unfold identityAttemptCharge identityAttemptUpper
-  omega
+  cases requestBudget <;> simp [identityAttemptCharge, identityAttemptUpper] <;> omega
 
-/-- The owner and axis inverse tables and their two-sided checks take linear
-array work. The remaining coordinate-port comparisons use list lookups; the
-classical map still uses its full inverse searches and typed checks. -/
-private def preparedMappingCharge (source destination : Side) (map : PortMap) : Nat :=
+/-- Owner and axis inverse tables and coordinate lookups take linear array
+work. Charge conversion to arrays and each complete typed port comparison.
+The classical map retains its full inverse searches and checks. -/
+private def preparedMappingCharge (source destination : Side) (map : PortMap)
+    (requestBudget : Bool) : Nat :=
   let owners := source.quantum.size + destination.quantum.size + map.owners.size
   let axes := wireCount source + wireCount destination + map.axes.size
   let classical := source.classical.size + destination.classical.size + map.classical.size
   let fields := 1 + owners + axes + classical + atoms source + atoms destination
-  let lookup := (1 + source.quantum.size) * (1 + destination.quantum.size) +
-    (1 + wireCount source) * (1 + wireCount destination)
-  min (workCharge source destination map) (8 * (lookup + (1 + classical)^2) + 16 * fields)
+  let indexed := if requestBudget then 4 * (owners + axes) else
+    8 * ((1 + source.quantum.size) * (1 + destination.quantum.size) +
+      (1 + wireCount source) * (1 + wireCount destination))
+  min (workCharge source destination map) (8 * (1 + classical)^2 + 16 * fields + indexed)
 
 /-- An exact positional identity is already a complete prepared map check. -/
-def selectedWorkCharge (source destination : Side) (map : PortMap) : Nat :=
-  identityAttemptCharge source destination map +
-    if positionalIdentity source destination map then 0 else preparedMappingCharge source destination map
+def selectedWorkCharge (source destination : Side) (map : PortMap)
+    (requestBudget : Bool := false) : Nat :=
+  identityAttemptCharge source destination map requestBudget +
+    if positionalIdentity source destination map then 0
+    else preparedMappingCharge source destination map requestBudget
 
 theorem selectedWorkCharge_le_original_upper (source destination : Side) (map : PortMap)
-    (before : sideValid source = true) (after : sideValid destination = true) :
-    selectedWorkCharge source destination map ≤
+    (before : sideValid source = true) (after : sideValid destination = true)
+    (requestBudget : Bool := false) :
+    selectedWorkCharge source destination map requestBudget ≤
       workCharge source destination map + identityAttemptUpper source destination map := by
-  have attempt := identityAttemptCharge_le_upper source destination map before after
-  have general : preparedMappingCharge source destination map ≤ workCharge source destination map :=
+  have attempt := identityAttemptCharge_le_upper source destination map before after requestBudget
+  have general : preparedMappingCharge source destination map requestBudget ≤ workCharge source destination map :=
     Nat.min_le_left _ _
   unfold selectedWorkCharge
   split <;> omega

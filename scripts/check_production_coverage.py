@@ -1412,13 +1412,23 @@ PATHS['hierarchy-control'] = path_rule(
 
 PATHS['hierarchy-instrument']['source_bindings'].append(
     {'path': 'src/bin/qleisli/source_plan.rs',
-     'markers': ['let ordinary_instrument = observing && options.request.is_none() && options.provider.is_none();',
+     'markers': ['let ordinary_composition = options.request.is_none() && options.provider.is_none();',
                  'source.lower_composition_hierarchy(check_controls)?',
                  '.check_instrument_native_in_paradigm(']}
 )
 PATHS['hierarchy-instrument']['tests'].append(
     {'path': 'tests/selected_source_cli.rs',
      'test': 'selected_precision_four_qpe_checks_the_ordinary_composition'}
+)
+
+PATHS['hierarchy-request']['source_bindings'].append(
+    {'path': 'lean-kernel/QleisliKernel/Hierarchical/Root.lean',
+     'markers': ['Conditional.checkAll artifact order (requestBudget := true)',
+                 'theorem checkAll_conditions']}
+)
+PATHS['hierarchy-request']['tests'].append(
+    {'path': 'tests/qft_hierarchy.rs',
+     'test': 'stdlib_fourier_matches_the_original_complete_operator_in_both_domains'}
 )
 
 # General same-artifact prepared predicates remain equivalent to the complete
@@ -1451,25 +1461,32 @@ PATHS['hierarchy-inspect']['source_bindings'].extend(
                   'portsAfterHeaders false definition.interface.inputs callee.interface.inputs '
                   'input',
                   'let probe := mapAttempts Ports.identityScanCharge artifact definition',
-                  'let attempt := mapAttempts Ports.identityAttemptCharge artifact definition',
-                  'let charge := legacy - maps + selectedMapsCost artifact definition']},
+                  'let attempt := mapAttempts',
+                  'Ports.identityAttemptCharge source destination map requestBudget',
+                  'let charge := selectedRowCost definition scan legacy maps requestBudget +',
+                  'selectedMapsCost artifact definition requestBudget']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean',
       'markers': ['private theorem subjectAfterHeaders_eq',
                   'let probe := value.mapAttempts Ports.identityScanCharge artifact',
-                  'let attempt := value.mapAttempts Ports.identityAttemptCharge artifact',
-                  'let charge := legacy - value.mapsCost artifact + value.selectedMapsCost '
-                  'artifact']},
+                  'let attempt := value.mapAttempts',
+                  'Ports.identityAttemptCharge source destination map requestBudget',
+                  'let charge := value.selectedRowCost scan legacy (value.mapsCost artifact) requestBudget +',
+                  'value.selectedMapsCost artifact requestBudget']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/Ports.lean',
       'markers': ['def positionalIdentity',
                   'theorem fastPermutation_eq',
+                  'theorem arrayPortsMatch_eq',
                   'theorem shapeAfterHeaders_eq',
-                  'identityAttemptCharge source destination map +\n'
-                  '    if positionalIdentity source destination map then 0 else '
-                  'preparedMappingCharge source destination map',
+                  'identityAttemptCharge source destination map requestBudget +',
+                  'if positionalIdentity source destination map then 0',
+                  'preparedMappingCharge source destination map requestBudget',
                   'private theorem dropping_a_zero_owner_is_rejected',
                   'private theorem equal_width_reordered_type_tree_is_rejected',
                   'private theorem owner_axis_disagreement_is_rejected',
                   'private theorem classical_bases_are_complete_types']},
+     {'path': 'lean-kernel/QleisliKernel/Hierarchical/Structural.lean',
+      'markers': ['theorem takeBit_axes', 'theorem putBit_axes', 'theorem preparedValid_eq',
+                  'def preparedWorkCharge']},
      {'path': 'lean-kernel/QleisliKernel/Layout.lean',
       'markers': ['theorem range_permutation', 'theorem identity_structureValid']}]
 )

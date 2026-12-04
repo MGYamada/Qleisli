@@ -326,15 +326,15 @@ theorem derives_evaluate {S : Type} (algebra : Algebra S) (leaves : Leaves S) (a
 
 
 /-- The entry implementation remains bound by actual whole-artifact preparation. -/
-theorem checkAll_entry (artifact : Artifact) (order : Array Nat) (pending : Conditional.Pending)
-    (accepted : Conditional.checkAll artifact order = .ok pending) :
+theorem checkAll_entry (artifact : Artifact) (order : Array Nat) (pending : Conditional.Pending) {requestBudget : Bool}
+    (accepted : Conditional.checkAll artifact order requestBudget = .ok pending) :
     ∃ proof, artifact.proofs[artifact.entry.proof]? = some proof ∧
       proof.implementation = artifact.entry.implementation := by
   have ht := (Conditional.checkAll_conditions artifact order pending accepted).1
   have hn := (ContractTyping.checkAll_conditions artifact order pending.typed ht).1
   have hp := (NodeTyping.checkAll_conditions artifact order pending.typed.nodes hn).1
   unfold Artifact.prepare at hp
-  cases projected : Artifact.project artifact with
+  cases projected : Artifact.project artifact requestBudget with
   | error failure => simp [projected] at hp
   | ok projection =>
     exact finish_entry artifact projection order pending.typed.nodes.prepared (by simpa only [projected] using hp)
@@ -342,8 +342,8 @@ theorem checkAll_entry (artifact : Artifact) (order : Array Nat) (pending : Cond
 /-- Only the finite request equations remain premises. No interpretation of
 an entire producer-selected environment or displayed proof conclusion is assumed. -/
 theorem checkAll_denotes {S : Type} (algebra : Algebra S) (leaves : Leaves S)
-    (artifact : Artifact) (order : Array Nat) (pending : Conditional.Pending)
-    (accepted : Conditional.checkAll artifact order = .ok pending)
+    (artifact : Artifact) (order : Array Nat) (pending : Conditional.Pending) {requestBudget : Bool}
+    (accepted : Conditional.checkAll artifact order requestBudget = .ok pending)
     (discharged : ∀ request ∈ pending.state.requests.toList, Equation leaves request) :
     ∃ proof fuel value, artifact.proofs[artifact.entry.proof]? = some proof ∧
       proof.implementation = artifact.entry.implementation ∧

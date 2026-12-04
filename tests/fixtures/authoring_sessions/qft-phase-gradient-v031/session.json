@@ -67,7 +67,8 @@
         "observations/ordinary-caller-provider.json",
         "observations/ordinary-precision-four.json",
         "observations/ordinary-precision-four-tensor.json",
-        "observations/ordinary-cli-qft-cutover.json"
+        "observations/ordinary-cli-qft-cutover.json",
+        "observations/ordinary-cli-textbook-width-eight.json"
       ]
     }
   ]

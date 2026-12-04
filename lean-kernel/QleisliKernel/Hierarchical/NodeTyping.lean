@@ -152,12 +152,19 @@ def tensorOperands {α : Type} (rows : Array α) (interface : α → Interface) 
   let b ← rows[right]?
   return (interface a, interface b)
 
-/-- The first stationarity test selects the charge. The later predicate
-checks the same operands under the selected linear or full row allowance. -/
-def tensorAttemptCharge (operands : Option (Interface × Interface)) : Nat :=
-  (operands.map fun (a, b) =>
-    8 * (1 + sideFields a.inputs + sideFields a.outputs + sideFields b.inputs +
-      sideFields b.outputs)).getD 0
+private def stationarityFields (a b : Interface) : Nat :=
+  1 + sideFields a.inputs + sideScan a.outputs + sideFields b.inputs + sideScan b.outputs
+
+/-- The first stationarity test selects the charge. The row predicate
+checks the same operands under the selected linear or full allowance. -/
+def tensorAttemptCharge (operands : Option (Interface × Interface)) (requestBudget : Bool) : Nat :=
+  (operands.map fun (a, b) => 8 * (if requestBudget then stationarityFields a b else
+    1 + sideFields a.inputs + sideFields a.outputs + sideFields b.inputs + sideFields b.outputs)).getD 0
+
+/-- Concatenation reads the port records. The ordered parent comparison and
+stationarity test pay for comparisons of the fields within those records. -/
+def stationaryTensorHeaderCost (parent a b : Interface) : Nat :=
+  parent.charge + 2 + stationarityFields a b + a.scan + b.scan
 
 /-- Each pair is (callee identity, caller identity); domains stay separate. -/
 def Consistent (pairs : Array (Nat × Nat)) : Prop :=
@@ -300,17 +307,6 @@ private theorem portsAfterHeaders_eq (optimized : Bool) (source destination : Si
   · simpa only [portsAfterHeaders, ↓reduceIte] using
       Ports.shapeAfterHeaders_eq source destination map before after
 
-private def structureAfterHeaders (operation : StructuralOp) (interface : Interface) : Bool :=
-  operation.bounded && interface.inputs.classical.isEmpty && interface.outputs.classical.isEmpty &&
-    Structural.fresh interface && Structural.shape operation interface &&
-    decide (Layout.Permutation (wires interface.inputs).size
-      (Structural.axisMap interface) (Structural.inverseAxes interface))
-
-private theorem structureAfterHeaders_eq (operation : StructuralOp) (interface : Interface)
-    (header : interface.valid = true) :
-    structureAfterHeaders operation interface = Structural.valid operation interface := by
-  simp [structureAfterHeaders, Structural.valid, header]
-
 private def preparedConditions (optimized : Bool) (artifact : Artifact) (definition : Definition) : Bool :=
   definition.body.bounded && match definition.body with
   | .leaf _ => true
@@ -342,7 +338,7 @@ private def preparedConditions (optimized : Bool) (artifact : Artifact) (definit
   | .rewire map => definition.effect == Effect.unitary &&
     portsAfterHeaders optimized definition.interface.inputs definition.interface.outputs map
   | .structural operation => definition.effect == Effect.unitary &&
-    structureAfterHeaders operation definition.interface
+    Structural.preparedValid operation definition.interface
   | .dyadicPhase target _ _ => phase definition target
   | .computed c w u e => computed artifact definition c w u e
   | .observeZ input output => observe definition input output
@@ -376,7 +372,7 @@ private theorem preparedConditions_eq (optimized : Bool) (artifact : Artifact) (
       simp only [bind, Option.bind, portsAfterHeaders_eq false _ _ _ sides.1 otherSides.1,
         portsAfterHeaders_eq false _ _ _ otherSides.2 sides.2]
   case rewire map => rw [portsAfterHeaders_eq optimized _ _ _ sides.1 sides.2]
-  case structural operation => rw [structureAfterHeaders_eq _ _ valid]
+  case structural operation => rw [Structural.preparedValid_eq _ _ valid]
 
 /-- Header cost includes every actual referenced definition/meaning/encoding,
 including shared endpoints. Proof references cannot occur in a body. -/
@@ -393,6 +389,15 @@ def refCost (cost : Side → Nat) (artifact : Artifact) (ref : Ref) : Nat :=
 def headerCost (cost : Side → Nat) (artifact : Artifact) (definition : Definition) : Nat :=
   cost definition.interface.inputs + cost definition.interface.outputs +
     definition.body.references.foldl (fun sum ref => sum + 1 + refCost cost artifact ref) 0
+
+/-- Each link compares the previous output with the next input. Array length
+checks bound that comparison by the previous output's fields. The enclosing
+row pays for the two boundary comparisons. -/
+def sequenceHeaderCost {α : Type} (rows : Array α) (interface : α → Interface)
+    (children : Array Nat) (parent : Interface) : Nat :=
+  parent.charge + children.foldl (fun total child =>
+    total + 1 + ((rows[child]?.map interface).map fun i =>
+      sideFields i.outputs + sideScan i.inputs).getD 0) 0
 
 def mapsCost (artifact : Artifact) (definition : Definition) : Nat :=
   match definition.body with
@@ -496,10 +501,28 @@ private def mapAttempts (cost : Side → Side → PortMap → Nat)
   | .rewire map => cost definition.interface.inputs definition.interface.outputs map
   | _ => 0
 
-private def selectedMapsCost (artifact : Artifact) (definition : Definition) : Nat :=
+private def selectedMapsCost (artifact : Artifact) (definition : Definition)
+    (requestBudget : Bool) : Nat :=
   match definition.body with
-  | .rewire map => Ports.selectedWorkCharge definition.interface.inputs definition.interface.outputs map
+  | .rewire map =>
+    Ports.selectedWorkCharge definition.interface.inputs definition.interface.outputs map requestBudget
+  | .structural operation =>
+    if requestBudget then Structural.preparedWorkCharge operation definition.interface
+    else Structural.workCharge definition.interface
   | _ => mapsCost artifact definition
+
+/-- A local map pays for the complete typed port comparison in its own
+allowance. The enclosing row still pays for bounds and the header size scans
+needed to select that allowance. -/
+def localMapRowCharge (scan body : Nat) (interface : Interface) : Nat :=
+  scan + 16 * (1 + body + interface.scan)
+
+private def selectedRowCost (definition : Definition) (scan legacy maps : Nat)
+    (requestBudget : Bool) : Nat :=
+  if !requestBudget then legacy - maps else match definition.body with
+  | .rewire _ | .structural _ =>
+    min (legacy - maps) (localMapRowCharge scan definition.body.charge definition.interface)
+  | _ => legacy - maps
 
 private def finishPrepared (optimized : Bool) (artifact : Artifact) (definition : Definition)
     (charge remaining : Nat) : Except Error Checked :=
@@ -530,10 +553,15 @@ private def linearHeaderCost (artifact : Artifact) (definition : Definition) : N
 /-- Prepared sequence, power, inverse and control bodies use ordered header
 comparisons. The control frame adds one owner and one wire; its freshness
 scans each child side once. Preparation has already validated the references. -/
-private def preparedHeaderCost (artifact : Artifact) (definition : Definition) : Nat :=
+private def preparedHeaderCost (artifact : Artifact) (definition : Definition)
+    (requestBudget : Bool) : Nat :=
   let full := headerCost sideCharge artifact definition
   match definition.body with
-  | .sequence _ | .repeatOp _ _ | .inverse _ | .control _ _ =>
+  | .sequence children =>
+    min full (if requestBudget then
+      sequenceHeaderCost artifact.definitions Definition.interface children definition.interface
+      else linearHeaderCost artifact definition)
+  | .repeatOp _ _ | .inverse _ | .control _ _ =>
     min full (linearHeaderCost artifact definition)
   | _ => full
 
@@ -543,7 +571,8 @@ private def definitionTensorOperands (artifact : Artifact) (definition : Definit
   | .tensor left right => tensorOperands artifact.definitions Definition.interface left right
   | _ => none
 
-private def preparedCheck (artifact : Artifact) (index remaining : Nat) : Except Error Checked :=
+private def preparedCheck (artifact : Artifact) (index remaining : Nat) (requestBudget : Bool) :
+    Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
   match artifact.definitions[index]? with
   | none => .error .invalidIr
@@ -554,31 +583,37 @@ private def preparedCheck (artifact : Artifact) (index remaining : Nat) : Except
     if scan > remaining then .error .limit else
     let maps := mapsCost artifact definition
     let original := scan +
-      16 * (1 + definition.body.charge + preparedHeaderCost artifact definition) + maps
+      16 * (1 + definition.body.charge + preparedHeaderCost artifact definition requestBudget) + maps
     let legacy := preparedCharge original definition.interface
     -- This raw-size guard does not run an identity selector. If the old route
     -- fits but optional full scan/fallback could reach the boundary, retain
     -- the original algorithm and original charge before starting that work.
     let operands := definitionTensorOperands artifact definition
-    let tensorAttempt := tensorAttemptCharge operands
+    let tensorAttempt := tensorAttemptCharge operands requestBudget
     let upper := mapAttempts Ports.identityAttemptUpper artifact definition + tensorAttempt
     if legacy ≤ remaining && legacy + upper > remaining then
       finishPrepared false artifact definition legacy remaining
     else
       let probe := mapAttempts Ports.identityScanCharge artifact definition
       if scan + probe > remaining then .error .limit else
-      let attempt := mapAttempts Ports.identityAttemptCharge artifact definition
+      let attempt := mapAttempts
+        (fun source destination map => Ports.identityAttemptCharge source destination map requestBudget)
+        artifact definition
       if scan + attempt + tensorAttempt > remaining then .error .limit else
-      let charge := legacy - maps + selectedMapsCost artifact definition
-      let charge := if operands.any (fun (a, b) => stationaryTensor a b) then
-        let linear := scan + 16 * (1 + definition.body.charge + linearHeaderCost artifact definition)
-        min charge (preparedCharge linear definition.interface)
-      else charge
+      let charge := selectedRowCost definition scan legacy maps requestBudget +
+        selectedMapsCost artifact definition requestBudget
+      let charge := (operands.map fun (a, b) =>
+        if stationaryTensor a b then
+          let header := if requestBudget then stationaryTensorHeaderCost definition.interface a b
+            else linearHeaderCost artifact definition
+          let linear := scan + 16 * (1 + definition.body.charge + header)
+          min charge (preparedCharge linear definition.interface)
+        else charge).getD charge
       finishPrepared true artifact definition (charge + tensorAttempt) remaining
 
 private theorem preparedCheck_conditions (artifact : Artifact) (headers : Headers artifact)
     (index remaining : Nat) (checked : Checked)
-    (accepted : preparedCheck artifact index remaining = .ok checked) :
+    {requestBudget : Bool} (accepted : preparedCheck artifact index remaining requestBudget = .ok checked) :
     checked.visits ≤ remaining ∧ remaining ≤ 2000000 ∧
     ∃ definition, artifact.definitions[index]? = some definition ∧ conditions artifact definition = true := by
   unfold preparedCheck at accepted
@@ -610,19 +645,21 @@ private theorem preparedCheck_conditions (artifact : Artifact) (headers : Header
                 have complete := finishPrepared_conditions true artifact headers definition header _ _ checked accepted
                 exact ⟨complete.1, Nat.le_of_not_gt limit, definition, rfl, complete.2⟩
 
-private def preparedStep (artifact : Artifact) (used index : Nat) : Except Failure Nat :=
-  match preparedCheck artifact index (Limits.maxVisits - used) with
+private def preparedStep (artifact : Artifact) (requestBudget : Bool) (used index : Nat) :
+    Except Failure Nat :=
+  match preparedCheck artifact index (Limits.maxVisits - used) requestBudget with
   | .error kind => .error ⟨kind, some ⟨.definition,index⟩⟩
   | .ok checked =>
     if used + checked.visits > Limits.maxVisits then .error ⟨.limit, some ⟨.definition,index⟩⟩
     else .ok (used + checked.visits)
 
-private def preparedScan (artifact : Artifact) (indices : List Nat) (used : Nat) : Except Failure Nat :=
-  indices.foldlM (preparedStep artifact) used
+private def preparedScan (artifact : Artifact) (indices : List Nat) (used : Nat)
+    (requestBudget : Bool) : Except Failure Nat :=
+  indices.foldlM (preparedStep artifact requestBudget) used
 
 private theorem preparedScan_conditions (artifact : Artifact) (headers : Headers artifact)
     (indices : List Nat) (used total : Nat) (bounded : used ≤ 2000000)
-    (accepted : preparedScan artifact indices used = .ok total) :
+    {requestBudget : Bool} (accepted : preparedScan artifact indices used requestBudget = .ok total) :
     used ≤ total ∧ total ≤ 2000000 ∧ ∀ index ∈ indices,
       ∃ definition, artifact.definitions[index]? = some definition ∧ conditions artifact definition = true := by
   induction indices generalizing used with
@@ -631,13 +668,13 @@ private theorem preparedScan_conditions (artifact : Artifact) (headers : Headers
     subst total
     exact ⟨Nat.le_refl _, bounded, by simp⟩
   | cons index rest ih =>
-    cases hc : preparedCheck artifact index (2000000-used) with
+    cases hc : preparedCheck artifact index (2000000-used) requestBudget with
     | error e => simp [preparedScan,preparedStep,hc,bind,Except.bind] at accepted
     | ok checked =>
       have facts := preparedCheck_conditions artifact headers index _ checked hc
       by_cases exceeded : used + checked.visits > 2000000
       · simp [preparedScan,preparedStep,hc,exceeded,bind,Except.bind] at accepted
-      · have tail : preparedScan artifact rest (used+checked.visits) = .ok total := by
+      · have tail : preparedScan artifact rest (used+checked.visits) requestBudget = .ok total := by
           simpa [preparedScan,preparedStep,hc,exceeded] using accepted
         have all := ih _ (by omega) tail
         refine ⟨by omega,all.2.1,?_⟩
@@ -702,24 +739,25 @@ structure Typed where
 
 /-- Structural typing is another necessary phase, not semantic verification.
 Finite leaves and computed regions must still discharge their semantic rules. -/
-def checkAll (artifact : Artifact) (order : Array Nat) : Except Failure Typed :=
-  match prepare artifact order with
+def checkAll (artifact : Artifact) (order : Array Nat) (requestBudget : Bool := false) :
+    Except Failure Typed :=
+  match prepare artifact order requestBudget with
   | .error failure => .error failure
   | .ok prepared =>
     let start := prepared.totalVisits + 3 * artifact.definitions.size
     if start > Limits.maxVisits then .error ⟨.limit,none⟩ else
-      match preparedScan artifact (List.range artifact.definitions.size) start with
+      match preparedScan artifact (List.range artifact.definitions.size) start requestBudget with
       | .error failure => .error failure
       | .ok total => .ok ⟨prepared,total⟩
 
 theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (typed : Typed)
-    (accepted : checkAll artifact order = .ok typed) :
-    prepare artifact order = .ok typed.prepared ∧
+    {requestBudget : Bool} (accepted : checkAll artifact order requestBudget = .ok typed) :
+    prepare artifact order requestBudget = .ok typed.prepared ∧
     typed.prepared.totalVisits ≤ typed.totalVisits ∧ typed.totalVisits ≤ 2000000 ∧
     ∀ index < artifact.definitions.size,
       ∃ definition, artifact.definitions[index]? = some definition ∧ conditions artifact definition = true := by
   unfold checkAll at accepted
-  cases hp : prepare artifact order with
+  cases hp : prepare artifact order requestBudget with
   | error failure => simp [hp] at accepted
   | ok prepared =>
     simp only [hp] at accepted
@@ -727,7 +765,7 @@ theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (typed : T
     next invalid => contradiction
     next bounded =>
       cases hs : preparedScan artifact (List.range artifact.definitions.size)
-          (prepared.totalVisits + 3 * artifact.definitions.size) with
+          (prepared.totalVisits + 3 * artifact.definitions.size) requestBudget with
       | error failure => simp [hs] at accepted
       | ok total =>
         simp only [hs] at accepted
