@@ -61,6 +61,9 @@
         "observations/attempt-05-larger-pairs.json",
         "observations/attempt-05-native-stages.json",
         "observations/attempt-05-sized-fourier.json"
+      ],
+      "reports": [
+        "observations/native-compatibility-samples.json"
       ]
     }
   ]

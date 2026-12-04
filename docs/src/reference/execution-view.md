@@ -777,8 +777,11 @@ Lean independently rechecks each original composition and reconstructs its
 QDV1 view. Comparison requires the same ordered quantum port bases and axes.
 Owner identities are checked within each original artifact. Lean evaluates
 both roots with canonical sparse coefficients and compares every exact matrix
-entry, including global phase. The two checks share the exact-work allowance
-and use the existing six-qubit matrix evaluation limit. A successful reply
+entry, including global phase. Matrix multiplication indexes the nonzero
+entries of each left row and processes them in ascending inner-coordinate
+order. The kernel proof relates every returned cell to the complete ordered
+dot product over the original matrices. The two checks share the exact-work
+allowance and use the existing six-qubit matrix evaluation limit. A successful reply
 carries `equivalent`, the domain, and the exact work used. The Rust result
 retains both checked handles. Realization and resource-binding requests use
 their respective verification paths.

@@ -634,7 +634,7 @@ mod tests {
                 )
                 .unwrap_or_else(|error| panic!("n={n}, m={m}: {error}"))
         };
-        for (n, m) in [(1, 1), (1, 2), (1, 3), (2, 2), (2, 3)] {
+        for (n, m) in [(1, 1), (1, 2), (1, 3), (2, 2), (2, 3), (3, 3)] {
             let original = admit(&source(n, m, 1), n, m);
             let standard =
                 source_with_fourier(n, m, 1, Some(FourierSource::Standard), "measurement::qpe");
@@ -654,20 +654,6 @@ mod tests {
                 "contract"
             );
         }
-        // Six physical bits fit the ordinary structural checker. The exact
-        // pair comparison has a separate shared work allowance.
-        let (n, m) = (3, 3);
-        let standard =
-            source_with_fourier(n, m, 1, Some(FourierSource::Standard), "measurement::qpe");
-        let ordinary = admit(standard.retained_source_proposal(), n, m);
-        let original = admit(&source(n, m, 1), n, m);
-        assert_eq!(
-            kernel
-                .check_exact_equivalence_native(&original, &ordinary)
-                .unwrap_err()
-                .code,
-            "limit"
-        );
     }
 
     #[cfg_attr(

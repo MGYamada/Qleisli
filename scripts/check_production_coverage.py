@@ -2298,6 +2298,7 @@ PATHS['hierarchy-equivalence'] = path_rule(
             'theorem run_hierarchy_instrument_equivalence_binding ']),
         ('lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean', [
             'evaluate evaluation (readLeaf leaf) artifact Limits.maxDepth entry',
+            'theorem compose_reference ',
             'source.signature = output.signature', 'chargeComparison output']),
     ], [('src/interchange/hierarchical/equivalence.rs',
          'compared_hierarchies_use_exact_sparse_coefficients_and_original_views'),

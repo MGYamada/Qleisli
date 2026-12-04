@@ -349,6 +349,18 @@ mod tests {
         assert_eq!(small.paradigm(), CoefficientParadigm::R3);
         assert_eq!(receipt.exact_work(), small.exact_work());
 
+        let seven = admit(
+            "pub unitary fn turn(q: Q<Bits<7>>) -> Q<Bits<7>> { q }",
+            wide,
+        );
+        assert_eq!(
+            kernel
+                .check_exact_equivalence_native(&seven, &seven)
+                .unwrap_err()
+                .code,
+            "limit"
+        );
+
         assert_eq!(trace.requests.len(), 1);
         assert_eq!(
             trace.requests[0].obligation,
