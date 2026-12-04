@@ -80,6 +80,9 @@ development milestones from the scope of their evidence.
 - Keep the historical v0.2.9 debt-repayment source map in the full source
   archive and omit it from registry packaging to stay under 10 MB.
 
+- Specify the internal Source Evidence Checker obligation set and exercise
+  occurrence-specific diagnostic handoff with bounded Lean and Rust fixtures
+  (#628).
 - Check Selected Raw `ctrl` on its concrete call ports and retain original
   checking of zero-iteration fold bodies. Report the call width on a sector
   limit in both source routes (#725).

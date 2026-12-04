@@ -1,0 +1,171 @@
+# Source evidence obligations
+
+This is the internal stage 1 contract for the Source Evidence Checker. The
+[production boundary](production-boundary.md) continues to decide
+admission. The staged checker will establish correspondence between original
+`.qli` and a checked artifact under the supported source interpretation. It
+uses the existing Lean verifier and versioned typed request. Stage 1 specifies
+the obligations and exercises diagnostic handoff with a bounded fixture.
+
+## Subject and scope
+
+A source claim identifies the edition, qrate and dependency closure, exact
+original source bytes and paths, original declarations, closed instantiations,
+claimed contracts and supported profile. Each concrete claim identifies the
+exact retained typed Raw or QIRF artifact, any execution view, request bytes and
+selector. Evidence binds to the same subject and to each prerequisite
+declaration, provider and Meaning. The request's digest identifies its exact
+bytes. A separate derivation establishes the source judgment.
+
+The required set is the union of the rows below that apply to the declared
+source and profile. It is derived from the original declarations, declared
+contracts and closed subjects, independently of the producer's choice of
+lowering route. A supported source claim with several projections has the same
+source obligations on each projection. Keep the mode-specific artifact checks
+and each independently supplied request. The [common source judgment](source-text.md)
+applies to every original declaration and body, including unused declarations,
+both arms and zero-iteration bodies. Check each closed instance that the
+contract requires. Only the supported dynamic obligations depend on active
+execution. For example, an exclusively zero-iteration site can have no emitted
+control interval after the original source call has been checked.
+
+## Closed obligation set
+
+| Tag | Required evidence and source judgment | Existing checks and outstanding connection |
+| --- | --- | --- |
+| `identity` | Exact original sources, declaration and occurrence identities, dependency/provider and Meaning origins, artifact/request bytes and scope | Native binds its typed request and retained views. The complete original-source-to-request binding is stage 2. |
+| `source_judgment` | Grammar, imports, original typing and static obligations for every body, including dormant sites | The common frontend checks original bodies. Independent coverage of that judgment is a source-evidence obligation. |
+| `specialization` | Complete ordered static bindings, constrained natural computations, original declarations, instances and actual call occurrences | Bounded producer checking and selected source replays cover particular closed forms. Replay of every required substitution and its origin is pending. |
+| `lowering` | Original operand and result positions, evaluation order, selection/fold decisions and an exhaustive mapping to actual ordered artifact events | Matching replays exist for named finite source fragments. A valid artifact also needs the separate source correspondence. |
+| `ownership` | Original consumption, flow, complete type trees, ordered input/output owners, joins and explicit drop/finish if admitted | Lean checks the actual artifact and bounded original source bindings where those modes require them. Owner-flow correspondence across all admitted projections is pending. |
+| `effect` | Original declared and inferred effects and their refinement through calls, branches and elaboration | Native checks its typed artifact's effect. Each source result needs evidence that the original call and clause justify it. |
+| `capability` | Bound original provider, closed `Op` arguments, access and each required inverse/control obligation and ordered sector | Independent encoded and sector requests check bounded actual ports. Each protection claim requires a source-provider and occurrence binding. |
+| `meaning` | Original independent specification source, typed signature, ordered ports and exact equation for the actual implementation, with dependencies | Finite leaf, encoded, nominal-carrier and supported `qmatch` component checks cover their requested equations. Record missing source relations even when the equation holds. |
+| `phase_order` | Exact phase, basis/axis order, argument and result order, tuple association, and reference-sensitive effect of the lowering | Exact finite and checked component views retain these distinctions. Composition across source transformations is stage 8. |
+| `observation` | Original consuming `measure_z` or admitted `Observe`, ordered outcomes, branch and feed-forward ownership, and exact requested instrument behavior | Runtime and instrument requests check their bounded original roots and scopes. General source `Observe` correspondence requires a separate check. |
+| `workspace` | Original initialization, ownership and exact clean or dirty restoration equation for every live input and applicable reference | Computed, encoded, sector and placement profiles have separate checks, each with explicit restoration scope. |
+| `bounds` | Chosen profile and exact widths/types, static limits, recorded work and independent transport and execution limits | Exceeded budgets refuse that bounded obligation. Source work, exact work, execution resources, target PR and quantitative RS require distinct evidence. |
+
+## Profiles and refusals
+
+| Subject | Artifact scope | Source evidence coverage |
+| --- | --- | --- |
+| Finite project | Finite Raw/QIRF root, closed body artifacts, optional ordinary/runtime, checked-operation and independent contract requests | Cover the original project and all required closed bodies. Apply the root and scoped result checks independently. Full source coverage requires an independent correspondence check. |
+| Selected Raw | Actual selected original definition and closed arguments, emitted Raw/QIRF plus native result, sector and supported component requests | The complete original selected subject includes inactive source obligations, full ordered ports and occurrence-specific intervals. Unsupported projections stay unavailable. |
+| Selected hierarchy | Source-bound proposed graph, named instantiations, child dependencies, checked ordered finite leaves and the requested hierarchy scope | Check the same original claims at the correct graph nodes. Pending hierarchy and engineering results retain their narrower scopes. Caller and child obligations require their own source evidence. |
+| Direct Raw or foreign input | Its explicit artifact, importer/adapter and independent contract or target request | Artifact-only policy for this checker. Any foreign-source or target correspondence uses its own stated contract and evidence. |
+
+Keep three classes of limit separate. Logical shape includes complete type
+trees and distinct `Unit`, `Bit`, `Bits<0>` and `Bits<1>`. The bounded finite
+project elaborator limits quantum width to twelve bits and its type-tree depth
+and node count to 64 and 4,096. Other routes and primitives use their own
+[local limits](primitive-boundary.md).
+
+Dense exact profiles keep the six-bit baseline and the narrower limits of
+individual checks. The matrix reader admits dimensions of up to 256. The
+pure-leaf check allows 40,000,000 shared exact-work
+units for a qualifying square eight-bit pure-leaf request. That allowance
+requires one full-width circuit and an unchanged output order. Observing
+contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
+workspaces, engineering comparisons and exact-zero presentation retain their
+six-bit limits. Use the limits of the exact requested profile.
+Dense capacity and symbolic-family validity each require their own evidence.
+
+Transport profiles enforce their own byte and time limits. For example, the
+existing QLV3 envelope is limited to 64 MiB, native comparisons constrain
+individual QIRF and request fields to 16 MiB, and Rust has distinct finite and
+hierarchical response ceilings. Validator bounds include a 20,000,000-unit
+default exact-work budget. Frontend, graph, simulation and realized-resource
+limits have their own budgets. Use the budget of the exact requested profile.
+[Execution envelopes](execution-view.md) and the
+[native transport API](production-boundary.md) document the implemented bounds.
+
+The internal refusal class is one of `unsupported_profile`, `missing_evidence`,
+`invalid_evidence`, and `resource_limit`. Unsupported covers a profile for
+which the judgment is unavailable. Missing covers absent prerequisites within
+a supported profile. Invalid covers supplied evidence that fails identity,
+typing, coverage or its required equation. Limit covers a concrete exhausted
+budget. Choose the applicable profile and scope first, then check obligations
+in the listed tag order and occurrences in retained source order. An exhausted
+stage returns its limit, without inspecting later obligations. Invalid reply
+syntax or a different request, snapshot or artifact is a protocol failure.
+
+Keep the original native diagnostic code and available reason/details. A
+semantic equation refusal retains `contract` or its existing specialized
+workspace code. A malformed evidence identity inside the checked payload can
+retain `invalid_ir`. Capacity uses `limit`, and a host-declared unsupported
+route retains `unsupported`. The ordinary native reply vocabulary and the
+project/selected infrastructure mappings follow
+[native framing](execution-view.md#the-native-reply) and
+[diagnostics](diagnostics.md).
+
+## Internal diagnostic handoff
+
+A typed refusal binds the request, original snapshot and actual artifact. Its
+optional locator identifies the failed obligation and a stable occurrence key
+within the request, with an instantiation identity and an event within that
+instance. Provenance must bind the same subject. Only an unambiguous occurrence
+maps to an original path and valid nonempty UTF-8 byte span. Source coordinates
+are derived using the existing original-byte diagnostic helper. Follow
+immediate caller links only when each source call site is unique and its
+callee instantiation matches the current frame. Report the failure-anchored
+prefix in innermost-first order and stop at the first unresolved edge or bound.
+Keep code and detail when optional provenance cannot be used. Rust presents
+Lean's refusal using structured keys.
+
+The stage 1 diagnostic test uses an edition-2026 `.qli` project from
+`tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact
+retained `main.qirf`. The Lean fixture reads the original ordinary request
+`main.qlr`, checks that its caller-scoped payload contains that QIRF, and
+runs native acceptance on the exact request. It then encodes a synthetic
+later-stage Meaning refusal for those bytes. The refusal's line encoding and
+limits serve this diagnostic experiment.
+
+The fixture source digest is SHA-256 of `qleisli.stage1-fixture-source-v1`
+followed by a NUL and the ordered `main.qli`, `bridge.qli`, `leaf.qli` and
+`Qlirgo.toml` entries. Each entry contains the path and file bytes, each prefixed
+with its byte length as a little-endian `u32`. Lean and Rust independently
+recompute those bytes and the digests of the request and artifact. The native
+kernel CI job compares the Lean fixture output against `refusal.txt`. The
+Rust tests consume that exact refusal with the bounded occurrence table.
+
+The leaf failure in instance 5 resolves through intermediate instance 3 to the
+second `forward` in `main.qli`. Instance 4 shares the leaf declaration and the
+intermediate call span, with its own caller link to the first `forward`. The
+Unicode comment preceding the failure exercises byte spans and displayed
+columns.
+
+| Bounded case | Required observation |
+| --- | --- |
+| Valid finite or selected instance | List all applicable tags with the same original identity, complete type tree and exact independently checked artifact/request. |
+| Typed hierarchy with independent finite leaves | List obligations at root, caller and leaves. Report missing child evidence even when the root artifact is valid. |
+| Dormant declaration, untaken arm or zero-iteration fold | Keep original source judgments and type/effect/provider obligations. Record explicitly when an emitted interval is absent under the profile. |
+| Swapped request, sources, provider or exact artifact | Refuse mismatched input evidence. A mismatched reply uses the protocol-error path. |
+| Omitted required evidence, bad equation and exhausted budget | Distinguish missing, invalid and limit refusals and keep the original code and failure reason. |
+| Logical wide source or unavailable dense profile | Diagnose the actual profile or budget. Use the recorded limits for the bounded dense checks. |
+| Cross-file refusal with two calls to one callee | Recover the selected occurrence and its immediate caller chain, preserving exact source coordinates. |
+| Missing, stale, invalid or ambiguous optional provenance | Preserve refusal details and retain only an anchored, unambiguous prefix. Invalid framing is a protocol error. |
+
+## History
+
+[Stage 1](https://github.com/MGYamada/Qleisli/issues/628) and the
+[nine-stage decision](https://github.com/MGYamada/Qleisli/issues/627) define
+this contract. The logical-width work is tracked in
+[#619](https://github.com/MGYamada/Qleisli/issues/619) and the dense profile
+in [#620](https://github.com/MGYamada/Qleisli/issues/620). Classification
+convergence is tracked in [#275](https://github.com/MGYamada/Qleisli/issues/275),
+[#304](https://github.com/MGYamada/Qleisli/issues/304), and
+[#625](https://github.com/MGYamada/Qleisli/issues/625).
+
+Immutable binding begins in [stage 2](https://github.com/MGYamada/Qleisli/issues/629).
+[Stage 4](https://github.com/MGYamada/Qleisli/issues/631) supplies the
+occurrence-specific lowering provenance. [Stage 8](https://github.com/MGYamada/Qleisli/issues/635)
+proves the checked correspondence on its stated fragment. The mandatory
+source-evidence gate is [stage 9](https://github.com/MGYamada/Qleisli/issues/636).
+Public rendering is scheduled in [#702](https://github.com/MGYamada/Qleisli/issues/702).
+The artifact architecture retains v0.3.x `Op` and `Observe`. Canonical Core,
+symbolic family verification, Core Soundness and source-preservation ownership
+are tracked in [#382](https://github.com/MGYamada/Qleisli/issues/382),
+[#624](https://github.com/MGYamada/Qleisli/issues/624),
+[#202](https://github.com/MGYamada/Qleisli/issues/202) and
+[#356](https://github.com/MGYamada/Qleisli/issues/356).

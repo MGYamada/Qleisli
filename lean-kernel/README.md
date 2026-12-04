@@ -8,6 +8,9 @@ Decoder/native/Rust correspondence, source preservation, full-profile soundness
 and the later [verification migration gates](https://github.com/MGYamada/Qleisli/issues/276)
 remain separate.
 
+[Source evidence obligations](../docs/src/reference/source-evidence.md) inventories
+the original-source judgments and the internal stage 1 diagnostic handoff.
+
 [Soundness composition](../tests/fixtures/soundness_refactor_v028/README.md)
 retains typed QIRF stage results and proves the actual packet check reaches
 independent finite original-body/reference semantics. The compatibility proof

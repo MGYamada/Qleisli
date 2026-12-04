@@ -487,6 +487,14 @@ jobs:
         run: |
           fixture="tests/fixtures/rinf_scalar/Conformance.lean"
           lake env lean -DwarningAsError=true --run "../$fixture"
+      - name: Replay the typed source-evidence diagnostic fixture
+        working-directory: lean-kernel
+        shell: bash
+        run: |
+          producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
+          fixture="../tests/fixtures/source_evidence_v031"
+          lake env lean -DwarningAsError=true --run "../$producer" "$fixture" \
+            | cmp - "$fixture/refusal.txt"
       - name: Replay retained proof reductions and refactoring equivalence
         if: needs.changes.outputs.proof_lane == 'full'
         working-directory: lean-kernel
