@@ -15,8 +15,8 @@ Package, executable and Rust library name: **`qleisli`**.
 
 The [stable v0.3.0 release](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0)
 provides matching native verifier archives for Linux x86_64 and Apple Silicon.
-Follow the [installation guide](https://github.com/MGYamada/Qleisli/blob/main/docs/src/learn/install.md)
-to install the CLI and select the verifier.
+Install the CLI with Cargo, then set `QLEISLI_KERNEL` to the absolute path
+of the matching checker from the release archive.
 
 ## Edition
 
