@@ -12,13 +12,17 @@ use qleisli::interchange::{RootInterface, Version};
 use qleisli::ir::{BasisShape, CircuitAction, QuantumPort, RawOp, RawProgram};
 
 fn actual(body: &str, width: usize) -> (RawProgram, BasisType) {
-    actual_with_gate_source(body, width, true)
+    actual_with_library_source(
+        body,
+        width,
+        Some(("std::gate", include_str!("../stdlib/src/gate.qli"))),
+    )
 }
 
-fn actual_with_gate_source(
+fn actual_with_library_source(
     body: &str,
     width: usize,
-    expected_gate_source: bool,
+    library: Option<(&str, &str)>,
 ) -> (RawProgram, BasisType) {
     let (ty, basis, result, close) = match width {
         1 => (
@@ -77,16 +81,17 @@ fn actual_with_gate_source(
             .iter()
             .any(|(name, text)| name == "main" && text == &source)
     );
-    // Every ordinary derived-gate case binds the exact library source. An
-    // unused import alone does not make it a dependency of a builtin scalar.
-    let gate_source = sources
-        .iter()
-        .find(|(name, _)| name == "std::gate")
-        .map(|(_, text)| text.as_str());
-    assert_eq!(
-        gate_source,
-        expected_gate_source.then_some(include_str!("../stdlib/src/gate.qli"))
-    );
+    // The receipt binds the source actually reached by the provider body.
+    for module in ["std::gate", "std::transform"] {
+        let actual = sources
+            .iter()
+            .find(|(name, _)| name == module)
+            .map(|(_, text)| text.as_str());
+        let expected = library
+            .filter(|(name, _)| *name == module)
+            .map(|(_, text)| text);
+        assert_eq!(actual, expected, "provider source for {module}");
+    }
     (receipt.implementation().clone(), basis)
 }
 
@@ -268,7 +273,7 @@ fn derived_t_keeps_phase_under_adjoint_reference_and_nested_control() {
 )]
 #[test]
 fn a_global_scalar_on_bit_is_unitary_but_is_not_t() {
-    let (raw, basis) = actual_with_gate_source("global_phase_eighth(q)", 1, false);
+    let (raw, basis) = actual_with_library_source("global_phase_eighth(q)", 1, None);
     request(&raw, &basis, &diagonal(&[1, 1])).unwrap();
     let failure = request(&raw, &basis, &diagonal(&[0, 1])).unwrap_err();
     assert_eq!(failure.code, "contract");
@@ -362,7 +367,14 @@ fn bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration(
             Exact::new([0, 1, 0, 0], 2).unwrap(),
         ),
     ] {
-        let (raw, basis) = actual(body, width);
+        let (raw, basis) = actual_with_library_source(
+            body,
+            width,
+            Some((
+                "std::transform",
+                include_str!("../stdlib/src/transform.qli"),
+            )),
+        );
         let dimension = 1usize << width;
         let coefficients = |negative| {
             (0..dimension * dimension)
