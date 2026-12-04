@@ -805,6 +805,7 @@ struct Lower<'a> {
     pure_traces: Vec<zero_basis::DefinitionTrace>,
     native_sources: Vec<zero_basis::NativeSourceTrace>,
     trace_structural_source: bool,
+    factor_fourier: bool,
     pure_trace_cells: usize,
 }
 struct NativeOperation<'a> {
@@ -1476,7 +1477,7 @@ impl Lower<'_> {
                 .map(|p| &p.basis)
                 .ne(after.iter().map(|p| &p.basis))
             {
-                return if self.trace_structural_source {
+                return if self.trace_structural_source || !self.factor_fourier {
                     Ok(child)
                 } else {
                     self.factor_fourier(child)
@@ -1485,7 +1486,7 @@ impl Lower<'_> {
             let enter = self.graph.identity(before.clone())?;
             let rename = self.graph.rename(after, before)?;
             let closed = self.graph.sequence(vec![enter, child, rename])?;
-            if self.trace_structural_source {
+            if self.trace_structural_source || !self.factor_fourier {
                 Ok(closed)
             } else {
                 self.factor_fourier(closed)
@@ -2359,12 +2360,20 @@ pub(super) fn hierarchy_eligibility(source: &ElaboratedProgram) -> Result<Hierar
 
 pub(super) fn lower(source: &ElaboratedProgram) -> Result<HierarchyProposal> {
     source.require_unrefined()?;
-    lower_inner(source, &[], false)
+    lower_inner(source, &[], false, FourierLowering::Factored)
 }
 
 pub(super) fn lower_with_controls(source: &ElaboratedProgram) -> Result<HierarchyProposal> {
     source.require_unrefined()?;
-    lower_inner(source, &[], true)
+    lower_inner(source, &[], true, FourierLowering::Factored)
+}
+
+pub(super) fn lower_composition(
+    source: &ElaboratedProgram,
+    check_controls: bool,
+) -> Result<HierarchyProposal> {
+    source.require_unrefined()?;
+    lower_inner(source, &[], check_controls, FourierLowering::Ordinary)
 }
 
 /// Retain original Raw correspondence only where hierarchy also carries basis intervals.
@@ -2395,11 +2404,17 @@ pub(super) fn lower_with_checked_operation(
         leaf: check.leaf(),
         witness,
     }];
-    lower_inner(proposal.source(), &operations, false)
+    lower_inner(
+        proposal.source(),
+        &operations,
+        false,
+        FourierLowering::Factored,
+    )
 }
 
 pub(super) fn lower_with_checked_meanings(
     check: &super::CheckedSourceMeanings<'_>,
+    fourier: FourierLowering,
 ) -> Result<HierarchyProposal> {
     let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
     let operations = check
@@ -2434,27 +2449,33 @@ pub(super) fn lower_with_checked_meanings(
             })
         })
         .collect::<Result<Vec<_>>>()?;
-    lower_inner(check.source(), &operations, false)
+    lower_inner(check.source(), &operations, false, fourier)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum FourierLowering {
+    Ordinary,
+    Factored,
 }
 
 fn lower_inner<'a>(
     source: &'a ElaboratedProgram,
     native_operations: &'a [NativeOperation<'a>],
     controls: bool,
+    fourier: FourierLowering,
 ) -> Result<HierarchyProposal> {
-    fourier_transport::propose(lower_ordinary(source, native_operations, controls)?)
+    let proposal = build_hierarchy(source, native_operations, controls, fourier)?;
+    match fourier {
+        FourierLowering::Ordinary => Ok(proposal),
+        FourierLowering::Factored => fourier_transport::propose(proposal),
+    }
 }
 
-#[cfg(test)]
-pub(super) fn lower_ordinary_for_test(source: &ElaboratedProgram) -> Result<HierarchyProposal> {
-    source.require_unrefined()?;
-    lower_ordinary(source, &[], false)
-}
-
-fn lower_ordinary<'a>(
+fn build_hierarchy<'a>(
     source: &'a ElaboratedProgram,
     native_operations: &'a [NativeOperation<'a>],
     controls: bool,
+    fourier: FourierLowering,
 ) -> Result<HierarchyProposal> {
     source.require_function_contracts()?;
     if controls {
@@ -2476,6 +2497,7 @@ fn lower_ordinary<'a>(
         pure_traces: vec![],
         native_sources: vec![],
         trace_structural_source: zero_basis::needs_replay(source),
+        factor_fourier: fourier == FourierLowering::Factored,
         pure_trace_cells: 0,
     };
     // Shared primitive proposals precede composite definitions. This is transport
@@ -2517,7 +2539,7 @@ fn lower_ordinary<'a>(
         let id = lower.pure_definition(source.root())?;
         // This new source replay binds the actual ordered nodes. A trace
         // factorization without that binding must not replace its root.
-        let id = if lower.trace_structural_source {
+        let id = if lower.trace_structural_source || !lower.factor_fourier {
             id
         } else {
             lower.factor_fourier(id)?

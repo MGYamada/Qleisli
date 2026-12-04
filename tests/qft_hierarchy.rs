@@ -47,7 +47,7 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
                 .unwrap()
                 .elaborate_with_sparse_phases()
                 .unwrap()
-                .lower()
+                .lower_composition_hierarchy(false)
                 .unwrap();
         kernel
             .check_against_native_in_paradigm(

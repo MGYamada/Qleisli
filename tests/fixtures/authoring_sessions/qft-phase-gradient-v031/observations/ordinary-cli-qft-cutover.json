@@ -1,0 +1,52 @@
+{
+  "task": "Check the ordinary CLI hierarchy and retain the measured compatibility boundary",
+  "scope": "Complete native structural decisions for the pure cases and a producer-consistency instrument check for target widths three and four at precision four.",
+  "legacy_cli_commit": "a50de5c9c2dddc241c819153ba3614ed57c016bc",
+  "kernel_sha256": "c4df468f01a3e7c8e3f10fbf7150ef7474a4784d9e46623c2abfecd919f532a0",
+  "command": [
+    "qleisli",
+    "--format=json",
+    "check",
+    "--ir-profile=hierarchy",
+    "--entry=MODULE::FUNCTION",
+    "--module=MODULE=PATH",
+    "--nat=n=N",
+    "--lean-kernel=PATH"
+  ],
+  "structural_work_limit": 2000000,
+  "previous_ordinary_stdlib_width_eight_diagnostic_work": 2037759,
+  "pure_cases": [
+    {
+      "source": "stdlib_qft",
+      "width": 8,
+      "legacy_cli": "checked",
+      "ordinary_cli_experiment": "checked",
+      "ordinary_structural_work": 1879871
+    },
+    {
+      "source": "textbook",
+      "width": 7,
+      "legacy_cli": "checked",
+      "ordinary_cli_experiment": "limit"
+    },
+    {
+      "source": "textbook",
+      "width": 8,
+      "legacy_cli": "checked",
+      "ordinary_cli_experiment": "limit"
+    }
+  ],
+  "observing_cli": {
+    "source": "Measured QPE through std::transform::qft",
+    "precision_bits": 4,
+    "target_widths": [
+      3,
+      4
+    ],
+    "result": "checked",
+    "native_calls_per_case": [
+      "--hierarchy-coefficient-check"
+    ],
+    "regression": "selected_precision_four_qpe_checks_the_ordinary_composition"
+  }
+}

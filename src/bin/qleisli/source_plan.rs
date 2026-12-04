@@ -497,20 +497,31 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             "exact OpenQASM gate realization requires a pure composition entry without source control requests",
         ));
     }
-    if root.effect() != "observe" && (options.provider.is_some() || options.command == "sample") {
+    let observing = root.effect() == "observe";
+    if !observing && (options.provider.is_some() || options.command == "sample") {
         return Err(Failure::new(
             "unsupported",
             "named QPE and sampling require an observing entry",
         ));
     }
+    // The producer-owned observing route uses the ordinary typed source graph.
+    // Pure entries retain the established capacity for factored source circuits.
+    // Explicit requests can refer to the factored hierarchy.
+    let ordinary_instrument = observing && options.request.is_none() && options.provider.is_none();
+    let check_controls = source.has_control_obligations() && options.command != "emit-proposal";
     let proposal = if source.has_operation_meanings() {
-        source
-            .check_operation_meanings(
-                &finite_kernel(options, kernel_path(options)?, source.edition()),
-                &mut source_budget,
-            )?
-            .lower_hierarchy()?
-    } else if source.has_control_obligations() && options.command != "emit-proposal" {
+        let checked = source.check_operation_meanings(
+            &finite_kernel(options, kernel_path(options)?, source.edition()),
+            &mut source_budget,
+        )?;
+        if ordinary_instrument {
+            checked.lower_composition_hierarchy()?
+        } else {
+            checked.lower_hierarchy()?
+        }
+    } else if ordinary_instrument {
+        source.lower_composition_hierarchy(check_controls)?
+    } else if check_controls {
         source.lower_hierarchy_with_controls()?
     } else {
         source.lower()?

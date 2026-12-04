@@ -1410,6 +1410,17 @@ PATHS['hierarchy-control'] = path_rule(
         ('src/frontend/specialize/lower/control_access.rs',
          'same_graph_without_its_native_control_requests_cannot_validate_source')])
 
+PATHS['hierarchy-instrument']['source_bindings'].append(
+    {'path': 'src/bin/qleisli/source_plan.rs',
+     'markers': ['let ordinary_instrument = observing && options.request.is_none() && options.provider.is_none();',
+                 'source.lower_composition_hierarchy(check_controls)?',
+                 '.check_instrument_native_in_paradigm(']}
+)
+PATHS['hierarchy-instrument']['tests'].append(
+    {'path': 'tests/selected_source_cli.rs',
+     'test': 'selected_precision_four_qpe_checks_the_ordinary_composition'}
+)
+
 # General same-artifact prepared predicates remain equivalent to the complete
 # original checks. These bindings preserve their actual proof/context and paid
 # fallback routes; trace descriptions remain unaccepted data.

@@ -122,13 +122,13 @@ reading a nested array's length does not traverse its elements. -/
 private def equalityFields (side : Side) : Nat := Artifact.sideFields side
 
 /-- `aligned` compares complete headers but does not rerun their quadratic
-uniqueness checks. Keep the old charge as an upper bound: the additional
-length-only scan is covered by its allowance, including the fallback case.
-No requested header is assumed valid merely because its field count fits. -/
+uniqueness checks. Array equality tests lengths before comparing corresponding
+elements. At every nesting level, an actual field bounds one pair of field
+visits, including reads of both values. A mismatched requested array length
+blocks traversal at that array header. Retain the original upper bound. -/
 private def equalityCharge (actual required : Interface) : Nat :=
   min (16 * (actual.charge + required.charge))
-    (16 * (equalityFields actual.inputs + equalityFields actual.outputs +
-      equalityFields required.inputs + equalityFields required.outputs))
+    (16 * (equalityFields actual.inputs + equalityFields actual.outputs))
 
 private theorem equalityCharge_le_original (actual required : Interface) :
     equalityCharge actual required ≤ 16 * (actual.charge + required.charge) :=

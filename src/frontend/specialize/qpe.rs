@@ -234,7 +234,7 @@ impl HierarchyProposal {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{ElaboratedProgram, lower::lower_ordinary_for_test};
+    use super::super::ElaboratedProgram;
     use super::*;
     use crate::frontend::compile::{OperationBinding, ParsedProgram};
     use crate::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
@@ -702,9 +702,13 @@ mod tests {
             };
             // The caller's provider is elaborated separately before the actual
             // artifact. Its turn of 2/16 is exact and has different syntax.
-            let caller = lower_ordinary_for_test(&elaborate((2, 4))).unwrap();
+            let caller = elaborate((2, 4))
+                .lower_composition_hierarchy(false)
+                .unwrap();
             let request = caller.comparison_request();
-            let actual = lower_ordinary_for_test(&elaborate((1, 3))).unwrap();
+            let actual = elaborate((1, 3))
+                .lower_composition_hierarchy(false)
+                .unwrap();
             assert_ne!(request, actual.comparison_request());
             let check = |proposal: &HierarchyProposal| {
                 kernel.check_instrument_native_in_paradigm(
@@ -718,7 +722,9 @@ mod tests {
             actual
                 .validate_initialization_moves_native(&checked)
                 .unwrap();
-            let changed = lower_ordinary_for_test(&elaborate((3, 3))).unwrap();
+            let changed = elaborate((3, 3))
+                .lower_composition_hierarchy(false)
+                .unwrap();
             let refused = check(&changed).unwrap_err();
             assert_eq!(refused.code, "contract", "n={n}, m={m}: {refused}");
             assert!(
@@ -800,7 +806,7 @@ print(json.dumps(legacy))
                     Some(FourierSource::Standard),
                     "measurement::qpe",
                 );
-                let proposal = lower_ordinary_for_test(&source).unwrap();
+                let proposal = source.lower_composition_hierarchy(false).unwrap();
                 admit(proposal.payload(), proposal.comparison_request())
             };
             let standard_checked = standard(1);

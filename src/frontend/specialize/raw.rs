@@ -95,7 +95,12 @@ impl CheckedSourceMeanings<'_> {
     /// Emit actual checked finite nodes. The final hierarchy still needs a
     /// fresh native decision; this is not an AST preservation theorem.
     pub fn lower_hierarchy(&self) -> Result<super::HierarchyProposal> {
-        super::lower::lower_with_checked_meanings(self)
+        super::lower::lower_with_checked_meanings(self, super::lower::FourierLowering::Factored)
+    }
+    /// Emit an ordinary composition with the actual checked finite nodes.
+    /// Whole-artifact acceptance still requires a fresh native decision.
+    pub fn lower_composition_hierarchy(&self) -> Result<super::HierarchyProposal> {
+        super::lower::lower_with_checked_meanings(self, super::lower::FourierLowering::Ordinary)
     }
     /// Emit Raw only after independently checking the actual instruction
     /// intervals against the original finite requests. No accepted root is

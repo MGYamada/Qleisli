@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.30.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "1a34ccbd941b4a4da98c8305770c88eeec838cc055c337624e5131bae6fe6412",
+    "sha256": "79764e889da60d5dc305962f31ce8a80bdf9655bcd24dff2fc2d27248112c047",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -517,7 +517,7 @@
       "lean-kernel/QleisliKernel/Hierarchical/QpeRoot.lean": "9f8c8a7cb8fd06672cbfe9efc9ebe1cd3aad9c37f74b70b7ce5bd8318fe56129",
       "lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean": "1f3da8a6eb4687e53947cd8806d43b1e03ab949e72dbf8090497982ecdfc1271",
       "lean-kernel/QleisliKernel/Hierarchical/Readout.lean": "37d1743c87f852c3ed88c67f4422c17fdbe8b48162a8e56d72ce1e6c3858623e",
-      "lean-kernel/QleisliKernel/Hierarchical/Root.lean": "9226d1ece4107d2ef090f7e600a2ad1b2863d115c420598545169c8320c3cea0",
+      "lean-kernel/QleisliKernel/Hierarchical/Root.lean": "4fadee365fb5b2f443cf179a8836265f2cb3d6bd2752e4dd31a11a0f77c7a400",
       "lean-kernel/QleisliKernel/Hierarchical/RoutedPower.lean": "5cda9ded3429b409ebe2cfeeac50b2e6979e4bb0593770bca1f2ab23cb9ad102",
       "lean-kernel/QleisliKernel/Hierarchical/Rule.lean": "223836917901bd46c0109a4653d126fc0bef538ef6eb9a794405201750fe18d4",
       "lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean": "5ba8399ef114dbfeba213feca72027849f62c458abbfce0993f71f41ead1f0eb",

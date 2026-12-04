@@ -982,6 +982,74 @@ fn selected_auto_keeps_hierarchy_fine_phase_and_zero_width_bits_axes() {
 )]
 #[test]
 #[cfg(unix)]
+fn selected_precision_four_qpe_checks_the_ordinary_composition() {
+    let modules = [
+        ("measurement", "corpus/sized/measured_qpe/measurement.qli"),
+        (
+            "initialization",
+            "corpus/sized/measured_qpe/initialization.qli",
+        ),
+        ("readout", "corpus/sized/measured_qpe/readout.qli"),
+        (
+            "preparation",
+            "tests/fixtures/frontend_v030/qfor/current/corpus/sized/qualtran_qpe/preparation.qli",
+        ),
+        ("evolution", "corpus/sized/qualtran_qpe/evolution.qli"),
+    ];
+    let estimation = common::current_source_text(
+        "tests/fixtures/frontend_v030/qfor/current/corpus/sized/qualtran_qpe/estimation.qli",
+    );
+    assert_eq!(estimation.matches("fourier[m]").count(), 1);
+    let estimation = SourceRoot::new(
+        &estimation
+            .replace("use fourier::fourier;", "use std::transform::qft;")
+            .replace("fourier[m]", "qft[m]"),
+    );
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for target in [3, 4] {
+        let log = LoggedKernel::new();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        command
+            .args([
+                "--format=json",
+                "check",
+                "--entry=measurement::qpe",
+                "--ir-profile=hierarchy",
+                "--nat=m=4",
+                "--operation=U=evolution::evolve",
+                "--operation-nat=U.j=1",
+                "--operation-nat=U.d=3",
+            ])
+            .arg(format!("--nat=n={target}"))
+            .arg(format!("--operation-nat=U.n={target}"))
+            .arg(format!(
+                "--module=estimation={}",
+                estimation.0.join("main.qli").display()
+            ));
+        for (name, path) in modules {
+            let current = common::current_namespace_fixture(&root.join(path));
+            command.arg(format!("--module={name}={}", current.display()));
+        }
+        log.attach(&mut command, true);
+        let report = result(command.output().unwrap(), "check", true);
+        assert!(
+            report.contains("\"scope\":\"producer-consistency\""),
+            "{report}"
+        );
+        assert!(
+            report.contains("\"coefficient_paradigm\":\"R_infty\""),
+            "{report}"
+        );
+        assert_eq!(log.calls(), ["--hierarchy-coefficient-check"], "{report}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+#[cfg(unix)]
 fn selected_tiny_qpe_keeps_the_fixed_provider_request_after_candidate_changes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let module_paths = [
@@ -1834,6 +1902,8 @@ fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
         (4, Some("R_3"), false),
         (4, Some("R_infty"), true),
         (4, None, true),
+        (7, None, true),
+        (8, None, true),
     ] {
         let mut command = selected("check", &files.0.join("main.qli"), "main::fourier");
         command

@@ -27,6 +27,11 @@ development milestones from the scope of their evidence.
   zero preparation and ordered readout by their actual frame scans. The
   ordinary verifier checks precision-four QPE at target widths one and two
   within the existing budget and matches the complete legacy operators (#353).
+- Use the ordinary typed hierarchy for producer-owned observing CLI requests.
+  Charge exact request frame comparisons by the visited field pairs. The
+  default exact profile checks precision-four QPE at target widths three and
+  four, and the ordinary checker accepts the standard width-eight QFT
+  within the existing structural limits (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

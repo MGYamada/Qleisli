@@ -338,6 +338,7 @@ fn rewrite(original: &HierarchyProposal, work: &mut usize) -> Result<Option<Rewr
         pure_traces: vec![],
         native_sources: vec![],
         trace_structural_source: false,
+        factor_fourier: true,
         pure_trace_cells: 0,
     };
     let mut wrappers = BTreeMap::<usize, Vec<usize>>::new();
@@ -737,6 +738,7 @@ mod tests {
             pure_traces: vec![],
             native_sources: vec![],
             trace_structural_source: false,
+            factor_fourier: true,
             pure_trace_cells: 0,
         };
         let node = &actual.nodes[leaf];

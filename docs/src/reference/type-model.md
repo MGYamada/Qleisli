@@ -1269,6 +1269,10 @@ Rules:
 - A hierarchy result retains its separate scope: producer-consistency,
   caller-composition or named-QPE. It does not claim the Raw step
   comparison.
+- The observing producer-consistency route uses the ordinary typed composition
+  of the selected source, including calls to `std::transform::qft`. Pure
+  entries and caller-supplied requests retain their supported hierarchy
+  representation.
 - An unsupported combination of source and profile is refused explicitly. Raw
   retains its own classification.
 

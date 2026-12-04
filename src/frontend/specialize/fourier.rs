@@ -944,6 +944,7 @@ mod tests {
             pure_traces: vec![],
             native_sources: vec![],
             trace_structural_source: false,
+            factor_fourier: true,
             pure_trace_cells: 0,
         };
         let input = Port {
