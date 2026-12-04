@@ -2793,7 +2793,7 @@ theorem checkedAdd_term_capacity (left right result : Scalar)
 theorem checkedAdd_zero_right (left : Scalar) (bounded : left.terms.length ≤ maxTerms) :
     checkedAdd left zero = .ok left := by
   rw [checkedAdd_empty_right left zero rfl]
-  exact if_neg (Nat.not_lt_of_ge bounded)
+  simp [Nat.not_lt_of_ge bounded]
 
 private theorem merge_single_phase (phase : Phase) (left right : Coefficient) :
     merge [⟨phase, left⟩] [⟨phase, right⟩] =
