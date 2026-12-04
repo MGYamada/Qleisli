@@ -37,6 +37,128 @@ def disjointFrames (first second : Interface) : Bool :=
   disjoint (valueNames first.inputs ++ valueNames first.outputs)
     (valueNames second.inputs ++ valueNames second.outputs)
 
+deriving instance ReflBEq, LawfulBEq for Layout.TypeAtom, QuantumPort, ClassicalPort,
+  Side, Interface
+
+private theorem wires_append_aux (ports : List QuantumPort) (acc suffix : Array Nat) :
+    ports.foldl (fun axes port => axes ++ port.axes) (acc ++ suffix) =
+      acc ++ ports.foldl (fun axes port => axes ++ port.axes) suffix := by
+  induction ports generalizing acc suffix with
+  | nil => rfl
+  | cons port tail ih =>
+    simpa only [List.foldl_cons, Array.append_assoc] using ih acc (suffix ++ port.axes)
+
+private theorem wires_append (a b : Side) : wires (append a b) = wires a ++ wires b := by
+  simp only [wires, append, ← Array.foldl_toList, Array.toList_append, List.foldl_append]
+  simpa only [Array.append_empty] using wires_append_aux b.quantum.toList
+    (a.quantum.toList.foldl (fun axes port => axes ++ port.axes) #[]) #[]
+
+private theorem disjoint_iff_noShared (left right : Array Nat) :
+    disjoint left right = true ↔ ∀ n, n ∈ left → n ∉ right := by
+  unfold disjoint
+  rw [← Array.all_toList]
+  simp only [List.all_eq_true, Array.mem_toList_iff, Bool.not_eq_true', Bool.eq_false_iff, ne_eq,
+    Array.contains_iff_mem]
+
+private theorem nodup_separates {a b : Array Nat} (valid : (a ++ b).toList.Nodup) :
+    ∀ n, n ∈ a → n ∉ b := by
+  rw [Array.toList_append, List.nodup_append] at valid
+  intro x ha hb
+  exact (valid.2.2 x (by simpa using ha) x (by simpa using hb)) rfl
+
+private theorem sideValid_fields (s : Side) (ok : sideValid s = true) :
+    (ownerNames s).toList.Nodup ∧ (wires s).toList.Nodup ∧ (valueNames s).toList.Nodup := by
+  unfold sideValid at ok
+  split at ok
+  · contradiction
+  · simp only [Bool.and_eq_true, decide_eq_true_eq] at ok
+    exact ⟨by simpa [ownerNames] using ok.1.1.2, ok.2, by simpa [valueNames] using ok.1.2⟩
+
+private theorem sideSeparates (a b : Side) (ok : sideValid (append a b) = true) :
+    (∀ n, n ∈ ownerNames a → n ∉ ownerNames b) ∧
+    (∀ n, n ∈ wires a → n ∉ wires b) ∧
+    (∀ n, n ∈ valueNames a → n ∉ valueNames b) := by
+  obtain ⟨o,w,c⟩ := sideValid_fields _ ok
+  exact ⟨nodup_separates (by simpa [ownerNames, append, Array.map_append] using o),
+    nodup_separates (by simpa only [wires_append] using w),
+    nodup_separates (by simpa [valueNames, append, Array.map_append] using c)⟩
+
+private theorem stationaryBounds (ids : Side → Array Nat) (a b : Interface)
+    (before : ∀ n, n ∈ ids a.inputs → n ∉ ids b.inputs)
+    (after : ∀ n, n ∈ ids a.outputs → n ∉ ids b.outputs)
+    (stationary : a.inputs = a.outputs ∨ b.inputs = b.outputs) :
+    disjoint (ids a.inputs ++ ids a.outputs) (ids b.inputs ++ ids b.outputs) = true := by
+  apply (disjoint_iff_noShared ..).2
+  intro n left right
+  simp only [Array.mem_append] at left right
+  rcases stationary with h | h
+  · rw [← h] at after left
+    rcases right with hi | ho
+    · exact before n (left.elim id id) hi
+    · exact after n (left.elim id id) ho
+  · rw [← h] at after right
+    rcases left with hi | ho
+    · exact before n hi (right.elim id id)
+    · exact after n ho (right.elim id id)
+
+private theorem disjointFrames_of_stationary (a b : Interface)
+    (before : sideValid (append a.inputs b.inputs) = true)
+    (after : sideValid (append a.outputs b.outputs) = true)
+    (stationary : a.inputs = a.outputs ∨ b.inputs = b.outputs) : disjointFrames a b = true := by
+  obtain ⟨io,iw,ic⟩ := sideSeparates _ _ before
+  obtain ⟨oo,ow,oc⟩ := sideSeparates _ _ after
+  simp [disjointFrames, stationaryBounds ownerNames a b io oo stationary,
+    stationaryBounds wires a b iw ow stationary, stationaryBounds valueNames a b ic oc stationary]
+
+private def tensorFrame (a b : Interface) : Interface :=
+  ⟨append a.inputs b.inputs, append a.outputs b.outputs⟩
+
+def stationaryTensor (a b : Interface) : Bool :=
+  a.inputs == a.outputs || b.inputs == b.outputs
+
+/-- Prepared parent headers and a stationary operand establish cross-frame
+freshness. The complete ordered parent frame is checked in both cases. -/
+private def preparedTensorFrame (parent a b : Interface) : Bool :=
+  parent == tensorFrame a b && (stationaryTensor a b || disjointFrames a b)
+
+private theorem preparedTensorFrame_eq (parent a b : Interface) (valid : parent.valid = true) :
+    preparedTensorFrame parent a b = (disjointFrames a b && parent == tensorFrame a b) := by
+  by_cases complete : parent = tensorFrame a b
+  · subst parent
+    cases hs : stationaryTensor a b
+    · simp [preparedTensorFrame, hs]
+    · have same : a.inputs = a.outputs ∨ b.inputs = b.outputs := by
+        simpa only [stationaryTensor, Bool.or_eq_true, beq_iff_eq] using hs
+      simp only [tensorFrame, Interface.valid, Bool.and_eq_true] at valid
+      have separated := disjointFrames_of_stationary a b valid.1 valid.2 same
+      simp [preparedTensorFrame, hs, separated]
+  · simp [preparedTensorFrame, beq_eq_false_iff_ne.mpr complete]
+
+def tensorAfterHeaders (optimized : Bool) (parent a b : Interface) : Bool :=
+  if optimized then preparedTensorFrame parent a b else
+    disjointFrames a b && parent == tensorFrame a b
+
+theorem tensorAfterHeaders_eq (optimized : Bool) (parent a b : Interface)
+    (valid : parent.valid = true) :
+    tensorAfterHeaders optimized parent a b = (disjointFrames a b &&
+      parent == (⟨append a.inputs b.inputs, append a.outputs b.outputs⟩ : Interface)) := by
+  cases optimized
+  · rfl
+  · exact preparedTensorFrame_eq parent a b valid
+
+def tensorOperands {α : Type} (rows : Array α) (interface : α → Interface) (left right : Nat) :
+    Option (Interface × Interface) := do
+  let a ← rows[left]?
+  let b ← rows[right]?
+  return (interface a, interface b)
+
+/-- The first stationarity test selects the charge. The later predicate
+checks the same operands under the selected linear or full row allowance. -/
+def tensorAttemptCharge (operands : Option (Interface × Interface)) : Nat :=
+  (operands.map fun (a, b) =>
+    8 * (1 + sideFields a.inputs + sideFields a.outputs + sideFields b.inputs +
+      sideFields b.outputs)).getD 0
+
 /-- Each pair is (callee identity, caller identity); domains stay separate. -/
 def Consistent (pairs : Array (Nat × Nat)) : Prop :=
   ∀ i j : Fin pairs.size, pairs[i].1 = pairs[j].1 ↔ pairs[i].2 = pairs[j].2
@@ -198,9 +320,8 @@ private def preparedConditions (optimized : Bool) (artifact : Artifact) (definit
     (do
       let a ← artifact.definitions[left]?
       let b ← artifact.definitions[right]?
-      return disjointFrames a.interface b.interface && definition.effect == join a.effect b.effect &&
-        definition.interface == (⟨append a.interface.inputs b.interface.inputs,
-          append a.interface.outputs b.interface.outputs⟩ : Interface)).getD false
+      return definition.effect == join a.effect b.effect &&
+        tensorAfterHeaders optimized definition.interface a.interface b.interface).getD false
   | .call child input output =>
     (do
       let callee ← artifact.definitions[child]?
@@ -235,6 +356,15 @@ private theorem preparedConditions_eq (optimized : Bool) (artifact : Artifact) (
     simpa only [Interface.valid, Bool.and_eq_true] using valid
   cases hb : definition.body <;>
     simp only [preparedConditions, conditions, hb, valid, Bool.true_and]
+  case tensor left right =>
+    cases hLeft : artifact.definitions[left]? with
+    | none => simp
+    | some a =>
+      cases hRight : artifact.definitions[right]? with
+      | none => simp [bind, Option.bind]
+      | some b =>
+        simp only [bind, Option.bind, tensorAfterHeaders_eq optimized _ _ _ valid,
+          Bool.and_assoc, Bool.and_left_comm]
   case call child input output =>
     cases hc : artifact.definitions[child]? with
     | none => simp
@@ -393,6 +523,10 @@ private theorem finishPrepared_conditions (optimized : Bool) (artifact : Artifac
       exact ⟨Nat.le_of_not_gt charged,
         by simpa only [preparedConditions_eq optimized artifact headers definition valid] using complete⟩
 
+private def linearHeaderCost (artifact : Artifact) (definition : Definition) : Nat :=
+  definition.interface.charge + definition.body.references.foldl
+    (fun sum ref => sum + 1 + refCost sideFields artifact ref) 0
+
 /-- Prepared sequence, power, inverse and control bodies use ordered header
 comparisons. The control frame adds one owner and one wire; its freshness
 scans each child side once. Preparation has already validated the references. -/
@@ -400,9 +534,14 @@ private def preparedHeaderCost (artifact : Artifact) (definition : Definition) :
   let full := headerCost sideCharge artifact definition
   match definition.body with
   | .sequence _ | .repeatOp _ _ | .inverse _ | .control _ _ =>
-    min full (definition.interface.charge + definition.body.references.foldl
-      (fun sum ref => sum + 1 + refCost sideFields artifact ref) 0)
+    min full (linearHeaderCost artifact definition)
   | _ => full
+
+private def definitionTensorOperands (artifact : Artifact) (definition : Definition) :
+    Option (Interface × Interface) :=
+  match definition.body with
+  | .tensor left right => tensorOperands artifact.definitions Definition.interface left right
+  | _ => none
 
 private def preparedCheck (artifact : Artifact) (index remaining : Nat) : Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
@@ -420,16 +559,22 @@ private def preparedCheck (artifact : Artifact) (index remaining : Nat) : Except
     -- This raw-size guard does not run an identity selector. If the old route
     -- fits but optional full scan/fallback could reach the boundary, retain
     -- the original algorithm and original charge before starting that work.
-    let upper := mapAttempts Ports.identityAttemptUpper artifact definition
+    let operands := definitionTensorOperands artifact definition
+    let tensorAttempt := tensorAttemptCharge operands
+    let upper := mapAttempts Ports.identityAttemptUpper artifact definition + tensorAttempt
     if legacy ≤ remaining && legacy + upper > remaining then
       finishPrepared false artifact definition legacy remaining
     else
       let probe := mapAttempts Ports.identityScanCharge artifact definition
       if scan + probe > remaining then .error .limit else
       let attempt := mapAttempts Ports.identityAttemptCharge artifact definition
-      if scan + attempt > remaining then .error .limit else
+      if scan + attempt + tensorAttempt > remaining then .error .limit else
       let charge := legacy - maps + selectedMapsCost artifact definition
-      finishPrepared true artifact definition charge remaining
+      let charge := if operands.any (fun (a, b) => stationaryTensor a b) then
+        let linear := scan + 16 * (1 + definition.body.charge + linearHeaderCost artifact definition)
+        min charge (preparedCharge linear definition.interface)
+      else charge
+      finishPrepared true artifact definition (charge + tensorAttempt) remaining
 
 private theorem preparedCheck_conditions (artifact : Artifact) (headers : Headers artifact)
     (index remaining : Nat) (checked : Checked)

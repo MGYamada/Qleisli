@@ -8,6 +8,7 @@ not unitary proofs, entry evidence, finite reconstruction or semantic equations.
 namespace QleisliKernel.Hierarchical.ContractTyping
 open Artifact
 open NodeTyping (quantumOnly append disjointFrames closed controlledInterface)
+open NodeTyping (tensorAfterHeaders tensorAfterHeaders_eq tensorAttemptCharge stationaryTensor)
 
 /-- Instruments cannot be operands of the pure meaning constructors. -/
 def pureMeaning (meaning : Meaning) : Bool :=
@@ -143,9 +144,8 @@ private def meaningAfterHeaders (optimized : Bool) (artifact : Artifact) (meanin
       (do
         let a ← artifact.meanings[left]?
         let b ← artifact.meanings[right]?
-        return pureMeaning a && pureMeaning b && disjointFrames a.interface b.interface &&
-          meaning.interface == (⟨append a.interface.inputs b.interface.inputs,
-            append a.interface.outputs b.interface.outputs⟩ : Interface)).getD false
+        return pureMeaning a && pureMeaning b &&
+          tensorAfterHeaders optimized meaning.interface a.interface b.interface).getD false
     | .inverse child =>
       (do
         let u ← artifact.meanings[child]?
@@ -191,6 +191,14 @@ private theorem meaningAfterHeaders_eq (optimized : Bool) (artifact : Artifact) 
     simpa only [Interface.valid, Bool.and_eq_true] using header
   cases hb : meaning.body <;>
     simp only [meaningAfterHeaders, meaningConditions, hb, header, Bool.true_and]
+  case tensor left right =>
+    cases hLeft : artifact.meanings[left]? with
+    | none => simp
+    | some a =>
+      cases hRight : artifact.meanings[right]? with
+      | none => simp [bind, Option.bind]
+      | some b =>
+        simp only [bind, Option.bind, tensorAfterHeaders_eq optimized _ _ _ header, Bool.and_assoc]
   case rewire permutation => rw [portsAfterHeaders_eq optimized _ _ _ sides.1 sides.2]
   case structural operation => rw [structureAfterHeaders_eq _ _ header]
 
@@ -496,6 +504,10 @@ private theorem finishPrepared_conditions (optimized : Bool) (artifact : Artifac
         exact ⟨Nat.le_of_not_gt charged,
           by simpa only [subjectAfterHeaders_eq optimized artifact headers ref value found] using complete⟩
 
+private def Subject.linearHeaderCost (artifact : Artifact) (value : Subject) : Nat :=
+  value.interface.charge + value.references.foldl
+    (fun sum ref => sum + 1 + NodeTyping.refCost sideFields artifact ref) 0
+
 /-- Prepared sequence, power, inverse and control meanings inspect the
 referenced headers by ordered comparison or a linear wire count. Layout
 validation of those references was charged by preparation. -/
@@ -504,10 +516,16 @@ private def Subject.preparedHeaderCost (artifact : Artifact) (value : Subject) :
   match value with
   | .meaning m => match m.body with
     | .sequence _ | .inverse _ | .control _ _ | .power _ _ =>
-      min full (value.interface.charge + value.references.foldl
-        (fun sum ref => sum + 1 + NodeTyping.refCost sideFields artifact ref) 0)
+      min full (value.linearHeaderCost artifact)
     | _ => full
   | .encoding _ => full
+
+private def Subject.tensorOperands (artifact : Artifact) (value : Subject) :
+    Option (Interface × Interface) :=
+  match value with
+  | .meaning {body := .tensor left right, ..} =>
+    NodeTyping.tensorOperands artifact.meanings Meaning.interface left right
+  | _ => none
 
 private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) : Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
@@ -521,16 +539,22 @@ private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) : 
     let original := scan +
       16 * (1 + value.bodyCharge + value.preparedHeaderCost artifact) + value.mapsCost artifact
     let legacy := preparedCharge original value.interface
-    let upper := value.mapAttempts Ports.identityAttemptUpper artifact
+    let operands := value.tensorOperands artifact
+    let tensorAttempt := tensorAttemptCharge operands
+    let upper := value.mapAttempts Ports.identityAttemptUpper artifact + tensorAttempt
     if legacy ≤ remaining && legacy + upper > remaining then
       finishPrepared false artifact value legacy remaining
     else
       let probe := value.mapAttempts Ports.identityScanCharge artifact
       if scan + probe > remaining then .error .limit else
       let attempt := value.mapAttempts Ports.identityAttemptCharge artifact
-      if scan + attempt > remaining then .error .limit else
+      if scan + attempt + tensorAttempt > remaining then .error .limit else
       let charge := legacy - value.mapsCost artifact + value.selectedMapsCost artifact
-      finishPrepared true artifact value charge remaining
+      let charge := if operands.any (fun (a, b) => stationaryTensor a b) then
+        let linear := scan + 16 * (1 + value.bodyCharge + value.linearHeaderCost artifact)
+        min charge (preparedCharge linear value.interface)
+      else charge
+      finishPrepared true artifact value (charge + tensorAttempt) remaining
 
 private theorem preparedCheck_conditions (artifact : Artifact) (headers : Headers artifact)
     (ref : Ref) (remaining : Nat) (checked : Checked)

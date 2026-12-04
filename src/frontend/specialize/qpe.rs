@@ -681,7 +681,16 @@ mod tests {
             std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
             crate::edition::Edition::E2026,
         );
-        for (n, m) in [(1, 3), (1, 4), (2, 4), (4, 3), (5, 3), (8, 2)] {
+        for (n, m) in [
+            (1, 3),
+            (1, 4),
+            (2, 4),
+            (3, 4),
+            (4, 4),
+            (4, 3),
+            (5, 3),
+            (8, 2),
+        ] {
             let elaborate = |phase| {
                 elaborate_qpe(
                     n,

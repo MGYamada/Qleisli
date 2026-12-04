@@ -65,7 +65,8 @@
       "reports": [
         "observations/native-compatibility-samples.json",
         "observations/ordinary-caller-provider.json",
-        "observations/ordinary-precision-four.json"
+        "observations/ordinary-precision-four.json",
+        "observations/ordinary-precision-four-tensor.json"
       ]
     }
   ]

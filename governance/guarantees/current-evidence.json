@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.30.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "45da605fda6618664b55a58de4d878b8ebad496db82aeace3a29649fdca4ecc0",
+      "sha256": "1a34ccbd941b4a4da98c8305770c88eeec838cc055c337624e5131bae6fe6412",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -507,10 +507,10 @@
         "lean-kernel/QleisliKernel/Hierarchical/CallLowering.lean": "d43b420537512ff6a0e3d049af055f82a8c06a196d8af9a6e9ca74ad8e8429f9",
         "lean-kernel/QleisliKernel/Hierarchical/CircuitTrace.lean": "e49fd5bf36d066ba57807172694ceb77bc875c4bb8615e1810bf76884933f179",
         "lean-kernel/QleisliKernel/Hierarchical/Conditional.lean": "338f2ce44d148487f66f1285d073fa5b2f897175f9c003106a674a0ad1bc5f68",
-        "lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean": "f2c41fce95dfa7d72019ba621c405f08fedf78f401dab09f364998a4c3636740",
+        "lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean": "753b4a5e036b9b244739368eaa563903139b34d4fb840131a598ec7d373ea56a",
         "lean-kernel/QleisliKernel/Hierarchical/ControlAccess.lean": "28e92fff5a43aea0e8fdc5682c349bd52f0ac56fec90ecbd9402827ac06c6e3b",
         "lean-kernel/QleisliKernel/Hierarchical/Derivation.lean": "1e8dcfd29a23771ffd6b3bdd4231e657fa50010dbd1f723ff8987ab5a554d7b8",
-        "lean-kernel/QleisliKernel/Hierarchical/Finite.lean": "fba456800ab757a88e6d65f5e4e5af8024df434b9b7e8d6423bcf5c4d8e2cf0b",
+        "lean-kernel/QleisliKernel/Hierarchical/Finite.lean": "b211b6397cad851f867537ce8ff34cd2787dee0057aaacdef29afb576b005a39",
         "lean-kernel/QleisliKernel/Hierarchical/FiniteBinding.lean": "7c25ccbb102ec975f0d90b0fa340f80173039a4c9df9c18522dee00ce65255e0",
         "lean-kernel/QleisliKernel/Hierarchical/FourierBase.lean": "df04c5381e30fc62e416fb5f51143501785f2d54b42a71612a4d792958b37a8f",
         "lean-kernel/QleisliKernel/Hierarchical/FourierBody.lean": "0c7b01e4839a5d1679149a1f14bcdfd98e85270d36dd929cf33440260ed43ab6",
@@ -522,7 +522,7 @@
         "lean-kernel/QleisliKernel/Hierarchical/Hadamard.lean": "63fd2a3c766f83cad6e4a3a5ee145c657b6c38ebf575eaf793b937178058a076",
         "lean-kernel/QleisliKernel/Hierarchical/Instrument.lean": "ec1aea32f0eeff93d4fffda0a532f87bc4c9e51d62b1f39612c8cb5cee20a201",
         "lean-kernel/QleisliKernel/Hierarchical/Limits.lean": "a91e18f73bb7b1dc7ddc5b23a09a15e08acaa19f0e138846e3e41d26772811df",
-        "lean-kernel/QleisliKernel/Hierarchical/NodeTyping.lean": "9c672ee8e57d4358ea1e50c6a2d0ea7881576317911a4ffaf287c01cee05cf72",
+        "lean-kernel/QleisliKernel/Hierarchical/NodeTyping.lean": "88db1e9a28a2f7fd6556c119d295cadf0779226ef4f54bd81a407c967011521c",
         "lean-kernel/QleisliKernel/Hierarchical/Ports.lean": "2105ebb12851a7784ae49cf5ec07fec5463024dc926490e85f16f54bd6cce83d",
         "lean-kernel/QleisliKernel/Hierarchical/Power.lean": "90da606608a9404d416ac9cb0d69c8a939d90dc16627df6b0ac81263b183a9f8",
         "lean-kernel/QleisliKernel/Hierarchical/Preparation.lean": "578a2cf5aea9563f36ed5cf4651d4bebe0da24d580fb05fcf2421d1275fe528e",
@@ -1143,12 +1143,12 @@
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "66b171b0ca19a0e124389eed32bec254de440482cf4a13f9ed11ee2473bb8d3e",
+      "lean/schema-registry.json": "c00c98f0a70c790f212453756c133224ebbd6c99aa0d9361d86cbd823d1855bf",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "14709571a81749ae22bd6845760a8c679e6141248b13bfded0abe0c99605e901"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "3ee179a72e943d17caaea7cecb94a164f2d920feeaa4a7417eb4a509783f7a31"
     },
     "commands": [
       {
@@ -1161,7 +1161,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 29.112461999997322,
+        "seconds": 4.571181791998242,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1175,7 +1175,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 118.6827686659999,
+        "seconds": 134.99395883399848,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1218,7 +1218,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 29.113026625000202,
+      "seconds": 4.580563583000185,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1234,7 +1234,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtract.lean",
       "sha256": "451005a53ca4e5879d8c434fe037559d2d9791cb8f72e93d47e045eb32bde525"
     },
-    "source_revision_sha256": "45da605fda6618664b55a58de4d878b8ebad496db82aeace3a29649fdca4ecc0",
+    "source_revision_sha256": "1a34ccbd941b4a4da98c8305770c88eeec838cc055c337624e5131bae6fe6412",
     "command": {
       "argv": [
         "lake",
