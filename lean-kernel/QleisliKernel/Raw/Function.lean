@@ -41,9 +41,10 @@ def unaryInterface (signature : Basis) (effect : Semantics.Raw.Effect)
     | _ => false
 
 def stepBounded (step : Step) : Bool :=
-  step.controls.length ≤ 6 && match step.action with
-    | .monomial axes permutation phases => axes.length ≤ 6 && permutation.length ≤ 64 && phases.length ≤ 64
-    | .contract axes _ _ => axes.length ≤ 6
+  step.controls.length ≤ Exact.maxDenseBits && match step.action with
+    | .monomial axes permutation phases => axes.length ≤ Exact.maxDenseBits &&
+      permutation.length ≤ Exact.maxDimension && phases.length ≤ Exact.maxDimension
+    | .contract axes _ _ => axes.length ≤ Exact.maxDenseBits
     | _ => true
 
 def operationBounded : Op → Bool
@@ -53,7 +54,7 @@ def operationBounded : Op → Bool
     ancilla.length ≤ 6 && function.length ≤ 64 && uses.length ≤ 1024 && logical.length ≤ 1024 &&
       (uses ++ logical).all stepBounded
   | .quantumIf _ _ _ _ zero one => zero.length + one.length ≤ 1024
-  | .liftBasis _ _ wires table => wires.length ≤ 6 && table.length ≤ 64
+  | .liftBasis _ _ wires table => wires.length ≤ Exact.maxDenseBits && table.length ≤ Exact.maxDimension
   | .computeUseUncompute _ _ targets ancilla function uses =>
     targets.length ≤ 6 && ancilla.length ≤ 6 && function.length ≤ 64 && uses.length ≤ 1024 &&
       uses.all (fun use => match use with

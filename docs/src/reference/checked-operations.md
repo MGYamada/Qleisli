@@ -206,7 +206,7 @@ Rules:
   those uses.
 
 > **Implementation note.** For monomial operands, `compose` and `tensor`
-> normalize their targets within the six-bit finite bound and the work limits.
+> normalize their targets within the seven-bit dense bound and the work limits.
 > A reference graph is retained even when its denotation is monomial, such as
 > a reference to the identity or `compose(H, H)`. The public monomial-only
 > `FiniteMeaning` accessor rejects every graph that contains a reference.
@@ -328,7 +328,7 @@ Limits:
 
 | Limit | Value |
 | --- | --- |
-| Finite Meaning equations | The six-bit bound of the exact carrier, with its arithmetic and work limits |
+| Finite Meaning equations | The seven-bit dense bound, with arithmetic and work limits |
 | Cells of a reference expression graph | 4,096 |
 | Depth of a reference expression graph | 64 |
 | Aggregate materialized artifact bytes of a reference expression graph | 100,000 |
@@ -388,9 +388,9 @@ it checks Meanings as follows:
   sector and the exact active-sector matrix.
 - Coordinate reconstruction follows the same surrounding controls. It
   preserves metadata-only axis changes and the Unit phase.
-- These finite equations use the six-bit bound, the shared work budget and the
-  final whole-artifact acceptance. All finite equations and the sector replay
-  consume the same caller budget.
+- Finite equations use the dense matrix bound and require whole-artifact
+  acceptance. Exact sector checks keep their six-bit bound. All finite
+  equations and sector replay consume the same caller budget.
 - Refined Raw source `ctrl` uses the exact sector gate as well as the Meaning
   gate.
 - Closed audit roots are re-elaborated, and all their original Meaning

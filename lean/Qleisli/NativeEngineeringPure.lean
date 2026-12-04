@@ -21,8 +21,8 @@ original root, dependency graph, type trees and ordered ports remain explicit. -
 structure LeafMeaning (leaf : LeafRequest) (domain codomain : Basis)
     (checked : QleisliKernel.Qirf.PureLeaf.Checked) : Prop where
   rootMeaning : Qleisli.Qirf.Validity.RootMeaning leaf.artifact leaf.order checked.root
-  domainValid : QleisliKernel.Finite.basisValid domain = true
-  codomainValid : QleisliKernel.Finite.basisValid codomain = true
+  domainValid : QleisliKernel.Finite.denseBasisValid domain = true
+  codomainValid : QleisliKernel.Finite.denseBasisValid codomain = true
   interface : leaf.artifact.rootInterface = some (domain,codomain)
   inputs : checked.root.program.inputs = [leaf.input]
   outputs : checked.root.program.outputs = [leaf.output.token]

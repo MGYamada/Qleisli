@@ -32,6 +32,13 @@ ORIGINAL = {
 }
 
 
+CURRENT = {
+    **ORIGINAL,
+    # Seven-bit matrix and capacity cases introduced by #620.
+    'lean-exact': '3eb20bc9e45b994048adbbb9b81b8683f493b3921e13cd24b5d1d3adead535a8',
+}
+
+
 class OriginalDrivers(unittest.TestCase):
     def test_pr_paths_cover_each_registered_driver_and_the_manifest(self):
         workflow = (bundle.ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
@@ -196,9 +203,9 @@ class OriginalDrivers(unittest.TestCase):
                 self.assertEqual(bundle.digest(path.read_bytes()), checksum)
                 self.assertNotIn('test_success', data)
 
-    def test_every_original_generated_main_is_byte_identical(self):
-        self.assertEqual(set(ORIGINAL), set(bundle.MODULES))
-        for name, expected in ORIGINAL.items():
+    def test_every_generated_main_matches_its_reviewed_source(self):
+        self.assertEqual(set(CURRENT), set(bundle.MODULES))
+        for name, expected in CURRENT.items():
             with self.subTest(name=name):
                 self.assertEqual(bundle.digest(bundle.generate(name).encode()), expected)
 

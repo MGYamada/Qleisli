@@ -20,9 +20,9 @@ theorem protected_event {left right event} (same : ActionAgrees left right event
     change StepsAgree left right steps at same
     have equal := circuit_matrix (left := left) (right := right) (circuit := Raw.circuit bits steps) same
     change (do
-      Finite.guard (bits ≤ 6) .limit
+      Finite.guard (bits ≤ Exact.maxDenseBits) .limit
       Finite.circuitMatrix left (Raw.circuit bits steps)) = (do
-      Finite.guard (bits ≤ 6) .limit
+      Finite.guard (bits ≤ Exact.maxDenseBits) .limit
       Finite.circuitMatrix right (Raw.circuit bits steps))
     rw [equal]
   | computed bits axes source ancilla table uses logical =>

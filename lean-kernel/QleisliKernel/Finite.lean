@@ -56,8 +56,14 @@ def treeStep (stack : Option (List Nat)) (atom : Atom) : Option (List Nat) := do
     if arity < 3 || arity > 128 then none
     else some (List.replicate arity (depth+1) ++ rest)
 
+/-- The six-bit basis predicate used by sectors and legacy transport. -/
 def basisValid (basis : Basis) : Bool :=
   basis.length ≤ 128 && width basis ≤ 6 &&
+    basis.foldl treeStep (some [0]) == some []
+
+/-- Ordered basis for the independently bounded dense exact profile. -/
+def denseBasisValid (basis : Basis) : Bool :=
+  basis.length ≤ 128 && width basis ≤ Exact.maxDenseBits &&
     basis.foldl treeStep (some [0]) == some []
 
 def axesValid (bits : Nat) (axes : List Nat) : Bool :=
@@ -78,11 +84,11 @@ def stepValid (dependencies : List Dependency) (bits : Nat) (step : Step) : Bool
     permutation.eraseDups.length == permutation.length && phases.all (· < 8)
   | .contract axes index _ => (do
       let dependency ← dependencies[index]?
-      return basisValid dependency.signature && axes.length == width dependency.signature &&
+      return denseBasisValid dependency.signature && axes.length == width dependency.signature &&
         dependency.meaning.rows == 2^axes.length && dependency.meaning.cols == 2^axes.length).getD false
 
 def circuitValid (dependencies : List Dependency) (circuit : Circuit) : Bool :=
-  basisValid circuit.basis && circuit.steps.length ≤ 1024 &&
+  denseBasisValid circuit.basis && circuit.steps.length ≤ 1024 &&
     circuit.steps.all (stepValid dependencies (width circuit.basis))
 
 /-- Freshly read row-major canonical coefficients. Precharge precedes their traversal. -/
@@ -191,7 +197,7 @@ def circuitMatrix (dependencies : List Dependency) (circuit : Circuit) : WorkM M
   lift (arithmetic (Exact.Matrix.make dimension dimension entries))
 
 def encodingRead (encoding : Encoding) : WorkM Encoding := do
-  guard (basisValid encoding.logical && basisValid encoding.physical)
+  guard (denseBasisValid encoding.logical && denseBasisValid encoding.physical)
   guard (encoding.map.cols == 2^(width encoding.logical) && encoding.map.rows == 2^(width encoding.physical))
   let map ← matrixRead encoding.map
   let isometry ← exactWork (Exact.Matrix.isometryWork map)
@@ -420,7 +426,7 @@ theorem matrixRead_admitted (input result : Matrix) (work left : Nat)
 
 theorem encodingRead_conditions (input result : Encoding) (work left : Nat)
     (ok : (encodingRead input).run work = (.ok result,left)) :
-    result = input ∧ basisValid input.logical = true ∧ basisValid input.physical = true ∧
+    result = input ∧ denseBasisValid input.logical = true ∧ denseBasisValid input.physical = true ∧
     input.map.cols = 2^(width input.logical) ∧ input.map.rows = 2^(width input.physical) ∧
     ∃ before after, Exact.Matrix.isometry input.map before = (.ok true,after) := by
   obtain ⟨_,w₁,hb,h⟩ := bind_success _ _ _ _ _ ok

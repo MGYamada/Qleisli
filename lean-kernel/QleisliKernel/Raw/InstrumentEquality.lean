@@ -55,7 +55,7 @@ def compare (rows cols results : Nat) (actual expected : List History) : WorkM U
   let outcomes := ((actual ++ expected).map (·.outcome)).eraseDups
   outcomes.forM fun outcome => do
     -- Fail before building coordinate lists when the full comparison cannot
-    -- fit even one unit of work per coefficient. Each list has at most 64 cells.
+    -- fit even one unit of work per coefficient. Each coordinate list is bounded by the exact matrix dimension.
     exactWork (Exact.charge (rows * cols * rows * cols))
     (List.range rows).forM fun row =>
       (List.range cols).forM fun col =>

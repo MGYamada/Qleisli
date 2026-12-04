@@ -54,6 +54,7 @@ missing/extra component convention, or independent rerun of the parent gap. -/
 def check (request : Request) : WorkM Checked := do
   let left ← EngineeringPure.check request.left
   let right ← EngineeringPure.check request.right
+  guard (width request.domain ≤ Engineering.maxBits && width request.codomain ≤ Engineering.maxBits) .limit
   let parentActual ← PureLeaf.check request.parentActual.artifact request.parentActual.order
     request.domain request.codomain request.parentActual.input request.parentActual.output
     request.parentActual.required
@@ -106,7 +107,15 @@ theorem check_postcondition (request : Request) (checked : Checked) (work left :
   unfold check at ok
   obtain ⟨l,a,hl,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨r,b,hr,h⟩ := bind_success _ _ _ _ _ h
-  obtain ⟨pa,c,hpa,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,afterBounds,hg,h⟩ := bind_success
+    (guard (width request.domain ≤ Engineering.maxBits && width request.codomain ≤ Engineering.maxBits) .limit)
+    _ _ _ _ h
+  obtain ⟨_,sameBounds⟩ := guard_success _ _ _ _ hg
+  subst afterBounds
+  obtain ⟨pa,c,hpa,h⟩ := bind_success
+    (PureLeaf.check request.parentActual.artifact request.parentActual.order
+      request.domain request.codomain request.parentActual.input request.parentActual.output
+      request.parentActual.required) _ _ _ _ h
   obtain ⟨pi,d,hpi,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨ta,e,hat,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,ec,hActualCharge,h⟩ := bind_success _ _ _ _ _ h

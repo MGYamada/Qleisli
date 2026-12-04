@@ -11,7 +11,8 @@ use std::sync::{Arc, OnceLock};
 
 use super::exact::{Budget, Matrix};
 use super::{
-    BasisType, Circuit, ContractDiagnostic, ContractError, MAX_CONTRACT_BITS, MAX_CONTRACT_STEPS,
+    BasisType, Circuit, ContractDiagnostic, ContractError, MAX_CLEAN_COMPUTATION_BITS,
+    MAX_CONTRACT_BITS, MAX_CONTRACT_STEPS,
 };
 use crate::ir::*;
 
@@ -611,8 +612,8 @@ fn preflight_ports(
                     logical_steps,
                     ..
                 } => {
-                    bounded(ancilla_wires.len(), MAX_CONTRACT_BITS)?;
-                    bounded(function.len(), 1 << MAX_CONTRACT_BITS)?;
+                    bounded(ancilla_wires.len(), MAX_CLEAN_COMPUTATION_BITS)?;
+                    bounded(function.len(), 1 << MAX_CLEAN_COMPUTATION_BITS)?;
                     inspect_steps(use_steps, &mut circuit_steps, &mut depth, budget)?;
                     inspect_steps(logical_steps, &mut circuit_steps, &mut depth, budget)?;
                     budget.charge(ancilla_wires.len() + function.len())?;
@@ -662,15 +663,15 @@ fn preflight_ports(
                     use_ops,
                     ..
                 } => {
-                    bounded(targets.len(), MAX_CONTRACT_BITS)?;
-                    bounded(ancilla_wires.len(), MAX_CONTRACT_BITS)?;
-                    bounded(function.len(), 1 << MAX_CONTRACT_BITS)?;
+                    bounded(targets.len(), MAX_CLEAN_COMPUTATION_BITS)?;
+                    bounded(ancilla_wires.len(), MAX_CLEAN_COMPUTATION_BITS)?;
+                    bounded(function.len(), 1 << MAX_CLEAN_COMPUTATION_BITS)?;
                     bounded(use_ops.len(), MAX_CONTRACT_STEPS)?;
                     for usage in use_ops {
                         match usage {
                             ProtectedUse::ControlledTargetGate { controls, .. }
                             | ProtectedUse::ControlledPhase { controls, .. } => {
-                                bounded(controls.len(), 2 * MAX_CONTRACT_BITS)?;
+                                bounded(controls.len(), 2 * MAX_CLEAN_COMPUTATION_BITS)?;
                                 budget.charge(controls.len())?;
                             }
                             ProtectedUse::ProtectedGate { .. } => (),

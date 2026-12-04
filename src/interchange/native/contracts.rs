@@ -195,7 +195,7 @@ impl Kernel {
             .iter()
             .map(|port| port.wires.len())
             .sum::<usize>();
-        let max_bits = crate::contract::MAX_CONTRACT_BITS;
+        let max_bits = crate::contract::MAX_SECTOR_BITS;
         if width > max_bits {
             return Err(Error::new(
                 "limit",

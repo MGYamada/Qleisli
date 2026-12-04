@@ -72,8 +72,8 @@ def cases():
     result += [("compose", H, (1, 1, [ONE]), 100),
                ("tensor", (1, 1, [scalar([-1, 0, 0, 0])]), H, 4),
                ("compose", (1, 1, [scalar([-1, 0, 0, 0])]), (1, 1, [ONE]), 2),
-               ("tensor", (9, 1, [ONE] * 9), (8, 1, [ONE] * 8), 100),
-               ("matrix", (0, 1, [])), ("matrix", (65, 1, [])),
+               ("tensor", (17, 1, [ONE] * 17), (8, 1, [ONE] * 8), 100),
+               ("matrix", (0, 1, [])), ("matrix", (129, 1, [])),
                ("matrix", (2, 2, [ONE])), ("chain", T, H, 35),
                ("chain", T, H, 36), ("chain", T, H, 52)]
     # i128::MIN has 127 removable powers of two: exponent 253 becomes
@@ -84,6 +84,14 @@ def cases():
                 ns = [0, 0, 0, 0]
                 ns[slot] = n
                 result.append(("make", scalar(ns, exponent)))
+    # Exercise seven-bit dimensions with bounded rectangular products.
+    column = (128, 1, [ONE, scalar([0, 0, 1, 0])] + [ZERO] * 126)
+    normalized = (128, 1, [scalar([0, 1, 0, 0], 1),
+                           scalar([0, 0, 0, 1], 1)] + [ZERO] * 126)
+    result.extend([("matrix", column), ("adjoint", column, 128),
+                   ("isometry", column, 384), ("isometry", normalized, 384),
+                   ("compose", (1, 128, [ONE] * 128), column, 256),
+                   ("tensor", (64, 1, [ONE] * 64), (2, 1, [ONE, ZERO]), 128)])
     result.extend(probe["input"] for probe in capacity_probes())
     return result
 
@@ -108,9 +116,9 @@ def capacity_probes():
         error("dimension_before_entry_count", ("matrix", (0, 2, [ONE])), "dimension"),
         error("entry_count_for_valid_dimensions", ("matrix", (2, 2, [ONE])), "entryCount"),
         error("identity_zero_rejected_before_allocation", ("identity", 0), "dimension"),
-        error("identity_excess_dimension_rejected_before_allocation", ("identity", 65), "dimension"),
+        error("identity_excess_dimension_rejected_before_allocation", ("identity", 129), "dimension"),
         error("shape_before_precharge", ("compose", H, one, 0), "shapeMismatch", 0),
-        error("tensor_dimension_before_precharge", ("tensor", (9, 1, [ONE]*9),
+        error("tensor_dimension_before_precharge", ("tensor", (17, 1, [ONE]*17),
                                                      (8, 1, [ONE]*8), 0), "dimension", 0),
         error("compose_budget_before_arithmetic", ("compose", real_maximum, two, 1), "workLimit", 1),
         error("compose_arithmetic_keeps_precharge", ("compose", real_maximum, two, 5),
@@ -456,7 +464,7 @@ def runtime_capacity_contract(all_cases, outcomes):
             "numerator": "signed i128, -2^127 through 2^127-1",
             "constructor_exponent": "u32, 0 through 2^32-1; canonical nonzero exponent <=126",
             "phase_input": "signed i32; Euclidean residue modulo 8; global phase retained",
-            "matrix": "created by Matrix.make/new or identity; dimensions 1..64; canonical scalar entries; exact row-major count",
+            "matrix": "created by Matrix.make/new or identity; dimensions 1..128; canonical scalar entries; exact row-major count",
             "budget": "0 through target usize::MAX; one shared state across all operations",
             "budget_source_storage": "Rust Budget also retains a source-allocation cache; the VM-23 arithmetic harness compares remaining exact work only and does not import/cache source allocations",
             "local_target_pointer_bits": struct.calcsize("P") * 8,

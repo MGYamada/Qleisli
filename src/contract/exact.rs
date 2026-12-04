@@ -8,8 +8,10 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
+pub(crate) const MAX_DENSE_BITS: usize = 7;
+
 /// Maximum row or column dimension admitted by the exact matrix kernel.
-pub const MAX_MATRIX_DIMENSION: usize = 64;
+pub const MAX_MATRIX_DIMENSION: usize = 1 << MAX_DENSE_BITS;
 /// Maximum denominator exponent of a nonzero canonical dyadic coefficient.
 pub const MAX_DENOMINATOR_BITS: u32 = 126;
 
@@ -471,7 +473,7 @@ impl Matrix {
         if self.cols != rhs.rows {
             return Err(ExactError::ShapeMismatch);
         }
-        // Validated dimensions make every product below at most 2 * 64^3.
+        // Validated dimensions make every product below at most 2 * MAX_MATRIX_DIMENSION^3.
         budget.charge(2 * self.rows * self.cols * rhs.cols)?;
         let mut entries = vec![Exact::zero(); self.rows * rhs.cols];
         for row in 0..self.rows {

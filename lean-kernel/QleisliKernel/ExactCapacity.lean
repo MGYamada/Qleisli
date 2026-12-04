@@ -31,7 +31,7 @@ theorem normalize_nonzero_stops (fuel : Nat) (x : Coefficient)
   | zero => simp only [Int.pow_zero] at lower upper; omega
   | succ fuel ih =>
     by_cases stopped : x.exponent = 0 ∨ x.numerator % 2 ≠ 0
-    · simp [normalize, nonzero, stopped]
+    · simp [normalize_succ, nonzero, stopped]
     · have even : x.numerator % 2 = 0 := by omega
       have positive : 0 < (2 : Int) ^ fuel := Int.pow_pos (by decide)
       have nextLower : -((2 : Int) ^ fuel) < x.numerator / 2 := by
@@ -42,7 +42,7 @@ theorem normalize_nonzero_stops (fuel : Nat) (x : Coefficient)
         omega
       have nextNonzero : x.numerator / 2 ≠ 0 := by omega
       have next := ih ⟨x.numerator / 2, x.exponent - 1⟩ nextNonzero nextLower nextUpper
-      simpa [normalize, nonzero, stopped] using next
+      simpa [normalize_succ, nonzero, stopped] using next
 
 /-- The 128-step executable fuel covers every signed i128 input, independently
 of the untrusted denominator exponent. Zero takes the explicit first branch. -/
@@ -72,16 +72,16 @@ theorem normalize_numerator_valid (fuel : Nat) (x : Coefficient)
   | zero => exact valid
   | succ fuel ih =>
     by_cases zero : x.numerator = 0
-    · simpa [normalize, zero, Coefficient.integer] using
+    · simpa [normalize_succ, zero, Coefficient.integer] using
         (show numeratorValid 0 = true by decide)
     · by_cases stopped : x.exponent = 0 ∨ x.numerator % 2 ≠ 0
-      · simpa [normalize, zero, stopped] using valid
+      · simpa [normalize_succ, zero, stopped] using valid
       · have nextValid : numeratorValid (x.numerator / 2) = true := by
           simp only [numeratorValid, Bool.and_eq_true, decide_eq_true_eq] at valid ⊢
           have lower : minNumerator ≤ 0 := by decide
           have upper : 0 ≤ maxNumerator := by decide
           constructor <;> omega
-        simpa [normalize, zero, stopped] using
+        simpa [normalize_succ, zero, stopped] using
           ih ⟨x.numerator / 2, x.exponent - 1⟩ nextValid
 
 /-- For signed i128 inputs the post-normalization exponent is the only
@@ -108,13 +108,13 @@ theorem normalize_canonical (fuel : Nat) (x : Coefficient)
           decide_eq_true_eq] at facts
         exact facts.2
       cases x
-      simp_all [normalize, Coefficient.integer]
+      simp_all [normalize_succ, Coefficient.integer]
     · have stop : x.exponent = 0 ∨ x.numerator % 2 ≠ 0 := by
         have facts := valid
         simp only [Coefficient.valid, zero, ↓reduceIte, Bool.and_eq_true,
           Bool.or_eq_true, decide_eq_true_eq] at facts
         exact facts.2
-      simp only [normalize, zero, ↓reduceIte]
+      simp only [normalize_succ, zero, ↓reduceIte]
       simp_all
 
 /-- Canonical coefficients are representable without changing their spelling. -/
@@ -200,20 +200,20 @@ theorem matrix_admission (rows cols : Nat) (entries : List Scalar) :
   simpa [matrixValid, Bool.and_eq_true, and_assoc] using admission
 
 theorem matrix_valid_bounds (rows cols : Nat) (valid : matrixValid rows cols = true) :
-    1 ≤ rows ∧ rows ≤ 64 ∧ 1 ≤ cols ∧ cols ≤ 64 := by
-  simpa [matrixValid, maxDimension, Bool.and_eq_true, and_assoc] using valid
+    1 ≤ rows ∧ rows ≤ maxDimension ∧ 1 ≤ cols ∧ cols ≤ maxDimension := by
+  simpa [matrixValid, Bool.and_eq_true, and_assoc] using valid
 
 /-- Every admitted matrix fits even the 32-bit Rust usize target's cell count. -/
 theorem matrix_cells_bound (rows cols : Nat) (valid : matrixValid rows cols = true) :
-    rows * cols ≤ 4096 := by
+    rows * cols ≤ maxDimension ^ 2 := by
   have bounds := matrix_valid_bounds rows cols valid
   exact Nat.mul_le_mul bounds.2.1 bounds.2.2.2
 
 /-- Tensor dimension products fit usize before the output-dimension guard,
-including products rejected because they exceed the 64-dimensional profile. -/
+including products rejected because they exceed the admitted dimensions. -/
 theorem tensor_dimensions_bound (x y : Matrix)
     (vx : matrixValid x.rows x.cols = true) (vy : matrixValid y.rows y.cols = true) :
-    x.rows * y.rows ≤ 4096 ∧ x.cols * y.cols ≤ 4096 := by
+    x.rows * y.rows ≤ maxDimension ^ 2 ∧ x.cols * y.cols ≤ maxDimension ^ 2 := by
   have hx := matrix_valid_bounds x.rows x.cols vx
   have hy := matrix_valid_bounds y.rows y.cols vy
   exact ⟨Nat.mul_le_mul hx.2.1 hy.2.1,
@@ -221,7 +221,7 @@ theorem tensor_dimensions_bound (x y : Matrix)
 
 theorem matrix_row_major_bound (rows cols row col : Nat)
     (valid : matrixValid rows cols = true) (hr : row < rows) (hc : col < cols) :
-    row * cols + col < rows * cols ∧ row * cols + col < 4096 := by
+    row * cols + col < rows * cols ∧ row * cols + col < maxDimension ^ 2 := by
   have next := Nat.mul_le_mul_right cols (show row + 1 ≤ rows by omega)
   rw [Nat.add_mul, Nat.one_mul] at next
   have capacity := matrix_cells_bound rows cols valid
@@ -229,7 +229,7 @@ theorem matrix_row_major_bound (rows cols row col : Nat)
 
 theorem compose_cost_bound (x y : Matrix)
     (vx : matrixValid x.rows x.cols = true) (vy : matrixValid y.rows y.cols = true) :
-    2 * x.rows * x.cols * y.cols ≤ 524288 := by
+    2 * x.rows * x.cols * y.cols ≤ 2 * maxDimension * maxDimension * maxDimension := by
   have hx := matrix_valid_bounds x.rows x.cols vx
   have hy := matrix_valid_bounds y.rows y.cols vy
   exact Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left 2 hx.2.1) hx.2.2.2)
@@ -237,18 +237,18 @@ theorem compose_cost_bound (x y : Matrix)
 
 theorem tensor_cost_bound (x y : Matrix)
     (output : matrixValid (x.rows * y.rows) (x.cols * y.cols) = true) :
-    x.rows * y.rows * (x.cols * y.cols) ≤ 4096 :=
+    x.rows * y.rows * (x.cols * y.cols) ≤ maxDimension ^ 2 :=
   matrix_cells_bound _ _ output
 
 /-- Adjoint plus Gram composition cannot overflow a 32-bit work-cost expression. -/
 theorem isometry_cost_bound (x : Matrix) (valid : matrixValid x.rows x.cols = true) :
-    x.rows * x.cols + 2 * x.cols * x.rows * x.cols ≤ 528384 := by
+    x.rows * x.cols + 2 * x.cols * x.rows * x.cols ≤ maxDimension ^ 2 + 2 * maxDimension * maxDimension * maxDimension := by
   have bounds := matrix_valid_bounds x.rows x.cols valid
-  have gram : 2 * x.cols * x.rows * x.cols ≤ 524288 :=
+  have gram : 2 * x.cols * x.rows * x.cols ≤ 2 * maxDimension * maxDimension * maxDimension :=
     Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul_left 2 bounds.2.2.2) bounds.2.1)
       bounds.2.2.2
   exact Nat.add_le_add (matrix_cells_bound _ _ valid) gram
 
-theorem matrix_cost_fits_usize32 : 528384 ≤ 2 ^ 32 - 1 := by decide
+theorem matrix_cost_fits_usize32 : maxDimension ^ 2 + 2 * maxDimension * maxDimension * maxDimension ≤ 2 ^ 32 - 1 := by decide
 
 end QleisliKernel.Exact

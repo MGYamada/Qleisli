@@ -47,8 +47,10 @@ def check (request : Request) : WorkM Checked := do
   let expectedRoot ← Validity.checkRoot request.expected request.expectedOrder
   InstrumentContract.interface request.actualSignature projection actualRoot
   InstrumentContract.interface request.expectedSignature projection expectedRoot
-  let actualInstrument ← Raw.Instrument.reconstruct actualRoot.dependencies actualRoot.program []
-  let expectedInstrument ← Raw.Instrument.reconstruct expectedRoot.dependencies expectedRoot.program []
+  let actualInstrument ← Raw.Instrument.reconstructWithin Engineering.maxBits
+    actualRoot.dependencies actualRoot.program []
+  let expectedInstrument ← Raw.Instrument.reconstructWithin Engineering.maxBits
+    expectedRoot.dependencies expectedRoot.program []
   let actualHistories ← Raw.InstrumentEquality.prepare actualRoot.program.classicalOutputs actualInstrument.histories
   let expectedHistories ← Raw.InstrumentEquality.prepare expectedRoot.program.classicalOutputs expectedInstrument.histories
   let rows := 2^actualInstrument.structureCheck.state.quantum.frame.length
@@ -130,6 +132,8 @@ theorem check_acceptance (request : Request) (checked : Checked) (work left : Na
     simpa only [Bool.and_eq_true] using valid
   exact ⟨⟨projection,w₁,w₂,w₃,w₄,w₅,w₆,w₇,w₈,w₉,w₁₀,w₁₁,
     exactWork_success _ _ _ _ hc,identities.1,identities.2,exactWork_success _ _ _ _ hsc,
-    beq_iff_eq.mp equal,hp,har,her,hai,hei,ha,he,hah,heh,hbound⟩⟩
+    beq_iff_eq.mp equal,hp,har,her,hai,hei,
+    Raw.Instrument.reconstructWithin_success _ _ _ _ _ _ _ ha,
+    Raw.Instrument.reconstructWithin_success _ _ _ _ _ _ _ he,hah,heh,hbound⟩⟩
 
 end QleisliKernel.Qirf.EngineeringInstrument

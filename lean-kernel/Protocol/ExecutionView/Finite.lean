@@ -111,7 +111,7 @@ def functionCircuit (signature : Finite.Basis) (implementation : Observation.Pro
     Finite.WorkM Finite.Circuit := do
   let prepared ← Finite.lift (Finite.readOption (Observation.read implementation))
   let bits := Finite.width signature
-  Finite.guard (bits ≤ 6) .limit
+  Finite.guard (bits ≤ QleisliKernel.Exact.maxDenseBits) .limit
   Finite.guard (prepared.inputBits == bits)
   let (_,events) ← Raw.BranchFunction.selected 65 prepared.events []
   let (body,route) ← events.foldlM (fun (body,route) event => do

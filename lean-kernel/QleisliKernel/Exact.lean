@@ -15,7 +15,8 @@ def minNumerator : Int := -(2 ^ 127)
 def maxNumerator : Int := 2 ^ 127 - 1
 def maxExponent : Nat := 126
 def maxInputExponent : Nat := 2 ^ 32 - 1
-def maxDimension : Nat := 64
+def maxDenseBits : Nat := 7
+def maxDimension : Nat := 2 ^ maxDenseBits
 
 def numeratorValid (n : Int) : Bool := minNumerator ≤ n && n ≤ maxNumerator
 def Coefficient.valid (x : Coefficient) : Bool :=
@@ -25,13 +26,70 @@ def Coefficient.valid (x : Coefficient) : Bool :=
 def Scalar.valid (x : Scalar) : Bool :=
   Coefficient.valid x.a && Coefficient.valid x.b && Coefficient.valid x.c && Coefficient.valid x.d
 
-/-- At most 128 halvings; the loop is an explicit total structural recursor. -/
-def normalize (fuel : Nat) : Coefficient → Coefficient :=
+private def normalizeRec (fuel : Nat) : Coefficient → Coefficient :=
   Nat.rec (motive := fun _ => Coefficient → Coefficient) id
     (fun _ next x =>
       if x.numerator = 0 then .integer 0
       else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
       else next ⟨x.numerator / 2, x.exponent - 1⟩) fuel
+
+private theorem normalizeRec_succ (fuel : Nat) (x : Coefficient) :
+    normalizeRec (fuel + 1) x =
+      (if x.numerator = 0 then .integer 0
+       else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
+       else normalizeRec fuel ⟨x.numerator / 2, x.exponent - 1⟩) := rfl
+
+private theorem normalizeRec_clamp (fuel : Nat) (x : Coefficient) :
+    normalizeRec (min fuel (x.exponent + 1)) x = normalizeRec fuel x := by
+  induction fuel generalizing x with
+  | zero => simp [normalizeRec]
+  | succ fuel ih =>
+    rw [Nat.succ_min_succ, normalizeRec_succ, normalizeRec_succ]
+    split
+    · rfl
+    · split
+      · rfl
+      · rename_i reduced
+        have positive : x.exponent ≠ 0 := by
+          intro h
+          simp [h] at reduced
+        have step := ih ⟨x.numerator / 2, x.exponent - 1⟩
+        change normalizeRec (min fuel (x.exponent - 1 + 1)) _ = _ at step
+        simpa only [Nat.sub_add_cancel (Nat.pos_of_ne_zero positive)] using step
+
+/-- Return immediately for an already reduced coefficient. In the remaining
+case the exponent bounds the number of useful halving steps. -/
+def normalize (fuel : Nat) (x : Coefficient) : Coefficient :=
+  if fuel = 0 then x
+  else if x.numerator = 0 then .integer 0
+  else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
+  else normalizeRec (min fuel (x.exponent + 1)) x
+
+/-- Capping the halving loop preserves the original recursor for every fuel
+and coefficient, including zero and an unreduced input at exhausted fuel. -/
+theorem normalize_eq_rec (fuel : Nat) (x : Coefficient) :
+    normalize fuel x = Nat.rec (motive := fun _ => Coefficient → Coefficient) id
+      (fun _ next y =>
+        if y.numerator = 0 then .integer 0
+        else if y.exponent = 0 || y.numerator % 2 ≠ 0 then y
+        else next ⟨y.numerator / 2, y.exponent - 1⟩) fuel x := by
+  change normalize fuel x = normalizeRec fuel x
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+    unfold normalize
+    rw [if_neg (Nat.succ_ne_zero fuel)]
+    rw [normalizeRec_clamp, normalizeRec_succ]
+    split
+    · rfl
+    · split <;> rfl
+
+theorem normalize_succ (fuel : Nat) (x : Coefficient) :
+    normalize (fuel + 1) x =
+      (if x.numerator = 0 then .integer 0
+       else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
+       else normalize fuel ⟨x.numerator / 2, x.exponent - 1⟩) := by
+  rw [normalize_eq_rec (fuel + 1) x, normalize_eq_rec fuel]
 
 def checkedInt (n : Int) : Except Error Int :=
   if numeratorValid n then .ok n else .error .arithmeticCapacity
@@ -169,9 +227,7 @@ private theorem normalize_canonical (c : Coefficient) (valid : Coefficient.valid
     rfl
   · have terminal : (decide (c.exponent = 0) || decide (c.numerator % 2 ≠ 0)) = true := by
       simpa only [zero,if_false] using (coefficient_valid_parts c valid).2
-    change (if c.numerator = 0 then Coefficient.integer 0
-      else if (decide (c.exponent = 0) || decide (c.numerator % 2 ≠ 0)) then c
-      else normalize 127 ⟨c.numerator / 2,c.exponent - 1⟩) = c
+    rw [normalize_succ 127 c]
     simp only [zero,if_false,terminal,if_true]
 
 private theorem coefficient_make_canonical (c : Coefficient) (valid : Coefficient.valid c = true) :

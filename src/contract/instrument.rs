@@ -89,7 +89,7 @@ impl Signature {
                         .ok_or(ContractError::Limit("instrument quantum width overflow"))?;
                     if quantum_width > MAX_CONTRACT_BITS {
                         return Err(ContractError::Limit(
-                            "instrument output exceeds six quantum bits",
+                            "instrument output exceeds seven quantum bits",
                         ));
                     }
                     0
@@ -154,7 +154,7 @@ fn basis_width(basis: &BasisType, budget: &mut Budget) -> Result<usize, Contract
             .ok_or(ContractError::Limit("instrument basis width overflow"))?;
         if width > MAX_CONTRACT_BITS {
             return Err(ContractError::Limit(
-                "instrument basis exceeds six quantum bits",
+                "instrument basis exceeds seven quantum bits",
             ));
         }
     }
