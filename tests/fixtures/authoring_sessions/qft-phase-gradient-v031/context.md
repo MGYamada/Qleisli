@@ -31,6 +31,12 @@ the Hadamards on its high and low axes, then checks the complete final reversal.
 Finite reconstruction checks the original leaves against their declared
 matrices and separately checks the selected leaves against phase-fixed H.
 
+The follow-up replays the same direct walk with the verified word checker.
+The checker consumes every gate and moves an exact phase only across a
+commuting operation. Its amplitude theorem identifies the resulting action
+with the positive staircase in the original coordinates. The probe checks
+the reversal and independently checks the selected Hadamards as before.
+
 The direct probe examines the forward Fourier operand of the measured QPE
 circuit. A full named QPE decision also binds the caller's provider equation,
 the power schedule, zero preparation, and ordered readout to the same original

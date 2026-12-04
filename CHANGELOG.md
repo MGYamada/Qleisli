@@ -36,6 +36,9 @@ development milestones from the scope of their evidence.
   width-eight Fourier sources within the existing structural limits.
   Bound ordered port comparisons and reuse the proved axis bijection of
   bit extraction and insertion in request-bound checking (#353).
+- Prove that the bounded Fourier gate-word comparison preserves the action on
+  every complex input, accounting for exact dyadic turns and commutation on
+  the original register coordinates (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

@@ -80,7 +80,8 @@
       },
       "observations": [
         "observations/attempt-06-cached-routed-word.json",
-        "observations/attempt-06-direct-routed-word.json"
+        "observations/attempt-06-direct-routed-word.json",
+        "observations/attempt-06-verified-routed-word.json"
       ]
     }
   ]

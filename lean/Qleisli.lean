@@ -241,6 +241,7 @@ import Qleisli.NativeHierarchy
 import Qleisli.HierarchicalDiagonal
 import Qleisli.HierarchicalGradient
 import Qleisli.HierarchicalFourier
+import Qleisli.HierarchicalFourierWord
 import Qleisli.HierarchicalFourierStage
 import Qleisli.HierarchicalFourierBase
 import Qleisli.HierarchicalHadamard
