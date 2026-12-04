@@ -306,6 +306,20 @@ fn observation_cannot_be_hidden_behind_pure_effects_or_unreturned_results() {
 }
 
 #[test]
+fn nine_bit_pure_leaf_reports_the_dense_width_limit_without_a_matrix() {
+    let wires: Vec<_> = (0..9).collect();
+    let error = PureBoundary::new(
+        BasisType::Bits(9),
+        BasisType::Bits(9),
+        port(0, &wires),
+        port(1, &wires),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "limit");
+    assert!(error.message.contains("at most 8 physical/logical bits"));
+}
+
+#[test]
 fn mismatched_ports_dimensions_and_exhausted_budgets_fail_closed() {
     let b = boundary();
     let bytes = proposal(&preparation(), &b, Version::V2);
@@ -601,6 +615,8 @@ fn seven_bit_rectangular_equation_keeps_phase_and_ordered_axes() {
 )]
 #[test]
 fn eight_bit_dense_pure_leaf_checks_the_complete_matrix_with_forty_million_work() {
+    // Native work and resource measurements are recorded in
+    // "tests/fixtures/verification_v023/dense-eight-pure-leaf.json"
     let wires: Vec<_> = (0..8).collect();
     let input = port(0, &wires);
     let output = port(1, &wires);

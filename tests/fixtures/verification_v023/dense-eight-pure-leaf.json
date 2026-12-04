@@ -14,7 +14,7 @@
     "--",
     "--exact"
   ],
-  "scope": "One execution-bound square eight-bit original pure leaf. Its original input and output axes have identical order. The circuit applies Hadamard to every axis. The expectation is the complete independently generated Walsh matrix with entries ±1/16.",
+  "scope": "One execution-bound square eight-bit original pure leaf. Its original input and output axes have identical order. The circuit applies Hadamard to every axis. The expectation is the complete independently generated Walsh matrix with entries \u00b11/16.",
   "coefficient_encoding": "zeta8-dyadic-v1",
   "matrix": {
     "rows": 256,
@@ -53,6 +53,12 @@
     "native_wall_seconds": 4.216
   },
   "regressions": [
+    {
+      "case": "nine_bit_dense_matrix_dimension",
+      "result": "limit",
+      "request_sha256": "2567317b0758f68b9c74c702c74edaffadc47a20e4adaae4f05d0e29d11ee9be",
+      "seconds": 0.461
+    },
     {
       "case": "one_unit_below_complete_charge",
       "result": "limit",

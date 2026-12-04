@@ -257,7 +257,7 @@ impl BasisType {
         }
         if bits > MAX_CONTRACT_BITS {
             return Err(ContractError::Limit(
-                "exact contracts support at most 7 physical/logical bits",
+                "exact contracts support at most 8 physical/logical bits",
             ));
         }
         Ok(bits)
@@ -299,7 +299,7 @@ impl BasisType {
     fn register(bits: usize) -> Result<Self, ContractError> {
         if bits > MAX_CONTRACT_BITS {
             return Err(ContractError::Limit(
-                "exact contracts support at most 7 bits",
+                "exact contracts support at most 8 bits",
             ));
         }
         Ok((0..bits)

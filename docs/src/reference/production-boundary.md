@@ -1674,6 +1674,7 @@ Rules for compatibility:
 The dense finite matrix reader admits rows and columns independently in
 `1..=256`. Each entry retains its exact coefficient, position and complex
 phase. A complete request also needs to fit its own work and transport limits.
+A nine-bit dense dimension returns `limit` before allocating matrix entries.
 
 - Composition precharges `2 * left.rows * left.cols * right.cols` units.
   Tensor products also check both output dimensions. The scalar overflow
