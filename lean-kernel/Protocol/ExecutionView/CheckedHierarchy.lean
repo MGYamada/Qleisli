@@ -119,7 +119,7 @@ def Core.hadamards : Core → List Nat
   | .fourier _ c => c.binding.body.requests.map Hadamard.Request.leafIndex
   | .qpeInstrument p c =>
     ((p.packet.circuit.candidate.hadamards.toList.map (·.index)) ++
-      c.circuit.schedule.inverse.fourier.body.requests.map (·.leafIndex)).eraseDups
+      c.circuit.schedule.inverse.fourier.hadamards).eraseDups
   | _ => []
 
 private def parsed {α : Type} (result : Except Protocol.Error α) : Except Gate.Error α :=

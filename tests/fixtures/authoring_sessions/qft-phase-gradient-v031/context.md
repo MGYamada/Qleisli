@@ -55,8 +55,8 @@ circuit. The named QPE checker now uses the streamed trace when binding the
 provider equation, power schedule, zero preparation, and ordered readout to
 the original artifact and request. All twelve retained requests passed. At
 precision three, a separately elaborated request also passed the source-to-Lean
-check with target widths one through four. The older source rewrite still
-rejects the precision-four standard QFT case before native checking.
+check with target widths one through four. The older source rewrite rejected
+the precision-four standard QFT case before native checking.
 
 The exact operator proof derives the selected gates from the original typed
 definitions. It keeps each controlled phase attached to the original target,
@@ -65,4 +65,12 @@ final reversal to the whole coefficient function. It uses the actual finite
 operation equations and the phase-fixed Hadamard equations. A fresh native
 replay passed the standard forward circuit at widths one through eight and
 rejected changed turns, changed output routing, and a globally phased
-Hadamard. The observing release path still uses the prior inverse inspector.
+Hadamard.
+
+The named QPE command now checks the original typed inverse operand in the
+same native decision as the independently requested provider and observing
+boundaries. The precision-four source test compares every complex output
+coefficient for target widths one through four and rejects substitutions of
+the provider phase. Twelve retained packets also pass with the factored
+selector. This run establishes compatibility for those recorded packets and
+keeps the standalone Fourier request among the remaining cutover work.

@@ -649,10 +649,14 @@ class ProductionCoverage(unittest.TestCase):
           'scan atoms d + 8 * (1 + node.children.length) * (1 + events) * (1 + span)^2'),
          ('lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
           'match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation'),
+         ('lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
+          'FourierRoot.inspectRouted artifact view.child request remaining'),
          ('lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean',
           'if precedes ranks index node.children then'),
          ('lean/Qleisli/HierarchicalQpeSchedule.lean',
-          'HierarchicalCircuitTraceStream.walks_evaluates')]:
+          'HierarchicalCircuitTraceStream.walks_evaluates'),
+         ('lean/Qleisli/HierarchicalQpeSchedule.lean',
+          'HierarchicalFourierRoute.inspect_evaluates leaves artifact operations actual')]:
             with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
                 self.check_changed_source(path, marker, 'removed prepared binding')
 

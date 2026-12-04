@@ -52,6 +52,9 @@ development milestones from the scope of their evidence.
 - Prove that the native Fourier walk describes the exact operator of the
   original circuit when checked finite leaves realize the required Hadamards.
   Keep control polarity, routed phase coefficients and final output order (#353).
+- Check the original ordinary inverse Fourier operand in named QPE. Bind its
+  Hadamards to actual leaf bytes and preserve the independently requested
+  provider, complete phase schedule, preparation and readout (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

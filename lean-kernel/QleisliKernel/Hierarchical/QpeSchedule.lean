@@ -124,20 +124,45 @@ this exact artifact; the Fourier inspector itself never uses a proof selector. -
 def atEntry (artifact : Artifact) (index : Nat) : Artifact :=
   {artifact with entry := {artifact.entry with implementation := index}}
 
+inductive InverseFourier where
+  | factored (pending : FourierRoot.Pending)
+  | routed (pending : FourierRoot.RoutedPending)
+  deriving Repr
+
+def InverseFourier.visits : InverseFourier → Nat
+  | .factored pending => pending.visits
+  | .routed pending => pending.visits
+
+def InverseFourier.hadamards : InverseFourier → List Nat
+  | .factored pending => pending.body.requests.map Hadamard.Request.leafIndex
+  | .routed pending => pending.selected.gates.toList.filterMap FourierRoute.Gate.leaf
+
 structure Inverse where
   view : InverseView
-  fourier : FourierRoot.Pending
+  fourier : InverseFourier
   visits : Nat
   deriving Repr
 
+/-- The ordinary candidate names the actual forward root as its only selector.
+Earlier packets carry the legacy phase-free shell schedule. Each candidate
+selects its verifier before checking the forward body. -/
 def checkInverse (artifact : Artifact) (width : Nat) (atom : CircuitTrace.Atom)
-    (order : Array Nat) (remaining : Nat) : Except Error Inverse :=
-  match inverseView artifact width atom with
-  | none => .error .contract
-  | some view =>
-    match FourierRoot.inspect (atEntry artifact view.child) ⟨width,view.forward.interface⟩ order remaining with
-    | .error error => .error error
-    | .ok fourier => .ok ⟨view,fourier,fourier.visits⟩
+    (order : Array Nat) (remaining : Nat) : Except Error Inverse := do
+  let some view := inverseView artifact width atom | throw .contract
+  let request : FourierRoot.Request := ⟨width,view.forward.interface⟩
+  let fourier ← if order = #[view.child] then
+      (FourierRoot.inspectRouted artifact view.child request remaining).map InverseFourier.routed
+    else
+      (FourierRoot.inspect (atEntry artifact view.child) request order remaining).map InverseFourier.factored
+  return ⟨view,fourier,fourier.visits⟩
+
+def InverseFourierChecked (artifact : Artifact) (view : InverseView) (width : Nat)
+    (order : Array Nat) (remaining : Nat) : InverseFourier → Prop
+  | .factored pending => order ≠ #[view.child] ∧
+    FourierRoot.inspect (atEntry artifact view.child) ⟨width,view.forward.interface⟩
+      order remaining = .ok pending
+  | .routed pending => order = #[view.child] ∧
+    FourierRoot.inspectRouted artifact view.child ⟨width,view.forward.interface⟩ remaining = .ok pending
 
 /-- All array lengths are checked before constructing bounded expected events.
 Full actual H/inverse headers are charged before the projections above read them. -/
@@ -286,18 +311,29 @@ theorem checkInverse_conditions (artifact : Artifact) (width : Nat) (atom : Circ
     (order : Array Nat) (remaining : Nat) (inverse : Inverse)
     (checked : checkInverse artifact width atom order remaining = .ok inverse) :
     inverseView artifact width atom = some inverse.view ∧
-      FourierRoot.inspect (atEntry artifact inverse.view.child) ⟨width,inverse.view.forward.interface⟩
-        order remaining = .ok inverse.fourier ∧
+      InverseFourierChecked artifact inverse.view width order remaining inverse.fourier ∧
       inverse.visits = inverse.fourier.visits ∧ inverse.visits ≤ remaining := by
   unfold checkInverse at checked
-  split at checked
-  next absent => contradiction
-  next view found =>
-    split at checked
-    next failed => contradiction
-    next fourier checkedFourier =>
-      cases Except.ok.inj checked
-      exact ⟨found,checkedFourier,rfl,(FourierRoot.inspect_conditions _ _ _ _ _ checkedFourier).1⟩
+  cases found : inverseView artifact width atom with
+  | none => simp [found] at checked
+  | some view =>
+    simp only [found] at checked
+    by_cases ordinary : order = #[view.child]
+    · simp only [ordinary,if_true] at checked
+      cases read : FourierRoot.inspectRouted artifact view.child ⟨width,view.forward.interface⟩ remaining with
+      | error e => simp [read,Except.map,bind,Except.bind] at checked
+      | ok pending =>
+        simp only [read,Except.map,bind,Except.bind,pure,Except.pure] at checked
+        cases Except.ok.inj checked
+        exact ⟨rfl,⟨ordinary,read⟩,rfl,(FourierRoot.inspectRouted_conditions _ _ _ _ _ read).1⟩
+    · simp only [ordinary,if_false] at checked
+      cases read : FourierRoot.inspect (atEntry artifact view.child)
+          ⟨width,view.forward.interface⟩ order remaining with
+      | error e => simp [read,Except.map,bind,Except.bind] at checked
+      | ok pending =>
+        simp only [read,Except.map,bind,Except.bind,pure,Except.pure] at checked
+        cases Except.ok.inj checked
+        exact ⟨rfl,⟨ordinary,read⟩,rfl,(FourierRoot.inspect_conditions _ _ _ _ _ read).1⟩
 
 theorem inspect_conditions (artifact : Artifact) (request : Request) (candidate : Candidate)
     (remaining : Nat) (pending : Pending)

@@ -85,7 +85,8 @@
         "observations/attempt-06-checked-original-route.json",
         "observations/attempt-06-checked-schedule.json",
         "observations/attempt-06-named-streamed-trace.json",
-        "observations/attempt-06-exact-original-operator.json"
+        "observations/attempt-06-exact-original-operator.json",
+        "observations/attempt-06-routed-named-instrument.json"
       ]
     }
   ]

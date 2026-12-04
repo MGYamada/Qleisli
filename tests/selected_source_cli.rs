@@ -1163,15 +1163,8 @@ fn selected_tiny_qpe_keeps_the_fixed_provider_request_after_candidate_changes() 
         }
         log.attach(&mut command, true);
         let text = result(command.output().unwrap(), action, success);
-        let expected_calls: &[&str] = if success {
-            // Successful canonical checking is followed by the mandatory
-            // original source-graph instrument obligation under the same kernel.
-            &["--qpe-instrument-pending", "--instrument-pending"]
-        } else {
-            // A rejected fixed provider equation cannot reach source replay.
-            &["--qpe-instrument-pending"]
-        };
-        assert_eq!(log.calls(), expected_calls, "{text}");
+        // Named QPE checks the original typed circuit in one native decision.
+        assert_eq!(log.calls(), &["--qpe-instrument-pending"], "{text}");
         if success {
             scope(&text, "measurement::qpe", "hierarchy");
             assert!(text.contains("\"scope\":\"named-qpe\""), "{text}");

@@ -649,7 +649,7 @@ PATHS = {
         ('src/frontend/specialize.rs', ['pub fn instantiate_ordinary_with_types(',
             'pub fn compile_ordinary_with_kernel(', 'super::compile::selected::compile(']),
         ('src/bin/qleisli/source_plan.rs', ['program.requires_typed_runtime_transport(&options.entry)?',
-            'options.request.is_none()', 'options.provider.is_none()',
+            'options.request.is_none()', 'options.provider.is_some()',
             'instantiation.compile_runtime_with_kernel(', 'compiled.runtime_parameters() != 0',
             'fn runtime_execute(', 'finite-ordinary-root-v2']),
         ('src/frontend/specialize/runtime_selection.rs', ['fn roots(', 'index.original_nodes()',
@@ -1412,7 +1412,7 @@ PATHS['hierarchy-control'] = path_rule(
 
 PATHS['hierarchy-instrument']['source_bindings'].append(
     {'path': 'src/bin/qleisli/source_plan.rs',
-     'markers': ['let ordinary_composition = options.request.is_none() && options.provider.is_none();',
+     'markers': ['let ordinary_composition = options.request.is_none() || options.provider.is_some();',
                  'source.lower_composition_hierarchy(check_controls)?',
                  '.check_instrument_native_in_paradigm(']}
 )
@@ -1513,12 +1513,23 @@ PATHS['hierarchy-qpe']['source_bindings'].extend(
                   'theorem checkAll_conditions']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
       'markers': ['match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation',
-                  'CircuitTraceStream.inspectOrdered_walks']},
+                  'CircuitTraceStream.inspectOrdered_walks',
+                  'FourierRoot.inspectRouted artifact view.child request remaining']},
+     {'path': 'lean-kernel/QleisliKernel/Hierarchical/FourierRoot.lean',
+      'markers': ['let selected ← FourierRoute.inspect artifact root request.width (remaining-cost)',
+                  'theorem inspectRouted_conditions']},
+     {'path': 'lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean',
+      'markers': ['c.circuit.schedule.inverse.fourier.hadamards']},
+     {'path': 'src/interchange/hierarchical/bridge/qpe.rs',
+      'markers': ['let hadamards = expected_hadamards(original, &candidate, width)?;']},
+     {'path': 'src/bin/qleisli/source_plan.rs',
+      'markers': ['let ordinary_composition = options.request.is_none() || options.provider.is_some();']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean',
       'markers': ['if precedes ranks index node.children then',
                   'theorem inspectOrdered_walks']},
      {'path': 'lean/Qleisli/HierarchicalQpeSchedule.lean',
-      'markers': ['HierarchicalCircuitTraceStream.walks_evaluates']}]
+      'markers': ['HierarchicalCircuitTraceStream.walks_evaluates',
+                  'HierarchicalFourierRoute.inspect_evaluates leaves artifact operations actual']}]
 )
 PATHS['hierarchy-qpe']['tests'].extend(
     [{'path': 'src/frontend/specialize/qpe.rs',
@@ -1527,6 +1538,8 @@ PATHS['hierarchy-qpe']['tests'].extend(
       'test': 'native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation'},
      {'path': 'src/frontend/specialize/qpe.rs',
       'test': 'native_named_qpe_binds_a_separately_elaborated_provider'},
+     {'path': 'src/frontend/specialize/qpe.rs',
+      'test': 'native_named_qpe_uses_the_original_precision_four_fourier_operand'},
      {'path': 'tests/hierarchical_qpe_host.rs',
       'test': 'qpe_host_rejects_missing_duplicate_and_substituted_runtime_obligations'}]
 )

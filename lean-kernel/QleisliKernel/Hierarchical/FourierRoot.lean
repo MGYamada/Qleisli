@@ -1,4 +1,5 @@
 import QleisliKernel.Hierarchical.FourierBody
+import QleisliKernel.Hierarchical.FourierRoute
 import QleisliKernel.Hierarchical.Wiring
 import QleisliKernel.Hierarchical.Conditional
 
@@ -210,5 +211,60 @@ theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (request :
         have same : (⟨pending,binding⟩ : Checked) = checked := by simpa [pure,Except.pure] using accepted
         subst checked
         exact ⟨rfl,hb,by simpa using valid⟩
+
+structure RoutedPending where
+  selected : FourierRoute.Pending
+  visits : Nat
+  deriving Repr
+
+/-- Bind the independent header to the actual ordinary Fourier circuit.
+Whole-artifact typing runs first. Finite checking must use the leaf indices
+from this exact result. -/
+def inspectRouted (artifact : Artifact) (root : Nat) (request : Request)
+    (remaining : Nat) : Except Error RoutedPending := do
+  if remaining > Limits.maxVisits || request.width = 0 || request.width > 8 then throw .limit else
+    let some d := artifact.definitions[root]? | throw .invalidIr
+    if scan request d > remaining then throw .limit else
+      let cost := charge request d
+      if cost > remaining then throw .limit else
+        if !aligned request d then throw .contract else
+          let selected ← FourierRoute.inspect artifact root request.width (remaining-cost)
+          return ⟨selected,cost+selected.visits⟩
+
+theorem inspectRouted_conditions (artifact : Artifact) (root : Nat) (request : Request)
+    (remaining : Nat) (pending : RoutedPending)
+    (checked : inspectRouted artifact root request remaining = .ok pending) :
+    pending.visits ≤ remaining ∧ 1 ≤ request.width ∧ request.width ≤ 8 ∧
+      ∃ d, artifact.definitions[root]? = some d ∧ aligned request d = true ∧
+        FourierRoute.inspect artifact root request.width (remaining-charge request d) = .ok pending.selected := by
+  unfold inspectRouted at checked
+  split at checked
+  next exceeded => contradiction
+  next bounded =>
+    simp only [Bool.or_eq_true,decide_eq_true_eq,not_or] at bounded
+    cases found : artifact.definitions[root]? with
+    | none => simp [found] at checked
+    | some d =>
+      simp only [found] at checked
+      split at checked
+      next exceeded => contradiction
+      next within =>
+        split at checked
+        next exceeded => contradiction
+        next paid =>
+          split at checked
+          next wrong => contradiction
+          next header =>
+            have align : aligned request d = true := by simpa using header
+            cases read : FourierRoute.inspect artifact root request.width (remaining-charge request d) with
+            | error e => simp [read,bind,Except.bind] at checked
+            | ok result =>
+              simp only [read,bind,Except.bind,pure,Except.pure] at checked
+              cases Except.ok.inj checked
+              have bound := (FourierRoute.inspect_traverses artifact root request.width _ result read).1
+              refine ⟨?_,by omega,by omega,d,rfl,align,read⟩
+              change charge request d + result.visits ≤ remaining
+              omega
+
 
 end QleisliKernel.Hierarchical.FourierRoot

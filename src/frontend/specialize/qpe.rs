@@ -162,17 +162,22 @@ fn build(proposal: &HierarchyProposal, provider: &[u8]) -> DecodeResult<QpeBindi
         .ok_or_else(|| fail("provider has no proposed proof"))?;
     let inverse = inverses[0];
     let forward = index(s.definition(inverse)?.field("body")?.field("definition")?)?;
-    let shell = s.definition(forward)?.field("body")?;
-    let children = shell.field("children")?.array()?;
-    if shell.field("tag")?.text()? != "sequence" || children.len() < 3 {
-        return Err(fail("Fourier operand needs a checked recursive shell"));
-    }
-    let mut wiring = Selection::new(definitions);
-    for (i, child) in children.iter().enumerate() {
-        if i != 1 {
-            wiring.walk(index(child)?, true, 0)?;
+    let fourier_order = if proposal.has_factored_fourier() {
+        let shell = s.definition(forward)?.field("body")?;
+        let children = shell.field("children")?.array()?;
+        if shell.field("tag")?.text()? != "sequence" || children.len() < 3 {
+            return Err(fail("factored Fourier operand requires a routing shell"));
         }
-    }
+        let mut wiring = Selection::new(definitions);
+        for (position, child) in children.iter().enumerate() {
+            if position != 1 {
+                wiring.walk(index(child)?, true, 0)?;
+            }
+        }
+        wiring.order
+    } else {
+        vec![forward]
+    };
     let interface = s.definition(root)?.field("interface")?.clone();
     let input = axes(interface.field("inputs")?)?;
     let route = axes(interface.field("outputs")?)?
@@ -213,7 +218,7 @@ fn build(proposal: &HierarchyProposal, provider: &[u8]) -> DecodeResult<QpeBindi
         ("inverse_fourier", s.atom(inverse)?),
         ("trace_order", numbers(s.order)),
         ("power_orders", Value::Array(power_orders)),
-        ("fourier_order", numbers(wiring.order)),
+        ("fourier_order", numbers(fourier_order)),
     ]);
     Ok(QpeBindingProposal {
         request: json::encode(&request)?,
@@ -822,6 +827,83 @@ mod tests {
                 reconstruction.structural_work(),
                 reconstruction.exact_work(),
                 refused.code,
+            );
+        }
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn native_named_qpe_uses_the_original_precision_four_fourier_operand() {
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
+            crate::edition::Edition::E2026,
+        );
+        for n in 1..=4 {
+            let elaborate = |j| {
+                elaborate_qpe(
+                    n,
+                    4,
+                    (j, 3),
+                    Some(FourierSource::Standard),
+                    "measurement::qpe",
+                )
+                .lower_composition_hierarchy(false)
+                .unwrap()
+            };
+            let caller = elaborate(1);
+            let provider = frozen_provider(&caller);
+            let actual = elaborate(1);
+            let binding = actual.qpe_binding(&provider).unwrap();
+            let checked = kernel
+                .check_qpe_instrument(actual.payload(), binding.request(), binding.candidate())
+                .unwrap_or_else(|error| panic!("target width {n}: {error}"));
+            let instrument = checked.instrument();
+            actual.validate_initialization_moves(instrument).unwrap();
+            let mut input = vec![[0.0, 0.0]; 1 << n];
+            input[1][0] = 1.0;
+            let result = instrument
+                .execute(
+                    &input,
+                    1,
+                    ExecutionLimits {
+                        max_amplitudes: 1 << 20,
+                        max_steps: 10_000_000,
+                    },
+                )
+                .unwrap();
+            assert_eq!(result.branches.len(), 16);
+            for (outcome, branch) in result.branches.iter().enumerate() {
+                for (target, amplitude) in branch.iter().enumerate() {
+                    let expected = if outcome == 2 && target == 1 {
+                        1.0
+                    } else {
+                        0.0
+                    };
+                    assert!((amplitude[0] - expected).abs() < 1e-12);
+                    assert!(amplitude[1].abs() < 1e-12);
+                }
+            }
+            let changed = elaborate(3);
+            let altered = changed.qpe_binding(&provider).unwrap();
+            assert_eq!(
+                kernel
+                    .check_qpe_instrument_native(
+                        changed.payload(),
+                        altered.request(),
+                        altered.candidate(),
+                    )
+                    .unwrap_err()
+                    .code,
+                "contract"
+            );
+            let evidence = instrument.reconstruction();
+            eprintln!(
+                "target_bits={n} precision_bits=4 structural_work={} exact_work={}",
+                evidence.structural_work(),
+                evidence.exact_work()
             );
         }
     }

@@ -1,4 +1,5 @@
 import Qleisli.HierarchicalFourierRoutePhase
+import Qleisli.HierarchicalHadamard
 
 /-! Exact Fourier matrix of the original hierarchical operator accepted by the coordinate walk.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
@@ -14,6 +15,30 @@ open scoped Matrix
 def PhaseFixed (operations : Nat → Operator) (gates : List Gate) : Prop :=
   ∀ index axis, Gate.hadamard index axis ∈ gates → ∀ out input : Bool,
     (operations index).coefficient [out] [input] = HierarchicalFourier.hadamard out input
+
+/-- The exact finite-read premise is tied to the same selected index,
+interface and original leaf bytes that appear in the ordinary circuit. -/
+def HadamardLeaves (leaves : Leaves Operator) (artifact : Artifact) (gates : List Gate) : Prop :=
+  ∀ index ∈ gates.filterMap Gate.leaf, ∃ d bytes value,
+    artifact.definitions[index]? = some d ∧ d.body = .leaf bytes ∧
+    leaves.implementation d.interface bytes = some value ∧ HierarchicalHadamard.IsHadamard value
+
+theorem phaseFixed_from_leaves (leaves : Leaves Operator) (artifact : Artifact)
+    (operations : Nat → Operator)
+    (actual : AtomEquations leaves artifact (originalAtoms artifact) operations)
+    (gates : List Gate) (finite : HadamardLeaves leaves artifact gates) :
+    PhaseFixed operations gates := by
+  intro index axis member out input
+  have byIndex : index ∈ gates.filterMap Gate.leaf :=
+    List.mem_filterMap.mpr ⟨.hadamard index axis,member,rfl⟩
+  obtain ⟨d,bytes,value,found,body,read,checked⟩ := finite index byIndex
+  obtain ⟨fuel,evaluated,_,_⟩ := original_equation leaves artifact operations actual index d found
+    (by simp [atomicBody,body])
+  have leaf : physical algebra leaves artifact 1 index = some value := by
+    simp [HierarchicalFiniteEvaluation.physical,evaluate,definition,found,body,read]
+  have same := evaluate_unique algebra (definition leaves artifact) fuel 1 index _ _ evaluated leaf
+  rw [same]
+  simpa [matrixAt,List.ofFn_succ] using checked.2.2 out input
 
 private theorem block_action (leaves : Leaves Operator) (artifact : Artifact) (operations : Nat → Operator)
     (equations : AtomEquations leaves artifact (originalAtoms artifact) operations)

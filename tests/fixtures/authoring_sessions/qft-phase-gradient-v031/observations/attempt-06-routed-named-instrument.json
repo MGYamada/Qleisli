@@ -1,0 +1,59 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--offline",
+    "--lib",
+    "native_named_qpe_",
+    "--",
+    "--nocapture"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T17:47:31.085333+00:00",
+  "baseline_commit": "6a7d69526056681576f7216e2c4e190551361a43",
+  "kernel_sha256": "109d05a94148dc846a3392e12aa96c5511719be90753e03339d95436729b8abe",
+  "driver_files": {
+    "src/frontend/specialize/qpe.rs": "31b358ef02fcd301899baf53f77a46cd0740d204d850fe20ba215695c556f4a0",
+    "src/interchange/hierarchical/bridge/qpe.rs": "c4df27762e3e9490541dfc51d1fd3ae50dcfdb7282e86b61d7879b7f14640e51",
+    "src/bin/qleisli/source_plan.rs": "4aae6df2b8a1a2493dfd43f2c4271bdc2e45adc4a5e25043684174a52f57ada0",
+    "lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean": "ef04787da9c63efa943512758105de7117c270c29f2067537e9c200d167e8d41",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoot.lean": "430ca6fd71d927f4bff4960b0673973a4c0c525da7a4b2ba7a4f35271c065a75",
+    "lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean": "4326760ca4f4b6c97caed0a452c3cec89c134fcbb0489c49c536be42cfa58cd1",
+    "lean/Qleisli/HierarchicalQpeSchedule.lean": "f87fc657e33ff83376d86338380dc5d6a0ba1122d2f1434811347b9003bd53e3",
+    "lean/Qleisli/HierarchicalQpeInstrument.lean": "e270e6d53236ed1828646be295b95255f23f7094d52325a223a896aa623c6db7",
+    "tests/selected_source_cli.rs": "014b9d1c75c771127902e16418f7a90dbac116de6cdb7e1bc58492d7aeb0b0e0"
+  },
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.37s\n     Running unittests src/lib.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 4 tests\ntarget_bits=1 precision_bits=4 structural_work=1619616 exact_work=1448\ntarget_bits=1 precision_bits=3 structural_work=996430 exact_work=1086 changed_provider=contract\ntarget_bits=2 precision_bits=4 structural_work=1678034 exact_work=1448\nnamed QPE n=1,m=2: textbook (\"ok\", Some(632468), Some(724)), delayed (\"ok\", Some(632468), Some(724)), standard (\"ok\", Some(632468), Some(724))\ntarget_bits=3 precision_bits=4 structural_work=1739476 exact_work=1448\ntest frontend::specialize::qpe::tests::native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation ... ok\ntarget_bits=2 precision_bits=3 structural_work=1041969 exact_work=1086 changed_provider=contract\ntarget_bits=4 precision_bits=4 structural_work=1803942 exact_work=1448\ntest frontend::specialize::qpe::tests::native_named_qpe_uses_the_original_precision_four_fourier_operand ... ok\ntarget_bits=3 precision_bits=3 structural_work=1089924 exact_work=1086 changed_provider=contract\nnamed QPE n=1,m=3: textbook (\"ok\", Some(996430), Some(1086)), delayed (\"ok\", Some(996430), Some(1086)), standard (\"ok\", Some(996430), Some(1086))\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome ... ok\ntarget_bits=4 precision_bits=3 structural_work=1140295 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_binds_a_separately_elaborated_provider ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 721 filtered out; finished in 34.42s\n\n",
+  "cli_command": [
+    "cargo",
+    "test",
+    "--offline",
+    "--test",
+    "selected_source_cli",
+    "qpe",
+    "--",
+    "--nocapture"
+  ],
+  "cli_transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.63s\n     Running tests/selected_source_cli.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/66989b6c01fb6abd/out/selected_source_cli-66989b6c01fb6abd)\n\nrunning 2 tests\ntest selected_precision_four_qpe_checks_the_ordinary_composition ... ok\ntest selected_tiny_qpe_keeps_the_fixed_provider_request_after_candidate_changes ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 5.25s\n\n",
+  "host_regressions": {
+    "native_cases": 21,
+    "response_faults": 11,
+    "binary_transport": {
+      "cases": 72,
+      "captured_execution_roundtrip": true,
+      "shared_word_budget": "rejected before semantic checking",
+      "maximum_qubit_corpus_generated": false
+    }
+  },
+  "schedule_regressions": 24,
+  "retained_packet_columns": [
+    "target_width",
+    "precision_width",
+    "total_width",
+    "result",
+    "structural_work",
+    "exact_work"
+  ],
+  "retained_packet_transcript": "1|4|5|checked|1011098|5476\n2|4|6|checked|1042651|5635\n3|4|7|checked|1087155|5838\n4|3|7|checked|780818|4266\n5|2|7|checked|522408|2901\n5|3|8|checked|810778|4424\n6|1|7|checked|277038|1369\n6|2|8|checked|546583|3042\n7|1|8|checked|294980|1493\n8|1|9|checked|313738|1625\n8|2|10|checked|598437|3348\n4|4|8|checked|1102751|5915\n",
+  "scope": "The named CLI checks the original typed artifact. At precision four the Rust source test checks all complex output branches for target widths one through four and rejects a changed provider under the same independent request. The previous packet shape remains selectable for compatibility. The standalone specialized Fourier route is still present."
+}
