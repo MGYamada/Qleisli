@@ -1,0 +1,40 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay_checked_schedule.py",
+    "--cli",
+    "/private/tmp/qleisli-v031-qft-current-main-cargo/debug/qleisli",
+    "--record",
+    "/private/tmp/qleisli-v031-stream-integrated/schedule.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T14:51:19.167949+00:00",
+  "baseline_commit": "a16cbefd6bb661bae5d43941dd9a25f165f39a3a",
+  "driver_files": {
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay_checked_schedule.py": "eaeaf7ddfeeff2c096741b3026225d5eac65422cc709033d57d80791abe3e996",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay.py": "74a7b240e1db37fe3730b4d57cf7bc2dc2c8ffbfcaecbadf5985a6c42b40387d",
+    "lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean": "8cf432632664555eae6e49e75420cce7861cde11b710ff5cf856db427b90366e",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoute.lean": "fca2412c352a4989185ac751ac7691f4928fe9e4bc0760781a71cd86ebc4bd8a",
+    "lean-kernel/QleisliKernel/Hierarchical/Ports.lean": "e1b97bf29750afbf8ae0a605a182f4f750197e4fe3edb9685f235dd6addcd86c"
+  },
+  "driver_sha256": "7482830fcd69e83ed9aa6105d39ab7f2ed79a1b3f9884721552a3298ab80b2c2",
+  "binary_sha256": "d9e33728a590b81371a66ff33b963a4f5e4171473c97fd45d7ac494497079480",
+  "structural_work_limit": 2000000,
+  "columns": [
+    "case",
+    "outcome",
+    "artifact_typing",
+    "schedule_headers",
+    "routed_powers",
+    "fourier_operand",
+    "streamed_trace",
+    "total_structural",
+    "cached_trace_agrees",
+    "wrong_route_refused",
+    "wrong_event_refused",
+    "wrong_order_refused"
+  ],
+  "transcript": "qpe-1-2|trace-passed|556997|14304|5020|4272|37126|617719|true|true|true|true\nqpe-2-3|trace-passed|893567|22464|10044|9609|68756|1004440|true|true|true|true\nqpe-1-4|trace-passed|1305998|29856|10672|22400|87938|1456864|true|true|true|true\nqpe-2-4|trace-passed|1340489|30848|13752|22400|100695|1508184|true|true|true|true\nqpe-3-4|trace-passed|1375380|31904|17600|22400|115180|1562464|true|true|true|true\nqpe-4-4|trace-passed|1410671|33024|22216|22400|131393|1619704|true|true|true|true\nqpe-1-5|trace-passed|1770613|39264|13750|39625|122798|1986050|true|true|true|true\nqpe-5-3|trace-passed|977516|25632|20430|9609|104018|1137205|true|true|true|true\nqpe-8-2|trace-passed|704522|21696|23864|4272|98943|853297|true|true|true|true\n",
+  "scope": "The audited original-body stream check follows the actual dependency frames under the remaining coherent schedule allowance. The cached trace is compared under a separate diagnostic budget. The caller provider equation, its finite binding and the observing boundary of the same named receipt require separate verification."
+}

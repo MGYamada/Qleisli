@@ -44,6 +44,12 @@ The coefficient proof identifies that word after reversal with the independent
 positive Fourier formula on every input wave. The named observing receipt
 still binds its provider, complete schedule and observing boundaries separately.
 
+The coherent schedule replay checks the opacity boundaries proposed by the
+ordinary producer, including each phase Hadamard, controlled power and inverse.
+The streamed trace uses the same original definition projection as the cached
+trace checker. The replay compares both traces and exercises changed output
+routes, event coordinates and event order across the nine width pairs.
+
 The direct probe examines the forward Fourier operand of the measured QPE
 circuit. A full named QPE decision also binds the caller's provider equation,
 the power schedule, zero preparation, and ordered readout to the same original

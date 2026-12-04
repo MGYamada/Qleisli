@@ -203,6 +203,7 @@ import QleisliKernel.Hierarchical.Preparation
 import QleisliKernel.Hierarchical.Instrument
 import QleisliKernel.Hierarchical.RoutedPower
 import QleisliKernel.Hierarchical.CircuitTrace
+import QleisliKernel.Hierarchical.CircuitTraceStream
 import QleisliKernel.Hierarchical.QpeSchedule
 import QleisliKernel.Hierarchical.QpeRoot
 import QleisliKernel.Hierarchical.QpeInstrument

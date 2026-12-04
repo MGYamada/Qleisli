@@ -198,7 +198,7 @@ private theorem widthFold (ports : List QuantumPort) (start : Nat) :
   | nil => simp [coordinateWidth]
   | cons port rest ih => simp [coordinateWidth, ih, Nat.add_assoc]
 
-private theorem wireCount_eq_wires (side : Side) : wireCount side = (wires side).size := by
+theorem wireCount_eq_wires (side : Side) : wireCount side = (wires side).size := by
   rw [wireCount, wires, ← Array.foldl_toList, ← Array.foldl_toList, widthFold, physicalFold_width]
   simp
 

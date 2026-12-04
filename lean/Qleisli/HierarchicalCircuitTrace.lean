@@ -510,16 +510,14 @@ theorem tensor_at (atoms : Nat → Operator) (interface : Interface)
 
 /-- Exact normalization of each non-opaque actual operation. Routing, tensor
 lifting and event order are derived from the computed trace. -/
-theorem eval_at (atoms : Nat → Operator) (interface : Interface) (n : Nat)
+theorem eval_routed_at (atoms : Nat → Operator) (interface : Interface) (n : Nat)
     (operation : Wiring.Operation) (traces : List CircuitTrace.Trace) (ops : List Operator)
     (trace : CircuitTrace.Trace) (ready : List.Forall₂ (At atoms) traces ops)
-    (validChildren : ∀ t ∈ traces, CircuitTrace.valid t.width t = true)
+    (routed : ∀ t ∈ traces, Routing t)
     (hi : width interface.inputs = n) (ho : width interface.outputs = n)
     (computed : CircuitTrace.eval n (ofWiring operation) traces = some trace)
-    (valid : CircuitTrace.valid n trace = true) :
+    (size : trace.width = n) :
     At atoms trace (apply interface (HierarchicalWiring.tag operation) ops) := by
-  have size := (CircuitTrace.valid_fields n trace valid).2.1
-  have routed : ∀ t ∈ traces, Routing t := fun t member => valid_routing t.width t (validChildren t member)
   cases operation with
   | route axes =>
     cases ready with
@@ -555,5 +553,17 @@ theorem eval_at (atoms : Nat → Operator) (interface : Interface) (n : Nat)
           subst trace
           exact tensor_at atoms interface first second before after firstAt secondAt
             (routed first (by simp)) (routed second (by simp)) (hi.trans size.symm) (ho.trans size.symm)
+
+theorem eval_at (atoms : Nat → Operator) (interface : Interface) (n : Nat)
+    (operation : Wiring.Operation) (traces : List CircuitTrace.Trace) (ops : List Operator)
+    (trace : CircuitTrace.Trace) (ready : List.Forall₂ (At atoms) traces ops)
+    (validChildren : ∀ t ∈ traces, CircuitTrace.valid t.width t = true)
+    (hi : width interface.inputs = n) (ho : width interface.outputs = n)
+    (computed : CircuitTrace.eval n (ofWiring operation) traces = some trace)
+    (valid : CircuitTrace.valid n trace = true) :
+    At atoms trace (apply interface (HierarchicalWiring.tag operation) ops) :=
+  eval_routed_at atoms interface n operation traces ops trace ready
+    (fun t member => valid_routing t.width t (validChildren t member)) hi ho computed
+    (CircuitTrace.valid_fields n trace valid).2.1
 
 end Qleisli.HierarchicalCircuitTrace

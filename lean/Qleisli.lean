@@ -266,6 +266,7 @@ import Qleisli.SharedControlCommutation
 import Qleisli.HierarchicalTensorCoordinates
 import Qleisli.HierarchicalCircuitTrace
 import Qleisli.HierarchicalCircuitTraceEvaluation
+import Qleisli.HierarchicalCircuitTraceStream
 import Qleisli.Semantics.QpeFrames
 import Qleisli.Semantics.FreshInitialization
 import Qleisli.HierarchicalQpeCoordinates

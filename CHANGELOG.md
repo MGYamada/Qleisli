@@ -42,6 +42,10 @@ development milestones from the scope of their evidence.
 - Prove the Fourier coefficient formula for the checked word followed by
   reversal. Derive the bounded word from the original typed dependencies and
   axis routes, retaining the exact original indices for Hadamard checks (#353).
+- Check a short ordered circuit trace in one traversal of the original typed
+  dependencies. Bind each event to its complete input frame and atom interface
+  without materializing intermediate traces. Prove the same circuit meaning
+  from the independently checked opaque operations (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when
