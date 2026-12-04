@@ -1700,7 +1700,8 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   exact-work units per request. The limit is inclusive.
 - The square eight-bit pure-leaf allowance covers the original request and
   complete comparison. Its original root validation uses at most 20,000,000
-  of the available work. The remaining allowance carries into the equation.
+  of the available work. The equation uses the unspent work from the same
+  counter.
 - Rust charges native receipts against the unspent exact work of the caller,
   across all sites and calls.
 
