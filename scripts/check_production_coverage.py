@@ -2182,7 +2182,7 @@ PATHS['contract-acceptance']['source_bindings'].extend([
         'fn check_native(',
         'let checked = kernel.check_encoded(circuit, &required)',
         'budget.charge(checked.exact_work())?',
-        'selector_bits + target_bits > MAX_CONTRACT_BITS',
+        'selector_bits + target_bits > MAX_SECTOR_BITS',
         'pub(super) fn quantum_match(',
         'Access::Controlled,',
     ]),

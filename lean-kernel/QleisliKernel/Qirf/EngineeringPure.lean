@@ -36,6 +36,7 @@ structure Checked where
   comparison : Engineering.Pure.Checked
 
 def check (request : Request) : WorkM Checked := do
+  guard (width request.domain ≤ Engineering.maxBits && width request.codomain ≤ Engineering.maxBits) .limit
   let actual ← PureLeaf.check request.actual.artifact request.actual.order
     request.domain request.codomain request.actual.input request.actual.output
     request.actual.required
@@ -62,7 +63,9 @@ structure Postcondition (request : Request) (checked : Checked) (work left : Nat
 theorem check_postcondition (request : Request) (checked : Checked) (work left : Nat)
     (ok : (check request).run work = (.ok checked,left)) :
     Postcondition request checked work left := by
-  obtain ⟨actual,a,ha,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,_,hg,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,rfl⟩ := guard_success _ _ _ _ hg
+  obtain ⟨actual,a,ha,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨ideal,b,hi,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨comparison,c,hc,h⟩ := bind_success _ _ _ _ _ h
   have same := (pure_success _ _ _ _ h).1

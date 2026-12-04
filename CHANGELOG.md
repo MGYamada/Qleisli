@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Admit up to 128 rows and columns in the dense exact matrix carrier.
+  Exact sectors, computed workspaces, engineering comparisons, and exact-zero
+  presentation have separate limits. Coefficient normalization returns early
+  for reduced inputs and caps the halving loop by the denominator exponent
+  with the same exact result (#620).
+
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when
   comparing the historical acceptance corpus (#275).

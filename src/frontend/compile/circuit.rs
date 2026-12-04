@@ -172,7 +172,7 @@ fn structural_predicate_rows(
     width: usize,
     forward: &[CircuitStep],
 ) -> Result<Vec<u16>, CompileError> {
-    if width > crate::contract::MAX_CONTRACT_BITS {
+    if width > crate::contract::MAX_CLEAN_COMPUTATION_BITS {
         return Err(compiler.error(
             module,
             span,

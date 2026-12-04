@@ -89,7 +89,7 @@ impl Signature {
                         .ok_or(ContractError::Limit("instrument quantum width overflow"))?;
                     if quantum_width > MAX_CONTRACT_BITS {
                         return Err(ContractError::Limit(
-                            "instrument output exceeds six quantum bits",
+                            "instrument output exceeds seven quantum bits",
                         ));
                     }
                     0
@@ -154,7 +154,7 @@ fn basis_width(basis: &BasisType, budget: &mut Budget) -> Result<usize, Contract
             .ok_or(ContractError::Limit("instrument basis width overflow"))?;
         if width > MAX_CONTRACT_BITS {
             return Err(ContractError::Limit(
-                "instrument basis exceeds six quantum bits",
+                "instrument basis exceeds seven quantum bits",
             ));
         }
     }
@@ -566,10 +566,16 @@ mod tests {
             .is_err()
         );
         assert!(good.validate(&mut Budget::new(1)).is_err());
+        Signature {
+            input: BasisType::Bit,
+            result: vec![ResultAtom::Quantum(BasisType::Bits(7))],
+        }
+        .validate(&mut work())
+        .unwrap();
         assert!(
             Signature {
                 input: BasisType::Bit,
-                result: vec![ResultAtom::Quantum(BasisType::Bits(7))]
+                result: vec![ResultAtom::Quantum(BasisType::Bits(8))]
             }
             .validate(&mut work())
             .is_err()

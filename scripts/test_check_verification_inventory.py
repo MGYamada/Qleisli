@@ -53,7 +53,7 @@ class InventoryTests(unittest.TestCase):
         work = next(row for row in self.data['capacities'] if row['id'] == 'work')
         self.assertIn('20,000,000 exact-work units per decision', work['value'])
         self.assertIn('Raw sample aggregate execution budget10000000', limits['sized-source-proposal'])
-        self.assertIn('10M shared decoding ceiling', limits['lean-finite-component-v024'])
+        self.assertIn('20M shared decoding ceiling', limits['lean-finite-component-v024'])
         self.assertIn('pure structural work2M', limits['hierarchy-inspect'])
         self.assertIn('100000 conservative source-work units', limits['ordinary-result'])
 

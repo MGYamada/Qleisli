@@ -9,6 +9,13 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Engineering.Pure
 open Semantics.Exact
 
+/-- Engineering comparisons retain their independently bounded matrix profile. -/
+def _root_.QleisliKernel.Engineering.maxBits : Nat := 6
+
+def matrixValid (rows cols : Nat) : Bool :=
+  let dimension := 2 ^ Engineering.maxBits
+  1 ≤ rows && rows ≤ dimension && 1 ≤ cols && cols ≤ dimension
+
 /-- Exact a² - 2b². Capacity failures remain errors, never comparison answers. -/
 def squareGap (a b : Coefficient) : Except Exact.Error Coefficient := do
   let aa ← Exact.Coefficient.mul a a
@@ -47,8 +54,7 @@ def accumulate (actual ideal : Matrix) (sum : Scalar) (index : Nat × Nat) :
 coordinate allocation. Precharge covers all bounded scalar calls in the fold.
 This work counter is checker work, never a quantum target resource measure. -/
 def normSqDifferenceWork (actual ideal : Matrix) : Exact.WorkM Scalar :=
-  if !Exact.matrixValid actual.rows actual.cols ||
-      !Exact.matrixValid ideal.rows ideal.cols then throw .dimension
+  if !matrixValid actual.rows actual.cols || !matrixValid ideal.rows ideal.cols then throw .dimension
   else if actual.rows ≠ ideal.rows || actual.cols ≠ ideal.cols then throw .shapeMismatch
   else if actual.entries.length ≠ actual.rows * actual.cols ||
       ideal.entries.length ≠ ideal.rows * ideal.cols then throw .entryCount
@@ -71,7 +77,9 @@ original pure artifacts must independently pass their existing exact gates. -/
 def checkMatrices (actual ideal : Matrix) (epsilon : Coefficient) : Finite.WorkM Checked := do
   Finite.guard (Exact.Coefficient.valid epsilon) .invalid
   Finite.guard (0 ≤ epsilon.numerator) .request
+  Finite.guard (matrixValid actual.rows actual.cols) .limit
   let actual ← Finite.matrixRead actual
+  Finite.guard (matrixValid ideal.rows ideal.cols) .limit
   let ideal ← Finite.matrixRead ideal
   Finite.guard (actual.rows == ideal.rows && actual.cols == ideal.cols) .request
   let squaredError ← Finite.exactWork (normSqDifferenceWork actual ideal)
@@ -108,7 +116,9 @@ theorem checkMatrices_conditions (actual ideal : Matrix) (epsilon : Coefficient)
   unfold checkMatrices at ok
   obtain ⟨_,w₁,hv,h⟩ := Finite.bind_success _ _ _ _ _ ok
   obtain ⟨_,w₂,hn,h⟩ := Finite.bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := Finite.bind_success _ _ _ _ _ h
   obtain ⟨a,w₃,ha,h⟩ := Finite.bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := Finite.bind_success _ _ _ _ _ h
   obtain ⟨u,w₄,hu,h⟩ := Finite.bind_success _ _ _ _ _ h
   have ae := (Finite.matrixRead_value _ _ _ _ ha).1
   have ue := (Finite.matrixRead_value _ _ _ _ hu).1

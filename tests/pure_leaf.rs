@@ -502,3 +502,95 @@ fn fresh_dependency_body_check_rejects_substitution_and_stale_evidence() {
         );
     }
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn seven_bit_rectangular_equation_keeps_phase_and_ordered_axes() {
+    let mut raw = preparation();
+    raw.operations.push(RawOp::Gate {
+        gate: SingleGate::T,
+        input: TokenId(2),
+        output: TokenId(3),
+    });
+    let mut joined = TokenId(3);
+    let mut wires = vec![7];
+    for wire in 1..7 {
+        let bit = TokenId(2 + 2 * wire);
+        let output = TokenId(3 + 2 * wire);
+        raw.operations.push(RawOp::Init0 {
+            output: bit,
+            wire: WireId(wire),
+        });
+        raw.operations.push(RawOp::Join {
+            left: joined,
+            right: bit,
+            output,
+        });
+        joined = output;
+        wires.push(wire);
+    }
+    raw.quantum_outputs = vec![joined];
+    let boundary = PureBoundary::new(
+        BasisType::Unit,
+        BasisType::Bits(7),
+        port(0, &[]),
+        port(joined.0, &wires),
+    )
+    .unwrap();
+    let bytes = proposal(&raw, &boundary, Version::V2);
+    let mut entries = vec![Exact::zero(); 128];
+    entries[0] = Exact::inv_sqrt2();
+    entries[1] = Exact::inv_sqrt2().mul(Exact::phase(1)).unwrap();
+    let target = Matrix::new(128, 1, entries.clone()).unwrap();
+    let checked = check_pure(
+        qleisli::edition::Edition::E2026,
+        &bytes,
+        &boundary,
+        &target,
+        &mut Budget::new(DEFAULT_EXACT_WORK),
+    )
+    .unwrap();
+    assert!(checked.matches(&bytes, &boundary, &target));
+    assert_eq!(checked.program().raw(), &raw);
+
+    let approximation = qleisli::interchange::engineering_pure::EngineeringPureRequest::new(
+        boundary.clone(),
+        target.clone(),
+        boundary.clone(),
+        target,
+        qleisli::interchange::engineering_pure::DyadicBound::new(0, 0).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        qleisli::interchange::engineering_pure::check(
+            checked.program(),
+            checked.program(),
+            &approximation,
+        )
+        .unwrap_err()
+        .code,
+        "limit"
+    );
+
+    let mut wrong_phase = entries.clone();
+    wrong_phase[1] = Exact::inv_sqrt2();
+    let mut wrong_axis = entries;
+    wrong_axis.swap(1, 64);
+    for changed in [wrong_phase, wrong_axis] {
+        assert_eq!(
+            check_pure(
+                qleisli::edition::Edition::E2026,
+                &bytes,
+                &boundary,
+                &Matrix::new(128, 1, changed).unwrap(),
+                &mut Budget::new(DEFAULT_EXACT_WORK)
+            )
+            .unwrap_err()
+            .code,
+            "contract"
+        );
+    }
+}

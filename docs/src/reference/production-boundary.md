@@ -343,8 +343,8 @@ Rules:
   branches and hidden observation histories. Measurement, reset and discard
   cannot be relabeled pure or erased from the equation.
 - Zero-width owners, exact phase and axis order are part of the obligation.
-- Both endpoint dimensions keep the six-bit dense bound and the shared
-  exact-work accounting. The kind adds no unbounded matrix API.
+- Both endpoint dimensions use the [dense exact matrix limits](#dense-exact-matrices).
+  Checking the original body and the requested matrix uses the same work counter.
 - Every receipt requires fresh native acceptance, including a receipt that
   uses previously checked dependency data.
 
@@ -1668,6 +1668,29 @@ Rules for compatibility:
 - The native executable, its transport, its decoder and the execution
   correspondence are explicit assumptions. Having Lean source does not prove
   compilation or the entire pipeline correct.
+
+### Dense exact matrices
+
+The dense finite matrix reader admits rows and columns independently in
+`1..=128`. The seven-bit boundary applies to matrix arithmetic, built-in
+finite Meaning equations and exact pure-leaf endpoint dimensions. Matrix
+entries keep their exact order, canonical dyadics and complex phase.
+
+- Composition precharges `2 * left.rows * left.cols * right.cols` units.
+  Tensor products also check both output dimensions. The scalar overflow
+  and canonical encoding checks apply to every coefficient.
+- A seven-bit matrix dimension can fit the reader while a larger checking
+  request exhausts its total allowance. Encoded checks spend work on both
+  code maps and the original operator. For example, an encoded Hadamard
+  with seven physical bits and a full seven-bit logical code exceeds the
+  allowance. Instrument checks spend work on every hidden history and the
+  complete applicable coefficient equations.
+- The finite JSON reader limits its input to 16 MiB and one million values.
+  Transport, exact-work and process limits apply independently.
+- Nominal carrier enumeration, exact sectors, computed workspaces,
+  engineering comparisons, and exact-zero presentation have their own
+  six-bit bounds. See the specific
+  rules for each path and the independent limits on source and execution.
 
 ### Shared exact-work ceiling
 

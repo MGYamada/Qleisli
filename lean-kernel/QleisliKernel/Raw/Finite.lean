@@ -2,7 +2,7 @@ import QleisliKernel.Raw.Trace
 
 /-! VM-25 finite semantics reconstructed from actual pure raw bodies.
 The general structural checker retains twelve-bit registers. Dense semantic
-inspection is the existing six-bit finite profile, not a production restriction.
+inspection uses the bounded matrix profile.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Raw
 open Semantics.Exact Semantics.Finite Semantics.Raw Finite
@@ -12,7 +12,7 @@ def registerBasis := Semantics.Raw.registerBasis
 def circuit (bits : Nat) (steps : List Step) : Circuit := ⟨registerBasis bits,steps⟩
 
 def mapping (inputBits outputBits : Nat) (labels : List Nat) : WorkM Matrix := do
-  guard (inputBits ≤ 6 && outputBits ≤ 6) .limit
+  guard (inputBits ≤ Exact.maxDenseBits && outputBits ≤ Exact.maxDenseBits) .limit
   guard (tableValid inputBits outputBits labels true)
   let rows := 2^outputBits
   let cols := 2^inputBits
@@ -54,17 +54,17 @@ def promote (bits : Nat) (axes : List Nat) (matrix : Matrix) : WorkM Matrix := d
 def eventMatrix (dependencies : List Dependency) (event : Event) : WorkM Matrix := do
   match event with
   | .circuit bits steps =>
-    guard (bits ≤ 6) .limit
+    guard (bits ≤ Exact.maxDenseBits) .limit
     circuitMatrix dependencies (circuit bits steps)
   | .init0 bits =>
-    guard (bits < 6) .limit
+    guard (bits < Exact.maxDenseBits) .limit
     mapping bits (bits+1) (List.range (2^bits))
   | .liftBasis before after inputAxes outputAxes table =>
-    guard (before ≤ 6 && after ≤ 6) .limit
+    guard (before ≤ Exact.maxDenseBits && after ≤ Exact.maxDenseBits) .limit
     mapping before after ((List.range (2^before)).map fun label =>
       scatter label outputAxes (table[gather label inputAxes]?.getD 0))
   | .reorder bits axes =>
-    guard (bits ≤ 6) .limit
+    guard (bits ≤ Exact.maxDenseBits) .limit
     mapping bits bits ((List.range (2^bits)).map fun label => gather label axes)
   | .computed bits axes sourceBits ancillaBits function useSteps logicalSteps =>
     guard (bits ≤ 6) .limit
@@ -110,7 +110,7 @@ def rawFields (program : Program) : Nat :=
 def reconstruct (dependencies : List Dependency) (program : Program) : WorkM Matrix := do
   exactWork (Exact.charge (rawFields program))
   let prepared ← lift (prepare (dependencies.map (·.signature)) program)
-  guard (prepared.inputBits ≤ 6 && prepared.state.frame.length ≤ 6) .limit
+  guard (prepared.inputBits ≤ Exact.maxDenseBits && prepared.state.frame.length ≤ Exact.maxDenseBits) .limit
   let initial ← lift (arithmetic (Exact.Matrix.identity (2^prepared.inputBits)))
   let actual ← prepared.events.foldlM (evolve dependencies) initial
   let isometry ← exactWork (Exact.Matrix.isometryWork actual)
@@ -118,7 +118,7 @@ def reconstruct (dependencies : List Dependency) (program : Program) : WorkM Mat
   return actual
 
 def unary (signature : Basis) (program : Program) : Bool :=
-  Finite.basisValid signature && program.effect == .unitary && program.inputs.length == 1 &&
+  Finite.denseBasisValid signature && program.effect == .unitary && program.inputs.length == 1 &&
   program.outputs.length == 1 &&
   ((program.inputs[0]?).map (fun port => port.bits == width signature)).getD false
 

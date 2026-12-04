@@ -1214,9 +1214,9 @@ pub(super) fn emit<'a>(
     let target_basis = lower.raw.registers[&target_slot].basis.clone();
     let target_bits = lower.raw.registers[&target_slot].wires.len();
     let width_allowed = if lower.uses_qmatch_v5() {
-        selector_bits <= MAX_CONTRACT_BITS && target_bits <= MAX_CONTRACT_BITS
+        selector_bits <= MAX_SECTOR_BITS && target_bits <= MAX_SECTOR_BITS
     } else {
-        selector_bits + target_bits <= MAX_CONTRACT_BITS
+        selector_bits + target_bits <= MAX_SECTOR_BITS
     };
     if count == 0 || count > 64 || !width_allowed {
         return Err(lower.error(

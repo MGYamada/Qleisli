@@ -7,7 +7,7 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use super::*;
 use crate::contract::exact::{Budget, Exact, Matrix};
-use crate::contract::{Circuit, Contract, ContractError, Encoding, MAX_CONTRACT_BITS};
+use crate::contract::{Circuit, Contract, ContractError, Encoding, MAX_SECTOR_BITS};
 
 pub(super) mod nominal;
 #[cfg(test)]
@@ -246,7 +246,7 @@ impl Lowerer<'_, '_> {
             let (mut arm, already_controlled) =
                 named_selection_steps(self, module, name, &basis, env, target.span)?;
             operation_arm |= already_controlled;
-            if width < MAX_CONTRACT_BITS {
+            if width < MAX_SECTOR_BITS {
                 expectations[label] = self.target_meaning(module, name, &basis)?;
             }
             if record_source {
@@ -375,9 +375,9 @@ impl Lowerer<'_, '_> {
                 "qmatch target requires an exact finite basis",
             )
         })?;
-        let requires_sectors = selector_bits + target_bits > MAX_CONTRACT_BITS;
+        let requires_sectors = selector_bits + target_bits > MAX_SECTOR_BITS;
         let selected_sectors = self.uses_qmatch_v5() && self.nominal_qmatch.is_some();
-        if requires_sectors && (!selected_sectors || target_bits > MAX_CONTRACT_BITS) {
+        if requires_sectors && (!selected_sectors || target_bits > MAX_SECTOR_BITS) {
             return Err(self.error(
                 module,
                 span,

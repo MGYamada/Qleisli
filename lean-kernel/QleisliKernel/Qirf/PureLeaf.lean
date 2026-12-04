@@ -15,7 +15,7 @@ obligation. This grants neither a two-sided inverse nor controlled access. -/
 def check (artifact : Artifact) (order : Array Nat) (domain codomain : Basis)
     (input output : Semantics.Raw.Port) (required : Matrix) : WorkM Checked := do
   let root ← Validity.checkRoot artifact order
-  guard (basisValid domain && basisValid codomain) .limit
+  guard (denseBasisValid domain && denseBasisValid codomain) .limit
   guard (artifact.rootInterface == some (domain,codomain)) .request
   guard (root.program.inputs == [input] && root.program.outputs == [output.token] &&
     root.program.classicalInputs.isEmpty && root.program.classicalOutputs.isEmpty &&
@@ -36,8 +36,8 @@ structure Postcondition (artifact : Artifact) (order : Array Nat) (domain codoma
     (input output : Semantics.Raw.Port) (required : Matrix) (checked : Checked)
     (work : Nat) : Prop where
   root : ∃ after, (Validity.checkRoot artifact order).run work = (.ok checked.root,after)
-  domainValid : basisValid domain = true
-  codomainValid : basisValid codomain = true
+  domainValid : denseBasisValid domain = true
+  codomainValid : denseBasisValid codomain = true
   interface : artifact.rootInterface = some (domain,codomain)
   inputs : checked.root.program.inputs = [input]
   outputs : checked.root.program.outputs = [output.token]

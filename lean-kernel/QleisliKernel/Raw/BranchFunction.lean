@@ -39,7 +39,7 @@ def preflightOps (fuel : Nat) (operations : List Op) (structural : Bool := false
       | .measure _ _ | .reset _ _ _ | .discard _ => none
       | .branch _ left right quantum classical => do
         if !(quantum.length ≤ 1024 && classical.length ≤ 1024 &&
-            quantum.all (fun phi => phi.wires.length ≤ 6)) then none else do
+            quantum.all (fun phi => phi.wires.length ≤ Exact.maxDenseBits)) then none else do
           let a ← recurse left
           let b ← recurse right
           some (a.1+b.1,a.2+b.2)
@@ -49,7 +49,7 @@ def preflightOps (fuel : Nat) (operations : List Op) (structural : Bool := false
     return counts) fuel operations
 
 def preflight (signature : Basis) (program : Program) (structural : Bool := false) : Bool :=
-  basisValid signature && program.effect == .unitary && program.inputs.length == 1 &&
+  denseBasisValid signature && program.effect == .unitary && program.inputs.length == 1 &&
     program.outputs.length == 1 && program.classicalInputs.isEmpty && program.classicalOutputs.isEmpty &&
     ((program.inputs[0]?).map (fun port => port.bits == width signature && port.wires.length == width signature)).getD false &&
     (preflightOps 33 program.operations structural).isSome
@@ -91,7 +91,8 @@ def depth (before : List Receipt) (input : Input) : Nat :=
     (fun index => (before[index]?.map (·.depth)).getD 0)).foldl max 0
 
 def reconstructChecked (dependencies : List Dependency) (checked : Observation.Checked) : WorkM Matrix := do
-  guard (checked.prepared.inputBits ≤ 6 && checked.state.quantum.frame.length ≤ 6) .limit
+  guard (checked.prepared.inputBits ≤ Exact.maxDenseBits &&
+    checked.state.quantum.frame.length ≤ Exact.maxDenseBits) .limit
   let initial ← lift (arithmetic (Exact.Matrix.identity (2^checked.prepared.inputBits)))
   let histories ← Instrument.runEvents dependencies 65 checked.prepared.events ⟨[],[],initial⟩
   let history ← lift (readOption histories[0]?)
