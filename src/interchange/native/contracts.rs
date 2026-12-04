@@ -342,6 +342,7 @@ impl Kernel {
         boundary: &PureBoundary,
         required: Arc<Matrix>,
         original: Option<&AcceptedProgram>,
+        work: usize,
     ) -> Result<AcceptedProgram> {
         let mut encoder = Encoder::new(Version::V2);
         let request = json::encode(&Value::object([
@@ -358,14 +359,15 @@ impl Kernel {
         let expected = original
             .map(|program| leaf.describe(program.execution_view_graph()))
             .transpose()?;
-        let mut checked = self.check_bound_with_view(
-            payload,
-            Some(&request),
+        let subject = self.subject_with_work(payload, Some(&request), work)?;
+        let mut checked = Self::check_subject_bound(
+            subject,
             "--qirf-contract",
             |prepared| leaf.describe(prepared.graph()),
             None,
             expected.as_deref(),
-        )?;
+        )
+        .map_err(AdmissionFailure::into_diagnostic)?;
         checked.imported.program.retained_request = RetainedRequest::Leaf(Arc::new(leaf));
         Ok(checked.into_program())
     }

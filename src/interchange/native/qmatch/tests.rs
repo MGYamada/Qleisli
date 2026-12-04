@@ -74,6 +74,7 @@ fn proposal(row: &json::Value) -> (Arc<Subject>, Request) {
             checker: PathBuf::from("comparison-data-only"),
             decisions: None,
             finite_selection: None,
+            exact_work_limit: crate::contract::DEFAULT_EXACT_WORK,
         }),
         decoded,
     )

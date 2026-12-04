@@ -87,6 +87,16 @@ impl Kernel {
         expected: Option<&[u8]>,
     ) -> AdmissionResult<Checked> {
         let subject = self.subject(artifact, request)?;
+        Self::check_subject_bound(subject, mode, describe, caller, expected)
+    }
+
+    pub(super) fn check_subject_bound(
+        subject: Arc<Subject>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Arc<Caller>>,
+        expected: Option<&[u8]>,
+    ) -> AdmissionResult<Checked> {
         let prepared = Prepared::new(Arc::clone(&subject)).and_then(|prepared| {
             let graph = describe(&prepared)?;
             Ok((prepared, graph))

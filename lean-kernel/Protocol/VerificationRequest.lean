@@ -81,7 +81,7 @@ def read (bytes : ByteArray) : Except Gate.Error Request := do
   if bytes.size < 16 || bytes.size > maxInputBytes ||
       bytes.extract 0 4 != "QLR1".toUTF8 then throw .packet
   let work := Packet.u32 bytes 4
-  if work > exactWorkLimit then throw (.native .limit)
+  if work > widePureLeafWorkLimit then throw (.native .limit)
   let versionSize := Packet.u32 bytes 8
   let obligationSize := Packet.u32 bytes 12
   let obligationStart := 16 + versionSize
@@ -93,12 +93,15 @@ def read (bytes : ByteArray) : Except Gate.Error Request := do
     | throw .packet
   let some ⟨obligation, finiteSelection⟩ := readSelector name
     | throw .packet
+  let packet := bytes.extract packetStart bytes.size
+  let applicable := obligation == .contract && packet.size ≥ 28 && Packet.u32 packet 8 == 1
+  if work > exactWorkLimit && !applicable then throw (.native .limit)
   match obligation with
   | .readout | .preparation =>
     -- These component formats carry their own checked visit budgets.
     if work != exactWorkLimit then throw .packet
   | _ => pure ()
-  return ⟨obligation, finiteSelection, work, bytes.extract packetStart bytes.size⟩
+  return ⟨obligation, finiteSelection, work, packet⟩
 
 def check (request : Request) :
     Except Gate.Error (NativeContext.Decision request.obligation) × Nat :=

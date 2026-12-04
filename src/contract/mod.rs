@@ -22,6 +22,8 @@ pub(crate) const MAX_SECTOR_BITS: usize = 6;
 pub(crate) const MAX_CLEAN_COMPUTATION_BITS: usize = 6;
 pub const MAX_CONTRACT_STEPS: usize = 1024;
 pub const DEFAULT_EXACT_WORK: usize = 20_000_000;
+/// Shared exact work for an eight-bit square original pure-leaf equation.
+pub const WIDE_PURE_LEAF_EXACT_WORK: usize = 40_000_000;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ContractError {

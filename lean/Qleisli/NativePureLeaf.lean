@@ -34,11 +34,10 @@ theorem pure_leaf_meaning {artifact : QleisliKernel.Qirf.Artifact} {order : Arra
     (request : PureLeafAcceptance artifact order value work left) :
     PureLeafMeaning artifact order request := by
   have facts := QleisliKernel.Qirf.PureLeaf.check_postcondition _ _ _ _ _ _ _ _ _ _ request.accepted
-  obtain ⟨after,accepted⟩ := facts.root
+  obtain ⟨before,after,accepted⟩ := facts.root
   have root := Qleisli.Qirf.Validity.root_meaning _ _ _ _
     (QleisliKernel.Qirf.Validity.checkRoot_postcondition _ _ _ _ _ accepted)
-  obtain ⟨a,b,reconstructed⟩ := facts.body
-  have body := Qleisli.Raw.BranchFunction.reconstruct_denotes _ _ facts.classicalInputs _ _ _ reconstructed
+  have body := Qleisli.Raw.BranchFunction.reconstruction_denotes _ _ facts.classicalInputs _ facts.body
   obtain ⟨c,d,isometry⟩ := facts.isometry
   have gram := (Qleisli.Exact.isometry_gram _ _ _ isometry).2
   rw [facts.equation] at body gram

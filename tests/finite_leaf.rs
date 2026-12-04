@@ -458,7 +458,7 @@ fn shared_exact_budget_is_not_reset_for_each_leaf() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn malformed_payload_matrix_and_outside_seven_bit_boundary_reject() {
+fn malformed_payload_matrix_and_outside_eight_bit_boundary_reject() {
     let bytes = packet(gate(SingleGate::H), BasisType::Bit, Version::V2);
     let mut text = String::from_utf8(bytes).unwrap();
     text.insert_str(1, "\"verified\":true,");
@@ -474,12 +474,12 @@ fn malformed_payload_matrix_and_outside_seven_bit_boundary_reject() {
         .code,
         "format"
     );
-    let eight = BasisType::Tuple(vec![BasisType::Bit; 8]);
+    let nine = BasisType::Tuple(vec![BasisType::Bit; 9]);
     assert_eq!(
         UnitaryBoundary::new(
-            eight,
-            port(0, &[0, 1, 2, 3, 4, 5, 6, 7]),
-            port(1, &[0, 1, 2, 3, 4, 5, 6, 7])
+            nine,
+            port(0, &[0, 1, 2, 3, 4, 5, 6, 7, 8]),
+            port(1, &[0, 1, 2, 3, 4, 5, 6, 7, 8])
         )
         .unwrap_err()
         .code,

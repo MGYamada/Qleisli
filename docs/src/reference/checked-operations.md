@@ -206,7 +206,7 @@ Rules:
   those uses.
 
 > **Implementation note.** For monomial operands, `compose` and `tensor`
-> normalize their targets within the seven-bit dense bound and the work limits.
+> normalize their targets within the eight-bit matrix dimensions and the applicable work limits.
 > A reference graph is retained even when its denotation is monomial, such as
 > a reference to the identity or `compose(H, H)`. The public monomial-only
 > `FiniteMeaning` accessor rejects every graph that contains a reference.
@@ -328,7 +328,7 @@ Limits:
 
 | Limit | Value |
 | --- | --- |
-| Finite Meaning equations | The seven-bit dense bound, with arithmetic and work limits |
+| Finite Meaning equations | Up to eight bits in the matrix carrier, subject to the selected exact-check profile |
 | Cells of a reference expression graph | 4,096 |
 | Depth of a reference expression graph | 64 |
 | Aggregate materialized artifact bytes of a reference expression graph | 100,000 |

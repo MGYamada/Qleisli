@@ -8,7 +8,7 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-pub(crate) const MAX_DENSE_BITS: usize = 7;
+pub(crate) const MAX_DENSE_BITS: usize = 8;
 
 /// Maximum row or column dimension admitted by the exact matrix kernel.
 pub const MAX_MATRIX_DIMENSION: usize = 1 << MAX_DENSE_BITS;
