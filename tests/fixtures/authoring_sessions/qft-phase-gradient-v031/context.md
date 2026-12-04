@@ -82,3 +82,12 @@ one through eight. The lifted width-eight construction retains its capacity
 refusal, and smaller lifted circuits retain their previous standalone request
 behavior. The retained named QPE packets still pass their routing-order and
 finite checks through the shared verifier.
+
+Fourier and QPE source now lower without the Rust trace rewrite. The two
+source-order variants yield their own ordinary graphs. The recursive shell
+checker is retired. The existing named request packets still bind the same
+full headers and phase-fixed leaves. All twelve retained packets and the
+canonical QPE source at the same logical widths passed, including the six-
+and eight-target-bit cases. The canonical cases also reject an altered provider
+phase. The complete two- and three-bit tuple interface checks retain phase and
+axis-order rejection cases.

@@ -87,7 +87,8 @@
         "observations/attempt-06-named-streamed-trace.json",
         "observations/attempt-06-exact-original-operator.json",
         "observations/attempt-06-routed-named-instrument.json",
-        "observations/attempt-06-unified-fourier-verifier.json"
+        "observations/attempt-06-unified-fourier-verifier.json",
+        "observations/attempt-06-retired-fourier-paths.json"
       ]
     }
   ]

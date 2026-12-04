@@ -215,7 +215,6 @@ impl HierarchyProposal {
     /// it. This can reject equivalent circuits outside the producer shape.
     /// Success requires fresh `Kernel::check_qpe_instrument` before execution.
     pub fn qpe_binding(&self, independent_provider_request: &[u8]) -> Result<QpeBindingProposal> {
-        self.validate_fourier_transport()?;
         build(self, independent_provider_request)
             .map_err(|e| Error::new("unsupported", Span::default(), e.to_string()))
     }
@@ -640,14 +639,14 @@ mod tests {
             let original = admit(&source(n, m, 1), n, m);
             let standard =
                 source_with_fourier(n, m, 1, Some(FourierSource::Standard), "measurement::qpe");
-            let standard = admit(standard.retained_source_proposal(), n, m);
+            let standard = admit(&standard, n, m);
             let receipt = kernel
                 .check_exact_equivalence_native(&original, &standard)
                 .unwrap_or_else(|error| panic!("n={n}, m={m}: {error}"));
             assert!(receipt.exact_work() > 0);
             let wrong_provider =
                 source_with_fourier(n, m, 2, Some(FourierSource::Standard), "measurement::qpe");
-            let wrong_provider = admit(wrong_provider.retained_source_proposal(), n, m);
+            let wrong_provider = admit(&wrong_provider, n, m);
             assert_eq!(
                 kernel
                     .check_exact_equivalence_native(&original, &wrong_provider)
@@ -820,17 +819,30 @@ mod tests {
         ignore = "native-kernel gate: requires QLEISLI_KERNEL"
     )]
     #[test]
-    fn native_named_qpe_uses_the_original_precision_four_fourier_operand() {
+    fn native_named_qpe_uses_the_canonical_fourier_at_the_retained_widths() {
         let kernel = Kernel::new(
             std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
             crate::edition::Edition::E2026,
         );
-        for n in 1..=4 {
+        for (n, m) in [
+            (1, 4),
+            (2, 4),
+            (3, 4),
+            (4, 4),
+            (4, 3),
+            (5, 2),
+            (5, 3),
+            (6, 1),
+            (6, 2),
+            (7, 1),
+            (8, 1),
+            (8, 2),
+        ] {
             let elaborate = |j| {
                 elaborate_qpe(
                     n,
-                    4,
-                    (j, 3),
+                    m,
+                    (j, m),
                     Some(FourierSource::Standard),
                     "measurement::qpe",
                 )
@@ -843,7 +855,7 @@ mod tests {
             let binding = actual.qpe_binding(&provider).unwrap();
             let checked = kernel
                 .check_qpe_instrument(actual.payload(), binding.request(), binding.candidate())
-                .unwrap_or_else(|error| panic!("target width {n}: {error}"));
+                .unwrap_or_else(|error| panic!("target width {n}, precision {m}: {error}"));
             let instrument = checked.instrument();
             actual.validate_initialization_moves(instrument).unwrap();
             let mut input = vec![[0.0, 0.0]; 1 << n];
@@ -858,10 +870,10 @@ mod tests {
                     },
                 )
                 .unwrap();
-            assert_eq!(result.branches.len(), 16);
+            assert_eq!(result.branches.len(), 1 << m);
             for (outcome, branch) in result.branches.iter().enumerate() {
                 for (target, amplitude) in branch.iter().enumerate() {
-                    let expected = if outcome == 2 && target == 1 {
+                    let expected = if outcome == 1 && target == 1 {
                         1.0
                     } else {
                         0.0
@@ -870,7 +882,7 @@ mod tests {
                     assert!(amplitude[1].abs() < 1e-12);
                 }
             }
-            let changed = elaborate(3);
+            let changed = elaborate(0);
             let altered = changed.qpe_binding(&provider).unwrap();
             assert_eq!(
                 kernel
@@ -885,7 +897,7 @@ mod tests {
             );
             let evidence = instrument.reconstruction();
             eprintln!(
-                "target_bits={n} precision_bits=4 structural_work={} exact_work={}",
+                "target_bits={n} precision_bits={m} structural_work={} exact_work={}",
                 evidence.structural_work(),
                 evidence.exact_work()
             );

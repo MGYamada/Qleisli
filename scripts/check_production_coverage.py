@@ -1412,7 +1412,7 @@ PATHS['hierarchy-control'] = path_rule(
 
 PATHS['hierarchy-instrument']['source_bindings'].append(
     {'path': 'src/bin/qleisli/source_plan.rs',
-     'markers': ['let ordinary_composition = options.request.is_none() || options.provider.is_some();',
+     'markers': ['.lower_composition_hierarchy()?',
                  'source.lower_composition_hierarchy(check_controls)?',
                  '.check_instrument_native_in_paradigm(']}
 )
@@ -1539,7 +1539,7 @@ PATHS['hierarchy-qpe']['source_bindings'].extend(
      {'path': 'src/interchange/hierarchical/bridge/qpe.rs',
       'markers': ['let hadamards = expected_hadamards(original, &candidate, width)?;']},
      {'path': 'src/bin/qleisli/source_plan.rs',
-      'markers': ['let ordinary_composition = options.request.is_none() || options.provider.is_some();']},
+      'markers': ['.lower_composition_hierarchy()?']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean',
       'markers': ['if precedes ranks index node.children then',
                   'theorem inspectOrdered_walks']},
@@ -1555,7 +1555,7 @@ PATHS['hierarchy-qpe']['tests'].extend(
      {'path': 'src/frontend/specialize/qpe.rs',
       'test': 'native_named_qpe_binds_a_separately_elaborated_provider'},
      {'path': 'src/frontend/specialize/qpe.rs',
-      'test': 'native_named_qpe_uses_the_original_precision_four_fourier_operand'},
+      'test': 'native_named_qpe_uses_the_canonical_fourier_at_the_retained_widths'},
      {'path': 'tests/hierarchical_qpe_host.rs',
       'test': 'qpe_host_rejects_missing_duplicate_and_substituted_runtime_obligations'}]
 )
@@ -2005,78 +2005,44 @@ PATHS['foreign-export']['tests'].extend(
  ('tests/interop.rs', 'ordinary_inlined_hzh_exports_literal_x_across_pure_raw_steps'),
  ('tests/interop.rs', 'final_target_window_does_not_cross_fresh_preparation')])
 
-# Retained original fixed-Fourier correspondence remains untrusted proposal work.
+# Source preparation replay follows the same original typed hierarchy used by the native request.
 _sized_original_preparation = {'path': 'src/frontend/specialize/lower/zero_basis/transform_tests.rs',
  'test': 'preparation_operation_retains_its_explicit_hierarchy_refusal'}
 if PATHS['sized-proposal']['tests'].count(_sized_original_preparation) != 1:
     raise ValueError('reviewed old preparation refusal is missing or duplicated')
 PATHS['sized-proposal']['tests'][PATHS['sized-proposal']['tests'].index(_sized_original_preparation)] = {'path': 'src/frontend/specialize/lower/zero_basis/transform_tests.rs',
  'test': 'forward_preparation_operation_retains_its_original_source_interval'}
-_sized_source_extensions = {'src/frontend/specialize/lower.rs': ['pub fn source_trace_graph(&self) -> &[u8] {\n'
-                                      '        &self.retained_source_proposal().graph',
-                                      'pub fn source_events(&self) -> &[SourceEvent] {\n'
-                                      '        &self.retained_source_proposal().events',
-                                      'pub fn initialization_moves(&self) -> &[InitializationMove] '
-                                      '{\n'
-                                      '        &self.retained_source_proposal().moves',
-                                      'checked.reconstruction().checker()',
-                                      'let original = self.retained_source_proposal();',
-                                      '.check_instrument_native(original.payload(), '
-                                      'original.comparison_request())',
-                                      'if checked.checker() != checker {',
-                                      'if actual_structural_work > 2_000_000\n'
-                                      '                || checked.structural_work() > 2_000_000\n'
-                                      '                || actual_exact_work > '
-                                      'crate::contract::DEFAULT_EXACT_WORK\n'
-                                      '                || checked.exact_work() > '
-                                      'crate::contract::DEFAULT_EXACT_WORK',
-                                      'if forward_isometry && '
-                                      '!zero_basis::materialized_without_repeat(operation)? {'],
- 'src/frontend/specialize/fourier.rs': ['pub(super) fn retained_trace_pair(',
-                                        'fn trace_debit(',
-                                        '*remaining -= initial - work;',
-                                        'staircase(&original_trace, width) && '
-                                        'staircase(&actual_trace, width)',
-                                        'pub(super) fn factor_fourier_with_work('],
- 'src/frontend/specialize/qpe.rs': ['self.validate_fourier_transport()?;'],
- 'src/frontend/specialize/lower/zero_basis.rs': ['pub(super) fn materialized_without_repeat(',
-                                                 'pub(super) fn validate_constructor_operation(',
-                                                 'operations::validate_bound(proposal, event, '
-                                                 'operation, defs, adjoint)',
-                                                 'if materialized_constructors {'],
- 'src/frontend/specialize/lower/zero_basis/operations.rs': ['pub(super) fn validate_bound(',
-                                                            'matcher.bound(operation, id, &before, '
-                                                            '&after, adjoint, 0)'],
- 'src/frontend/specialize/lower/preservation.rs': ['Some((&children[0], true))',
-                                                   'materialized zero-basis repetition lacks its '
-                                                   'original dormant child transport'],
- 'src/frontend/specialize/lower/zero_basis/native_source.rs': ['pub(in '
-                                                               'crate::frontend::specialize::lower) '
-                                                               'fn retained_witness('],
- 'src/interchange/hierarchical.rs': ['pub(crate) fn checker(&self) -> &Path {\n'
-                                     '        &self.checker'],
- 'src/frontend/specialize/lower/fourier_transport.rs': ['const RETAINED_BYTES: usize = 16 << 20;',
-                                                        'const RETAINED_CELLS: usize = 100_000;',
-                                                        'const REPLAY_WORK: usize = 2_000_000;',
-                                                        'pub(super) original: '
-                                                        'Arc<HierarchyProposal>',
-                                                        'fn source_cells(',
-                                                        'operation.key()',
-                                                        'OperationKey::SourceEffect(Effect::Unitary, '
-                                                        '_)',
-                                                        'original.fourier_transport.is_some()',
-                                                        '!proposal.source.same_witness_source(&original.source)',
-                                                        'expected.payload != proposal.payload',
-                                                        'expected.graph != proposal.graph',
-                                                        'expected.comparison != '
-                                                        'proposal.comparison',
-                                                        'expected.bindings != transport.bindings',
-                                                        'fourier::retained_trace_pair(',
-                                                        'bindings.retain(|binding| '
-                                                        'mapping.contains_key(&binding.original));',
-                                                        'Err(error) if error.code() == "limit" => '
-                                                        'return Ok(original)',
-                                                        'Arc::try_unwrap(fallback)']}
+_sized_source_extensions = {
+    'src/frontend/specialize/lower.rs': [
+        'pub fn source_trace_graph(&self) -> &[u8] {\n        &self.graph',
+        'pub fn source_events(&self) -> &[SourceEvent] {\n        &self.events',
+        'pub fn initialization_moves(&self) -> &[InitializationMove] {\n        &self.moves',
+        'checked.reconstruction().payload() != self.payload()',
+        '!checked.is_instrument() || checked.payload() != self.payload()',
+        'zero_basis::validate(self)?;\n        preservation::validate(self)',
+        'if forward_isometry && !zero_basis::materialized_without_repeat(operation)? {',
+    ],
+    'src/frontend/specialize/lower/compact.rs': [
+        'pub(super) fn compact_export(',
+        'premises,\n            )?',
+    ],
+    'src/frontend/specialize/qpe.rs': ['("fourier_order", numbers([forward]))'],
+    'src/frontend/specialize/lower/zero_basis.rs': [
+        'pub(super) fn materialized_without_repeat(',
+        'pub(super) fn validate_constructor_operation(',
+        'operations::validate_bound(proposal, event, operation, defs, adjoint)',
+        'if materialized_constructors {',
+    ],
+    'src/frontend/specialize/lower/zero_basis/operations.rs': [
+        'pub(super) fn validate_bound(',
+        'matcher.bound(operation, id, &before, &after, adjoint, 0)',
+    ],
+    'src/frontend/specialize/lower/preservation.rs': [
+        'Some((&children[0], true))',
+        'materialized zero-basis repetition lacks its original dormant child transport',
+    ],
+    'src/interchange/hierarchical.rs': ['pub(crate) fn checker(&self) -> &Path {\n        &self.checker'],
+}
 for _path, _markers in _sized_source_extensions.items():
     _bindings = [row for row in PATHS['sized-proposal']['source_bindings'] if row['path'] == _path]
     if len(_bindings) > 1:
@@ -2090,16 +2056,9 @@ PATHS['sized-proposal']['tests'].extend(
   'public_isometry_repetition_retains_its_effect_refusal'),
  ('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
   'materialized_unitary_repetition_before_preparation_retains_its_profile_refusal'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'fixed_fourier_transport_retains_every_original_source_root_and_selector'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'outer_fixed_fourier_replacement_retains_subsumed_inner_source_obligations'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'native_original_and_factored_fixed_fourier_keep_complex_reference_and_full_phase'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'native_valid_x_cannot_replace_the_retained_fixed_fourier_h'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'source_validation_requires_a_fresh_original_check_after_main_acceptance'),
+ ('tests/sized_source.rs', 'ordinary_fourier_keeps_each_source_and_its_original_graph'),
+ ('tests/sized_source.rs', 'reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference'),
+ ('tests/derived_gate_source.rs', 'bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration'),
  ('src/interchange/hierarchical/runtime.rs',
   'all_native_modes_retain_invoked_canonical_paths_after_alias_and_target_moves')])
 

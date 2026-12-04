@@ -22,25 +22,27 @@ def requested (n : Nat) (a : Artifact) : FourierRoot.Request :=
   | some d => ⟨n,d.interface⟩
   | none => ⟨n,⟨⟨#[],#[]⟩,⟨#[],#[]⟩⟩⟩
 def rootStatus (a : Artifact) (r : FourierRoot.Request) (order : Array Nat) (remaining : Nat) : String :=
-  match FourierRoot.inspect a r order remaining with
-  | .ok p => s!"pending:{p.visits}:{p.body.requests.length}"
+  match FourierRoot.inspectScheduled a a.entry.implementation r order remaining with
+  | .ok p => s!"pending:{p.visits}:{p.hadamards.length}"
   | .error .limit => "limit"
   | .error .invalidIr => "invalid_ir"
   | .error .contract => "contract"
 def rootReport (name : String) (a : Artifact) (r : FourierRoot.Request) (order : Array Nat) (remaining : Nat) : IO Unit :=
   IO.println s!"{name}|{rootStatus a r order remaining}"
-def emitBound (name : String) (n : Nat) (r : Hadamard.Request) (expected : String) : IO Unit := do
-  let some input := r.leaf.interface.inputs.quantum[0]? | throw <| IO.userError "missing input"
-  let some output := r.leaf.interface.outputs.quantum[0]? | throw <| IO.userError "missing output"
-  let bytes := String.intercalate "," (r.program.data.toList.map (fun b => toString b.toNat))
-  IO.println s!"LEAF|{name}|{n}|{r.leafIndex}|{input.owner}|{output.owner}|{input.axes[0]!}|{output.axes[0]!}|{expected}|{bytes}"
+def emitBound (name : String) (n : Nat) (a : Artifact) (index : Nat) (expected : String) : IO Unit := do
+  let some leaf := a.definitions[index]? | throw <| IO.userError "missing selected leaf"
+  let .leaf program := leaf.body | throw <| IO.userError "invalid selected leaf"
+  let some input := leaf.interface.inputs.quantum[0]? | throw <| IO.userError "missing input"
+  let some output := leaf.interface.outputs.quantum[0]? | throw <| IO.userError "missing output"
+  let bytes := String.intercalate "," (program.data.toList.map (fun b => toString b.toNat))
+  IO.println s!"LEAF|{name}|{n}|{index}|{input.owner}|{output.owner}|{input.axes[0]!}|{output.axes[0]!}|{expected}|{bytes}"
 def rootBaseline (n : Nat) (a : Artifact) (order : Array Nat) : IO Unit := do
   let checked ← match Conditional.checkAll a (Array.range (totalNodes a)) with
     | .error e => throw <| IO.userError s!"typing {n}: {repr e}"
     | .ok p => pure p
   let r := requested n a
   let remaining := 2000000-checked.state.visits
-  let p ← match FourierRoot.inspect a r order remaining with
+  let p ← match FourierRoot.inspectScheduled a a.entry.implementation r order remaining with
     | .error e => throw <| IO.userError s!"root {n}: {repr e}"
     | .ok p => pure p
   rootReport s!"baseline-{n}" a r order remaining
@@ -49,15 +51,15 @@ def rootBaseline (n : Nat) (a : Artifact) (order : Array Nat) : IO Unit := do
   rootReport s!"renamed-{n}" (renamed a) (requested n (renamed a)) order remaining
   rootReport s!"stale-interface-{n}" (renamed a) r order remaining
   IO.println s!"budget-{n}|{checked.state.visits}|{checked.state.visits+p.visits}"
-  for (h,i) in p.body.requests.zipIdx do
-    emitBound s!"h-{n}-{i}" n h "ok"
+  for (h,i) in p.hadamards.zipIdx do
+    emitBound s!"h-{n}-{i}" n a h "ok"
 def changedLeaf (name : String) (a : Artifact) (order : Array Nat) (index : Nat) (expected : String) : IO Unit := do
-  let p ← match FourierRoot.inspect a (requested 8 a) order 2000000 with
+  let p ← match FourierRoot.inspectScheduled a a.entry.implementation (requested 8 a) order 2000000 with
     | .error e => throw <| IO.userError s!"changed finite leaf {name}: {repr e}"
     | .ok p => pure p
-  let some h := p.body.requests.find? (fun h => h.leafIndex == index)
-    | throw <| IO.userError "missing actual finite obligation"
-  emitBound name 8 h expected
+  if !p.hadamards.contains index then
+    throw <| IO.userError "missing actual finite obligation"
+  emitBound name 8 a index expected
 '''
 
 
@@ -83,6 +85,8 @@ def main():
     phase_body = a['definitions'][phase]['body']
     order = schedules[8]
     leaf = a['definitions'][hs[-1]]['body']['children'][0]
+    repeat = next(i for i, d in enumerate(a['definitions']) if d['body']['tag'] == 'repeat')
+    child = a['definitions'][repeat]['body']['definition']
     faults = {
         'missing-reversal': f'changed qft8 {root} (fun d => {{d with body := .sequence {array(children[:3])}}})',
         'missing-swap': f'changed qft8 {root} (fun d => {{d with body := .sequence {array(children[:-1])}}})',
@@ -92,6 +96,10 @@ def main():
         'missing-enter': f'changed qft8 {root} (fun d => {{d with body := .sequence {array(children[1:])}}})',
         'wrong-body-width': f'changed qft8 {root} (fun d => {{d with body := .sequence {array([enter, stages[-2], *children[2:]])}}})',
         'wrong-effect': f'changed qft8 {root} (fun d => {{d with effect := .observe}})',
+        'zero-repeat': f'changed qft8 {repeat} (fun d => {{d with body := .repeatOp 0 {child}}})',
+        'wrong-repeat': f'changed qft8 {repeat} (fun d => {{d with body := .repeatOp 3 {child}}})',
+        'phase-exponent': f'changed qft8 {phase} (fun d => {{d with body := .dyadicPhase {phase_body["target"]} 1 {phase_body["k"]+1}}})',
+        'phase-owner': f'changed qft8 {phase} (fun d => {{d with body := .dyadicPhase 909090 1 {phase_body["k"]}}})',
         'wrong-control': f'changed qft8 {control} (fun d => {{d with body := .control {provider} false}})',
         'wrong-phase': f'changed qft8 {phase} (fun d => {{d with body := .dyadicPhase {phase_body["target"]} 2 {phase_body["k"]}}})',
         'wrong-input-shape': f'changed qft8 {root} (fun d => {{d with interface := {{d.interface with inputs := {{d.interface.inputs with quantum := d.interface.inputs.quantum.map fun p => {{p with basis := #[.bit]}}}}}}}})',
@@ -162,7 +170,7 @@ def main():
                   native_cases=len(rows), finite_requests=len(leaf_rows), results=rows,
                   semantic_probes=semantics, source_sha256=hashlib.sha256(source.encode()).hexdigest(),
                   binary_sha256=binary, commands=commands, semantic_evidence_issued=False,
-                  scope='Actual whole Fourier entry at widths 1–8, independently requested full interface/width, computed identity/reversal routing, complete complex amplitudes and returned exact-H obligations under one remaining budget. Production request transport/seals and correspondence gates remain open.')
+                  scope='Actual whole Fourier entry at widths 1–8, independently requested full interface/width, computed identity/reversal routing, complete complex amplitudes and returned exact-H obligations under one remaining budget. The model checks traversal and selected finite leaf bytes independently of production request framing.')
     if args.record:
         args.record.write_text(json.dumps(report, indent=2)+'\n')
     if result.returncode:

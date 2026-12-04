@@ -247,7 +247,6 @@ import Qleisli.HierarchicalFourierStage
 import Qleisli.HierarchicalFourierBase
 import Qleisli.HierarchicalHadamard
 import Qleisli.HierarchicalFourierControl
-import Qleisli.HierarchicalFourierBody
 import Qleisli.HierarchicalWiring
 import Qleisli.HierarchicalFourierRoot
 import Qleisli.HierarchicalRoot

@@ -504,26 +504,16 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             "named QPE and sampling require an observing entry",
         ));
     }
-    // Producer-owned and named QPE requests use the ordinary typed source graph.
-    // An explicit composition request can still refer to a factored hierarchy.
-    let ordinary_composition = options.request.is_none() || options.provider.is_some();
     let check_controls = source.has_control_obligations() && options.command != "emit-proposal";
     let proposal = if source.has_operation_meanings() {
-        let checked = source.check_operation_meanings(
-            &finite_kernel(options, kernel_path(options)?, source.edition()),
-            &mut source_budget,
-        )?;
-        if ordinary_composition {
-            checked.lower_composition_hierarchy()?
-        } else {
-            checked.lower_hierarchy()?
-        }
-    } else if ordinary_composition {
-        source.lower_composition_hierarchy(check_controls)?
-    } else if check_controls {
-        source.lower_hierarchy_with_controls()?
+        source
+            .check_operation_meanings(
+                &finite_kernel(options, kernel_path(options)?, source.edition()),
+                &mut source_budget,
+            )?
+            .lower_composition_hierarchy()?
     } else {
-        source.lower()?
+        source.lower_composition_hierarchy(check_controls)?
     };
     let request = if let Some(path) = &options.provider {
         PreparedRequest::NamedQpe(proposal.qpe_binding(&read(path)?)?)

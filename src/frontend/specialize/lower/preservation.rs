@@ -250,8 +250,7 @@ impl SourceEvent {
     pub fn span(&self) -> Span {
         self.span
     }
-    /// Node index in `HierarchyProposal::source_trace_graph`, which can differ
-    /// from its executed `pure_graph` after optional Fourier factoring.
+    /// Node index in `HierarchyProposal::source_trace_graph`.
     /// This is unrelated to the checked-source `definition` and `step` indices.
     pub fn unitary_definition(&self) -> Option<usize> {
         self.node

@@ -22,13 +22,19 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
     assert_eq!(original.matches(header).count(), 1);
     let original = original.replacen(header, "fourier[const n: Nat]", 1);
     let clients = r"
-        use std::transform::qft;
+        use std::transform::{qft, qft2, qft3};
 
         pub unitary fn forward[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
             requires n >= 1 { qft[n](q) }
 
         pub unitary fn inverse[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
             requires n >= 1 { adjoint(qft[n])(q) }
+
+        pub unitary fn pair(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { qft2(q) }
+
+        pub unitary fn triple(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+            qft3(q)
+        }
     ";
     let original_inverse = format!(
         "{original}
@@ -39,11 +45,15 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
     assert_eq!(original.matches(phase).count(), 1);
     let changed = original.replacen(phase, "controlled_phase[0,n-stage-k]", 1);
 
-    let admit = |source: &str, entry: &str, n, domain| {
+    let admit = |source: &str, entry: &str, n: Option<u32>, domain| {
         let proposal =
             ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
                 .unwrap()
-                .instantiate(entry, BTreeMap::from([("n".into(), n)]), BTreeMap::new())
+                .instantiate(
+                    entry,
+                    n.into_iter().map(|width| ("n".into(), width)).collect(),
+                    BTreeMap::new(),
+                )
                 .unwrap()
                 .elaborate_with_sparse_phases()
                 .unwrap()
@@ -55,7 +65,9 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
                 proposal.comparison_request(),
                 domain,
             )
-            .unwrap_or_else(|error| panic!("{entry}, n={n}, domain={domain:?}: {error}"))
+            .unwrap_or_else(|error| {
+                panic!("{entry}, width parameter {n:?}, domain={domain:?}: {error}")
+            })
     };
 
     for (n, domain) in [
@@ -63,19 +75,19 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
         (3, CoefficientParadigm::R3),
         (4, CoefficientParadigm::RInfinity),
     ] {
-        let standard = admit(clients, "main::forward", n, domain);
-        let textbook = admit(&original, "main::fourier", n, domain);
+        let standard = admit(clients, "main::forward", Some(n), domain);
+        let textbook = admit(&original, "main::fourier", Some(n), domain);
         kernel
             .check_exact_equivalence_native(&textbook, &standard)
             .unwrap_or_else(|error| panic!("forward n={n}, domain={domain:?}: {error}"));
 
-        let standard_inverse = admit(clients, "main::inverse", n, domain);
-        let textbook_inverse = admit(&original_inverse, "main::inverse", n, domain);
+        let standard_inverse = admit(clients, "main::inverse", Some(n), domain);
+        let textbook_inverse = admit(&original_inverse, "main::inverse", Some(n), domain);
         kernel
             .check_exact_equivalence_native(&textbook_inverse, &standard_inverse)
             .unwrap_or_else(|error| panic!("inverse n={n}, domain={domain:?}: {error}"));
 
-        let wrong_phase = admit(&changed, "main::fourier", n, domain);
+        let wrong_phase = admit(&changed, "main::fourier", Some(n), domain);
         assert_eq!(
             kernel
                 .check_exact_equivalence_native(&standard, &wrong_phase)
@@ -85,7 +97,12 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
         );
     }
 
-    let wide = admit(clients, "main::forward", 8, CoefficientParadigm::RInfinity);
+    let wide = admit(
+        clients,
+        "main::forward",
+        Some(8),
+        CoefficientParadigm::RInfinity,
+    );
     assert_eq!(
         wide.coefficient_paradigm(),
         Some(CoefficientParadigm::RInfinity)
@@ -94,7 +111,7 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
         let checked = admit(
             &original,
             "main::fourier",
-            width,
+            Some(width),
             CoefficientParadigm::RInfinity,
         );
         assert!(checked.structural_work() <= 2_000_000);
@@ -102,6 +119,19 @@ fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
             checked.coefficient_paradigm(),
             Some(CoefficientParadigm::RInfinity)
         );
+    }
+
+    for wrapper in ["main::pair", "main::triple"] {
+        let r3 = admit(clients, wrapper, None, CoefficientParadigm::R3);
+        let included = kernel.check_r3_inclusion_native(&r3).unwrap();
+        assert_eq!(
+            included.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        let direct = admit(clients, wrapper, None, CoefficientParadigm::RInfinity);
+        kernel
+            .check_exact_equivalence_native(&included, &direct)
+            .unwrap_or_else(|error| panic!("{wrapper} domain inclusion: {error}"));
     }
 }
 

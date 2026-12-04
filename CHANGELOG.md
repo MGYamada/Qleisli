@@ -59,6 +59,10 @@ development milestones from the scope of their evidence.
   QPE. Check repeated diagonal bodies once and scale their exact turns by the
   original repetition count after verifying that they restore their wire order
   (#353).
+- Lower Fourier and QPE source through the ordinary typed hierarchy. Retire
+  the Fourier-specific source rewrite and recursive-shell checker. Preserve the
+  `qft2` and `qft3` owned tuple APIs and the named request compatibility checks
+  (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

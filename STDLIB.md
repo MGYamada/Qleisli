@@ -13,8 +13,9 @@ runtime or a claim of existing community maintainers.
 
 The v0.3.1 Fourier cutover in [#353](https://github.com/MGYamada/Qleisli/issues/353)
 uses the ordinary `std::transform::qft` definition on sized registers. The
-fixed tuple signatures delegate through checked owner adapters. The issue
-also tracks compatibility with the existing specialized QFT and QPE routes.
+fixed tuple signatures delegate through checked owner adapters. QPE uses the
+adjoint of the same typed transform. The named Fourier and QPE requests check
+the ordinary graph, including its phase, ordered wires and finite leaves.
 
 The normative [semantic namespace Reference](docs/src/reference/stdlib.md)
 defines mathematical admission and naming rules. The seven ordinary bundled

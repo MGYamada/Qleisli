@@ -631,16 +631,6 @@
       ]
     },
     {
-      "id": "hierarchical-fourier-body",
-      "name": "Complete recursive Fourier bodies and bound H obligations",
-      "commands": [
-        [
-          "python3",
-          "scripts/test_hierarchical_fourier_body.py"
-        ]
-      ]
-    },
-    {
       "id": "hierarchical-wiring",
       "name": "Actual shared wiring, outer QFT permutations and aggregate budgets",
       "commands": [
@@ -697,12 +687,28 @@
       ]
     },
     {
-      "id": "rust-fourier-factoring",
-      "name": "Rust source Fourier factoring with exact traces and fresh native checks",
+      "id": "canonical-source-fourier",
+      "name": "Canonical Fourier operators, tuple adapters and named QPE compatibility",
       "commands": [
         [
-          "python3",
-          "scripts/test_rust_fourier_factoring.py"
+          "cargo",
+          "test",
+          "--test",
+          "qft_hierarchy",
+          "stdlib_fourier_matches_the_original_complete_operator_in_both_domains"
+        ],
+        [
+          "cargo",
+          "test",
+          "--test",
+          "derived_gate_source",
+          "bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration"
+        ],
+        [
+          "cargo",
+          "test",
+          "--lib",
+          "native_named_qpe_uses_the_canonical_fourier_at_the_retained_widths"
         ]
       ]
     },

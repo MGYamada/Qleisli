@@ -195,7 +195,6 @@ import QleisliKernel.Hierarchical.FourierStage
 import QleisliKernel.Hierarchical.FourierBase
 import QleisliKernel.Hierarchical.Hadamard
 import QleisliKernel.Hierarchical.FourierControl
-import QleisliKernel.Hierarchical.FourierBody
 import QleisliKernel.Hierarchical.Wiring
 import QleisliKernel.Hierarchical.FourierRoot
 import QleisliKernel.Hierarchical.Readout
