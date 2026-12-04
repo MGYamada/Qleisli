@@ -110,9 +110,8 @@ Rules:
 - A reserved identity is not an available API. It is no evidence of
   specialization correspondence.
 
-`qft2` and `qft3` are fixed-size names, and their contracts are supported
-fixed interfaces. [Status and limits](#status-and-limits) states that generic
-QFT is excluded.
+`std::transform::qft` names the sized Fourier family. The fixed
+`qft2` and `qft3` interfaces delegate to it through ordered tuple adapters.
 
 ## Admission rules
 
@@ -167,13 +166,13 @@ Rules:
 
 ## Inventory
 
-The standard library has 7 bundled ordinary modules. They expose 24 public
-definitions and 6 transparent prelude reexports, and they contain 5 private
+The standard library has 7 bundled ordinary modules. They expose 25 public
+definitions and 6 transparent prelude reexports, and they contain 4 private
 helpers.
 
 | Module | Public definitions | Private helpers |
 | --- | --- | --- |
-| `std::transform` | 3: `hadamard2`, `qft2`, `qft3` | `bit_identity`, a fixed Bit identity |
+| `std::transform` | 4: `hadamard2`, `qft`, `qft2`, `qft3` | None |
 | `std::reflection` | 1: `reflect_uniform2` | `nonzero2`, a classical predicate |
 | `std::measurement` | 3: `measure_x`, `measure_z2`, `parity_zz` | None |
 | `std::gate` | 11: `id`, `x`, `z`, `s`, `sdg`, `t`, `tdg`, `cnot`, `toffoli`, `controlled_phase`, `swap` | `scalar_eighth`, a scalar phase; `phase_leaf`, a parameterized phase; `cnot_pair`, a packed CNOT |
@@ -239,13 +238,17 @@ coherent access and injectivity checks retain their existing contracts.
 | Path | Declaration | Contract |
 | --- | --- | --- |
 | `std::transform::hadamard2` | `pub unitary fn hadamard2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)>` | R001: ordered H tensor H |
+| `std::transform::qft` | `pub unitary fn qft[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1` | Positive Fourier transform with axis zero least significant and the final reversal included |
 | `std::transform::qft2` | `pub unitary fn qft2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)>` | F001: positive F4 with included reversal |
 | `std::transform::qft3` | `pub unitary fn qft3(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)>` | F002: positive F8 with included reversal |
 
-F001 and F002 use `F_d[y,x] = exp(2*pi*i*x*y/d)/sqrt(d)` for `d = 4, 8`. For
-the two-bit input `(a,b)`, `x = a + 2*b`. For `((a,b),c)`,
-`x = a + 2*b + 4*c`. The output coordinates follow the same convention and
-include the reversal of the circuit.
+For `d = 2^n`, `qft[n]` has entries
+`F_d[y,x] = exp(2*pi*i*x*y/d)/sqrt(d)`. The typed
+`adjoint(qft[n])(q)` inverts this same operation. F001 and F002 use
+`d = 4, 8` through explicit pack and unpack operations. The two-bit input
+`(a,b)` has `x = a + 2*b`, and the nested input `((a,b),c)` has
+`x = a + 2*b + 4*c`. The output labels use the same convention and include
+the circuit reversal.
 
 Rules:
 
@@ -496,11 +499,10 @@ Rules:
 
 Limits of the library:
 
-- Generic QFT is excluded from all of v0.3.0 and from the adopted development
-  goal. The exclusion covers four things: its implementation, its public
-  integration, the equivalence of the fixed and generic forms, and the
-  completion of proofs that are specific to QFT. This chapter promises
-  neither `qft<N>` nor a completion target.
+- Sized Fourier specializations obey the selected coefficient domain and
+  the resource limits of the checking and execution profiles. Widths two
+  and three fit `R_3`. Width four requires `R_infty`. The width-eight
+  regression checks the forward hierarchy structurally.
 - The library contains no arithmetic implementation and no mechanism that
   selects an algorithm.
 - A single first-class permutation argument is unsupported.
@@ -509,8 +511,7 @@ Limits of the library:
 - A later structural refactor consumes these mathematical identities and the
   contracts that are complete. It may change layout, visibility and
   discovery. It must not redefine a meaning, restore the retired catch-all
-  namespace or the retired arithmetic exports, or add a dependency on generic
-  QFT.
+  namespace or the retired arithmetic exports.
 - The analysis tools QLT, QDB and QCP, and general growth of the standard
   library, have their own later scope.
 

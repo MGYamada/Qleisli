@@ -3,6 +3,95 @@
 //! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use qleisli::interchange::hierarchical::Kernel;
 
+mod common;
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::native::CoefficientParadigm;
+    use std::collections::BTreeMap;
+
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let original = common::current_source_text("corpus/sized/qualtran_qft/fourier.qli");
+    let header = "fourier[static n: Nat]";
+    assert_eq!(original.matches(header).count(), 1);
+    let original = original.replacen(header, "fourier[const n: Nat]", 1);
+    let clients = r"
+        use std::transform::qft;
+
+        pub unitary fn forward[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+            requires n >= 1 { qft[n](q) }
+
+        pub unitary fn inverse[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+            requires n >= 1 { adjoint(qft[n])(q) }
+    ";
+    let original_inverse = format!(
+        "{original}
+        pub unitary fn inverse[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+            requires n >= 1 {{ adjoint(fourier[n])(q) }}"
+    );
+    let phase = "controlled_phase[1,n-stage-k]";
+    assert_eq!(original.matches(phase).count(), 1);
+    let changed = original.replacen(phase, "controlled_phase[0,n-stage-k]", 1);
+
+    let admit = |source: &str, entry: &str, n, domain| {
+        let proposal =
+            ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
+                .unwrap()
+                .instantiate(entry, BTreeMap::from([("n".into(), n)]), BTreeMap::new())
+                .unwrap()
+                .elaborate_with_sparse_phases()
+                .unwrap()
+                .lower()
+                .unwrap();
+        kernel
+            .check_against_native_in_paradigm(
+                proposal.payload(),
+                proposal.comparison_request(),
+                domain,
+            )
+            .unwrap_or_else(|error| panic!("{entry}, n={n}, domain={domain:?}: {error}"))
+    };
+
+    for (n, domain) in [
+        (2, CoefficientParadigm::R3),
+        (3, CoefficientParadigm::R3),
+        (4, CoefficientParadigm::RInfinity),
+    ] {
+        let standard = admit(clients, "main::forward", n, domain);
+        let textbook = admit(&original, "main::fourier", n, domain);
+        kernel
+            .check_exact_equivalence_native(&textbook, &standard)
+            .unwrap_or_else(|error| panic!("forward n={n}, domain={domain:?}: {error}"));
+
+        let standard_inverse = admit(clients, "main::inverse", n, domain);
+        let textbook_inverse = admit(&original_inverse, "main::inverse", n, domain);
+        kernel
+            .check_exact_equivalence_native(&textbook_inverse, &standard_inverse)
+            .unwrap_or_else(|error| panic!("inverse n={n}, domain={domain:?}: {error}"));
+
+        let wrong_phase = admit(&changed, "main::fourier", n, domain);
+        assert_eq!(
+            kernel
+                .check_exact_equivalence_native(&standard, &wrong_phase)
+                .unwrap_err()
+                .code,
+            "contract"
+        );
+    }
+
+    let wide = admit(clients, "main::forward", 8, CoefficientParadigm::RInfinity);
+    assert_eq!(
+        wide.coefficient_paradigm(),
+        Some(CoefficientParadigm::RInfinity)
+    );
+}
+
 #[test]
 #[ignore = "run through scripts/test_hierarchical_fourier_base.py with native bound H requests"]
 fn reconstruct_bound_hadamard_requests() {

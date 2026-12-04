@@ -1,0 +1,55 @@
+use std::gate::controlled_phase;
+use std::structure::consume_empty;
+use std::structure::empty;
+use std::structure::transpose_axes;
+
+/// Positive Fourier transform on little-endian labels, including output reversal.
+pub unitary fn qft[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+    requires n >= 1 {
+    let q = for static stage in 0..n carry register = q {
+        let (target, rest) = take_bit[n, n - 1 - stage](register);
+        let (target, rest) = for static control_axis in 0..n - 1 - stage
+            carry owners = (h(target), rest) {
+            let (target, rest) = owners;
+            let (control, rest) = take_bit[n - 1, control_axis](rest);
+            let (control, target) =
+                controlled_phase[1, n - stage - control_axis](control, target);
+            yield (target, put_bit[n - 1, control_axis](control, rest));
+        };
+        yield put_bit[n, n - 1 - stage](target, rest);
+    };
+    for static low in 0..n carry register = q {
+        yield if static low + low + 2 <= n {
+            transpose_axes[n, low, n - 1 - low](register)
+        } else {
+            register
+        };
+    }
+}
+
+pub unitary fn inverse[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+    requires n >= 1 {
+    adjoint(qft[n], q)
+}
+
+pub unitary fn qft2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let register = put_bit[2, 1](b, put_bit[1, 0](a, empty()));
+    let register = qft[2](register);
+    let (b, rest) = take_bit[2, 1](register);
+    let (a, empty) = take_bit[1, 0](rest);
+    consume_empty(empty);
+    join(a, b)
+}
+
+pub unitary fn qft3(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (ab, c) = split(q);
+    let (a, b) = split(ab);
+    let register = put_bit[3, 2](c, put_bit[2, 1](b, put_bit[1, 0](a, empty())));
+    let register = qft[3](register);
+    let (c, rest) = take_bit[3, 2](register);
+    let (b, rest) = take_bit[2, 1](rest);
+    let (a, empty) = take_bit[1, 0](rest);
+    consume_empty(empty);
+    join(join(a, b), c)
+}

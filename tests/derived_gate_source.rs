@@ -353,7 +353,7 @@ fn ordinary_controlled_phase_has_independent_exact_phase_and_axis_equations() {
 )]
 #[test]
 fn bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration() {
-    // Existing fixed 2/3-bit contracts only; no general Fourier family.
+    // Both fixed tuple interfaces call the shared transform with ordered owners.
     for (body, width, scale) in [
         ("qft2(q)", 2, Exact::new([1, 0, 0, 0], 1).unwrap()),
         (
@@ -380,6 +380,17 @@ fn bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration(
         request_ordered(&raw, &basis, &expected, &reversed).unwrap();
         let inverse = Matrix::new(dimension, dimension, coefficients(true)).unwrap();
         assert!(request_ordered(&raw, &basis, &inverse, &reversed).is_err());
+        let rephased = Matrix::new(
+            dimension,
+            dimension,
+            coefficients(false)
+                .into_iter()
+                .map(|entry| entry.neg().unwrap())
+                .collect(),
+        )
+        .unwrap();
+        assert!(request_ordered(&raw, &basis, &rephased, &reversed).is_err());
+        assert!(request(&raw, &basis, &expected).is_err());
         assert_no_workspace(&raw);
     }
 }
