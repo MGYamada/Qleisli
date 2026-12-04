@@ -681,7 +681,7 @@ mod tests {
             std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
             crate::edition::Edition::E2026,
         );
-        for (n, m) in [(1, 3), (4, 3), (5, 3), (8, 2)] {
+        for (n, m) in [(1, 3), (1, 4), (2, 4), (4, 3), (5, 3), (8, 2)] {
             let elaborate = |phase| {
                 elaborate_qpe(
                     n,
@@ -706,6 +706,9 @@ mod tests {
             };
             let checked = check(&actual).unwrap_or_else(|err| panic!("n={n}, m={m}: {err}"));
             assert_eq!(checked.payload(), actual.payload());
+            actual
+                .validate_initialization_moves_native(&checked)
+                .unwrap();
             let changed = lower_ordinary_for_test(&elaborate((3, 3))).unwrap();
             let refused = check(&changed).unwrap_err();
             assert_eq!(refused.code, "contract", "n={n}, m={m}: {refused}");
@@ -719,6 +722,90 @@ mod tests {
                 checked.structural_work(),
                 checked.exact_work(),
                 refused.message,
+            );
+        }
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn ordinary_precision_four_matches_the_named_instrument_exactly() {
+        use crate::interchange::native::CoefficientParadigm;
+
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").expect("kernel path"),
+            crate::edition::Edition::E2026,
+        );
+        for n in [1, 2] {
+            // Reproduce the exact old host fixtures without altering their generator.
+            let script = r#"
+import hashlib, json, sys
+from pathlib import Path
+sys.path.insert(0, 'scripts')
+from test_qpe_instrument_host import Operation, compile_instrument, documents, source_documents, sources
+n = int(sys.argv[1])
+proposal = compile_instrument(sources(), 'measurement::qpe', {'n': n, 'm': 4},
+                              {'U': Operation('evolution::evolve', (n, 1, 3))})
+record = Path('tests/fixtures/authoring_sessions/qft-phase-gradient-v031/observations/native-compatibility-samples.json')
+cases = json.loads(record.read_text())['named']['cases']
+frozen = next(case for case in cases if case['target_bits'] == n and case['precision_bits'] == 4)
+legacy = dict(zip(('payload', 'request', 'candidate'), map(json.dumps, documents(proposal, n, 4))))
+for key, digest in frozen['packet_sha256'].items():
+    assert hashlib.sha256(legacy[key].encode()).hexdigest() == digest, (n, key)
+legacy['ordinary_request'] = json.dumps(source_documents(proposal)[1])
+print(json.dumps(legacy))
+"#;
+            let rendered = std::process::Command::new("python3")
+                .args(["-B", "-c", script, &n.to_string()])
+                .current_dir(env!("CARGO_MANIFEST_DIR"))
+                .output()
+                .expect("generate the historical QPE fixtures");
+            assert!(
+                rendered.status.success(),
+                "{}",
+                String::from_utf8_lossy(&rendered.stderr)
+            );
+            let documents = json::parse(&rendered.stdout).unwrap();
+            let field = |name| documents.field(name).unwrap().text().unwrap().as_bytes();
+            let payload = field("payload");
+            kernel
+                .check_qpe_instrument(payload, field("request"), field("candidate"))
+                .unwrap_or_else(|error| panic!("named target width {n}: {error}"));
+            let admit = |payload: &[u8], request: &[u8]| {
+                kernel
+                    .check_instrument_native_in_paradigm(
+                        payload,
+                        request,
+                        CoefficientParadigm::RInfinity,
+                    )
+                    .unwrap_or_else(|error| panic!("ordinary target width {n}: {error}"))
+            };
+            let original = admit(payload, field("ordinary_request"));
+            let standard = |numerator| {
+                let source = elaborate_qpe(
+                    n,
+                    4,
+                    (numerator, 3),
+                    Some(FourierSource::Standard),
+                    "measurement::qpe",
+                );
+                let proposal = lower_ordinary_for_test(&source).unwrap();
+                admit(proposal.payload(), proposal.comparison_request())
+            };
+            let standard_checked = standard(1);
+            let receipt = kernel
+                .check_exact_equivalence_native(&original, &standard_checked)
+                .unwrap_or_else(|error| panic!("comparison at target width {n}: {error}"));
+            assert!(receipt.exact_work() > 0);
+            let refusal = kernel
+                .check_exact_equivalence_native(&original, &standard(2))
+                .unwrap_err();
+            assert_eq!(refusal.code, "contract");
+            eprintln!(
+                "target_bits={n} precision_bits=4 comparison_exact_work={}",
+                receipt.exact_work()
             );
         }
     }

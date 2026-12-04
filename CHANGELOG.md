@@ -23,6 +23,10 @@ development milestones from the scope of their evidence.
 - Charge prepared sequence, power, inverse and control references for ordered
   header comparisons. The ordinary measured QPE checker verifies a separately
   elaborated caller request at target width five and precision three (#353).
+- Check prepared owner and axis permutations with array inverses and charge
+  zero preparation and ordered readout by their actual frame scans. The
+  ordinary verifier checks precision-four QPE at target widths one and two
+  within the existing budget and matches the complete legacy operators (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

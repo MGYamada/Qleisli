@@ -1450,10 +1450,11 @@ PATHS['hierarchy-inspect']['source_bindings'].extend(
                   'artifact']},
      {'path': 'lean-kernel/QleisliKernel/Hierarchical/Ports.lean',
       'markers': ['def positionalIdentity',
+                  'theorem fastPermutation_eq',
                   'theorem shapeAfterHeaders_eq',
                   'identityAttemptCharge source destination map +\n'
-                  '    if positionalIdentity source destination map then 0 else workCharge source '
-                  'destination map',
+                  '    if positionalIdentity source destination map then 0 else '
+                  'preparedMappingCharge source destination map',
                   'private theorem dropping_a_zero_owner_is_rejected',
                   'private theorem equal_width_reordered_type_tree_is_rejected',
                   'private theorem owner_axis_disagreement_is_rejected',
@@ -2305,7 +2306,9 @@ PATHS['hierarchy-equivalence'] = path_rule(
         ('src/interchange/hierarchical/equivalence.rs',
          'instrument_comparison_binds_ordered_readout_and_original_views'),
         ('src/frontend/specialize/qpe.rs',
-         'standard_fourier_preserves_the_exact_observing_estimation_operator')])
+         'standard_fourier_preserves_the_exact_observing_estimation_operator'),
+        ('src/frontend/specialize/qpe.rs',
+         'ordinary_precision_four_matches_the_named_instrument_exactly')])
 
 PATHS['hierarchy-openqasm-realization'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-openqasm-check', [

@@ -634,6 +634,7 @@ class ProductionCoverage(unittest.TestCase):
           'let charge := legacy - maps + selectedMapsCost artifact definition'),
          ('lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean',
           'let charge := legacy - value.mapsCost artifact + value.selectedMapsCost artifact'),
+         ('lean-kernel/QleisliKernel/Hierarchical/Ports.lean', 'theorem fastPermutation_eq'),
          ('lean-kernel/QleisliKernel/Hierarchical/Ports.lean', 'theorem shapeAfterHeaders_eq'),
          ('lean-kernel/QleisliKernel/Layout.lean', 'theorem identity_structureValid')]:
             with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
