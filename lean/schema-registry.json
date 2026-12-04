@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.30.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "b69c7c31ce04654c15b22e3dfced429d69d994a7a7626f568f6b68e8a9ea2fb7",
+    "sha256": "7c6a9996258822bdfc5b3c2e90c8e4d405f9bcd07b9615e142dd722f26d2ce00",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -549,7 +549,7 @@
       "lean-kernel/QleisliKernel/Qirf/EngineeringPure.lean": "9e42bad93cffd6698ada319d9a4426197dc7c0afc7ea9792f39c3cc28ab5e1bd",
       "lean-kernel/QleisliKernel/Qirf/EngineeringPureTensor.lean": "a9a2a117a8497dc2a8f3259de5e67f4f9a80da350939bee226b8ae936490526e",
       "lean-kernel/QleisliKernel/Qirf/FreshEntries.lean": "c5e598fa241e5ce0ee9b6bb1ba6ba1b68c49be365f7c3c43f5fdd389c975dc78",
-      "lean-kernel/QleisliKernel/Qirf/InstrumentContract.lean": "b8f23d9a3e15eecad316cc5221eab2afc80fd27005eb0b4f2bb8b1546301b910",
+      "lean-kernel/QleisliKernel/Qirf/InstrumentContract.lean": "86eb8dfaa6a6363928e26a81687f167898b35aae7d00bf899f489fe7c60a6951",
       "lean-kernel/QleisliKernel/Qirf/NominalSector.lean": "f365d88feb5c35ea581f1296479bf39564f042a725c28b07c81c30431add2b1f",
       "lean-kernel/QleisliKernel/Qirf/OperationIRMeaning.lean": "aa368ce98a79e0d1edb5f1dba07a6294bc0c4332daebe3e9205f178f55205e38",
       "lean-kernel/QleisliKernel/Qirf/OrdinaryFamily.lean": "36a15c6295e5061596fe179fece38d5c06fb9d07d3d197a0fb439b51e87d4cde",

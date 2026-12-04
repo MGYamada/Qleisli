@@ -1685,8 +1685,10 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   checks the entire required matrix and its exact Gram matrix.
 - Encoded checks spend work on both code maps and the original operator.
   An encoded Hadamard with seven physical bits and a full seven-bit logical
-  code exceeds its work allowance. Instrument checks spend work on every
-  hidden history and the complete applicable coefficient equations.
+  code exceeds its work allowance. Observing contract reconstruction allows
+  at most seven quantum bits in its input, residual output and event
+  matrices. It checks every hidden history and the complete applicable
+  coefficient equations.
 - The finite JSON reader limits its input to 16 MiB and one million values.
   Transport, exact-work and process limits apply independently.
 - Nominal carrier enumeration, exact sectors, computed workspaces,

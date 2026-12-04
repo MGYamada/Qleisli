@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.30.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "b69c7c31ce04654c15b22e3dfced429d69d994a7a7626f568f6b68e8a9ea2fb7",
+      "sha256": "7c6a9996258822bdfc5b3c2e90c8e4d405f9bcd07b9615e142dd722f26d2ce00",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -562,7 +562,7 @@
         "lean-kernel/QleisliKernel/Qirf/EngineeringPure.lean": "9e42bad93cffd6698ada319d9a4426197dc7c0afc7ea9792f39c3cc28ab5e1bd",
         "lean-kernel/QleisliKernel/Qirf/EngineeringPureTensor.lean": "a9a2a117a8497dc2a8f3259de5e67f4f9a80da350939bee226b8ae936490526e",
         "lean-kernel/QleisliKernel/Qirf/FreshEntries.lean": "c5e598fa241e5ce0ee9b6bb1ba6ba1b68c49be365f7c3c43f5fdd389c975dc78",
-        "lean-kernel/QleisliKernel/Qirf/InstrumentContract.lean": "b8f23d9a3e15eecad316cc5221eab2afc80fd27005eb0b4f2bb8b1546301b910",
+        "lean-kernel/QleisliKernel/Qirf/InstrumentContract.lean": "86eb8dfaa6a6363928e26a81687f167898b35aae7d00bf899f489fe7c60a6951",
         "lean-kernel/QleisliKernel/Qirf/NominalSector.lean": "f365d88feb5c35ea581f1296479bf39564f042a725c28b07c81c30431add2b1f",
         "lean-kernel/QleisliKernel/Qirf/OperationIRMeaning.lean": "aa368ce98a79e0d1edb5f1dba07a6294bc0c4332daebe3e9205f178f55205e38",
         "lean-kernel/QleisliKernel/Qirf/OrdinaryFamily.lean": "36a15c6295e5061596fe179fece38d5c06fb9d07d3d197a0fb439b51e87d4cde",
@@ -1142,12 +1142,12 @@
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "7fa457362839e67ed0a1b1494d925c7fbbddbe41a234705c4766d7d68e374e7e",
+      "lean/schema-registry.json": "205863cdddfa96ec551350770d262a6eb7a2524c6308da26759798fb7787ede3",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "09ce1ec9525361f09a49517f1422f348763021dac6e2b7cfa60a49f4ae68dbb2"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "7729a68758f406377ef0aa1d08a3020a41ed6acb9b39ab854ad66dafb3c7f634"
     },
     "commands": [
       {
@@ -1160,7 +1160,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 4.409725457997411,
+        "seconds": 12.69268504199863,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1174,7 +1174,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 169.8188947499948,
+        "seconds": 102.75933583399456,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1217,7 +1217,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 4.377271249999467,
+      "seconds": 12.76362083300046,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1233,7 +1233,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtract.lean",
       "sha256": "451005a53ca4e5879d8c434fe037559d2d9791cb8f72e93d47e045eb32bde525"
     },
-    "source_revision_sha256": "b69c7c31ce04654c15b22e3dfced429d69d994a7a7626f568f6b68e8a9ea2fb7",
+    "source_revision_sha256": "7c6a9996258822bdfc5b3c2e90c8e4d405f9bcd07b9615e142dd722f26d2ce00",
     "command": {
       "argv": [
         "lake",
