@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
+            window.path_to_searchindex_js = "../searchindex-5195f36f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -526,8 +526,8 @@ input column, and it checks exact equality to the requested matrix and
 branches and hidden observation histories. Measurement, reset and discard
 cannot be relabeled pure or erased from the equation.</li>
 <li>Zero-width owners, exact phase and axis order are part of the obligation.</li>
-<li>Both endpoint dimensions keep the six-bit dense bound and the shared
-exact-work accounting. The kind adds no unbounded matrix API.</li>
+<li>Both endpoint dimensions use the <a href="#dense-exact-matrices">dense exact matrix limits</a>.
+Checking the original body and the requested matrix uses the same work counter.</li>
 <li>Every receipt requires fresh native acceptance, including a receipt that
 uses previously checked dependency data.</li>
 </ul>
@@ -1909,6 +1909,28 @@ and syntax compatibility.</li>
 <li>The native executable, its transport, its decoder and the execution
 correspondence are explicit assumptions. Having Lean source does not prove
 compilation or the entire pipeline correct.</li>
+</ul>
+<h3 id="dense-exact-matrices"><a class="header" href="#dense-exact-matrices">Dense exact matrices</a></h3>
+<p>The dense finite matrix reader admits rows and columns independently in
+<code>1..=128</code>. The seven-bit boundary applies to matrix arithmetic, built-in
+finite Meaning equations and exact pure-leaf endpoint dimensions. Matrix
+entries keep their exact order, canonical dyadics and complex phase.</p>
+<ul>
+<li>Composition precharges <code>2 * left.rows * left.cols * right.cols</code> units.
+Tensor products also check both output dimensions. The scalar overflow
+and canonical encoding checks apply to every coefficient.</li>
+<li>A seven-bit matrix dimension can fit the reader while a larger checking
+request exhausts its total allowance. Encoded checks spend work on both
+code maps and the original operator. For example, an encoded Hadamard
+with seven physical bits and a full seven-bit logical code exceeds the
+allowance. Instrument checks spend work on every hidden history and the
+complete applicable coefficient equations.</li>
+<li>The finite JSON reader limits its input to 16 MiB and one million values.
+Transport, exact-work and process limits apply independently.</li>
+<li>Nominal carrier enumeration, exact sectors, computed workspaces,
+engineering comparisons, and exact-zero presentation have their own
+six-bit bounds. See the specific
+rules for each path and the independent limits on source and execution.</li>
 </ul>
 <h3 id="shared-exact-work-ceiling"><a class="header" href="#shared-exact-work-ceiling">Shared exact-work ceiling</a></h3>
 <ul>

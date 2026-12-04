@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-24fae5fe.js";
+            window.path_to_searchindex_js = "searchindex-5195f36f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4eac2e5d.js"></script>
@@ -9112,7 +9112,7 @@ operation descriptions that they materialize. The table states them.</p>
 <tr><td>A repetition count, at every nesting level</td><td><code>0..=4096</code>, also inside an outer zero count</td><td>At most 256</td></tr>
 <tr><td>The exponent <code>e</code> of a count <code>2^e</code></td><td>The count <code>2^e</code> must fit <code>0..=4096</code></td><td>At most 8</td></tr>
 <tr><td>The product of nested repetition counts</td><td>At most 4096 in a direct runtime transform</td><td>At most 256</td></tr>
-<tr><td>An operation description that the route materializes</td><td>Six bits and 1024 steps, within the shared work limit</td><td>The aggregate limits of <a href="#capacities-1">Capacities</a></td></tr>
+<tr><td>An operation description that the route materializes</td><td>Seven bits and 1024 steps, within the shared work limit</td><td>The aggregate limits of <a href="#capacities-1">Capacities</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -9123,11 +9123,11 @@ natural bindings and checked unsigned 32-bit intermediates.</li>
 <li>The product guard is specific to direct runtime transforms. An opaque
 operation description keeps its own materialization step and work limits.</li>
 <li>A controlled application uses the checked construction of a controlled
-circuit, and native evidence. The operation limit of six bits and 1024
+circuit, and native evidence. The operation limit of seven bits and 1024
 steps applies, and so does the shared work limit.</li>
 <li>A constructed adjoint such as <code>adjoint(power(U, k))(q)</code> uses the closed
 operation-provider profile, the exact basis and Adjointable evidence. Four
-limits apply: the literal-count limit, the six-bit operation limit, the
+limits apply: the literal-count limit, the seven-bit operation limit, the
 step limit and the shared work limit. An adjoint of a bare name,
 <code>adjoint(name)(q)</code>, uses the finite transform path of the direct power of
 a name.</li>
@@ -11788,7 +11788,7 @@ those uses.</li>
 </ul>
 <blockquote>
 <p><strong>Implementation note.</strong> For monomial operands, <code>compose</code> and <code>tensor</code>
-normalize their targets within the six-bit finite bound and the work limits.
+normalize their targets within the seven-bit dense bound and the work limits.
 A reference graph is retained even when its denotation is monomial, such as
 a reference to the identity or <code>compose(H, H)</code>. The public monomial-only
 <code>FiniteMeaning</code> accessor rejects every graph that contains a reference.</p>
@@ -11899,7 +11899,7 @@ bindings to force byte equality.</li>
 <tr><th>Limit</th><th>Value</th></tr>
 </thead>
 <tbody>
-<tr><td>Finite Meaning equations</td><td>The six-bit bound of the exact carrier, with its arithmetic and work limits</td></tr>
+<tr><td>Finite Meaning equations</td><td>The seven-bit dense bound, with arithmetic and work limits</td></tr>
 <tr><td>Cells of a reference expression graph</td><td>4,096</td></tr>
 <tr><td>Depth of a reference expression graph</td><td>64</td></tr>
 <tr><td>Aggregate materialized artifact bytes of a reference expression graph</td><td>100,000</td></tr>
@@ -11962,9 +11962,9 @@ range and its boundary. Coherent control retains the inactive identity
 sector and the exact active-sector matrix.</li>
 <li>Coordinate reconstruction follows the same surrounding controls. It
 preserves metadata-only axis changes and the Unit phase.</li>
-<li>These finite equations use the six-bit bound, the shared work budget and the
-final whole-artifact acceptance. All finite equations and the sector replay
-consume the same caller budget.</li>
+<li>Finite equations use the dense matrix bound and require whole-artifact
+acceptance. Exact sector checks keep their six-bit bound. All finite
+equations and sector replay consume the same caller budget.</li>
 <li>Refined Raw source <code>ctrl</code> uses the exact sector gate as well as the Meaning
 gate.</li>
 <li>Closed audit roots are re-elaborated, and all their original Meaning
@@ -15890,8 +15890,8 @@ input column, and it checks exact equality to the requested matrix and
 branches and hidden observation histories. Measurement, reset and discard
 cannot be relabeled pure or erased from the equation.</li>
 <li>Zero-width owners, exact phase and axis order are part of the obligation.</li>
-<li>Both endpoint dimensions keep the six-bit dense bound and the shared
-exact-work accounting. The kind adds no unbounded matrix API.</li>
+<li>Both endpoint dimensions use the <a href="#dense-exact-matrices">dense exact matrix limits</a>.
+Checking the original body and the requested matrix uses the same work counter.</li>
 <li>Every receipt requires fresh native acceptance, including a receipt that
 uses previously checked dependency data.</li>
 </ul>
@@ -17273,6 +17273,28 @@ and syntax compatibility.</li>
 <li>The native executable, its transport, its decoder and the execution
 correspondence are explicit assumptions. Having Lean source does not prove
 compilation or the entire pipeline correct.</li>
+</ul>
+<h3 id="dense-exact-matrices"><a class="header" href="#dense-exact-matrices">Dense exact matrices</a></h3>
+<p>The dense finite matrix reader admits rows and columns independently in
+<code>1..=128</code>. The seven-bit boundary applies to matrix arithmetic, built-in
+finite Meaning equations and exact pure-leaf endpoint dimensions. Matrix
+entries keep their exact order, canonical dyadics and complex phase.</p>
+<ul>
+<li>Composition precharges <code>2 * left.rows * left.cols * right.cols</code> units.
+Tensor products also check both output dimensions. The scalar overflow
+and canonical encoding checks apply to every coefficient.</li>
+<li>A seven-bit matrix dimension can fit the reader while a larger checking
+request exhausts its total allowance. Encoded checks spend work on both
+code maps and the original operator. For example, an encoded Hadamard
+with seven physical bits and a full seven-bit logical code exceeds the
+allowance. Instrument checks spend work on every hidden history and the
+complete applicable coefficient equations.</li>
+<li>The finite JSON reader limits its input to 16 MiB and one million values.
+Transport, exact-work and process limits apply independently.</li>
+<li>Nominal carrier enumeration, exact sectors, computed workspaces,
+engineering comparisons, and exact-zero presentation have their own
+six-bit bounds. See the specific
+rules for each path and the independent limits on source and execution.</li>
 </ul>
 <h3 id="shared-exact-work-ceiling"><a class="header" href="#shared-exact-work-ceiling">Shared exact-work ceiling</a></h3>
 <ul>

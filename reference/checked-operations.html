@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
+            window.path_to_searchindex_js = "../searchindex-5195f36f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -368,7 +368,7 @@ those uses.</li>
 </ul>
 <blockquote>
 <p><strong>Implementation note.</strong> For monomial operands, <code>compose</code> and <code>tensor</code>
-normalize their targets within the six-bit finite bound and the work limits.
+normalize their targets within the seven-bit dense bound and the work limits.
 A reference graph is retained even when its denotation is monomial, such as
 a reference to the identity or <code>compose(H, H)</code>. The public monomial-only
 <code>FiniteMeaning</code> accessor rejects every graph that contains a reference.</p>
@@ -479,7 +479,7 @@ bindings to force byte equality.</li>
 <tr><th>Limit</th><th>Value</th></tr>
 </thead>
 <tbody>
-<tr><td>Finite Meaning equations</td><td>The six-bit bound of the exact carrier, with its arithmetic and work limits</td></tr>
+<tr><td>Finite Meaning equations</td><td>The seven-bit dense bound, with arithmetic and work limits</td></tr>
 <tr><td>Cells of a reference expression graph</td><td>4,096</td></tr>
 <tr><td>Depth of a reference expression graph</td><td>64</td></tr>
 <tr><td>Aggregate materialized artifact bytes of a reference expression graph</td><td>100,000</td></tr>
@@ -542,9 +542,9 @@ range and its boundary. Coherent control retains the inactive identity
 sector and the exact active-sector matrix.</li>
 <li>Coordinate reconstruction follows the same surrounding controls. It
 preserves metadata-only axis changes and the Unit phase.</li>
-<li>These finite equations use the six-bit bound, the shared work budget and the
-final whole-artifact acceptance. All finite equations and the sector replay
-consume the same caller budget.</li>
+<li>Finite equations use the dense matrix bound and require whole-artifact
+acceptance. Exact sector checks keep their six-bit bound. All finite
+equations and sector replay consume the same caller budget.</li>
 <li>Refined Raw source <code>ctrl</code> uses the exact sector gate as well as the Meaning
 gate.</li>
 <li>Closed audit roots are re-elaborated, and all their original Meaning
