@@ -1,0 +1,38 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay_checked_route.py",
+    "--cli",
+    "/private/tmp/qleisli-v031-qft-current-main-cargo/debug/qleisli",
+    "--record",
+    "/private/tmp/qleisli-v031-actual-route-validation/native-routed-word.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T15:18:23.562790+00:00",
+  "baseline_commit": "60471538ecc7508da857a1868e1fe885247f0c66",
+  "driver_files": {
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay_checked_route.py": "9a59fde742cc07ca92b7056d567b605d483edd2ab456dc95d1b6ab970f77b020",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoute.lean": "849f534e234281778e814fcf4f5e2606ca790d3f8623eb23e896637983f1d5ce",
+    "lean/Qleisli/HierarchicalCircuitTraceStream.lean": "f11067b27269fa9a1a10199f8987f1e52720568dcc6ef4f73798caec9d7b99a0",
+    "lean/Qleisli/HierarchicalFourierGateAction.lean": "27059a73cf55c81171dfe2d98211253a3fa286bf5b00ca3f552097f720cfe46a",
+    "lean/Qleisli/HierarchicalFourierRouteTrace.lean": "bce7197d8e6de640483ee01b1b2acc213c1d245eed4b315f150fa9b85479f036",
+    "lean/Qleisli/HierarchicalFourierRoutePhase.lean": "d5a911af01b799fae628ec645ebcf23b0219025242a9707eadc0bdcf1238327f",
+    "lean/Qleisli/HierarchicalFourierRoute.lean": "fbde554c16face435a9c5dd1dce9e6e31ef246bba18e841e8bff1333d7560aba"
+  },
+  "driver_sha256": "06a0cb285cb45c9f4a874e180c33c341d03b97ec751388ea96d0ec83231db65a",
+  "binary_sha256": "c8d30a01a73a037614f44110f3a7cc42907473d05f0c70032fda6ef1e1b99493",
+  "structural_work_limit": 2000000,
+  "columns": "Accepted cases report name, artifact typing work, Fourier walk work, combined structural work, exact selected-leaf work, and Hadamard count. QPE rows report inspection of the forward operand.",
+  "transcript": "std-1|27572|720|28292|258|1\nstd-2|138909|4379|143288|516|2\nstd-3|235165|9772|244937|774|3\nstd-4|427202|22635|449837|1032|4\nstd-5|607186|39948|647134|1290|5\nstd-6|908215|71947|980162|1548|6\nstd-7|1202075|112008|1314083|1806|7\nstd-8|1646532|176531|1823063|2064|8\nwrong-phase|427202|QleisliKernel.Hierarchical.Artifact.Error.contract\nequivalent-phase|427202|22635|449837|1032|4\nwrong-route|436038|QleisliKernel.Hierarchical.Artifact.Error.contract\nwrong-h-global-phase|427202|22635|phase-fixed-h|QleisliKernel.Finite.Error.equation\nqpe-1-4|1305998|22400|1328398|1580|4\nqpe-2-4|1340489|22400|1362889|1580|4\nqpe-4-4|1410671|22400|1433071|1580|4\nqpe-5-3|977516|9609|987125|1185|3\nqpe-8-2|704522|4272|708794|790|2\nqpe-1-6|precheck|{ kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.encoding, index := 40 } }\nqpe-1-8|precheck|{ kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.definition, index := 641 } }\n",
+  "proof_command": [
+    "lake",
+    "env",
+    "lean",
+    "-DwarningAsError=true",
+    "/private/tmp/qleisli-v031-actual-route-validation/FourierAxioms.lean"
+  ],
+  "proof_exit_code": 0,
+  "proof_transcript": "'Qleisli.HierarchicalFourierRoute.inspect_evaluates' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Qleisli.HierarchicalFourierRoute.controlled_block' depends on axioms: [propext, Classical.choice, Quot.sound]\n'Qleisli.HierarchicalFourierRoute.normalize' depends on axioms: [propext, Classical.choice, Quot.sound]\n'QleisliKernel.Hierarchical.FourierRoute.inspect_traverses' depends on axioms: [propext, Classical.choice, Quot.sound]\n",
+  "scope": "The exact matrix theorem covers the original artifact and assumes actual finite operation equations and phase-fixed Hadamards. The executable replay checks the native coordinate reader and exact finite obligations. The QPE rows isolate the selected forward operand and the static typed artifact."
+}

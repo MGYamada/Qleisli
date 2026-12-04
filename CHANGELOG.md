@@ -49,6 +49,9 @@ development milestones from the scope of their evidence.
 - Use streamed trace checking for named QPE with a caller-supplied provider
   equation. Check the submitted dependency order against the actual visited
   nodes under the existing shared structural allowance (#353).
+- Prove that the native Fourier walk describes the exact operator of the
+  original circuit when checked finite leaves realize the required Hadamards.
+  Keep control polarity, routed phase coefficients and final output order (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

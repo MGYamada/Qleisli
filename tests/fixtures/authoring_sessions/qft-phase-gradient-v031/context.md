@@ -57,3 +57,12 @@ the original artifact and request. All twelve retained requests passed. At
 precision three, a separately elaborated request also passed the source-to-Lean
 check with target widths one through four. The older source rewrite still
 rejects the precision-four standard QFT case before native checking.
+
+The exact operator proof derives the selected gates from the original typed
+definitions. It keeps each controlled phase attached to the original target,
+proves that the control's child restores its input order, and applies the
+final reversal to the whole coefficient function. It uses the actual finite
+operation equations and the phase-fixed Hadamard equations. A fresh native
+replay passed the standard forward circuit at widths one through eight and
+rejected changed turns, changed output routing, and a globally phased
+Hadamard. The observing release path still uses the prior inverse inspector.

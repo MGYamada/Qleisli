@@ -36,13 +36,34 @@ private def emit (state : Cursor) (gate : Gate) : Except Error Cursor :=
   if state.gates.size < 36 then .ok {state with gates := state.gates.push gate} else .error .limit
 
 private def aligned (d : Definition) (width : Nat) : Bool :=
-  d.effect == .unitary && NodeTyping.quantumOnly d.interface &&
+  decide (d.effect = Effect.unitary) && NodeTyping.quantumOnly d.interface &&
     Ports.wireCount d.interface.inputs == width && Ports.wireCount d.interface.outputs == width
 
 private def phaseBit (d : Definition) (target j k : Nat) : Bool :=
-  match d.interface.inputs.quantum with
-  | #[port] => NodeTyping.phase d target && angleValid j k && port.basis == #[.bit]
-  | _ => false
+  match d.interface.inputs.quantum[0]? with
+  | some port => d.interface.inputs.quantum.size == 1 && NodeTyping.phase d target &&
+      angleValid j k && port.basis == #[.bit]
+  | none => false
+
+theorem phaseBit_fields {d : Definition} {target j k : Nat}
+    (checked : phaseBit d target j k = true) :
+    ∃ port, d.interface.inputs.quantum = #[port] ∧ port.owner = target := by
+  unfold phaseBit at checked
+  cases found : d.interface.inputs.quantum[0]? with
+  | none => simp [found] at checked
+  | some port =>
+    simp only [found,Bool.and_eq_true,beq_iff_eq] at checked
+    have fields : d.interface.inputs.quantum = #[port] := by
+      apply Array.ext checked.1.1.1
+      intro i inside singleton
+      have zero : i = 0 := by simpa using singleton
+      subst i
+      exact (Array.getElem?_eq_some_iff.mp found).2
+    have owner : port.owner = target := by
+      have phase := checked.1.1.2
+      simp [NodeTyping.phase,fields] at phase
+      exact phase.2.1
+    exact ⟨port,fields,owner⟩
 
 private def route (d : Definition) (axes : List Nat) : Option (List Nat) := do
   let ⟨.route positions,[]⟩ ← Wiring.project d | none
@@ -125,25 +146,29 @@ def chained (input output : List Nat) (segments : List Segment) : Prop :=
 order and their actual phase parameters. H keeps the original leaf index. -/
 inductive Traverses (artifact : Artifact) : Option Nat → Nat → List Nat → List Nat → List Gate → Prop where
   | leaf (i axis : Nat) (d : Definition) (program : ByteArray)
-      (found : artifact.definitions[i]? = some d) (body : d.body = .leaf program) :
+      (found : artifact.definitions[i]? = some d) (body : d.body = .leaf program)
+      (header : aligned d 1 = true) :
       Traverses artifact none i [axis] [axis] [.hadamard i axis]
   | phase (i anchor axis target j k : Nat) (d : Definition)
       (found : artifact.definitions[i]? = some d) (body : d.body = .dyadicPhase target j k)
-      (bit : phaseBit d target j k = true) :
+      (header : aligned d 1 = true) (bit : phaseBit d target j k = true) :
       Traverses artifact (some anchor) i [axis] [axis] [.phase anchor axis j k]
   | control (i child anchor : Nat) (d : Definition) (axes : List Nat) (gates : List Gate)
       (found : artifact.definitions[i]? = some d) (body : d.body = .control child true)
+      (header : aligned d (anchor::axes).length = true)
       (inner : Traverses artifact (some anchor) child axes axes gates) :
       Traverses artifact none i (anchor::axes) (anchor::axes) gates
   | sequence (control : Option Nat) (i : Nat) (d : Definition) (children : Array Nat)
       (input output : List Nat) (steps : List Segment)
       (found : artifact.definitions[i]? = some d) (body : d.body = .sequence children)
+      (header : aligned d input.length = true)
       (indices : steps.map Segment.index = children.toList) (links : chained input output steps)
       (walked : ∀ step ∈ steps, Traverses artifact control step.index step.before step.after step.gates) :
       Traverses artifact control i input output (steps.flatMap Segment.gates)
   | tensor (control : Option Nat) (i left right : Nat) (d leftDef : Definition)
       (input outputsLeft outputsRight : List Nat) (leftGates rightGates : List Gate)
       (found : artifact.definitions[i]? = some d) (body : d.body = .tensor left right)
+      (header : aligned d input.length = true)
       (leftFound : artifact.definitions[left]? = some leftDef)
       (first : Traverses artifact control left (input.take (Ports.wireCount leftDef.interface.inputs))
         outputsLeft leftGates)
@@ -151,7 +176,8 @@ inductive Traverses (artifact : Artifact) : Option Nat → Nat → List Nat → 
         outputsRight rightGates) :
       Traverses artifact control i input (outputsLeft ++ outputsRight) (leftGates ++ rightGates)
   | route (control : Option Nat) (i : Nat) (d : Definition) (input output : List Nat)
-      (found : artifact.definitions[i]? = some d) (applied : route d input = some output) :
+      (found : artifact.definitions[i]? = some d) (header : aligned d input.length = true)
+      (applied : route d input = some output) :
       Traverses artifact control i input output []
 
 private def Reached (artifact : Artifact) (work : Nat) (control : Option Nat) (index : Nat)
@@ -204,7 +230,7 @@ private theorem fold_traverses (artifact : Artifact) (work : Nat) (control : Opt
 
 private theorem applied_route (artifact : Artifact) (work : Nat) (control : Option Nat) (index : Nat)
     (before after : Cursor) (d : Definition) (found : artifact.definitions[index]? = some d)
-    (available : before.visits ≤ work)
+    (header : aligned d before.axes.length = true) (available : before.visits ≤ work)
     (done : (do
       let axes ← require (route d before.axes)
       pure {before with axes : Cursor}) = .ok after) : Reached artifact work control index before after := by
@@ -213,14 +239,15 @@ private theorem applied_route (artifact : Artifact) (work : Nat) (control : Opti
   | some axes =>
     simp only [routed,bind,Except.bind,require,pure,Except.pure] at done
     cases Except.ok.inj done
-    exact ⟨Nat.le_refl _,available,[],by simp,.route control index d _ _ found routed⟩
+    exact ⟨Nat.le_refl _,available,[],by simp,.route control index d _ _ found header routed⟩
 
 private theorem runBody_traverses (artifact : Artifact) (work : Nat)
     (recurse : Nat → Option Nat → Cursor → Except Error Cursor)
     (sound : ∀ index control before after, recurse index control before = .ok after →
       before.visits ≤ work → Reached artifact work control index before after)
     (index : Nat) (control : Option Nat) (before after : Cursor) (d : Definition)
-    (found : artifact.definitions[index]? = some d) (available : before.visits ≤ work)
+    (found : artifact.definitions[index]? = some d) (header : aligned d before.axes.length = true)
+    (available : before.visits ≤ work)
     (done : runBody artifact work recurse index control before d = .ok after) :
     Reached artifact work control index before after := by
   cases body : d.body <;> simp only [runBody,body] at done <;> try contradiction
@@ -235,7 +262,7 @@ private theorem runBody_traverses (artifact : Artifact) (work : Nat)
         cases tail with
         | cons other tail => contradiction
         | nil =>
-          exact emitted artifact work none index _ after _ available done (.leaf index axis d program found body)
+          exact emitted artifact work none index _ after _ available done (.leaf index axis d program found body header)
   case dyadicPhase target j k =>
     obtain ⟨axes,gates,visits⟩ := before
     cases control with
@@ -251,7 +278,7 @@ private theorem runBody_traverses (artifact : Artifact) (work : Nat)
           split at done
           next bit =>
             exact emitted artifact work (some anchor) index _ after _ available done
-              (.phase index anchor axis target j k d found body bit)
+              (.phase index anchor axis target j k d found body header bit)
           next invalid => contradiction
   case control child positive =>
     cases positive <;> try contradiction
@@ -269,14 +296,14 @@ private theorem runBody_traverses (artifact : Artifact) (work : Nat)
       next same =>
         cases Except.ok.inj done
         obtain ⟨increased,within,emitted,appended,reached⟩ := sound child (some anchor) inside next result available
-        refine ⟨increased,within,emitted,appended,.control index child anchor d tail emitted found body ?_⟩
+        refine ⟨increased,within,emitted,appended,.control index child anchor d tail emitted found body header ?_⟩
         have same := beq_iff_eq.mp same
         simpa only [inside,same] using reached
       next changed => contradiction
   case sequence children =>
     obtain ⟨increased,within,steps,indices,links,appended,walked⟩ :=
       fold_traverses artifact work control recurse (fun i => sound i control) children.toList before after available done
-    exact ⟨increased,within,_,appended,.sequence control index d children _ _ steps found body indices links walked⟩
+    exact ⟨increased,within,_,appended,.sequence control index d children _ _ steps found body header indices links walked⟩
   case tensor left right =>
     cases leftLookup : artifact.definitions[left]? with
     | none => simp [leftLookup,require,bind,Except.bind] at done
@@ -304,11 +331,11 @@ private theorem runBody_traverses (artifact : Artifact) (work : Nat)
             obtain ⟨incL,capL,gatesL,appendL,traceL⟩ := sound left control start a l (Nat.le_of_not_gt within)
             obtain ⟨incR,capR,gatesR,appendR,traceR⟩ := sound right control next b r capL
             refine ⟨?_,capR,gatesL++gatesR,?_,
-              .tensor control index left right d leftDef before.axes a.axes b.axes gatesL gatesR found body leftLookup traceL traceR⟩
+              .tensor control index left right d leftDef before.axes a.axes b.axes gatesL gatesR found body header leftLookup traceL traceR⟩
             · exact Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans incL incR)
             · simpa only [next,start,List.append_assoc,appendL] using appendR
-  case structural operation => exact applied_route artifact work control index before after d found available done
-  case rewire map => exact applied_route artifact work control index before after d found available done
+  case structural operation => exact applied_route artifact work control index before after d found header available done
+  case rewire map => exact applied_route artifact work control index before after d found header available done
 
 private theorem walk_traverses (artifact : Artifact) (work fuel index : Nat) (control : Option Nat)
     (before after : Cursor) (accepted : walk artifact work fuel index control before = .ok after) :
@@ -331,10 +358,11 @@ private theorem walk_traverses (artifact : Artifact) (work fuel index : Nat) (co
       next over => contradiction
       next within =>
         split at accepted
-        next aligned =>
+        next header =>
+          let charged : Cursor := {before with visits := before.visits+charge d before.axes.length}
           obtain ⟨increased,cap,added,appended,trace⟩ :=
             runBody_traverses artifact work _ (fun i c s r h _ => ih i c s r h)
-              index control _ after d found (Nat.le_of_not_gt within) accepted
+              index control charged after d found header (Nat.le_of_not_gt within) accepted
           exact ⟨Nat.le_trans (Nat.le_add_right _ _) increased,cap,added,appended,trace⟩
         next invalid => contradiction
 
@@ -410,12 +438,12 @@ private theorem control_gates {artifact : Artifact} {mode : Option Nat} {root : 
   | leaf => simp
   | phase => simp
   | control => simp
-  | sequence control i d children input output steps found body indices links childrenWalk ih =>
+  | sequence control i d children input output steps found body header indices links childrenWalk ih =>
     intro anchor chosen gate occurs
     obtain ⟨step,member,shown⟩ := List.mem_flatMap.mp occurs
     exact ih step member anchor chosen gate shown
   | tensor control i left right d leftDef input outputsLeft outputsRight leftGates rightGates
-      found body leftFound first second ihFirst ihSecond =>
+      found body header leftFound first second ihFirst ihSecond =>
     intro anchor chosen gate occurs
     rcases List.mem_append.mp occurs with first | second
     · exact ihFirst anchor chosen gate first
@@ -429,5 +457,25 @@ theorem Traverses.controlled_phases {artifact : Artifact} {root anchor : Nat}
     (walked : Traverses artifact (some anchor) root before after gates) :
     ∀ gate ∈ gates, ∃ axis j k, gate = .phase anchor axis j k :=
   control_gates walked anchor rfl
+
+/-- Each observed occurrence retains the typed endpoint properties of its
+original definition, including zero-width structural boundaries. -/
+theorem Traverses.header {artifact : Artifact} {mode : Option Nat} {root : Nat}
+    {input output : List Nat} {gates : List Gate}
+    (walked : Traverses artifact mode root input output gates) :
+    ∃ d, artifact.definitions[root]? = some d ∧ d.effect = Effect.unitary ∧
+      NodeTyping.quantumOnly d.interface = true ∧ Ports.wireCount d.interface.inputs = input.length ∧
+      Ports.wireCount d.interface.outputs = input.length := by
+  have seen : ∃ d, artifact.definitions[root]? = some d ∧ aligned d input.length = true := by
+    cases walked with
+    | leaf _ _ d _ found _ header => exact ⟨d,found,header⟩
+    | phase _ _ _ _ _ _ d found _ header => exact ⟨d,found,header⟩
+    | control _ _ _ d _ _ found _ header => exact ⟨d,found,header⟩
+    | sequence _ _ d _ _ _ _ found _ header => exact ⟨d,found,header⟩
+    | tensor _ _ _ _ d _ _ _ _ _ _ found _ header => exact ⟨d,found,header⟩
+    | route _ _ d _ _ found header => exact ⟨d,found,header⟩
+  obtain ⟨d,found,header⟩ := seen
+  simp only [aligned,Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq,and_assoc] at header
+  exact ⟨d,found,header⟩
 
 end QleisliKernel.Hierarchical.FourierRoute

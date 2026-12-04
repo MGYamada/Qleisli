@@ -242,6 +242,7 @@ import Qleisli.HierarchicalDiagonal
 import Qleisli.HierarchicalGradient
 import Qleisli.HierarchicalFourier
 import Qleisli.HierarchicalFourierWord
+import Qleisli.HierarchicalFourierRoute
 import Qleisli.HierarchicalFourierStage
 import Qleisli.HierarchicalFourierBase
 import Qleisli.HierarchicalHadamard

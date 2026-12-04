@@ -473,4 +473,113 @@ theorem inspect_evaluates (leaves : Leaves Operator) (artifact : Artifact) (atom
   walks_evaluates leaves artifact atoms operations atomEquations root expected
     (inspect_walks artifact atoms root expected remaining used checked).2
 
+/-- Local normalization tracks an explicit coordinate frame even when the
+ordered event list is built by the original circuit, rather than supplied. -/
+structure Framed (trace : CircuitTrace.Trace) (input output : List Nat) : Prop where
+  width : trace.width = input.length
+  routing : HierarchicalCircuitTrace.Routing trace
+  route : output = trace.route.map (Layout.indexAt input)
+
+def framedEvents (trace : CircuitTrace.Trace) (input : List Nat) : List CircuitTrace.Event :=
+  trace.events.toList.map (CircuitTrace.transport input)
+
+theorem Framed.widthOut {trace : CircuitTrace.Trace} {input output : List Nat}
+    (frame : Framed trace input output) : output.length = trace.width := by
+  rw [frame.route,List.length_map]
+  simpa using frame.routing.1.length_eq
+
+theorem Framed.perm {trace : CircuitTrace.Trace} {input output : List Nat}
+    (framed : Framed trace input output) : output.Perm input := by
+  rw [framed.route]
+  have routed := framed.routing.1.map (Layout.indexAt input)
+  rw [framed.width,select_all] at routed
+  exact routed
+
+theorem Framed.compose {first second : CircuitTrace.Trace} {input middle output : List Nat}
+    (a : Framed first input middle) (b : Framed second middle output) :
+    ∃ joined, CircuitTrace.compose first second = some joined ∧ Framed joined input output ∧
+      framedEvents joined input = framedEvents first input ++ framedEvents second middle := by
+  have common : first.width = second.width := a.widthOut.symm.trans b.width.symm
+  let joined : CircuitTrace.Trace :=
+    ⟨first.width,second.route.map (Layout.indexAt first.route),
+      first.events ++ second.events.map (CircuitTrace.transport first.route)⟩
+  have combined : CircuitTrace.compose first second = some joined := by
+    simp [CircuitTrace.compose,common,joined]
+  have routeSize : first.route.length = first.width := by simpa using a.routing.1.length_eq
+  refine ⟨joined,combined,⟨a.width,HierarchicalCircuitTrace.compose_routing first second joined
+    a.routing b.routing combined,?_⟩,?_⟩
+  · have nextIndices : ∀ i ∈ second.route, i < first.route.length := by
+      intro i selected
+      rw [routeSize,common]
+      exact List.mem_range.mp (b.routing.1.mem_iff.mp selected)
+    rw [b.route,a.route]
+    exact route_map_assoc input first.route second.route nextIndices
+  · simp only [framedEvents,joined,Array.toList_append,Array.toList_map,List.map_append,List.map_map]
+    apply congrArg (framedEvents first input ++ ·)
+    apply List.map_congr_left
+    intro event present
+    exact (transport_assoc input first.route event (by
+      simpa only [routeSize,common] using b.routing.2 event present)).symm.trans (by rw [a.route])
+
+theorem Framed.tensor {first second : CircuitTrace.Trace} {input outLeft outRight : List Nat}
+    (a : Framed first (input.take first.width) outLeft)
+    (b : Framed second (input.drop first.width) outRight) :
+    Framed (CircuitTrace.tensor first second) input (outLeft ++ outRight) ∧
+      framedEvents (CircuitTrace.tensor first second) input =
+        framedEvents first (input.take first.width) ++ framedEvents second (input.drop first.width) := by
+  have split : first.width ≤ input.length := by
+    have w := a.width
+    simp only [List.length_take] at w
+    omega
+  refine ⟨⟨?_,routing_tensor first second a.routing b.routing,?_⟩,?_⟩
+  · have suffix := b.width
+    simp only [List.length_drop] at suffix
+    change first.width+second.width = input.length
+    omega
+  · simp only [CircuitTrace.tensor,List.map_append,List.map_map]
+    rw [a.route,b.route]
+    apply congrArg₂ List.append
+    · apply List.map_congr_left
+      intro i member
+      exact take_index input (List.mem_range.mp (a.routing.1.mem_iff.mp member))
+    · exact List.map_congr_left (fun i _ => drop_index input first.width i)
+  · simp only [framedEvents,CircuitTrace.tensor,Array.toList_append,Array.toList_map,List.map_append,List.map_map]
+    apply congrArg₂ List.append
+    · apply List.map_congr_left
+      intro event member
+      exact (transport_take input first.width event (a.routing.2 event member)).symm
+    · exact List.map_congr_left (fun event _ => (transport_drop input first.width event).symm)
+
+theorem Framed.identity (input : List Nat) : Framed (CircuitTrace.identity input.length) input input :=
+  ⟨rfl,HierarchicalCircuitTrace.identity_routing _, (select_all input).symm⟩
+
+theorem Framed.atomic (input : List Nat) (index : Nat) :
+    Framed (CircuitTrace.atomic index input.length) input input ∧
+      framedEvents (CircuitTrace.atomic index input.length) input = [⟨index,input⟩] := by
+  refine ⟨⟨rfl,?_,(select_all input).symm⟩,?_⟩
+  · simp [HierarchicalCircuitTrace.Routing,CircuitTrace.atomic]
+  · simp [framedEvents,CircuitTrace.atomic,CircuitTrace.transport,select_all]
+
+theorem Framed.gather (input positions output : List Nat) (count : positions.length = input.length)
+    (distinct : positions.Nodup) (gathered : positions.mapM (fun i => input[i]?) = some output) :
+    Framed ⟨input.length,positions,#[]⟩ input output := by
+  have placed := placed_route #[] ⟨input,0⟩ positions output count distinct gathered
+  exact ⟨placed.width,placed.routing,placed.route⟩
+
+theorem Framed.initial {trace : CircuitTrace.Trace} {n : Nat} {output : List Nat}
+    (framed : Framed trace (List.range n) output) :
+    trace.width = n ∧ trace.route = output ∧ framedEvents trace (List.range n) = trace.events.toList := by
+  have width : trace.width = n := by simpa using framed.width
+  refine ⟨width,?_,?_⟩
+  · have fixed : trace.route.map (Layout.indexAt (List.range n)) = trace.route :=
+      map_fixed trace.route _ (fun i h => range_index n i (by
+        rw [← width]
+        exact List.mem_range.mp (framed.routing.1.mem_iff.mp h)))
+    exact (framed.route.trans fixed).symm
+  · unfold framedEvents
+    conv => rhs; rw [← List.map_id trace.events.toList]
+    apply List.map_congr_left
+    intro event found
+    exact identity_transport n event (by rw [← width]; exact framed.routing.2 event found)
+
 end Qleisli.HierarchicalCircuitTraceStream
