@@ -47,6 +47,10 @@
         ],
         [
           "python3",
+          "scripts/test_stage_stdlib_api.py"
+        ],
+        [
+          "python3",
           "scripts/test_ci_rust_producers.py"
         ],
         [

@@ -3,6 +3,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -276,7 +277,8 @@ def verify_crate(root, crate, compiler, candidate):
             "crate std differs from the candidate stdlib")
 
 
-def qualify(root, companion, kernel, crate, candidate, compiler, pin):
+@contextmanager
+def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, names):
     crate_sha, kernel_sha = file_digest(crate), file_digest(kernel)
     verify_crate(root, crate, compiler, candidate)
     require(clean_candidate(companion)["commit"] == pin["commit"],
@@ -288,7 +290,6 @@ def qualify(root, companion, kernel, crate, candidate, compiler, pin):
     require(manifest["package"]["version"] == pin["version"] and
             manifest["workspace"]["dependencies"]["qleisli"] == f"={compiler}",
             "companion version or exact Qleisli dependency differs")
-    names = ("qlirgo", pin["linter"], "qlifmt", "qlidoc")
     with tempfile.TemporaryDirectory(prefix="qleisli-maintained-pair-") as directory:
         work = Path(directory).resolve()
         package, tools = work / "qleisli", work / "companion"
@@ -302,7 +303,8 @@ def qualify(root, companion, kernel, crate, candidate, compiler, pin):
         cargo = ["cargo", "--config", "patch.crates-io.qleisli.path=" + json.dumps(str(package))]
         subprocess.run([*cargo, "update", "-p", "qleisli"], cwd=tools, env=env, check=True)
         validate_linked_lock(lock, (tools / "Cargo.lock").read_text(), compiler)
-        host = subprocess.check_output(["rustc", "-vV"], text=True, env=env).split("host: ")[1].splitlines()[0]
+        rustc = subprocess.check_output(["rustc", "-vV"], text=True, env=env).strip()
+        host = rustc.split("host: ")[1].splitlines()[0]
         metadata = json_object(subprocess.check_output(
             [*cargo, "metadata", "--locked", "--format-version=1", "--filter-platform", host],
             cwd=tools, env=env), "linked companion packages")
@@ -314,24 +316,49 @@ def qualify(root, companion, kernel, crate, candidate, compiler, pin):
                        cwd=tools, env=env, check=True)
         binaries = target / "debug"
         tool_shas = {name: file_digest(binaries / name) for name in names}
+        linked_lock_sha = file_digest(tools / "Cargo.lock")
+        identity = dict(candidate=candidate, crate_sha256=crate_sha, kernel_sha256=kernel_sha,
+                        companion_commit=pin["commit"], companion_lock_sha256=pin["lock_sha256"],
+                        linked_lock_sha256=linked_lock_sha, tools=tool_shas, rustc=rustc)
+        yield binaries, package, identity
+        require(file_digest(crate) == crate_sha and file_digest(kernel) == kernel_sha and
+                file_digest(tools / "Cargo.lock") == linked_lock_sha and
+                tool_shas == {name: file_digest(binaries / name) for name in names},
+                "paired inputs changed during qualification")
+
+
+def qualify(root, companion, kernel, crate, candidate, compiler, pin):
+    names = ("qlirgo", pin["linter"], "qlifmt", "qlidoc")
+    with qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, names) as (binaries, package, identity):
         result = audit_maintained(root, binaries, kernel, pin["version"], pin["linter"])
         std = result["projects"][0]
         source = package / std["source_root"]
-        destination = work / "public"
+        destination = package.parent / "public"
         doc = tool_result(binaries / "qlidoc", [str(source), "--output", str(destination)],
-                          "qlidoc", 1, "doc", tool_shas["qlidoc"], compiler, pin["version"],
+                          "qlidoc", 1, "doc", identity["tools"]["qlidoc"], compiler, pin["version"],
                           dict(PATH=str(binaries), QLEISLI_KERNEL=str(kernel)))
-        require(doc["source_count"] == len(std["files"]) and
-                doc["source_id"] == std["lint"]["source_id"] and not doc["document_private_items"],
+        require(doc["source_count"] == len(std["files"]) and doc["source_id"] == std["lint"]["source_id"]
+                and doc["document_private_items"] is False,
                 "qlidoc checked a different source inventory")
-        require(file_digest(crate) == crate_sha and file_digest(kernel) == kernel_sha and
-                tool_shas == {name: file_digest(binaries / name) for name in names},
-                "paired inputs changed during qualification")
-        return dict(result, candidate=candidate, crate_sha256=crate_sha, tools=tool_shas,
-                    companion_commit=pin["commit"], companion_lock_sha256=pin["lock_sha256"],
-                    linked_lock_sha256=file_digest(tools / "Cargo.lock"),
-                    stdlib_doc=dict(source_id=doc["source_id"], source_count=doc["source_count"],
-                                    files=inventory(destination)))
+        return dict(result, **identity, stdlib_doc=dict(source_id=doc["source_id"],
+                    source_count=doc["source_count"], files=inventory(destination)))
+
+
+def qualification_inputs(root, crate, package_report):
+    candidate = clean_candidate(root)
+    hosted = os.environ.get("GITHUB_ACTIONS") == "true"
+    require(not hosted or package_report is not None, "hosted qualification requires the same-run package report")
+    context = capture_context(root, os.environ) if hosted else None
+    if package_report is not None:
+        report = read_package_report(package_report, os.environ.get("PACKAGE_REPORT_SHA256"), candidate)
+        crate = package_artifact(package_report, report, "crate")
+    return candidate, context, crate.resolve()
+
+
+def require_same_candidate(root, candidate, context):
+    require(clean_candidate(root) == candidate, "candidate changed during paired qualification")
+    if context is not None:
+        require(capture_context(root, os.environ) == context, "hosted qualification context changed")
 
 
 def main():
@@ -354,20 +381,11 @@ def main():
         require(args.companion and args.kernel and args.output and (args.crate or args.package_report),
                 "provide a companion checkout, exact crate, kernel and output")
         require(not args.output.resolve().is_relative_to(root), "write reports outside the audited tree")
-        identity = clean_candidate(root)
-        hosted = os.environ.get("GITHUB_ACTIONS") == "true"
-        if hosted:
-            require(args.package_report, "hosted audit requires the same-run package report")
-            context = capture_context(root, os.environ)
-        crate = args.crate
-        if args.package_report:
-            report = read_package_report(args.package_report, os.environ.get("PACKAGE_REPORT_SHA256"), identity)
-            crate = package_artifact(args.package_report, report, "crate")
-        result = qualify(root, args.companion.resolve(), args.kernel.resolve(), crate.resolve(),
+        identity, context, crate = qualification_inputs(root, args.crate, args.package_report)
+        result = qualify(root, args.companion.resolve(), args.kernel.resolve(), crate,
                          identity, compiler, pin)
-        require(clean_candidate(root) == identity, "candidate changed during the maintained-source audit")
-        if hosted:
-            require(capture_context(root, os.environ) == context, "hosted audit context changed")
+        require_same_candidate(root, identity, context)
+        if context is not None:
             result["context"] = context
         write_json(args.output, result)
         return 0 if result["status"] == "passed" else 1
