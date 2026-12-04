@@ -18,6 +18,7 @@ development milestones from the scope of their evidence.
 - Add the sized positive Fourier transform `std::transform::qft`. The
   `qft2` and `qft3` wrappers preserve their existing tuple interfaces and
   exact phase (#353).
+- Implement `std::gate::t` through `phase[1,3]` on the original Bit owner (#353).
 - Compare two checked ordinary hierarchy instruments in Lean using exact
   coherent operators, ordered zero preparation and ordered readout (#353).
 - Group each QFT stage's phases into an ordinary typed gradient to reduce

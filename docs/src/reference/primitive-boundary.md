@@ -596,14 +596,14 @@ resolve.
 
 The **bundled library** is the set of seven ordinary source modules that the
 compiler embeds under `std::`. It has 25 public definitions, six transparent
-prelude reexports and four private helpers. The helpers serve reflection,
-scalar phase, parameterized phase and packed CNOT.
+prelude reexports and three private helpers. The helpers serve reflection,
+parameterized phase and packed CNOT.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |
 | `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft`, `qft2`, `qft3` | Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters. |
 | `std::reflection`, `stdlib/src/reflection.qli` | `reflect_uniform2` | Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private `nonzero2` is a normal basis helper. Hadamard comes from ordinary transform source. |
-| `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
+| `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T applies `phase[1,3]` to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
 | `std::state`, `stdlib/src/state.qli` | `init0`, `reset` | `init0` is the ordinary explicit singleton-to-Bit preparation. `reset` is an observing discard followed by a preparation. The original owner, the phase and the complete reference instrument are retained. |
 | `std::structure`, `stdlib/src/structure.qli` | `permute_axes`, `transpose_axes`, `empty`, `consume_empty` | The structural two-axis map `[1,0]` and statically indexed register transpositions, with exact phase +1 and no physical gate instructions. The explicit introduction and the explicit elimination of a zero-width Bits owner use singleton basis maps. |
 | `std::measurement`, `stdlib/src/measurement.qli` | `measure_x`, `measure_z2`, `parity_zz` | Complete destructive X and Z instruments and a nondestructive data-parity measurement, with their original owner and result trees and their reference behavior. |

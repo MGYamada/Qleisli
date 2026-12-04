@@ -167,7 +167,7 @@ Rules:
 ## Inventory
 
 The standard library has 7 bundled ordinary modules. They expose 25 public
-definitions and 6 transparent prelude reexports, and they contain 4 private
+definitions and 6 transparent prelude reexports, and they contain 3 private
 helpers.
 
 | Module | Public definitions | Private helpers |
@@ -175,7 +175,7 @@ helpers.
 | `std::transform` | 4: `hadamard2`, `qft`, `qft2`, `qft3` | None |
 | `std::reflection` | 1: `reflect_uniform2` | `nonzero2`, a classical predicate |
 | `std::measurement` | 3: `measure_x`, `measure_z2`, `parity_zz` | None |
-| `std::gate` | 11: `id`, `x`, `z`, `s`, `sdg`, `t`, `tdg`, `cnot`, `toffoli`, `controlled_phase`, `swap` | `scalar_eighth`, a scalar phase; `phase_leaf`, a parameterized phase; `cnot_pair`, a packed CNOT |
+| `std::gate` | 11: `id`, `x`, `z`, `s`, `sdg`, `t`, `tdg`, `cnot`, `toffoli`, `controlled_phase`, `swap` | `phase_leaf`, a parameterized phase; `cnot_pair`, a packed CNOT |
 | `std::state` | 2: `init0`, `reset` | None |
 | `std::structure` | 4: `permute_axes`, `transpose_axes`, `empty`, `consume_empty` | None |
 | `std::prelude` | None. The module reexports `id`, `x`, `z`, `t` and `cnot` of `std::gate`, and `init0` of `std::state`. | None |
@@ -317,7 +317,7 @@ Rules:
 | `std::gate::z` | `pub unitary fn z(q: Q<Bit>) -> Q<Bit>` | Z, the half-turn phase `phase[1,1]` |
 | `std::gate::s` | `pub unitary fn s(q: Q<Bit>) -> Q<Bit>` | S, the quarter-turn phase `phase[1,2]` |
 | `std::gate::sdg` | `pub unitary fn sdg(q: Q<Bit>) -> Q<Bit>` | S†, as `adjoint(s)` |
-| `std::gate::t` | `pub unitary fn t(q: Q<Bit>) -> Q<Bit>` | T, exactly `diag(1, exp(i*pi/4))`. The body controls the scalar phase on a fresh `Q<Unit>` owner and explicitly consumes that owner. It adds no physical wire. |
+| `std::gate::t` | `pub unitary fn t(q: Q<Bit>) -> Q<Bit>` | T, exactly `diag(1, exp(i*pi/4))`, from `phase[1,3]` on the original Bit owner. |
 | `std::gate::tdg` | `pub unitary fn tdg(q: Q<Bit>) -> Q<Bit>` | T†, as `adjoint(t)` |
 | `std::gate::cnot` | `pub unitary fn cnot(control: Q<Bit>, target: Q<Bit>) -> (Q<Bit>, Q<Bit>)` | Ordinary controlled X with phase +1. The arguments and returned owners both follow control, then target. |
 | `std::gate::toffoli` | `pub unitary fn toffoli(a: Q<Bit>, b: Q<Bit>, c: Q<Bit>) -> ((Q<Bit>,Q<Bit>),Q<Bit>)` | Ordinary control of a packed CNOT. Both controls keep their basis labels. The target flips if and only if both controls are one, with phase +1 and no additional physical wire. |
@@ -331,26 +331,15 @@ Rules:
 
 #### The exact phase of `t`
 
-This section says how the body of `t` obtains its exact phase. The private
-scalar helper `scalar_eighth` has the exact meaning `zeta_8 I_Unit`. Coherent
-control of that helper gives `diag(1,zeta_8)` on the retained Bit. The
-zero-width target is a logical owner: the body introduces it with `unit(())`
-and consumes it with `finish`.
+Applying `phase[1,3]` to the input fixes `|0>` and multiplies `|1>` by
+`zeta_8`. It returns the original Bit owner and allocates no auxiliary.
 
 Rules:
 
-- The absence of physical wires does not imply a zero synthesis cost or a
-  zero gate cost.
 - A body that applies the scalar directly to `Q<Bit>` gives `zeta_8 I_Bit`.
   That body must fail an exact T request.
 - `global_phase_eighth` is the bare scalar primitive. `phase_eighth` is not an
   alias.
-
-> **Implementation note.** The body of `t` keeps a `CircuitAction::Contract`
-> dependency. The terminal OpenQASM 3 exporter and the terminal QIR Base
-> exporter expand the retained circuit of that dependency. They preserve the
-> ordered axes, the control polarity and the adjoints before they lower to
-> target gates.
 
 ### `std::state`
 
