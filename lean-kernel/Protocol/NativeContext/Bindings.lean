@@ -162,6 +162,31 @@ theorem run_hierarchy_equivalence_binding (product : String) (bytes : ByteArray)
 
 #print axioms run_hierarchy_equivalence_binding
 
+/-- Bind both original instrument checks and their exact comparison to one
+execution-scoped packet and work allowance. -/
+theorem run_hierarchy_instrument_equivalence_binding (product : String) (bytes : ByteArray)
+    (decision : Decision .hierarchyInstrumentEquivalence) (work left : Nat)
+    (ok : (run .hierarchyInstrumentEquivalence product bytes).run work = (.ok decision,left)) :
+    ∃ packet input middle after,
+      Packet.read bytes = .ok packet ∧ decision.edition = packet.edition ∧
+      decision.scope = .execution ∧ CheckedHierarchyInstrumentEquivalence.read bytes = .ok input ∧
+      decision.value.paradigm = input.paradigm ∧
+      CheckedHierarchyInstrumentEquivalence.SideBinding input.source input.paradigm
+        decision.value.source work middle ∧
+      CheckedHierarchyInstrumentEquivalence.SideBinding input.output input.paradigm
+        decision.value.output middle after ∧
+      (Hierarchical.SparseControlAccess.checkEqual decision.value.source.action
+        decision.value.output.action).run after = (.ok decision.value.exactOperator,left) ∧
+      (reply .hierarchyInstrumentEquivalence work (.ok decision) left).lines.drop 6 =
+        [decision.value.paradigm.name,toString (work-left)] := by
+  obtain ⟨packet,parsed,_,edition,scope,checked,registered⟩ := run_binding _ _ _ _ _ _ (by decide) ok
+  obtain ⟨input,middle,after,framed,paradigm,source,output,comparison⟩ :=
+    CheckedHierarchyInstrumentEquivalence.run_binding bytes decision.value work left checked
+  exact ⟨packet,input,middle,after,parsed,edition,scope.trans registered.symm,framed,
+    paradigm,source,output,comparison,rfl⟩
+
+#print axioms run_hierarchy_instrument_equivalence_binding
+
 theorem run_hierarchy_openqasm_resources (product : String) (bytes : ByteArray)
     (decision : Decision .hierarchyOpenQasm) (work left : Nat)
     (ok : (run .hierarchyOpenQasm product bytes).run work = (.ok decision,left)) :

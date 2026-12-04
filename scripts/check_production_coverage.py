@@ -1539,6 +1539,7 @@ NATIVE_DISPATCH = {
     '--coefficient-check': '.coefficient',
     '--hierarchy-coefficient-check': '.hierarchyCoefficient',
     '--hierarchy-equivalence-check': '.hierarchyEquivalence',
+    '--hierarchy-instrument-equivalence-check': '.hierarchyInstrumentEquivalence',
     '--hierarchy-openqasm-check': '.hierarchyOpenQasm',
     '--qirf-contract': '.contract',
     '--carrier-pure-check': '.carrierPure',
@@ -2272,10 +2273,12 @@ PATHS['hierarchy-coefficient-admission'] = path_rule(
          'hierarchy_inclusion_checks_the_retained_pure_and_instrument_views')])
 
 PATHS['hierarchy-equivalence'] = path_rule(
-    'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-equivalence-check', [
+    'native-hierarchy-check', 'hierarchy-coefficient',
+    '--hierarchy-equivalence-check --hierarchy-instrument-equivalence-check', [
         ('src/interchange/hierarchical/equivalence.rs', [
             'pub fn check_exact_equivalence_native', 'comparison_side(source)?',
-            'comparison_side(output)?', 'checked.execution()?.view(&[])?',
+            'comparison_side(output)?', 'instrument_side(source)?', 'instrument_side(output)?',
+            'bridge::decode_instrument(checked.payload(), request)?', 'checked.execution()?.view(&[])?',
             'native_context::parse(reply, self.edition, mode, scope)?']),
         ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyEquivalence.lean', [
             'CheckedHierarchy.Modes.checkMode .request input.original input.view true',
@@ -2283,13 +2286,26 @@ PATHS['hierarchy-equivalence'] = path_rule(
             'SparseControlAccess.action HierarchicalFinite.readLeaf packet.artifact',
             'SparseControlAccess.checkEqual source.action output.action',
             'theorem run_binding ']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyInstrumentEquivalence.lean', [
+            'checkMode .instrument input.original input.view true',
+            'CheckedHierarchyCoefficient.coreAdmitted paradigm inspected.core',
+            'geometry source.packet.request = geometry output.packet.request',
+            'Readout.requestedAxes request.readout',
+            'SparseControlAccess.checkEqual source.action output.action',
+            'theorem run_binding ']),
         ('lean-kernel/Protocol/NativeContext/Bindings.lean', [
-            'theorem run_hierarchy_equivalence_binding ']),
+            'theorem run_hierarchy_equivalence_binding ',
+            'theorem run_hierarchy_instrument_equivalence_binding ']),
         ('lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean', [
             'evaluate evaluation (readLeaf leaf) artifact Limits.maxDepth entry',
+            'theorem compose_reference ',
             'source.signature = output.signature', 'chargeComparison output']),
     ], [('src/interchange/hierarchical/equivalence.rs',
-         'compared_hierarchies_use_exact_sparse_coefficients_and_original_views')])
+         'compared_hierarchies_use_exact_sparse_coefficients_and_original_views'),
+        ('src/interchange/hierarchical/equivalence.rs',
+         'instrument_comparison_binds_ordered_readout_and_original_views'),
+        ('src/frontend/specialize/qpe.rs',
+         'standard_fourier_preserves_the_exact_observing_estimation_operator')])
 
 PATHS['hierarchy-openqasm-realization'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-openqasm-check', [

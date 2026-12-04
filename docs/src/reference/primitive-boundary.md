@@ -595,13 +595,13 @@ lists its modules and gives the rules by which the imports of a program
 resolve.
 
 The **bundled library** is the set of seven ordinary source modules that the
-compiler embeds under `std::`. It has 24 public definitions, six transparent
-prelude reexports and five private helpers. The helpers serve reflection,
-scalar phase, parameterized phase, packed CNOT and fixed Bit identity.
+compiler embeds under `std::`. It has 25 public definitions, six transparent
+prelude reexports and four private helpers. The helpers serve reflection,
+scalar phase, parameterized phase and packed CNOT.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |
-| `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft2`, `qft3` | Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width. |
+| `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft`, `qft2`, `qft3` | Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters. |
 | `std::reflection`, `stdlib/src/reflection.qli` | `reflect_uniform2` | Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private `nonzero2` is a normal basis helper. Hadamard comes from ordinary transform source. |
 | `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
 | `std::state`, `stdlib/src/state.qli` | `init0`, `reset` | `init0` is the ordinary explicit singleton-to-Bit preparation. `reset` is an observing discard followed by a preparation. The original owner, the phase and the complete reference instrument are retained. |

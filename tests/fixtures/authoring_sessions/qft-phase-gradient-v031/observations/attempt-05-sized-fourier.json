@@ -1,0 +1,10 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-qft-cutover/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/structural_sweep"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T06:14:26.309434+00:00",
+  "transcript": "width=1 structural_work=54844 exact_leaf_work=368\nwidth=2 structural_work=132263 exact_leaf_work=809\nwidth=3 structural_work=228971 exact_leaf_work=1335\nwidth=4 structural_work=334394 exact_leaf_work=1920\nwidth=5 structural_work=448788 exact_leaf_work=2572\nwidth=6 structural_work=572409 exact_leaf_work=3299\nwidth=7 structural_work=705513 exact_leaf_work=4109\nwidth=8 structural_work=848356 exact_leaf_work=5010\n"
+}

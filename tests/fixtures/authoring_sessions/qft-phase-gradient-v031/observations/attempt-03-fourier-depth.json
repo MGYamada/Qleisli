@@ -1,0 +1,18 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-qft-cutover/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "python3",
+    "scripts/run_kernel_tests.py",
+    "--",
+    "cargo",
+    "test",
+    "--locked",
+    "--test",
+    "qft_hierarchy",
+    "stdlib_fourier_matches_the_original_complete_operator_in_both_domains"
+  ],
+  "exit_code": 101,
+  "recorded_utc": "2026-12-04T06:08:58.005287+00:00",
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-lab.HcVwyGM0)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.15s\n     Running tests/qft_hierarchy.rs (target/debug/build/qleisli/969b9e30c382734a/out/qft_hierarchy-969b9e30c382734a)\n\nrunning 1 test\ntest stdlib_fourier_matches_the_original_complete_operator_in_both_domains ... FAILED\n\nfailures:\n\n---- stdlib_fourier_matches_the_original_complete_operator_in_both_domains stdout ----\n\nthread 'stdlib_fourier_matches_the_original_complete_operator_in_both_domains' (3067946) panicked at tests/qft_hierarchy.rs:49:18:\ncalled `Result::unwrap()` on an `Err` value: Error { code: \"limit\", module: Some(\"std::transform\"), span: Span { start: 735, end: 736 }, message: \"combined concrete traversal depth exceeds 64\", boundary: None, location: None }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    stdlib_fourier_matches_the_original_complete_operator_in_both_domains\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 2.17s\n\nerror: test failed, to rerun pass `--test qft_hierarchy`\n"
+}

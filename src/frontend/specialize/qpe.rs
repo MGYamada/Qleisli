@@ -253,9 +253,21 @@ mod tests {
         String::from_utf8(output.stdout).unwrap()
     }
     fn source(n: u32, m: u32, j: u32) -> HierarchyProposal {
-        source_with_fourier(n, m, j, None)
+        source_with_fourier(n, m, j, None, "measurement::qpe")
     }
-    fn source_with_fourier(n: u32, m: u32, j: u32, fourier: Option<&str>) -> HierarchyProposal {
+    #[derive(Clone, Copy)]
+    enum FourierSource<'a> {
+        Fixture(&'a str),
+        Standard,
+    }
+
+    fn source_with_fourier(
+        n: u32,
+        m: u32,
+        j: u32,
+        fourier: Option<FourierSource<'_>>,
+        entry: &str,
+    ) -> HierarchyProposal {
         let modules = [
             ("measurement", "corpus/sized/measured_qpe/measurement.qli"),
             (
@@ -269,14 +281,18 @@ mod tests {
             ("evolution", "corpus/sized/qualtran_qpe/evolution.qli"),
         ]
         .into_iter()
+        .filter(|(name, _)| *name != "fourier" || !matches!(fourier, Some(FourierSource::Standard)))
         .map(|(name, path)| {
-            let body = if name == "fourier" {
-                fourier.map(str::to_owned)
-            } else {
-                None
-            }
-            .unwrap_or_else(|| current_source_text(path));
-            let body = if name == "fourier" {
+            let body = match (name, fourier) {
+                ("fourier", Some(FourierSource::Fixture(body))) => body.to_owned(),
+                _ => current_source_text(path),
+            };
+            let body = if name == "estimation" && matches!(fourier, Some(FourierSource::Standard)) {
+                assert_eq!(body.matches("use fourier::fourier;").count(), 1);
+                assert_eq!(body.matches("fourier[m]").count(), 1);
+                body.replace("use fourier::fourier;", "use std::transform::qft;")
+                    .replace("fourier[m]", "qft[m]")
+            } else if name == "fourier" {
                 // Preserve historical QFT bytes; translate only this test input.
                 let old = "fourier[static n: Nat]";
                 assert_eq!(body.matches(old).count(), 1);
@@ -288,7 +304,7 @@ mod tests {
         ParsedProgram::parse(crate::edition::Edition::E2026, modules)
             .unwrap()
             .instantiate(
-                "measurement::qpe",
+                entry,
                 BTreeMap::from([("n".into(), n), ("m".into(), m)]),
                 BTreeMap::from([(
                     "U".into(),
@@ -457,15 +473,22 @@ mod tests {
         let delayed = current_source_text(
             "tests/fixtures/frontend_v030/qfor/current/tests/fixtures/frontend_v030/ordinary-type-cutover/current/sized_clients/delayed_fourier.qli",
         );
+        let standard = FourierSource::Standard;
+        let delayed = FourierSource::Fixture(&delayed);
         for m in [2, 3] {
             let textbook = source(1, m, 1);
             // This detached provider is fixed before building the reordered
             // circuit. Existing native QPE tests separately check its phase
             // against the low-bit mathematical formula and mutate the provider.
             let provider = frozen_provider(&textbook);
-            let reordered = source_with_fourier(1, m, 1, Some(delayed.as_str()));
+            let reordered = source_with_fourier(1, m, 1, Some(delayed), "measurement::qpe");
+            let standard_qft = source_with_fourier(1, m, 1, Some(standard), "measurement::qpe");
             let mut outcomes = vec![];
-            for (variant, proposal) in [("textbook", &textbook), ("delayed", &reordered)] {
+            for (variant, proposal, fourier) in [
+                ("textbook", &textbook, None),
+                ("delayed", &reordered, Some(delayed)),
+                ("standard", &standard_qft, Some(standard)),
+            ] {
                 let binding = proposal.qpe_binding(&provider).unwrap();
                 if let Some(directory) = std::env::var_os("QLEISLI_QPE_PERF_PROPOSALS") {
                     let directory = std::path::PathBuf::from(directory);
@@ -492,7 +515,7 @@ mod tests {
                     Ok(checked) => {
                         proposal
                             .validate_initialization_moves(checked.instrument())
-                            .unwrap();
+                            .unwrap_or_else(|error| panic!("n=1,m={m},variant={variant}: {error}"));
                         let input = [[0.3, 0.2], [0.4, -0.1], [-0.2, 0.5], [0.1, 0.3]];
                         let output = checked
                             .instrument()
@@ -525,12 +548,7 @@ mod tests {
                                 );
                             }
                         }
-                        let changed = source_with_fourier(
-                            1,
-                            m,
-                            2,
-                            (variant == "delayed").then_some(delayed.as_str()),
-                        );
+                        let changed = source_with_fourier(1, m, 2, fourier, "measurement::qpe");
                         let changed_binding = changed.qpe_binding(&provider).unwrap();
                         let error = kernel
                             .check_qpe_instrument(
@@ -550,12 +568,94 @@ mod tests {
                 });
             }
             println!(
-                "named QPE n=1,m={m}: textbook {:?}, delayed {:?}",
-                outcomes[0], outcomes[1]
+                "named QPE n=1,m={m}: textbook {:?}, delayed {:?}, standard {:?}",
+                outcomes[0], outcomes[1], outcomes[2]
             );
             assert_eq!(outcomes[0], outcomes[1]);
         }
     }
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn standard_fourier_preserves_the_exact_coherent_estimation_operator() {
+        use crate::interchange::native::CoefficientParadigm;
+
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").unwrap(),
+            crate::edition::Edition::E2026,
+        );
+        for (n, m) in [(1, 1), (1, 2), (1, 3), (2, 2)] {
+            let admit = |fourier, j| {
+                let proposal = source_with_fourier(n, m, j, fourier, "estimation::estimate");
+                kernel
+                    .check_against_native_in_paradigm(
+                        proposal.payload(),
+                        proposal.comparison_request(),
+                        CoefficientParadigm::RInfinity,
+                    )
+                    .unwrap_or_else(|error| panic!("n={n}, m={m}, j={j}: {error}"))
+            };
+            let original = admit(None, 1);
+            let standard = admit(Some(FourierSource::Standard), 1);
+            kernel
+                .check_exact_equivalence_native(&original, &standard)
+                .unwrap_or_else(|error| panic!("n={n}, m={m}: {error}"));
+            let wrong_provider = admit(Some(FourierSource::Standard), 2);
+            assert_eq!(
+                kernel
+                    .check_exact_equivalence_native(&original, &wrong_provider)
+                    .unwrap_err()
+                    .code,
+                "contract"
+            );
+        }
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn standard_fourier_preserves_the_exact_observing_estimation_operator() {
+        use crate::interchange::native::CoefficientParadigm;
+
+        let kernel = Kernel::new(
+            std::env::var_os("QLEISLI_KERNEL").unwrap(),
+            crate::edition::Edition::E2026,
+        );
+        let admit = |proposal: &HierarchyProposal, n, m| {
+            kernel
+                .check_instrument_native_in_paradigm(
+                    proposal.payload(),
+                    proposal.comparison_request(),
+                    CoefficientParadigm::RInfinity,
+                )
+                .unwrap_or_else(|error| panic!("n={n}, m={m}: {error}"))
+        };
+        for (n, m) in [(1, 1), (1, 2), (1, 3), (2, 2), (2, 3), (3, 3)] {
+            let original = admit(&source(n, m, 1), n, m);
+            let standard =
+                source_with_fourier(n, m, 1, Some(FourierSource::Standard), "measurement::qpe");
+            let standard = admit(standard.retained_source_proposal(), n, m);
+            let receipt = kernel
+                .check_exact_equivalence_native(&original, &standard)
+                .unwrap_or_else(|error| panic!("n={n}, m={m}: {error}"));
+            assert!(receipt.exact_work() > 0);
+            let wrong_provider =
+                source_with_fourier(n, m, 2, Some(FourierSource::Standard), "measurement::qpe");
+            let wrong_provider = admit(wrong_provider.retained_source_proposal(), n, m);
+            assert_eq!(
+                kernel
+                    .check_exact_equivalence_native(&original, &wrong_provider)
+                    .unwrap_err()
+                    .code,
+                "contract"
+            );
+        }
+    }
+
     #[cfg_attr(
         not(qleisli_native_tests),
         ignore = "native-kernel gate: requires QLEISLI_KERNEL"

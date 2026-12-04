@@ -11,6 +11,15 @@ development milestones from the scope of their evidence.
   presentation have separate limits. Coefficient normalization returns early
   for reduced inputs and caps the halving loop by the denominator exponent
   with the same exact result (#620).
+- Add the sized positive Fourier transform `std::transform::qft`. The
+  `qft2` and `qft3` wrappers preserve their existing tuple interfaces and
+  exact phase (#353).
+- Compare two checked ordinary hierarchy instruments in Lean using exact
+  coherent operators, ordered zero preparation and ordered readout (#353).
+- Group each QFT stage's phases into an ordinary typed gradient to reduce
+  the structural work of checking measured QPE (#353).
+- Index nonzero row entries during exact sparse matrix multiplication and prove
+  equality with the complete ordered dot product (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

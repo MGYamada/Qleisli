@@ -25,8 +25,8 @@ explains the remaining qargo pairing/record, stale-content identity and
 
 The compiler embeds seven ordinary [source modules](../src). They comprise
 `std::transform`, `std::reflection`, `std::measurement`, `std::gate`,
-`std::structure`, `std::state` and `std::prelude`, with twenty-four public
-definitions and five private helpers. Their edition manifest is
+`std::structure`, `std::state` and `std::prelude`, with twenty-five public
+definitions and four private helpers. Their edition manifest is
 embedded in the distribution too. It reads no installed qargo executable to use
 them. Their mathematical admission rules, exact contracts and path migration
 are specified by the [stdlib Reference](../../docs/src/reference/stdlib.md);

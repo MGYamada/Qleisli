@@ -27,10 +27,15 @@ private def fromLegacy (value : Semantics.Exact.Scalar) : WorkM Coefficient :=
   checked (RInfScalar.checkedFromLegacy coordinates) fun result h =>
     (RInfScalar.checkedFromLegacy_canonical coordinates result h).1
 
-private def add (a b : Coefficient) : WorkM Coefficient := do
+private abbrev DotSum := { value : Coefficient // value.val.terms.length ≤ RInfScalar.maxTerms }
+
+private def add (a b : Coefficient) : WorkM DotSum := do
   exactWork (Exact.charge (1 + a.val.terms.length + b.val.terms.length))
-  checked (RInfScalar.checkedAdd a.val b.val) fun result =>
-    RInfScalar.checkedAdd_canonical a.val b.val result a.property b.property
+  match h : RInfScalar.checkedAdd a.val b.val with
+  | .ok value => return ⟨⟨value, RInfScalar.checkedAdd_canonical a.val b.val value a.property b.property h⟩,
+      RInfScalar.checkedAdd_term_capacity a.val b.val value h⟩
+  | .error .capacity => throw .limit
+  | .error .invalidWire => throw .request
 
 private def mul (a b : Coefficient) : WorkM Coefficient := do
   let left := a.val.terms
@@ -98,12 +103,188 @@ private def phase (interface : Interface) (target j k bits : Nat) : WorkM Matrix
   Matrix.tabulate (2^bits) (2^bits) fun row col => pure
     (if row != col then zero else if bit col position == 0 then one else value)
 
+private def hasZeroOperand (left right : Coefficient) : Bool :=
+  left.val.terms.isEmpty || right.val.terms.isEmpty
+
+private theorem zeroOperand_value (sum : DotSum) (left right : Coefficient)
+    (empty : hasZeroOperand left right = true) :
+    (do let product ← RInfScalar.checkedMul left.val right.val
+        RInfScalar.checkedAdd sum.val.val product) = .ok sum.val.val := by
+  unfold hasZeroOperand at empty
+  simp only [RInfScalar.checkedMul, empty, ↓reduceIte, bind, Except.bind]
+  exact RInfScalar.checkedAdd_zero_right sum.val.val sum.property
+
+private def dotStep (sum : DotSum) (left right : Coefficient) : WorkM DotSum := do
+  if hasZeroOperand left right then
+    -- Inspect both supports. A zero product leaves the bounded sum untouched.
+    exactWork (Exact.charge 2)
+    return sum
+  else add sum.val (← mul left right)
+
+private def referenceStep (sum : RInfScalar.Scalar)
+    (left right : Coefficient) : Except RInfScalar.Error RInfScalar.Scalar := do
+  let product ← RInfScalar.checkedMul left.val right.val
+  RInfScalar.checkedAdd sum product
+
+private theorem add_result (left right : Coefficient) (sum : DotSum) (work leftWork : Nat)
+    (ok : (add left right).run work = (.ok sum,leftWork)) :
+    RInfScalar.checkedAdd left.val right.val = .ok sum.val.val := by
+  obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ ok
+  split at rest
+  next value result =>
+    cases rest
+    exact result
+  next => cases rest
+  next => cases rest
+
+private theorem checked_result (result : Except RInfScalar.Error RInfScalar.Scalar)
+    (canonical : ∀ value, result = .ok value → value.Canonical)
+    (output : Coefficient) (work leftWork : Nat)
+    (ok : (checked result canonical).run work = (.ok output,leftWork)) :
+    result = .ok output.val := by
+  cases result with
+  | ok value => cases ok; rfl
+  | error error => cases error <;> cases ok
+
+private theorem mul_result (left right output : Coefficient) (work leftWork : Nat)
+    (ok : (mul left right).run work = (.ok output,leftWork)) :
+    RInfScalar.checkedMul left.val right.val = .ok output.val := by
+  obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ ok
+  exact checked_result _ _ _ _ _ rest
+
+private theorem dotStep_result (sum output : DotSum) (left right : Coefficient) (work leftWork : Nat)
+    (ok : (dotStep sum left right).run work = (.ok output,leftWork)) :
+    referenceStep sum.val.val left right = .ok output.val.val := by
+  unfold dotStep at ok
+  split at ok
+  next empty =>
+    obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ ok
+    cases rest
+    exact zeroOperand_value sum left right empty
+  next =>
+    obtain ⟨product,remaining,multiplied,added⟩ := bind_success _ _ _ _ _ ok
+    simp only [referenceStep, mul_result _ _ _ _ _ multiplied, bind, Except.bind]
+    exact add_result _ _ _ remaining _ added
+
+private def support (entry : Nat → Coefficient) (indices : List Nat) : List (Nat × Coefficient) :=
+  indices.filterMap fun index =>
+    let value := entry index
+    if value.val.terms.isEmpty then none else some (index, value)
+
+private theorem support_fold_result (left right : Nat → Coefficient) (indices : List Nat)
+    (sum output : DotSum) (work leftWork : Nat)
+    (ok : ((support left indices).foldlM
+      (fun sum (k, a) => dotStep sum a (right k)) sum).run work = (.ok output,leftWork)) :
+    indices.foldlM (fun sum k => referenceStep sum (left k) (right k)) sum.val.val =
+      .ok output.val.val := by
+  induction indices generalizing sum work with
+  | nil =>
+    cases ok
+    rfl
+  | cons index rest ih =>
+    by_cases empty : (left index).val.terms.isEmpty = true
+    · have restOK : ((support left rest).foldlM
+          (fun sum (k, a) => dotStep sum a (right k)) sum).run work = (.ok output,leftWork) := by
+        simpa only [support, List.filterMap_cons, empty, ↓reduceIte] using ok
+      have unchanged : referenceStep sum.val.val (left index) (right index) = .ok sum.val.val :=
+        zeroOperand_value sum (left index) (right index) (by simp [hasZeroOperand,empty])
+      simpa only [List.foldlM_cons, unchanged, bind, Except.bind] using ih sum work restOK
+    · have processed : (do
+          let next ← dotStep sum (left index) (right index)
+          (support left rest).foldlM (fun sum (k, a) => dotStep sum a (right k)) next).run work =
+          (.ok output,leftWork) := by
+        simpa only [support,List.filterMap_cons,empty, ↓reduceIte,List.foldlM_cons] using ok
+      obtain ⟨next,middle,step,tail⟩ := bind_success _ _ _ _ _ processed
+      have advanced := dotStep_result sum next (left index) (right index) _ _ step
+      simpa only [List.foldlM_cons,advanced,bind,Except.bind] using ih next middle tail
+
+private def rowSupport (matrix : Matrix) (row : Nat) : List (Nat × Coefficient) :=
+  support (matrix.entry row) (List.range matrix.cols)
+
+private def rowTable (left : Matrix) : Array (List (Nat × Coefficient)) :=
+  (List.range left.rows).toArray.map (rowSupport left)
+
+private def composeCell (support : Array (List (Nat × Coefficient))) (right : Matrix)
+    (row col : Nat) : WorkM Coefficient := do
+  let sum ← (support[row]?.getD []).foldlM
+    (fun sum (k, a) => dotStep sum a (right.entry k col)) ⟨zero, by decide⟩
+  return sum.val
+
 private def compose (left right : Matrix) : WorkM Matrix := do
   guard (left.cols == right.rows) .request
-  Matrix.tabulate left.rows right.cols fun row col =>
-    (List.range left.cols).foldlM (fun sum k => do
-      let product ← mul (left.entry row k) (right.entry k col)
-      add sum product) zero
+  guard (Exact.matrixValid left.rows left.cols && Exact.matrixValid right.rows right.cols) .limit
+  -- Inspect each original left entry and store its index and coefficient
+  -- together when nonzero. Keep the ascending inner-index order.
+  exactWork (Exact.charge (2 * left.rows * left.cols))
+  Matrix.tabulate left.rows right.cols (composeCell (rowTable left) right)
+
+/-- Reference dot product over every inner coordinate in ascending order. -/
+def referenceEntry (left right : Matrix) (row col : Nat) : Except RInfScalar.Error RInfScalar.Scalar :=
+  (List.range left.cols).foldlM
+    (fun sum k => referenceStep sum (left.entry row k) (right.entry k col)) RInfScalar.zero
+
+private theorem composeCell_reference (left right : Matrix) (row col : Nat)
+    (inRange : row < left.rows) (result : Coefficient) (work leftWork : Nat)
+    (ok : (composeCell (rowTable left) right row col).run work = (.ok result,leftWork)) :
+    referenceEntry left right row col = .ok result.val := by
+  unfold composeCell at ok
+  simp only [rowTable, Array.getElem?_map, List.getElem?_toArray, List.getElem?_range inRange,
+    Option.map_some, Option.getD_some, rowSupport] at ok
+  obtain ⟨sum,after,folded,returned⟩ := bind_success _ _ _ _ _ ok
+  have same := (pure_success sum.val result after leftWork returned).1
+  subst result
+  exact support_fold_result (left.entry row) (fun k => right.entry k col)
+    (List.range left.cols) _ sum work after folded
+
+private theorem mapM_reference {α : Type} (indices : List α)
+    (cell : α → WorkM Coefficient) (reference : α → Except RInfScalar.Error RInfScalar.Scalar)
+    (cells : List Coefficient) (work leftWork : Nat)
+    (each : ∀ i ∈ indices, ∀ result before after,
+      (cell i).run before = (.ok result,after) → reference i = .ok result.val)
+    (ok : (indices.mapM cell).run work = (.ok cells,leftWork)) :
+    indices.mapM reference = .ok (cells.map Subtype.val) := by
+  induction indices generalizing cells work leftWork with
+  | nil =>
+    have same := (pure_success [] cells work leftWork (by simpa only [List.mapM_nil] using ok)).1
+    subst cells
+    rfl
+  | cons i rest ih =>
+    simp only [List.mapM_cons] at ok
+    obtain ⟨value,middle,computed,h⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨others,after,remaining,h⟩ := bind_success _ _ _ _ _ h
+    have same := (pure_success (value :: others) cells after leftWork h).1
+    subst cells
+    have first := each i (List.mem_cons_self ..) value _ _ computed
+    have tail := ih others middle after (fun k hk => each k (List.mem_cons_of_mem _ hk)) remaining
+    simp [List.mapM_cons, first, tail, bind, Except.bind, pure, Except.pure]
+
+/-- Every accepted product cell equals the complete scalar fold over the
+original operands in the same order, with the checked dimensions. -/
+theorem compose_reference (left right result : Matrix) (work leftWork : Nat)
+    (ok : (compose left right).run work = (.ok result,leftWork)) :
+    left.cols = right.rows ∧ result.rows = left.rows ∧ result.cols = right.cols ∧
+      (List.range (left.rows * right.cols)).mapM
+        (fun index => referenceEntry left right (index / right.cols) (index % right.cols)) =
+      .ok (result.entries.toList.map Subtype.val) := by
+  obtain ⟨_,_,shape,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨cells,middle,cellsOK,returned⟩ := bind_success _ _ _ _ _ h
+  have same := (pure_success ⟨left.rows,right.cols,cells.toArray⟩ result middle leftWork returned).1
+  subst result
+  refine ⟨beq_iff_eq.mp (guard_success _ _ _ _ shape).1,rfl,rfl,?_⟩
+  rw [List.toList_toArray]
+  apply mapM_reference _ _ _ _ _ _ _ cellsOK
+  intro index member value before after checked
+  have inRange : index / right.cols < left.rows := by
+    apply Nat.div_lt_of_lt_mul
+    rw [Nat.mul_comm]
+    exact List.mem_range.mp member
+  exact composeCell_reference left right _ _ inRange value before after checked
+
+#print axioms compose_reference
 
 private def tensor (left right : Matrix) : WorkM Matrix :=
   Matrix.tabulate (left.rows * right.rows) (left.cols * right.cols) fun row col =>

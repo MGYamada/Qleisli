@@ -391,7 +391,7 @@ fn semantic_stdlib_modules_are_bundled_source_with_private_helpers() {
 fn semantic_stdlib_public_paths_resolve_without_retired_namespace_aliases() {
     let root = TempRoot::new();
     for (module, names) in [
-        ("transform", &["hadamard2", "qft2", "qft3"][..]),
+        ("transform", &["hadamard2", "qft", "qft2", "qft3"][..]),
         ("reflection", &["reflect_uniform2"][..]),
         ("measurement", &["measure_x", "measure_z2", "parity_zz"][..]),
         ("state", &["init0", "reset"][..]),

@@ -1,0 +1,76 @@
+//! Coherent Hadamard and positive-phase Fourier transformations.
+//! Fourier basis labels are little-endian and include output reversal.
+use std::structure::consume_empty;
+use std::structure::empty;
+use std::structure::transpose_axes;
+/// Apply H tensor H to a two-bit register, preserving both owners and order.
+/// This unitary has no input-state promise and uses no auxiliary.
+pub unitary fn hadamard2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    join(h(a), h(b))
+}
+unitary fn phase_gradient[const precision: Nat, const width: Nat](
+    q: Q<Bits<width>>
+) -> Q<Bits<width>> requires precision >= width {
+    if static width == 0 {
+        q
+    } else {
+        let (high, low) = take_bit[width, width - 1](q);
+        let high = phase[1, precision + 1 - width](high);
+        let low = phase_gradient[precision, width - 1](low);
+        put_bit[width, width - 1](high, low)
+    }
+}
+
+unitary fn fourier_staircase[const precision: Nat, const width: Nat](
+    q: Q<Bits<width>>
+) -> Q<Bits<width>> requires precision >= width {
+    if static width == 0 {
+        q
+    } else {
+        let (high, low) = take_bit[width, width - 1](q);
+        let high = h(high);
+        let (high, low) = if static width >= 2 {
+            controlled(power(phase_gradient[precision, width - 1], 2^(precision - width)))(high, low)
+        } else {
+            (high, low)
+        };
+        let low = fourier_staircase[precision, width - 1](low);
+        put_bit[width, width - 1](high, low)
+    }
+}
+
+/// Apply F[y,x] = exp(2*pi*i*x*y/2^n)/sqrt(2^n) on every input.
+/// Axis zero has weight one and the transform includes output reversal.
+pub unitary fn qft[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
+    let q = fourier_staircase[n, n](q);
+    qfor static low in 0 .. n carry register = q {
+        yield if static low + low + 2 <= n {
+            transpose_axes[n, low, n - 1 - low](register)
+        } else {
+            register
+        };
+    }
+}
+/// F4 on the original ordered pair. Its first bit has weight one.
+pub unitary fn qft2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let register = put_bit[2, 1](b, put_bit[1, 0](a, empty()));
+    let register = qft[2](register);
+    let (b, rest) = take_bit[2, 1](register);
+    let (a, empty) = take_bit[1, 0](rest);
+    consume_empty(empty);
+    join(a, b)
+}
+/// F8 on the original nested pair. In ((a,b),c), a has weight one.
+pub unitary fn qft3(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (ab, c) = split(q);
+    let (a, b) = split(ab);
+    let register = put_bit[3, 2](c, put_bit[2, 1](b, put_bit[1, 0](a, empty())));
+    let register = qft[3](register);
+    let (c, rest) = take_bit[3, 2](register);
+    let (b, rest) = take_bit[2, 1](rest);
+    let (a, empty) = take_bit[1, 0](rest);
+    consume_empty(empty);
+    join(join(a, b), c)
+}

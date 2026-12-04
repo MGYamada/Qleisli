@@ -10,7 +10,8 @@ use crate::interchange::native_packet::{self, Scope, View};
 use crate::interchange::process::TransportLimits;
 use crate::interchange::{Error, Result};
 
-/// Exact operator equality on the checked pure hierarchy interface.
+/// Exact operator equality on the checked hierarchy interface. Comparing two
+/// instruments also establishes identical zero preparation and ordered readout.
 /// The handle retains both original execution contexts.
 #[derive(Debug)]
 pub struct CheckedHierarchyEquivalence<'a> {
@@ -46,8 +47,9 @@ impl<'a> CheckedHierarchyEquivalence<'a> {
 }
 
 impl Kernel {
-    /// Recheck the original composition requests and execution views, then
-    /// compare the two complete exact operators in their shared coefficient domain.
+    /// Recheck the original requests and execution views in their shared
+    /// coefficient domain. For instruments, also compare the ordered preparation
+    /// and readout interfaces around the complete exact coherent operators.
     pub fn check_exact_equivalence_native<'a>(
         &self,
         source: &'a NativeChecked,
@@ -68,9 +70,27 @@ impl Kernel {
                     "hierarchy equivalence requires one shared explicit coefficient domain",
                 )
             })?;
-        let (source_payload, source_view) = comparison_side(source)?;
-        let (output_payload, output_view) = comparison_side(output)?;
-        let mut header = *b"QHE1\0\0\0\0";
+        let (mode, mut header, (source_payload, source_view), (output_payload, output_view)) =
+            match (source.is_instrument(), output.is_instrument()) {
+                (false, false) => (
+                    Mode::HierarchyEquivalence,
+                    *b"QHE1\0\0\0\0",
+                    comparison_side(source)?,
+                    comparison_side(output)?,
+                ),
+                (true, true) => (
+                    Mode::HierarchyInstrumentEquivalence,
+                    *b"QHI1\0\0\0\0",
+                    instrument_side(source)?,
+                    instrument_side(output)?,
+                ),
+                _ => {
+                    return Err(Error::new(
+                        "unsupported",
+                        "hierarchy comparison needs matching profiles",
+                    ));
+                }
+            };
         header[4] = paradigm.wire_tag();
         let original = pair_frame(&header, &source_payload, &output_payload)?;
         let graph = pair_frame(b"QHG1", &source_view, &output_view)?;
@@ -85,7 +105,6 @@ impl Kernel {
         let checker = std::fs::canonicalize(&self.executable).map_err(|error| {
             Error::new("io", format!("cannot start Lean native checker: {error}"))
         })?;
-        let mode = Mode::HierarchyEquivalence;
         let exact_work = TransportLimits::HIERARCHY_REQUEST.invoke(
             &checker,
             packet,
@@ -142,6 +161,21 @@ pub(super) fn comparison_side(checked: &NativeChecked) -> Result<(Vec<u8>, Vec<u
     if decoded.fourier_width.is_some() {
         return Err(unsupported());
     }
+    Ok((decoded.bridge, checked.execution()?.view(&[])?))
+}
+
+fn instrument_side(checked: &NativeChecked) -> Result<(Vec<u8>, Vec<u8>)> {
+    let unsupported = || {
+        Error::new(
+            "unsupported",
+            "exact instrument comparison requires an ordinary execution-scoped instrument request",
+        )
+    };
+    if checked.candidate().is_some() || checked.context.scope() != Scope::Execution {
+        return Err(unsupported());
+    }
+    let request = checked.request().ok_or_else(unsupported)?;
+    let decoded = bridge::decode_instrument(checked.payload(), request)?;
     Ok((decoded.bridge, checked.execution()?.view(&[])?))
 }
 
@@ -315,6 +349,18 @@ mod tests {
         assert_eq!(small.paradigm(), CoefficientParadigm::R3);
         assert_eq!(receipt.exact_work(), small.exact_work());
 
+        let seven = admit(
+            "pub unitary fn turn(q: Q<Bits<7>>) -> Q<Bits<7>> { q }",
+            wide,
+        );
+        assert_eq!(
+            kernel
+                .check_exact_equivalence_native(&seven, &seven)
+                .unwrap_err()
+                .code,
+            "limit"
+        );
+
         assert_eq!(trace.requests.len(), 1);
         assert_eq!(
             trace.requests[0].obligation,
@@ -355,6 +401,75 @@ mod tests {
         );
 
         source.execution = identity.execution;
+        assert_eq!(
+            kernel
+                .check_exact_equivalence_native(&source, &output)
+                .unwrap_err()
+                .code,
+            "decoded_view"
+        );
+    }
+
+    #[cfg_attr(
+        not(qleisli_native_tests),
+        ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+    )]
+    #[test]
+    fn instrument_comparison_binds_ordered_readout_and_original_views() {
+        let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+        let program = r#"
+            pub observe fn route(left: Q<Bit>, right: Q<Bit>) -> Bits<2> {
+                let left = h(left);
+                let low = measure_z(left);
+                let high = measure_z(right);
+                prepend_bit[1](low, prepend_bit[0](high, empty_bits()))
+            }
+        "#;
+        let admit = |source: &str| {
+            let proposal =
+                ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
+                    .unwrap()
+                    .instantiate("main::route", Default::default(), Default::default())
+                    .unwrap()
+                    .elaborate()
+                    .unwrap()
+                    .lower()
+                    .unwrap();
+            kernel
+                .check_instrument_native_in_paradigm(
+                    proposal.payload(),
+                    proposal.comparison_request(),
+                    CoefficientParadigm::RInfinity,
+                )
+                .unwrap()
+        };
+        let mut source = admit(program);
+        let output = admit(program);
+        let swapped = admit(&program.replace(
+            "let low = measure_z(left);\n                let high = measure_z(right);",
+            "let low = measure_z(right);\n                let high = measure_z(left);",
+        ));
+        let (result, trace) =
+            verification_trace::capture(|| kernel.check_exact_equivalence_native(&source, &output));
+        let receipt = result.unwrap();
+        assert!(std::ptr::eq(receipt.source(), &source));
+        assert!(std::ptr::eq(receipt.output(), &output));
+        assert_eq!(trace.requests.len(), 1);
+        assert_eq!(
+            trace.requests[0].obligation,
+            "--hierarchy-instrument-equivalence-check"
+        );
+        assert_eq!(trace.requests[0].scope, Some("execution"));
+        assert_eq!(trace.requests[0].decision, "equivalent");
+        assert_eq!(
+            kernel
+                .check_exact_equivalence_native(&source, &swapped)
+                .unwrap_err()
+                .code,
+            "contract"
+        );
+
+        source.execution = swapped.execution;
         assert_eq!(
             kernel
                 .check_exact_equivalence_native(&source, &output)
