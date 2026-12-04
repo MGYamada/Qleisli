@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -243,13 +243,13 @@ form. This holds even when the error is in an unused declaration.</li>
 definition is requested, the result is an eligibility failure with a
 location. The original body is not skipped, and the failure is not a
 fallback source approval.</li>
-<li>Both loaders add the eight ordinary source modules of the fixed registry and
+<li>Both loaders add the seven ordinary source modules of the fixed registry and
 validate its edition-2026 manifest. The bundled modules undergo the same
 common judgment as caller source.</li>
 <li>Each loader applies its byte policy to bundled bytes before copying or
 parsing. A module placed under <code>std::</code> is exempt from no check.</li>
-<li>The selected loader reserves all eight bundled module slots. It accepts 1
-through 56 supplied modules. <a href="#status-and-limits">Status and limits</a> gives
+<li>The selected loader reserves all seven bundled module slots. It accepts 1
+through 57 supplied modules. <a href="#status-and-limits">Status and limits</a> gives
 its byte limits.</li>
 </ul>
 <blockquote>
@@ -512,6 +512,39 @@ does not excuse an invalid inner count or the closed contract of a child.</li>
 This rule does not change static-Nat literals, and it infers no quantum
 owner from a numeral.</li>
 </ul>
+<h3 id="exact-coefficient-and-phase-syntax"><a class="header" href="#exact-coefficient-and-phase-syntax">Exact coefficient and phase syntax</a></h3>
+<p>Applying <code>phase[j,k]</code> to <code>q</code> in the selected hierarchy specifies the exact
+turn <code>j / 2^k</code>. Static expressions supply the integer operands. The
+compiler retains the original source and exact operands for checking. The
+native execution view carries the exact operands of the checked artifact.
+<a href="execution-view.html">Execution-view encoding</a></p>
+<p>Human-facing notation can favor familiar mathematical expressions.
+Canonical notation for generated programs and phase tables favors explicit
+exact data. Both surfaces use one semantic representation for the selected
+paradigm and one admission check in Lean. Equivalent literals must lower to
+the same exact value. A generator must be able to print, parse and print
+canonical data again with deterministic text and no loss of exact values.</p>
+<p>One candidate for canonical generated source uses a hexadecimal significand
+and a binary exponent. Read the digits at their full written precision as
+<code>s * 2^e</code>, with a signed integer exponent. For example, <code>0x8p-6</code> and
+<code>0x1p-3</code> both denote exactly 1/8. The source can keep either significand.
+The spelling and span stay available for diagnostics. Canonicalization of the
+exact value for Lean admission and equality follows the sparse scalar rules.</p>
+<p>The lexical boundary preserves the original spelling and source location.
+From lexing through admission, use integers, exact rationals or another
+specified exact representation. A future decimal literal needs an exact
+meaning derived from its digits and scale. Numerical execution and optional
+display can use <code>f32</code> or <code>f64</code> after exact admission. Approximate display
+values carry no semantic authority.</p>
+<p>Report values outside the selected coefficient domain with
+<code>coefficient_domain</code>. Syntax and capacity failures have separate diagnostics.
+An admission diagnostic identifies the selected domain and the source
+location of the exact input. A numerical rendering can accompany the
+exact value in tooling output.</p>
+<p>Additional literal forms await a stable coefficient interface. An externally
+synthesized QSVT table supplies exact phase data once its dyadic literals
+are written. The algorithm’s relationship to the synthesis target belongs
+to the algorithm specification.</p>
 <h2 id="bindings-patterns-and-evaluation-order"><a class="header" href="#bindings-patterns-and-evaluation-order">Bindings, patterns and evaluation order</a></h2>
 <p>A pattern names the parts of a value where a program binds it: in a
 parameter, a <code>let</code> or a fold carry. This section gives the rules for
@@ -1640,7 +1673,7 @@ concrete profiles and the proof status.</p>
 <tr><th>Limit</th><th>Value</th><th>Applies to</th></tr>
 </thead>
 <tbody>
-<tr><td>Supplied modules</td><td>1 through 56. The eight bundled modules count toward the 64-module ceiling.</td><td>Selected loader</td></tr>
+<tr><td>Supplied modules</td><td>1 through 57. The seven bundled modules count toward the 64-module ceiling.</td><td>Selected loader</td></tr>
 <tr><td>Source bytes</td><td>64 KiB for each module and 1 MiB in aggregate. The bundled modules count toward the aggregate.</td><td>Selected loader</td></tr>
 <tr><td>Tokens</td><td>10,000 non-EOF tokens</td><td>Selected loader</td></tr>
 <tr><td>Block-comment depth</td><td>64</td><td>Selected loader</td></tr>
@@ -1978,6 +2011,14 @@ source-preservation proof, a formal guarantee or a native acceptance claim.</li>
 </ul>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <ul>
+<li>The exact source syntax policy connects coefficient paradigms and their
+canonical scalar representation to the edition 2026 exactness rule and
+QSVT phase data.
+<a href="https://github.com/MGYamada/Qleisli/issues/314">Syntax policy</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/309">Coefficient paradigms</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/339">Canonical scalar representation</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/311">Edition 2026 exact semantics</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/313">QSVT phase boundary</a></li>
 <li>This chapter describes the scanner and the parser of <code>0.3.0-beta</code>.</li>
 <li>The common frontend is the decision of
 <a href="https://github.com/MGYamada/Qleisli/issues/32">Issue #32</a>: one scanner,

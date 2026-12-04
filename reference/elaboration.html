@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -1084,14 +1084,12 @@ proposal. The graph, dependency, source and shared-work capacities apply.</p>
 </blockquote>
 <p>The project route accepts this program, which uses the two-argument form.
 <code>main</code> returns <code>(1,1)</code> with probability one:</p>
-<pre><code class="language-qli">use std::basis::and2;
-use std::basis::xor2;
-use std::state::init0;
+<pre><code class="language-qli">use std::state::init0;
 
 use std::gate::x;
 use std::gate::z;
 
-classical fn predicate((a,b): (Bit,Bit)) -&gt; Bit { xor2(and2(a, b), 0) }
+classical fn predicate((a,b): (Bit,Bit)) -&gt; Bit { (a and b) xor 0 }
 observe fn main() -&gt; (Bit, Bit) {
     let q = join(h(init0()), x(init0()));
     let q = with_computed(q, predicate) { |a| z(a) };

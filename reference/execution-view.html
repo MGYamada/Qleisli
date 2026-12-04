@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -302,9 +302,13 @@ each actual retained evidence alias against its proposed entry index.</p>
 </thead>
 <tbody>
 <tr><td><code>--qirf-native</code></td><td>0, 1, 2</td><td><a href="#the-finite-graph-view"><code>finite-graph</code></a>; in scope 2 also <a href="#the-caller-view"><code>caller-origin</code></a></td></tr>
+<tr><td><code>--qirf-r3-check</code>, <code>--qirf-r-infty-check</code></td><td>0, 1, 2</td><td>The same <code>finite-graph</code> and caller views, bound to explicit finite coefficient admission</td></tr>
 <tr><td><code>--qirf-contract</code></td><td>0, 1, 2</td><td><a href="#the-contract-view"><code>native-contract</code></a>; in scope 2 also <code>caller-origin</code></td></tr>
 <tr><td><code>--hierarchy-pending</code>, <code>--hierarchy-request-pending</code>, <code>--hierarchy-fourier-pending</code>, <code>--instrument-pending</code>, <code>--qpe-instrument-pending</code></td><td>0, 1</td><td><a href="#the-hierarchy-plan-view"><code>hierarchy-plan</code></a></td></tr>
 <tr><td><code>--hierarchy-control-pending</code></td><td>1</td><td><code>hierarchy-plan</code></td></tr>
+<tr><td><code>--hierarchy-coefficient-check</code></td><td>1</td><td><code>hierarchy-plan</code> with a checked coefficient domain</td></tr>
+<tr><td><code>--hierarchy-equivalence-check</code></td><td>1</td><td>Two <code>hierarchy-plan</code> views with one shared coefficient domain</td></tr>
+<tr><td><code>--hierarchy-openqasm-check</code></td><td>1</td><td>Original <code>hierarchy-plan</code> for an exact literal OpenQASM gate realization</td></tr>
 <tr><td><code>--carrier-pure-check</code></td><td>1</td><td><a href="#the-carrier-view"><code>finite-carrier-pure-v1</code></a></td></tr>
 <tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-v2</code></a></td></tr>
 <tr><td><code>--engineering-openqasm-check</code></td><td>1</td><td><a href="#the-engineering-openqasm-view"><code>engineering-openqasm</code></a></td></tr>
@@ -319,12 +323,18 @@ each actual retained evidence alias against its proposed entry index.</p>
 <li>An envelope whose views or aliases do not match its scope is rejected with
 <code>format</code>.</li>
 <li>A mode rejects a scope outside its row with <code>format</code>. Hierarchy modes permit
-scopes 0 and 1, except <code>--hierarchy-control-pending</code>, which refuses scope 0.
+scopes 0 and 1 as shown in the table. Paired hierarchy views and hierarchy
+coefficient admission require execution scope.
 The standalone preparation and readout components permit only scope 0.</li>
 <li>Alias indices are proposals, not evidence.</li>
 <li>Execution requires two things: the immutable subject identity, and a native
 scope that is capable of execution. An inspection for identical bytes cannot
 substitute.</li>
+<li>A closed Raw body retained from a caller check can receive a fresh execution
+decision. Lean checks the original artifact, request and retained graph under
+the original coefficient selection. The resulting execution handle carries
+the graph view alone. Same-scope rechecks preserve the original caller view
+and aliases.</li>
 </ul>
 <h2 id="the-native-reply"><a class="header" href="#the-native-reply">The native reply</a></h2>
 <p>The native checker answers each request with one reply. A successful reply
@@ -617,6 +627,56 @@ descriptions include these walkers in the native comparison before retaining
 the same runtime objects for execution.</p>
 </blockquote>
 <h2 id="the-finite-graph-view"><a class="header" href="#the-finite-graph-view">The finite graph view</a></h2>
+<p><code>check</code>, <code>run</code>, <code>sample</code> and <code>emit-ir</code> on projects, and <code>verify-ir</code> on
+finite QIRF, use <code>R_infty</code> by default. Use <code>--paradigm=R_3</code> to restrict
+admission. Selected Raw source and <code>interop</code> use the same choice. This
+includes typed roots, imported QIRF and the admitted OpenQASM vocabulary.
+The QLR1 selector includes the native obligation and the domain, for example
+<code>--ordinary-root-check+R_infty</code>. Lean keeps the original artifact, request,
+and execution-view checks and returns the exact selector after success. The
+host matches the selector and the QLR1 digest before issuing the handle.
+The report names the domain confirmed by Lean. Rechecks retain the original
+domain and the complete original typed request.</p>
+<p>Finite QIRF carries the legacy four-coordinate domain, which embeds in both
+choices before sparse wire capacity limits apply. The Lean theorem
+<code>FiniteCoefficientEmbedding.legacy_basis_denotation</code> equates the two complex
+interpretations on all coordinate tuples, including their global phase.
+Higher dyadic phases use the selected hierarchy profile.</p>
+<p><code>native::Kernel::check_r3_inclusion</code> takes a live finite <code>R_3</code> execution
+handle. It submits the same artifact, complete original request and retained
+execution view with the <code>+R_3-inclusion</code> selector. Lean checks the original
+obligation in the same scope and establishes admission in both domains for
+each exact finite coefficient. Both interpretations use the same embedded
+basis terms. The inclusion handle records <code>R_infty</code> and the <code>R_3</code> inclusion
+source. Rechecking it repeats the inclusion selector.</p>
+<p>When the original scope is <code>caller</code>, the adapter also retains and sends the
+exact caller view and alias indices. Lean independently compares those
+aliases with the original evidence table. The method supports ordinary
+Raw execution and caller checks, and typed roots with a complete retained
+request view. Inspection scope supplies no execution handle for inclusion.</p>
+<p>For <code>leaf</code> and <code>pure-leaf</code> handles, Rust retains the original typed boundary
+and exact required matrix. Both <code>check_program</code> and <code>check_r3_inclusion</code>
+describe that request and the live finite graph together. Lean reruns the
+original contract and binds the returned result to the same request, ordered
+ports and graph. This also covers rectangular <code>pure-leaf</code> matrices.</p>
+<p>When migrating a finite artifact between QIRF versions, the Rust adapter
+submits the original and converted bytes under scope 1 with the same request
+and canonical <code>finite-graph</code> view. Lean independently reconstructs both
+packets and compares each graph to that view. The adapter checks its retained
+output allocations against the same view before returning the checked output.
+The comparison includes exact circuit steps and phase. Each invocation keeps
+its own work budget. A circuit rewrite needs its own exact correspondence check.</p>
+<p>For a change to the gate sequence, <code>native::Kernel::check_pure_replacement</code>
+checks the retained source view and the proposed output in the source’s
+explicit coefficient domain. The caller supplies each ordered boundary and
+one common exact operator matrix. Each fresh Lean check reconstructs the
+original body, checks the complete domain and codomain and the Gram matrix,
+then checks equality to the common matrix. The theorem
+<code>PureLeaf.Postcondition.same_requested_operator</code> gives equality of the
+resulting exact matrices, including global phase. The paired handle retains
+the two separately checked pure receipts. The second receipt authorizes only
+the output artifact and its own checked equation. Resource obligations apply
+to the actual resulting implementation and use the selected realization profile.</p>
 <p>The finite graph view describes what the host retains for a finite program:
 its tables of programs and function evidence, and the root that execution
 runs.</p>
@@ -833,7 +893,7 @@ order without quadratic list append.</p>
 <p><a id="hierarchy-plan-records"></a></p>
 <h2 id="the-hierarchy-plan-view"><a class="header" href="#the-hierarchy-plan-view">The hierarchy plan view</a></h2>
 <p>The hierarchy plan view describes the plan that the hierarchy runtime
-executes. The six hierarchy modes compare the record <code>hierarchy-plan</code> in
+executes. The hierarchy modes compare the record <code>hierarchy-plan</code> in
 scope 1. Each mode reads its own kind of original payload:</p>
 <div class="table-wrapper">
 <table>
@@ -850,6 +910,94 @@ scope 1. Each mode reads its own kind of original payload:</p>
 </tbody>
 </table>
 </div>
+<h3 id="coefficient-paradigm"><a class="header" href="#coefficient-paradigm">Coefficient paradigm</a></h3>
+<p>Selected hierarchy checks and runs accept <code>--paradigm=R_3</code> or
+<code>--paradigm=R_infty</code> with <code>--ir-profile=hierarchy</code> for pure requests and
+composed preparation, circuit and readout requests. Sampling a composed
+instrument accepts the same selection. The CLI also accepts <code>R_infinity</code>
+as an input alias. The result reports the paradigm confirmed by Lean
+as <code>coefficient_paradigm</code>. Pure and composed hierarchy requests default to
+<code>R_infty</code>. Named QPE retains its dedicated verification mode.</p>
+<p>The <code>--hierarchy-coefficient-check</code> mode reads two bytes before the
+original hierarchy payload. The first byte selects R₃ (0) or R∞ (1).
+The first byte can also request canonical R₃ inclusion into R∞ (2).
+The second byte selects a pure composition request (0), a source control
+request (1), a named Fourier request (2), or an instrument composition
+request (3). Each request uses its profile encoding for the original payload
+and execution view. The reply begins its profile fields with the checked
+paradigm and request code.
+The same QLR1 digest binds the tags, artifact, request, view and edition.</p>
+<p>Lean first checks the underlying request and compares its execution view.
+It reconstructs structural phases in the bounded canonical sparse carrier.
+R₃ admits reduced phase keys of exponent at most three. R∞ admits the
+supported sparse phases. In the selected hierarchy profile, literal <code>phase[j,k]</code>
+uses a 32-bit numerator, <code>k &lt;= 1000000</code>, and <code>j &lt; 2^k</code>. The compiler and
+Lean use the numerator’s bit length to validate this range. The compared view
+retains both literal coordinates, and Lean normalizes the phase into the
+sparse carrier before checking its domain. The legacy hierarchy paths retain
+the exponent cap of eight.</p>
+<p>An independent circuit request can use a different dyadic literal for
+the same phase turn. Lean checks the bounds of both literals and compares the
+exact dyadic values with the sparse phase-key comparator. For example,
+<code>phase[2,4]</code> matches a request for <code>phase[1,3]</code> under either explicit paradigm.
+The compared execution view keeps the literal coordinates from the actual
+artifact. Lean also compares the ordered interfaces and child obligations.</p>
+<p>In the coefficient-checking mode, Lean reconstructs each requested
+<code>ctrl</code> call’s action using canonical sparse coefficients. Checked finite
+leaves enter this action through the canonical R₃ embedding. Structural
+phases enter with their exact dyadic coordinates. The sector check requires
+every entry connecting distinct values of the original control axes to be
+zero. Matrix evaluation covers up to six qubits per interface and
+charges the shared exact-work allowance for traversing and combining
+coefficient supports.</p>
+<p>For a composed instrument, coefficient admission covers the actual pre-readout
+circuit and the independently supplied circuit meaning. The same native
+decision checks preparation, circuit correspondence, and ordered readout,
+and compares the execution view of all three stages.</p>
+<p>Canonical inclusion through <code>Kernel::check_r3_inclusion_native</code> takes a live
+explicit R₃ hierarchy decision and submits its original artifact and
+request to a fresh native check. The supplied execution view describes the
+plan retained by the source decision. It includes the original control roles
+for pure control requests and the preparation and readout for instruments.
+Lean compares this view, checks the R₃ restriction and binds the same
+checked hierarchy under R∞ through the shared exact representation. The
+target retains the same immutable plan. Inclusion replies carry the
+<code>R_3-inclusion</code> field before the hierarchy work counts. The retained target
+reports R∞ and the R₃ inclusion source.</p>
+<p><code>hierarchical::Kernel::check_exact_equivalence_native</code> takes two live pure
+composition decisions in the same coefficient domain and edition. A fresh
+<code>--hierarchy-equivalence-check</code> decision covers both original requests and
+both retained views in one QLR1-bound QLV3 execution envelope. The original
+section starts with <code>QHE1</code>, a little-endian <code>u32</code> domain tag (0 for R₃, 1 for
+R∞), and a little-endian <code>u32</code> length for the first payload. The graph
+section starts with <code>QHG1</code> and a little-endian <code>u32</code> length for the first
+view. Each section then carries the two nonempty byte sequences in order.</p>
+<p>Lean independently rechecks each original composition and reconstructs its
+QDV1 view. Comparison requires the same ordered quantum port bases and axes.
+Owner identities are checked within each original artifact. Lean evaluates
+both roots with canonical sparse coefficients and compares every exact matrix
+entry, including global phase. The two checks share the exact-work allowance
+and use the existing six-qubit matrix evaluation limit. A successful reply
+carries <code>equivalent</code>, the domain, and the exact work used. The Rust result
+retains both checked handles. Realization and resource-binding requests use
+their respective verification paths.</p>
+<p>The exact OpenQASM gate realization uses the original <code>hierarchy-plan</code> as its
+graph view. The original section starts with <code>QHT1</code> followed by four
+little-endian <code>u32</code> fields. They give the coefficient domain (0 for R₃,
+1 for R∞), the gate ceiling, the T/TDG ceiling, and the source payload
+length. The two nonempty sections that follow are the original pure hierarchy
+composition payload and the complete canonical OpenQASM gate definition.
+QLR1 binds this envelope including the source view, target and ceilings.</p>
+<p>Lean checks the original composition and independently compares the QDV1
+view. It checks the target’s ordered ports, compares the whole exact action
+including global phase, and counts literal gates from the same decoded target
+used for the comparison. The <code>realization-checked</code> reply carries the domain,
+target profile, exact work, wire count, gate count and T/TDG count in that order.</p>
+<p>A domain refusal uses <code>coefficient_domain</code>. The scan
+covers the checked definition and meaning tables and the request’s meaning
+graph or Fourier width. Finite leaves keep their previously checked R₃
+representation. The selected realization profile retains its existing
+capacity and evidence obligations.</p>
 <p>The plan records reuse the byte grammar and the exact <code>matrix</code> record above:</p>
 <div class="table-wrapper">
 <table>

@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4eac2e5d.js"></script>
@@ -1469,13 +1469,13 @@ form. This holds even when the error is in an unused declaration.</li>
 definition is requested, the result is an eligibility failure with a
 location. The original body is not skipped, and the failure is not a
 fallback source approval.</li>
-<li>Both loaders add the eight ordinary source modules of the fixed registry and
+<li>Both loaders add the seven ordinary source modules of the fixed registry and
 validate its edition-2026 manifest. The bundled modules undergo the same
 common judgment as caller source.</li>
 <li>Each loader applies its byte policy to bundled bytes before copying or
 parsing. A module placed under <code>std::</code> is exempt from no check.</li>
-<li>The selected loader reserves all eight bundled module slots. It accepts 1
-through 56 supplied modules. <a href="#status-and-limits-4">Status and limits</a> gives
+<li>The selected loader reserves all seven bundled module slots. It accepts 1
+through 57 supplied modules. <a href="#status-and-limits-4">Status and limits</a> gives
 its byte limits.</li>
 </ul>
 <blockquote>
@@ -1738,6 +1738,39 @@ does not excuse an invalid inner count or the closed contract of a child.</li>
 This rule does not change static-Nat literals, and it infers no quantum
 owner from a numeral.</li>
 </ul>
+<h3 id="exact-coefficient-and-phase-syntax"><a class="header" href="#exact-coefficient-and-phase-syntax">Exact coefficient and phase syntax</a></h3>
+<p>Applying <code>phase[j,k]</code> to <code>q</code> in the selected hierarchy specifies the exact
+turn <code>j / 2^k</code>. Static expressions supply the integer operands. The
+compiler retains the original source and exact operands for checking. The
+native execution view carries the exact operands of the checked artifact.
+<a href="#canonical-execution-view-encoding">Execution-view encoding</a></p>
+<p>Human-facing notation can favor familiar mathematical expressions.
+Canonical notation for generated programs and phase tables favors explicit
+exact data. Both surfaces use one semantic representation for the selected
+paradigm and one admission check in Lean. Equivalent literals must lower to
+the same exact value. A generator must be able to print, parse and print
+canonical data again with deterministic text and no loss of exact values.</p>
+<p>One candidate for canonical generated source uses a hexadecimal significand
+and a binary exponent. Read the digits at their full written precision as
+<code>s * 2^e</code>, with a signed integer exponent. For example, <code>0x8p-6</code> and
+<code>0x1p-3</code> both denote exactly 1/8. The source can keep either significand.
+The spelling and span stay available for diagnostics. Canonicalization of the
+exact value for Lean admission and equality follows the sparse scalar rules.</p>
+<p>The lexical boundary preserves the original spelling and source location.
+From lexing through admission, use integers, exact rationals or another
+specified exact representation. A future decimal literal needs an exact
+meaning derived from its digits and scale. Numerical execution and optional
+display can use <code>f32</code> or <code>f64</code> after exact admission. Approximate display
+values carry no semantic authority.</p>
+<p>Report values outside the selected coefficient domain with
+<code>coefficient_domain</code>. Syntax and capacity failures have separate diagnostics.
+An admission diagnostic identifies the selected domain and the source
+location of the exact input. A numerical rendering can accompany the
+exact value in tooling output.</p>
+<p>Additional literal forms await a stable coefficient interface. An externally
+synthesized QSVT table supplies exact phase data once its dyadic literals
+are written. The algorithm’s relationship to the synthesis target belongs
+to the algorithm specification.</p>
 <h2 id="bindings-patterns-and-evaluation-order"><a class="header" href="#bindings-patterns-and-evaluation-order">Bindings, patterns and evaluation order</a></h2>
 <p>A pattern names the parts of a value where a program binds it: in a
 parameter, a <code>let</code> or a fold carry. This section gives the rules for
@@ -2866,7 +2899,7 @@ concrete profiles and the proof status.</p>
 <tr><th>Limit</th><th>Value</th><th>Applies to</th></tr>
 </thead>
 <tbody>
-<tr><td>Supplied modules</td><td>1 through 56. The eight bundled modules count toward the 64-module ceiling.</td><td>Selected loader</td></tr>
+<tr><td>Supplied modules</td><td>1 through 57. The seven bundled modules count toward the 64-module ceiling.</td><td>Selected loader</td></tr>
 <tr><td>Source bytes</td><td>64 KiB for each module and 1 MiB in aggregate. The bundled modules count toward the aggregate.</td><td>Selected loader</td></tr>
 <tr><td>Tokens</td><td>10,000 non-EOF tokens</td><td>Selected loader</td></tr>
 <tr><td>Block-comment depth</td><td>64</td><td>Selected loader</td></tr>
@@ -3204,6 +3237,14 @@ source-preservation proof, a formal guarantee or a native acceptance claim.</li>
 </ul>
 <h2 id="history-1"><a class="header" href="#history-1">History</a></h2>
 <ul>
+<li>The exact source syntax policy connects coefficient paradigms and their
+canonical scalar representation to the edition 2026 exactness rule and
+QSVT phase data.
+<a href="https://github.com/MGYamada/Qleisli/issues/314">Syntax policy</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/309">Coefficient paradigms</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/339">Canonical scalar representation</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/311">Edition 2026 exact semantics</a>
+<a href="https://github.com/MGYamada/Qleisli/issues/313">QSVT phase boundary</a></li>
 <li>This chapter describes the scanner and the parser of <code>0.3.0-beta</code>.</li>
 <li>The common frontend is the decision of
 <a href="https://github.com/MGYamada/Qleisli/issues/32">Issue #32</a>: one scanner,
@@ -3351,6 +3392,16 @@ pointer note.</li>
 </ul>
 <p>Text errors and warnings escape control characters in paths and message text as
 <code>\u{...}</code>.</p>
+<h3 id="portable-artifact-verification"><a class="header" href="#portable-artifact-verification">Portable artifact verification</a></h3>
+<p>For <code>verify-ir</code>, <code>format</code> identifies malformed UTF-8, JSON, or schema in a
+QIRF artifact or caller request. <code>invalid_ir</code> identifies a failed structural
+check after decoding, such as an out-of-range dependency or a dependency
+cycle. A failed semantic requirement is <code>contract</code>, including a checked
+workspace restoration failure. The checker reports <code>limit</code> when a size or
+work bound prevents it from completing the check.</p>
+<p>These diagnostic codes describe the failure shown to the caller. The typed
+admission outcome identifies whether the checker issued a refusal for the
+exact request or whether setup or transport failed.</p>
 <h2 id="locations"><a class="header" href="#locations">Locations</a></h2>
 <p>A location names the original source bytes of the failure. Its fields depend on
 the route.</p>
@@ -5442,14 +5493,12 @@ proposal. The graph, dependency, source and shared-work capacities apply.</p>
 </blockquote>
 <p>The project route accepts this program, which uses the two-argument form.
 <code>main</code> returns <code>(1,1)</code> with probability one:</p>
-<pre><code class="language-qli">use std::basis::and2;
-use std::basis::xor2;
-use std::state::init0;
+<pre><code class="language-qli">use std::state::init0;
 
 use std::gate::x;
 use std::gate::z;
 
-classical fn predicate((a,b): (Bit,Bit)) -&gt; Bit { xor2(and2(a, b), 0) }
+classical fn predicate((a,b): (Bit,Bit)) -&gt; Bit { (a and b) xor 0 }
 observe fn main() -&gt; (Bit, Bit) {
     let q = join(h(init0()), x(init0()));
     let q = with_computed(q, predicate) { |a| z(a) };
@@ -5871,7 +5920,7 @@ effects.</li>
 <li>The common judgment covers every original declaration, owner rule, effect
 rule, capability, dependency and static branch. This includes private and
 unused declarations, both arms of a branch, the body of a loop with zero
-iterations and all eight ordinary bundled modules.</li>
+iterations and all seven ordinary bundled modules.</li>
 <li>The checker reports a source-semantic error before it decides whether the
 program is eligible for a concrete profile.</li>
 <li>An input that is a directory or a qrate and an input of explicit modules
@@ -6920,6 +6969,7 @@ module bindings. On this route, the commands <code>check</code>, <code>run</code
 <tr><td><code>--ir-profile=auto|raw|hierarchy</code></td><td>The IR and checker route</td></tr>
 <tr><td><code>--basis=N</code></td><td>The quantum input selector of a hierarchy execution</td></tr>
 <tr><td><code>--request=PATH</code> or <code>--qpe-provider=PATH</code></td><td>Check the hierarchy against a caller-supplied composition request or a named QPE provider. Supply at most one.</td></tr>
+<tr><td><code>--target-openqasm=PATH</code>, <code>--max-gates=N</code>, <code>--max-t-gates=N</code></td><td>With <code>check</code>, verify a pure hierarchy against an <a href="#exact-realization-of-a-pure-hierarchy-by-a-literal-gate">exact literal gate realization</a>.</td></tr>
 <tr><td><code>--shots=N</code> and <code>--seed=N</code></td><td>Sampling requires both. The shot count ranges from 1 through 1024.</td></tr>
 <tr><td><code>--output=PATH</code></td><td>Destination for <code>emit-proposal</code>.</td></tr>
 <tr><td><code>--lean-kernel</code>, with the alias <code>--kernel</code></td><td>The native checker. An explicitly configured <code>QLEISLI_KERNEL</code> also selects it.</td></tr>
@@ -12075,7 +12125,6 @@ common.</p>
 <tr><th>Namespace</th><th>An API belongs here if and only if …</th><th>Ordinary source</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis</code></td><td>Its defining contract is a total finite map on ordinary basis labels, with no quantum owner transition and no observation. Coherent use must satisfy the separate obligations of the enclosing construction.</td><td><code>stdlib/src/basis.qli</code></td></tr>
 <tr><td><code>std::transform</code></td><td>Its defining contract is a mathematical basis transform with an explicit whole-input operator and ordered coordinates, such as a Hadamard or a Fourier transformation. A contract defined as a reflection about a subspace belongs in <code>reflection</code>. A measurement belongs in <code>measurement</code>.</td><td><code>stdlib/src/transform.qli</code></td></tr>
 <tr><td><code>std::reflection</code></td><td>Its defining contract is a phase-fixed reflection about a specified state or subspace, including the exact projector, the sign and the owner interface. Being unitary alone is not this classification.</td><td><code>stdlib/src/reflection.qli</code></td></tr>
 <tr><td><code>std::measurement</code></td><td>Its defining mathematical operation is a complete measurement instrument with declared classical outcomes and residual quantum owners. This includes a destructive measurement and a measurement that retains data. An arbitrary observing routine is not enough.</td><td><code>stdlib/src/measurement.qli</code></td></tr>
@@ -12121,10 +12170,10 @@ after ordinary declarations and imports.</li>
 are not a prelude.</li>
 <li><code>std::quantum</code>, <code>std::observe</code>, <code>std::registers</code> and <code>std::classical</code> are
 retired without aliases.</li>
-<li>An ordinary module, including <code>std::basis</code>, has no primitive privilege.</li>
+<li>Ordinary standard-library modules have no primitive privilege.</li>
 </ul>
 <h2 id="inventory"><a class="header" href="#inventory">Inventory</a></h2>
-<p>The standard library has 8 bundled ordinary modules. They expose 26 public
+<p>The standard library has 7 bundled ordinary modules. They expose 24 public
 definitions and 6 transparent prelude reexports, and they contain 5 private
 helpers.</p>
 <div class="table-wrapper">
@@ -12133,7 +12182,6 @@ helpers.</p>
 <tr><th>Module</th><th>Public definitions</th><th>Private helpers</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis</code></td><td>2: <code>xor2</code>, <code>and2</code></td><td>None</td></tr>
 <tr><td><code>std::transform</code></td><td>3: <code>hadamard2</code>, <code>qft2</code>, <code>qft3</code></td><td><code>bit_identity</code>, a fixed Bit identity</td></tr>
 <tr><td><code>std::reflection</code></td><td>1: <code>reflect_uniform2</code></td><td><code>nonzero2</code>, a classical predicate</td></tr>
 <tr><td><code>std::measurement</code></td><td>3: <code>measure_x</code>, <code>measure_z2</code>, <code>parity_zz</code></td><td>None</td></tr>
@@ -12148,7 +12196,7 @@ helpers.</p>
 the six reexported members, their lookup priority and the explicit opt-out.</p>
 <p>Rules:</p>
 <ul>
-<li>A contract identifier, such as B001 or R003, names a source contract. It is
+<li>A contract identifier, such as R001 or R003, names a source contract. It is
 not a constitutional ledger entry and not a verification badge.</li>
 </ul>
 <h2 id="interfaces-and-contracts"><a class="header" href="#interfaces-and-contracts">Interfaces and contracts</a></h2>
@@ -12177,19 +12225,25 @@ with the identity on an external reference.</li>
 <li>No measurement result authorizes an implicit discard, a clean release, or
 inverse or controlled access.</li>
 </ul>
-<h3 id="stdbasis"><a class="header" href="#stdbasis"><code>std::basis</code></a></h3>
+<p><a id="std-basis-migration"></a></p>
+<h3 id="stdbasis-migration"><a class="header" href="#stdbasis-migration"><code>std::basis</code> migration</a></h3>
+<p>v0.3.1 removes the two public functions from the v0.3.0 <code>std::basis</code> module.
+Delete its imports and use the ordinary Bit operators.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Path</th><th>Declaration</th><th>Contract</th></tr>
+<tr><th>v0.3.0 call</th><th>v0.3.1 expression</th><th>Truth table for inputs <code>00</code>, <code>01</code>, <code>10</code>, <code>11</code></th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis::xor2</code></td><td><code>pub classical fn xor2(x: Bit, y: Bit) -&gt; Bit</code></td><td>B001: total XOR on the four pairs of input labels. The map is not injective on the product domain.</td></tr>
-<tr><td><code>std::basis::and2</code></td><td><code>pub classical fn and2(x: Bit, y: Bit) -&gt; Bit</code></td><td>B002: total AND on the four pairs of input labels. The map is not injective on the product domain.</td></tr>
+<tr><td><code>std::basis::xor2(x, y)</code></td><td><code>x xor y</code></td><td>B001: <code>0</code>, <code>1</code>, <code>1</code>, <code>0</code></td></tr>
+<tr><td><code>std::basis::and2(x, y)</code></td><td><code>x and y</code></td><td>B002: <code>0</code>, <code>0</code>, <code>0</code>, <code>1</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>Each function takes two arguments, not one pair.</p>
+<p>If operands are evaluated expressions, bind them once in the original order
+with <code>let</code> before applying the operator. Both maps are noninjective on the
+product domain. The <code>basis</code> expression, <code>Basis</code> constraint and separate
+coherent access and injectivity checks retain their existing contracts.</p>
 <h3 id="stdtransform"><a class="header" href="#stdtransform"><code>std::transform</code></a></h3>
 <div class="table-wrapper">
 <table>
@@ -12535,6 +12589,8 @@ does not report a completed same-commit release gate.</li>
 </ul>
 <h2 id="history-10"><a class="header" href="#history-10">History</a></h2>
 <ul>
+<li>v0.3.1 retired the public <code>std::basis</code> module and specified its Bit operator
+migration. <a href="https://github.com/MGYamada/Qleisli/issues/324">#324</a></li>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/317">#317</a> adopted the semantic
 namespaces, their admission rules and the path migration. The chapter was
 written as normative for the product version <code>0.3.0-beta</code>.</li>
@@ -13530,6 +13586,45 @@ the ideal requires a fresh check. A timeout or a refusal returns an error.</p>
 <p><strong>Implementation note.</strong> The execution view holds the original bytes, the
 decoded ordered instructions, the closed budgets and the fresh ideal graphs.</p>
 </blockquote>
+<h2 id="exact-realization-of-a-pure-hierarchy-by-a-literal-gate"><a class="header" href="#exact-realization-of-a-pure-hierarchy-by-a-literal-gate">Exact realization of a pure hierarchy by a literal gate</a></h2>
+<pre><code class="language-text">qleisli check --entry=main::turn --module=main=phase.qli \
+  --target-openqasm=implementation.qasm --max-gates=1 --max-t-gates=0 \
+  --paradigm=R_infty --format=json
+</code></pre>
+<p>For this invocation, <code>phase.qli</code> contains the selected unitary.</p>
+<pre><code class="language-qli">pub unitary fn turn(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    phase[1,3](phase[1,3](q))
+}
+</code></pre>
+<p><code>implementation.qasm</code> contains the complete gate definition.</p>
+<pre><code class="language-text">OPENQASM 3.0;
+include "stdgates.inc";
+gate implementation a {
+s a;
+}
+</code></pre>
+<p>Supply both ceilings with <code>--target-openqasm</code>. This option selects the exact
+hierarchy route for <code>check</code>. The <code>realization</code> result records the checked
+profile, the target path and SHA-256, and the resource counts and ceilings.
+The target check retains the source verification scope of the selected entry.</p>
+<p><code>hierarchical::Kernel::check_openqasm_gate_realization_native</code> takes a live
+pure hierarchy composition checked under an explicit coefficient paradigm,
+the complete canonical OpenQASM gate bytes, and ceilings for literal gates
+and T/TDG gates. It checks the <code>openqasm3-canonical-ordered-gate-r8-v1</code> target
+profile. Its gate grammar, eight-line and 1,024-byte limits, and ordered
+<code>Bit</code> or <code>(Bit, Bit)</code> boundary are those specified for the literal OpenQASM
+gate definition above. Formal <code>a</code> is the low axis and <code>b</code> is the high axis.</p>
+<p>Lean rechecks the original hierarchy and its retained view. It decodes the
+target, counts its literal instructions, and embeds their finite exact
+action into the same canonical sparse carrier as the hierarchy’s action.
+The comparison includes global phase. Both resource ceilings apply to these
+target bytes. The result retains the original hierarchy, target, paradigm,
+profile and ceilings and reports the checks on that instance.</p>
+<p>One <code>s a;</code> and two consecutive <code>t a;</code> instructions both realize the action
+of two eighth-turn phases on one wire. Their literal resource counts are one
+gate with zero T gates and two gates with two T gates, respectively. A ceiling
+of one gate and zero T gates admits the first artifact. The second artifact
+requires a fresh check with ceilings that cover its own counts.</p>
 <h2 id="quantitative-resource-claims"><a class="header" href="#quantitative-resource-claims">Quantitative resource claims</a></h2>
 <p>A realization says that an artifact implements a program. A resource claim
 says how much the artifact uses, for example its live width or its gate
@@ -17716,9 +17811,13 @@ each actual retained evidence alias against its proposed entry index.</p>
 </thead>
 <tbody>
 <tr><td><code>--qirf-native</code></td><td>0, 1, 2</td><td><a href="#the-finite-graph-view"><code>finite-graph</code></a>; in scope 2 also <a href="#the-caller-view"><code>caller-origin</code></a></td></tr>
+<tr><td><code>--qirf-r3-check</code>, <code>--qirf-r-infty-check</code></td><td>0, 1, 2</td><td>The same <code>finite-graph</code> and caller views, bound to explicit finite coefficient admission</td></tr>
 <tr><td><code>--qirf-contract</code></td><td>0, 1, 2</td><td><a href="#the-contract-view"><code>native-contract</code></a>; in scope 2 also <code>caller-origin</code></td></tr>
 <tr><td><code>--hierarchy-pending</code>, <code>--hierarchy-request-pending</code>, <code>--hierarchy-fourier-pending</code>, <code>--instrument-pending</code>, <code>--qpe-instrument-pending</code></td><td>0, 1</td><td><a href="#the-hierarchy-plan-view"><code>hierarchy-plan</code></a></td></tr>
 <tr><td><code>--hierarchy-control-pending</code></td><td>1</td><td><code>hierarchy-plan</code></td></tr>
+<tr><td><code>--hierarchy-coefficient-check</code></td><td>1</td><td><code>hierarchy-plan</code> with a checked coefficient domain</td></tr>
+<tr><td><code>--hierarchy-equivalence-check</code></td><td>1</td><td>Two <code>hierarchy-plan</code> views with one shared coefficient domain</td></tr>
+<tr><td><code>--hierarchy-openqasm-check</code></td><td>1</td><td>Original <code>hierarchy-plan</code> for an exact literal OpenQASM gate realization</td></tr>
 <tr><td><code>--carrier-pure-check</code></td><td>1</td><td><a href="#the-carrier-view"><code>finite-carrier-pure-v1</code></a></td></tr>
 <tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-v2</code></a></td></tr>
 <tr><td><code>--engineering-openqasm-check</code></td><td>1</td><td><a href="#the-engineering-openqasm-view"><code>engineering-openqasm</code></a></td></tr>
@@ -17733,12 +17832,18 @@ each actual retained evidence alias against its proposed entry index.</p>
 <li>An envelope whose views or aliases do not match its scope is rejected with
 <code>format</code>.</li>
 <li>A mode rejects a scope outside its row with <code>format</code>. Hierarchy modes permit
-scopes 0 and 1, except <code>--hierarchy-control-pending</code>, which refuses scope 0.
+scopes 0 and 1 as shown in the table. Paired hierarchy views and hierarchy
+coefficient admission require execution scope.
 The standalone preparation and readout components permit only scope 0.</li>
 <li>Alias indices are proposals, not evidence.</li>
 <li>Execution requires two things: the immutable subject identity, and a native
 scope that is capable of execution. An inspection for identical bytes cannot
 substitute.</li>
+<li>A closed Raw body retained from a caller check can receive a fresh execution
+decision. Lean checks the original artifact, request and retained graph under
+the original coefficient selection. The resulting execution handle carries
+the graph view alone. Same-scope rechecks preserve the original caller view
+and aliases.</li>
 </ul>
 <h2 id="the-native-reply"><a class="header" href="#the-native-reply">The native reply</a></h2>
 <p>The native checker answers each request with one reply. A successful reply
@@ -18031,6 +18136,56 @@ descriptions include these walkers in the native comparison before retaining
 the same runtime objects for execution.</p>
 </blockquote>
 <h2 id="the-finite-graph-view"><a class="header" href="#the-finite-graph-view">The finite graph view</a></h2>
+<p><code>check</code>, <code>run</code>, <code>sample</code> and <code>emit-ir</code> on projects, and <code>verify-ir</code> on
+finite QIRF, use <code>R_infty</code> by default. Use <code>--paradigm=R_3</code> to restrict
+admission. Selected Raw source and <code>interop</code> use the same choice. This
+includes typed roots, imported QIRF and the admitted OpenQASM vocabulary.
+The QLR1 selector includes the native obligation and the domain, for example
+<code>--ordinary-root-check+R_infty</code>. Lean keeps the original artifact, request,
+and execution-view checks and returns the exact selector after success. The
+host matches the selector and the QLR1 digest before issuing the handle.
+The report names the domain confirmed by Lean. Rechecks retain the original
+domain and the complete original typed request.</p>
+<p>Finite QIRF carries the legacy four-coordinate domain, which embeds in both
+choices before sparse wire capacity limits apply. The Lean theorem
+<code>FiniteCoefficientEmbedding.legacy_basis_denotation</code> equates the two complex
+interpretations on all coordinate tuples, including their global phase.
+Higher dyadic phases use the selected hierarchy profile.</p>
+<p><code>native::Kernel::check_r3_inclusion</code> takes a live finite <code>R_3</code> execution
+handle. It submits the same artifact, complete original request and retained
+execution view with the <code>+R_3-inclusion</code> selector. Lean checks the original
+obligation in the same scope and establishes admission in both domains for
+each exact finite coefficient. Both interpretations use the same embedded
+basis terms. The inclusion handle records <code>R_infty</code> and the <code>R_3</code> inclusion
+source. Rechecking it repeats the inclusion selector.</p>
+<p>When the original scope is <code>caller</code>, the adapter also retains and sends the
+exact caller view and alias indices. Lean independently compares those
+aliases with the original evidence table. The method supports ordinary
+Raw execution and caller checks, and typed roots with a complete retained
+request view. Inspection scope supplies no execution handle for inclusion.</p>
+<p>For <code>leaf</code> and <code>pure-leaf</code> handles, Rust retains the original typed boundary
+and exact required matrix. Both <code>check_program</code> and <code>check_r3_inclusion</code>
+describe that request and the live finite graph together. Lean reruns the
+original contract and binds the returned result to the same request, ordered
+ports and graph. This also covers rectangular <code>pure-leaf</code> matrices.</p>
+<p>When migrating a finite artifact between QIRF versions, the Rust adapter
+submits the original and converted bytes under scope 1 with the same request
+and canonical <code>finite-graph</code> view. Lean independently reconstructs both
+packets and compares each graph to that view. The adapter checks its retained
+output allocations against the same view before returning the checked output.
+The comparison includes exact circuit steps and phase. Each invocation keeps
+its own work budget. A circuit rewrite needs its own exact correspondence check.</p>
+<p>For a change to the gate sequence, <code>native::Kernel::check_pure_replacement</code>
+checks the retained source view and the proposed output in the source’s
+explicit coefficient domain. The caller supplies each ordered boundary and
+one common exact operator matrix. Each fresh Lean check reconstructs the
+original body, checks the complete domain and codomain and the Gram matrix,
+then checks equality to the common matrix. The theorem
+<code>PureLeaf.Postcondition.same_requested_operator</code> gives equality of the
+resulting exact matrices, including global phase. The paired handle retains
+the two separately checked pure receipts. The second receipt authorizes only
+the output artifact and its own checked equation. Resource obligations apply
+to the actual resulting implementation and use the selected realization profile.</p>
 <p>The finite graph view describes what the host retains for a finite program:
 its tables of programs and function evidence, and the root that execution
 runs.</p>
@@ -18247,7 +18402,7 @@ order without quadratic list append.</p>
 <p><a id="hierarchy-plan-records"></a></p>
 <h2 id="the-hierarchy-plan-view"><a class="header" href="#the-hierarchy-plan-view">The hierarchy plan view</a></h2>
 <p>The hierarchy plan view describes the plan that the hierarchy runtime
-executes. The six hierarchy modes compare the record <code>hierarchy-plan</code> in
+executes. The hierarchy modes compare the record <code>hierarchy-plan</code> in
 scope 1. Each mode reads its own kind of original payload:</p>
 <div class="table-wrapper">
 <table>
@@ -18264,6 +18419,94 @@ scope 1. Each mode reads its own kind of original payload:</p>
 </tbody>
 </table>
 </div>
+<h3 id="coefficient-paradigm"><a class="header" href="#coefficient-paradigm">Coefficient paradigm</a></h3>
+<p>Selected hierarchy checks and runs accept <code>--paradigm=R_3</code> or
+<code>--paradigm=R_infty</code> with <code>--ir-profile=hierarchy</code> for pure requests and
+composed preparation, circuit and readout requests. Sampling a composed
+instrument accepts the same selection. The CLI also accepts <code>R_infinity</code>
+as an input alias. The result reports the paradigm confirmed by Lean
+as <code>coefficient_paradigm</code>. Pure and composed hierarchy requests default to
+<code>R_infty</code>. Named QPE retains its dedicated verification mode.</p>
+<p>The <code>--hierarchy-coefficient-check</code> mode reads two bytes before the
+original hierarchy payload. The first byte selects R₃ (0) or R∞ (1).
+The first byte can also request canonical R₃ inclusion into R∞ (2).
+The second byte selects a pure composition request (0), a source control
+request (1), a named Fourier request (2), or an instrument composition
+request (3). Each request uses its profile encoding for the original payload
+and execution view. The reply begins its profile fields with the checked
+paradigm and request code.
+The same QLR1 digest binds the tags, artifact, request, view and edition.</p>
+<p>Lean first checks the underlying request and compares its execution view.
+It reconstructs structural phases in the bounded canonical sparse carrier.
+R₃ admits reduced phase keys of exponent at most three. R∞ admits the
+supported sparse phases. In the selected hierarchy profile, literal <code>phase[j,k]</code>
+uses a 32-bit numerator, <code>k &lt;= 1000000</code>, and <code>j &lt; 2^k</code>. The compiler and
+Lean use the numerator’s bit length to validate this range. The compared view
+retains both literal coordinates, and Lean normalizes the phase into the
+sparse carrier before checking its domain. The legacy hierarchy paths retain
+the exponent cap of eight.</p>
+<p>An independent circuit request can use a different dyadic literal for
+the same phase turn. Lean checks the bounds of both literals and compares the
+exact dyadic values with the sparse phase-key comparator. For example,
+<code>phase[2,4]</code> matches a request for <code>phase[1,3]</code> under either explicit paradigm.
+The compared execution view keeps the literal coordinates from the actual
+artifact. Lean also compares the ordered interfaces and child obligations.</p>
+<p>In the coefficient-checking mode, Lean reconstructs each requested
+<code>ctrl</code> call’s action using canonical sparse coefficients. Checked finite
+leaves enter this action through the canonical R₃ embedding. Structural
+phases enter with their exact dyadic coordinates. The sector check requires
+every entry connecting distinct values of the original control axes to be
+zero. Matrix evaluation covers up to six qubits per interface and
+charges the shared exact-work allowance for traversing and combining
+coefficient supports.</p>
+<p>For a composed instrument, coefficient admission covers the actual pre-readout
+circuit and the independently supplied circuit meaning. The same native
+decision checks preparation, circuit correspondence, and ordered readout,
+and compares the execution view of all three stages.</p>
+<p>Canonical inclusion through <code>Kernel::check_r3_inclusion_native</code> takes a live
+explicit R₃ hierarchy decision and submits its original artifact and
+request to a fresh native check. The supplied execution view describes the
+plan retained by the source decision. It includes the original control roles
+for pure control requests and the preparation and readout for instruments.
+Lean compares this view, checks the R₃ restriction and binds the same
+checked hierarchy under R∞ through the shared exact representation. The
+target retains the same immutable plan. Inclusion replies carry the
+<code>R_3-inclusion</code> field before the hierarchy work counts. The retained target
+reports R∞ and the R₃ inclusion source.</p>
+<p><code>hierarchical::Kernel::check_exact_equivalence_native</code> takes two live pure
+composition decisions in the same coefficient domain and edition. A fresh
+<code>--hierarchy-equivalence-check</code> decision covers both original requests and
+both retained views in one QLR1-bound QLV3 execution envelope. The original
+section starts with <code>QHE1</code>, a little-endian <code>u32</code> domain tag (0 for R₃, 1 for
+R∞), and a little-endian <code>u32</code> length for the first payload. The graph
+section starts with <code>QHG1</code> and a little-endian <code>u32</code> length for the first
+view. Each section then carries the two nonempty byte sequences in order.</p>
+<p>Lean independently rechecks each original composition and reconstructs its
+QDV1 view. Comparison requires the same ordered quantum port bases and axes.
+Owner identities are checked within each original artifact. Lean evaluates
+both roots with canonical sparse coefficients and compares every exact matrix
+entry, including global phase. The two checks share the exact-work allowance
+and use the existing six-qubit matrix evaluation limit. A successful reply
+carries <code>equivalent</code>, the domain, and the exact work used. The Rust result
+retains both checked handles. Realization and resource-binding requests use
+their respective verification paths.</p>
+<p>The exact OpenQASM gate realization uses the original <code>hierarchy-plan</code> as its
+graph view. The original section starts with <code>QHT1</code> followed by four
+little-endian <code>u32</code> fields. They give the coefficient domain (0 for R₃,
+1 for R∞), the gate ceiling, the T/TDG ceiling, and the source payload
+length. The two nonempty sections that follow are the original pure hierarchy
+composition payload and the complete canonical OpenQASM gate definition.
+QLR1 binds this envelope including the source view, target and ceilings.</p>
+<p>Lean checks the original composition and independently compares the QDV1
+view. It checks the target’s ordered ports, compares the whole exact action
+including global phase, and counts literal gates from the same decoded target
+used for the comparison. The <code>realization-checked</code> reply carries the domain,
+target profile, exact work, wire count, gate count and T/TDG count in that order.</p>
+<p>A domain refusal uses <code>coefficient_domain</code>. The scan
+covers the checked definition and meaning tables and the request’s meaning
+graph or Fourier width. Finite leaves keep their previously checked R₃
+representation. The selected realization profile retains its existing
+capacity and evidence obligations.</p>
 <p>The plan records reuse the byte grammar and the exact <code>matrix</code> record above:</p>
 <div class="table-wrapper">
 <table>
@@ -19452,8 +19695,8 @@ model.</li>
 <p>The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.</p>
-<p>The <strong>bundled library</strong> is the set of eight ordinary source modules that the
-compiler embeds under <code>std::</code>. It has 26 public definitions, six transparent
+<p>The <strong>bundled library</strong> is the set of seven ordinary source modules that the
+compiler embeds under <code>std::</code>. It has 24 public definitions, six transparent
 prelude reexports and five private helpers. The helpers serve reflection,
 scalar phase, parameterized phase, packed CNOT and fixed Bit identity.</p>
 <div class="table-wrapper">
@@ -19462,7 +19705,6 @@ scalar phase, parameterized phase, packed CNOT and fixed Bit identity.</p>
 <tr><th>Module and source</th><th>Public definitions</th><th>Contract provenance</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis</code>, <code>stdlib/src/basis.qli</code></td><td><code>xor2</code>, <code>and2</code></td><td>Total finite ordinary maps of basis labels. Neither is injective over its two-input domain. A coherent enclosing construction must meet its own obligations.</td></tr>
 <tr><td><code>std::transform</code>, <code>stdlib/src/transform.qli</code></td><td><code>hadamard2</code>, <code>qft2</code>, <code>qft3</code></td><td>Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width.</td></tr>
 <tr><td><code>std::reflection</code>, <code>stdlib/src/reflection.qli</code></td><td><code>reflect_uniform2</code></td><td>Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private <code>nonzero2</code> is a normal basis helper. Hadamard comes from ordinary transform source.</td></tr>
 <tr><td><code>std::gate</code>, <code>stdlib/src/gate.qli</code></td><td><code>id</code>, <code>t</code>, <code>s</code>, <code>sdg</code>, <code>tdg</code>, <code>z</code>, <code>x</code>, <code>controlled_phase</code>, <code>cnot</code>, <code>toffoli</code>, <code>swap</code></td><td>Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee.</td></tr>
@@ -19524,7 +19766,7 @@ library algorithm.</li>
 <code>project</code>. The selected-entry route reports the class that the rule names.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> <code>src/frontend/source.rs::BundledRegistry</code> embeds
-the eight sources and their fixed manifest. Both loaders retain the complete
+the seven sources and their fixed manifest. Both loaders retain the complete
 original sources, their provenance and their original ASTs. Each loader
 checks the bundled bytes under its own byte policy before it parses or
 copies them.</p>
@@ -19819,7 +20061,7 @@ are not a complete semantic normal form or a general phase-domain theorem.</li>
 type nodes or more than 64 levels (<code>limit</code>).</li>
 <li>Aggregate type, width, depth, work and native limits also apply.</li>
 <li>A refusal of an adapter never retries through a retired route.</li>
-<li>The selected loader reserves all eight bundled module slots and counts
+<li>The selected loader reserves all seven bundled module slots and counts
 their bytes toward its aggregate limit. The finite loader has separate
 bounded and explicit legacy byte policies and local limits on filesystem
 discovery.</li>

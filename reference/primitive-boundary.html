@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -728,8 +728,8 @@ model.</li>
 <p>The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.</p>
-<p>The <strong>bundled library</strong> is the set of eight ordinary source modules that the
-compiler embeds under <code>std::</code>. It has 26 public definitions, six transparent
+<p>The <strong>bundled library</strong> is the set of seven ordinary source modules that the
+compiler embeds under <code>std::</code>. It has 24 public definitions, six transparent
 prelude reexports and five private helpers. The helpers serve reflection,
 scalar phase, parameterized phase, packed CNOT and fixed Bit identity.</p>
 <div class="table-wrapper">
@@ -738,7 +738,6 @@ scalar phase, parameterized phase, packed CNOT and fixed Bit identity.</p>
 <tr><th>Module and source</th><th>Public definitions</th><th>Contract provenance</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis</code>, <code>stdlib/src/basis.qli</code></td><td><code>xor2</code>, <code>and2</code></td><td>Total finite ordinary maps of basis labels. Neither is injective over its two-input domain. A coherent enclosing construction must meet its own obligations.</td></tr>
 <tr><td><code>std::transform</code>, <code>stdlib/src/transform.qli</code></td><td><code>hadamard2</code>, <code>qft2</code>, <code>qft3</code></td><td>Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width.</td></tr>
 <tr><td><code>std::reflection</code>, <code>stdlib/src/reflection.qli</code></td><td><code>reflect_uniform2</code></td><td>Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private <code>nonzero2</code> is a normal basis helper. Hadamard comes from ordinary transform source.</td></tr>
 <tr><td><code>std::gate</code>, <code>stdlib/src/gate.qli</code></td><td><code>id</code>, <code>t</code>, <code>s</code>, <code>sdg</code>, <code>tdg</code>, <code>z</code>, <code>x</code>, <code>controlled_phase</code>, <code>cnot</code>, <code>toffoli</code>, <code>swap</code></td><td>Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee.</td></tr>
@@ -800,7 +799,7 @@ library algorithm.</li>
 <code>project</code>. The selected-entry route reports the class that the rule names.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> <code>src/frontend/source.rs::BundledRegistry</code> embeds
-the eight sources and their fixed manifest. Both loaders retain the complete
+the seven sources and their fixed manifest. Both loaders retain the complete
 original sources, their provenance and their original ASTs. Each loader
 checks the bundled bytes under its own byte policy before it parses or
 copies them.</p>
@@ -1095,7 +1094,7 @@ are not a complete semantic normal form or a general phase-domain theorem.</li>
 type nodes or more than 64 levels (<code>limit</code>).</li>
 <li>Aggregate type, width, depth, work and native limits also apply.</li>
 <li>A refusal of an adapter never retries through a retired route.</li>
-<li>The selected loader reserves all eight bundled module slots and counts
+<li>The selected loader reserves all seven bundled module slots and counts
 their bytes toward its aggregate limit. The finite loader has separate
 bounded and explicit legacy byte policies and local limits on filesystem
 discovery.</li>

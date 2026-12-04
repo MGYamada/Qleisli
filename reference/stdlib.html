@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -299,7 +299,6 @@ common.</p>
 <tr><th>Namespace</th><th>An API belongs here if and only if …</th><th>Ordinary source</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis</code></td><td>Its defining contract is a total finite map on ordinary basis labels, with no quantum owner transition and no observation. Coherent use must satisfy the separate obligations of the enclosing construction.</td><td><code>stdlib/src/basis.qli</code></td></tr>
 <tr><td><code>std::transform</code></td><td>Its defining contract is a mathematical basis transform with an explicit whole-input operator and ordered coordinates, such as a Hadamard or a Fourier transformation. A contract defined as a reflection about a subspace belongs in <code>reflection</code>. A measurement belongs in <code>measurement</code>.</td><td><code>stdlib/src/transform.qli</code></td></tr>
 <tr><td><code>std::reflection</code></td><td>Its defining contract is a phase-fixed reflection about a specified state or subspace, including the exact projector, the sign and the owner interface. Being unitary alone is not this classification.</td><td><code>stdlib/src/reflection.qli</code></td></tr>
 <tr><td><code>std::measurement</code></td><td>Its defining mathematical operation is a complete measurement instrument with declared classical outcomes and residual quantum owners. This includes a destructive measurement and a measurement that retains data. An arbitrary observing routine is not enough.</td><td><code>stdlib/src/measurement.qli</code></td></tr>
@@ -345,10 +344,10 @@ after ordinary declarations and imports.</li>
 are not a prelude.</li>
 <li><code>std::quantum</code>, <code>std::observe</code>, <code>std::registers</code> and <code>std::classical</code> are
 retired without aliases.</li>
-<li>An ordinary module, including <code>std::basis</code>, has no primitive privilege.</li>
+<li>Ordinary standard-library modules have no primitive privilege.</li>
 </ul>
 <h2 id="inventory"><a class="header" href="#inventory">Inventory</a></h2>
-<p>The standard library has 8 bundled ordinary modules. They expose 26 public
+<p>The standard library has 7 bundled ordinary modules. They expose 24 public
 definitions and 6 transparent prelude reexports, and they contain 5 private
 helpers.</p>
 <div class="table-wrapper">
@@ -357,7 +356,6 @@ helpers.</p>
 <tr><th>Module</th><th>Public definitions</th><th>Private helpers</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis</code></td><td>2: <code>xor2</code>, <code>and2</code></td><td>None</td></tr>
 <tr><td><code>std::transform</code></td><td>3: <code>hadamard2</code>, <code>qft2</code>, <code>qft3</code></td><td><code>bit_identity</code>, a fixed Bit identity</td></tr>
 <tr><td><code>std::reflection</code></td><td>1: <code>reflect_uniform2</code></td><td><code>nonzero2</code>, a classical predicate</td></tr>
 <tr><td><code>std::measurement</code></td><td>3: <code>measure_x</code>, <code>measure_z2</code>, <code>parity_zz</code></td><td>None</td></tr>
@@ -372,7 +370,7 @@ helpers.</p>
 the six reexported members, their lookup priority and the explicit opt-out.</p>
 <p>Rules:</p>
 <ul>
-<li>A contract identifier, such as B001 or R003, names a source contract. It is
+<li>A contract identifier, such as R001 or R003, names a source contract. It is
 not a constitutional ledger entry and not a verification badge.</li>
 </ul>
 <h2 id="interfaces-and-contracts"><a class="header" href="#interfaces-and-contracts">Interfaces and contracts</a></h2>
@@ -401,19 +399,25 @@ with the identity on an external reference.</li>
 <li>No measurement result authorizes an implicit discard, a clean release, or
 inverse or controlled access.</li>
 </ul>
-<h3 id="stdbasis"><a class="header" href="#stdbasis"><code>std::basis</code></a></h3>
+<p><a id="std-basis-migration"></a></p>
+<h3 id="stdbasis-migration"><a class="header" href="#stdbasis-migration"><code>std::basis</code> migration</a></h3>
+<p>v0.3.1 removes the two public functions from the v0.3.0 <code>std::basis</code> module.
+Delete its imports and use the ordinary Bit operators.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Path</th><th>Declaration</th><th>Contract</th></tr>
+<tr><th>v0.3.0 call</th><th>v0.3.1 expression</th><th>Truth table for inputs <code>00</code>, <code>01</code>, <code>10</code>, <code>11</code></th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::basis::xor2</code></td><td><code>pub classical fn xor2(x: Bit, y: Bit) -&gt; Bit</code></td><td>B001: total XOR on the four pairs of input labels. The map is not injective on the product domain.</td></tr>
-<tr><td><code>std::basis::and2</code></td><td><code>pub classical fn and2(x: Bit, y: Bit) -&gt; Bit</code></td><td>B002: total AND on the four pairs of input labels. The map is not injective on the product domain.</td></tr>
+<tr><td><code>std::basis::xor2(x, y)</code></td><td><code>x xor y</code></td><td>B001: <code>0</code>, <code>1</code>, <code>1</code>, <code>0</code></td></tr>
+<tr><td><code>std::basis::and2(x, y)</code></td><td><code>x and y</code></td><td>B002: <code>0</code>, <code>0</code>, <code>0</code>, <code>1</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>Each function takes two arguments, not one pair.</p>
+<p>If operands are evaluated expressions, bind them once in the original order
+with <code>let</code> before applying the operator. Both maps are noninjective on the
+product domain. The <code>basis</code> expression, <code>Basis</code> constraint and separate
+coherent access and injectivity checks retain their existing contracts.</p>
 <h3 id="stdtransform"><a class="header" href="#stdtransform"><code>std::transform</code></a></h3>
 <div class="table-wrapper">
 <table>
@@ -759,6 +763,8 @@ does not report a completed same-commit release gate.</li>
 </ul>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <ul>
+<li>v0.3.1 retired the public <code>std::basis</code> module and specified its Bit operator
+migration. <a href="https://github.com/MGYamada/Qleisli/issues/324">#324</a></li>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/317">#317</a> adopted the semantic
 namespaces, their admission rules and the path migration. The chapter was
 written as normative for the product version <code>0.3.0-beta</code>.</li>

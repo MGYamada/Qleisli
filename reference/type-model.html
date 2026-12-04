@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -222,7 +222,7 @@ effects.</li>
 <li>The common judgment covers every original declaration, owner rule, effect
 rule, capability, dependency and static branch. This includes private and
 unused declarations, both arms of a branch, the body of a loop with zero
-iterations and all eight ordinary bundled modules.</li>
+iterations and all seven ordinary bundled modules.</li>
 <li>The checker reports a source-semantic error before it decides whether the
 program is eligible for a concrete profile.</li>
 <li>An input that is a directory or a qrate and an input of explicit modules
@@ -1271,6 +1271,7 @@ module bindings. On this route, the commands <code>check</code>, <code>run</code
 <tr><td><code>--ir-profile=auto|raw|hierarchy</code></td><td>The IR and checker route</td></tr>
 <tr><td><code>--basis=N</code></td><td>The quantum input selector of a hierarchy execution</td></tr>
 <tr><td><code>--request=PATH</code> or <code>--qpe-provider=PATH</code></td><td>Check the hierarchy against a caller-supplied composition request or a named QPE provider. Supply at most one.</td></tr>
+<tr><td><code>--target-openqasm=PATH</code>, <code>--max-gates=N</code>, <code>--max-t-gates=N</code></td><td>With <code>check</code>, verify a pure hierarchy against an <a href="realization.html#exact-realization-of-a-pure-hierarchy-by-a-literal-gate">exact literal gate realization</a>.</td></tr>
 <tr><td><code>--shots=N</code> and <code>--seed=N</code></td><td>Sampling requires both. The shot count ranges from 1 through 1024.</td></tr>
 <tr><td><code>--output=PATH</code></td><td>Destination for <code>emit-proposal</code>.</td></tr>
 <tr><td><code>--lean-kernel</code>, with the alias <code>--kernel</code></td><td>The native checker. An explicitly configured <code>QLEISLI_KERNEL</code> also selects it.</td></tr>

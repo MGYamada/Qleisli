@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -277,6 +277,16 @@ pointer note.</li>
 </ul>
 <p>Text errors and warnings escape control characters in paths and message text as
 <code>\u{...}</code>.</p>
+<h3 id="portable-artifact-verification"><a class="header" href="#portable-artifact-verification">Portable artifact verification</a></h3>
+<p>For <code>verify-ir</code>, <code>format</code> identifies malformed UTF-8, JSON, or schema in a
+QIRF artifact or caller request. <code>invalid_ir</code> identifies a failed structural
+check after decoding, such as an out-of-range dependency or a dependency
+cycle. A failed semantic requirement is <code>contract</code>, including a checked
+workspace restoration failure. The checker reports <code>limit</code> when a size or
+work bound prevents it from completing the check.</p>
+<p>These diagnostic codes describe the failure shown to the caller. The typed
+admission outcome identifies whether the checker issued a refusal for the
+exact request or whether setup or transport failed.</p>
 <h2 id="locations"><a class="header" href="#locations">Locations</a></h2>
 <p>A location names the original source bytes of the failure. Its fields depend on
 the route.</p>

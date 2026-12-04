@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-6ab7b636.js";
+            window.path_to_searchindex_js = "../searchindex-24fae5fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -1152,6 +1152,45 @@ the ideal requires a fresh check. A timeout or a refusal returns an error.</p>
 <p><strong>Implementation note.</strong> The execution view holds the original bytes, the
 decoded ordered instructions, the closed budgets and the fresh ideal graphs.</p>
 </blockquote>
+<h2 id="exact-realization-of-a-pure-hierarchy-by-a-literal-gate"><a class="header" href="#exact-realization-of-a-pure-hierarchy-by-a-literal-gate">Exact realization of a pure hierarchy by a literal gate</a></h2>
+<pre><code class="language-text">qleisli check --entry=main::turn --module=main=phase.qli \
+  --target-openqasm=implementation.qasm --max-gates=1 --max-t-gates=0 \
+  --paradigm=R_infty --format=json
+</code></pre>
+<p>For this invocation, <code>phase.qli</code> contains the selected unitary.</p>
+<pre><code class="language-qli">pub unitary fn turn(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    phase[1,3](phase[1,3](q))
+}
+</code></pre>
+<p><code>implementation.qasm</code> contains the complete gate definition.</p>
+<pre><code class="language-text">OPENQASM 3.0;
+include "stdgates.inc";
+gate implementation a {
+s a;
+}
+</code></pre>
+<p>Supply both ceilings with <code>--target-openqasm</code>. This option selects the exact
+hierarchy route for <code>check</code>. The <code>realization</code> result records the checked
+profile, the target path and SHA-256, and the resource counts and ceilings.
+The target check retains the source verification scope of the selected entry.</p>
+<p><code>hierarchical::Kernel::check_openqasm_gate_realization_native</code> takes a live
+pure hierarchy composition checked under an explicit coefficient paradigm,
+the complete canonical OpenQASM gate bytes, and ceilings for literal gates
+and T/TDG gates. It checks the <code>openqasm3-canonical-ordered-gate-r8-v1</code> target
+profile. Its gate grammar, eight-line and 1,024-byte limits, and ordered
+<code>Bit</code> or <code>(Bit, Bit)</code> boundary are those specified for the literal OpenQASM
+gate definition above. Formal <code>a</code> is the low axis and <code>b</code> is the high axis.</p>
+<p>Lean rechecks the original hierarchy and its retained view. It decodes the
+target, counts its literal instructions, and embeds their finite exact
+action into the same canonical sparse carrier as the hierarchy’s action.
+The comparison includes global phase. Both resource ceilings apply to these
+target bytes. The result retains the original hierarchy, target, paradigm,
+profile and ceilings and reports the checks on that instance.</p>
+<p>One <code>s a;</code> and two consecutive <code>t a;</code> instructions both realize the action
+of two eighth-turn phases on one wire. Their literal resource counts are one
+gate with zero T gates and two gates with two T gates, respectively. A ceiling
+of one gate and zero T gates admits the first artifact. The second artifact
+requires a fresh check with ceilings that cover its own counts.</p>
 <h2 id="quantitative-resource-claims"><a class="header" href="#quantitative-resource-claims">Quantitative resource claims</a></h2>
 <p>A realization says that an artifact implements a program. A resource claim
 says how much the artifact uses, for example its live width or its gate
