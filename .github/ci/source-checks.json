@@ -51,6 +51,10 @@
         ],
         [
           "python3",
+          "scripts/test_assemble_release_site.py"
+        ],
+        [
+          "python3",
           "scripts/test_ci_rust_producers.py"
         ],
         [

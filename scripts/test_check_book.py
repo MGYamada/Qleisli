@@ -57,6 +57,17 @@ class RenderedBookLinks(unittest.TestCase):
         self.assertTrue(any("chapter.html:1: missing anchor 'gone'" in e for e in errors))
         self.assertTrue(any("print.html:1: missing anchor 'not-in-print'" in e for e in errors))
 
+    def test_generated_api_anchor_is_checked_without_crawling_its_dependencies(self):
+        api = Path("api/qptl")
+        self.write("chapter.html", '<a href="api/qptl/index.html#theorem">API</a>')
+        self.write("api/qptl/index.html", '<h2 id="theorem">A theorem</h2><a href="unscanned.html">Dependency</a>')
+        errors, counts = check_book(self.root, external_html_roots=(api,))
+        self.assertEqual(errors, [])
+        self.assertEqual(counts["anchors"], 1)
+        self.write("api/qptl/index.html", '<h2 id="other">Another theorem</h2>')
+        errors, _ = check_book(self.root, external_html_roots=(api,))
+        self.assertTrue(any("missing anchor 'theorem'" in error for error in errors))
+
     def test_missing_document_and_asset_are_detected(self):
         self.write("chapter.html", '<a href="missing.html">Missing</a>\n'
                    '<script src="missing.js"></script>')
