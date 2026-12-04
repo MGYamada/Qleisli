@@ -596,8 +596,8 @@ resolve.
 
 The **bundled library** is the set of seven ordinary source modules that the
 compiler embeds under `std::`. It has 25 public definitions, six transparent
-prelude reexports and three private helpers. The helpers serve reflection,
-parameterized phase and packed CNOT.
+prelude reexports and four private helpers. The helpers serve reflection,
+parameterized phase, the Fourier phase gradient and packed CNOT.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |

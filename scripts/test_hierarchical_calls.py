@@ -126,8 +126,12 @@ def main():
             for count in [0,3,4096]:
                 rows.append((f'call-{n}-{seed}-{count}',make(n,seed,count),'derived',2000000))
     base=make(3,11,3,dense_ports=True)
-    # Retain the measured aggregate limit of a distinct, more fragmented header.
-    rows.append(('nine-owner-capacity',make(8,0,0,dense_ports=True),'limit',2000000))
+    # Check the same fragmented header within the normal budget and with less work.
+    fragmented=make(8,0,0,dense_ports=True)
+    rows.extend([
+        ('nine-owner-capacity',fragmented,'derived',2000000),
+        ('nine-owner-tight-budget',fragmented,'limit',100000),
+    ])
     for label,key,value,status in [
             ('phase','j',14,'contract'),('count','count',4,'contract'),
             ('zero-false-provider','count',0,'contract'),

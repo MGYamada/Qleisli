@@ -167,12 +167,12 @@ Rules:
 ## Inventory
 
 The standard library has 7 bundled ordinary modules. They expose 25 public
-definitions and 6 transparent prelude reexports, and they contain 3 private
+definitions and 6 transparent prelude reexports, and they contain 4 private
 helpers.
 
 | Module | Public definitions | Private helpers |
 | --- | --- | --- |
-| `std::transform` | 4: `hadamard2`, `qft`, `qft2`, `qft3` | None |
+| `std::transform` | 4: `hadamard2`, `qft`, `qft2`, `qft3` | `phase_gradient`, a sized phase provider |
 | `std::reflection` | 1: `reflect_uniform2` | `nonzero2`, a classical predicate |
 | `std::measurement` | 3: `measure_x`, `measure_z2`, `parity_zz` | None |
 | `std::gate` | 11: `id`, `x`, `z`, `s`, `sdg`, `t`, `tdg`, `cnot`, `toffoli`, `controlled_phase`, `swap` | `phase_leaf`, a parameterized phase; `cnot_pair`, a packed CNOT |
