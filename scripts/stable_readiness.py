@@ -32,10 +32,13 @@ NEXT_REQUIREMENTS = "release/v0.3.1-requirements.json"
 NEXT_REQUIREMENTS_APPROVAL = "release/v0.3.1-requirements-approval.json"
 
 
-def approved_next_requirements(root, base, approval_commit):
-    """Read the requirements and approval from separately configured Git commits."""
+def approved_next_requirements(root, base, approval_commit, *, api=None):
+    """Read the exact v0.3.1 criteria and independently verify their approval."""
     from check_release_ready import COMMIT, digest, envelope, git, require
 
+    candidate = git(root, "--no-replace-objects", "rev-parse", "HEAD").decode().strip()
+    require(candidate not in (base, approval_commit),
+            "v0.3.1 requirements and approval commits must differ from the candidate")
     for commit, label in ((base, "requirements base"), (approval_commit, "approval commit")):
         require(type(commit) is str and COMMIT.fullmatch(commit),
                 f"v0.3.1 requires an exact trusted {label}")
@@ -44,6 +47,8 @@ def approved_next_requirements(root, base, approval_commit):
                 f"v0.3.1 {label} is not a commit")
     require(base != approval_commit, "v0.3.1 requires a separate requirements approval commit")
     raw = git(root, "--no-replace-objects", "show", f"{base}:{NEXT_REQUIREMENTS}")
+    requirements = json_object(raw, NEXT_REQUIREMENTS)
+    require(requirements.get("product_version") == "0.3.1", "reviewed criteria are for another release")
     approval = json_object(git(root, "--no-replace-objects", "show",
                                f"{approval_commit}:{NEXT_REQUIREMENTS_APPROVAL}"),
                            NEXT_REQUIREMENTS_APPROVAL)
@@ -56,11 +61,41 @@ def approved_next_requirements(root, base, approval_commit):
             and approval["requirements_base"] == base
             and approval["requirements_sha256"] == digest(raw),
             "v0.3.1 approval does not bind the exact requirements base and digest")
-    require(approval["approver"] == "MGYamada" and type(approval["record"]) is str
-            and re.fullmatch(r"https://github\.com/MGYamada/Qleisli/(?:issues|pull)/[1-9][0-9]*"
-                             r"#issuecomment-[1-9][0-9]*", approval["record"]),
-            "v0.3.1 approval requires an attributable maintainer decision record")
+    lineage = requirements.get("lineage")
+    require(lineage in ("strict-ancestor", "independent-review"),
+            "missing reviewed v0.3.1 lineage decision (#791)")
+    if lineage == "strict-ancestor":
+        check = subprocess.run(["git", "--no-replace-objects", "merge-base", "--is-ancestor", base, candidate],
+                               cwd=root, capture_output=True)
+        require(check.returncode == 0, "reviewed requirements base is not a strict ancestor")
+    verify_next_approval(approval, api=api)
     return raw
+
+
+def verify_next_approval(approval, *, api=None):
+    from check_release_ready import require
+
+    url = approval["record"]
+    match = re.fullmatch(r"https://github\.com/MGYamada/Qleisli/(?:issues|pull)/([1-9][0-9]*)"
+                         r"#issuecomment-([1-9][0-9]*)", url) if type(url) is str else None
+    require(approval["approver"] == "MGYamada" and match is not None,
+            "v0.3.1 approval requires an attributable maintainer decision record")
+    issue, comment_id = match.groups()
+    get = github if api is None else api
+    comment = json_object(get(f"repos/MGYamada/Qleisli/issues/comments/{comment_id}"),
+                          "maintainer approval comment")
+    user = comment.get("user")
+    require(type(comment.get("id")) is int and comment["id"] == int(comment_id)
+            and comment.get("html_url") == url
+            and comment.get("issue_url") == f"https://api.github.com/repos/MGYamada/Qleisli/issues/{issue}"
+            and type(user) is dict and user.get("login") == "MGYamada" and user.get("type") == "User"
+            and comment.get("author_association") == "OWNER",
+            "v0.3.1 decision is not the repository owner's comment")
+    expected = (f"Approve Qleisli v0.3.1 release requirements `{approval['requirements_base']}` "
+                f"with SHA-256 `{approval['requirements_sha256']}`.")
+    body = comment.get("body")
+    require(type(body) is str and body.strip() == expected,
+            "maintainer decision does not approve the exact v0.3.1 criteria")
 
 
 def requirements(root, base, baseline, snapshot):
