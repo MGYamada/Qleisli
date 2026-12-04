@@ -9,18 +9,15 @@ pub unitary fn hadamard2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     let (a, b) = split(q);
     join(h(a), h(b))
 }
-
 /// Apply turn 1/2^(active + 1 - axis) on each of the low active axes.
-unitary fn phase_gradient[const n: Nat, const active: Nat](
-    q: Q<Bits<n>>
-) -> Q<Bits<n>> requires active <= n {
+unitary fn phase_gradient[const n: Nat, const active: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires
+    active <= n {
     qfor static axis in 0 .. active carry register = q {
         let (bit, rest) = take_bit[n, axis](register);
         let bit = phase[1, active + 1 - axis](bit);
         yield put_bit[n, axis](bit, rest);
     }
 }
-
 /// Apply F[y,x] = exp(2*pi*i*x*y/2^n)/sqrt(2^n) on every input.
 /// Axis zero has weight one and the transform includes output reversal.
 /// Consume and return the register without measurement or auxiliary wires.
