@@ -94,7 +94,7 @@ _, version_size, mode_size = struct.unpack_from("<3I", data, 4)
 start = 16 + version_size
 mode = data[start:start + mode_size].decode("ascii")
 Path({mode_file:?}).write_text(mode + "\n")
-if mode not in ("--hierarchy-request-pending", "--instrument-pending", "--qpe-instrument-pending"):
+if mode != "--hierarchy-coefficient-check":
     sys.exit(99)
 print("qleisli.native-result 4")
 print(hashlib.sha256(data).hexdigest())
@@ -135,6 +135,10 @@ fn assert_rejection(
             "{message}"
         );
         assert!(
+            message.contains("shared exact-work allowance is 20000000"),
+            "{message}"
+        );
+        assert!(
             message.contains("required work is unavailable in the native failure reply"),
             "{message}"
         );
@@ -146,18 +150,16 @@ fn assert_rejection(
 #[test]
 #[cfg(unix)]
 fn native_failure_diagnostics_preserve_codes_profile_and_producer_or_caller_scope() {
-    for (source, profile, mode, argument) in [
+    for (source, profile, mode) in [
         (
             " pub unitary fn f(q: Q<Bit>) -> Q<Bit> { h(q) }",
             "unitary",
             "composition-request checking",
-            "--hierarchy-request-pending",
         ),
         (
             "   pub observe fn f(q: Q<Bit>) -> Bits<1> { prepend_bit[0](measure_z(q),empty_bits()) }",
             "instrument",
             "composition-instrument checking",
-            "--instrument-pending",
         ),
     ] {
         for code in ["limit", "contract", "invalid_ir", "format"] {
@@ -203,7 +205,7 @@ fn native_failure_diagnostics_preserve_codes_profile_and_producer_or_caller_scop
                     std::fs::read_to_string(root.0.join("invoked-mode"))
                         .unwrap()
                         .trim(),
-                    argument
+                    "--hierarchy-coefficient-check"
                 );
             }
         }
