@@ -84,4 +84,11 @@ independent two-amplitude recurrence. The existing Rust test target exercises
 the 96-pair case through `qleisli sample`. The original large trajectory remains
 on [#278](https://github.com/MGYamada/Qleisli/issues/278).
 
+The [shared-receipt observations](../../verification_v031/native-capacity-shared-receipts.json)
+check 2, 8 and 16 distinct identity-contract pairs with and without a 20,000-byte
+comment. Both routes emitted the same QIRF, verified it independently and
+returned `false` with probability one. Each artifact retained one source
+snapshot, and adding the comment increased each artifact by exactly 20,000
+bytes. The original larger receipt cases remain on #278.
+
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.
