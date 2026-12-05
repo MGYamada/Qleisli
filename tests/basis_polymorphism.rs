@@ -158,9 +158,8 @@ fn unused_source_type_arguments_obey_the_same_closed_binding_capacity() {
         unused.types()["A"],
         BasisBinding::parse("Bits<13>").unwrap()
     );
-    let error = elaborate("(Bits<4294967295>,Bit)")
-        .err()
-        .expect("unused aggregate width must fit in u32");
+    let error =
+        elaborate("(Bits<4294967295>,Bit)").expect_err("unused aggregate width must fit in u32");
     assert_eq!(error.code(), "limit");
     assert!(error.message().contains("concrete basis width overflow"));
 
@@ -168,8 +167,7 @@ fn unused_source_type_arguments_obey_the_same_closed_binding_capacity() {
     let error = runtime
         .instantiate("main::word", BTreeMap::new(), BTreeMap::new())
         .and_then(|instance| instance.elaborate())
-        .err()
-        .expect("selected ordinary words retain their own width limit");
+        .expect_err("selected ordinary words retain their own width limit");
     assert_eq!(error.code(), "limit");
     assert!(
         error
