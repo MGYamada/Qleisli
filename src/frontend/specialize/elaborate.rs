@@ -1353,14 +1353,14 @@ fn predicate(
         Compare::Ge => a >= b,
     })
 }
-fn concrete_type(
+fn concrete_basis_binding(
     t: &ast::Type,
     values: &BTreeMap<BinderKey, u32>,
     bases: &BTreeMap<BinderKey, SourceType>,
     span: Span,
     cells: &mut usize,
     calls: &mut usize,
-) -> Result<SourceType> {
+) -> Result<BasisBinding> {
     t.storage_size(4096, 64).ok_or_else(|| {
         error(
             "limit",
@@ -1488,8 +1488,7 @@ fn concrete_type(
                 .ok_or_else(|| error("static", parameter.span, "missing concrete Basis"))
         },
     )?;
-    concrete_capacity(&closed, span)?;
-    Ok(closed)
+    BasisBinding::checked(closed, span)
 }
 pub(super) fn concrete_capacity(ty: &SourceType, span: Span) -> Result<()> {
     ty.storage_size(4096, 64).ok_or_else(|| {
@@ -2059,8 +2058,8 @@ impl Builder<'_> {
             let name = &formal.key.name;
             match &formal.kind {
                 crate::frontend::check::StaticKind::Basis => {
-                    let ty = match a {
-                        Argument::Basis(basis, at) => concrete_type(
+                    let binding = match a {
+                        Argument::Basis(basis, at) => concrete_basis_binding(
                             basis,
                             &scope.naturals,
                             &scope.bases,
@@ -2071,9 +2070,12 @@ impl Builder<'_> {
                         Argument::Natural(Natural {
                             kind: NatKind::Name(reference),
                             ..
-                        }) => reference.get(&scope.bases).cloned().ok_or_else(|| {
-                            error("static", span, "expected a concrete Basis argument")
-                        })?,
+                        }) => {
+                            let ty = reference.get(&scope.bases).cloned().ok_or_else(|| {
+                                error("static", span, "expected a concrete Basis argument")
+                            })?;
+                            BasisBinding::checked(ty, span)?
+                        }
                         _ => {
                             return Err(error(
                                 "static",
@@ -2082,7 +2084,7 @@ impl Builder<'_> {
                             ));
                         }
                     };
-                    types.insert(name.clone(), BasisBinding::checked(ty, span)?);
+                    types.insert(name.clone(), binding);
                 }
                 crate::frontend::check::StaticKind::Natural => {
                     let Argument::Natural(n) = a else {
