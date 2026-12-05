@@ -64,11 +64,12 @@ git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.gi
 cd qleisli-0.3.0
 ```
 
-For development, use the checkout you want to test. Build both tools
-from that checkout with Cargo, Rust 1.85 or later, and the pinned
-Lean 4.30.0 toolchain with Lake and its native build tools. Rustup can
-install Rust and Elan selects Lean from the checkout's toolchain file.
-Run these commands from the checkout root.
+For development, use the exact candidate checkout you want to test. Build both
+tools from that checkout with Cargo, Rust 1.85 or later, and the Lean toolchain
+pinned in `lean-kernel/lean-toolchain`. Rustup can install Rust and Elan selects
+Lean from that file when you run Lake in `lean-kernel/`. On macOS, install the
+Xcode Command Line Tools for the native build. Run these commands from the
+checkout root.
 
 ```sh
 cargo build --locked --bin qleisli &&
@@ -78,8 +79,10 @@ cargo build --locked --bin qleisli &&
 ```
 
 Run [the first project](first-qubit.md#prepare-and-measure) in the same shell.
-The availability and installation process for a future release's binaries
-are set by that release's qualification and publication.
+For the v0.3.1 macOS candidate, use this source route from the exact candidate
+checkout and keep Gatekeeper enabled. The paired macOS installer is scheduled
+for v0.3.2. The release checks record each qualified host and its first-use
+results.
 
 ## Reproduce v0.3.0-beta
 
