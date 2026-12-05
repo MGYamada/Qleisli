@@ -15,10 +15,8 @@ use crate::ir::{
     TokenId, WireId,
 };
 use std::collections::{BTreeMap, BTreeSet};
+mod compact;
 mod control_access;
-#[path = "fourier.rs"]
-mod fourier;
-mod fourier_transport;
 mod places;
 mod preservation;
 mod zero_basis;
@@ -39,7 +37,6 @@ pub struct HierarchyProposal {
     zero_basis: Vec<zero_basis::Interval>,
     pure_traces: Vec<zero_basis::DefinitionTrace>,
     native_sources: Vec<zero_basis::NativeSourceTrace>,
-    fourier_transport: Option<std::sync::Arc<fourier_transport::Transport>>,
 }
 impl std::fmt::Debug for HierarchyProposal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -62,29 +59,18 @@ impl HierarchyProposal {
     pub fn comparison_request(&self) -> &[u8] {
         &self.comparison
     }
-    /// Actual proposed execution graph. Source-event unitary definition indices
-    /// address `source_trace_graph`, which factoring can retain separately.
+    /// Actual proposed execution graph.
     pub fn pure_graph(&self) -> &[u8] {
         &self.graph
     }
-    /// Untrusted pre-compaction table retaining the original source-derived
-    /// definitions, including bodies replaced by exact trace factoring.
+    /// Untrusted table of source-derived definitions before compaction.
     pub fn lowering_precursor(&self) -> &[u8] {
-        &self.retained_source_proposal().precursor
+        &self.precursor
     }
-    /// Graph indexed by `SourceEvent::unitary_definition`. Optional Fourier
-    /// factoring retains this original graph separately from `pure_graph`.
-    /// Event `definition` and `step` instead index the checked source collection.
+    /// Graph indexed by `SourceEvent::unitary_definition`. Event `definition`
+    /// and `step` index the checked source collection.
     pub fn source_trace_graph(&self) -> &[u8] {
-        &self.retained_source_proposal().graph
-    }
-    fn retained_source_proposal(&self) -> &Self {
-        self.fourier_transport
-            .as_ref()
-            .map_or(self, |transport| &transport.original)
-    }
-    pub(super) fn validate_fourier_transport(&self) -> Result<()> {
-        fourier_transport::validate(self)
+        &self.graph
     }
     /// Replay retained structural source steps against the same checked pure bytes.
     /// This verifies local structural and call links and leaves general source
@@ -161,11 +147,11 @@ impl HierarchyProposal {
     /// Original source-order events. Unitary node indices address
     /// `source_trace_graph`; initialization-move indices address this slice.
     pub fn source_events(&self) -> &[SourceEvent] {
-        &self.retained_source_proposal().events
+        &self.events
     }
     /// Proposed moves whose initialization/crossed indices address `source_events`.
     pub fn initialization_moves(&self) -> &[InitializationMove] {
-        &self.retained_source_proposal().moves
+        &self.moves
     }
     /// Validate only stable extraction of fresh initialization against this
     /// exact freshly checked instrument. Source-to-unitary translation remains
@@ -181,11 +167,7 @@ impl HierarchyProposal {
                 "checked payload differs from source proposal",
             ));
         }
-        self.validate_source_transport(
-            checked.reconstruction().checker(),
-            checked.reconstruction().structural_work(),
-            checked.reconstruction().native_exact_work(),
-        )
+        self.validate_source_transport()
     }
 
     /// Validate source-order initialization moves against the same immutable
@@ -200,59 +182,12 @@ impl HierarchyProposal {
                 "native checked instrument differs from source proposal",
             ));
         }
-        self.validate_source_transport(
-            checked.checker(),
-            checked.structural_work(),
-            checked.exact_work(),
-        )
+        self.validate_source_transport()
     }
-    /// Replay the source before freshly checking its dormant native obligations
-    /// with the same canonical checker that accepted the executed instrument.
-    /// Fourier transport requires two complete native hierarchy decisions.
-    /// Each retains its own 2M structural and 10M exact-work limit, so that pair
-    /// can consume up to 4M/20M. Host replay and the legacy report's additional
-    /// finite-leaf native checks retain their separate existing budgets. This
-    /// is not one shared native budget or a total-work/resource-safety theorem.
-    /// The accepted report's metrics describe only the executed graph; the
-    /// returned preparation validation counts source events and movements.
-    fn validate_source_transport(
-        &self,
-        checker: &std::path::Path,
-        actual_structural_work: usize,
-        actual_exact_work: usize,
-    ) -> Result<PreparationValidation> {
-        self.validate_fourier_transport()?;
-        let original = self.retained_source_proposal();
-        zero_basis::validate(original)?;
-        let validation = preservation::validate(original)?;
-        if self.fourier_transport.is_some() {
-            let checked =
-                crate::interchange::hierarchical::Kernel::new(checker, self.source.edition())
-                    .check_instrument_native(original.payload(), original.comparison_request())
-                    .map_err(|error| preservation::invalid(error.to_string()))?;
-            if checked.checker() != checker {
-                return Err(preservation::invalid(
-                    "original Fourier check changed the retained canonical checker path",
-                ));
-            }
-            // Defensively enforce each native decision's established limits.
-            // Do not reinterpret them as a cross-decision successful-work cap.
-            if actual_structural_work > 2_000_000
-                || checked.structural_work() > 2_000_000
-                || actual_exact_work > crate::contract::DEFAULT_EXACT_WORK
-                || checked.exact_work() > crate::contract::DEFAULT_EXACT_WORK
-            {
-                return Err(limit(format!(
-                    "executed or original Fourier check exceeds its native work limit: structural actual {}, original {}, each at most 2000000; exact actual {}, original {}, each at most {}",
-                    actual_structural_work,
-                    checked.structural_work(),
-                    actual_exact_work,
-                    checked.exact_work(),
-                    crate::contract::DEFAULT_EXACT_WORK,
-                )));
-            }
-        }
-        Ok(validation)
+
+    fn validate_source_transport(&self) -> Result<PreparationValidation> {
+        zero_basis::validate(self)?;
+        preservation::validate(self)
     }
 }
 
@@ -1476,20 +1411,11 @@ impl Lower<'_> {
                 .map(|p| &p.basis)
                 .ne(after.iter().map(|p| &p.basis))
             {
-                return if self.trace_structural_source {
-                    Ok(child)
-                } else {
-                    self.factor_fourier(child)
-                };
+                return Ok(child);
             }
             let enter = self.graph.identity(before.clone())?;
             let rename = self.graph.rename(after, before)?;
-            let closed = self.graph.sequence(vec![enter, child, rename])?;
-            if self.trace_structural_source {
-                Ok(closed)
-            } else {
-                self.factor_fourier(closed)
-            }
+            self.graph.sequence(vec![enter, child, rename])
         } else {
             let child = self.operation(op.child().ok_or_else(|| fail("missing repeat child"))?)?;
             let count = op
@@ -2358,13 +2284,19 @@ pub(super) fn hierarchy_eligibility(source: &ElaboratedProgram) -> Result<Hierar
 }
 
 pub(super) fn lower(source: &ElaboratedProgram) -> Result<HierarchyProposal> {
-    source.require_unrefined()?;
-    lower_inner(source, &[], false)
+    lower_composition(source, false)
 }
 
 pub(super) fn lower_with_controls(source: &ElaboratedProgram) -> Result<HierarchyProposal> {
+    lower_composition(source, true)
+}
+
+pub(super) fn lower_composition(
+    source: &ElaboratedProgram,
+    check_controls: bool,
+) -> Result<HierarchyProposal> {
     source.require_unrefined()?;
-    lower_inner(source, &[], true)
+    lower_inner(source, &[], check_controls)
 }
 
 /// Retain original Raw correspondence only where hierarchy also carries basis intervals.
@@ -2501,13 +2433,6 @@ fn lower_inner<'a>(
     let precursor;
     let (payload, comparison, graph, instrument) = if profile == Effect::Unitary {
         let id = lower.pure_definition(source.root())?;
-        // This new source replay binds the actual ordered nodes. A trace
-        // factorization without that binding must not replace its root.
-        let id = if lower.trace_structural_source {
-            id
-        } else {
-            lower.factor_fourier(id)?
-        };
         precursor = lower.graph.artifact(id);
         let (compact, id, mapping) = lower.graph.compact_export(id)?;
         zero_basis::remap(&mut lower.zero_basis, &mapping)?;
@@ -2685,11 +2610,10 @@ fn lower_inner<'a>(
         zero_basis: lower.zero_basis,
         pure_traces: lower.pure_traces,
         native_sources: lower.native_sources,
-        fourier_transport: None,
     };
     zero_basis::validate(&result)?;
     if instrument {
         preservation::validate(&result)?;
     }
-    fourier_transport::propose(result)
+    Ok(result)
 }

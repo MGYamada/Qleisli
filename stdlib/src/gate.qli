@@ -7,17 +7,10 @@
 pub unitary fn id[const A: Basis](q: Q<A>) -> Q<A> {
     q
 }
-/// Exact scalar zeta_8 I on one logical Unit owner, including its phase.
-unitary fn scalar_eighth(u: Q<Unit>) -> Q<Unit> {
-    global_phase_eighth(u)
-}
 /// T = diag(1,zeta_8), with exact phase for every input and external reference.
-/// Coherent control exposes the scalar as relative phase. The Unit target has
-/// no physical wire, but remains owned until finish; realized T cost is separate.
+/// Return the original Bit owner with no auxiliary allocation.
 pub unitary fn t(q: Q<Bit>) -> Q<Bit> {
-    let (q, u) = controlled(scalar_eighth)(q, unit(()));
-    finish(u);
-    q
+    phase[1, 3](q)
 }
 /// Quarter-turn phase: diag(1,i).
 pub unitary fn s(q: Q<Bit>) -> Q<Bit> {

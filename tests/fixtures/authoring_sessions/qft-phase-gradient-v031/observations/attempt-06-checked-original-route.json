@@ -1,0 +1,33 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay_checked_route.py",
+    "--cli",
+    "/private/tmp/qleisli-v031-qft-current-main-cargo/debug/qleisli",
+    "--record",
+    "/private/tmp/qleisli-v031-fourier-route-checked/native-routed-word.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T14:36:23.507556+00:00",
+  "baseline_commit": "185e1c38f65b9bbc473aa8c2a99ae4680c90cbc6",
+  "driver_files": {
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay_checked_route.py": "9a59fde742cc07ca92b7056d567b605d483edd2ab456dc95d1b6ab970f77b020",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay.py": "74a7b240e1db37fe3730b4d57cf7bc2dc2c8ffbfcaecbadf5985a6c42b40387d",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/Trace.lean": "50602272a339a15e868dc626534c9d0d42229989ba03558f5018bf8c48b0fe43",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoute.lean": "fca2412c352a4989185ac751ac7691f4928fe9e4bc0760781a71cd86ebc4bd8a",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierWord.lean": "1995d910f4f5640d3709904ba66dffd2cfdebb71d554def3384de377fb0d18fd"
+  },
+  "driver_sha256": "06a0cb285cb45c9f4a874e180c33c341d03b97ec751388ea96d0ec83231db65a",
+  "binary_sha256": "2dacd530723c311f739db6d9aee1b15fe188efa827d25ce3ddc3868b0afabd7c",
+  "structural_work_limit": 2000000,
+  "columns": [
+    "artifact_typing",
+    "original_body_walk_and_comparison",
+    "total_structural",
+    "exact_work",
+    "hadamards"
+  ],
+  "transcript": "std-1|27572|720|28292|258|1\nstd-2|138909|4379|143288|516|2\nstd-3|235165|9772|244937|774|3\nstd-4|427202|22635|449837|1032|4\nstd-5|607186|39948|647134|1290|5\nstd-6|908215|71947|980162|1548|6\nstd-7|1202075|112008|1314083|1806|7\nstd-8|1646532|176531|1823063|2064|8\nwrong-phase|427202|QleisliKernel.Hierarchical.Artifact.Error.contract\nequivalent-phase|427202|22635|449837|1032|4\nwrong-route|436038|QleisliKernel.Hierarchical.Artifact.Error.contract\nwrong-h-global-phase|427202|22635|phase-fixed-h|QleisliKernel.Finite.Error.equation\nqpe-1-4|1305998|22400|1328398|1580|4\nqpe-2-4|1340489|22400|1362889|1580|4\nqpe-4-4|1410671|22400|1433071|1580|4\nqpe-5-3|977516|9609|987125|1185|3\nqpe-8-2|704522|4272|708794|790|2\nqpe-1-6|precheck|{ kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.encoding, index := 40 } }\nqpe-1-8|precheck|{ kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.definition, index := 641 } }\n",
+  "scope": "The diagnostic runs the audited original-body walker after whole-artifact typing. The same original graph supplies the exact finite and fixed-H leaf requests. For measured QPE the tested root is its forward Fourier operand. A complete named receipt also requires the caller provider, schedule, preparation and readout."
+}

@@ -85,6 +85,10 @@ impl Prepared {
 #[derive(Debug)]
 pub struct Reconstructed {
     context: CheckedContext,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "retained in reconstruction diagnostics")
+    )]
     checker: PathBuf,
     payload: Arc<[u8]>,
     leaves: Vec<(usize, CheckedSerializedUnitaryLeaf)>,
@@ -127,6 +131,7 @@ impl Reconstructed {
 
     /// Canonical path actually invoked for this report, not a binary attestation.
     /// Retain it without resolving the configured path or environment again.
+    #[cfg(test)]
     pub(crate) fn checker(&self) -> &Path {
         &self.checker
     }

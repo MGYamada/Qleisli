@@ -1,0 +1,68 @@
+{
+  "task": "Check ordinary measured QPE with a separately elaborated provider request",
+  "scope": "Structural checking of the ordinary measured circuit and exact finite obligations in R_infty",
+  "baseline_commit": "29ab869711b5a818d7d2cd22670776f230c6adc6",
+  "kernel_sha256": "519f6c455b88fe483a3229034dc836c1b455cb76faf2b3a481a5241cf93aa792",
+  "command": [
+    "python3",
+    "scripts/run_kernel_tests.py",
+    "--",
+    "rustup",
+    "run",
+    "stable",
+    "cargo",
+    "test",
+    "--locked",
+    "--lib",
+    "ordinary_qpe_binds_a_separately_elaborated_caller_provider",
+    "--",
+    "--nocapture"
+  ],
+  "request_source": "A separate Qleisli elaboration of the standard-QFT circuit, with an independently selected provider parameter and the ordinary lowering before Fourier factoring.",
+  "cases": [
+    {
+      "target_bits": 1,
+      "precision_bits": 3,
+      "structural_work": 1460652,
+      "exact_work": 5383,
+      "actual_provider_phase": "1/8",
+      "requested_provider_phase": "2/16",
+      "changed_provider_phase": "3/8",
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    },
+    {
+      "target_bits": 4,
+      "precision_bits": 3,
+      "structural_work": 1680225,
+      "exact_work": 6229,
+      "actual_provider_phase": "1/8",
+      "requested_provider_phase": "2/16",
+      "changed_provider_phase": "3/8",
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    },
+    {
+      "target_bits": 5,
+      "precision_bits": 3,
+      "structural_work": 1757832,
+      "exact_work": 6527,
+      "actual_provider_phase": "1/8",
+      "requested_provider_phase": "2/16",
+      "changed_provider_phase": "3/8",
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    },
+    {
+      "target_bits": 8,
+      "precision_bits": 2,
+      "structural_work": 1272760,
+      "exact_work": 5000,
+      "actual_provider_phase": "1/8",
+      "requested_provider_phase": "2/16",
+      "changed_provider_phase": "3/8",
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use common::SourceRoot;
+use common::{SourceRoot, UNIT_PHASE_SOURCE};
 use qleisli::contract::FunctionEvidence;
 use qleisli::frontend::compile::{ErrorCode, check_project, compile_project};
 use qleisli::frontend::parser::parse_module;
@@ -29,41 +29,48 @@ fn probability(actual: &BTreeMap<Vec<bool>, f64>, outcome: &[bool], expected: f6
     );
 }
 
+fn assert_unit_phase_evidence(receipt: &FunctionEvidence) {
+    assert_eq!(receipt.identity().implementation, "unit_phase::scalar");
+    assert_eq!(receipt.identity().specification, "unit_phase::scalar");
+    assert_eq!(receipt.signature(), &qleisli::contract::BasisType::Unit);
+    assert_eq!(receipt.depth(), 1);
+    assert_eq!(receipt.expanded_steps(), 1);
+    assert_eq!((receipt.meaning().rows(), receipt.meaning().cols()), (1, 1));
+    assert_eq!(
+        receipt.meaning().get(0, 0),
+        Some(qleisli::contract::exact::Exact::phase(1))
+    );
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
 fn observing_contracts_compare_complete_instruments_on_the_emitted_call() {
-    for implementation in ["measure_z(h(h(q)))", "measure_z(t(q))"] {
+    for (implementation, scalar_count) in [
+        ("measure_z(h(h(q)))", 0),
+        ("measure_z(t(q))", 0),
+        ("measure_z(turn(q))", 1),
+    ] {
         let source = format!(
             "{IMPORTS}
+            use unit_phase::turn;
             fn reference(q: Q<Bit>) -> Bit {{ measure_z(q) }}
             fn implementation(q: Q<Bit>) -> Bit {{ {implementation} }}
             observe fn main() -> Bit {{ apply_contract(implementation,reference,x(init0())) }}"
         );
         let root = SourceRoot::new(&source);
+        root.write("unit_phase.qli", UNIT_PHASE_SOURCE);
         let accepted = compile_project(&root.0).unwrap_or_else(|error| panic!("{source}\n{error}"));
         assert!(
             accepted.request().is_none(),
             "a call is not a whole-root request"
         );
-        // The observing call stays an instrument. Its implementation may
-        // contain the ordinary T gate's separately checked scalar Unit action.
         let pure = evidence(accepted.program().operations.as_slice());
-        assert_eq!(pure.len(), usize::from(implementation == "measure_z(t(q))"));
+        assert_eq!(pure.len(), scalar_count);
         for receipt in pure {
-            assert_eq!(
-                receipt.identity().implementation,
-                "std::gate::scalar_eighth"
-            );
-            assert_eq!(receipt.identity().specification, "std::gate::scalar_eighth");
-            assert_eq!(receipt.signature(), &qleisli::contract::BasisType::Unit);
-            assert_eq!((receipt.meaning().rows(), receipt.meaning().cols()), (1, 1));
-            assert_eq!(
-                receipt.meaning().get(0, 0),
-                Some(qleisli::contract::exact::Exact::phase(1))
-            );
+            assert_unit_phase_evidence(receipt);
         }
         assert_eq!(accepted.derived_effect(), qleisli::ir::Effect::Observe);
         assert_eq!(
@@ -350,8 +357,9 @@ fn unchanged_client_requires_one_specification_across_private_layouts() {
 fn nested_function_evidence_survives_external_inverse_and_control() {
     let root = SourceRoot::new(&format!(
         "{IMPORTS}
-        unitary fn implementation(q: Q<Bit>) -> Q<Bit> {{ with_computed(q,predicate) {{ |a| t(a) }} }}
-        unitary fn specified(q: Q<Bit>) -> Q<Bit> {{ t(q) }}
+        use unit_phase::turn;
+        unitary fn implementation(q: Q<Bit>) -> Q<Bit> {{ with_computed(q,predicate) {{ |a| turn(a) }} }}
+        unitary fn specified(q: Q<Bit>) -> Q<Bit> {{ turn(q) }}
         unitary fn first(q: Q<Bit>) -> Q<Bit> {{ apply_contract(implementation,specified,q) }}
         unitary fn second(q: Q<Bit>) -> Q<Bit> {{ apply_contract(first,specified,q) }}
         unitary fn top(q: Q<Bit>) -> Q<Bit> {{ apply_contract(second,specified,q) }}
@@ -361,10 +369,11 @@ fn nested_function_evidence_survives_external_inverse_and_control() {
             let q=adjoint(top)(adjoint(top)(q));
             let (c,target)=qif(h(init0()),x(init0())) {{ 0 => identity, 1 => inverse }};
             discard(target);
-            let c=power(t,6)(c);
+            let c=power(turn,6)(c);
             (measure_z(h(q)),measure_z(h(c)))
         }}"
     ));
+    root.write("unit_phase.qli", UNIT_PHASE_SOURCE);
     let program = compile_project(&root.0).unwrap();
     let all = evidence(&program.program().operations);
     let attached: Vec<_> = all
@@ -376,29 +385,16 @@ fn nested_function_evidence_survives_external_inverse_and_control() {
         })
         .collect();
     assert_eq!(attached.len(), 5);
-    // The six final T calls retain scalar Unit receipts. They are not extra
-    // top-contract uses, and none may be dropped from the emitted computation.
     let scalars: Vec<_> = all
         .iter()
         .copied()
-        .filter(|item| {
-            item.identity().implementation == "std::gate::scalar_eighth"
-                && item.identity().specification == "std::gate::scalar_eighth"
-        })
+        .filter(|item| item.identity().implementation == "unit_phase::scalar")
         .collect();
     assert_eq!(scalars.len(), 6);
     assert_eq!(all.len(), attached.len() + scalars.len());
     for scalar in scalars {
-        assert_eq!(scalar.signature(), &qleisli::contract::BasisType::Unit);
-        assert_eq!(scalar.depth(), 1);
-        assert_eq!(scalar.expanded_steps(), 1);
-        assert_eq!((scalar.meaning().rows(), scalar.meaning().cols()), (1, 1));
-        assert_eq!(
-            scalar.meaning().get(0, 0),
-            Some(qleisli::contract::exact::Exact::phase(1))
-        );
+        assert_unit_phase_evidence(scalar);
     }
-    // Three source contract levels enclose the actual ordinary T scalar leaf.
     assert_eq!(attached[0].depth(), 4);
     assert!(attached.iter().all(|value| Arc::ptr_eq(attached[0], value)));
     let result = run_closed(&program, SimulationLimits::default()).unwrap();
@@ -539,9 +535,8 @@ fn repeated_nested_contracts_share_one_execution_budget() {
     let attached = evidence(&program.program().operations);
     assert_eq!(attached.len(), 30);
     assert!(attached.iter().all(|item| Arc::ptr_eq(item, attached[0])));
-    // The two source contract levels now enclose the ordinary T scalar leaf.
-    assert_eq!(attached[0].depth(), 3);
-    // Each original power(t,8) keeps eight paid scalar actions, even though
+    assert_eq!(attached[0].depth(), 2);
+    // Each original power(t,8) keeps eight paid phase actions, even though
     // their complete exact unitary is identity. Evidence reuse cannot erase work.
     assert_eq!(attached[0].expanded_steps(), 8);
     assert_eq!(

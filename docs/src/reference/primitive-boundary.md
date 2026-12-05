@@ -595,15 +595,15 @@ lists its modules and gives the rules by which the imports of a program
 resolve.
 
 The **bundled library** is the set of seven ordinary source modules that the
-compiler embeds under `std::`. It has 24 public definitions, six transparent
-prelude reexports and five private helpers. The helpers serve reflection,
-scalar phase, parameterized phase, packed CNOT and fixed Bit identity.
+compiler embeds under `std::`. It has 25 public definitions, six transparent
+prelude reexports and four private helpers. The helpers serve reflection,
+parameterized phase, the Fourier phase gradient and packed CNOT.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |
-| `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft2`, `qft3` | Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width. |
+| `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft`, `qft2`, `qft3` | Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters. |
 | `std::reflection`, `stdlib/src/reflection.qli` | `reflect_uniform2` | Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private `nonzero2` is a normal basis helper. Hadamard comes from ordinary transform source. |
-| `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
+| `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T applies `phase[1,3]` to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
 | `std::state`, `stdlib/src/state.qli` | `init0`, `reset` | `init0` is the ordinary explicit singleton-to-Bit preparation. `reset` is an observing discard followed by a preparation. The original owner, the phase and the complete reference instrument are retained. |
 | `std::structure`, `stdlib/src/structure.qli` | `permute_axes`, `transpose_axes`, `empty`, `consume_empty` | The structural two-axis map `[1,0]` and statically indexed register transpositions, with exact phase +1 and no physical gate instructions. The explicit introduction and the explicit elimination of a zero-width Bits owner use singleton basis maps. |
 | `std::measurement`, `stdlib/src/measurement.qli` | `measure_x`, `measure_z2`, `parity_zz` | Complete destructive X and Z instruments and a nondestructive data-parity measurement, with their original owner and result trees and their reference behavior. |
@@ -955,14 +955,9 @@ the adapter reports.
   their bytes toward its aggregate limit. The finite loader has separate
   bounded and explicit legacy byte policies and local limits on filesystem
   discovery.
-- Generic QFT completion and the correspondence between fixed and generic
-  forms are outside all of v0.3.0 and the current goal. The role assignment
-  adds no generic QFT to the 0.3.0 scope and claims no completed independent
-  library decomposition.
-- The consolidation of the specialized Fourier and QPE components, a generic
-  prototype and the migration of the compatibility paths are planned work.
-  The common frontend of 0.3.0 and its specified namespace migration are
-  separate from that work.
+- In v0.3.1, the standard library provides the canonical sized
+  [`std::transform::qft[n]`](stdlib.md#stdtransform). Its fixed-size adapters
+  and the inverse Fourier stage of checked QPE share that implementation.
 
 The project separates code, tests, proof, preservation and specification
 review:

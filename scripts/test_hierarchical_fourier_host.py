@@ -101,6 +101,15 @@ def host_cases(directory):
         cases.append('|'.join([name,f'{name}.json',f'{name}-request.json',inspect,outcome,executable]))
     for n in range(1,9):
         add(f'width-{n}',SharedGradientCircuit().qft(n),request(n),outcome='ok')
+    # A caller's wrapper has only frame routing outside its Fourier operand.
+    # The final reversal is inside the operand and must be read there.
+    wrapper = SharedGradientCircuit()
+    nested = wrapper.qft(2)
+    child = nested['entry']['implementation']
+    before, after = wrapper.ends(child)
+    root = wrapper.sequence([wrapper.identity(before), child, wrapper.identity(after)])
+    nested['entry'] = dict(implementation=root, proof=root)
+    add('nested-fourier-root', nested, request(2), outcome='ok')
     # Legal artifact adapters do not make the named qft meaning accept Bit or
     # an open owner-renaming boundary; that meaning specifically requires Bits.
     bit=json.loads(text(SharedGradientCircuit().qft(1)))

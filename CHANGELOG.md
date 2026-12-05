@@ -15,6 +15,55 @@ development milestones from the scope of their evidence.
   eight-bit pure leaf can use 40,000,000 shared work units for an original
   full-width circuit with unchanged output order, including its exact Gram
   check. Real dyadic products use a verified reduced computation (#620).
+- Add the sized positive Fourier transform `std::transform::qft`. The
+  `qft2` and `qft3` wrappers preserve their existing tuple interfaces and
+  exact phase (#353).
+- Implement `std::gate::t` through `phase[1,3]` on the original Bit owner (#353).
+- Compare two checked ordinary hierarchy instruments in Lean using exact
+  coherent operators, ordered zero preparation and ordered readout (#353).
+- Group each QFT stage's phases into an ordinary typed gradient to reduce
+  the structural work of checking measured QPE (#353).
+- Index nonzero row entries during exact sparse matrix multiplication and prove
+  equality with the complete ordered dot product (#353).
+- Charge prepared sequence, power, inverse and control references for ordered
+  header comparisons. The ordinary measured QPE checker verifies a separately
+  elaborated caller request at target width five and precision three (#353).
+- Check prepared owner and axis permutations with array inverses and charge
+  zero preparation and ordered readout by their actual frame scans. The
+  ordinary verifier checks precision-four QPE at target widths one and two
+  within the existing budget and matches the complete legacy operators (#353).
+- Use the ordinary typed hierarchy for producer-owned CLI requests.
+  Check precision-four QPE at target widths three and four and both
+  width-eight Fourier sources within the existing structural limits.
+  Bound ordered port comparisons and reuse the proved axis bijection of
+  bit extraction and insertion in request-bound checking (#353).
+- Prove that the bounded Fourier gate-word comparison preserves the action on
+  every complex input, accounting for exact dyadic turns and commutation on
+  the original register coordinates (#353).
+- Prove the Fourier coefficient formula for the checked word followed by
+  reversal. Derive the bounded word from the original typed dependencies and
+  axis routes, retaining the exact original indices for Hadamard checks (#353).
+- Check a short ordered circuit trace in one traversal of the original typed
+  dependencies. Bind each event to its complete input frame and atom interface
+  without materializing intermediate traces. Prove the same circuit meaning
+  from the independently checked opaque operations (#353).
+- Use streamed trace checking for named QPE with a caller-supplied provider
+  equation. Check the submitted dependency order against the actual visited
+  nodes under the existing shared structural allowance (#353).
+- Prove that the native Fourier walk describes the exact operator of the
+  original circuit when checked finite leaves realize the required Hadamards.
+  Keep control polarity, routed phase coefficients and final output order (#353).
+- Check the original ordinary inverse Fourier operand in named QPE. Bind its
+  Hadamards to actual leaf bytes and preserve the independently requested
+  provider, complete phase schedule, preparation and readout (#353).
+- Use one verifier for standalone Fourier requests and the inverse operator in
+  QPE. Check repeated diagonal bodies once and scale their exact turns by the
+  original repetition count after verifying that they restore their wire order
+  (#353).
+- Lower Fourier and QPE source through the ordinary typed hierarchy. Retire
+  the Fourier-specific source rewrite and recursive-shell checker. Preserve the
+  `qft2` and `qft3` owned tuple APIs and the named request compatibility checks
+  (#353).
 
 - Record native replay outcomes with a versioned decision origin. Count only
   request-bound Lean decisions and the reviewed empty-proposal rejection when

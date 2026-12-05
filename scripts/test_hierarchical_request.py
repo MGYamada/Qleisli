@@ -108,9 +108,9 @@ def main : IO Unit := do
     commands,binary_hash = build_and_run(source)
     rows = [line.split('|') for line in commands[-1]['stdout'].splitlines()]
     assert len(rows) == 10, rows
-    # The empty frame takes the original-cost boundary; real complete headers
-    # exercise the cheaper path, including nested type constructor parameters.
-    assert rows[0] == ['empty','125','125'], rows[0]
+    # Empty frames also use the reduced header comparison. Check their exact
+    # charge alongside the nested and populated header cases.
+    assert rows[0] == ['empty','125','93'], rows[0]
     assert all(int(old) > int(new) for _,old,new in rows[1:-1]), rows
     assert rows[-1] == ['finite-bytes','pending','1'], rows[-1]
     return dict(cases=len(rows),rows=rows,commands=commands,binary_sha256=binary_hash)
@@ -165,7 +165,8 @@ def main():
             ('pair-cycle', {'pairs': [(0,0,[0])]}, 'invalid_ir'),
             ('missing-child-pair', {'pairs': [(0,0,[1])]}, 'invalid_ir'),
             ('unreachable-pair', {'pairs': [(0,0,[]),(0,0,[])]}, 'invalid_ir'),
-            ('aggregate-pair-work', {'pairs': [(0,0,[])] * 5000}, 'limit'),
+            ('unreachable-pairs-within-budget', {'pairs': [(0,0,[])] * 5000}, 'invalid_ir'),
+            ('aggregate-pair-work', {'pairs': [(0,0,[])] * 10000}, 'limit'),
             ('missing-order', {'order': []}, 'invalid_ir'),
             ('duplicate-order', {'order': [0,0]}, 'invalid_ir')]:
         cases.append((name, request_bridge(**kwargs)[0], expected))

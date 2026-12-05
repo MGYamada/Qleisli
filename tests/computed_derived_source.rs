@@ -2,7 +2,7 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 mod common;
 
-use common::SourceRoot;
+use common::{SourceRoot, UNIT_PHASE_SOURCE};
 use qleisli::contract::exact::{Budget, Exact, Matrix};
 use qleisli::contract::{BasisType, DEFAULT_EXACT_WORK};
 use qleisli::frontend::compile::{ErrorCode, compile_project};
@@ -370,16 +370,15 @@ fn normalized_scalar_survives_named_power_adjoint_and_coherent_control() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn expanded_ordinary_t_chain_reports_its_source_work_limit() {
-    // Keep the original 1,025-call source. Ordinary T expands its checked body
-    // and reaches the separate source-work limit before Raw compilation.
-    // The compact 205-call test below checks an accepted emitted body above
-    // the function-equation step cap. Both programs use two physical qubits.
-    let text = format!("use std::gate::t; use std::state::init0;
+fn expanded_unit_phase_chain_reports_its_source_work_limit() {
+    // An ordinary checked phase through a Unit owner expands several source
+    // operations per call. The project work limit applies before Raw emission.
+    let text = format!("use unit_phase::turn; use std::state::init0;
         classical fn predicate(b:Bit)->Bit{{b}}
         pub observe fn main()->Bit{{let q=with_computed(init0(),predicate){{|a|{}a}};measure_z(q)}}",
-        "let a=t(a);".repeat(1025));
+        "let a=turn(a);".repeat(1025));
     let root = SourceRoot::new(&text);
+    root.write("unit_phase.qli", UNIT_PHASE_SOURCE);
     let error = compile_project(&root.0).unwrap_err();
     assert_eq!(error.code, ErrorCode::Limit);
     assert!(
@@ -388,31 +387,33 @@ fn expanded_ordinary_t_chain_reports_its_source_work_limit() {
             .contains("source expansion exceeds the project-wide work limit of 1000000"),
         "{error}"
     );
-    // The project-wide counter can run out in main or inside its expansion
-    // of T. The reported declaration and primary span must agree.
+    // The project-wide counter can run out in main or within the turn call
+    // chain. Require the reported declaration to own the primary span.
     let main_file = root.0.join("main.qli").canonicalize().unwrap();
-    let (source, declaration, signature) = if error.path == main_file {
-        (text.as_str(), "main::main", "observe fn main()")
+    let (source, declarations): (&str, &[(&str, &str)]) = if error.path == main_file {
+        (text.as_str(), &[("main::main", "observe fn main()")])
     } else {
         assert_eq!(
             error.path,
-            std::path::Path::new("<bundled>/std/gate.qli"),
+            root.0.join("unit_phase.qli").canonicalize().unwrap(),
             "{error}"
         );
         (
-            include_str!("../stdlib/src/gate.qli"),
-            "std::gate::t",
-            "fn t(q:",
+            UNIT_PHASE_SOURCE,
+            &[
+                ("unit_phase::turn", "fn turn(q:"),
+                ("unit_phase::scalar", "fn scalar(u:"),
+            ],
         )
     };
+    let span = &source[error.span.start..error.span.end];
     assert!(
-        error
-            .message
-            .contains(&format!("while checking {declaration};")),
-        "{error}"
-    );
-    assert!(
-        source[error.span.start..error.span.end].contains(signature),
+        declarations.iter().any(|&(declaration, signature)| {
+            error
+                .message
+                .contains(&format!("while checking {declaration};"))
+                && span.contains(signature)
+        }),
         "{error}"
     );
 }
@@ -422,19 +423,18 @@ fn expanded_ordinary_t_chain_reports_its_source_work_limit() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn compact_205_ordinary_t_actions_bind_complete_body_to_exact_emitted_use() {
-    // Each ordinary T expands to five Raw operations: 205 reaches 1025, above
-    // the separate FunctionEvidence root preflight. The original compact 257
-    // experiment and its later eager-stdlib source-work refusal are retained;
-    // neither that nor the expanded 257/1025 work limits is claimed repaired.
-    // There are only two physical qubits in this source program.
-    let text = "use std::gate::t;use std::state::init0;
+fn compact_205_unit_phase_actions_bind_complete_body_to_exact_emitted_use() {
+    // The local phase provider expands to five Raw operations. The protected
+    // use checks all 1025 operations on two physical qubits.
+    let text = "use unit_phase::turn;use std::state::init0;
         classical fn predicate(b:Bit)->Bit{b}
         pub observe fn main()->Bit{
             let q=with_computed(init0(),predicate){|a|
-                qfor static i in 0..205 carry r=a {yield t(r);}
+                qfor static i in 0..205 carry r=a {yield turn(r);}
             };measure_z(q)}";
-    let accepted = compile_project(&SourceRoot::new(text).0).unwrap();
+    let root = SourceRoot::new(text);
+    root.write("unit_phase.qli", UNIT_PHASE_SOURCE);
+    let accepted = compile_project(&root.0).unwrap();
     let receipt = accepted
         .source_computed_normalizations()
         .iter()
@@ -455,8 +455,7 @@ fn compact_205_ordinary_t_actions_bind_complete_body_to_exact_emitted_use() {
         receipt
             .sources()
             .iter()
-            .any(|(module, bytes)| module == "std::gate"
-                && bytes == include_str!("../stdlib/src/gate.qli"))
+            .any(|(module, bytes)| module == "unit_phase" && bytes == UNIT_PHASE_SOURCE)
     );
     let RawOp::ComputeUseUncompute {
         use_ops: emitted, ..

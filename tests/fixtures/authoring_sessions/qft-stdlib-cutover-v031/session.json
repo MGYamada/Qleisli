@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Derive a canonical positive QFT and exact tuple wrappers",
+  "author": "Codex",
+  "project_version": "0.3.0",
+  "baseline_commit": "01080226b2be92e3a8ad6fdcc0eef9f85455b740",
+  "context": "context.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Unchanged first source, including the original missing manifest.",
+      "sha256": {
+        "main.qli": "6c08b84b87c7a620b87e9648357553a01197ba1181f32a489b3fc98665d06529"
+      },
+      "observations": [
+        "observations/attempt-01-qft-two-small.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Supply the edition-2026 manifest. The first source is byte-identical.",
+      "sha256": {
+        "main.qli": "6c08b84b87c7a620b87e9648357553a01197ba1181f32a489b3fc98665d06529"
+      },
+      "observations": [
+        "observations/attempt-02-qft-two-small.json"
+      ],
+      "manifest_sha256": {
+        "Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Inline affine Nat coordinates in the static argument positions.",
+      "sha256": {
+        "main.qli": "6ece7bada8f118a42a76d0b304b3daf30cbba11f27bd86198fbcfa4811727e44"
+      },
+      "observations": [
+        "observations/attempt-03-qft-two-small.json"
+      ],
+      "manifest_sha256": {
+        "Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    },
+    {
+      "id": "attempt-04",
+      "reason": "Use the current adjoint application form.",
+      "sha256": {
+        "main.qli": "440ea4102536374d00b482fa1c37d0f06c3e7f2648d3ed85646be84bf221a61a"
+      },
+      "observations": [
+        "observations/attempt-04-qft-two-small.json"
+      ],
+      "manifest_sha256": {
+        "Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    },
+    {
+      "id": "attempt-05",
+      "reason": "Use qfor static for each quantum carry.",
+      "sha256": {
+        "main.qli": "717a499fb4b9e87f6f15132f6bac1b4ce918349608f38ae9a03048c58316cc18"
+      },
+      "observations": [
+        "observations/attempt-05-qft-zero.json",
+        "observations/attempt-05-qft-two-small.json",
+        "observations/attempt-05-qft-three-small.json",
+        "observations/attempt-05-qft-four-small.json",
+        "observations/attempt-05-qft-four-large.json",
+        "observations/attempt-05-qft-eight-large.json",
+        "observations/attempt-05-inverse-two.json",
+        "observations/attempt-05-inverse-four.json",
+        "observations/attempt-05-qft2-hierarchy.json",
+        "observations/attempt-05-qft3-hierarchy.json",
+        "observations/attempt-05-qft2-raw.json",
+        "observations/attempt-05-qft3-raw.json"
+      ],
+      "manifest_sha256": {
+        "Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    }
+  ]
+}

@@ -25,9 +25,9 @@ def splitAtLength (bytes : ByteArray) (offset : Nat) :
 
 /-- The two payloads and the two independently walked views have separate
 length prefixes inside the one execution envelope. -/
-def read (bytes : ByteArray) : Except Gate.Error Input := do
+def readPair (tag bytes : ByteArray) : Except Gate.Error Input := do
   let input ← Packet.read bytes
-  if input.scope != .execution || input.original.extract 0 4 != "QHE1".toUTF8 ||
+  if input.scope != .execution || input.original.extract 0 4 != tag ||
       input.graph.extract 0 4 != "QHG1".toUTF8 then throw .packet
   let paradigm ← match Packet.u32 input.original 4 with
     | 0 => pure Paradigm.r3
@@ -36,6 +36,9 @@ def read (bytes : ByteArray) : Except Gate.Error Input := do
   let (source,output) ← splitAtLength input.original 8
   let (sourceView,outputView) ← splitAtLength input.graph 4
   return ⟨paradigm,⟨source,sourceView⟩,⟨output,outputView⟩⟩
+
+def read (bytes : ByteArray) : Except Gate.Error Input :=
+  readPair "QHE1".toUTF8 bytes
 
 private def requestPacket : Core → Except Gate.Error Protocol.Hierarchical.RootPacket
   | .request packet _ => .ok packet
@@ -51,7 +54,7 @@ private def reconstruct (packet : Protocol.Hierarchical.RootPacket) :
   SparseControlAccess.action HierarchicalFinite.readLeaf packet.artifact
     packet.artifact.entry.implementation
 
-private def chargeAdmission (core : Core) : Finite.WorkM Unit :=
+def chargeAdmission (core : Core) : Finite.WorkM Unit :=
   Finite.exactWork (Exact.charge (CheckedHierarchyCoefficient.visits core))
 
 def checkSide (input : SideInput) (paradigm : Paradigm) : CheckM Side := do

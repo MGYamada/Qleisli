@@ -53,21 +53,25 @@ def workCharge (request : Request) (packet : Packet) : Nat :=
   let requestCost := 1 + sideCharge request.inputs + sideCharge packet.outputs +
     request.fresh.foldl (fun n p => n + p.basis.size + p.axes.size) 0
   let steps := packet.initializations.foldl (fun n d => n + d.interface.charge) 0
-  let original := header + 64 * (1 + request.fresh.size) * (requestCost + steps)
-  -- Each project/step visits its own actual definition; `steps` already sums
-  -- all complete input/output frames, including their uniqueness checks.
-  -- Retain the old multiplier for request/fresh/output comparisons, and the
-  -- conservative factor 64 for every actual frame. No validity check is reused
-  -- or omitted. The cap keeps every previously accepted budget boundary.
-  min original (header + 64 * ((1 + request.fresh.size) * requestCost + steps))
+  let previous := header + 64 * ((1 + request.fresh.size) * requestCost + steps)
+  -- Each full side and initialization frame is checked once. Charge the
+  -- ordered fresh-port comparison in addition to the frame costs.
+  min previous (header + 64 * (requestCost + steps + 2 * request.fresh.size))
 
 private theorem workCharge_le_original (request : Request) (packet : Packet) :
     workCharge request packet ≤ headerCharge request packet +
       64 * (1 + request.fresh.size) *
         (1 + sideCharge request.inputs + sideCharge packet.outputs +
           request.fresh.foldl (fun n p => n + p.basis.size + p.axes.size) 0 +
-          packet.initializations.foldl (fun n d => n + d.interface.charge) 0) :=
-  Nat.min_le_left _ _
+          packet.initializations.foldl (fun n d => n + d.interface.charge) 0) := by
+  unfold workCharge
+  apply Nat.le_trans (Nat.min_le_left _ _)
+  apply Nat.add_le_add_left
+  simp only [Nat.mul_assoc]
+  apply Nat.mul_le_mul_left
+  simp only [Nat.mul_add]
+  have positive : 0 < 1 + request.fresh.size := by omega
+  exact Nat.add_le_add_left (Nat.le_mul_of_pos_left _ positive) _
 
 structure Checked where
   visits : Nat

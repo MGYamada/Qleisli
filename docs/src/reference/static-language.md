@@ -1464,10 +1464,9 @@ language does not have.
   collections and no general phase-table facility.
 - Small Z, S and T phase schedules and computed generic sizes have
   independent checks. Those checks do not complete a general static
-  collection API, the whole of the phase-table work, a source-preservation
-  theorem or a generic QFT implementation.
-- A generic QFT implementation is outside the human-selected development
-  goal.
+  collection API, the whole of the phase-table work or a source-preservation
+  theorem. The [standard library](stdlib.md#stdtransform) specifies the
+  canonical sized QFT introduced in v0.3.1.
 - This chapter supplies no arbitrary code execution, I/O, randomness, raw IR
   injection, trusted evidence constructor or floating-point substitute for
   an exact obligation.

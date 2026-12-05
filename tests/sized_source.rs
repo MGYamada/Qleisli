@@ -1421,7 +1421,7 @@ fn hierarchy_eligibility_retains_boolean_location_and_body_checks() {
 }
 
 #[test]
-fn root_fourier_factoring_accepts_commuting_stage_reordering_and_retains_source() {
+fn ordinary_fourier_keeps_each_source_and_its_original_graph() {
     let textbook = historical_fourier_header(&common::current_source_text(
         "tests/fixtures/frontend_v030/qfor/current/corpus/sized/qualtran_qft/fourier.qli",
     ));
@@ -1437,29 +1437,13 @@ fn root_fourier_factoring_accepts_commuting_stage_reordering_and_retains_source(
                 .source("fourier"),
             Some(delayed.as_str())
         );
-        for p in [&standard, &reordered] {
-            let graph = std::str::from_utf8(p.payload()).unwrap();
-            let precursor = std::str::from_utf8(p.lowering_precursor()).unwrap();
-            let definitions = graph.split_once(",\"meanings\":").unwrap().0;
-            let last_sequence = definitions.rsplit_once("\"children\":[").unwrap().1;
-            let children = last_sequence.split_once(']').unwrap().0.split(',').count();
-            assert!(
-                (4..=5).contains(&children),
-                "root must use the recursive Fourier shell"
-            );
-            assert!(precursor.len() > graph.len());
+        for proposal in [&standard, &reordered] {
+            assert_eq!(proposal.payload(), proposal.pure_graph());
+            assert_eq!(proposal.pure_graph(), proposal.source_trace_graph());
         }
-        assert_eq!(
-            std::str::from_utf8(standard.payload())
-                .unwrap()
-                .matches("\"interface\":")
-                .count(),
-            std::str::from_utf8(reordered.payload())
-                .unwrap()
-                .matches("\"interface\":")
-                .count(),
-            "equivalent traces use the same bounded candidate shape",
-        );
+        if n == 3 {
+            assert_ne!(standard.payload(), reordered.payload());
+        }
     }
 }
 
@@ -1540,10 +1524,7 @@ fn reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference() {
                 "Fourier n={n}, inverse={inverse}: textbook work {}, delayed work {}",
                 work[0], work[1]
             );
-            assert_eq!(
-                work[0], work[1],
-                "commuting variants share the same checking work"
-            );
+            assert!(work.into_iter().all(|visits| visits <= 2_000_000));
         }
     }
 }

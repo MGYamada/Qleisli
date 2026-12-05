@@ -14,7 +14,6 @@ from test_hierarchical_gradient import PRELUDE as GRADIENT_PRELUDE
 from test_hierarchical_qft import SharedGradientCircuit, execute, text
 
 PRELUDE = '''import QleisliKernel.Hierarchical.Wiring
-import QleisliKernel.Hierarchical.FourierBody
 ''' + GRADIENT_PRELUDE + '''
 def wiringStatus (a : Artifact) (order : Array Nat) (remaining : Nat) : String :=
   match Wiring.inspect a order remaining with
@@ -24,14 +23,11 @@ def wiringStatus (a : Artifact) (order : Array Nat) (remaining : Nat) : String :
   | .error .contract => "contract"
 def wiringReport (name : String) (a : Artifact) (order : Array Nat) (remaining : Nat) : IO Unit :=
   IO.println s!"{name}|{wiringStatus a order remaining}"
-def wiringBaseline (width body : Nat) (a : Artifact) (order roots : Array Nat) : IO Unit := do
+def wiringBaseline (width : Nat) (a : Artifact) (order roots : Array Nat) : IO Unit := do
   let checked ← match Conditional.checkAll a (Array.range (totalNodes a)) with
     | .error e => throw <| IO.userError s!"typing {width}: {repr e}"
     | .ok p => pure p
-  let recursive ← match FourierBody.inspect a width width body (2000000-checked.state.visits) with
-    | .error e => throw <| IO.userError s!"body {width}: {repr e}"
-    | .ok p => pure p
-  let remaining := 2000000-checked.state.visits-recursive.visits
+  let remaining := 2000000-checked.state.visits
   let inspected ← match Wiring.inspect a order remaining with
     | .error e => throw <| IO.userError s!"wiring {width}: {repr e}"
     | .ok p => pure p
@@ -39,7 +35,7 @@ def wiringBaseline (width body : Nat) (a : Artifact) (order roots : Array Nat) :
   wiringReport s!"renamed-{width}" (renamed a) order remaining
   wiringReport s!"exact-{width}" a order inspected.visits
   wiringReport s!"short-{width}" a order (inspected.visits-1)
-  IO.println s!"budget-{width}|{checked.state.visits+recursive.visits}|{checked.state.visits+recursive.visits+inspected.visits}"
+  IO.println s!"budget-{width}|{checked.state.visits}|{checked.state.visits+inspected.visits}"
   for root in roots do
     let some axes := (inspected.cache[root]?).bind id | throw <| IO.userError "missing inspected root"
     IO.println s!"route-{width}-{root}|{repr axes}"
@@ -98,8 +94,8 @@ def main():
         'self-cycle': f'changed qft8 {rename} (fun d => {{d with body := .sequence #[{rename}]}})',
     }
     source += 'def main : IO Unit := do\n'
-    for width, (_, recursive, selected, schedule) in cases.items():
-        source += f'  wiringBaseline {width} {recursive} qft{width} {array(schedule)} {array(selected)}\n'
+    for width, (_, _, selected, schedule) in cases.items():
+        source += f'  wiringBaseline {width} qft{width} {array(schedule)} {array(selected)}\n'
     for name, fault in faults.items():
         source += f'  wiringReport {json.dumps(name)} ({fault}) {array(order)} 2000000\n'
     tensor = next(a['definitions'][i]['body'] for i in order
@@ -172,7 +168,7 @@ def main():
                   native_cases=len(rows),basis_and_complex_vectors=vectors,results=rows,
                   source_sha256=hashlib.sha256(source.encode()).hexdigest(),binary_sha256=binary,
                   commands=commands,semantic_evidence_issued=False,
-                  scope='Actual outer QFT renames and lifted SWAPs at widths 1–8; fresh routing cache, full-artifact/body/wiring aggregate budget and phase-sensitive diagnostic action. Complete outer Fourier/root composition remains separate.')
+                  scope='Actual outer QFT renames and lifted SWAPs at widths 1–8; fresh routing cache, full-artifact and wiring aggregate budget and phase-sensitive diagnostic action. The shared production Fourier traversal is exercised by the Fourier request tests.')
     if args.record:
         args.record.write_text(json.dumps(report,indent=2)+'\n')
     print(text({k:v for k,v in report.items() if k not in ('commands','results')}))

@@ -33,6 +33,7 @@ pub(super) enum Mode {
     Coefficient,
     HierarchyCoefficient,
     HierarchyEquivalence,
+    HierarchyInstrumentEquivalence,
     HierarchyOpenQasm,
 }
 
@@ -65,6 +66,7 @@ impl Mode {
             Self::Coefficient => "--coefficient-check",
             Self::HierarchyCoefficient => "--hierarchy-coefficient-check",
             Self::HierarchyEquivalence => "--hierarchy-equivalence-check",
+            Self::HierarchyInstrumentEquivalence => "--hierarchy-instrument-equivalence-check",
             Self::HierarchyOpenQasm => "--hierarchy-openqasm-check",
         }
     }
@@ -97,6 +99,7 @@ impl Mode {
             "--coefficient-check" => Ok(Self::Coefficient),
             "--hierarchy-coefficient-check" => Ok(Self::HierarchyCoefficient),
             "--hierarchy-equivalence-check" => Ok(Self::HierarchyEquivalence),
+            "--hierarchy-instrument-equivalence-check" => Ok(Self::HierarchyInstrumentEquivalence),
             "--hierarchy-openqasm-check" => Ok(Self::HierarchyOpenQasm),
             _ => Err(Error::format("unknown native mode")),
         }
@@ -132,7 +135,7 @@ impl Mode {
             | Self::QpeInstrument
             | Self::HierarchyControl
             | Self::HierarchyCoefficient => "pending",
-            Self::HierarchyEquivalence => "equivalent",
+            Self::HierarchyEquivalence | Self::HierarchyInstrumentEquivalence => "equivalent",
             Self::HierarchyOpenQasm => "realization-checked",
             Self::EngineeringPure
             | Self::EngineeringPureTensor
@@ -167,7 +170,8 @@ impl Mode {
             | Self::HierarchyControl
             | Self::HierarchyCoefficient
             | Self::HierarchyOpenQasm
-            | Self::HierarchyEquivalence => scope == Scope::Execution,
+            | Self::HierarchyEquivalence
+            | Self::HierarchyInstrumentEquivalence => scope == Scope::Execution,
             Self::Readout | Self::Preparation | Self::Coefficient => scope == Scope::Inspection,
         }
     }
@@ -432,6 +436,7 @@ mod tests {
             Mode::Hierarchy,
             Mode::HierarchyRequest,
             Mode::HierarchyEquivalence,
+            Mode::HierarchyInstrumentEquivalence,
             Mode::HierarchyOpenQasm,
             Mode::HierarchyControl,
             Mode::HierarchyFourier,
@@ -461,6 +466,7 @@ mod tests {
                     | Mode::EngineeringOpenQasmGate
                     | Mode::HierarchyControl
                     | Mode::HierarchyEquivalence
+                    | Mode::HierarchyInstrumentEquivalence
                     | Mode::HierarchyOpenQasm
             ) {
                 Scope::Execution

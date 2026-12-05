@@ -343,8 +343,9 @@ structure Pending where
 
 /-- Start from empty state and retain every finite obligation. This successor
 entry checks the supported composition structure, not opaque leaf semantics. -/
-def checkAll (artifact : Artifact) (order : Array Nat) : Except Failure Pending :=
-  match typing : ContractTyping.checkAll artifact order with
+def checkAll (artifact : Artifact) (order : Array Nat) (requestBudget : Bool := false) :
+    Except Failure Pending :=
+  match typing : ContractTyping.checkAll artifact order requestBudget with
   | .error failure => .error failure
   | .ok typed =>
     let start := typed.totalVisits + 6 * (order.size + artifact.proofs.size)
@@ -365,8 +366,8 @@ theorem empty_invariant (artifact : Artifact) (size visits : Nat) :
   simp [Array.getElem?_replicate] at present
 
 theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (pending : Pending)
-    (accepted : checkAll artifact order = .ok pending) :
-    ContractTyping.checkAll artifact order = .ok pending.typed ∧
+    {requestBudget : Bool} (accepted : checkAll artifact order requestBudget = .ok pending) :
+    ContractTyping.checkAll artifact order requestBudget = .ok pending.typed ∧
     pending.state.visits ≤ 2000000 ∧ Invariant artifact pending.state ∧
     RequestsBound artifact pending.state.requests ∧
     ∀ finite : Finite.Request → Prop,

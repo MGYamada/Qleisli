@@ -24,7 +24,7 @@ class ProductionCoverage(unittest.TestCase):
         self.assertEqual(result['target_authority'], 'Lean')
         self.assertEqual(result['migration'], 'single-lean-acceptance-implemented')
         self.assertEqual(result['production_paths'], 48)
-        self.assertEqual(result['native_modes'], 27)
+        self.assertEqual(result['native_modes'], 28)
         self.assertEqual(result['published_baseline'], '0.2.9')
         product = tomllib.loads((coverage.ROOT / 'Cargo.toml').read_text())['package']
         self.assertEqual(result['development_version'], product['version'])
@@ -574,56 +574,40 @@ class ProductionCoverage(unittest.TestCase):
             with self.subTest(path=path, test=name), self.assertRaisesRegex(ValueError, 'missing production path regression'):
                 self.check_changed_source(path, 'fn ' + name + '(', 'fn omitted_terminal_test(')
 
-    def test_fixed_fourier_original_transport_requires_source_graph_and_fresh_checker(self):
-        for path, marker in [('src/frontend/specialize/lower.rs',
-  'pub fn source_trace_graph(&self) -> &[u8] {\n        &self.retained_source_proposal().graph'),
- ('src/frontend/specialize/lower.rs',
-  '.check_instrument_native(original.payload(), original.comparison_request())'),
- ('src/frontend/specialize/lower.rs',
-  'if actual_structural_work > 2_000_000\n'
-  '                || checked.structural_work() > 2_000_000\n'
-  '                || actual_exact_work > crate::contract::DEFAULT_EXACT_WORK\n'
-  '                || checked.exact_work() > crate::contract::DEFAULT_EXACT_WORK'),
- ('src/frontend/specialize/lower.rs',
-  'if forward_isometry && !zero_basis::materialized_without_repeat(operation)? {'),
- ('src/frontend/specialize/lower/zero_basis.rs',
-  'operations::validate_bound(proposal, event, operation, defs, adjoint)'),
- ('src/frontend/specialize/lower/zero_basis/operations.rs',
-  'matcher.bound(operation, id, &before, &after, adjoint, 0)'),
- ('src/interchange/hierarchical.rs',
-  'pub(crate) fn checker(&self) -> &Path {\n        &self.checker'),
- ('src/frontend/specialize/lower/fourier_transport.rs', 'const RETAINED_BYTES: usize = 16 << 20;'),
- ('src/frontend/specialize/lower/fourier_transport.rs', 'const RETAINED_CELLS: usize = 100_000;'),
- ('src/frontend/specialize/lower/fourier_transport.rs', 'const REPLAY_WORK: usize = 2_000_000;'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  '!proposal.source.same_witness_source(&original.source)'),
- ('src/frontend/specialize/lower/fourier_transport.rs', 'expected.payload != proposal.payload'),
- ('src/frontend/specialize/lower/fourier_transport.rs', 'expected.bindings != transport.bindings'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'bindings.retain(|binding| mapping.contains_key(&binding.original));')]:
+    def test_original_source_graph_and_initialization_replay_remain_bound(self):
+        for path, marker in [
+            ('src/frontend/specialize/lower.rs',
+             'pub fn source_trace_graph(&self) -> &[u8] {\n        &self.graph'),
+            ('src/frontend/specialize/lower.rs',
+             'zero_basis::validate(self)?;\n        preservation::validate(self)'),
+            ('src/frontend/specialize/lower.rs',
+             'if forward_isometry && !zero_basis::materialized_without_repeat(operation)? {'),
+            ('src/frontend/specialize/lower/compact.rs', 'pub(super) fn compact_export('),
+            ('src/frontend/specialize/lower/zero_basis.rs',
+             'operations::validate_bound(proposal, event, operation, defs, adjoint)'),
+            ('src/frontend/specialize/lower/zero_basis/operations.rs',
+             'matcher.bound(operation, id, &before, &after, adjoint, 0)'),
+            ('src/interchange/hierarchical.rs',
+             'pub(crate) fn checker(&self) -> &Path {\n        &self.checker'),
+        ]:
             self.assertEqual((coverage.ROOT / path).read_text().count(marker), 1)
             with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
-                self.check_changed_source(path, marker, 'removed original transport binding')
+                self.check_changed_source(path, marker, 'removed original graph binding')
 
-    def test_fixed_fourier_source_transport_keeps_native_and_source_regressions(self):
-        for path, name in [('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
-  'forward_preparation_operation_retains_its_original_source_interval'),
- ('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
-  'public_isometry_repetition_retains_its_effect_refusal'),
- ('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
-  'materialized_unitary_repetition_before_preparation_retains_its_profile_refusal'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'fixed_fourier_transport_retains_every_original_source_root_and_selector'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'outer_fixed_fourier_replacement_retains_subsumed_inner_source_obligations'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'native_original_and_factored_fixed_fourier_keep_complex_reference_and_full_phase'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'native_valid_x_cannot_replace_the_retained_fixed_fourier_h'),
- ('src/frontend/specialize/lower/fourier_transport.rs',
-  'source_validation_requires_a_fresh_original_check_after_main_acceptance'),
- ('src/interchange/hierarchical/runtime.rs',
-  'all_native_modes_retain_invoked_canonical_paths_after_alias_and_target_moves')]:
+    def test_ordinary_source_transport_keeps_native_and_source_regressions(self):
+        for path, name in [
+            ('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
+             'forward_preparation_operation_retains_its_original_source_interval'),
+            ('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
+             'public_isometry_repetition_retains_its_effect_refusal'),
+            ('src/frontend/specialize/lower/zero_basis/transform_tests.rs',
+             'materialized_unitary_repetition_before_preparation_retains_its_profile_refusal'),
+            ('tests/sized_source.rs', 'ordinary_fourier_keeps_each_source_and_its_original_graph'),
+            ('tests/sized_source.rs', 'reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference'),
+            ('tests/derived_gate_source.rs', 'bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration'),
+            ('src/interchange/hierarchical/runtime.rs',
+             'all_native_modes_retain_invoked_canonical_paths_after_alias_and_target_moves'),
+        ]:
             with self.subTest(path=path, test=name), self.assertRaisesRegex(ValueError, 'missing production path regression'):
                 self.check_changed_source(path, 'fn ' + name + '(', 'fn omitted_original_transport_test(')
 
@@ -631,9 +615,10 @@ class ProductionCoverage(unittest.TestCase):
         for path, marker in [('lean-kernel/QleisliKernel/Hierarchical/Artifact.lean', 'theorem prepare_proofEndpoints'),
          ('lean-kernel/QleisliKernel/Hierarchical/TypedRule.lean', 'theorem preparedOrdinary_eq'),
          ('lean-kernel/QleisliKernel/Hierarchical/NodeTyping.lean',
-          'let charge := legacy - maps + selectedMapsCost artifact definition'),
+          'let charge := selectedRowCost definition scan legacy maps requestBudget +'),
          ('lean-kernel/QleisliKernel/Hierarchical/ContractTyping.lean',
-          'let charge := legacy - value.mapsCost artifact + value.selectedMapsCost artifact'),
+          'let charge := value.selectedRowCost scan legacy (value.mapsCost artifact) requestBudget +'),
+         ('lean-kernel/QleisliKernel/Hierarchical/Ports.lean', 'theorem fastPermutation_eq'),
          ('lean-kernel/QleisliKernel/Hierarchical/Ports.lean', 'theorem shapeAfterHeaders_eq'),
          ('lean-kernel/QleisliKernel/Layout.lean', 'theorem identity_structureValid')]:
             with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
@@ -647,7 +632,17 @@ class ProductionCoverage(unittest.TestCase):
          ('lean-kernel/QleisliKernel/Hierarchical/CircuitTrace.lean',
           'scan atoms d + 8 * (1 + node.children.length) * (1 + events) * (1 + span)^2'),
          ('lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
-          'match CircuitTrace.inspect artifact (atoms candidate) candidate.traceOrder')]:
+          'match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation'),
+         ('lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean',
+          'let fourier ← FourierRoot.inspectScheduled artifact view.child ⟨width,view.forward.interface⟩ order remaining'),
+         ('lean-kernel/QleisliKernel/Hierarchical/CircuitTraceStream.lean',
+          'if precedes ranks index node.children then'),
+         ('lean/Qleisli/HierarchicalQpeSchedule.lean',
+          'HierarchicalCircuitTraceStream.walks_evaluates'),
+         ('lean/Qleisli/HierarchicalQpeSchedule.lean',
+          'HierarchicalFourierRoute.inspectScheduled_evaluates leaves'),
+         ('lean/Qleisli/HierarchicalFourierRoutePhase.lean',
+          'HierarchicalDiagonal.apply_power_at')]:
             with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
                 self.check_changed_source(path, marker, 'removed prepared binding')
 

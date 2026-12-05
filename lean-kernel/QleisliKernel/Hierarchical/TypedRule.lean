@@ -13,7 +13,8 @@ def Context (artifact : Artifact) : Prop :=
   (∀ (i : Nat) (m : Meaning), artifact.meanings[i]? = some m → ContractTyping.meaningConditions artifact m = true)
 
 theorem context_of_checkAll (artifact : Artifact) (order : Array Nat) (typed : ContractTyping.Typed)
-    (accepted : ContractTyping.checkAll artifact order = .ok typed) : Context artifact := by
+    {requestBudget : Bool} (accepted : ContractTyping.checkAll artifact order requestBudget = .ok typed) :
+    Context artifact := by
   have facts := ContractTyping.checkAll_conditions artifact order typed accepted
   constructor
   · intro i d found
@@ -110,8 +111,8 @@ structure PreparedContext (artifact : Artifact) : Prop where
   identity : Power.IdentityContext artifact
 
 theorem preparedContext_of_checkAll (artifact : Artifact) (order : Array Nat)
-    (typed : ContractTyping.Typed)
-    (accepted : ContractTyping.checkAll artifact order = .ok typed) : PreparedContext artifact := by
+    (typed : ContractTyping.Typed) {requestBudget : Bool}
+    (accepted : ContractTyping.checkAll artifact order requestBudget = .ok typed) : PreparedContext artifact := by
   refine ⟨context_of_checkAll artifact order typed accepted,?_,?_⟩
   · have nodes := (ContractTyping.checkAll_conditions artifact order typed accepted).1
     exact prepare_proofEndpoints artifact order typed.nodes.prepared

@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Reduce ordinary QFT structural checking work through typed phase gradients",
+  "author": "Codex",
+  "project_version": "0.3.0",
+  "baseline_commit": "71bcc279f6fee63c16a64a8f7da7365e73eff40f",
+  "context": "context.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Apply shared recursive gradients through the ordinary typed operation constructors.",
+      "sha256": {
+        "transform.qli": "d5a22e68766d4d7dd6348a933cb140a289e1b8a41301ada80d17e46734e704c2"
+      },
+      "observations": [
+        "observations/attempt-01-parser.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Use the current power constructor.",
+      "sha256": {
+        "transform.qli": "ac42573e74ad9ddc65b7299efac97480ca087be203b39c3c87eca788de480233"
+      },
+      "observations": [
+        "observations/attempt-02-widths.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Remove empty recursion and the identity power from the typed staircase.",
+      "sha256": {
+        "transform.qli": "f7e25d0c120032aa72d04af17b9718ea92d20c2bb7b29be7aff99a6ae43e729d"
+      },
+      "observations": [
+        "observations/attempt-03-widths.json",
+        "observations/attempt-03-fourier-depth.json"
+      ]
+    },
+    {
+      "id": "attempt-04",
+      "reason": "Specialize the angle directly at each stage and keep its recursive register structure.",
+      "sha256": {
+        "transform.qli": "34ed3a94446cd435596749958f31220eecf00a73bce8464319c19fb5d344c6b1"
+      },
+      "observations": [
+        "observations/attempt-04-widths.json"
+      ]
+    },
+    {
+      "id": "attempt-05",
+      "reason": "Carry the fixed register through static folds for both the staircase and the gradient.",
+      "sha256": {
+        "transform.qli": "e7761d60a34e21e9577d1b89bda227293de6126b746fb00de8b23932c72f4e7e"
+      },
+      "observations": [
+        "observations/attempt-05-widths.json",
+        "observations/attempt-05-fourier.json",
+        "observations/attempt-05-named-qpe.json",
+        "observations/attempt-05-larger-pairs.json",
+        "observations/attempt-05-native-stages.json",
+        "observations/attempt-05-sized-fourier.json"
+      ],
+      "reports": [
+        "observations/native-compatibility-samples.json",
+        "observations/ordinary-caller-provider.json",
+        "observations/ordinary-precision-four.json",
+        "observations/ordinary-precision-four-tensor.json",
+        "observations/ordinary-cli-qft-cutover.json",
+        "observations/ordinary-cli-textbook-width-eight.json"
+      ]
+    },
+    {
+      "id": "attempt-06",
+      "reason": "Compare shared trace caches with a single coordinate walk of the same ordinary Fourier program, then test the actual inverse operand of measured QPE.",
+      "sha256": {
+        "forward.qli": "cedf5bf607b0d7e1f20cb9cbbc32eb7492201367135e89340948f06784e396e5",
+        "wrong_route.qli": "735ef010eacf3e037a72ffe358c46602754decae24820c3b59cf77abf2fe1e2e"
+      },
+      "observations": [
+        "observations/attempt-06-cached-routed-word.json",
+        "observations/attempt-06-direct-routed-word.json",
+        "observations/attempt-06-verified-routed-word.json",
+        "observations/attempt-06-checked-original-route.json",
+        "observations/attempt-06-checked-schedule.json",
+        "observations/attempt-06-named-streamed-trace.json",
+        "observations/attempt-06-exact-original-operator.json",
+        "observations/attempt-06-routed-named-instrument.json",
+        "observations/attempt-06-unified-fourier-verifier.json",
+        "observations/attempt-06-retired-fourier-paths.json"
+      ]
+    }
+  ]
+}

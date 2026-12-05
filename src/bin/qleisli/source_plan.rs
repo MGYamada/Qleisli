@@ -497,23 +497,23 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             "exact OpenQASM gate realization requires a pure composition entry without source control requests",
         ));
     }
-    if root.effect() != "observe" && (options.provider.is_some() || options.command == "sample") {
+    let observing = root.effect() == "observe";
+    if !observing && (options.provider.is_some() || options.command == "sample") {
         return Err(Failure::new(
             "unsupported",
             "named QPE and sampling require an observing entry",
         ));
     }
+    let check_controls = source.has_control_obligations() && options.command != "emit-proposal";
     let proposal = if source.has_operation_meanings() {
         source
             .check_operation_meanings(
                 &finite_kernel(options, kernel_path(options)?, source.edition()),
                 &mut source_budget,
             )?
-            .lower_hierarchy()?
-    } else if source.has_control_obligations() && options.command != "emit-proposal" {
-        source.lower_hierarchy_with_controls()?
+            .lower_composition_hierarchy()?
     } else {
-        source.lower()?
+        source.lower_composition_hierarchy(check_controls)?
     };
     let request = if let Some(path) = &options.provider {
         PreparedRequest::NamedQpe(proposal.qpe_binding(&read(path)?)?)

@@ -28,7 +28,7 @@ def report (name : String) (a : Artifact) (r : QpeSchedule.Request)
     (c : QpeSchedule.Candidate) (remaining : Nat) : IO Unit := do
   match QpeSchedule.inspect a r c remaining with
   | .error e => IO.println s!"{name}|{repr e}"
-  | .ok p => IO.println s!"{name}|pending|{p.visits}|{p.parts.values.length}|{p.inverse.fourier.body.requests.length}"
+  | .ok p => IO.println s!"{name}|pending|{p.visits}|{p.parts.values.length}|{p.inverse.fourier.hadamards.length}"
 def budgets (a : Artifact) (r : QpeSchedule.Request) (c : QpeSchedule.Candidate) : IO Unit := do
   let .ok p := QpeSchedule.inspect a r c 2000000 |
     throw <| IO.userError "baseline failed"

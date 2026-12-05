@@ -9,6 +9,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
 
+pub(super) const UNIT_PHASE_SOURCE: &str = "
+unitary fn scalar(u: Q<Unit>) -> Q<Unit> {
+    global_phase_eighth(u)
+}
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    let (q, u) = controlled(scalar)(q, unit(()));
+    finish(u);
+    q
+}";
+
 /// Verify the explicit namespace/coherent file chain without changing originals.
 pub(super) fn current_namespace_fixture(path: &Path) -> PathBuf {
     // Python's standard library supplies the repository's fixture hashing,

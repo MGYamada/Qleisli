@@ -1,0 +1,39 @@
+{
+  "command": [
+    "/Users/masa/.codex/worktrees/v031-teleport-budget/Qleisli/target/debug/qleisli",
+    "--format=json",
+    "check",
+    "--entry=main::qft",
+    "--module=main=/private/tmp/qleisli-v031-qft-baseline/attempt-05/main.qli",
+    "--lean-kernel=/Users/masa/.codex/worktrees/v031-teleport-budget/Qleisli/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--ir-profile=hierarchy",
+    "--paradigm=R_infty",
+    "--nat=n=0"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-04T03:44:56.858233+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "size",
+        "severity": "error",
+        "message": "concrete entry main::qft premise `n >= 1` is false (evaluated 0 >= 1)",
+        "primary": {
+          "module": "main",
+          "path": "/private/tmp/qleisli-v031-qft-baseline/attempt-05/main.qli",
+          "start": 290,
+          "end": 296,
+          "line": 8,
+          "column": 14
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

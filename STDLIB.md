@@ -11,19 +11,18 @@ readable implementations, explicit proof coverage and continuing review.
 This concerns contribution discipline, not a dependency on Mathlib in the
 runtime or a claim of existing community maintainers.
 
-The maintainer has excluded QFT implementation completion from v0.3.0 and
-the current development goal. Generic QFT exposure and fixed/generic QFT
-equivalence are outside that scope, with no future target selected. The semantic
-namespace migration in [#317](https://github.com/MGYamada/Qleisli/issues/317)
-continues; existing fixed-QFT implementations retain their contracts and
-regression evidence. Historical family studies are not current release gates.
+The v0.3.1 Fourier cutover in [#353](https://github.com/MGYamada/Qleisli/issues/353)
+uses the ordinary `std::transform::qft` definition on sized registers. The
+fixed tuple signatures delegate through checked owner adapters. QPE uses the
+adjoint of the same typed transform. The named Fourier and QPE requests check
+the ordinary graph, including its phase, ordered wires and finite leaves.
 
 The normative [semantic namespace Reference](docs/src/reference/stdlib.md)
 defines mathematical admission and naming rules. The seven ordinary bundled
 modules are `std::transform`, `std::reflection`, `std::measurement`,
-`std::gate`, `std::structure`, `std::state` and `std::prelude`, with twenty-four public
-definitions and five private reflection, scalar-phase, phase-provider,
-packed-control and fixed-identity helpers. The prelude transparently reexports
+`std::gate`, `std::structure`, `std::state` and `std::prelude`, with twenty-five public
+definitions and four private reflection, scalar-phase, phase-provider and
+packed-control helpers. The prelude transparently reexports
 six existing derived declarations; it adds no function body or primitive.
 Public names describe mathematical operations; algorithm selection
 belongs in an explicit parameter, policy or configuration layer. Genuine

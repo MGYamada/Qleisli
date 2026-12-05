@@ -66,8 +66,8 @@ class SourceKernel(unittest.TestCase):
                     self.assertAlmostEqual(probability, 1.0, delta=1e-12)
 
     def test_unused_body_native_rejection_blocks_every_source_action(self):
-        # Interpose a rejecting checker for the unused T body; all other bodies
-        # go to the real kernel. A main-only gate would incorrectly succeed.
+        # Interpose a rejection for the unused one-bit body with two T calls.
+        # The shim forwards every other request to the real kernel.
         with tempfile.TemporaryDirectory(prefix='qleisli-source-gate-') as tmp:
             tmp = Path(tmp)
             shim = tmp/'kernel'
@@ -85,8 +85,22 @@ assert inner[:4] == b'QLV1'
 size = int.from_bytes(inner[4:8], 'little')
 artifact = json.loads(inner[12:12+size])
 ops = artifact['programs'][artifact['root']]['operations']
-if sum(op.get('gate') == 't' for op in ops) >= 2 or sum(
-        any(s['action']['tag'] == 'contract' for s in op.get('steps', [])) for op in ops) >= 2:
+
+def phase_step(op):
+    if op['tag'] != 'apply_unitary' or len(op['steps']) != 1:
+        return False
+    step, = op['steps']
+    action = step['action']
+    if step['controls'] or action.get('indices') != [0]:
+        return False
+    if action['tag'] == 'monomial':
+        return action['permutation'] == [0, 1] and action['phases'] == [0, 1]
+    if action['tag'] == 'contract' and not action['adjoint']:
+        identity = artifact['evidence'][action['evidence']]['identity']
+        return identity['implementation'] == identity['specification'] == 'main::wrapped_gate'
+    return False
+
+if len(ops) == 2 and all(phase_step(op) for op in ops) and ops[0]['output'] == ops[1]['input']:
     print('qleisli.native-result 4', hashlib.sha256(data).hexdigest(), 'error', 'contract', sep='\\n')
     sys.exit(1)
 result = subprocess.run(''' + repr([str(KERNEL)]) + ''' + sys.argv[1:], input=data, capture_output=True)

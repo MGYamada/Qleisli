@@ -1,4 +1,4 @@
-import QleisliKernel.Hierarchical.CircuitTrace
+import QleisliKernel.Hierarchical.CircuitTraceStream
 import QleisliKernel.Hierarchical.RoutedPower
 import QleisliKernel.Hierarchical.FourierRoot
 
@@ -119,25 +119,17 @@ def inverseView (artifact : Artifact) (width : Nat) (atom : CircuitTrace.Atom) :
   let forward ← artifact.definitions[child]?
   if d.interface == atom.interface && sized width d then some ⟨d,child,forward⟩ else none
 
-/-- Only the entry selector changes. Every definition and finite byte remains in
-this exact artifact; the Fourier inspector itself never uses a proof selector. -/
-def atEntry (artifact : Artifact) (index : Nat) : Artifact :=
-  {artifact with entry := {artifact.entry with implementation := index}}
-
 structure Inverse where
   view : InverseView
-  fourier : FourierRoot.Pending
+  fourier : FourierRoot.ScheduledPending
   visits : Nat
   deriving Repr
 
 def checkInverse (artifact : Artifact) (width : Nat) (atom : CircuitTrace.Atom)
-    (order : Array Nat) (remaining : Nat) : Except Error Inverse :=
-  match inverseView artifact width atom with
-  | none => .error .contract
-  | some view =>
-    match FourierRoot.inspect (atEntry artifact view.child) ⟨width,view.forward.interface⟩ order remaining with
-    | .error error => .error error
-    | .ok fourier => .ok ⟨view,fourier,fourier.visits⟩
+    (order : Array Nat) (remaining : Nat) : Except Error Inverse := do
+  let some view := inverseView artifact width atom | throw .contract
+  let fourier ← FourierRoot.inspectScheduled artifact view.child ⟨width,view.forward.interface⟩ order remaining
+  return ⟨view,fourier,fourier.visits⟩
 
 /-- All array lengths are checked before constructing bounded expected events.
 Full actual H/inverse headers are charged before the projections above read them. -/
@@ -158,7 +150,7 @@ def workCharge (artifact : Artifact) (request : Request) (candidate : Candidate)
 structure Pending where
   parts : Parts
   inverse : Inverse
-  trace : CircuitTrace.State
+  traceVisits : Nat
   visits : Nat
   deriving Repr
 
@@ -182,12 +174,10 @@ def inspect (artifact : Artifact) (request : Request) (candidate : Candidate)
         (remaining-cost-parts.visits) with
       | .error e => .error e
       | .ok inverse =>
-        match CircuitTrace.inspect artifact (atoms candidate) candidate.traceOrder
-          (remaining-cost-parts.visits-inverse.visits) with
+        match CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation
+          (expected request candidate) candidate.traceOrder (remaining-cost-parts.visits-inverse.visits) with
         | .error e => .error e
-        | .ok trace =>
-          if (trace.cache[artifact.entry.implementation]?).bind id ≠ some (expected request candidate)
-            then .error .contract else .ok ⟨parts,inverse,trace,cost+parts.visits+inverse.visits+trace.visits⟩
+        | .ok traceVisits => .ok ⟨parts,inverse,traceVisits,cost+parts.visits+inverse.visits+traceVisits⟩
 
 theorem leaf_bound (artifact : Artifact) (atom : CircuitTrace.Atom) (result : Leaf)
     (found : leaf artifact atom = some result) :
@@ -288,18 +278,20 @@ theorem checkInverse_conditions (artifact : Artifact) (width : Nat) (atom : Circ
     (order : Array Nat) (remaining : Nat) (inverse : Inverse)
     (checked : checkInverse artifact width atom order remaining = .ok inverse) :
     inverseView artifact width atom = some inverse.view ∧
-      FourierRoot.inspect (atEntry artifact inverse.view.child) ⟨width,inverse.view.forward.interface⟩
+      FourierRoot.inspectScheduled artifact inverse.view.child ⟨width,inverse.view.forward.interface⟩
         order remaining = .ok inverse.fourier ∧
       inverse.visits = inverse.fourier.visits ∧ inverse.visits ≤ remaining := by
   unfold checkInverse at checked
-  split at checked
-  next absent => contradiction
-  next view found =>
-    split at checked
-    next failed => contradiction
-    next fourier checkedFourier =>
+  cases found : inverseView artifact width atom with
+  | none => simp [found] at checked
+  | some view =>
+    simp only [found,bind,Except.bind] at checked
+    cases inspected : FourierRoot.inspectScheduled artifact view.child ⟨width,view.forward.interface⟩ order remaining with
+    | error e => simp [inspected] at checked
+    | ok fourier =>
+      simp only [inspected,pure,Except.pure] at checked
       cases Except.ok.inj checked
-      exact ⟨found,checkedFourier,rfl,(FourierRoot.inspect_conditions _ _ _ _ _ checkedFourier).1⟩
+      exact ⟨rfl,inspected,rfl,(FourierRoot.inspectScheduled_conditions _ _ _ _ _ _ inspected).1⟩
 
 theorem inspect_conditions (artifact : Artifact) (request : Request) (candidate : Candidate)
     (remaining : Nat) (pending : Pending)
@@ -312,10 +304,14 @@ theorem inspect_conditions (artifact : Artifact) (request : Request) (candidate 
         (List.range request.phase.size) = .ok pending.parts ∧
       checkInverse artifact request.phase.size candidate.inverseFourier candidate.fourierOrder
         (remaining-workCharge artifact request candidate-pending.parts.visits) = .ok pending.inverse ∧
-      CircuitTrace.inspect artifact (atoms candidate) candidate.traceOrder
-        (remaining-workCharge artifact request candidate-pending.parts.visits-pending.inverse.visits) = .ok pending.trace ∧
-      (pending.trace.cache[artifact.entry.implementation]?).bind id = some (expected request candidate) ∧
-      pending.visits = workCharge artifact request candidate+pending.parts.visits+pending.inverse.visits+pending.trace.visits ∧
+      CircuitTraceStream.inspectOrdered artifact (atoms candidate) artifact.entry.implementation
+        (expected request candidate) candidate.traceOrder
+        (remaining-workCharge artifact request candidate-pending.parts.visits-pending.inverse.visits) =
+        .ok pending.traceVisits ∧
+      CircuitTraceStream.Walks artifact (atoms candidate) (expected request candidate).events
+        artifact.entry.implementation ⟨List.range (expected request candidate).width,0⟩
+        ⟨(expected request candidate).route,(expected request candidate).events.size⟩ ∧
+      pending.visits = workCharge artifact request candidate+pending.parts.visits+pending.inverse.visits+pending.traceVisits ∧
       pending.visits ≤ remaining ∧ remaining ≤ 2000000 := by
   unfold inspect at checked
   split at checked
@@ -346,29 +342,15 @@ theorem inspect_conditions (artifact : Artifact) (request : Request) (candidate 
                 next inverse checkedInverse =>
                   split at checked
                   next failed => contradiction
-                  next trace checkedTrace =>
-                    split at checked
-                    next mismatch => contradiction
-                    next matched =>
-                      cases Except.ok.inj checked
-                      have pb := (checkParts_conditions _ _ _ _ _ _ checkedParts).1
-                      have ib := (checkInverse_conditions _ _ _ _ _ _ checkedInverse).2.2.2
-                      have tb := (CircuitTrace.inspect_sound _ _ _ _ _ checkedTrace).2.1
-                      simp only [Bool.or_eq_true,Bool.not_eq_true',Bool.not_eq_false,
-                        bne_iff_ne,decide_eq_true_eq,not_or,Classical.not_not] at header shape geometry aligned matched
-                      exact ⟨geometry,shape.1.1.2,shape.1.2,shape.2,
-                        ⟨d,found,aligned.1,aligned.2⟩,checkedParts,checkedInverse,checkedTrace,matched,rfl,
-                        by dsimp only; omega,by omega⟩
-
-/-- The actual schedule is reconstructed; no caller trace or submitted success
-flag occurs in the conclusion. Its component equations remain explicit. -/
-theorem inspect_derives (artifact : Artifact) (request : Request) (candidate : Candidate)
-    (remaining : Nat) (pending : Pending)
-    (checked : inspect artifact request candidate remaining = .ok pending) :
-    CircuitTrace.Derives artifact (atoms candidate) artifact.entry.implementation (expected request candidate) := by
-  obtain ⟨_,_,_,_,_,_,_,traceChecked,traceResult,_,_,_⟩ :=
-    inspect_conditions artifact request candidate remaining pending checked
-  have traceSound := (CircuitTrace.inspect_sound _ _ _ _ _ traceChecked).1
-  exact traceSound _ _ traceResult
+                  next traceVisits checkedTrace =>
+                    cases Except.ok.inj checked
+                    have pb := (checkParts_conditions _ _ _ _ _ _ checkedParts).1
+                    have ib := (checkInverse_conditions _ _ _ _ _ _ checkedInverse).2.2.2
+                    obtain ⟨tb,routed⟩ := CircuitTraceStream.inspectOrdered_walks _ _ _ _ _ _ _ checkedTrace
+                    simp only [Bool.or_eq_true,Bool.not_eq_true',Bool.not_eq_false,
+                      bne_iff_ne,decide_eq_true_eq,not_or,Classical.not_not] at header shape geometry aligned
+                    exact ⟨geometry,shape.1.1.2,shape.1.2,shape.2,
+                      ⟨d,found,aligned.1,aligned.2⟩,checkedParts,checkedInverse,checkedTrace,routed,rfl,
+                      by dsimp only; omega,by omega⟩
 
 end QleisliKernel.Hierarchical.QpeSchedule

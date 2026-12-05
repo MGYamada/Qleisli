@@ -2775,6 +2775,26 @@ private theorem checkedAdd_empty_right (left right : Scalar) (empty : right.term
   · simp [checkedAdd, empty, merge_empty_right, tooMany, bind, Except.bind] <;> rfl
   · simp [checkedAdd, empty, merge_empty_right, tooMany, bind, Except.bind, pure, Except.pure]
 
+/-- The output of checked addition satisfies its term capacity. -/
+theorem checkedAdd_term_capacity (left right result : Scalar)
+    (added : checkedAdd left right = .ok result) : result.terms.length ≤ maxTerms := by
+  unfold checkedAdd at added
+  cases merged : merge left.terms right.terms with
+  | error failure => simp [merged, bind, Except.bind] at added
+  | ok terms =>
+    simp only [merged, bind, Except.bind] at added
+    split at added
+    next exceeded => contradiction
+    next within =>
+      cases added
+      exact Nat.le_of_not_gt within
+
+/-- An in-capacity accumulator is unchanged by adding exact zero. -/
+theorem checkedAdd_zero_right (left : Scalar) (bounded : left.terms.length ≤ maxTerms) :
+    checkedAdd left zero = .ok left := by
+  rw [checkedAdd_empty_right left zero rfl]
+  simp [Nat.not_lt_of_ge bounded]
+
 private theorem merge_single_phase (phase : Phase) (left right : Coefficient) :
     merge [⟨phase, left⟩] [⟨phase, right⟩] =
       (left.add right).map (fun coeff => coeff.toList.map (Term.mk phase)) := by

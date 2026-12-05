@@ -516,17 +516,18 @@ fn static_basis_errors_and_concrete_step_instance_limits_reject_without_panics()
             "use std::gate::id;\n\
              unitary fn keep[const n:Nat](q:Q<Bit>)->Q<Bit>{q}\n",
         );
-        // The bundled Bit identity already occupies one project-wide instance.
-        // Reuse that exact Basis instance explicitly; 1 + 255 instances = 256.
         source.push_str("unitary fn all(q:Q<Bit>)->Q<Bit>{let q=id[type(Bit)](q);\n");
         source.push_str(&format!(
             "qfor static i in 0..{count} carry r=q{{yield keep[i](r)}}}}"
         ));
         source
     };
-    let root = SourceRoot::new(&source(255));
+    // Both bundled wrappers specialize QFT, three phase gradients and two
+    // transpositions. Those seven instances and id[Bit] occupy eight slots.
+    let local_boundary = 256 - 8;
+    let root = SourceRoot::new(&source(local_boundary));
     check_project(&root.0).unwrap();
-    let root = SourceRoot::new(&source(256));
+    let root = SourceRoot::new(&source(local_boundary + 1));
     let error = check_project(&root.0).unwrap_err();
     assert_eq!(error.code, ErrorCode::Limit);
     assert!(error.message.contains("256 distinct"), "{error}");

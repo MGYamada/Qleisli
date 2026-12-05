@@ -940,6 +940,15 @@ impl ElaboratedProgram {
         super::lower::lower_with_controls(self)
     }
 
+    /// Prepare an ordinary composition from the retained typed source.
+    /// When requested, include the explicit native source-control obligations.
+    pub fn lower_composition_hierarchy(
+        &self,
+        check_controls: bool,
+    ) -> Result<super::HierarchyProposal> {
+        super::lower::lower_composition(self, check_controls)
+    }
+
     /// Produce a bounded Raw proposal from this retained specialization.
     /// This performs no native acceptance or source-preservation proof.
     pub fn lower_raw(&self) -> Result<super::RawSourceProposal> {

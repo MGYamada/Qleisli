@@ -1,0 +1,32 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay.py",
+    "--cli",
+    "/private/tmp/qleisli-v031-qft-current-main-cargo-msrv/debug/qleisli",
+    "--traversal",
+    "cached",
+    "--record",
+    "/private/tmp/qleisli-v031-qft-native-schedule/checked-cached.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T14:15:06.614122+00:00",
+  "baseline_commit": "fb7a5a8492d6077bd8fc77b1e56498649971c86d",
+  "driver_files": {
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/Trace.lean": "50602272a339a15e868dc626534c9d0d42229989ba03558f5018bf8c48b0fe43",
+    "tests/fixtures/authoring_sessions/qft-phase-gradient-v031/attempt-06/replay.py": "74a7b240e1db37fe3730b4d57cf7bc2dc2c8ffbfcaecbadf5985a6c42b40387d"
+  },
+  "driver_sha256": "52549452b255aaddd675348ef73b9fa0864697bd995e9bdd14eb63ef569b27ee",
+  "binary_sha256": "83771f689a0c7d499fd13fcec4c837d8ee507442c2eafc430d7957fbeb557bd1",
+  "structural_work_limit": 2000000,
+  "columns": [
+    "artifact_typing",
+    "routing_walk",
+    "total_structural",
+    "phase_fixed_h_exact_work",
+    "hadamards"
+  ],
+  "transcript": "std-1|27572|10707|38279|121|1\nstd-2|138909|69856|208765|242|2\nstd-3|235165|148970|384135|363|3\nstd-4|427202|324939|752141|484|4\nstd-5|607186|560097|1167283|605|5\nstd-6|908215|983542|1891757|726|6\nstd-7|1202075|1533880|2735955|847|7\nstd-8|1646532|QleisliKernel.Hierarchical.Artifact.Error.limit\n",
+  "scope": "Reused CircuitTrace caches on complete ordinary QFT artifacts. Artifact typing and the trace probe were measured separately. The sum is compared with the shared structural limit."
+}

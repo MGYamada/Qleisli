@@ -16,7 +16,6 @@ use super::super::{Error, Result};
 pub(super) struct Decoded {
     pub value: Value,
     pub bridge: Vec<u8>,
-    pub definition_order: Vec<usize>,
     pub word_count: usize,
 }
 
@@ -527,7 +526,6 @@ pub(super) fn decode(payload: &[u8]) -> Result<Decoded> {
         w.word(n as u32)?;
     }
     let order = w.schedule()?;
-    let definition_order = order.iter().copied().filter(|i| *i < counts[0]).collect();
     w.word(order.len() as u32)?;
     for index in order {
         w.word(index as u32)?;
@@ -535,7 +533,6 @@ pub(super) fn decode(payload: &[u8]) -> Result<Decoded> {
     Ok(Decoded {
         value,
         bridge: w.bytes,
-        definition_order,
         word_count: w.reads,
     })
 }

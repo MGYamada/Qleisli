@@ -409,7 +409,7 @@ fn derived_stdlib_exports_explicit_checked_public_effects() {
     for (module, functions, effect) in [
         (
             "transform",
-            &["hadamard2", "qft2", "qft3"][..],
+            &["hadamard2", "qft", "qft2", "qft3"][..],
             Effect::Unitary,
         ),
         ("reflection", &["reflect_uniform2"][..], Effect::Unitary),

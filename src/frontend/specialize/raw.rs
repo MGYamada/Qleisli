@@ -97,6 +97,11 @@ impl CheckedSourceMeanings<'_> {
     pub fn lower_hierarchy(&self) -> Result<super::HierarchyProposal> {
         super::lower::lower_with_checked_meanings(self)
     }
+    /// Emit an ordinary composition with the actual checked finite nodes.
+    /// Whole-artifact acceptance still requires a fresh native decision.
+    pub fn lower_composition_hierarchy(&self) -> Result<super::HierarchyProposal> {
+        super::lower::lower_with_checked_meanings(self)
+    }
     /// Emit Raw only after independently checking the actual instruction
     /// intervals against the original finite requests. No accepted root is
     /// returned; the caller must still obtain a fresh whole-artifact decision.

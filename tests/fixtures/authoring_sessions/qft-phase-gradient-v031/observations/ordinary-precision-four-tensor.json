@@ -1,0 +1,51 @@
+{
+  "task": "Replay ordinary precision-four measured QPE after the prepared tensor check",
+  "scope": "Native composition instrument checks and their finite obligations, without complete instrument comparison at seven or eight physical bits.",
+  "baseline_commit": "d4802da5b3f9278433671df172a1607156b0ee5f",
+  "kernel_sha256": "9cbf586a753e8f73a8903573ec697960fca8f92fff6452814363de8cf15d118c",
+  "command": [
+    "python3",
+    "scripts/run_kernel_tests.py",
+    "--",
+    "rustup",
+    "run",
+    "stable",
+    "cargo",
+    "test",
+    "--lib",
+    "--locked",
+    "ordinary_qpe_binds_a_separately_elaborated_caller_provider",
+    "--",
+    "--nocapture"
+  ],
+  "actual_provider_turn": "1/8",
+  "requested_provider_turn": "2/16",
+  "changed_provider_turn": "3/8",
+  "structural_work_limit": 2000000,
+  "cases": [
+    {
+      "target_bits": 3,
+      "precision_bits": 4,
+      "total_physical_bits": 7,
+      "previous_ordinary_result": "limit",
+      "previous_structural_diagnostic_work": 2008024,
+      "current_ordinary_result": "checked",
+      "structural_work": 1890600,
+      "finite_obligation_work": 8963,
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    },
+    {
+      "target_bits": 4,
+      "precision_bits": 4,
+      "total_physical_bits": 8,
+      "previous_ordinary_result": "limit",
+      "previous_structural_diagnostic_work": 2062819,
+      "current_ordinary_result": "checked",
+      "structural_work": 1939795,
+      "finite_obligation_work": 9320,
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    }
+  ]
+}

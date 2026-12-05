@@ -1162,7 +1162,8 @@ fn ordinary_terminal(body: &str, definitions: &str, result: &str) -> AcceptedPro
         "use std::state::init0;
          use std::gate::t;
 \x20\x20\x20\x20\x20\x20\x20\x20\x20
-         unitary fn wrapper(q:Q<Bit>)->Q<Bit>{{t(q)}}
+         unitary fn phase_body(q:Q<Bit>)->Q<Bit>{{t(q)}}
+         unitary fn wrapper(q:Q<Bit>)->Q<Bit>{{apply_contract(phase_body,phase_body,q)}}
          unitary fn unchanged(q:Q<Bit>)->Q<Bit>{{q}}
          {definitions}
          pub observe fn main()->{result}{{{body}}}"
@@ -1386,16 +1387,17 @@ fn exact_target_matrix_with_output_axes(
 )]
 #[test]
 fn ordinary_contract_export_preserves_t_phase_and_nested_adjoint() {
-    for (operation, exponent, literal, qis) in [
-        ("t", 1, "t", "t__body"),
-        ("wrapper", 1, "t", "t__body"),
-        ("adjoint(wrapper)", 7, "tdg", "t__adj"),
-        ("adjoint(adjoint(wrapper))", 1, "t", "t__body"),
+    for (operation, exponent, literal, qis, retains_contract) in [
+        ("t", 1, "t", "t__body", false),
+        ("wrapper", 1, "t", "t__body", true),
+        ("adjoint(wrapper)", 7, "tdg", "t__adj", true),
+        ("adjoint(adjoint(wrapper))", 1, "t", "t__body", true),
     ] {
         let program = ordinary_terminal(&format!("measure_z({operation}(init0()))"), "", "Bit");
-        assert!(
+        assert_eq!(
             has_contract(&program),
-            "actual retained ordinary body: {operation}"
+            retains_contract,
+            "contract representation for {operation}"
         );
         let text = export_openqasm3(&program).unwrap();
         assert_eq!(literal_target(&text).1.len(), 1, "{text}");

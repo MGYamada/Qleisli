@@ -241,11 +241,12 @@ import Qleisli.NativeHierarchy
 import Qleisli.HierarchicalDiagonal
 import Qleisli.HierarchicalGradient
 import Qleisli.HierarchicalFourier
+import Qleisli.HierarchicalFourierWord
+import Qleisli.HierarchicalFourierRoute
 import Qleisli.HierarchicalFourierStage
 import Qleisli.HierarchicalFourierBase
 import Qleisli.HierarchicalHadamard
 import Qleisli.HierarchicalFourierControl
-import Qleisli.HierarchicalFourierBody
 import Qleisli.HierarchicalWiring
 import Qleisli.HierarchicalFourierRoot
 import Qleisli.HierarchicalRoot
@@ -265,6 +266,7 @@ import Qleisli.SharedControlCommutation
 import Qleisli.HierarchicalTensorCoordinates
 import Qleisli.HierarchicalCircuitTrace
 import Qleisli.HierarchicalCircuitTraceEvaluation
+import Qleisli.HierarchicalCircuitTraceStream
 import Qleisli.Semantics.QpeFrames
 import Qleisli.Semantics.FreshInitialization
 import Qleisli.HierarchicalQpeCoordinates

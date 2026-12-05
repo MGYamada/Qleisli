@@ -3,6 +3,138 @@
 //! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use qleisli::interchange::hierarchical::Kernel;
 
+mod common;
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn stdlib_fourier_matches_the_original_complete_operator_in_both_domains() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::native::CoefficientParadigm;
+    use std::collections::BTreeMap;
+
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let original = common::current_source_text("corpus/sized/qualtran_qft/fourier.qli");
+    let header = "fourier[static n: Nat]";
+    assert_eq!(original.matches(header).count(), 1);
+    let original = original.replacen(header, "fourier[const n: Nat]", 1);
+    let clients = r"
+        use std::transform::{qft, qft2, qft3};
+
+        pub unitary fn forward[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+            requires n >= 1 { qft[n](q) }
+
+        pub unitary fn inverse[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+            requires n >= 1 { adjoint(qft[n])(q) }
+
+        pub unitary fn pair(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { qft2(q) }
+
+        pub unitary fn triple(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+            qft3(q)
+        }
+    ";
+    let original_inverse = format!(
+        "{original}
+        pub unitary fn inverse[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+            requires n >= 1 {{ adjoint(fourier[n])(q) }}"
+    );
+    let phase = "controlled_phase[1,n-stage-k]";
+    assert_eq!(original.matches(phase).count(), 1);
+    let changed = original.replacen(phase, "controlled_phase[0,n-stage-k]", 1);
+
+    let admit = |source: &str, entry: &str, n: Option<u32>, domain| {
+        let proposal =
+            ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into())
+                .unwrap()
+                .instantiate(
+                    entry,
+                    n.into_iter().map(|width| ("n".into(), width)).collect(),
+                    BTreeMap::new(),
+                )
+                .unwrap()
+                .elaborate_with_sparse_phases()
+                .unwrap()
+                .lower_composition_hierarchy(false)
+                .unwrap();
+        kernel
+            .check_against_native_in_paradigm(
+                proposal.payload(),
+                proposal.comparison_request(),
+                domain,
+            )
+            .unwrap_or_else(|error| {
+                panic!("{entry}, width parameter {n:?}, domain={domain:?}: {error}")
+            })
+    };
+
+    for (n, domain) in [
+        (2, CoefficientParadigm::R3),
+        (3, CoefficientParadigm::R3),
+        (4, CoefficientParadigm::RInfinity),
+    ] {
+        let standard = admit(clients, "main::forward", Some(n), domain);
+        let textbook = admit(&original, "main::fourier", Some(n), domain);
+        kernel
+            .check_exact_equivalence_native(&textbook, &standard)
+            .unwrap_or_else(|error| panic!("forward n={n}, domain={domain:?}: {error}"));
+
+        let standard_inverse = admit(clients, "main::inverse", Some(n), domain);
+        let textbook_inverse = admit(&original_inverse, "main::inverse", Some(n), domain);
+        kernel
+            .check_exact_equivalence_native(&textbook_inverse, &standard_inverse)
+            .unwrap_or_else(|error| panic!("inverse n={n}, domain={domain:?}: {error}"));
+
+        let wrong_phase = admit(&changed, "main::fourier", Some(n), domain);
+        assert_eq!(
+            kernel
+                .check_exact_equivalence_native(&standard, &wrong_phase)
+                .unwrap_err()
+                .code,
+            "contract"
+        );
+    }
+
+    let wide = admit(
+        clients,
+        "main::forward",
+        Some(8),
+        CoefficientParadigm::RInfinity,
+    );
+    assert_eq!(
+        wide.coefficient_paradigm(),
+        Some(CoefficientParadigm::RInfinity)
+    );
+    for width in [7, 8] {
+        let checked = admit(
+            &original,
+            "main::fourier",
+            Some(width),
+            CoefficientParadigm::RInfinity,
+        );
+        assert!(checked.structural_work() <= 2_000_000);
+        assert_eq!(
+            checked.coefficient_paradigm(),
+            Some(CoefficientParadigm::RInfinity)
+        );
+    }
+
+    for wrapper in ["main::pair", "main::triple"] {
+        let r3 = admit(clients, wrapper, None, CoefficientParadigm::R3);
+        let included = kernel.check_r3_inclusion_native(&r3).unwrap();
+        assert_eq!(
+            included.coefficient_inclusion_source(),
+            Some(CoefficientParadigm::R3)
+        );
+        let direct = admit(clients, wrapper, None, CoefficientParadigm::RInfinity);
+        kernel
+            .check_exact_equivalence_native(&included, &direct)
+            .unwrap_or_else(|error| panic!("{wrapper} domain inclusion: {error}"));
+    }
+}
+
 #[test]
 #[ignore = "run through scripts/test_hierarchical_fourier_base.py with native bound H requests"]
 fn reconstruct_bound_hadamard_requests() {
@@ -104,6 +236,10 @@ fn inspect_authored_qft_hierarchies() {
     for &width in widths {
         let path = std::path::Path::new(&directory).join(format!("qft-{width}.json"));
         let payload = std::fs::read(path).unwrap();
+        let request = std::fs::read(
+            std::path::Path::new(&directory).join(format!("qft-request-{width}.json")),
+        )
+        .unwrap();
         match kernel.inspect(&payload) {
             Ok(checked) => {
                 println!(
@@ -112,38 +248,32 @@ fn inspect_authored_qft_hierarchies() {
                     checked.exact_work(),
                     checked.leaves().len()
                 );
-                let request = std::fs::read(
-                    std::path::Path::new(&directory).join(format!("qft-request-{width}.json")),
-                )
-                .unwrap();
-                if shared {
-                    let bound = kernel.check_against(&payload, &request).unwrap();
-                    assert_eq!(bound.request(), request);
-                    assert_eq!(bound.reconstruction().payload(), payload);
-                    assert!(bound.reconstruction().structural_work() <= 2_000_000);
-                    // Each distinct H leaf is reconstructed once; shared uses
-                    // do not repeat the native finite-leaf charge.
-                    let leaves = bound.reconstruction().leaves();
-                    assert_eq!(leaves.len(), width);
-                    let leaf_work: usize = leaves.iter().map(|(_, l)| l.exact_work()).sum();
-                    assert!(leaf_work > 0);
-                    assert_eq!(bound.reconstruction().exact_work(), leaf_work);
-                    assert!(bound.reconstruction().native_exact_work() > leaf_work);
-                    println!(
-                        "FOURIER|{width}|accepted|{}|{}",
-                        bound.reconstruction().structural_work(),
-                        bound.reconstruction().exact_work()
-                    );
-                } else {
-                    // The lifted construction is a distinct unsupported shape.
-                    assert!(kernel.check_against(&payload, &request).is_err());
-                }
+                let bound = kernel.check_against(&payload, &request).unwrap();
+                assert_eq!(bound.request(), request);
+                assert_eq!(bound.reconstruction().payload(), payload);
+                assert!(bound.reconstruction().structural_work() <= 2_000_000);
+                // The host reconstructs each distinct H leaf once.
+                let leaves = bound.reconstruction().leaves();
+                assert_eq!(leaves.len(), width);
+                let leaf_work: usize = leaves.iter().map(|(_, l)| l.exact_work()).sum();
+                assert!(leaf_work > 0);
+                assert_eq!(bound.reconstruction().exact_work(), leaf_work);
+                assert!(bound.reconstruction().native_exact_work() > leaf_work);
+                println!(
+                    "FOURIER|{width}|accepted|{}|{}",
+                    bound.reconstruction().structural_work(),
+                    bound.reconstruction().exact_work()
+                );
             }
             Err(error) => {
                 // The remaining capacity failure is recorded, not accepted as
                 // completion of the full width-eight profile.
                 assert!(!shared && width == 8, "{width}: {error}");
                 assert_eq!(error.code, "limit", "{width}: {error}");
+                assert_eq!(
+                    kernel.check_against(&payload, &request).unwrap_err().code,
+                    "limit"
+                );
                 println!("QFT|{width}|{}|{}", error.code, error.message);
             }
         }

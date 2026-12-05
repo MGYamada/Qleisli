@@ -1,0 +1,31 @@
+{
+  "task": "Check ordinary textbook QFT through the native typed CLI",
+  "baseline_commit": "e8dab1972378cbc5325d9b5934fa3a1eea40ee59",
+  "kernel_sha256": "1924148a7e5420013eb5ad11243b0ec0553680ba75b159363ba8cec02d4828ff",
+  "source": "corpus/sized/qualtran_qft/fourier.qli",
+  "source_sha256": "be8901bfbe1fb9a4bd0d63c43a57bb6f0c980dee2f930abc821fbfbfb8c58122",
+  "paradigm": "R_infty",
+  "structural_work_limit": 2000000,
+  "scope": "Ordinary structural admission with all returned finite leaf obligations checked. These width comparisons do not assert dense execution or exact complete-operator parity.",
+  "textbook": [
+    {
+      "width": 7,
+      "ordinary_structural_work": 1499998,
+      "result": "checked"
+    },
+    {
+      "width": 8,
+      "ordinary_structural_work": 1995821,
+      "result": "checked"
+    }
+  ],
+  "lifted_inspection": {
+    "width": 8,
+    "result": "limit"
+  },
+  "regressions": [
+    "tests/qft_hierarchy.rs",
+    "tests/selected_source_cli.rs",
+    "scripts/test_hierarchical_qft.py --construction lifted"
+  ]
+}
