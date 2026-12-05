@@ -91,4 +91,8 @@ returned `false` with probability one. Each artifact retained one source
 snapshot, and adding the comment increased each artifact by exactly 20,000
 bytes. The original larger receipt cases remain on #278.
 
+From a complete source checkout, run
+[`scripts/replay_native_capacity.py`](../../../../scripts/replay_native_capacity.py)
+with the paths to a matching `qleisli` and `qleisli-kernel` to replay both sets.
+
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.
