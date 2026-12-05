@@ -241,6 +241,12 @@ fn selected_native_rejections_keep_one_category_and_fail_closed_in_text_and_json
                 r#"#!/usr/bin/env python3
 import hashlib
 import sys
+if sys.argv[1:] == ["--verify-request-stream"]:
+    assert not sys.stdin.buffer.read()
+    print('{{"format":"qleisli.kernel-result","version":1,"profile":"phase256-word-v1",'
+          '"accepted":false,"code":"usage","stage":"usage"}}')
+    sys.exit(2)
+assert sys.argv[1:] == ["--verify-request"]
 data = sys.stdin.buffer.read()
 print("qleisli.native-result 4")
 print(hashlib.sha256(data).hexdigest())
