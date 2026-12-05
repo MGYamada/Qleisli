@@ -487,6 +487,14 @@ jobs:
         run: |
           fixture="tests/fixtures/rinf_scalar/Conformance.lean"
           lake env lean -DwarningAsError=true --run "../$fixture"
+      - name: Replay the typed source-evidence diagnostic fixture
+        working-directory: lean-kernel
+        shell: bash
+        run: |
+          producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
+          fixture="../tests/fixtures/source_evidence_v031"
+          lake env lean -DwarningAsError=true --run "../$producer" "$fixture" \
+            | cmp - "$fixture/refusal.txt"
       - name: Replay retained proof reductions and refactoring equivalence
         if: needs.changes.outputs.proof_lane == 'full'
         working-directory: lean-kernel
@@ -718,32 +726,13 @@ jobs:
     needs: changes
     outputs:
       release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      pages_artifact: github-pages-${{ github.run_attempt }}
+      book_artifact: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
     runs-on: ubuntu-latest
-    # External presentation toolchain; independent of Qleisli/Cargo/Qargo versions.
-    env:
-      MDBOOK_VERSION: '0.5.4'
-      MDBOOK_LINUX_ASSET_ID: '468209394'
-      MDBOOK_LINUX_SHA256: '3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Install the pinned official mdBook binary
-        run: |
-          archive="$RUNNER_TEMP/mdbook.tar.gz"
-          tool_dir="$RUNNER_TEMP/mdbook-bin"
-          if ! curl --fail --location --retry 3 \
-            "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
-            --output "$archive"; then
-            curl --fail --location --retry 3 --header 'Accept: application/octet-stream' \
-              "https://api.github.com/repos/rust-lang/mdBook/releases/assets/${MDBOOK_LINUX_ASSET_ID}" \
-              --output "$archive"
-          fi
-          printf '%s  %s\n' "$MDBOOK_LINUX_SHA256" "$archive" | sha256sum --check --strict
-          mkdir -p "$tool_dir"
-          tar -xzf "$archive" -C "$tool_dir" mdbook
-          echo "$tool_dir" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/install-mdbook
       - name: Run shared book checks and retain results
         id: book
         uses: ./.github/actions/source-check
@@ -754,6 +743,7 @@ jobs:
         with:
           name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
           path: target/mdbook/
+          include-hidden-files: true
           if-no-files-found: error
       - name: Run shared repository-integrity checks and retain results
         id: repository-integrity
@@ -769,12 +759,6 @@ jobs:
             base_args=(--base-ref "$CONSTITUTION_BASE")
           fi
           python3 scripts/check_constitution.py "${base_args[@]}"
-      - name: Package the checked HTML for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli'
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: target/mdbook/
       - name: Bind and retain successful producer evidence
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
         id: release-receipt
@@ -804,42 +788,157 @@ jobs:
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
-      - name: Download the Pages archive from this build
+      - name: Check out the Pages composer at the book commit
+        if: steps.source.outputs.current == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download the checked main Book from this build
         if: steps.source.outputs.current == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: ${{ needs.check-docs.outputs.pages_artifact }}
-          path: ${{ runner.temp }}/pages-archive
-      - name: Mirror the archive to gh-pages
+          name: ${{ needs.check-docs.outputs.book_artifact }}
+          path: ${{ runner.temp }}/main-book
+      - name: Compose the main Book with retained release sites
         if: steps.source.outputs.current == 'true'
+        id: site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir "$RUNNER_TEMP/site"
-          cd "$RUNNER_TEMP/site"
-          tar -xf "$RUNNER_TEMP/pages-archive/artifact.tar"
-          test -s index.html
-          test -s 404.html
+          mirror="$RUNNER_TEMP/pages-mirror"
+          git init --initial-branch=gh-pages "$mirror"
+          git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           gh auth setup-git
-          git init --initial-branch=gh-pages
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          previous=$(git ls-remote origin refs/heads/gh-pages)
+          previous=$(git -C "$mirror" ls-remote origin refs/heads/gh-pages)
           if [[ -n "$previous" ]]; then
-            git fetch --depth=1 origin refs/heads/gh-pages
-            git reset --mixed FETCH_HEAD
+            git -C "$mirror" fetch --depth=1 origin refs/heads/gh-pages
+            git -C "$mirror" switch --no-track -C gh-pages FETCH_HEAD
           fi
-          git add --force --all
-          if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+          python3 scripts/assemble_release_site.py compose \
+            --book "$RUNNER_TEMP/main-book" --retained "$mirror" --output "$RUNNER_TEMP/site"
+          # Preserve hidden files such as the retained Book's .nojekyll.
+          tar -cf "$RUNNER_TEMP/artifact.tar" -C "$RUNNER_TEMP/site" .
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Upload the complete Pages archive
+        if: steps.site.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+      - name: Mirror the composed archive to gh-pages
+        if: steps.site.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          payload="$RUNNER_TEMP/pages-payload"
+          mkdir "$payload"
+          tar -xf "$RUNNER_TEMP/artifact.tar" -C "$payload"
+          mirror=(git -C "$payload" --git-dir="$RUNNER_TEMP/pages-mirror/.git" --work-tree="$payload")
+          "${mirror[@]}" add --force --all
+          if ! "${mirror[@]}" diff --cached --quiet; then
+            "${mirror[@]}" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "Build book from $GITHUB_SHA"
-            git push origin HEAD:refs/heads/gh-pages
+            "${mirror[@]}" push origin HEAD:refs/heads/gh-pages
           fi
       - name: Deploy the same archive to GitHub Pages
-        if: steps.source.outputs.current == 'true'
+        if: steps.site.outputs.ready == 'true'
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         with:
-          artifact_name: ${{ needs.check-docs.outputs.pages_artifact }}
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+  check-versioned-site:
+    needs: [changes, check-docs, check-stdlib-api]
+    if: needs.changes.outputs.profile == 'full' && needs.check-stdlib-api.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      site_manifest_sha256: ${{ steps.site.outputs.site_manifest_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download this run's checked stdlib reference
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: stdlib-api-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stdlib-api
+      - name: Download this run's checked main Book for the rehearsal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.check-docs.outputs.book_artifact }}
+          path: ${{ runner.temp }}/rehearsal-book
+      - uses: ./.github/actions/install-mdbook
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          lake-package-directory: qptl/docbuild
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'true'
+      - name: Prepare the QPTL and doc-gen4 build products
+        working-directory: qptl/docbuild
+        env:
+          LEAN_NUM_THREADS: '2'
+        run: lake build QPTL '@doc-gen4/doc-gen4'
+      - name: Generate QPTL API HTML at the candidate commit
+        working-directory: qptl/docbuild
+        shell: bash
+        env:
+          DOCGEN_SRC: github
+          LEAN_NUM_THREADS: '2'
+        run: |
+          targets=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          packages = json.loads(Path("../lake-manifest.json").read_bytes())["packages"]
+          names = ["qptl", *(row["name"].strip("«»") for row in packages)]
+          print(" ".join(f"@{name}:srcUri.github" for name in names))
+          PY
+          )
+          read -r -a source_targets <<< "$targets"
+          lake build "${source_targets[@]}" QPTL:docs
+      - name: Verify the versioned site and a later main Book deployment
+        id: site
+        shell: bash
+        env:
+          PRODUCT_VERSION: ${{ needs.changes.outputs.product }}
+          STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}
+        run: |
+          qptl="$GITHUB_WORKSPACE/qptl/docbuild/.lake/build/doc"
+          stdlib="$RUNNER_TEMP/stdlib-api"
+          stage="$RUNNER_TEMP/verified-site"
+          release="$stage/v$PRODUCT_VERSION"
+          mkdir "$stage"
+          cp "$stdlib/reference.json" "$stage/stdlib-reference.json"
+          python3 scripts/assemble_release_site.py record-qptl \
+            --input "$qptl" --output "$stage/qptl-reference.json"
+          python3 scripts/assemble_release_site.py assemble \
+            --stdlib "$stdlib/markdown" --stdlib-receipt "$stage/stdlib-reference.json" \
+            --stdlib-sha256 "$STDLIB_REFERENCE_SHA256" \
+            --qptl "$qptl" --qptl-record "$stage/qptl-reference.json" \
+            --theorem-page QPTL/RInfCanonical.html \
+            --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
+            --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$release"
+          digest=$(sha256sum "$release/release-site.json" | cut -d' ' -f1)
+          python3 scripts/assemble_release_site.py rehearse --book "$RUNNER_TEMP/rehearsal-book" \
+            --release "$release" --release-manifest-sha256 "$digest"
+          echo "site_manifest_sha256=$digest" >> "$GITHUB_OUTPUT"
+      - name: Retain the checked versioned site and both API receipts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified-site/
+          include-hidden-files: true
+          if-no-files-found: error
 
   required:
     # Stable public check names preserve the existing branch-protection contexts.

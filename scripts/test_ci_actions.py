@@ -90,17 +90,33 @@ class CIActions(unittest.TestCase):
         build, deploy = job('check-docs'), job('deploy-pages')
         trusted = ("if: github.event_name == 'push' && github.ref == 'refs/heads/main' "
                    "&& github.repository == 'MGYamada/Qleisli'")
-        package = build.split('- name: Package the checked HTML for Pages')[1].split('- name:')[0]
-        self.assertIn(trusted, package)
-        self.assertIn('path: target/mdbook/', package)
+        site = job('check-versioned-site')
+        self.assertIn('name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}', build)
+        self.assertIn('include-hidden-files: true', build)
         self.assertIn(trusted, deploy)
         self.assertIn('needs: check-docs', deploy)
         self.assertIn('name: github-pages\n', deploy)
         for permission in ('pages: write', 'id-token: write', 'contents: write'):
             self.assertIn(permission, deploy)
             self.assertNotIn(permission, workflow.replace(deploy, ''))
-        self.assertIn('name: ${{ needs.check-docs.outputs.pages_artifact }}', deploy)
-        self.assertIn('artifact_name: ${{ needs.check-docs.outputs.pages_artifact }}', deploy)
+        self.assertIn('name: ${{ needs.check-docs.outputs.book_artifact }}', deploy)
+        self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site"', deploy)
+        self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
+        self.assertIn('needs: [changes, check-docs, check-stdlib-api]', site)
+        self.assertIn('STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}', site)
+        prepare = site.split('- name: Prepare the QPTL and doc-gen4 build products', 1)[1]
+        build, render = prepare.split('- name: Generate QPTL API HTML at the candidate commit', 1)
+        self.assertIn("run: lake build QPTL '@doc-gen4/doc-gen4'", build)
+        self.assertIn("LEAN_NUM_THREADS: '2'", build)
+        self.assertIn("DOCGEN_SRC: github", render)
+        self.assertIn("LEAN_NUM_THREADS: '2'", render)
+        self.assertIn('Path("../lake-manifest.json")', render)
+        self.assertIn('f"@{name}:srcUri.github"', render)
+        self.assertIn('lake build "${source_targets[@]}" QPTL:docs', render)
+        self.assertIn('assemble_release_site.py rehearse', site)
+        self.assertIn('Mathlib/Algebra/Algebra/Defs.html', site)
+        self.assertNotIn('deploy-pages@', site)
+        self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)
 
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.

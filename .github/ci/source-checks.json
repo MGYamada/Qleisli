@@ -51,6 +51,10 @@
         ],
         [
           "python3",
+          "scripts/test_assemble_release_site.py"
+        ],
+        [
+          "python3",
           "scripts/test_ci_rust_producers.py"
         ],
         [
@@ -738,6 +742,8 @@
           "--test",
           "source_collection",
           "--test",
+          "source_evidence_diagnostics",
+          "--test",
           "source_judgments",
           "--test",
           "source_scope",
@@ -1161,6 +1167,8 @@
           "source_capacities",
           "--test",
           "source_collection",
+          "--test",
+          "source_evidence_diagnostics",
           "--test",
           "source_judgments",
           "--test",

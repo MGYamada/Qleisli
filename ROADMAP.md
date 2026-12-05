@@ -6,12 +6,12 @@ Status: the design principles are fixed. Goal 1: a quantum language for the AI e
 
 This is the English development plan. Current targets and implementation boundaries do not adopt future syntax or imply completed proofs. The verification migration plan and fixture records distinguish bounded checks from pending guarantees; source validation, tagging and publication remain separate.
 
-The [0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
-was published on 2026-11-20. Formal 0.3.0 preparation follows the
-[verification cutover](https://github.com/MGYamada/Qleisli/issues/622)
-and [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
-The candidate uses the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
-and prepares compatibility qualification with qlirgo 0.2.0.
+The current stable release is [v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0).
+The release includes the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
+and follows the [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
+See the [installation guide](docs/src/learn/install.md) for the published
+compiler and checker. The [v0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
+was published on 2026-11-20.
 
 
 ## Selected v0.3.0-alpha: prerelease preparation and documentation cleanup

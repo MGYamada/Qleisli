@@ -124,8 +124,10 @@ def resolve_local(root: Path, base: URLBase, target: str, site_path: str):
     return URLBase(destination, directory, fragment=fragment), fragment
 
 
-def check_book(root: Path, site_path: str = "/") -> tuple[list[str], dict[str, int]]:
+def check_book(root: Path, site_path: str = "/", *,
+               external_html_roots: tuple[Path, ...] = ()) -> tuple[list[str], dict[str, int]]:
     root = root.resolve()
+    external = tuple(root / path for path in external_html_roots)
     errors = []
     counts = {"html_files": 0, "local_links": 0, "anchors": 0}
     if not root.is_dir():
@@ -141,7 +143,8 @@ def check_book(root: Path, site_path: str = "/") -> tuple[list[str], dict[str, i
     pages = {}
     try:
         candidates = sorted(p for p in root.rglob("*")
-                            if p.suffix.lower() in HTML_SUFFIXES and p.is_file())
+                            if p.suffix.lower() in HTML_SUFFIXES and p.is_file()
+                            and not any(p.is_relative_to(directory) for directory in external))
     except OSError as failure:
         return errors + [f"cannot enumerate rendered HTML: {failure}"], counts
     for path in candidates:
@@ -199,6 +202,11 @@ def check_book(root: Path, site_path: str = "/") -> tuple[list[str], dict[str, i
                 if fragment and destination.suffix.lower() in HTML_SUFFIXES:
                     counts["anchors"] += 1
                     target_page = pages.get(destination)
+                    if target_page is None and any(destination.is_relative_to(directory) for directory in external):
+                        parser = BookHTMLParser()
+                        parser.feed(destination.read_text(encoding="utf-8"))
+                        parser.close()
+                        target_page = parser.page
                     if target_page is None:
                         errors.append(f"{location}: cannot check HTML anchor in "
                                       f"{reference.target!r}")
