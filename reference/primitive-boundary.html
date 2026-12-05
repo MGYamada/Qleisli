@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-da33c086.js";
+            window.path_to_searchindex_js = "../searchindex-552cc6c7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -729,18 +729,18 @@ model.</li>
 lists its modules and gives the rules by which the imports of a program
 resolve.</p>
 <p>The <strong>bundled library</strong> is the set of seven ordinary source modules that the
-compiler embeds under <code>std::</code>. It has 24 public definitions, six transparent
-prelude reexports and five private helpers. The helpers serve reflection,
-scalar phase, parameterized phase, packed CNOT and fixed Bit identity.</p>
+compiler embeds under <code>std::</code>. It has 25 public definitions, six transparent
+prelude reexports and four private helpers. The helpers serve reflection,
+parameterized phase, the Fourier phase gradient and packed CNOT.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Module and source</th><th>Public definitions</th><th>Contract provenance</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::transform</code>, <code>stdlib/src/transform.qli</code></td><td><code>hadamard2</code>, <code>qft2</code>, <code>qft3</code></td><td>Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width.</td></tr>
+<tr><td><code>std::transform</code>, <code>stdlib/src/transform.qli</code></td><td><code>hadamard2</code>, <code>qft</code>, <code>qft2</code>, <code>qft3</code></td><td>Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters.</td></tr>
 <tr><td><code>std::reflection</code>, <code>stdlib/src/reflection.qli</code></td><td><code>reflect_uniform2</code></td><td>Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private <code>nonzero2</code> is a normal basis helper. Hadamard comes from ordinary transform source.</td></tr>
-<tr><td><code>std::gate</code>, <code>stdlib/src/gate.qli</code></td><td><code>id</code>, <code>t</code>, <code>s</code>, <code>sdg</code>, <code>tdg</code>, <code>z</code>, <code>x</code>, <code>controlled_phase</code>, <code>cnot</code>, <code>toffoli</code>, <code>swap</code></td><td>Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee.</td></tr>
+<tr><td><code>std::gate</code>, <code>stdlib/src/gate.qli</code></td><td><code>id</code>, <code>t</code>, <code>s</code>, <code>sdg</code>, <code>tdg</code>, <code>z</code>, <code>x</code>, <code>controlled_phase</code>, <code>cnot</code>, <code>toffoli</code>, <code>swap</code></td><td>Ordinary phase-fixed gates. T applies <code>phase[1,3]</code> to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee.</td></tr>
 <tr><td><code>std::state</code>, <code>stdlib/src/state.qli</code></td><td><code>init0</code>, <code>reset</code></td><td><code>init0</code> is the ordinary explicit singleton-to-Bit preparation. <code>reset</code> is an observing discard followed by a preparation. The original owner, the phase and the complete reference instrument are retained.</td></tr>
 <tr><td><code>std::structure</code>, <code>stdlib/src/structure.qli</code></td><td><code>permute_axes</code>, <code>transpose_axes</code>, <code>empty</code>, <code>consume_empty</code></td><td>The structural two-axis map <code>[1,0]</code> and statically indexed register transpositions, with exact phase +1 and no physical gate instructions. The explicit introduction and the explicit elimination of a zero-width Bits owner use singleton basis maps.</td></tr>
 <tr><td><code>std::measurement</code>, <code>stdlib/src/measurement.qli</code></td><td><code>measure_x</code>, <code>measure_z2</code>, <code>parity_zz</code></td><td>Complete destructive X and Z instruments and a nondestructive data-parity measurement, with their original owner and result trees and their reference behavior.</td></tr>
@@ -1098,14 +1098,9 @@ type nodes or more than 64 levels (<code>limit</code>).</li>
 their bytes toward its aggregate limit. The finite loader has separate
 bounded and explicit legacy byte policies and local limits on filesystem
 discovery.</li>
-<li>Generic QFT completion and the correspondence between fixed and generic
-forms are outside all of v0.3.0 and the current goal. The role assignment
-adds no generic QFT to the 0.3.0 scope and claims no completed independent
-library decomposition.</li>
-<li>The consolidation of the specialized Fourier and QPE components, a generic
-prototype and the migration of the compatibility paths are planned work.
-The common frontend of 0.3.0 and its specified namespace migration are
-separate from that work.</li>
+<li>In v0.3.1, the standard library provides the canonical sized
+<a href="stdlib.html#stdtransform"><code>std::transform::qft[n]</code></a>. Its fixed-size adapters
+and the inverse Fourier stage of checked QPE share that implementation.</li>
 </ul>
 <p>The project separates code, tests, proof, preservation and specification
 review:</p>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-da33c086.js";
+            window.path_to_searchindex_js = "../searchindex-552cc6c7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -286,9 +286,8 @@ replace the identity of the family.</li>
 <li>A reserved identity is not an available API. It is no evidence of
 specialization correspondence.</li>
 </ul>
-<p><code>qft2</code> and <code>qft3</code> are fixed-size names, and their contracts are supported
-fixed interfaces. <a href="#status-and-limits">Status and limits</a> states that generic
-QFT is excluded.</p>
+<p><code>std::transform::qft</code> names the sized Fourier family. The fixed
+<code>qft2</code> and <code>qft3</code> interfaces delegate to it through ordered tuple adapters.</p>
 <h2 id="admission-rules"><a class="header" href="#admission-rules">Admission rules</a></h2>
 <p>Each namespace admits a public API by one rule. Read the table to decide
 where an API belongs, or to learn what the members of a namespace have in
@@ -347,8 +346,8 @@ retired without aliases.</li>
 <li>Ordinary standard-library modules have no primitive privilege.</li>
 </ul>
 <h2 id="inventory"><a class="header" href="#inventory">Inventory</a></h2>
-<p>The standard library has 7 bundled ordinary modules. They expose 24 public
-definitions and 6 transparent prelude reexports, and they contain 5 private
+<p>The standard library has 7 bundled ordinary modules. They expose 25 public
+definitions and 6 transparent prelude reexports, and they contain 4 private
 helpers.</p>
 <div class="table-wrapper">
 <table>
@@ -356,10 +355,10 @@ helpers.</p>
 <tr><th>Module</th><th>Public definitions</th><th>Private helpers</th></tr>
 </thead>
 <tbody>
-<tr><td><code>std::transform</code></td><td>3: <code>hadamard2</code>, <code>qft2</code>, <code>qft3</code></td><td><code>bit_identity</code>, a fixed Bit identity</td></tr>
+<tr><td><code>std::transform</code></td><td>4: <code>hadamard2</code>, <code>qft</code>, <code>qft2</code>, <code>qft3</code></td><td><code>phase_gradient</code>, a sized phase provider</td></tr>
 <tr><td><code>std::reflection</code></td><td>1: <code>reflect_uniform2</code></td><td><code>nonzero2</code>, a classical predicate</td></tr>
 <tr><td><code>std::measurement</code></td><td>3: <code>measure_x</code>, <code>measure_z2</code>, <code>parity_zz</code></td><td>None</td></tr>
-<tr><td><code>std::gate</code></td><td>11: <code>id</code>, <code>x</code>, <code>z</code>, <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code>, <code>cnot</code>, <code>toffoli</code>, <code>controlled_phase</code>, <code>swap</code></td><td><code>scalar_eighth</code>, a scalar phase; <code>phase_leaf</code>, a parameterized phase; <code>cnot_pair</code>, a packed CNOT</td></tr>
+<tr><td><code>std::gate</code></td><td>11: <code>id</code>, <code>x</code>, <code>z</code>, <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code>, <code>cnot</code>, <code>toffoli</code>, <code>controlled_phase</code>, <code>swap</code></td><td><code>phase_leaf</code>, a parameterized phase; <code>cnot_pair</code>, a packed CNOT</td></tr>
 <tr><td><code>std::state</code></td><td>2: <code>init0</code>, <code>reset</code></td><td>None</td></tr>
 <tr><td><code>std::structure</code></td><td>4: <code>permute_axes</code>, <code>transpose_axes</code>, <code>empty</code>, <code>consume_empty</code></td><td>None</td></tr>
 <tr><td><code>std::prelude</code></td><td>None. The module reexports <code>id</code>, <code>x</code>, <code>z</code>, <code>t</code> and <code>cnot</code> of <code>std::gate</code>, and <code>init0</code> of <code>std::state</code>.</td><td>None</td></tr>
@@ -426,15 +425,23 @@ coherent access and injectivity checks retain their existing contracts.</p>
 </thead>
 <tbody>
 <tr><td><code>std::transform::hadamard2</code></td><td><code>pub unitary fn hadamard2(q: Q&lt;(Bit, Bit)&gt;) -&gt; Q&lt;(Bit, Bit)&gt;</code></td><td>R001: ordered H tensor H</td></tr>
+<tr><td><code>std::transform::qft</code></td><td><code>pub unitary fn qft[const n: Nat](q: Q&lt;Bits&lt;n&gt;&gt;) -&gt; Q&lt;Bits&lt;n&gt;&gt; requires n &gt;= 1</code></td><td>Positive Fourier transform with axis zero least significant and the final reversal included</td></tr>
 <tr><td><code>std::transform::qft2</code></td><td><code>pub unitary fn qft2(q: Q&lt;(Bit, Bit)&gt;) -&gt; Q&lt;(Bit, Bit)&gt;</code></td><td>F001: positive F4 with included reversal</td></tr>
 <tr><td><code>std::transform::qft3</code></td><td><code>pub unitary fn qft3(q: Q&lt;((Bit, Bit), Bit)&gt;) -&gt; Q&lt;((Bit, Bit), Bit)&gt;</code></td><td>F002: positive F8 with included reversal</td></tr>
 </tbody>
 </table>
 </div>
-<p>F001 and F002 use <code>F_d[y,x] = exp(2*pi*i*x*y/d)/sqrt(d)</code> for <code>d = 4, 8</code>. For
-the two-bit input <code>(a,b)</code>, <code>x = a + 2*b</code>. For <code>((a,b),c)</code>,
-<code>x = a + 2*b + 4*c</code>. The output coordinates follow the same convention and
-include the reversal of the circuit.</p>
+<p>For <code>d = 2^n</code>, <code>qft[n]</code> has entries
+<code>F_d[y,x] = exp(2*pi*i*x*y/d)/sqrt(d)</code>. The typed
+<code>adjoint(qft[n])(q)</code> inverts this same operation. F001 and F002 use
+<code>d = 4, 8</code> through explicit pack and unpack operations. The two-bit input
+<code>(a,b)</code> has <code>x = a + 2*b</code>, and the nested input <code>((a,b),c)</code> has
+<code>x = a + 2*b + 4*c</code>. The output labels use the same convention and include
+the circuit reversal.</p>
+<p>Each stage applies H to the selected high axis, then controls a phase
+gradient on the lower axes. At stage <code>s</code>, the turn on lower axis <code>i</code> is
+<code>1/2^(n-s-i)</code>. The gradient is an ordinary typed function on the lower
+register and preserves the higher axes.</p>
 <p>Rules:</p>
 <ul>
 <li>The complete tuple tree, the ordered axes and the scalar phase are part of
@@ -509,7 +516,7 @@ fresh-zero meter.</li>
 <tr><td><code>std::gate::z</code></td><td><code>pub unitary fn z(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>Z, the half-turn phase <code>phase[1,1]</code></td></tr>
 <tr><td><code>std::gate::s</code></td><td><code>pub unitary fn s(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>S, the quarter-turn phase <code>phase[1,2]</code></td></tr>
 <tr><td><code>std::gate::sdg</code></td><td><code>pub unitary fn sdg(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>S†, as <code>adjoint(s)</code></td></tr>
-<tr><td><code>std::gate::t</code></td><td><code>pub unitary fn t(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T, exactly <code>diag(1, exp(i*pi/4))</code>. The body controls the scalar phase on a fresh <code>Q&lt;Unit&gt;</code> owner and explicitly consumes that owner. It adds no physical wire.</td></tr>
+<tr><td><code>std::gate::t</code></td><td><code>pub unitary fn t(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T, exactly <code>diag(1, exp(i*pi/4))</code>, from <code>phase[1,3]</code> on the original Bit owner.</td></tr>
 <tr><td><code>std::gate::tdg</code></td><td><code>pub unitary fn tdg(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt;</code></td><td>T†, as <code>adjoint(t)</code></td></tr>
 <tr><td><code>std::gate::cnot</code></td><td><code>pub unitary fn cnot(control: Q&lt;Bit&gt;, target: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)</code></td><td>Ordinary controlled X with phase +1. The arguments and returned owners both follow control, then target.</td></tr>
 <tr><td><code>std::gate::toffoli</code></td><td><code>pub unitary fn toffoli(a: Q&lt;Bit&gt;, b: Q&lt;Bit&gt;, c: Q&lt;Bit&gt;) -&gt; ((Q&lt;Bit&gt;,Q&lt;Bit&gt;),Q&lt;Bit&gt;)</code></td><td>Ordinary control of a packed CNOT. Both controls keep their basis labels. The target flips if and only if both controls are one, with phase +1 and no additional physical wire.</td></tr>
@@ -524,27 +531,15 @@ fresh-zero meter.</li>
 original returned owner interface.</li>
 </ul>
 <h4 id="the-exact-phase-of-t"><a class="header" href="#the-exact-phase-of-t">The exact phase of <code>t</code></a></h4>
-<p>This section says how the body of <code>t</code> obtains its exact phase. The private
-scalar helper <code>scalar_eighth</code> has the exact meaning <code>zeta_8 I_Unit</code>. Coherent
-control of that helper gives <code>diag(1,zeta_8)</code> on the retained Bit. The
-zero-width target is a logical owner: the body introduces it with <code>unit(())</code>
-and consumes it with <code>finish</code>.</p>
+<p>Applying <code>phase[1,3]</code> to the input fixes <code>|0&gt;</code> and multiplies <code>|1&gt;</code> by
+<code>zeta_8</code>. It returns the original Bit owner and allocates no auxiliary.</p>
 <p>Rules:</p>
 <ul>
-<li>The absence of physical wires does not imply a zero synthesis cost or a
-zero gate cost.</li>
 <li>A body that applies the scalar directly to <code>Q&lt;Bit&gt;</code> gives <code>zeta_8 I_Bit</code>.
 That body must fail an exact T request.</li>
 <li><code>global_phase_eighth</code> is the bare scalar primitive. <code>phase_eighth</code> is not an
 alias.</li>
 </ul>
-<blockquote>
-<p><strong>Implementation note.</strong> The body of <code>t</code> keeps a <code>CircuitAction::Contract</code>
-dependency. The terminal OpenQASM 3 exporter and the terminal QIR Base
-exporter expand the retained circuit of that dependency. They preserve the
-ordered axes, the control polarity and the adjoints before they lower to
-target gates.</p>
-</blockquote>
 <h3 id="stdstate"><a class="header" href="#stdstate"><code>std::state</code></a></h3>
 <div class="table-wrapper">
 <table>
@@ -702,11 +697,10 @@ other bytes.</li>
 <h2 id="status-and-limits"><a class="header" href="#status-and-limits">Status and limits</a></h2>
 <p>Limits of the library:</p>
 <ul>
-<li>Generic QFT is excluded from all of v0.3.0 and from the adopted development
-goal. The exclusion covers four things: its implementation, its public
-integration, the equivalence of the fixed and generic forms, and the
-completion of proofs that are specific to QFT. This chapter promises
-neither <code>qft&lt;N&gt;</code> nor a completion target.</li>
+<li>Sized Fourier specializations obey the selected coefficient domain and
+the resource limits of the checking and execution profiles. Widths two
+and three fit <code>R_3</code>. Width four requires <code>R_infty</code>. The width-eight
+regression checks the forward hierarchy structurally.</li>
 <li>The library contains no arithmetic implementation and no mechanism that
 selects an algorithm.</li>
 <li>A single first-class permutation argument is unsupported.</li>
@@ -715,8 +709,7 @@ vocabulary and their workspace limits. They refuse an unsupported body.</li>
 <li>A later structural refactor consumes these mathematical identities and the
 contracts that are complete. It may change layout, visibility and
 discovery. It must not redefine a meaning, restore the retired catch-all
-namespace or the retired arithmetic exports, or add a dependency on generic
-QFT.</li>
+namespace or the retired arithmetic exports.</li>
 <li>The analysis tools QLT, QDB and QCP, and general growth of the standard
 library, have their own later scope.</li>
 </ul>

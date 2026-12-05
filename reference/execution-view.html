@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-da33c086.js";
+            window.path_to_searchindex_js = "../searchindex-552cc6c7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -308,6 +308,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <tr><td><code>--hierarchy-control-pending</code></td><td>1</td><td><code>hierarchy-plan</code></td></tr>
 <tr><td><code>--hierarchy-coefficient-check</code></td><td>1</td><td><code>hierarchy-plan</code> with a checked coefficient domain</td></tr>
 <tr><td><code>--hierarchy-equivalence-check</code></td><td>1</td><td>Two <code>hierarchy-plan</code> views with one shared coefficient domain</td></tr>
+<tr><td><code>--hierarchy-instrument-equivalence-check</code></td><td>1</td><td>Two instrument <code>hierarchy-plan</code> views with one shared coefficient domain</td></tr>
 <tr><td><code>--hierarchy-openqasm-check</code></td><td>1</td><td>Original <code>hierarchy-plan</code> for an exact literal OpenQASM gate realization</td></tr>
 <tr><td><code>--carrier-pure-check</code></td><td>1</td><td><a href="#the-carrier-view"><code>finite-carrier-pure-v1</code></a></td></tr>
 <tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-v2</code></a></td></tr>
@@ -976,11 +977,22 @@ view. Each section then carries the two nonempty byte sequences in order.</p>
 QDV1 view. Comparison requires the same ordered quantum port bases and axes.
 Owner identities are checked within each original artifact. Lean evaluates
 both roots with canonical sparse coefficients and compares every exact matrix
-entry, including global phase. The two checks share the exact-work allowance
-and use the existing six-qubit matrix evaluation limit. A successful reply
+entry, including global phase. Matrix multiplication indexes the nonzero
+entries of each left row and processes them in ascending inner-coordinate
+order. The kernel proof relates every returned cell to the complete ordered
+dot product over the original matrices.</p>
+<p>The two checks share the exact-work
+allowance and use the existing six-qubit matrix evaluation limit. A successful reply
 carries <code>equivalent</code>, the domain, and the exact work used. The Rust result
 retains both checked handles. Realization and resource-binding requests use
 their respective verification paths.</p>
+<p>The same method compares two live ordinary instrument decisions with
+<code>--hierarchy-instrument-equivalence-check</code> and the <code>QHI1</code> original-section tag.
+Lean independently checks both instruments and their complete execution views.
+It checks matching ordered input and output bases and axes, fresh-zero ports,
+coherent boundaries, and ordered measurement axes. The coherent operators must
+agree entry by entry, including global phase. Both sides and the comparison
+share one exact-work allowance and the same bounded matrix reconstruction.</p>
 <p>The exact OpenQASM gate realization uses the original <code>hierarchy-plan</code> as its
 graph view. The original section starts with <code>QHT1</code> followed by four
 little-endian <code>u32</code> fields. They give the coefficient domain (0 for R₃,

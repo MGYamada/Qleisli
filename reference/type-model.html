@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-da33c086.js";
+            window.path_to_searchindex_js = "../searchindex-552cc6c7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-4eac2e5d.js"></script>
@@ -1392,6 +1392,9 @@ observing operations or rewrite the Raw effect.</li>
 <li>A hierarchy result retains its separate scope: producer-consistency,
 caller-composition or named-QPE. It does not claim the Raw step
 comparison.</li>
+<li>The producer-consistency route uses the ordinary typed composition of the
+selected source, including calls to <code>std::transform::qft</code>. Explicit
+composition and named QPE requests use their respective bindings.</li>
 <li>An unsupported combination of source and profile is refused explicitly. Raw
 retains its own classification.</li>
 </ul>
