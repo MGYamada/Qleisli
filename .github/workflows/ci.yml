@@ -883,12 +883,29 @@ jobs:
           lint: 'false'
           use-github-cache: 'false'
           use-mathlib-cache: 'true'
+      - name: Prepare the QPTL and doc-gen4 build products
+        working-directory: qptl/docbuild
+        env:
+          LEAN_NUM_THREADS: '2'
+        run: lake build QPTL '@doc-gen4/doc-gen4'
       - name: Generate QPTL API HTML at the candidate commit
         working-directory: qptl/docbuild
+        shell: bash
         env:
           DOCGEN_SRC: github
           LEAN_NUM_THREADS: '2'
-        run: lake build QPTL:docs
+        run: |
+          targets=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          packages = json.loads(Path("../lake-manifest.json").read_bytes())["packages"]
+          names = ["qptl", *(row["name"].strip("«»") for row in packages)]
+          print(" ".join(f"@{name}:srcUri.github" for name in names))
+          PY
+          )
+          read -r -a source_targets <<< "$targets"
+          lake build "${source_targets[@]}" QPTL:docs
       - name: Verify the versioned site and a later main Book deployment
         id: site
         shell: bash

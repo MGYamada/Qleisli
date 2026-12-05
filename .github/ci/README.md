@@ -595,9 +595,11 @@ package, the audited kernel, and the locally built companion. The site build
 can consume this artifact without waiting for lint or a registry release.
 
 The `check-versioned-site` job consumes the checked stdlib reference and the
-Book from the same run. It builds `QPTL:docs` in the isolated doc-gen4 workspace
-with two Lean worker threads to reduce memory pressure and checks the Lean and
-library locks against the candidate. mdBook renders
+Book from the same run. It compiles QPTL and doc-gen4 before generating HTML
+in a fresh Lake process with two Lean worker threads. The second build requests
+the GitHub source URLs for QPTL and its locked dependencies first to reduce
+memory pressure during Git launches. The job checks the Lean and library locks
+against the candidate. mdBook renders
 the stdlib Markdown beside the generated QPTL HTML. The job serves the release
 under `/Qleisli/v<version>/`, checks both API entries, a commit-bound theorem
 link and a nested Mathlib page, then rehearses a later main Book deployment

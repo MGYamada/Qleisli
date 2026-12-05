@@ -104,9 +104,15 @@ class CIActions(unittest.TestCase):
         self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
         self.assertIn('needs: [changes, check-docs, check-stdlib-api]', site)
         self.assertIn('STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}', site)
-        self.assertIn("          DOCGEN_SRC: github\n"
-                      "          LEAN_NUM_THREADS: '2'\n"
-                      "        run: lake build QPTL:docs", site)
+        prepare = site.split('- name: Prepare the QPTL and doc-gen4 build products', 1)[1]
+        build, render = prepare.split('- name: Generate QPTL API HTML at the candidate commit', 1)
+        self.assertIn("run: lake build QPTL '@doc-gen4/doc-gen4'", build)
+        self.assertIn("LEAN_NUM_THREADS: '2'", build)
+        self.assertIn("DOCGEN_SRC: github", render)
+        self.assertIn("LEAN_NUM_THREADS: '2'", render)
+        self.assertIn('Path("../lake-manifest.json")', render)
+        self.assertIn('f"@{name}:srcUri.github"', render)
+        self.assertIn('lake build "${source_targets[@]}" QPTL:docs', render)
         self.assertIn('assemble_release_site.py rehearse', site)
         self.assertIn('Mathlib/Algebra/Algebra/Defs.html', site)
         self.assertNotIn('deploy-pages@', site)
