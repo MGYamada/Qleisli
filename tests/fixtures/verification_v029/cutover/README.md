@@ -95,4 +95,29 @@ From a complete source checkout, run
 [`scripts/replay_native_capacity.py`](../../../../scripts/replay_native_capacity.py)
 with the paths to a matching `qleisli` and `qleisli-kernel` to replay both sets.
 
+### Capacity coverage on the combined v0.3.1 candidate
+
+On macOS arm64, the local source at
+`9b87b04a34e3128ac43999a2fc79aa27ccf440d0` passed 34 focused Rust tests with
+Rust 1.99.1 and the audited Lean 4.35.0 checker. The checker SHA-256 was
+`df90c77dd1988a323eabddcecc170361df777231e862f50c49282d8b719d1f01`.
+The CLI replay matched all six trajectory rows and six receipt rows.
+The frozen native replay matched all 799 pairs in each of `R_3` and `R_infty`,
+with 263 acceptances and 536 refusals in each domain. All 263 canonical
+inclusion checks passed.
+
+| Historical case | Checked coverage | Remaining scope for #278 |
+| --- | --- | --- |
+| 80,000 live wire owners | The focused raw suite passes. | Measure duplicate-check scaling at the historical boundary. |
+| 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review the scaling boundary and the historical case. |
+| Evidence depth and expanded work | The all-targets run checks untrusted capacity refusal and shared work exhaustion. | Qualify the historical maximum-depth and shared-expansion expectations separately. |
+| Export capacity | The all-targets run checks the terminal exporter width limit independently of raw acceptance. | Qualify the historical 4,097-gate case. |
+| Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Qualify the original long trajectory. |
+| Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Qualify the original 12,000-gate cases. |
+| Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Qualify the historical receipt and 300 KB case. |
+| Localized capacity diagnostics | The all-targets run checks static capacity failures with original obligation spans and reasons. | Review declaration attribution and diagnostic ordering for the historical expansion. |
+| 256 specializations with 100 KB of source | The all-targets run checks retained source identity across small native specializations. | Qualify the historical source size and specialization count. |
+| Distinct contract pairs and static providers | The CLI rows retain a single original snapshot across bounded distinct contract pairs. | Qualify the historical pair and provider inventory. |
+| 1,024 directly expanded TH pairs | The all-targets run checks the recurrence through 1,024 static repetitions and direct inline equivalence at 16. | Review direct inline-1,024 capacity on Linux. |
+
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.
