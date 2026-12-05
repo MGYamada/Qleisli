@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 from current_source_fixtures import current_source_fixture, current_source_project
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -73,6 +74,11 @@ class SourceKernel(unittest.TestCase):
             shim = tmp/'kernel'
             shim.write_text(f'#!{sys.executable}\n' + '''import hashlib, json, struct, subprocess, sys
 data = sys.stdin.buffer.read()
+if sys.argv[1:] == ['--verify-request-stream']:
+    assert not data
+    print('{"format":"qleisli.kernel-result","version":1,"profile":"phase256-word-v1",'
+          '"accepted":false,"code":"usage","stage":"usage"}')
+    sys.exit(2)
 assert sys.argv[1:] == ['--verify-request']
 assert data[:4] == b'QLR1'
 version_size, selector_size = struct.unpack_from('<2I', data, 8)
@@ -125,6 +131,77 @@ sys.exit(result.returncode)
                         self.assertIn('contract:', diagnostic['message'])
                         self.assertIn('unused_phase', diagnostic['message'])
                 self.assertFalse((tmp/f'{source}-blocked.qirf').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'project request streams use Unix nonblocking pipes')
+    def test_project_stream_rolls_over_after_256_requests(self):
+        with tempfile.TemporaryDirectory(prefix='qleisli-stream-rollover-') as tmp:
+            project = Path(tmp) / 'project'
+            project.mkdir()
+            (project / 'Qargo.toml').write_text('schema-version = 2\n\n[qrate]\nedition = "2026"\n')
+            declarations = [
+                f"pub unitary fn retained{i}(q: Q<Bit>) -> Q<Bit> {{ q }}" for i in range(260)
+            ]
+            (project / 'main.qli').write_text('\n'.join(declarations + ['observe fn main() -> Bit { 0 }', '']))
+            calls, shim = Path(tmp) / 'calls', Path(tmp) / 'kernel'
+            shim.write_text('#!/bin/sh\n'
+                            f'printf "%s\\n" "$1" >> {shlex.quote(str(calls))}\n'
+                            f'exec {shlex.quote(str(KERNEL))} "$@"\n')
+            shim.chmod(0o700)
+            output = Path(tmp) / 'result.qirf'
+            code, _ = self.run_cli('emit-ir', project, shim, f'--output={output}')
+            self.assertEqual(code, 0)
+            self.assertTrue(output.is_file())
+            # Empty capability probe, 256 decisions, then a second worker.
+            self.assertEqual(calls.read_text().splitlines(), ['--verify-request-stream'] * 3)
+
+    @unittest.skipUnless(os.name == 'posix', 'project request streams use Unix nonblocking pipes')
+    def test_stream_disagreement_or_failed_close_blocks_output(self):
+        project = current_source_project(FIXTURE/'project')
+        with tempfile.TemporaryDirectory(prefix='qleisli-stream-gate-') as tmp:
+            folder = Path(tmp)
+            for fault, message in [
+                ('digest', 'request identity differs'),
+                ('status', 'returned acceptance'),
+                ('close', 'did not close cleanly'),
+            ]:
+                with self.subTest(fault=fault):
+                    shim, calls = folder/fault, folder/f'{fault}.calls'
+                    shim.write_text(f'#!{sys.executable}\n'
+                                    f'kernel, fault, calls = {str(KERNEL)!r}, {fault!r}, {str(calls)!r}\n' + r'''
+import struct, subprocess, sys
+
+with open(calls, 'a') as log:
+    print(sys.argv[1], file=log)
+assert sys.argv[1:] == ['--verify-request-stream']
+header = sys.stdin.buffer.read(4)
+if not header:
+    sys.exit(0)
+while header:
+    size, = struct.unpack('<I', header)
+    packet = sys.stdin.buffer.read(size)
+    assert len(packet) == size and packet.startswith(b'QLR1')
+    result = subprocess.run([kernel, '--verify-request'], input=packet, capture_output=True, check=False)
+    status, body = result.returncode, result.stdout
+    assert status in (0, 1)
+    if fault == 'digest':
+        header, _, payload = body.split(b'\n', 2)
+        body = b'\n'.join((header, b'0' * 64, payload))
+    if fault == 'status':
+        assert status == 0
+        status = 1
+    sys.stdout.buffer.write(struct.pack('<BI', status, len(body)) + body)
+    sys.stdout.buffer.flush()
+    header = sys.stdin.buffer.read(4)
+sys.exit(2)
+''')
+                    shim.chmod(0o700)
+                    output = folder/f'{fault}.qirf'
+                    code, doc = self.run_cli('emit-ir', project, shim, f'--output={output}')
+                    self.assertNotEqual(code, 0)
+                    self.assertIsNone(doc['result'])
+                    self.assertIn(message, doc['diagnostics'][0]['message'])
+                    self.assertEqual(calls.read_text().splitlines(), ['--verify-request-stream'] * 2)
+                    self.assertFalse(output.exists())
 
     def test_qrate_library_and_missing_kernel_never_fall_back(self):
         with tempfile.TemporaryDirectory(prefix='qleisli-qrate-gate-') as tmp:

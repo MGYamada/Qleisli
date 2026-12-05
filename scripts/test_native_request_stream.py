@@ -1,0 +1,138 @@
+"""Check that bounded native stream frames retain independent exact decisions.
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import selectors
+import struct
+import subprocess
+import time
+import tomllib
+import unittest
+
+from native_packet import envelope, verification_projection, verification_request
+from test_native_execution_protocol import FIXTURE, inner, qdv
+
+ROOT = Path(__file__).resolve().parents[1]
+FRAME_LIMIT = 256
+
+
+def framed(packet):
+    return struct.pack("<I", len(packet)) + packet
+
+
+def replies(data):
+    cursor = 0
+    result = []
+    while cursor < len(data):
+        if len(data) - cursor < 5:
+            raise ValueError("truncated native reply header")
+        status, length = struct.unpack_from("<BI", data, cursor)
+        cursor += 5
+        if status not in (0, 1) or not 0 < length <= len(data) - cursor:
+            raise ValueError("invalid native reply frame")
+        result.append((status, data[cursor:cursor + length]))
+        cursor += length
+    return result
+
+
+def read_exact(stream, size, deadline):
+    data = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(stream, selectors.EVENT_READ)
+        while len(data) < size:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not selector.select(remaining):
+                raise TimeoutError("native stream must reply before request EOF")
+            chunk = os.read(stream.fileno(), size - len(data))
+            if not chunk:
+                raise EOFError("native stream closed during its reply")
+            data.extend(chunk)
+    return bytes(data)
+
+
+class NativeRequestStream(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        fixture = json.loads((FIXTURE / "finite-graph-vectors.json").read_text(encoding="utf-8"))[0]
+        cls.original = inner(fixture["artifact"])
+        cls.view = qdv(fixture["view"])
+        cls.product = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+
+    def run_kernel(self, mode, body):
+        result = subprocess.run([str(self.kernel), mode], input=body, capture_output=True, timeout=90)
+        self.assertEqual(result.stderr, b"")
+        return result
+
+    def packet(self, *, product=None, budget=20_000_000, mode="--qirf-native", execution=True):
+        body = envelope("2026", self.original, self.view if execution else b"")
+        return verification_request(product or self.product, mode, body, budget=budget)
+
+    def test_mixed_modes_and_rejections_match_independent_replies(self):
+        packets = [self.packet(), self.packet(product="99.0.0"), self.packet(mode="--qirf-native+R_infty"),
+                   self.packet(budget=0), self.packet(execution=False), self.packet(mode="--qirf-native+R_3")]
+        independent = [self.run_kernel("--verify-request", packet) for packet in packets]
+        self.assertEqual([row.returncode for row in independent], [0, 1, 0, 1, 0, 0])
+        stream = self.run_kernel("--verify-request-stream", b"".join(map(framed, packets)))
+        self.assertEqual(stream.returncode, 0)
+        emitted = replies(stream.stdout)
+        self.assertEqual(emitted, [(row.returncode, row.stdout) for row in independent])
+        for packet, (_, answer) in zip(packets, emitted, strict=True):
+            verification_projection(answer, packet)
+
+    def test_replies_before_eof_between_fragmented_requests(self):
+        packet = self.packet()
+        expected = self.run_kernel("--verify-request", packet)
+        with subprocess.Popen([str(self.kernel), "--verify-request-stream"], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0) as child:
+            try:
+                for _ in range(2):
+                    request = framed(packet)
+                    child.stdin.write(request[:2])
+                    child.stdin.write(request[2:])
+                    deadline = time.monotonic() + 15
+                    header = read_exact(child.stdout, 5, deadline)
+                    status, length = struct.unpack("<BI", header)
+                    self.assertEqual((status, length), (0, len(expected.stdout)))
+                    self.assertEqual(read_exact(child.stdout, length, deadline), expected.stdout)
+                child.stdin.close()
+                self.assertEqual(child.wait(timeout=15), 0)
+                self.assertEqual(child.stdout.read(), b"")
+                self.assertEqual(child.stderr.read(), b"")
+            finally:
+                if child.poll() is None:
+                    child.kill()
+
+    def test_refuses_missing_or_oversized_frame_without_a_decision(self):
+        packet = self.packet()
+        for frame in (b"\x04\x00\x00", struct.pack("<I", 0), struct.pack("<I", (64 << 20) + 145),
+                      framed(packet)[:-1]):
+            with self.subTest(prefix=frame[:4]):
+                stream = self.run_kernel("--verify-request-stream", frame)
+                self.assertEqual((stream.returncode, stream.stdout), (2, b""))
+        successful = self.run_kernel("--verify-request", packet)
+        stream = self.run_kernel("--verify-request-stream", framed(packet) + b"\x10")
+        self.assertEqual(stream.returncode, 2)
+        self.assertEqual(replies(stream.stdout), [(0, successful.stdout)])
+
+    def test_frame_cap_rejects_additional_input_after_the_last_decision(self):
+        packet = b"not a verification request"
+        expected = self.run_kernel("--verify-request", packet)
+        stream = self.run_kernel("--verify-request-stream", framed(packet) * FRAME_LIMIT)
+        self.assertEqual(stream.returncode, 0)
+        self.assertEqual(replies(stream.stdout), [(1, expected.stdout)] * FRAME_LIMIT)
+        beyond = self.run_kernel("--verify-request-stream", framed(packet) * (FRAME_LIMIT + 1))
+        self.assertEqual(beyond.returncode, 2)
+        self.assertEqual(beyond.stdout, stream.stdout)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kernel", type=Path, default=ROOT / "lean-kernel/.lake/build/bin/qleisli-kernel")
+    args, remaining = parser.parse_known_args()
+    NativeRequestStream.kernel = args.kernel.resolve()
+    unittest.main(argv=[__file__, *remaining])

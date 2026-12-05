@@ -221,7 +221,7 @@ class NativeCI(unittest.TestCase):
     def test_retains_every_pre_206_command_and_environment(self):
         tasks = load_tasks(MANIFEST)
         self.assertEqual(len(tasks), 72)
-        self.assertEqual(sum(len(task["commands"]) for task in tasks), 121)
+        self.assertEqual(sum(len(task["commands"]) for task in tasks), 122)
         canonical_fourier = next(task for task in tasks if task['id'] == 'canonical-source-fourier')
         self.assertEqual(canonical_fourier['commands'], [
             ['cargo', 'test', '--test', 'qft_hierarchy', 'stdlib_fourier_matches_the_original_complete_operator_in_both_domains'],
@@ -399,6 +399,7 @@ class NativeCI(unittest.TestCase):
     def test_native_handles_and_original_input_replay_are_required(self):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'native-acceptance')
         self.assertEqual(task['commands'], [
+            ['python3', 'scripts/test_native_request_stream.py'],
             ['cargo', '+1.98.1', 'test', '--test', 'native_acceptance', '--', '--include-ignored'],
             ['cargo', '+1.98.1', 'test', '--test', 'native_roundtrip', '--', '--nocapture'],
             ['cargo', '+1.98.1', 'test', '--test', 'predicate_domain'],
