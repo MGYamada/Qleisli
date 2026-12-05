@@ -221,11 +221,18 @@ class PublicNative(unittest.TestCase):
         manifest.write_text('schema-version = 2\n[qrate]\nedition = "2026"\n')
         snapshot = self.cli('emit-ir', 'qli', project)['result']['text'].encode()
         forwarder = self.directory / 'manifest-mutating-checker'
+        # Pass an empty capability probe through and mutate only on request data.
         forwarder.write_text(f'#!{sys.executable}\nimport pathlib,subprocess,sys\n'
-                             'packet = sys.stdin.buffer.read()\n'
-                             f'pathlib.Path({str(manifest)!r}).write_text(\'schema-version = 2\\n[qrate]\\nedition = "2027"\\n\')\n'
-                             f'result = subprocess.run([{str(KERNEL)!r}, *sys.argv[1:]], input=packet, capture_output=True)\n'
-                             'sys.stdout.buffer.write(result.stdout)\nsys.stderr.buffer.write(result.stderr)\nsys.exit(result.returncode)\n')
+                             'chunk = sys.stdin.buffer.read1(65536)\n'
+                             'if chunk:\n'
+                             f'    pathlib.Path({str(manifest)!r}).write_text(\'schema-version = 2\\n[qrate]\\nedition = "2027"\\n\')\n'
+                             f'with subprocess.Popen([{str(KERNEL)!r}, *sys.argv[1:]], stdin=subprocess.PIPE) as child:\n'
+                             '    while chunk:\n'
+                             '        child.stdin.write(chunk)\n'
+                             '        child.stdin.flush()\n'
+                             '        chunk = sys.stdin.buffer.read1(65536)\n'
+                             '    child.stdin.close()\n'
+                             '    sys.exit(child.wait())\n')
         forwarder.chmod(0o700)
         program = Client(BINARY, edition='2026', lean_kernel=forwarder).compile_project(project)
         self.assertEqual(program.edition, '2026')
