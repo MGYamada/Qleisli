@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 from current_source_fixtures import current_source_fixture, current_source_project
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -130,6 +131,28 @@ sys.exit(result.returncode)
                         self.assertIn('contract:', diagnostic['message'])
                         self.assertIn('unused_phase', diagnostic['message'])
                 self.assertFalse((tmp/f'{source}-blocked.qirf').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'project request streams use Unix nonblocking pipes')
+    def test_project_stream_rolls_over_after_256_requests(self):
+        with tempfile.TemporaryDirectory(prefix='qleisli-stream-rollover-') as tmp:
+            project = Path(tmp) / 'project'
+            project.mkdir()
+            (project / 'Qargo.toml').write_text('schema-version = 2\n\n[qrate]\nedition = "2026"\n')
+            declarations = [
+                f"pub unitary fn retained{i}(q: Q<Bit>) -> Q<Bit> {{ q }}" for i in range(260)
+            ]
+            (project / 'main.qli').write_text('\n'.join(declarations + ['observe fn main() -> Bit { 0 }', '']))
+            calls, shim = Path(tmp) / 'calls', Path(tmp) / 'kernel'
+            shim.write_text('#!/bin/sh\n'
+                            f'printf "%s\\n" "$1" >> {shlex.quote(str(calls))}\n'
+                            f'exec {shlex.quote(str(KERNEL))} "$@"\n')
+            shim.chmod(0o700)
+            output = Path(tmp) / 'result.qirf'
+            code, _ = self.run_cli('emit-ir', project, shim, f'--output={output}')
+            self.assertEqual(code, 0)
+            self.assertTrue(output.is_file())
+            # Empty capability probe, 256 decisions, then a second worker.
+            self.assertEqual(calls.read_text().splitlines(), ['--verify-request-stream'] * 3)
 
     @unittest.skipUnless(os.name == 'posix', 'project request streams use Unix nonblocking pipes')
     def test_stream_disagreement_or_failed_close_blocks_output(self):
