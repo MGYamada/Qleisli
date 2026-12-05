@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-552cc6c7.js";
+            window.path_to_searchindex_js = "searchindex-a0073fce.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-4eac2e5d.js"></script>
+        <script src="toc-9254ce7e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -259,28 +259,102 @@ the canonical <a href="#project-name-and-pronunciation">project name and pronunc
 Physical Realizability Theorem, and the Resource Safety Theorem as its three
 fundamental proof obligations.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="installing-qleisli"><a class="header" href="#installing-qleisli">Installing Qleisli</a></h1>
+<p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0">Qleisli v0.3.0</a> is
+the current stable release. To check or run a <code>.qli</code> program, install two
+matching executables. The <code>qleisli</code> CLI reads projects, includes the
+standard library, and runs the reference simulator. The native
+<code>qleisli-kernel</code> verifies each program before execution.</p>
+<h2 id="install-the-stable-release"><a class="header" href="#install-the-stable-release">Install the stable release</a></h2>
+<ol>
+<li>
+<p>With Cargo and Rust 1.85 or later, install the exact CLI version.
+Cargo installs the CLI into its binary directory, normally
+<code>$HOME/.cargo/bin</code>. Add that directory to your <code>PATH</code> if needed.</p>
+<pre><code class="language-sh">cargo install qleisli --version '=0.3.0' --locked
+</code></pre>
+</li>
+<li>
+<p>Download the v0.3.0 checker archive and its checksum for your platform
+into the same directory.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Platform</th><th>Checker archive</th><th>Checksum</th></tr>
+</thead>
+<tbody>
+<tr><td>Linux x86_64</td><td><a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz">tar.gz</a></td><td><a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz.sha256">SHA-256</a></td></tr>
+<tr><td>macOS Apple Silicon</td><td><a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz">tar.gz</a></td><td><a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz.sha256">SHA-256</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>The archive supplies the separate checker executable. It runs without a
+Lean development environment. For Intel Mac, follow <a href="#build-from-source">Build from source</a>.
+The v0.3.0 release validation built and tested the checker from source on
+that host.</p>
+</li>
+<li>
+<p>Open a shell in the download directory. Set <code>qleisli_bundle</code> to the
+archive’s name without <code>.tar.gz</code>. The example is for Apple Silicon.
+On Linux x86_64, use <code>qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu</code>
+and replace <code>shasum -a 256 -c</code> with <code>sha256sum -c</code>.</p>
+<pre><code class="language-sh">qleisli_bundle=qleisli-kernel-0.3.0-aarch64-apple-darwin
+qleisli_install_dir="$HOME/.local/share/qleisli"
+shasum -a 256 -c "$qleisli_bundle.tar.gz.sha256" &amp;&amp;
+  mkdir -p "$qleisli_install_dir" &amp;&amp;
+  tar -xzf "$qleisli_bundle.tar.gz" -C "$qleisli_install_dir" &amp;&amp;
+  export QLEISLI_KERNEL="$qleisli_install_dir/$qleisli_bundle/bin/qleisli-kernel"
+</code></pre>
+<p>Keep the entire extracted bundle, including its license files.
+<code>QLEISLI_KERNEL</code> selects the checker for this shell. For a single command,
+use <code>qleisli check PROJECT --lean-kernel=/absolute/path/to/qleisli-kernel</code>.
+If macOS blocks the downloaded executable, keep Gatekeeper enabled and
+use the v0.3.0 source-build instructions below.</p>
+</li>
+<li>
+<p>In the same shell, follow <a href="#prepare-and-measure">Measuring your first qubit</a>
+to create a schema-2 <code>Qlirgo.toml</code> with edition <code>"2026"</code>, check the
+project, and run it. The first program prints bit <code>0</code> with probability
+one. Stable v0.3.0 also accepts existing schema-2 <code>Qargo.toml</code> projects.
+If both manifest names are present in a directory, their bytes must match.</p>
+</li>
+</ol>
+<h2 id="build-from-source"><a class="header" href="#build-from-source">Build from source</a></h2>
+<p>For a stable source build, start with the release checkout.</p>
+<pre><code class="language-sh">git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.git qleisli-0.3.0
+cd qleisli-0.3.0
+</code></pre>
+<p>For development, use the checkout you want to test. Build both tools
+from that checkout with Cargo, Rust 1.85 or later, and the pinned
+Lean 4.30.0 toolchain with Lake and its native build tools. Rustup can
+install Rust and Elan selects Lean from the checkout’s toolchain file.
+Run these commands from the checkout root.</p>
+<pre><code class="language-sh">cargo build --locked --bin qleisli &amp;&amp;
+  (cd lean-kernel &amp;&amp; lake build &amp;&amp; lake env lean -DwarningAsError=true Audit.lean) &amp;&amp;
+  export PATH="$PWD/target/debug:$PATH" &amp;&amp;
+  export QLEISLI_KERNEL="$PWD/lean-kernel/.lake/build/bin/qleisli-kernel"
+</code></pre>
+<p>Run <a href="#prepare-and-measure">the first project</a> in the same shell.
+The availability and installation process for a future release’s binaries
+are set by that release’s qualification and publication.</p>
+<h2 id="reproduce-v030-beta"><a class="header" href="#reproduce-v030-beta">Reproduce v0.3.0-beta</a></h2>
+<p>Use this route for examples pinned to the
+<a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta">v0.3.0-beta prerelease</a>.</p>
+<pre><code class="language-sh">cargo install qleisli --version '=0.3.0-beta' --locked
+</code></pre>
+<p>Extract and select the matching v0.3.0-beta checker from that release
+using its accompanying SHA-256 file. If you build from source, check out
+<code>v0.3.0-beta</code> and build both tools from that tag. Follow the
+<a href="https://github.com/MGYamada/Qleisli/blob/v0.3.0-beta/README.md#example">v0.3.0-beta quickstart</a>,
+which uses <code>Qargo.toml</code> with schema 2 and edition <code>"2026"</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="measuring-your-first-qubit"><a class="header" href="#measuring-your-first-qubit">Measuring your first qubit</a></h1>
 <p>A qubit is a quantum system with two basis states, called zero and one.
 What bit do you expect to see when you prepare the zero state and measure
 in that basis? Write a program to find out, then change its preparation.</p>
 <h2 id="set-up-the-tools"><a class="header" href="#set-up-the-tools">Set up the tools</a></h2>
-<p>Open a shell at the root of the <a href="https://github.com/MGYamada/Qleisli">Qleisli repository</a>.
-Keep this shell open for the lessons. Save the checkout path so you can
-find the tools and compare your programs with the bundled examples.</p>
-<pre><code class="language-sh">export QLEISLI_REPO="$PWD"
-</code></pre>
-<p>If you have a matching <code>qleisli</code> command and native verifier configured, go
-straight to the project below. To build them from this checkout you need
-Rust 1.85 or later and Lean 4.30.0 with Lake and its native build tools.
-Run both build commands from the repository root.</p>
-<pre><code class="language-sh">cargo build --locked --bin qleisli
-(cd lean-kernel &amp;&amp; lake build &amp;&amp; lake env lean -DwarningAsError=true Audit.lean)
-export PATH="$QLEISLI_REPO/target/debug:$PATH"
-export QLEISLI_KERNEL="$QLEISLI_REPO/lean-kernel/.lake/build/bin/qleisli-kernel"
-</code></pre>
-<p>The first command builds the CLI. The second builds and audits the native
-verifier, a separate program that decides whether each of your programs is
-accepted. <code>QLEISLI_KERNEL</code> tells the CLI which executable to use for checking.</p>
+<p>Follow <a href="#installing-qleisli">Installing Qleisli</a> to set up the CLI and its matching
+native verifier. Keep the configured shell open for the lessons.</p>
 <h2 id="prepare-and-measure"><a class="header" href="#prepare-and-measure">Prepare and measure</a></h2>
 <p>Create a practice directory. In the following lessons, run the commands
 from <code>qleisli-lessons</code>, the parent of your projects.</p>
@@ -860,7 +934,7 @@ and the second is zero. With the same reflection, the simulator reports
 <code>01</code> and check which output your program produces.</p>
 <p>You have built one Grover iteration for a search with one marked input
 among four. You can see how the bundled example packages that iteration
-as a reusable function in <code>$QLEISLI_REPO/examples/grover/search.qli</code>.
+as a reusable function in the <a href="https://github.com/MGYamada/Qleisli/blob/v0.3.0/examples/grover/search.qli">v0.3.0 Grover example</a>.
 The <a href="#standard-library-semantic-namespaces">standard library reference</a> describes the
 operations used here. The <a href="#marked-search">v1 algorithm goals</a>
 describe the larger search problem.</p>
@@ -17711,6 +17785,177 @@ the explicit scope fields. The former unqualified <code>verified: true</code> of
 </ul>
 <p>Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="source-evidence-obligations"><a class="header" href="#source-evidence-obligations">Source evidence obligations</a></h1>
+<p>This is the internal stage 1 contract for the Source Evidence Checker. The
+<a href="#current-production-verification-boundary">production boundary</a> continues to decide
+admission. The staged checker will establish correspondence between original
+<code>.qli</code> and a checked artifact under the supported source interpretation. It
+uses the existing Lean verifier and versioned typed request. Stage 1 specifies
+the obligations and exercises diagnostic handoff with a bounded fixture.</p>
+<h2 id="subject-and-scope"><a class="header" href="#subject-and-scope">Subject and scope</a></h2>
+<p>A source claim identifies the edition, qrate and dependency closure, exact
+original source bytes and paths, original declarations, closed instantiations,
+claimed contracts and supported profile. Each concrete claim identifies the
+exact retained typed Raw or QIRF artifact, any execution view, request bytes and
+selector. Evidence binds to the same subject and to each prerequisite
+declaration, provider and Meaning. The request’s digest identifies its exact
+bytes. A separate derivation establishes the source judgment.</p>
+<p>The required set is the union of the rows below that apply to the declared
+source and profile. It is derived from the original declarations, declared
+contracts and closed subjects, independently of the producer’s choice of
+lowering route. A supported source claim with several projections has the same
+source obligations on each projection. Keep the mode-specific artifact checks
+and each independently supplied request. The <a href="#source-text-and-lexical-boundary">common source judgment</a>
+applies to every original declaration and body, including unused declarations,
+both arms and zero-iteration bodies. Check each closed instance that the
+contract requires. Only the supported dynamic obligations depend on active
+execution. For example, an exclusively zero-iteration site can have no emitted
+control interval after the original source call has been checked.</p>
+<h2 id="closed-obligation-set"><a class="header" href="#closed-obligation-set">Closed obligation set</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tag</th><th>Required evidence and source judgment</th><th>Existing checks and outstanding connection</th></tr>
+</thead>
+<tbody>
+<tr><td><code>identity</code></td><td>Exact original sources, declaration and occurrence identities, dependency/provider and Meaning origins, artifact/request bytes and scope</td><td>Native binds its typed request and retained views. The complete original-source-to-request binding is stage 2.</td></tr>
+<tr><td><code>source_judgment</code></td><td>Grammar, imports, original typing and static obligations for every body, including dormant sites</td><td>The common frontend checks original bodies. Independent coverage of that judgment is a source-evidence obligation.</td></tr>
+<tr><td><code>specialization</code></td><td>Complete ordered static bindings, constrained natural computations, original declarations, instances and actual call occurrences</td><td>Bounded producer checking and selected source replays cover particular closed forms. Replay of every required substitution and its origin is pending.</td></tr>
+<tr><td><code>lowering</code></td><td>Original operand and result positions, evaluation order, selection/fold decisions and an exhaustive mapping to actual ordered artifact events</td><td>Matching replays exist for named finite source fragments. A valid artifact also needs the separate source correspondence.</td></tr>
+<tr><td><code>ownership</code></td><td>Original consumption, flow, complete type trees, ordered input/output owners, joins and explicit drop/finish if admitted</td><td>Lean checks the actual artifact and bounded original source bindings where those modes require them. Owner-flow correspondence across all admitted projections is pending.</td></tr>
+<tr><td><code>effect</code></td><td>Original declared and inferred effects and their refinement through calls, branches and elaboration</td><td>Native checks its typed artifact’s effect. Each source result needs evidence that the original call and clause justify it.</td></tr>
+<tr><td><code>capability</code></td><td>Bound original provider, closed <code>Op</code> arguments, access and each required inverse/control obligation and ordered sector</td><td>Independent encoded and sector requests check bounded actual ports. Each protection claim requires a source-provider and occurrence binding.</td></tr>
+<tr><td><code>meaning</code></td><td>Original independent specification source, typed signature, ordered ports and exact equation for the actual implementation, with dependencies</td><td>Finite leaf, encoded, nominal-carrier and supported <code>qmatch</code> component checks cover their requested equations. Record missing source relations even when the equation holds.</td></tr>
+<tr><td><code>phase_order</code></td><td>Exact phase, basis/axis order, argument and result order, tuple association, and reference-sensitive effect of the lowering</td><td>Exact finite and checked component views retain these distinctions. Composition across source transformations is stage 8.</td></tr>
+<tr><td><code>observation</code></td><td>Original consuming <code>measure_z</code> or admitted <code>Observe</code>, ordered outcomes, branch and feed-forward ownership, and exact requested instrument behavior</td><td>Runtime and instrument requests check their bounded original roots and scopes. General source <code>Observe</code> correspondence requires a separate check.</td></tr>
+<tr><td><code>workspace</code></td><td>Original initialization, ownership and exact clean or dirty restoration equation for every live input and applicable reference</td><td>Computed, encoded, sector and placement profiles have separate checks, each with explicit restoration scope.</td></tr>
+<tr><td><code>bounds</code></td><td>Chosen profile and exact widths/types, static limits, recorded work and independent transport and execution limits</td><td>Exceeded budgets refuse that bounded obligation. Source work, exact work, execution resources, target PR and quantitative RS require distinct evidence.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="profiles-and-refusals"><a class="header" href="#profiles-and-refusals">Profiles and refusals</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Subject</th><th>Artifact scope</th><th>Source evidence coverage</th></tr>
+</thead>
+<tbody>
+<tr><td>Finite project</td><td>Finite Raw/QIRF root, closed body artifacts, optional ordinary/runtime, checked-operation and independent contract requests</td><td>Cover the original project and all required closed bodies. Apply the root and scoped result checks independently. Full source coverage requires an independent correspondence check.</td></tr>
+<tr><td>Selected Raw</td><td>Actual selected original definition and closed arguments, emitted Raw/QIRF plus native result, sector and supported component requests</td><td>The complete original selected subject includes inactive source obligations, full ordered ports and occurrence-specific intervals. Unsupported projections stay unavailable.</td></tr>
+<tr><td>Selected hierarchy</td><td>Source-bound proposed graph, named instantiations, child dependencies, checked ordered finite leaves and the requested hierarchy scope</td><td>Check the same original claims at the correct graph nodes. Pending hierarchy and engineering results retain their narrower scopes. Caller and child obligations require their own source evidence.</td></tr>
+<tr><td>Direct Raw or foreign input</td><td>Its explicit artifact, importer/adapter and independent contract or target request</td><td>Artifact-only policy for this checker. Any foreign-source or target correspondence uses its own stated contract and evidence.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Keep three classes of limit separate. Logical shape includes complete type
+trees and distinct <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;0&gt;</code> and <code>Bits&lt;1&gt;</code>. The bounded finite
+project elaborator limits quantum width to twelve bits and its type-tree depth
+and node count to 64 and 4,096. Other routes and primitives use their own
+<a href="#primitive-boundary-and-admission">local limits</a>.</p>
+<p>Dense exact profiles keep the six-bit baseline and the narrower limits of
+individual checks. The matrix reader admits dimensions of up to 256. The
+pure-leaf check allows 40,000,000 shared exact-work
+units for a qualifying square eight-bit pure-leaf request. That allowance
+requires one full-width circuit and an unchanged output order. Observing
+contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
+workspaces, engineering comparisons and exact-zero presentation retain their
+six-bit limits. Use the limits of the exact requested profile.
+Dense capacity and symbolic-family validity each require their own evidence.</p>
+<p>Transport profiles enforce their own byte and time limits. For example, the
+existing QLV3 envelope is limited to 64 MiB, native comparisons constrain
+individual QIRF and request fields to 16 MiB, and Rust has distinct finite and
+hierarchical response ceilings. Validator bounds include a 20,000,000-unit
+default exact-work budget. Frontend, graph, simulation and realized-resource
+limits have their own budgets. Use the budget of the exact requested profile.
+<a href="#canonical-execution-view-encoding">Execution envelopes</a> and the
+<a href="#current-production-verification-boundary">native transport API</a> document the implemented bounds.</p>
+<p>The internal refusal class is one of <code>unsupported_profile</code>, <code>missing_evidence</code>,
+<code>invalid_evidence</code>, and <code>resource_limit</code>. Unsupported covers a profile for
+which the judgment is unavailable. Missing covers absent prerequisites within
+a supported profile. Invalid covers supplied evidence that fails identity,
+typing, coverage or its required equation. Limit covers a concrete exhausted
+budget. Choose the applicable profile and scope first, then check obligations
+in the listed tag order and occurrences in retained source order. An exhausted
+stage returns its limit, without inspecting later obligations. Invalid reply
+syntax or a different request, snapshot or artifact is a protocol failure.</p>
+<p>Keep the original native diagnostic code and available reason/details. A
+semantic equation refusal retains <code>contract</code> or its existing specialized
+workspace code. A malformed evidence identity inside the checked payload can
+retain <code>invalid_ir</code>. Capacity uses <code>limit</code>, and a host-declared unsupported
+route retains <code>unsupported</code>. The ordinary native reply vocabulary and the
+project/selected infrastructure mappings follow
+<a href="#the-native-reply">native framing</a> and
+<a href="#diagnostics-and-recovery">diagnostics</a>.</p>
+<h2 id="internal-diagnostic-handoff"><a class="header" href="#internal-diagnostic-handoff">Internal diagnostic handoff</a></h2>
+<p>A typed refusal binds the request, original snapshot and actual artifact. Its
+optional locator identifies the failed obligation and a stable occurrence key
+within the request, with an instantiation identity and an event within that
+instance. Provenance must bind the same subject. Only an unambiguous occurrence
+maps to an original path and valid nonempty UTF-8 byte span. Source coordinates
+are derived using the existing original-byte diagnostic helper. Follow
+immediate caller links only when each source call site is unique and its
+callee instantiation matches the current frame. Report the failure-anchored
+prefix in innermost-first order and stop at the first unresolved edge or bound.
+Keep code and detail when optional provenance cannot be used. Rust presents
+Lean’s refusal using structured keys.</p>
+<p>The stage 1 diagnostic test uses an edition-2026 <code>.qli</code> project from
+<code>tests/fixtures/source_evidence_v031/</code>. The current CLI must emit the exact
+retained <code>main.qirf</code>. The Lean fixture reads the original ordinary request
+<code>main.qlr</code>, checks that its caller-scoped payload contains that QIRF, and
+runs native acceptance on the exact request. It then encodes a synthetic
+later-stage Meaning refusal for those bytes. The refusal’s line encoding and
+limits serve this diagnostic experiment.</p>
+<p>The fixture source digest is SHA-256 of <code>qleisli.stage1-fixture-source-v1</code>
+followed by a NUL and the ordered <code>main.qli</code>, <code>bridge.qli</code>, <code>leaf.qli</code> and
+<code>Qlirgo.toml</code> entries. Each entry contains the path and file bytes, each prefixed
+with its byte length as a little-endian <code>u32</code>. Lean and Rust independently
+recompute those bytes and the digests of the request and artifact. The native
+kernel CI job compares the Lean fixture output against <code>refusal.txt</code>. The
+Rust tests consume that exact refusal with the bounded occurrence table.</p>
+<p>The leaf failure in instance 5 resolves through intermediate instance 3 to the
+second <code>forward</code> in <code>main.qli</code>. Instance 4 shares the leaf declaration and the
+intermediate call span, with its own caller link to the first <code>forward</code>. The
+Unicode comment preceding the failure exercises byte spans and displayed
+columns.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Bounded case</th><th>Required observation</th></tr>
+</thead>
+<tbody>
+<tr><td>Valid finite or selected instance</td><td>List all applicable tags with the same original identity, complete type tree and exact independently checked artifact/request.</td></tr>
+<tr><td>Typed hierarchy with independent finite leaves</td><td>List obligations at root, caller and leaves. Report missing child evidence even when the root artifact is valid.</td></tr>
+<tr><td>Dormant declaration, untaken arm or zero-iteration fold</td><td>Keep original source judgments and type/effect/provider obligations. Record explicitly when an emitted interval is absent under the profile.</td></tr>
+<tr><td>Swapped request, sources, provider or exact artifact</td><td>Refuse mismatched input evidence. A mismatched reply uses the protocol-error path.</td></tr>
+<tr><td>Omitted required evidence, bad equation and exhausted budget</td><td>Distinguish missing, invalid and limit refusals and keep the original code and failure reason.</td></tr>
+<tr><td>Logical wide source or unavailable dense profile</td><td>Diagnose the actual profile or budget. Use the recorded limits for the bounded dense checks.</td></tr>
+<tr><td>Cross-file refusal with two calls to one callee</td><td>Recover the selected occurrence and its immediate caller chain, preserving exact source coordinates.</td></tr>
+<tr><td>Missing, stale, invalid or ambiguous optional provenance</td><td>Preserve refusal details and retain only an anchored, unambiguous prefix. Invalid framing is a protocol error.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
+<p><a href="https://github.com/MGYamada/Qleisli/issues/628">Stage 1</a> and the
+<a href="https://github.com/MGYamada/Qleisli/issues/627">nine-stage decision</a> define
+this contract. The logical-width work is tracked in
+<a href="https://github.com/MGYamada/Qleisli/issues/619">#619</a> and the dense profile
+in <a href="https://github.com/MGYamada/Qleisli/issues/620">#620</a>. Classification
+convergence is tracked in <a href="https://github.com/MGYamada/Qleisli/issues/275">#275</a>,
+<a href="https://github.com/MGYamada/Qleisli/issues/304">#304</a>, and
+<a href="https://github.com/MGYamada/Qleisli/issues/625">#625</a>.</p>
+<p>Immutable binding begins in <a href="https://github.com/MGYamada/Qleisli/issues/629">stage 2</a>.
+<a href="https://github.com/MGYamada/Qleisli/issues/631">Stage 4</a> supplies the
+occurrence-specific lowering provenance. <a href="https://github.com/MGYamada/Qleisli/issues/635">Stage 8</a>
+proves the checked correspondence on its stated fragment. The mandatory
+source-evidence gate is <a href="https://github.com/MGYamada/Qleisli/issues/636">stage 9</a>.
+Public rendering is scheduled in <a href="https://github.com/MGYamada/Qleisli/issues/702">#702</a>.
+The artifact architecture retains v0.3.x <code>Op</code> and <code>Observe</code>. Canonical Core,
+symbolic family verification, Core Soundness and source-preservation ownership
+are tracked in <a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a>,
+<a href="https://github.com/MGYamada/Qleisli/issues/624">#624</a>,
+<a href="https://github.com/MGYamada/Qleisli/issues/202">#202</a> and
+<a href="https://github.com/MGYamada/Qleisli/issues/356">#356</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="canonical-execution-view-encoding"><a class="header" href="#canonical-execution-view-encoding">Canonical execution-view encoding</a></h1>
 <p>The Rust host decodes its input and keeps the decoded data for execution. The
 native checker decodes and checks the same input on its own. An
@@ -19169,7 +19414,7 @@ guarantee admission, full QS/PR/RS/EXACT discharge or release approval.</li>
 constitutional proof.</li>
 <li>This wire contract is not a release or a broader proof claim.</li>
 </ul>
-<h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
+<h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
 <ul>
 <li>This chapter is the implementation contract for
 <a href="https://github.com/MGYamada/Qleisli/issues/362">#362</a>.</li>
@@ -20127,7 +20372,7 @@ status of the constitutional obligations.</p>
 of the finite adapter, and <code>src/frontend/specialize/elaborate.rs</code> enforces
 the bounds of the selected adapter.</p>
 </blockquote>
-<h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
+<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
 <ul>
 <li>Release <code>0.3.0-beta</code> is the release that this chapter describes.</li>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/369">#369</a> and
@@ -20558,7 +20803,7 @@ changes, and CI checks the applicable requirements.</p>
 from the earlier issue and cite the earlier decision in the successor. Record
 the status and reasons in the ledger so contributors can find both the
 applicable rule and its history.</p>
-<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
+<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
 <p>This policy supersedes the v0.2.3 wording about Issues and Discussions.
 The <a href="https://github.com/MGYamada/Qleisli/blob/fe8f326af9f4ede8189c5cc60e91a5dbdc388f5e/CHANGELOG.md#L3566-L3567">v0.2.3 changelog</a>
 records the earlier wording. The <a href="https://github.com/MGYamada/Qleisli/issues/492">legislation ledger issue</a>
@@ -20581,7 +20826,7 @@ categorical semantics is a separate technical claim that must be specified
 and justified independently under the <a href="#authority-and-constitutional-obligations">authority hierarchy</a>.
 The name itself changes no language acceptance rule or proof obligation.</p>
 <p><strong>The Q changes the world, not the pronunciation.</strong></p>
-<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
+<h2 id="history-20"><a class="header" href="#history-20">History</a></h2>
 <ul>
 <li>This wording follows the decision in
 <a href="https://github.com/MGYamada/Qleisli/issues/234">Issue #234</a> for Qleisli

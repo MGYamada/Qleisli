@@ -37,10 +37,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-552cc6c7.js";
+            window.path_to_searchindex_js = "../searchindex-a0073fce.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-4eac2e5d.js"></script>
+        <script src="../toc-9254ce7e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,23 +184,8 @@
 What bit do you expect to see when you prepare the zero state and measure
 in that basis? Write a program to find out, then change its preparation.</p>
 <h2 id="set-up-the-tools"><a class="header" href="#set-up-the-tools">Set up the tools</a></h2>
-<p>Open a shell at the root of the <a href="https://github.com/MGYamada/Qleisli">Qleisli repository</a>.
-Keep this shell open for the lessons. Save the checkout path so you can
-find the tools and compare your programs with the bundled examples.</p>
-<pre><code class="language-sh">export QLEISLI_REPO="$PWD"
-</code></pre>
-<p>If you have a matching <code>qleisli</code> command and native verifier configured, go
-straight to the project below. To build them from this checkout you need
-Rust 1.85 or later and Lean 4.30.0 with Lake and its native build tools.
-Run both build commands from the repository root.</p>
-<pre><code class="language-sh">cargo build --locked --bin qleisli
-(cd lean-kernel &amp;&amp; lake build &amp;&amp; lake env lean -DwarningAsError=true Audit.lean)
-export PATH="$QLEISLI_REPO/target/debug:$PATH"
-export QLEISLI_KERNEL="$QLEISLI_REPO/lean-kernel/.lake/build/bin/qleisli-kernel"
-</code></pre>
-<p>The first command builds the CLI. The second builds and audits the native
-verifier, a separate program that decides whether each of your programs is
-accepted. <code>QLEISLI_KERNEL</code> tells the CLI which executable to use for checking.</p>
+<p>Follow <a href="install.html">Installing Qleisli</a> to set up the CLI and its matching
+native verifier. Keep the configured shell open for the lessons.</p>
 <h2 id="prepare-and-measure"><a class="header" href="#prepare-and-measure">Prepare and measure</a></h2>
 <p>Create a practice directory. In the following lessons, run the commands
 from <code>qleisli-lessons</code>, the parent of your projects.</p>
@@ -254,7 +239,7 @@ to its starting state, so zero has probability one again.</p>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../introduction.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../learn/install.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -268,7 +253,7 @@ to its starting state, so zero has probability one again.</p>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../introduction.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../learn/install.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
