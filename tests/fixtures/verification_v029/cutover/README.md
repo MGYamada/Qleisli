@@ -95,7 +95,19 @@ From a complete source checkout, run
 [`scripts/replay_native_capacity.py`](../../../../scripts/replay_native_capacity.py)
 with the paths to a matching `qleisli` and `qleisli-kernel` to replay both sets.
 
-### Capacity coverage on the combined v0.3.1 candidate
+### Capacity coverage on the v0.3.1 base
+
+On macOS arm64, the capacity changes at
+`037abac824efb9ce5e1158177454c49777843ed1`, based on `175419b6`, passed
+35 focused Rust tests with Rust 1.98.1. The Lean 4.30.0 checker built
+from the same tree and passed its declaration audit. Its SHA-256 was
+`798d4a8e54b500f6bc3e7cf5783e1149b40dd280ee629b7be6ab8d2286d7629c`.
+The CLI replay matched all six trajectory rows and six receipt rows.
+The frozen native replay matched all 799 pairs in each of `R_3` and
+`R_infty` (263 acceptances and 536 refusals), plus all 263 inclusion checks.
+The Rust test targets retained their six historical ignored cases.
+
+### Earlier rehearsal on the combined v0.3.1 candidate
 
 On macOS arm64, the local source at
 `9b87b04a34e3128ac43999a2fc79aa27ccf440d0` passed 34 focused Rust tests with
