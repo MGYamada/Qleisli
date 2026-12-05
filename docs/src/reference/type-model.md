@@ -1298,14 +1298,16 @@ source preservation.
 | Work of the common judgment | 1,000,000 units | Both routes, before specialization |
 | Type capacity of one value | 4096 cells, depth 64 | Both routes |
 | Retained runtime scopes | 16,384 cells | Selected-entry route |
-| Width of a word and of a closed Basis binding | Eight total basis bits: `n <= 8`, and `n < 8` for `prepend_bit` | Selected-entry route |
-| Width of a closed Basis/Nat substitution | Twelve physical bits, including nonzero registers. The result of `prepend_bit` must fit. | Finite project |
+| Ordinary word width | `n <= 8`, and `n < 8` for `prepend_bit` | Selected ordinary word producer |
+| Width of a closed `Bits<N>` and combined width of a closed `Basis` | Nonnegative `u32`, with checked addition in products and `prepend_bit` | Finite project types and generic substitution |
+| Width of an ordered quantum port | `u8` in the Raw port shape, with explicit wires | Finite project Raw lowering and QIRF port transport |
+| Explicit basis tables and table-based transforms | Up to twelve bits in the enumerated interface | Finite project basis lifting, explicit permutations and supported computed tables |
 | Closed type description | 4096 type nodes, depth 64 | Selected-entry route |
 | Function expansions, counting calls and folds | 1024 | Selected-entry route |
 | Call depth | 16 | Selected-entry route |
 | Raw instructions | 10000 | Selected-entry route |
 | Producer work and preparation storage | 100000 units or cells | Selected-entry route |
-| Live wires across whole call frames, checked before allocation | 16 | Selected Raw |
+| Live wires across whole call frames, checked before allocation | 16 | Selected Raw and structural hierarchy interfaces |
 | Carrier type profile | Six physical bits, 128 nodes, prefix depth 32 | `BasisBinding::carrier_description` and the `finite-ordinary-root-v2` request |
 | Ordinary-root domain | 64 input rows, 64 parameters, 128 total parameter nodes, 128 input storage nodes | The `finite-ordinary-root-v2` request |
 | Dense mixed-runtime component | Six bits | The `finite-runtime-root-v2` request |
@@ -1331,13 +1333,18 @@ Limits that apply to these capacities:
   100000-cell preparation budget.
 - Finite project has its own aggregate, type and snapshot limits. The limits
   of this table are separate from them and from native and evidence work.
-- The carrier type profile does not replace the twelve-bit contract of the
-  broader finite language.
+- A closed type records its width before the producer allocates storage. The
+  finite project charges for explicit wires and classical cells before allocating
+  them. Raw acceptance checks the order, width and exclusive ownership of the
+  transported wires. Exact contracts and selected typed carriers check their
+  separate capacities before enumerating basis labels.
 - Logical cardinality and code coordinates are separate from physical width.
-- Packaged hierarchy bases retain the width limits of the selected-entry route.
-  Every node of a basis tree, a zero-width factor included, is charged to the
-  preparation limits on storage and depth before copied trees are
-  materialized.
+- A selected structural port may occupy all 16 wires of its live frame.
+  `take_bit`, `put_bit` and structural views check the ordered bounds inside
+  that frame. The producer and independent structural checker each validate
+  the port. Every basis node, including a zero-width factor, counts toward
+  the corresponding storage and depth bounds. Dense typed requests and
+  explicit coherent tables apply their own enumeration limits.
 - These are limits of the implementation, not prohibitions on source types.
   They establish no separate type universes.
 - A capacity refusal is not a proof of a semantic impossibility. The

@@ -1416,15 +1416,7 @@ fn concrete_type(
     while let Some(node) = pending.pop() {
         match &node.kind {
             TypeKind::Bits(n) => {
-                let value = natural(n, values, cells, calls)?;
-                if value > 8 {
-                    return Err(error(
-                        "limit",
-                        span,
-                        "concrete register/classical sequence exceeds eight bits",
-                    ));
-                }
-                sizes.push(value);
+                sizes.push(natural(n, values, cells, calls)?);
             }
             TypeKind::Q(basis) => pending.push(basis),
             TypeKind::Tuple(fields) => pending.extend(fields.iter().rev()),
@@ -1472,11 +1464,11 @@ fn concrete_type(
             }),
             TypeKind::Q(basis) => {
                 let width = widths(basis, sizes, bases, span)?;
-                if width > 8 {
+                if width > super::MAX_LIVE_QUBITS as u32 {
                     return Err(error(
                         "limit",
                         span,
-                        "concrete quantum owner exceeds eight bits",
+                        "selected quantum owner exceeds the 16 live-wire capacity",
                     ));
                 }
                 Ok(0)
@@ -1511,20 +1503,23 @@ pub(super) fn concrete_capacity(ty: &SourceType, span: Span) -> Result<()> {
     while let Some((node, in_basis)) = pending.pop() {
         match &node.kind {
             TypeKind::Q(basis) => {
-                if basis.basis_width().is_none_or(|width| width > 8) {
+                if basis
+                    .basis_width()
+                    .is_none_or(|width| width > super::MAX_LIVE_QUBITS as u32)
+                {
                     return Err(error(
                         "limit",
                         span,
-                        "concrete quantum owner exceeds eight bits",
+                        "selected quantum owner exceeds the 16 live-wire capacity",
                     ));
                 }
                 pending.push((basis, true));
             }
-            TypeKind::Bits(n) if *n > 8 => {
+            TypeKind::Bits(n) if !in_basis && *n > 8 => {
                 return Err(error(
                     "limit",
                     span,
-                    "concrete register/classical sequence exceeds eight bits",
+                    "selected ordinary word exceeds eight bits",
                 ));
             }
             TypeKind::Tuple(fields) => {
@@ -2415,7 +2410,7 @@ impl Builder<'_> {
                 (input, output, (*effect).max(*b_effect), peak)
             }
         };
-        if peak > 16 {
+        if peak > super::MAX_LIVE_QUBITS {
             return Err(error(
                 "limit",
                 span,
@@ -3295,7 +3290,7 @@ impl Builder<'_> {
 }
 impl Frame {
     fn observe_width(&mut self, width: usize, span: Span) -> Result<()> {
-        if width > 16 {
+        if width > super::MAX_LIVE_QUBITS {
             return Err(error(
                 "limit",
                 span,
@@ -3432,7 +3427,7 @@ fn primitive(
         ));
     }
     if matches!(signature.guard, super::primitive::Guard::RegisterIndex) && ns[1] >= ns[0] {
-        return Err(error("size", span, "concrete register requires k < n <= 8"));
+        return Err(error("size", span, "register repartition requires k < n"));
     }
     let (inputs, output) = match signature.types {
         TypeRule::Fixed(inputs, output) => (inputs, output),
@@ -3442,12 +3437,12 @@ fn primitive(
                 if let (Some(a), Some(b)) = (inputs[0].quantum_basis(), inputs[1].quantum_basis()) {
                     if a.basis_width()
                         .and_then(|a| b.basis_width().and_then(|b| a.checked_add(b)))
-                        .is_none_or(|width| width > 8)
+                        .is_none_or(|width| width > super::MAX_LIVE_QUBITS as u32)
                     {
                         return Err(error(
                             "limit",
                             span,
-                            "concrete joined owner exceeds eight bits",
+                            "selected joined owner exceeds the 16 live-wire capacity",
                         ));
                     }
                 }
@@ -3475,8 +3470,12 @@ fn primitive(
             }
         }
         Primitive::TakeBit | Primitive::PutBit => {
-            if ns[0] > 8 || ns[1] >= ns[0] {
-                return Err(error("size", span, "concrete register requires k < n <= 8"));
+            if ns[0] > super::MAX_LIVE_QUBITS as u32 {
+                return Err(error(
+                    "limit",
+                    span,
+                    "selected register repartition exceeds the 16 live-wire capacity",
+                ));
             }
         }
         Primitive::PrependBit => {

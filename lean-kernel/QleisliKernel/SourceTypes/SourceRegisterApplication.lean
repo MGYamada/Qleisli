@@ -2,6 +2,7 @@ import QleisliKernel.SourceTypes.SourceRuntimeValues
 import QleisliKernel.SourceTypes.StaticApplication
 import QleisliKernel.SourceTypes.PhaseApplication
 import QleisliKernel.SourceTypes.NaturalRows
+import QleisliKernel.Raw.Structure
 
 /-! Existing ordinary prepend and quantum register repartition applications.
 Static arguments use the same original Nat syntax, symbolic validation and
@@ -53,8 +54,8 @@ def validateIndex {sources caller naturals scope} (kind : CallName.Primitive)
 
 def valid (kind : CallName.Primitive) (values : List Nat) : Bool :=
   match kind,values with
-  | .prependBit,[width] => width < 12
-  | .takeBit,[width,index] | .putBit,[width,index] => width ≤ 12 && index < width
+  | .prependBit,[width] => width < 4294967295
+  | .takeBit,[width,index] | .putBit,[width,index] => width ≤ Raw.maxPortBits && index < width
   | _,_ => false
 
 structure Checked (sources : Sources) (caller : String) (naturals : PhaseApplication.Naturals sources)

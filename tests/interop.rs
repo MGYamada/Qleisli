@@ -1120,6 +1120,43 @@ fn export_tracks_reordered_owners_and_control_phase() {
     );
 }
 
+fn allocate_then_discard(width: u32) -> AcceptedProgram {
+    let mut operations = (0..width)
+        .map(|id| RawOp::Init0 {
+            output: TokenId(id),
+            wire: WireId(id),
+        })
+        .collect::<Vec<_>>();
+    operations.extend((0..width).map(|id| RawOp::Discard { input: TokenId(id) }));
+    raw(operations, vec![])
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn terminal_export_width_limit_is_independent_of_native_raw_width() {
+    let supported = allocate_then_discard(12);
+    assert!(
+        export_openqasm3(&supported)
+            .unwrap()
+            .contains("qubit[12] q;")
+    );
+    assert!(
+        export_qir_base(&supported)
+            .unwrap()
+            .contains(r#""required_num_qubits"="12""#)
+    );
+
+    let wide = allocate_then_discard(13);
+    for decline in [export_openqasm3(&wide), export_qir_base(&wide)] {
+        let error = decline.unwrap_err();
+        assert_eq!(error.kind, InteropErrorKind::Limit);
+        assert!(error.message.contains("at most 12 allocated qubits"));
+    }
+}
+
 #[test]
 #[ignore = "historical maximum-size export stress; native acceptance has independent work/time limits"]
 fn export_has_independent_capacity_checks() {
@@ -1141,15 +1178,10 @@ fn export_has_independent_capacity_checks() {
         export_openqasm3(&raw(ops, vec![])).unwrap_err().kind,
         InteropErrorKind::Limit
     );
-    let mut ops = (0..13)
-        .map(|id| RawOp::Init0 {
-            output: TokenId(id),
-            wire: WireId(id),
-        })
-        .collect::<Vec<_>>();
-    ops.extend((0..13).map(|id| RawOp::Discard { input: TokenId(id) }));
     assert_eq!(
-        export_qir_base(&raw(ops, vec![])).unwrap_err().kind,
+        export_qir_base(&allocate_then_discard(13))
+            .unwrap_err()
+            .kind,
         InteropErrorKind::Limit
     );
 }

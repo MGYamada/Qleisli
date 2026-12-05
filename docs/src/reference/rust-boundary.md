@@ -999,7 +999,7 @@ this chapter: the limits of source, of concrete profiles and of preservation.
 | --- | --- |
 | Finite project | `excl` and `ctrl` on whole owners and on static index and slice arguments, with a fresh native sector check for each `ctrl` call |
 | Selected Raw | The same places, with a fresh native sector check for each `ctrl` call. `lower_raw` and checker-free `emit-proposal` refuse a control obligation (`unsupported`). |
-| Selected hierarchy | Bounded `excl` selections, on at most eight axes of each selected owner. Bounded `ctrl` calls of a pure entry, replayed with a fresh native sector check. |
+| Selected hierarchy | Structural `excl` selections within the 16 live-wire frame. Bounded `ctrl` calls of a pure entry, replayed with a fresh native sector check. |
 
 Limits of the profiles:
 

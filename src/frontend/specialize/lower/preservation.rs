@@ -2,7 +2,9 @@
 //! This validates one preparation pass, not source-to-unitary translation.
 use super::{HierarchyProposal, Instrument, Item, Port, PortKind};
 use crate::frontend::specialize::primitive::Primitive;
-use crate::frontend::specialize::{Error, Result, SourceStep, SourceType, SourceValue, Span};
+use crate::frontend::specialize::{
+    Error, MAX_LIVE_QUBITS, Result, SourceStep, SourceType, SourceValue, Span,
+};
 use crate::interchange::json::{self, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -72,7 +74,7 @@ fn port(v: &Value) -> Result<Port> {
             "bit" => Ok((SourceType::bit(), 1)),
             "bits" => {
                 let width = number(field(node, "width")?)?;
-                if width > 8 {
+                if width > MAX_LIVE_QUBITS {
                     return Err(invalid("preparation basis exceeds width capacity"));
                 }
                 Ok((SourceType::bits(width as u32), width))
@@ -89,7 +91,7 @@ fn port(v: &Value) -> Result<Port> {
                     width = width
                         .checked_add(n)
                         .ok_or_else(|| invalid("preparation width overflow"))?;
-                    if width > 8 {
+                    if width > MAX_LIVE_QUBITS {
                         return Err(invalid("preparation basis exceeds width capacity"));
                     }
                     fields.push(child);
@@ -146,7 +148,7 @@ fn side(v: &Value) -> Result<Vec<Port>> {
         width = width
             .checked_add(axes.len())
             .ok_or_else(|| invalid("preparation width overflow"))?;
-        if cells > 4096 || width > 16 {
+        if cells > 4096 || width > MAX_LIVE_QUBITS {
             return Err(invalid("preparation frame exceeds type or width capacity"));
         }
         ports.push(port(entry)?);

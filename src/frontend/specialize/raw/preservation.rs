@@ -950,7 +950,7 @@ impl Replay<'_, '_> {
         let [n, k] = step.natural_arguments() else {
             return Err(site.invalid("register repartition loses its Nat arguments"));
         };
-        if k >= n || *n > 8 {
+        if k >= n || *n > MAX_LIVE as u32 {
             return Err(site.invalid("register repartition loses its static bounds"));
         }
         self.partition_register(
@@ -978,7 +978,7 @@ impl Replay<'_, '_> {
             .end
             .checked_sub(p.start)
             .ok_or_else(|| site.invalid("place partition reverses its ordered bounds"))?;
-        if p.end > n || n > 8 || (p.bit && size != 1) {
+        if p.end > n || n > MAX_LIVE as u32 || (p.bit && size != 1) {
             return Err(site.invalid("place partition loses its exact static bounds"));
         }
         let selected = SourceType::quantum(if p.bit {

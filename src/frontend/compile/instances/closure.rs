@@ -8,8 +8,8 @@ struct Measure {
     cells: usize,
     copy_work: usize,
     complete: bool,
-    known_bits: usize,
-    fixed_bits: usize,
+    known_bits: u64,
+    fixed_bits: u64,
     conditional_size: bool,
 }
 
@@ -346,20 +346,11 @@ impl Compiler<'_> {
                 let (width, conditional) = size(self, original)?;
                 measure.conditional_size = conditional;
                 match width {
-                    Some(width) if width <= MAX_BITS as u32 => {
-                        measure.known_bits = width as usize;
+                    Some(width) => {
+                        measure.known_bits = u64::from(width);
                         if !conditional {
-                            measure.fixed_bits = width as usize;
+                            measure.fixed_bits = u64::from(width);
                         }
-                    }
-                    Some(_) if conditional => measure.complete = false,
-                    Some(_) => {
-                        return Err(self.error(
-                            module,
-                            span,
-                            ErrorCode::Limit,
-                            "closed register width exceeds 12",
-                        ));
                     }
                     None => measure.complete = false,
                 }
@@ -450,7 +441,8 @@ impl Compiler<'_> {
                             .bases[key];
                         measure.cells = cells;
                         measure.copy_work = copy_work;
-                        measure.known_bits = replacement.basis_bits().expect("closed finite Basis");
+                        measure.known_bits =
+                            u64::from(replacement.basis_width().expect("closed finite Basis"));
                         measure.fixed_bits = measure.known_bits;
                     }
                     None => measure.complete = false,
@@ -518,15 +510,15 @@ impl Compiler<'_> {
                 measure.copy_work = measure.copy_work.saturating_add(measure.cells);
             }
         }
-        if measure.cells > MAX_TREE_NODES || (basis && measure.fixed_bits > MAX_BITS) {
+        if measure.cells > MAX_TREE_NODES || (basis && measure.fixed_bits > u64::from(u32::MAX)) {
             return Err(self.error(
                 module,
                 span,
                 ErrorCode::Limit,
-                "closed type exceeds finite tree/register capacity",
+                "closed type exceeds tree capacity or its Basis width exceeds u32",
             ));
         }
-        if basis && measure.known_bits > MAX_BITS {
+        if basis && measure.known_bits > u64::from(u32::MAX) {
             if measure.conditional_size {
                 measure.complete = false;
             } else {
@@ -534,7 +526,7 @@ impl Compiler<'_> {
                     module,
                     span,
                     ErrorCode::Limit,
-                    "closed type exceeds finite register capacity",
+                    "closed Basis width exceeds u32",
                 ));
             }
         }

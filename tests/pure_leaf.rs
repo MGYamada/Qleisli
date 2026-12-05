@@ -142,6 +142,92 @@ fn original_preparation_and_complete_receipt_binding() {
     }
 }
 
+fn phased_preparation(width: u32) -> (Vec<u8>, PureBoundary, Vec<Exact>) {
+    let mut raw = preparation();
+    let mut joined = TokenId(3);
+    raw.operations.push(RawOp::Gate {
+        gate: SingleGate::T,
+        input: TokenId(2),
+        output: joined,
+    });
+    for offset in 1..width {
+        let bit = TokenId(2 + 2 * offset);
+        let output = TokenId(3 + 2 * offset);
+        raw.operations.push(RawOp::Init0 {
+            output: bit,
+            wire: WireId(7 + offset),
+        });
+        raw.operations.push(RawOp::Join {
+            left: joined,
+            right: bit,
+            output,
+        });
+        joined = output;
+    }
+    raw.quantum_outputs = vec![joined];
+    let wires: Vec<_> = (7..7 + width).collect();
+    let boundary = PureBoundary::new(
+        BasisType::Unit,
+        BasisType::Bits(width),
+        port(0, &[]),
+        port(joined.0, &wires),
+    )
+    .unwrap();
+    let bytes = proposal(&raw, &boundary, Version::V2);
+    let amplitude = Exact::inv_sqrt2();
+    let mut rows = vec![Exact::zero(); 1 << width];
+    rows[0] = amplitude;
+    rows[1] = amplitude.mul(Exact::phase(1)).unwrap();
+    (bytes, boundary, rows)
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn six_bit_rectangular_equation_keeps_phase_and_axis_order() {
+    let (bytes, boundary, mut rows) = phased_preparation(6);
+    let verify = |rows| {
+        check_pure(
+            qleisli::edition::Edition::E2026,
+            &bytes,
+            &boundary,
+            &Matrix::new(64, 1, rows).unwrap(),
+            &mut Budget::new(DEFAULT_EXACT_WORK),
+        )
+    };
+    let checked = verify(rows.clone()).unwrap();
+    assert_eq!(checked.meaning().entries(), rows);
+    assert!(checked.exact_work() < DEFAULT_EXACT_WORK);
+    let mut wrong_phase = rows.clone();
+    wrong_phase[1] = Exact::inv_sqrt2();
+    assert_eq!(verify(wrong_phase).unwrap_err().code, "contract");
+    rows.swap(1, 32);
+    assert_eq!(verify(rows).unwrap_err().code, "contract");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn eight_bit_rectangular_equation_uses_the_standard_budget() {
+    let (bytes, boundary, rows) = phased_preparation(8);
+    let matrix = Matrix::new(256, 1, rows).unwrap();
+    let verify = |work| {
+        check_pure(
+            qleisli::edition::Edition::E2026,
+            &bytes,
+            &boundary,
+            &matrix,
+            &mut Budget::new(work),
+        )
+    };
+    assert!(verify(DEFAULT_EXACT_WORK).unwrap().exact_work() < DEFAULT_EXACT_WORK);
+    assert_eq!(verify(WIDE_PURE_LEAF_EXACT_WORK).unwrap_err().code, "limit");
+}
+
 #[test]
 fn phase_and_nonisometric_requests_are_not_preparation_evidence() {
     let minus = Exact::inv_sqrt2().neg().unwrap();

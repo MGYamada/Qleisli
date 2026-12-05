@@ -933,9 +933,9 @@ the adapter reports.
 | Form | Finite adapter | Selected adapter |
 | --- | --- | --- |
 | `phase[j,k]` | `k<=8` (`unsupported`) and `j<2^k` (`contract`). The Raw R8 phase lowering also requires an integral eighth-root exponent (`unsupported`). | `k<=8` and `j<2^k` (`limit`), with the symbolic-word profile of dyadic hierarchy preparation. |
-| `take_bit[n,k]`, `put_bit[n,k]` | `k<n<=12` (`limit`) | `k<n<=8` (`size`) |
-| `prepend_bit[n]` | `n<12` (`limit`). The bound is `n<8` where the finite adapter lowers a selected typed root. | `n<8` (`limit`) |
-| `join` | A joined register of at most 12 bits (`limit`) | A joined owner of at most 8 bits (`limit`) |
+| `take_bit[n,k]`, `put_bit[n,k]` | `k<n` within the Raw `u8` port width (`limit`) | `k<n` (`size`) and a width within the 16 live-wire capacity (`limit`) |
+| `prepend_bit[n]` | `n+1` must fit `u32` and the ordinary producer work budget (`limit`). Selected typed roots use `n<8`. | `n<8` (`limit`) |
+| `join` | A joined port width representable as `u8` (`limit`) | A joined owner within the 16 live-wire capacity (`limit`) |
 | `discard` | Supported | Unsupported (`unsupported`) |
 | `std::state::reset` | Supported | Unsupported, because its body calls `discard`. A move into std gives a definition no selected support. |
 

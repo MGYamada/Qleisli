@@ -42,12 +42,15 @@ structure State where
 
 deriving instance ReflBEq, LawfulBEq for State
 
+/-- Largest port representable in the Raw transport width field. -/
+def maxPortBits : Nat := 255
+
 /-- Complete coverage includes zero-width owners: their tokens are not erased.
 Frame wires are the persistent ordered axes, not a new identity for each move. -/
 def stateValid (state : State) : Bool :=
   unique (state.live.map (·.token)) && freshHistory state.seenTokens && freshHistory state.seenWires &&
   unique state.frame && unique (state.live.flatMap (·.wires)) &&
-  state.live.all (fun port => port.bits == port.wires.length && port.bits ≤ 12 &&
+  state.live.all (fun port => port.bits == port.wires.length && port.bits ≤ maxPortBits &&
     state.seenTokens.contains port.token) &&
   state.frame.all state.seenWires.contains &&
   (state.live.flatMap (·.wires)).length == state.frame.length &&
@@ -58,7 +61,7 @@ def reserve (state : State) (wires : List Nat) : Check State := do
   return {state with seenWires := state.seenWires ++ wires}
 
 def insert (state : State) (token : Nat) (wires : List Nat) : Check State := do
-  require (token ≤ 4294967295 && !state.seenTokens.contains token && wires.length ≤ 12 &&
+  require (token ≤ 4294967295 && !state.seenTokens.contains token && wires.length ≤ maxPortBits &&
     unique wires && wires.all (fun wire => !(state.live.flatMap (·.wires)).contains wire))
   return {state with
     live := state.live ++ [⟨token,wires,wires.length⟩]
@@ -372,11 +375,15 @@ def dispatch (dependencies : List Basis) (state : State) (op : Op) : Check Trans
       [.liftBasis bits frame.length inAxes outAxes table]⟩
   | .applyUnitary input output steps =>
     let (port,next) ← take state input
-    require (circuitStepsValid dependencies port.bits steps)
+    -- A circuit on a wide frame may still apply gates and small tables.
+    -- Bound table targets independently before validating their entries.
+    require (steps.all (fun step => match step.action with
+        | .monomial targets _ _ => targets.length ≤ 12
+        | _ => true) && circuitStepsValid dependencies port.bits steps)
     return ⟨← insert next output port.wires,[.circuit bits (steps.map (remap (axes state port.wires))) ]⟩
   | .certifiedCompute input output ancilla function useSteps logicalSteps =>
     let (port,next) ← take state input
-    require (ancilla.length == 1 && tableValid port.bits 1 function false &&
+    require (ancilla.length == 1 && port.bits ≤ 12 && tableValid port.bits 1 function false &&
       circuitStepsValid dependencies (port.bits+1) useSteps &&
       circuitStepsValid dependencies port.bits logicalSteps)
     let next ← reserve next ancilla
@@ -388,7 +395,7 @@ def dispatch (dependencies : List Basis) (state : State) (op : Op) : Check Trans
       let (port,next) ← take next target.input
       one port
       pure (ports ++ [port],next)) ([],next)
-    require (ancilla.length ≤ 12 && tableValid source.bits ancilla.length function false &&
+    require (ancilla.length ≤ 12 && source.bits ≤ 12 && tableValid source.bits ancilla.length function false &&
       usesValid source.bits ancilla.length targets.length uses)
     let next ← reserve next ancilla
     let next ← insert next output source.wires
@@ -410,7 +417,7 @@ structure Prepared where
   deriving Repr
 
 def input (state : State) (port : Port) : Check State := do
-  require (port.bits == port.wires.length && port.bits ≤ 12)
+  require (port.bits == port.wires.length && port.bits ≤ maxPortBits)
   let next ← reserve state port.wires
   let next ← insert next port.token port.wires
   let next := {next with frame := state.frame ++ port.wires}
