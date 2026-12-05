@@ -104,7 +104,9 @@ class CIActions(unittest.TestCase):
         self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
         self.assertIn('needs: [changes, check-docs, check-stdlib-api]', site)
         self.assertIn('STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}', site)
-        self.assertIn('run: lake build QPTL:docs', site)
+        self.assertIn("          DOCGEN_SRC: github\n"
+                      "          LEAN_NUM_THREADS: '2'\n"
+                      "        run: lake build QPTL:docs", site)
         self.assertIn('assemble_release_site.py rehearse', site)
         self.assertIn('Mathlib/Algebra/Algebra/Defs.html', site)
         self.assertNotIn('deploy-pages@', site)

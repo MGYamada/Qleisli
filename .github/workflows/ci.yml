@@ -887,6 +887,7 @@ jobs:
         working-directory: qptl/docbuild
         env:
           DOCGEN_SRC: github
+          LEAN_NUM_THREADS: '2'
         run: lake build QPTL:docs
       - name: Verify the versioned site and a later main Book deployment
         id: site
