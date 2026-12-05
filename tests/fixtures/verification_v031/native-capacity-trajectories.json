@@ -1,0 +1,573 @@
+{
+  "format": "qleisli.v031.bounded-source-trajectories",
+  "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "lanes": {
+    "main": {
+      "cli_sha256": "cf5e95a77c3b320e74f544417f346e5457817a88a90ff9d91a020c6a6a0dafad",
+      "kernel_sha256": "b82a1bbebc925fb598926fb1df77958f82c68566da0adf3ad088d49663e524b1"
+    },
+    "candidate": {
+      "cli_sha256": "d934fecd28bb43bdd4c28e631de6b62570cefca79b4f9b3db00c787b861ba6eb",
+      "kernel_sha256": "372ef55d40a3cb1fec8efb0c9ee771b57dd71977130e59a2164b35deb32b2bbb"
+    }
+  },
+  "rows": [
+    {
+      "pairs": 3,
+      "source_sha256": "75836c8553ff512309781484928f9cc07f740878aeea64398be7a56aa6bf47fd",
+      "probabilities": [
+        0.7499999999999996,
+        0.24999999999999994
+      ],
+      "main": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.7500000000000006
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.2500000000000001
+          }
+        ],
+        "run_ms": 1779.41,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 13
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 13
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 13
+          }
+        ],
+        "sample_ms": 1170.26,
+        "emit-ir_ms": 1196.43,
+        "artifact_sha256": "02b3801fdd0189394c9398c732019bf364a412435acfdaa8791d6d00957f3e9d"
+      },
+      "candidate": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.7500000000000006
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.2500000000000001
+          }
+        ],
+        "run_ms": 91.2,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 13
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 13
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 13
+          }
+        ],
+        "sample_ms": 84.9,
+        "emit-ir_ms": 90.03,
+        "artifact_sha256": "02b3801fdd0189394c9398c732019bf364a412435acfdaa8791d6d00957f3e9d"
+      },
+      "source": "use std::state::init0;\nuse std::gate::t;\nunitary fn d0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }\nunitary fn d1(q: Q<Bit>) -> Q<Bit> { d0(d0(q)) }\nobserve fn main() -> Bit { measure_z(d1(d0(init0()))) }\n"
+    },
+    {
+      "pairs": 6,
+      "source_sha256": "482e0755dcdd2a9a67e0954da7924547fa10379fa9d3eb1e35f6e7eea8fd0e0e",
+      "probabilities": [
+        0.4633883476483178,
+        0.536611652351681
+      ],
+      "main": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.4633883476483191
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.5366116523516824
+          }
+        ],
+        "run_ms": 1180.32,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 22
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 22
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 22
+          }
+        ],
+        "sample_ms": 1216.22,
+        "emit-ir_ms": 1210.67,
+        "artifact_sha256": "12ad5e06a6daf3edd5b87a0ebd62cb979c2a0ae3a6a00c96e7a543b954c1469a"
+      },
+      "candidate": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.4633883476483191
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.5366116523516824
+          }
+        ],
+        "run_ms": 86.4,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 22
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 22
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 22
+          }
+        ],
+        "sample_ms": 86.39,
+        "emit-ir_ms": 91.36,
+        "artifact_sha256": "12ad5e06a6daf3edd5b87a0ebd62cb979c2a0ae3a6a00c96e7a543b954c1469a"
+      },
+      "source": "use std::state::init0;\nuse std::gate::t;\nunitary fn d0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }\nunitary fn d1(q: Q<Bit>) -> Q<Bit> { d0(d0(q)) }\nunitary fn d2(q: Q<Bit>) -> Q<Bit> { d1(d1(q)) }\nobserve fn main() -> Bit { measure_z(d2(d1(init0()))) }\n"
+    },
+    {
+      "pairs": 12,
+      "source_sha256": "859ead532ce98d0bf217347e1af606a77a42310c4696e520f05debd89dcae1b0",
+      "probabilities": [
+        0.9884914994889135,
+        0.011508500511084397
+      ],
+      "main": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.9884914994889178
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.011508500511084534
+          }
+        ],
+        "run_ms": 1274.1,
+        "samples": [
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 40
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 40
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 40
+          }
+        ],
+        "sample_ms": 1245.27,
+        "emit-ir_ms": 1242.84,
+        "artifact_sha256": "b7df3690e1076c5e93379f2c636944e7a43ae1739931d1ddefe3e095e594762f"
+      },
+      "candidate": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.9884914994889178
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.011508500511084534
+          }
+        ],
+        "run_ms": 89.84,
+        "samples": [
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 40
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 40
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 40
+          }
+        ],
+        "sample_ms": 91.43,
+        "emit-ir_ms": 91.11,
+        "artifact_sha256": "b7df3690e1076c5e93379f2c636944e7a43ae1739931d1ddefe3e095e594762f"
+      },
+      "source": "use std::state::init0;\nuse std::gate::t;\nunitary fn d0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }\nunitary fn d1(q: Q<Bit>) -> Q<Bit> { d0(d0(q)) }\nunitary fn d2(q: Q<Bit>) -> Q<Bit> { d1(d1(q)) }\nunitary fn d3(q: Q<Bit>) -> Q<Bit> { d2(d2(q)) }\nobserve fn main() -> Bit { measure_z(d3(d2(init0()))) }\n"
+    },
+    {
+      "pairs": 24,
+      "source_sha256": "28e1b4e5dbda63285d85bbdce807e3d2e84324c0fc3ec0b073a3bdf82d87ec0e",
+      "probabilities": [
+        0.9549479778009284,
+        0.04505202219906721
+      ],
+      "main": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.954947977800936
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.04505202219906793
+          }
+        ],
+        "run_ms": 1246.17,
+        "samples": [
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 76
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 76
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 76
+          }
+        ],
+        "sample_ms": 1250.19,
+        "emit-ir_ms": 1264.8,
+        "artifact_sha256": "33f7f705a15e46492474ab97b6a3f2a23616e1b2b406e7994f3647e44103353b"
+      },
+      "candidate": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.954947977800936
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.04505202219906793
+          }
+        ],
+        "run_ms": 91.44,
+        "samples": [
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 76
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 76
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 76
+          }
+        ],
+        "sample_ms": 89.93,
+        "emit-ir_ms": 96.34,
+        "artifact_sha256": "33f7f705a15e46492474ab97b6a3f2a23616e1b2b406e7994f3647e44103353b"
+      },
+      "source": "use std::state::init0;\nuse std::gate::t;\nunitary fn d0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }\nunitary fn d1(q: Q<Bit>) -> Q<Bit> { d0(d0(q)) }\nunitary fn d2(q: Q<Bit>) -> Q<Bit> { d1(d1(q)) }\nunitary fn d3(q: Q<Bit>) -> Q<Bit> { d2(d2(q)) }\nunitary fn d4(q: Q<Bit>) -> Q<Bit> { d3(d3(q)) }\nobserve fn main() -> Bit { measure_z(d4(d3(init0()))) }\n"
+    },
+    {
+      "pairs": 48,
+      "source_sha256": "ff1cbb54e340b00c5e37a885a8a021bf8545ed619d216fe06791bce497d0f982",
+      "probabilities": [
+        0.8348404270651315,
+        0.1651595729348603
+      ],
+      "main": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.8348404270651442
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.16515957293486405
+          }
+        ],
+        "run_ms": 1295.25,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 148
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 148
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 148
+          }
+        ],
+        "sample_ms": 1282.9,
+        "emit-ir_ms": 1304.86,
+        "artifact_sha256": "f4a945ee721bae43643469c1f4a0915b6afa900a005297b300ac3c8bbd7d3f75"
+      },
+      "candidate": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.8348404270651442
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.16515957293486405
+          }
+        ],
+        "run_ms": 97.53,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 148
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 148
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 148
+          }
+        ],
+        "sample_ms": 98.87,
+        "emit-ir_ms": 104.9,
+        "artifact_sha256": "f4a945ee721bae43643469c1f4a0915b6afa900a005297b300ac3c8bbd7d3f75"
+      },
+      "source": "use std::state::init0;\nuse std::gate::t;\nunitary fn d0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }\nunitary fn d1(q: Q<Bit>) -> Q<Bit> { d0(d0(q)) }\nunitary fn d2(q: Q<Bit>) -> Q<Bit> { d1(d1(q)) }\nunitary fn d3(q: Q<Bit>) -> Q<Bit> { d2(d2(q)) }\nunitary fn d4(q: Q<Bit>) -> Q<Bit> { d3(d3(q)) }\nunitary fn d5(q: Q<Bit>) -> Q<Bit> { d4(d4(q)) }\nobserve fn main() -> Bit { measure_z(d5(d4(init0()))) }\n"
+    },
+    {
+      "pairs": 96,
+      "source_sha256": "21c7d96787e7dc76d1aad8cf5498735e38981920dd82a7616ba300ad81d1cfc8",
+      "probabilities": [
+        0.5416042868680271,
+        0.4583957131319584
+      ],
+      "main": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.5416042868680409
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.4583957131319753
+          }
+        ],
+        "run_ms": 1509.01,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 292
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 292
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 292
+          }
+        ],
+        "sample_ms": 1429.86,
+        "emit-ir_ms": 1387.3,
+        "artifact_sha256": "2690d9db7b183950195046bdf3befc819ea8c69fca129898597aebf651073358"
+      },
+      "candidate": {
+        "distribution": [
+          {
+            "bits": [
+              false
+            ],
+            "probability": 0.5416042868680409
+          },
+          {
+            "bits": [
+              true
+            ],
+            "probability": 0.4583957131319753
+          }
+        ],
+        "run_ms": 114.7,
+        "samples": [
+          {
+            "bits": [
+              true
+            ],
+            "execution_steps": 292
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 292
+          },
+          {
+            "bits": [
+              false
+            ],
+            "execution_steps": 292
+          }
+        ],
+        "sample_ms": 121.67,
+        "emit-ir_ms": 165.3,
+        "artifact_sha256": "2690d9db7b183950195046bdf3befc819ea8c69fca129898597aebf651073358"
+      },
+      "source": "use std::state::init0;\nuse std::gate::t;\nunitary fn d0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }\nunitary fn d1(q: Q<Bit>) -> Q<Bit> { d0(d0(q)) }\nunitary fn d2(q: Q<Bit>) -> Q<Bit> { d1(d1(q)) }\nunitary fn d3(q: Q<Bit>) -> Q<Bit> { d2(d2(q)) }\nunitary fn d4(q: Q<Bit>) -> Q<Bit> { d3(d3(q)) }\nunitary fn d5(q: Q<Bit>) -> Q<Bit> { d4(d4(q)) }\nunitary fn d6(q: Q<Bit>) -> Q<Bit> { d5(d5(q)) }\nobserve fn main() -> Bit { measure_z(d6(d5(init0()))) }\n"
+    }
+  ],
+  "historical_case": "tests/review_v020.rs::long_source_trajectory_samples_with_the_original_cli_budget",
+  "compiler": {
+    "main": "65d59024e7c1216d48bd44bf4522dd1dc660cf34",
+    "candidate": "313de675bc86870d26e867f33567419cb35ddde8"
+  },
+  "kernel_sources": {
+    "main": "5a467db722ca6775d4ecd09ed143e469aa34c2c8",
+    "candidate": "d6ac871fc3e14937a9f869a10c5dc8479d8dc2f4"
+  },
+  "toolchains": {
+    "rust": "1.85.0",
+    "lean": "4.30.0"
+  },
+  "profile": "R_infty",
+  "commands": [
+    "run",
+    "sample --seed=0 --shots=3",
+    "emit-ir"
+  ],
+  "reference": "Start with amplitudes (1,0). For each pair update (a,b) to ((a+b)/sqrt(2), exp(i*pi/4)*(a-b)/sqrt(2)). Compare the squared norms before sampling.",
+  "timing_scope": "One whole-process wall-time observation per route, input and command.",
+  "manifest": "schema-version = 2\n[qrate]\nedition = \"2026\"\n",
+  "historical_maximum": "Retained with its existing disposition. These observations cover one qubit and 3 through 96 TH pairs."
+}

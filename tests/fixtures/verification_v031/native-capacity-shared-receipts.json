@@ -1,0 +1,225 @@
+{
+  "format": "qleisli.v031.bounded-shared-contract-receipts",
+  "historical_case": "tests/review_v020.rs::many_receipts_round_trip_shared_source_without_repeated_storage_work",
+  "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "toolchains": {
+    "rust": "1.85.0",
+    "lean": "4.30.0"
+  },
+  "compiler": {
+    "main": "65d59024e7c1216d48bd44bf4522dd1dc660cf34",
+    "candidate": "313de675bc86870d26e867f33567419cb35ddde8"
+  },
+  "kernel_sources": {
+    "main": "5a467db722ca6775d4ecd09ed143e469aa34c2c8",
+    "candidate": "d6ac871fc3e14937a9f869a10c5dc8479d8dc2f4"
+  },
+  "binaries": {
+    "main": {
+      "cli_sha256": "cf5e95a77c3b320e74f544417f346e5457817a88a90ff9d91a020c6a6a0dafad",
+      "kernel_sha256": "b82a1bbebc925fb598926fb1df77958f82c68566da0adf3ad088d49663e524b1"
+    },
+    "candidate": {
+      "cli_sha256": "d934fecd28bb43bdd4c28e631de6b62570cefca79b4f9b3db00c787b861ba6eb",
+      "kernel_sha256": "372ef55d40a3cb1fec8efb0c9ee771b57dd71977130e59a2164b35deb32b2bbb"
+    }
+  },
+  "manifest": "schema-version = 2\n[qrate]\nedition = \"2026\"\n",
+  "expected": "Each actual/spec pair is the identity on Q<Bit>. The only outcome from init0 and measure_z is false with probability one. Every caller waits for its checked contract, and the complete artifact stores one original project snapshot.",
+  "rows": [
+    {
+      "distinct_contract_pairs": 2,
+      "padding_bytes": 0,
+      "source_bytes": 396,
+      "source_sha256": "fa8037eea4e81cfb451d73976a16a9b3ae3b814b4ecfcd9bd545d5751c3a0703",
+      "main": {
+        "emit-ir_ms": 1790.97,
+        "artifact_bytes": 2227,
+        "artifact_sha256": "b8928154c451c3ae460ba9a3355f7b3e48405617fb0e05598d0f3f82c423adf3",
+        "version": 2,
+        "evidence": 2,
+        "programs": 5,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 23.81,
+        "run_ms": 1374.12
+      },
+      "candidate": {
+        "emit-ir_ms": 102.08,
+        "artifact_bytes": 2227,
+        "artifact_sha256": "b8928154c451c3ae460ba9a3355f7b3e48405617fb0e05598d0f3f82c423adf3",
+        "version": 2,
+        "evidence": 2,
+        "programs": 5,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 25.01,
+        "run_ms": 94.31
+      },
+      "source": "use std::state::init0;\nunitary fn actual0(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec0(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual1(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec1(q: Q<Bit>) -> Q<Bit> { q }\nobserve fn main() -> Bit {\n    let q = init0();\n    let q = apply_contract(actual0, spec0, q);\n    let q = apply_contract(actual1, spec1, q);\n    measure_z(q)\n}\n/*receipt-probe-source-marker*/\n"
+    },
+    {
+      "distinct_contract_pairs": 2,
+      "padding_bytes": 20000,
+      "source_bytes": 20396,
+      "source_sha256": "2ded3d81cc4c4b6a5ce14393bafa4c81d8b4b9b6c96184ac6a65f65c54ed9826",
+      "main": {
+        "emit-ir_ms": 1385.5,
+        "artifact_bytes": 22227,
+        "artifact_sha256": "9c78e034a010591afbb28a1e546640872dcbd9b10a02e43cf1acabcb9329baaa",
+        "version": 2,
+        "evidence": 2,
+        "programs": 5,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 27.21,
+        "run_ms": 1395.17
+      },
+      "candidate": {
+        "emit-ir_ms": 112.05,
+        "artifact_bytes": 22227,
+        "artifact_sha256": "9c78e034a010591afbb28a1e546640872dcbd9b10a02e43cf1acabcb9329baaa",
+        "version": 2,
+        "evidence": 2,
+        "programs": 5,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 28.35,
+        "run_ms": 104.52
+      }
+    },
+    {
+      "distinct_contract_pairs": 8,
+      "padding_bytes": 0,
+      "source_bytes": 1218,
+      "source_sha256": "a975177ee48b3a2b48b264ca77921d20bbabed20a8c45c89004676c57bd5c7fd",
+      "main": {
+        "emit-ir_ms": 1739.16,
+        "artifact_bytes": 7124,
+        "artifact_sha256": "a737d715f62a7a2d858400ecdae3338c8bb2b6efabea92e566f445514a38d890",
+        "version": 2,
+        "evidence": 8,
+        "programs": 17,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 27.45,
+        "run_ms": 1749.66
+      },
+      "candidate": {
+        "emit-ir_ms": 114.59,
+        "artifact_bytes": 7124,
+        "artifact_sha256": "a737d715f62a7a2d858400ecdae3338c8bb2b6efabea92e566f445514a38d890",
+        "version": 2,
+        "evidence": 8,
+        "programs": 17,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 27.38,
+        "run_ms": 147.74
+      },
+      "source": "use std::state::init0;\nunitary fn actual0(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec0(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual1(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec1(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual2(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec2(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual3(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec3(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual4(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec4(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual5(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec5(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual6(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec6(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual7(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec7(q: Q<Bit>) -> Q<Bit> { q }\nobserve fn main() -> Bit {\n    let q = init0();\n    let q = apply_contract(actual0, spec0, q);\n    let q = apply_contract(actual1, spec1, q);\n    let q = apply_contract(actual2, spec2, q);\n    let q = apply_contract(actual3, spec3, q);\n    let q = apply_contract(actual4, spec4, q);\n    let q = apply_contract(actual5, spec5, q);\n    let q = apply_contract(actual6, spec6, q);\n    let q = apply_contract(actual7, spec7, q);\n    measure_z(q)\n}\n/*receipt-probe-source-marker*/\n"
+    },
+    {
+      "distinct_contract_pairs": 8,
+      "padding_bytes": 20000,
+      "source_bytes": 21218,
+      "source_sha256": "4618803cdd31f00b3f1dc57c820dcbd83bfd539aaf6ff2292d42cbfc7f21fca4",
+      "main": {
+        "emit-ir_ms": 1795.6,
+        "artifact_bytes": 27124,
+        "artifact_sha256": "88cce30cbd3d3464a71b5e78e3a7a0f87f3a261bc2e9886d7554fa29e89e321d",
+        "version": 2,
+        "evidence": 8,
+        "programs": 17,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 34.59,
+        "run_ms": 1769.09
+      },
+      "candidate": {
+        "emit-ir_ms": 140.61,
+        "artifact_bytes": 27124,
+        "artifact_sha256": "88cce30cbd3d3464a71b5e78e3a7a0f87f3a261bc2e9886d7554fa29e89e321d",
+        "version": 2,
+        "evidence": 8,
+        "programs": 17,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 33.7,
+        "run_ms": 131.92
+      }
+    },
+    {
+      "distinct_contract_pairs": 16,
+      "padding_bytes": 0,
+      "source_bytes": 2338,
+      "source_sha256": "147c158a07abc63b625ea681293cfaea0a214aba526441c46889bf6e8483406a",
+      "main": {
+        "emit-ir_ms": 2266.84,
+        "artifact_bytes": 13718,
+        "artifact_sha256": "64e8b54411f9d83f0835ae7afb0470840e3d5c79943966dd83b47b76f73346e4",
+        "version": 2,
+        "evidence": 16,
+        "programs": 33,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 31.61,
+        "run_ms": 2259.17
+      },
+      "candidate": {
+        "emit-ir_ms": 130.29,
+        "artifact_bytes": 13718,
+        "artifact_sha256": "64e8b54411f9d83f0835ae7afb0470840e3d5c79943966dd83b47b76f73346e4",
+        "version": 2,
+        "evidence": 16,
+        "programs": 33,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 30.4,
+        "run_ms": 126.53
+      },
+      "source": "use std::state::init0;\nunitary fn actual0(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec0(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual1(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec1(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual2(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec2(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual3(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec3(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual4(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec4(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual5(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec5(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual6(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec6(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual7(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec7(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual8(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec8(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual9(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec9(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual10(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec10(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual11(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec11(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual12(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec12(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual13(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec13(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual14(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec14(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn actual15(q: Q<Bit>) -> Q<Bit> { q }\nunitary fn spec15(q: Q<Bit>) -> Q<Bit> { q }\nobserve fn main() -> Bit {\n    let q = init0();\n    let q = apply_contract(actual0, spec0, q);\n    let q = apply_contract(actual1, spec1, q);\n    let q = apply_contract(actual2, spec2, q);\n    let q = apply_contract(actual3, spec3, q);\n    let q = apply_contract(actual4, spec4, q);\n    let q = apply_contract(actual5, spec5, q);\n    let q = apply_contract(actual6, spec6, q);\n    let q = apply_contract(actual7, spec7, q);\n    let q = apply_contract(actual8, spec8, q);\n    let q = apply_contract(actual9, spec9, q);\n    let q = apply_contract(actual10, spec10, q);\n    let q = apply_contract(actual11, spec11, q);\n    let q = apply_contract(actual12, spec12, q);\n    let q = apply_contract(actual13, spec13, q);\n    let q = apply_contract(actual14, spec14, q);\n    let q = apply_contract(actual15, spec15, q);\n    measure_z(q)\n}\n/*receipt-probe-source-marker*/\n"
+    },
+    {
+      "distinct_contract_pairs": 16,
+      "padding_bytes": 20000,
+      "source_bytes": 22338,
+      "source_sha256": "152dd211a00b7b6f4ad4f281115b00ab4de3fab17d06cf5690c8566b3a15fb86",
+      "main": {
+        "emit-ir_ms": 2330.18,
+        "artifact_bytes": 33718,
+        "artifact_sha256": "c24abefd6c0e6f1164a432802cf38d34182523e50927da596e19be91d83a4b55",
+        "version": 2,
+        "evidence": 16,
+        "programs": 33,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 42.26,
+        "run_ms": 2329.17
+      },
+      "candidate": {
+        "emit-ir_ms": 188.34,
+        "artifact_bytes": 33718,
+        "artifact_sha256": "c24abefd6c0e6f1164a432802cf38d34182523e50927da596e19be91d83a4b55",
+        "version": 2,
+        "evidence": 16,
+        "programs": 33,
+        "snapshots": 1,
+        "marker_copies": 1,
+        "verify-ir_ms": 42.49,
+        "run_ms": 182.3
+      }
+    }
+  ],
+  "profile": "R_infty",
+  "commands": [
+    "emit-ir",
+    "verify-ir --edition=2026",
+    "run"
+  ],
+  "timing_scope": "One whole-process wall-time observation per route, input and command.",
+  "padding": {
+    "after": "receipt-probe-source-marker",
+    "byte": "p"
+  }
+}
