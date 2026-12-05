@@ -947,6 +947,47 @@ These are transport payloads, not maximum-size quantum programs. Reproduce with
 `python3 scripts/test_json_prescan.py --record /tmp/qleisli-json-new`; the record
 directory must be new. The source prescan already streamed before this test.
 
+## Project checker startup benchmark (#274)
+
+The [recorded comparison](../../tests/fixtures/verification_v031/native-stream-benchmark.json.gz)
+uses the ordinary release CLI on eight existing one- to four-qubit projects.
+It compares main at `65d59024` with the stream compiler at `a1018454` on
+macOS arm64, using Rust 1.85.0 and Lean 4.30.0. Each route has three warmups
+and twenty measured runs per client and command. Times are wall milliseconds.
+The brackets enclose the first and third quartiles. Process counts come from
+a separate untimed run.
+
+| Client | Single-request median [quartiles] | Stream median [quartiles] | Native launches |
+| --- | ---: | ---: | ---: |
+| Add | 1593.3 [1549.3, 1656.5] | 111.1 [108.7, 115.1] | 81 → 2 |
+| Bell | 1349.0 [1280.8, 1371.8] | 96.7 [94.3, 102.3] | 67 → 2 |
+| Classical branch | 1190.9 [1154.2, 1233.8] | 91.4 [89.4, 93.9] | 60 → 2 |
+| Grover | 1461.9 [1400.7, 1488.1] | 99.6 [94.5, 101.3] | 73 → 2 |
+| Negative rotations | 1437.2 [1387.1, 1484.7] | 96.2 [93.3, 98.9] | 73 → 2 |
+| QAOA path | 1808.3 [1728.0, 1849.3] | 107.4 [104.1, 110.6] | 91 → 2 |
+| QFT | 1257.9 [1205.7, 1297.0] | 97.4 [95.0, 102.6] | 62 → 2 |
+| QPE | 1903.3 [1827.8, 1933.2] | 122.8 [118.8, 126.1] | 95 → 2 |
+
+The two launches are the empty capability probe and the project worker.
+The ordered SHA-256 identities of all 602 requests and the emitted QIRF bytes
+agree across both routes. The standalone `verify-ir` control launches once
+per route. The record contains the build and input digests and all samples.
+
+Build the CLI and kernel in the current checkout and in a clean checkout of
+`65d59024`, using the same toolchains. Set `benchmark_base` to the older
+checkout, then run the following from the stream checkout.
+
+```sh
+python3 scripts/benchmark_verification.py \
+  --stream-baseline "$benchmark_base/target/release/qleisli" \
+                    "$benchmark_base/lean-kernel/.lake/build/bin/qleisli-kernel" \
+  --record /tmp/qleisli-native-stream-benchmark.json
+```
+
+The harness matches the recorded inputs, ordered decisions and output digest.
+The existing native comparison jobs exercise the transport and its failure
+cases. Latency samples are local measurements.
+
 ## Scoped release readiness (Issue #142)
 
 `release-readiness` runs after the eight real validation jobs for tags and for
