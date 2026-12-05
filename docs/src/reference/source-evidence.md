@@ -56,16 +56,21 @@ control interval after the original source call has been checked.
 | Direct Raw or foreign input | Its explicit artifact, importer/adapter and independent contract or target request | Artifact-only policy for this checker. Any foreign-source or target correspondence uses its own stated contract and evidence. |
 
 Keep three classes of limit separate. Logical shape includes complete type
-trees and distinct `Unit`, `Bit`, `Bits<0>` and `Bits<1>`. The bounded finite
-project elaborator limits quantum width to twelve bits and its type-tree depth
-and node count to 64 and 4,096. Other routes and primitives use their own
-[local limits](primitive-boundary.md).
+trees and distinct `Unit`, `Bit`, `Bits<0>` and `Bits<1>`. The finite project
+checks a closed basis width with `u32` dimensions and bounds its type trees to
+depth 64 and 4,096 nodes. Each ordered Raw/QIRF quantum port has an explicit
+wire list and a `u8` width. The structural regression checks 100 ordered wires.
+Selected Raw and structural hierarchy share a separate limit of 16 live wires
+across call frames. Explicit basis tables retain their twelve-bit limit. See
+the [type capacities](type-model.md#capacities) and
+[primitive limits](primitive-boundary.md).
 
 Dense exact profiles keep the six-bit baseline and the narrower limits of
-individual checks. The matrix reader admits dimensions of up to 256. The
-pure-leaf check allows 40,000,000 shared exact-work
-units for a qualifying square eight-bit pure-leaf request. That allowance
-requires one full-width circuit and an unchanged output order. Observing
+individual checks. Gate B qualified seven-bit exact pure leaves. Gate C added
+qualifying eight-bit pure-leaf requests. The matrix reader admits dimensions of
+up to 256. A qualifying square eight-bit pure-leaf request can use 40,000,000
+shared exact-work units. That allowance requires one full-width circuit and
+an unchanged output order. Observing
 contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
 workspaces, engineering comparisons and exact-zero presentation retain their
 six-bit limits. Use the limits of the exact requested profile.
