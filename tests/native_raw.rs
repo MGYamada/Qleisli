@@ -80,25 +80,51 @@ fn appended_classical_history_fits_the_native_deadline() {
     assert_eq!(checked.program().classical_outputs, vec![c(count - 1)]);
 }
 
-#[test]
-#[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
-fn many_live_wires_do_not_require_quadratic_duplicate_checks() {
-    let count = 80_000u32;
+fn allocated_wires(count: u32) -> RawProgram {
     let operations = (0..count)
         .map(|id| RawOp::Init0 {
             output: t(id),
             wire: w(id),
         })
         .collect();
-    let checked = accept(program(
+    program(
         vec![],
         vec![],
         operations,
         (0..count).map(t).collect(),
         vec![],
         Effect::Isometry,
-    ))
-    .unwrap();
+    )
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bounded_live_wires_keep_output_order_and_reject_reused_wire_ids() {
+    for count in [16, 64, 256] {
+        let valid = allocated_wires(count);
+        let checked =
+            accept(valid.clone()).expect("distinct live wires must pass structural checking");
+        assert_eq!(checked.program(), &valid);
+
+        let mut reused = valid;
+        reused.operations.push(RawOp::Init0 {
+            output: t(count),
+            wire: w(0),
+        });
+        reused.quantum_outputs.push(t(count));
+        let error = accept(reused).expect_err("allocation must reject a reused wire ID");
+        assert_eq!(error.code, "invalid_ir", "{count} live wires: {error}");
+    }
+}
+
+#[test]
+#[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
+fn many_live_wires_do_not_require_quadratic_duplicate_checks() {
+    let count = 80_000u32;
+    let checked = accept(allocated_wires(count)).unwrap();
     assert_eq!(checked.program().quantum_outputs.len(), count as usize);
 }
 

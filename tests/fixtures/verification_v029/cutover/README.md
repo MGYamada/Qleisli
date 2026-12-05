@@ -108,7 +108,7 @@ inclusion checks passed.
 
 | Historical case | Checked coverage | Remaining scope for #278 |
 | --- | --- | --- |
-| 80,000 live wire owners | The focused raw suite passes. | Measure duplicate-check scaling at the historical boundary. |
+| 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Measure duplicate-check scaling at the historical boundary. |
 | 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review the scaling boundary and the historical case. |
 | Evidence depth and expanded work | The all-targets run checks untrusted capacity refusal and shared work exhaustion. | Qualify the historical maximum-depth and shared-expansion expectations separately. |
 | Export capacity | The all-targets run checks the terminal exporter width limit independently of raw acceptance. | Qualify the historical 4,097-gate case. |
