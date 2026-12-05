@@ -1318,6 +1318,7 @@ fn process_loaded_project_recording(
     }
     // All original classical bodies have been checked. Only finite-table
     // consumers need to enumerate their domains.
+    let requests = compiler.kernel.project_requests();
     compiler.classify_classical_definitions(None)?;
     compiler.plan_original_tables(None)?;
     let mut main = None;
@@ -1351,6 +1352,14 @@ fn process_loaded_project_recording(
         .map(|(key, fact)| (compiler.source.resolution.path(*key), *fact))
         .collect();
     compiler.charge("main", Span::default(), compiler.instrument_evidence.len())?;
+    requests.finish().map_err(|error| {
+        compiler.error(
+            "main",
+            Span::default(),
+            ErrorCode::Project,
+            error.to_string(),
+        )
+    })?;
     let (concrete_local_roots, concrete_bundled_roots) =
         compiler
             .checked

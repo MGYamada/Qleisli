@@ -245,6 +245,10 @@ impl Kernel {
         &self.executable
     }
 
+    pub(crate) fn project_requests(&mut self) -> super::process::ProjectRequests {
+        super::process::ProjectRequests::enter(&mut self.executable)
+    }
+
     /// Explicit environment selection for convenience APIs. No PATH search,
     /// development-tree guess, automatic download or Rust fallback is used.
     pub fn selected(edition: Edition) -> Result<Self> {

@@ -621,8 +621,11 @@ view. Process and protocol failures fail the comparison.
 The same task tests the kernel's bounded request stream. It compares each
 framed decision with the response from a fresh single-request process and
 checks that replies arrive before input closes. It also exercises truncated
-frames, oversized frames, and the 256-request limit. The Rust compiler still
-uses the single-request entry point.
+frames, oversized frames, and the 256-request limit. On Unix the ordinary
+project compiler probes an empty stream before its first native verification.
+An older kernel's explicit usage response selects single-request transport.
+Framed replies must pass the same request digest and typed checks. The
+compiler waits for a clean stream close before returning a result.
 
 Local reproduction uses the same command manifests as hosted checks:
 
