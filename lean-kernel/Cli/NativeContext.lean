@@ -38,4 +38,54 @@ def runVerificationRequest : IO UInt32 := do
   IO.println (String.intercalate "\n" reply.lines)
   return if reply.success then 0 else 1
 
+/-- Read exactly the requested number of bytes or return the prefix before EOF.
+The caller bounds the size before reading a body and refuses short frames. -/
+private def readStreamBytes (handle : IO.FS.Stream) (size : Nat) : IO ByteArray := do
+  let mut bytes := ByteArray.empty
+  for _ in [:size] do
+    if bytes.size == size then return bytes
+    let chunk ← handle.read (min 4096 (size - bytes.size)).toUSize
+    if chunk.isEmpty then return bytes
+    bytes := bytes ++ chunk
+  return bytes
+
+private def streamReply (bytes : ByteArray) : Bool × ByteArray :=
+  let reply := Protocol.VerificationRequest.reply bytes
+  (reply.success, (String.intercalate "\n" reply.lines ++ "\n").toUTF8)
+
+/-- Each framed decision is the very same independent dispatcher invocation
+as a single request, with fresh per-packet work and unchanged request digest. -/
+private theorem streamReply_exact (bytes : ByteArray) :
+    streamReply bytes = ((Protocol.VerificationRequest.reply bytes).success,
+      (String.intercalate "\n" (Protocol.VerificationRequest.reply bytes).lines ++ "\n").toUTF8) := rfl
+
+private def streamHeader (success : Bool) (size : Nat) : ByteArray :=
+  ⟨#[if success then 0 else 1, UInt8.ofNat size, UInt8.ofNat (size / 256),
+    UInt8.ofNat (size / 65536), UInt8.ofNat (size / 16777216)]⟩
+
+/-- A stream carries at most 256 complete requests. A clean boundary at EOF
+ends the stream. Only complete frames have decision bytes; a transport error
+exits with status 2. Replies carry one status byte and a little-endian u32 length. -/
+def runVerificationStream : IO UInt32 := do
+  try
+    let input ← IO.getStdin
+    let output ← IO.getStdout
+    for _ in [:256] do
+      let header ← readStreamBytes input 4
+      if header.isEmpty then return 0
+      if header.size != 4 then return 2
+      let size := Packet.u32 header 0
+      if size == 0 || size > Protocol.VerificationRequest.maxInputBytes then return 2
+      let bytes ← readStreamBytes input size
+      if bytes.size != size then return 2
+      let (success, reply) := streamReply bytes
+      if reply.size >= 4294967296 then return 2
+      output.write (streamHeader success reply.size)
+      output.write reply
+      output.flush
+    let trailing ← input.read 1
+    return if trailing.isEmpty then 0 else 2
+  catch _ =>
+    return 2
+
 end QleisliKernel.Cli

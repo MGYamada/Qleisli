@@ -1665,6 +1665,7 @@ def check_native_dispatch(root):
     expected = '''
       match args with
       | ["--verify-request"] => QleisliKernel.Cli.runVerificationRequest
+      | ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationStream
       | [artifact, requirement] =>
         if (QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isSome then
           QleisliKernel.Cli.usage

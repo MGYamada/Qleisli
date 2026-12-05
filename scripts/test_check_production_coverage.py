@@ -469,10 +469,12 @@ class ProductionCoverage(unittest.TestCase):
 
     def test_native_main_accepts_only_the_current_verification_dispatch(self):
         entry = '| ["--verify-request"] => QleisliKernel.Cli.runVerificationRequest'
+        stream = '| ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationStream'
         for old, new in (
             (entry, '| ["--verify-request"] => pure 0'),
             (entry, '| ["--verify-request"] => QleisliKernel.Cli.usage'),
             (entry, entry + '\n  | ["--qirf-native", version] => QleisliKernel.Cli.runValidity version'),
+            (stream, '| ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationRequest'),
             ('| [artifact, requirement] =>', '| [artifact, requirement] => pure 0\n  | [artifact, requirement] =>'),
             ('(QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isSome',
              '(QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isNone'),

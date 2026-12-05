@@ -618,6 +618,12 @@ requires a fresh Lean check of canonical inclusion. The runner checks that
 the inclusion handle retains the original artifact, request and live Raw
 view. Process and protocol failures fail the comparison.
 
+The same task tests the kernel's bounded request stream. It compares each
+framed decision with the response from a fresh single-request process and
+checks that replies arrive before input closes. It also exercises truncated
+frames, oversized frames, and the 256-request limit. The Rust compiler still
+uses the single-request entry point.
+
 Local reproduction uses the same command manifests as hosted checks:
 
 ```sh
