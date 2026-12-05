@@ -74,4 +74,14 @@ hierarchy semantic composition and independent specification review remain
 open. External schemas remain disabled; old inputs, counterexamples and proof
 components have not been discarded with the Rust verifier.
 
+## v0.3.1 bounded trajectory follow-up
+
+The [one-qubit CLI observations](../../verification_v031/native-capacity-trajectories.json)
+compare six prefixes of the original doubling chain, from 3 to 96 applications
+of `t(h(q))`. Both routes emitted identical QIRF, reported the same three seeded
+shots with the same execution charges, and matched the probabilities from an
+independent two-amplitude recurrence. The existing Rust test target exercises
+the 96-pair case through `qleisli sample`. The original large trajectory remains
+on [#278](https://github.com/MGYamada/Qleisli/issues/278).
+
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.

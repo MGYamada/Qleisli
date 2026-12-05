@@ -27,6 +27,38 @@ fn long_source_trajectory_samples_with_the_original_cli_budget() {
     assert_eq!(json.matches("\"bits\":[false]").count(), 3, "{json}");
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bounded_source_trajectory_samples_through_the_project_cli() {
+    let original = common::current_source_text(
+        "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/long_trajectory/main.qli",
+    );
+    let start = original.find("unitary fn d0(").unwrap();
+    let end = original.find("unitary fn d7(").unwrap();
+    let definitions = &original[start..end];
+    let root = SourceRoot::new(&format!(
+        "use std::state::init0;\nuse std::gate::t;\n{definitions}\
+         observe fn main() -> Bit {{ measure_z(d6(d5(init0()))) }}\n"
+    ));
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .arg("sample")
+        .arg(&root.0)
+        .args(["--shots=3", "--seed=0", "--format=json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let json = String::from_utf8(output.stdout).unwrap();
+    let shots = concat!(
+        "\"shots\":[{\"bits\":[true],\"execution_steps\":292},",
+        "{\"bits\":[false],\"execution_steps\":292},",
+        "{\"bits\":[false],\"execution_steps\":292}],\"execution_steps\":876"
+    );
+    assert!(json.contains(shots), "{json}");
+}
+
 #[test]
 #[ignore = "historical large Rust trajectory; maximum-size runs are deferred during native cutover"]
 fn long_identity_circuits_normalize_both_flat_and_compound_steps() {
