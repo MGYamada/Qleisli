@@ -830,6 +830,10 @@
       "name": "Native accepted handles, execution and retained 799-pair replay",
       "commands": [
         [
+          "python3",
+          "scripts/test_native_request_stream.py"
+        ],
+        [
           "cargo",
           "+1.98.1",
           "test",

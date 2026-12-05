@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Reuse a bounded Lean request stream during ordinary project compilation on
+  Unix. Every native decision still binds its exact request, and the compiler
+  checks the worker's exit before returning a result (#274).
 - Admit up to 128 rows and columns in the dense exact matrix carrier.
   Exact sectors, computed workspaces, engineering comparisons, and exact-zero
   presentation have separate limits. Coefficient normalization returns early
