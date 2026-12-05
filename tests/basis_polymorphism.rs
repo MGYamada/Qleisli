@@ -68,6 +68,10 @@ fn closed_bindings_preserve_tags_order_and_nesting_and_require_eof() {
         BasisBinding::parse("Bits<1+1>").unwrap(),
         BasisBinding::parse("Bits<2>").unwrap()
     );
+    assert_eq!(
+        BasisBinding::parse("Bits<12+1>").unwrap(),
+        BasisBinding::parse("Bits<13>").unwrap()
+    );
     for bad in [
         "Bit Bit",
         "Q<Bit>",
@@ -75,7 +79,7 @@ fn closed_bindings_preserve_tags_order_and_nesting_and_require_eof() {
         "Bits<n>",
         "Bits<1-2>",
         "Bits<4294967295+1>",
-        "Bits<9>",
+        "(Bits<4294967295>,Bit)",
         "()",
         "(Bit,Q<Unit>)",
     ] {

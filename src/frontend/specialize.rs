@@ -673,8 +673,9 @@ impl BasisBinding {
             selection: None,
         })
     }
-    /// The bounded selected-source profile permits at most eight total basis
-    /// bits and retains its 4096-node/depth-64 type-storage limits.
+    /// A closed basis may have any aggregate width that fits in `u32` and
+    /// within the 4096-node and depth-64 type-storage limits. Operations
+    /// using the binding apply their own capacity limits.
     pub fn parse(source: &str) -> Result<Self> {
         basis_binding::parse(source, None)
     }

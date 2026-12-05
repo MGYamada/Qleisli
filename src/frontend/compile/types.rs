@@ -574,13 +574,13 @@ mod tests {
             kind: TypeKind::Tuple(vec![named(root), named(child)]),
             span: root,
         };
-        let checked = Closed::pair(Closed::unit(), Closed::bits(13));
-        assert_eq!(
-            measure(&original, &checked, Stage::Basis, 1, &mut 0)
-                .unwrap_err()
-                .span,
-            child
+        let checked = Closed::pair(
+            Closed::unit(),
+            Closed::pair(Closed::bits(u32::MAX), Closed::bit()),
         );
+        let failure = measure(&original, &checked, Stage::Basis, 1, &mut 0).unwrap_err();
+        assert_eq!(failure.kind, FailureKind::BasisWidthOverflow);
+        assert_eq!(failure.span, child);
         assert_eq!(
             measure(&named(root), &checked, Stage::Basis, 1, &mut 0)
                 .unwrap_err()
