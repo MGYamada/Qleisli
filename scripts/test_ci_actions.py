@@ -85,22 +85,30 @@ class CIActions(unittest.TestCase):
         self.assertIn('--report "$RUNNER_TEMP/pr-size.json"', job('changes'))
         self.assertIn('--hosted --report "$RUNNER_TEMP/fixture-budget.json"', job('changes'))
 
-    def test_pages_permissions_and_artifact_are_limited_to_main_pushes(self):
+    def test_pages_permissions_and_artifact_are_limited_to_protected_main(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         build, deploy = job('check-docs'), job('deploy-pages')
-        trusted = ("if: github.event_name == 'push' && github.ref == 'refs/heads/main' "
-                   "&& github.repository == 'MGYamada/Qleisli'")
+        trusted = ("github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&")
         site = job('check-versioned-site')
         self.assertIn('name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}', build)
         self.assertIn('include-hidden-files: true', build)
         self.assertIn(trusted, deploy)
+        self.assertIn("(github.event_name == 'push' ||", deploy)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.pages_release != '' "
+                      "&& !inputs.release_readiness", deploy)
         self.assertIn('needs: check-docs', deploy)
         self.assertIn('name: github-pages\n', deploy)
         for permission in ('pages: write', 'id-token: write', 'contents: write'):
             self.assertIn(permission, deploy)
             self.assertNotIn(permission, workflow.replace(deploy, ''))
         self.assertIn('name: ${{ needs.check-docs.outputs.book_artifact }}', deploy)
-        self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site"', deploy)
+        self.assertIn('name: ${{ steps.release.outputs.site_name }}', deploy)
+        self.assertIn('name: ${{ steps.release.outputs.readiness_name }}', deploy)
+        self.assertEqual(deploy.count('run-id: ${{ steps.release.outputs.run_id }}'), 2)
+        compose = deploy.split('    - name: Compose the main Book with retained release sites', 1)[1]
+        self.assertLess(compose.index('scripts/pages_release_input.py'),
+                        compose.index('scripts/assemble_release_site.py compose'))
+        self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"', compose)
         self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
         self.assertIn('needs: [changes, check-docs, check-stdlib-api]', site)
         self.assertIn('STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}', site)
@@ -136,6 +144,10 @@ class CIActions(unittest.TestCase):
                 self.assertIn(f'name: {name}', step)
                 self.assertIn('path: ${{ runner.temp }}/release-evidence/' + name, step)
         self.assertIn('audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}', job('check-qleisli'))
+        retained = readiness.split('Retain the successful v0.3.1 tag readiness for Pages promotion\n', 1)[1]
+        retained = retained.split('      - name:', 1)[0]
+        self.assertIn("github.ref == 'refs/tags/v0.3.1' && steps.readiness.outcome == 'success'", retained)
+        self.assertIn('name: v0.3.1-release-readiness-${{ github.sha }}-${{ github.run_attempt }}', retained)
 
     def test_v031_host_matrix_uses_approved_routes_and_same_run_inputs(self):
         selection = job('v031-companion-routes')

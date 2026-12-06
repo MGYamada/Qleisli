@@ -28,6 +28,10 @@ on:
         description: Exact reviewed requirements/guarantee base (also required for non-PR Issue completion)
         type: string
         default: ''
+      pages_release:
+        description: Promote a verified v0.3.1 site using the successful tag run ID and attempt (RUN_ID:ATTEMPT)
+        type: string
+        default: ''
       cache:
         description: Cargo dependency archives (all validation still runs)
         type: choice
@@ -845,11 +849,15 @@ jobs:
           readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
 
   deploy-pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli'
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.pages_release != '' && !inputs.release_readiness))
     needs: check-docs
     runs-on: ubuntu-latest
     permissions:
       contents: write # Mirror the generated site to gh-pages.
+      actions: read # Read approved release artifacts from the selected tag run.
       pages: write
       id-token: write
     concurrency:
@@ -878,12 +886,43 @@ jobs:
         with:
           name: ${{ needs.check-docs.outputs.book_artifact }}
           path: ${{ runner.temp }}/main-book
+      - name: Select the qualified tag run and attempt
+        if: steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE: ${{ inputs.pages_release }}
+        run: python3 scripts/pages_release_input.py "$PAGES_RELEASE" --github-output "$GITHUB_OUTPUT"
+      - name: Download the qualified versioned site
+        if: steps.release.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ steps.release.outputs.site_name }}
+          run-id: ${{ steps.release.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/promotion-site
+      - name: Download the matching release gate report
+        if: steps.release.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ steps.release.outputs.readiness_name }}
+          run-id: ${{ steps.release.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/promotion-readiness
       - name: Compose the main Book with retained release sites
         if: steps.source.outputs.current == 'true'
         id: site
         env:
           GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE: ${{ inputs.pages_release }}
         run: |
+          release_args=()
+          if [[ -n "$PAGES_RELEASE" ]]; then
+            release="$RUNNER_TEMP/promotion-site/v0.3.1"
+            digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
+              --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
+            release_args=(--release "$release" --release-manifest-sha256 "$digest")
+          fi
           mirror="$RUNNER_TEMP/pages-mirror"
           git init --initial-branch=gh-pages "$mirror"
           git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
@@ -894,7 +933,7 @@ jobs:
             git -C "$mirror" switch --no-track -C gh-pages FETCH_HEAD
           fi
           python3 scripts/assemble_release_site.py compose \
-            --book "$RUNNER_TEMP/main-book" --retained "$mirror" --output "$RUNNER_TEMP/site"
+            --book "$RUNNER_TEMP/main-book" --retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"
           # Preserve hidden files such as the retained Book's .nojekyll.
           tar -cf "$RUNNER_TEMP/artifact.tar" -C "$RUNNER_TEMP/site" .
           head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
@@ -1314,6 +1353,13 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.0 ]]; then
             jq -e .stable_pre_tag "$RUNNER_TEMP/readiness.json" > "$RUNNER_TEMP/stable-pre-tag.json"
           fi
+      - name: Retain the successful v0.3.1 tag readiness for Pages promotion
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1' && steps.readiness.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v0.3.1-release-readiness-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/readiness.json
+          if-no-files-found: error
       - name: Retain the verified stable pre-tag record
         if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.product == '0.3.0'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
