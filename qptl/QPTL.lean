@@ -13,3 +13,4 @@ import QPTL.DyadicCyclotomic
 import QPTL.RInfCanonical
 import QPTL.CleanMarginal
 import QPTL.Tactic
+import QPTL.Coherence
