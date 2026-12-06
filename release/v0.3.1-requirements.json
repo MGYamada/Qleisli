@@ -1,0 +1,148 @@
+{
+  "candidate": {
+    "commit": "378affe416a230b837d5a824c360872be706fa2d",
+    "product_version": "0.3.1",
+    "tree": "b55994f6cb6ccd5ca393cf82b01ac9b17cd5b40e"
+  },
+  "companion": {
+    "commit": "f64d9d06aedc7d39b0a0e8be40623705f3544918",
+    "lock_sha256": "f43c75cc8b95575112177cf4f1ea54586510f1f58d27ace16e259ca7caed2100",
+    "version": "0.3.1"
+  },
+  "host_routes": [
+    "linux-x86_64",
+    "macos-arm64",
+    "macos-x86_64"
+  ],
+  "lineage": "independent-review",
+  "product_version": "0.3.1",
+  "scope": {
+    "after_publication": [
+      "public-artifact-first-use",
+      "registry-backed-companion"
+    ],
+    "deferred": [
+      {
+        "decision": "https://github.com/MGYamada/Qleisli/issues/703#issuecomment-7453356652",
+        "dependent_issues": [],
+        "id": 278,
+        "reason": "Keep bounded capacity diagnostics in v0.3.1. The historical stress cases and maximum-size replays move to v0.3.2.",
+        "target": "0.3.2"
+      },
+      {
+        "decision": "https://github.com/MGYamada/Qleisli/issues/497",
+        "dependent_issues": [
+          858
+        ],
+        "id": 497,
+        "reason": "The paired installer moves with the matching companion tooling. The v0.3.1 candidate uses a macOS source route.",
+        "target": "0.3.2"
+      },
+      {
+        "decision": "https://github.com/MGYamada/Qleisli/issues/823",
+        "dependent_issues": [
+          824
+        ],
+        "id": 823,
+        "reason": "The maintainer deferred Rust arbitrary-precision phase numerator work and the executable integration that uses it.",
+        "target": "0.3.2"
+      },
+      {
+        "decision": "https://github.com/MGYamada/Qleisli/issues/824",
+        "dependent_issues": [],
+        "id": 824,
+        "reason": "The maintainer deferred generic QFT induction, QPE interference and the artifact-correspondence integration to v0.3.2.",
+        "target": "0.3.2"
+      },
+      {
+        "decision": "https://github.com/MGYamada/Qleisli/issues/825",
+        "dependent_issues": [
+          824
+        ],
+        "id": 825,
+        "reason": "The maintainer deferred scalar phase classification, membership and support preservation, including the support lemma used by #824. The separate QSVT boundary in #313 remains scheduled for v1+.",
+        "target": "0.3.2"
+      },
+      {
+        "decision": "https://github.com/MGYamada/Qleisli/issues/858",
+        "dependent_issues": [],
+        "id": 858,
+        "reason": "The v0.3.2 distribution cutover requires the separately qualified paired installer from #497.",
+        "target": "0.3.2"
+      }
+    ],
+    "format": "qleisli.v031-reviewed-scope",
+    "mandatory_checks": [
+      "candidate-companion",
+      "companion-tool-regressions",
+      "full-ci-and-msrv",
+      "native-distribution",
+      "package-and-versioned-site"
+    ],
+    "reviewed_issues": [
+      {
+        "assessment": "The bounded sparse wire normalization preserves exact denotation. Shared Rust, Lean and Julia cases cover the executed wire path.",
+        "evidence": [
+          {
+            "path": "research/rinf-scalar-proof/README.md",
+            "sha256": "c67d46d6367ccab0768e53da29586584283c7b05fea536d5de9ef4f9c1da64d7"
+          },
+          {
+            "path": "tests/fixtures/rinf_scalar/normalized-support.wire",
+            "sha256": "3887dc49bca352c91e1ac0f2a9270807d6a0e8e6383767e8cc946ece30239b56"
+          }
+        ],
+        "id": 339
+      },
+      {
+        "assessment": "Both coefficient paradigms preserved the 799 frozen acceptance decisions. The inclusion checks bind the native artifact, request and execution view.",
+        "evidence": [
+          {
+            "path": "scripts/test_native_acceptance_replay.py",
+            "sha256": "288e159e7bd02fe5aa6861ccb61e7a0eb24dfb47a93c52824b2e2433ddd32b71"
+          }
+        ],
+        "id": 309
+      },
+      {
+        "assessment": "The canonical sized Fourier transform, ordered tuple wrappers and measured QPE are checked within their recorded finite premises.",
+        "evidence": [
+          {
+            "path": "lean/Qleisli/QftGraph.lean",
+            "sha256": "dbc5c922476781600a495c1eba5dae3c68390ae45415c60ee96038ecf7cd843b"
+          },
+          {
+            "path": "tests/fixtures/authoring_sessions/qft-stdlib-cutover-v031/observations/attempt-05-qft2-hierarchy.json",
+            "sha256": "15064ada13702e350ead8bb8a8686acb34c0d9880c46d9e75f5a10bbe59110e6"
+          }
+        ],
+        "id": 353
+      },
+      {
+        "assessment": "Structural widths 13, 64 and 100 were exercised separately from dense, export and transport limits.",
+        "evidence": [
+          {
+            "path": "tests/fixtures/authoring_sessions/logical-register-width-v031/README.md",
+            "sha256": "37a482d9d93efb2f5b263ae557bd21dc1540c6dd26db9e6cd2c5138c4d4986b3"
+          }
+        ],
+        "id": 619
+      },
+      {
+        "assessment": "The six-bit baseline, seven-bit profile and eight-bit square pure-leaf profile qualify within their separate limits. The qualified eight-bit profile uses 40M shared units.",
+        "evidence": [
+          {
+            "path": "tests/fixtures/verification_v023/dense-eight-pure-leaf.json",
+            "sha256": "d675b9164c38a48686702467078d6a670d1d5537daf12188dd91e50110032036"
+          },
+          {
+            "path": "scripts/replay_native_capacity.py",
+            "sha256": "52dd9c84c2ce2575ef2c0dd3f2b6ddc2e523bf54e085b331f71161669b14cf1d"
+          }
+        ],
+        "id": 620
+      }
+    ],
+    "version": 1
+  }
+}
