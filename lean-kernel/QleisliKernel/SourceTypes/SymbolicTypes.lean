@@ -25,9 +25,9 @@ private structure ClosedAtom (original : Semantics.FiniteCarrier.Atom) where
   atom : Atom
   correct : ∀ parameters values,atom.evaluate parameters values = some [original]
 
-private def closedAtom (variables : Nat) (original : Semantics.FiniteCarrier.Atom) : WorkM (ClosedAtom original) := do
+private def closedAtom (variables : Nat) (original : Semantics.FiniteCarrier.Atom) : WorkM (ClosedAtom original) :=
   match original with
-  | .bits width =>
+  | .bits width => do
     let constant ← NaturalAffine.witness (NaturalAffine.constant variables width)
     pure ⟨.bits constant.val,by
       intro parameters values
@@ -38,10 +38,10 @@ private def closedAtom (variables : Nat) (original : Semantics.FiniteCarrier.Ato
 
 private def closedLoop (variables : Nat) :
     Nat → (basis : Semantics.FiniteCarrier.Basis) → WorkM (Closed basis) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next basis => do
+  Nat.rec (fun _ => throw .limit) (fun _ next basis =>
     match basis with
     | [] => pure ⟨[],by intro parameters values; rfl⟩
-    | atom :: rest =>
+    | atom :: rest => do
       let head ← closedAtom variables atom
       let remaining ← next rest
       pure ⟨head.atom :: remaining.code,by
@@ -100,31 +100,31 @@ def read {sources : Sources} (state : GenericLexicalNatural.SomeEnvironment sour
 private def equateAtom {sources : Sources} (state : GenericLexicalNatural.SomeEnvironment sources)
     (left right : Atom) : WorkM (NaturalPredicates.Established (∀ values,
       StaticCallPremises.Meaning state values → ∀ parameters,
-      left.evaluate parameters values = right.evaluate parameters values)) := do
-  exactWork (Exact.charge 4)
-  match left,right with
+      left.evaluate parameters values = right.evaluate parameters values)) :=
+  exactWork (Exact.charge 4) *> (match left,right with
   | .fixed a,.fixed b =>
     if same : a = b then pure ⟨by intro values held parameters; simp [Atom.evaluate,same]⟩
     else throw .request
   | .parameter a,.parameter b =>
     if same : a = b then pure ⟨by intro values held parameters; simp [Atom.evaluate,same]⟩
     else throw .request
-  | .bits a,.bits b =>
+  | .bits a,.bits b => do
     let proved ← NaturalPredicates.implies state.environment.context a .eq b
     pure ⟨by
       intro values held parameters
       have same : a.evaluate values = b.evaluate values := proved.proof values held
       simp only [Atom.evaluate,same]⟩
-  | _,_ => throw .request
+  | _,_ => throw .request)
+
 
 private def equateLoop {sources : Sources} (state : GenericLexicalNatural.SomeEnvironment sources) :
     Nat → (left right : Code) → WorkM (NaturalPredicates.Established (∀ values,
       StaticCallPremises.Meaning state values → ∀ parameters,
       evaluate parameters values left = evaluate parameters values right)) :=
-  Nat.rec (fun _ _ => throw .limit) (fun _ next left right => do
+  Nat.rec (fun _ _ => throw .limit) (fun _ next left right =>
     match left,right with
     | [],[] => pure ⟨by intro values held parameters; rfl⟩
-    | a :: rest,b :: tail =>
+    | a :: rest,b :: tail => do
       let head ← equateAtom state a b
       let remaining ← next rest tail
       pure ⟨by
@@ -218,7 +218,7 @@ structure Substituted (bases : List (Parameter × Code)) (naturals : List Form) 
     evaluate (replacementParameters bases parameters values) (NaturalSubstitute.replacementValues naturals values) original
 
 private def substituteAtom (variables : Nat) (bases : List (Parameter × Code)) (naturals : List Form)
-    (atom : Atom) : WorkM (Substituted bases naturals [atom]) := do
+    (atom : Atom) : WorkM (Substituted bases naturals [atom]) :=
   match atom with
   | .fixed atom => pure ⟨[.fixed atom],by intro parameters values; rfl⟩
   | .parameter binderKey =>
@@ -228,7 +228,7 @@ private def substituteAtom (variables : Nat) (bases : List (Parameter × Code)) 
       intro parameters values
       cases computed : evaluate parameters values code <;>
         simp [Atom.evaluate,replacementParameters,found,computed]⟩
-  | .bits width =>
+  | .bits width => do
     let result ← NaturalSubstitute.substitute variables width naturals
     pure ⟨[.bits result.form],by
       intro parameters values
@@ -236,10 +236,10 @@ private def substituteAtom (variables : Nat) (bases : List (Parameter × Code)) 
 
 private def substituteLoop (variables : Nat) (bases : List (Parameter × Code)) (naturals : List Form) :
     Nat → (original : Code) → WorkM (Substituted bases naturals original) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next original => do
+  Nat.rec (fun _ => throw .limit) (fun _ next original =>
     match original with
     | [] => pure ⟨[],by intro parameters values; rfl⟩
-    | atom :: rest =>
+    | atom :: rest => do
       let head ← substituteAtom variables bases naturals atom
       let remaining ← next rest
       guard (head.code.length+remaining.code.length ≤ 4096) .limit

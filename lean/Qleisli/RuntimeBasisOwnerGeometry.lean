@@ -48,8 +48,9 @@ theorem binding_partitions {sources caller dependencies program block start coun
   have complement : before.bindings.filter (fun binding => binding.owner != event.input) =
       before.bindings.erase operand := by
     rw [← same]
-    simpa only [List.contains_cons,List.contains_nil,Bool.or_false,operand]
-      using RuntimeNamedCallerGeometry.owner_complement frame operand previous
+    have retained := RuntimeNamedCallerGeometry.owner_complement frame operand previous
+    simp only [List.contains_cons,List.contains_nil,Bool.or_false,operand] at retained
+    exact retained
   unfold RuntimeBasisAction.updatedBindings
   split
   · let replace := fun binding : Binding => if binding.owner == event.input then returned else binding
@@ -60,7 +61,7 @@ theorem binding_partitions {sources caller dependencies program block start coun
       have old := (List.mem_filter.mp (complement.symm ▸ present)).2
       have different : (binding.owner == event.input) = false := by
         simpa only [bne, Bool.not_eq_true'] using old
-      simp only [replace,different,Bool.false_eq_true,if_false,id_eq]
+      simp only [replace,different,Bool.false_eq_true,ite_false,id_eq]
     have moved := original.map replace
     rw [List.map_cons,unchanged] at moved
     have head : replace operand = returned := by simp [replace,operand]

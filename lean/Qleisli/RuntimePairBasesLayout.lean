@@ -39,7 +39,7 @@ private theorem step_prefix (atom : Atom) (pending : Nat) (front suffix output :
     have here : layoutStep atom (some front) = some combined := by
       simp [layoutStep,arities,combined,Nat.not_lt.mpr bound]
     have whole : layoutStep atom (some (front ++ suffix)) = some (combined ++ suffix) := by
-      simp only [layoutStep,arities,bind,Option.bind,if_neg (Nat.not_lt.mpr wholeBound),
+      simp only [layoutStep,arities,bind,Option.bind,Nat.not_lt.mpr wholeBound,ite_false,
         List.take_append_of_le_length bound,List.drop_append_of_le_length bound,combined,List.cons_append]
     refine ⟨combined,here,?_,Option.some.inj (read.symm.trans whole)⟩
     simp only [combined,List.length_cons,List.length_drop,length,Nat.add_sub_cancel]

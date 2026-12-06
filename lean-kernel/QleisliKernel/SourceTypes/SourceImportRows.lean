@@ -132,26 +132,30 @@ private def visit {sources} (catalogue : GenericCatalogue.Checked sources) (seed
   Nat.rec (fun pending checked => match pending with
       | [] => fun invariant => pure (finish checked invariant)
       | _ :: _ => fun _ => throw .limit)
-    (fun _ next pending checked invariant => do
-      exactWork (Exact.charge (8*(pending.length+checked.length+1)))
-      match pending with
-      | [] => pure (finish checked invariant)
-      | current :: rest =>
-        let keys := checked.map Module.row
-        let test ← NaturalAffine.witness (SourceRows.contains current.row keys)
-        match found : test.val with
-        | true =>
-          have known : current.row ∈ keys := by
-            obtain ⟨before,after,read⟩ := test.property
-            have yes := (SourceRows.contains_value current.row keys before after test.val read).symm.trans found
-            obtain ⟨key,member,equal⟩ := List.any_eq_true.mp yes
-            exact (beq_iff_eq.mp equal) ▸ member
-          next rest checked (skipCovered invariant known)
-        | false =>
-          let entry ← readModule catalogue current
-          let more := children entry.val
-          exactWork (Exact.charge (8*(rest.length+more.length+checked.length+1)))
-          next (rest ++ more) (checked ++ [entry.val]) (addCovered invariant entry.val entry.property))
+    (fun _ next pending checked invariant =>
+      let process : Covered checked pending → WorkM (Closure catalogue seeds) :=
+        match pending with
+        | [] => fun holds => pure (finish checked holds)
+        | current :: rest => fun holds => do
+          let keys := checked.map Module.row
+          let test ← NaturalAffine.witness (SourceRows.contains current.row keys)
+          match found : test.val with
+          | true =>
+            have known : current.row ∈ keys := by
+              obtain ⟨before,after,read⟩ := test.property
+              have yes := (SourceRows.contains_value current.row keys before after test.val read).symm.trans found
+              obtain ⟨key,member,equal⟩ := List.any_eq_true.mp yes
+              exact (beq_iff_eq.mp equal) ▸ member
+            next rest checked (skipCovered holds known)
+          | false =>
+            let entry ← readModule catalogue current
+            let more := children entry.val
+            exactWork (Exact.charge (8*(rest.length+more.length+checked.length+1)))
+            next (rest ++ more) (checked ++ [entry.val]) (addCovered holds entry.val entry.property)
+      do
+        exactWork (Exact.charge (8*(pending.length+checked.length+1)))
+        process invariant)
+
 
 private def start {sources} (catalogue : GenericCatalogue.Checked sources) (seeds : List Row) :
     WorkM (Closure catalogue seeds) := do

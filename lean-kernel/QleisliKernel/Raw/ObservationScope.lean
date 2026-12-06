@@ -171,7 +171,8 @@ theorem verify_scopeSafe (dependencies : List Dependency) (program : Semantics.O
   have outputs := (guard_success _ _ _ _ hout).1
   simp only [outputValid,Bool.and_eq_true,List.all_eq_true] at outputs
   refine ⟨view initial,view state,?_,checkOps_scope _ _ _ _ _ _ _ hops,?_⟩
-  · simpa only [List.map_id] using inputs
+  · simp only [List.map_id] at inputs
+    exact inputs
   · intro value member
     exact Scope.visible _ _ (outputs.1.1.2 value member)
 

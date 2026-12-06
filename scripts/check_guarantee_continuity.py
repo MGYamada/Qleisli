@@ -80,7 +80,7 @@ def raw_snapshot(root, stdout):
     return current
 
 
-def baseline(root, archive):
+def baseline(root, archive, *, lean435=False):
     result = json_object(checked_file(root, BASELINE_PATH, BASELINE_SHA256), "continuity baseline")
     require(result["historical_source_revision_sha256"] == archive["revision"]["sha256"],
             "continuity baseline does not bind the admitted historical source archive")
@@ -91,10 +91,11 @@ def baseline(root, archive):
     require(digest(data) == result["expressions"]["uncompressed_sha256"], "corrupt historical expression snapshot")
     for name, sha in result["generation_evidence"].items():
         checked_file(root, name, sha)
+    approved_inputs = checked_lean435_basis(root)["current_inputs"] if lean435 else {}
     for name, sha in result["external_dependency_manifests"].items():
         require(archive["revision"]["files"][name] == sha, "wrong historical external dependency manifest")
-        require(digest(read_file(root, name)) == sha,
-                "external dependency manifest changed; this identity transport requires the admitted Lean/Std dependency basis")
+        require(digest(read_file(root, name)) == (approved_inputs[name] if lean435 else sha),
+                "external dependency manifest changed; the selected transport requires the admitted Lean/Std dependency basis")
     return result
 
 
@@ -235,14 +236,14 @@ def validate(root, binding, revision, archive):
     # Default identity keeps the entire historical expression comparison.
     # This explicit profile additionally requires a fixed typed transport proof.
     require(type(binding) is dict, "invalid continuity evidence")
-    if binding.get("format") == RAW_FORMAT:
+    if binding.get("format") in RAW_FORMATS:
         return validate_raw(root, binding, revision, archive)
     if binding.get("format") != BASIS_FORMAT:
         return validate_identity(root, binding, revision, archive)
     return validate_basis_record(root, binding, revision, archive)
 
 
-def validate_basis_record(root, binding, revision, archive, *, projection=None, raw_container=False):
+def validate_basis_record(root, binding, revision, archive, *, projection=None, raw_container=False, lean435=False):
     projection = compare_protected_projection if projection is None else projection
     exact_keys(binding, {"format", "version", "baseline", "extractor", "source_revision_sha256",
                          "command", "stdout", "stderr", "transport"}, "basis transport evidence")
@@ -251,7 +252,7 @@ def validate_basis_record(root, binding, revision, archive, *, projection=None, 
     require_fields(binding["baseline"], dict(path=BASELINE_PATH, sha256=BASELINE_SHA256), "immutable baseline")
     require_fields(binding["extractor"], dict(path=EXTRACTOR_PATH, sha256=EXTRACTOR_SHA256), "fixed extractor")
     require(binding["source_revision_sha256"] == revision["sha256"], "stale continuity extraction")
-    expected = baseline(root, archive)
+    expected = baseline(root, archive, lean435=lean435)
     if raw_container:
         # Only validate_raw enables this; identity/Basis retain their gzip checks.
         current = raw_snapshot(root, binding["stdout"])
@@ -307,7 +308,7 @@ def compare_extraction(output, expected):
 
 def replay(root, binding, revision, archive):
     """Replay fixed extraction and required transport after package build/audit."""
-    if type(binding) is dict and binding.get("format") == RAW_FORMAT:
+    if type(binding) is dict and binding.get("format") in RAW_FORMATS:
         return replay_raw(root, binding, revision, archive)
     expected = validate(root, binding, revision, archive)
     if binding.get("format") == BASIS_FORMAT:
@@ -336,6 +337,15 @@ RAW_FORMAT = "qleisli.current-artifact-raw-basis-transport"
 RAW_EXTRACTOR = f"{FIXTURE}/RawExtract.lean"
 RAW_EXTRACTOR_SHA256 = "451005a53ca4e5879d8c434fe037559d2d9791cb8f72e93d47e045eb32bde525"
 RAW_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{RAW_EXTRACTOR}"]
+LEAN435_FORMAT = "qleisli.current-artifact-raw-basis-lean435-transport"
+RAW_FORMATS = (RAW_FORMAT, LEAN435_FORMAT)
+LEAN435_TOOLCHAIN = "leanprover/lean4:v4.35.0"
+LEAN435_COMMIT = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+LEAN435_APPROVAL = "governance/guarantees/lean435-dependency-basis-approval.json"
+LEAN435_APPROVAL_SHA256 = "b452954cdf852003891f1a39f530a61e17ad9ae3ed907617c68ad4f3bfe11954"
+LEAN435_EXTRACTOR = "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtractLean435.lean"
+LEAN435_EXTRACTOR_SHA256 = "4800a4c66ebd2050f8b126d6d1f3709656f925fa45bf6e36a1ffa8828d0e55ad"
+LEAN435_ARGV = [*RAW_ARGV[:-1], f"../{LEAN435_EXTRACTOR}"]
 RAW_REVIEW = f"{FIXTURE}/RawTransportReview.lean"
 RAW_REVIEW_SHA256 = "4e31a7e5c330f69461b06172bcf13987748e55234f79c318d8db55287cecadd4"
 RAW_REVIEW_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{RAW_REVIEW}"]
@@ -443,28 +453,57 @@ def raw_transport_record():
                 command=dict(argv=RAW_REVIEW_ARGV, cwd="lean", exit_code=0))
 
 
+def lean435_approval_ref():
+    return dict(path=LEAN435_APPROVAL, sha256=LEAN435_APPROVAL_SHA256)
+
+
+def checked_lean435_basis(root):
+    approval = json_object(checked_file(root, LEAN435_APPROVAL, LEAN435_APPROVAL_SHA256),
+                           "approved Lean dependency basis")
+    require_fields({key: approval[key] for key in ("toolchain", "lean_commit", "extractor")},
+                   dict(toolchain=LEAN435_TOOLCHAIN, lean_commit=LEAN435_COMMIT,
+                        extractor=dict(path=LEAN435_EXTRACTOR, sha256=LEAN435_EXTRACTOR_SHA256)),
+                   "approved Lean dependency basis")
+    for name, sha in approval["current_inputs"].items():
+        checked_file(root, name, sha)
+    checked_file(root, LEAN435_EXTRACTOR, LEAN435_EXTRACTOR_SHA256)
+    return approval
+
+
+def raw_extraction(profile):
+    if profile == LEAN435_FORMAT:
+        return dict(path=LEAN435_EXTRACTOR, sha256=LEAN435_EXTRACTOR_SHA256), LEAN435_ARGV
+    require(profile == RAW_FORMAT, "unsupported Raw transport format")
+    return dict(path=RAW_EXTRACTOR, sha256=RAW_EXTRACTOR_SHA256), RAW_ARGV
+
+
 def validate_raw(root, binding, revision, archive):
-    exact_keys(binding, {"format", "version", "baseline", "extractor", "source_revision_sha256",
-                         "command", "stdout", "stderr", "transport", "raw_transport"}, "Raw transport evidence")
-    require(binding["format"] == RAW_FORMAT, "unsupported Raw transport format")
+    profile = binding["format"]
+    extractor, argv = raw_extraction(profile)
+    lean435 = profile == LEAN435_FORMAT
+    fields = {"format", "version", "baseline", "extractor", "source_revision_sha256",
+              "command", "stdout", "stderr", "transport", "raw_transport"}
+    exact_keys(binding, fields | ({"dependency_basis"} if lean435 else set()), "Raw transport evidence")
     # Reuse the mandatory Basis proof/closure/evidence checks; the new extractor
     # supplies both the current binding roots and frozen old-operation meanings.
     adapted = dict(binding)
     raw_transport = adapted.pop("raw_transport")
-    require_fields(adapted["extractor"], dict(path=RAW_EXTRACTOR, sha256=RAW_EXTRACTOR_SHA256),
-                   "fixed Raw extractor")
+    if lean435:
+        require_fields(adapted.pop("dependency_basis"), lean435_approval_ref(), "approved Lean dependency basis")
+    require_fields(adapted["extractor"], extractor, "fixed Raw extractor")
     require(type(adapted["command"]) is dict and type(adapted["command"].get("exit_code")) is int,
             "invalid Raw extraction exit code type")
-    require_fields(adapted["command"], dict(argv=RAW_ARGV, cwd="lean", exit_code=0), "fixed Raw extraction command")
+    require_fields(adapted["command"], dict(argv=argv, cwd="lean", exit_code=0), "fixed Raw extraction command")
     adapted.update(format=BASIS_FORMAT, extractor=dict(path=EXTRACTOR_PATH, sha256=EXTRACTOR_SHA256),
                    command=dict(argv=ARGV, cwd="lean", exit_code=0))
-    expected = validate_basis_record(root, adapted, revision, archive, projection=compare_raw_projection, raw_container=True)
+    expected = validate_basis_record(root, adapted, revision, archive, projection=compare_raw_projection,
+                                     raw_container=True, lean435=lean435)
     require_fields(raw_transport, raw_transport_record(), "fixed checked Raw transport")
     require(type(raw_transport["command"]["exit_code"]) is int, "invalid Raw transport exit code type")
     for path, sha in RAW_SOURCES.items():
         checked_file(root, path, sha)
         require(revision["files"].get(path) == sha, "Raw transport proof missing from current source closure")
-    for path, sha in ((RAW_EXTRACTOR, RAW_EXTRACTOR_SHA256), (RAW_REVIEW, RAW_REVIEW_SHA256),
+    for path, sha in ((extractor["path"], extractor["sha256"]), (RAW_REVIEW, RAW_REVIEW_SHA256),
                       (RAW_STDOUT, RAW_STDOUT_SHA256)):
         checked_file(root, path, sha)
     return expected
@@ -473,9 +512,10 @@ def validate_raw(root, binding, revision, archive):
 def replay_raw(root, binding, revision, archive):
     expected = validate_raw(root, binding, revision, archive)
     replay_transport(root)
+    _, extraction_argv = raw_extraction(binding["format"])
     for argv, expected_stdout, label in (
         (RAW_REVIEW_ARGV, checked_file(root, RAW_STDOUT, RAW_STDOUT_SHA256), "Raw typed transport review"),
-        (RAW_ARGV, raw_snapshot(root, binding["stdout"]), "Raw extraction"),
+        (extraction_argv, raw_snapshot(root, binding["stdout"]), "Raw extraction"),
     ):
         try:
             result = subprocess.run(argv, cwd=Path(root) / "lean", capture_output=True, check=False)
@@ -483,7 +523,7 @@ def replay_raw(root, binding, revision, archive):
             raise PacketError("cannot run " + label) from error
         require(result.returncode == 0 and result.stderr == b"" and result.stdout == expected_stdout,
                 "failed or differing fresh " + label)
-        if argv == RAW_ARGV:
+        if argv == extraction_argv:
             reviewed = decompressed(checked_file(root, REVIEWED_PATH, expected["expressions"]["sha256"]))
             compare_raw_projection(result.stdout, reviewed)
     validate_raw(root, binding, revision, archive)

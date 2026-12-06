@@ -208,8 +208,8 @@ def check : CoreM Unit := do
     if (`QleisliKernel).isPrefixOf name then
       pureModules ← ofExcept (checkImports env name false pureModules)
   let allowedAxioms := #[``propext, ``Classical.choice, ``Quot.sound]
-  let mut checked := 0
-  let mut kernelChecked := 0
+  let mut checked : Nat := 0
+  let mut kernelChecked : Nat := 0
   let mut used : Array Name := #[]
   let mut present : NameSet := {}
   for (name, info) in env.constants.toList do

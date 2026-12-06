@@ -152,22 +152,22 @@ private def readNamedEligibility {sources caller} (call : SourceRuntimeContext.N
 
 private def readEventEligibility {sources caller} (coherent : Bool)
     (event : SourceRuntimeContext.Event sources caller) :
-    WorkM (EligibleEvents [event]) := do
+    WorkM (EligibleEvents [event]) :=
   match event with
   | .named call => readNamedEligibility call
   | .selection selected =>
     if coherent then
-      return .selection (.selection selected) rfl
+      pure (.selection (.selection selected) rfl)
     else throw .request
   | .basis basis =>
     if preserved : coherent = true ∧ basis.output = basis.input then
-      return .basis basis preserved.2
+      pure (.basis basis preserved.2)
     else throw .request
   | .exclusive access child =>
     if unitary : child.effect = .unitary then
-      return .exclusive access child unitary
+      pure (.exclusive access child unitary)
     else throw .request
-  | other =>
+  | other => do
     match classified : classifyEvent other with
     | .error _ => throw .request
     | .ok action => return .primitive other action (by first | exact classified | rfl)
@@ -176,7 +176,7 @@ private def readEventList {sources caller} (coherent : Bool)
     (events : List (SourceRuntimeContext.Event sources caller)) :
     WorkM (EligibleEvents events) :=
   let visit : Nat → (events : List (SourceRuntimeContext.Event sources caller)) → WorkM (EligibleEvents events) :=
-    Nat.rec (fun _ => throw .limit) (fun _ next events => do
+    Nat.rec (fun _ => throw .limit) (fun _ next events =>
       match events with
       | [] => pure (.primitives [] rfl)
       | first :: rest => do
@@ -192,14 +192,16 @@ private def readEvents {sources caller} (coherent : Bool)
     (events : List (SourceRuntimeContext.Event sources caller)) :
     WorkM (EligibleEvents events) := do
   exactWork (Exact.charge (8*(events.length+1)))
-  match events with
-  | [.named call] => readNamedEligibility call
-  | others =>
-    match classified : others.mapM classifyEvent with
-    | .ok actions => return .primitives actions (by first | exact classified | rfl)
-    | .error _ =>
-      exactWork (Exact.charge (16*(others.length+1)))
-      readEventList coherent others
+  let check : WorkM (EligibleEvents events) :=
+    match events with
+    | [.named call] => readNamedEligibility call
+    | others => do
+      match classified : others.mapM classifyEvent with
+      | .ok actions => return .primitives actions (by first | exact classified | rfl)
+      | .error _ =>
+        exactWork (Exact.charge (16*(others.length+1)))
+        readEventList coherent others
+  check
 
 /-- These are the genuine selected source events. No synthetic body or
 signature is made, and each event is later run by the existing common step. -/
@@ -253,7 +255,7 @@ def Continuation.selected {sources caller event} : @Continuation sources caller 
   | .unchanged source => source.selected
   | .events source => source.selected
 
-def Continuation.original {sources caller event} (source : @Continuation sources caller event) :
+theorem Continuation.original {sources caller event} (source : @Continuation sources caller event) :
     RuntimeInterval.Computed (SourceRuntimeTrace.readStaticSource event) source.selected :=
   match source with
   | .unchanged source => source.original

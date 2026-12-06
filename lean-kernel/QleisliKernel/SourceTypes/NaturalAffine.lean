@@ -159,11 +159,11 @@ theorem multiply_meaning (a b result : Form) (work left : Nat)
   obtain ⟨_,w₂,_,h⟩ := Finite.bind_success _ _ _ _ _ h
   obtain ⟨_,w₃,_,h⟩ := Finite.bind_success _ _ _ _ _ h
   by_cases first : isConstant a = true
-  · simp only [first,if_true] at h
+  · simp only [first,ite_true] at h
     rw [scale_meaning _ _ _ _ _ h,isConstant_meaning a first values]
   · have firstFalse : isConstant a = false := Bool.eq_false_iff.mpr first
     by_cases second : isConstant b = true
-    · simp only [firstFalse,second,if_true] at h
+    · simp only [firstFalse,second,ite_true] at h
       rw [scale_meaning _ _ _ _ _ h,isConstant_meaning b second values]
       exact Int.mul_comm _ _
     · have secondFalse : isConstant b = false := Bool.eq_false_iff.mpr second

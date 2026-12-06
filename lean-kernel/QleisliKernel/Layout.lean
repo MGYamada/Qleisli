@@ -235,10 +235,10 @@ def reindex {n : Nat} {α : Type} (map : List Nat)
     (bounded : ∀ i : Fin n, indexAt map i < n) (values : Fin n → α) : Fin n → α :=
   fun i => values ⟨indexAt map i, bounded i⟩
 
-def Permutation.forwardBound {n : Nat} {f g : List Nat} (h : Permutation n f g) :
+theorem Permutation.forwardBound {n : Nat} {f g : List Nat} (h : Permutation n f g) :
     ∀ i : Fin n, indexAt f i < n := fun i => (h.2.2 i).1
 
-def Permutation.backwardBound {n : Nat} {f g : List Nat} (h : Permutation n f g) :
+theorem Permutation.backwardBound {n : Nat} {f g : List Nat} (h : Permutation n f g) :
     ∀ i : Fin n, indexAt g i < n := fun i => (h.2.2 i).2.1
 
 theorem reindex_round_trip {n : Nat} {α : Type} {f g : List Nat}

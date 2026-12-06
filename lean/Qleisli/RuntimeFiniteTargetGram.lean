@@ -56,7 +56,7 @@ theorem finite_slice_reindex {roles state checked} (code : @Frame roles state ch
       intro index _present
       have changed := domain index.val first.isLt second.isLt index.isLt
       have read : digit (flip index) = swapDigit first.val second.val (digit index) :=
-        (changed.2.2 target member).trans (if_pos rfl)
+        (changed.2.2 target member).trans (ite_eq_left rfl)
       by_cases selected : digit index = first.val
       · have write : flip index = putIndex code target index second := by
           apply Fin.ext
@@ -66,16 +66,18 @@ theorem finite_slice_reindex {roles state checked} (code : @Frame roles state ch
           simp [swapDigit]
         have swapped : digit (flip index) = second.val := by
           rw [read,selected]
-          exact if_pos rfl
+          exact ite_eq_left rfl
         change (if digit index = first.val then _ else 0) = if digit (flip index) = second.val then _ else 0
-        rw [if_pos selected,if_pos swapped,write]
+        rw [ite_eq_left selected,ite_eq_left swapped,write]
       · have absent : digit (flip index) ≠ second.val := by
           rw [read]
           exact fun equal => selected ((swapDigit_eq_second first.val second.val (digit index)).mp equal)
         change (if digit index = first.val then _ else 0) = if digit (flip index) = second.val then _ else 0
-        rw [if_neg selected,if_neg absent]
+        rw [ite_eq_right selected,ite_eq_right absent]
     _ = _ := by
-      simpa only [List.map_map,Function.comp_def] using (permutation.map term).sum_eq
+      have mapped := (permutation.map term).sum_eq
+      simp only [List.map_map,Function.comp_def] at mapped
+      exact mapped
 
 /-- Each complete logical input occurs once in the valid target rows over
 the original target-zero anchor. Distinct zero-width spectators keep their
@@ -179,9 +181,9 @@ theorem table_gram {roles state checked labels arms inputCode outputCode sectors
         action (table.arm ordinal) (fun col => values (put index.val col)) row.val reference := by
     have changed := RuntimeTargetDigit.update_digits code target index.val row.val index.isLt row.isLt
     have sel : digit (put index.val row.val) selector = digit index.val selector :=
-      (changed.2 selector selectorMember).trans (if_neg different)
+      (changed.2 selector selectorMember).trans (ite_eq_right different)
     have tgt : digit (put index.val row.val) target = row.val :=
-      (changed.2 target targetMember).trans (if_pos rfl)
+      (changed.2 target targetMember).trans (ite_eq_left rfl)
     have sameOrdinal : selectorIndex code selector selectorMember card (putIndex code target index row) = ordinal :=
       Fin.ext sel
     have twice (col : Nat) : put (put index.val row.val) col = put index.val col :=

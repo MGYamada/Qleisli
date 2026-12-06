@@ -96,8 +96,8 @@ theorem fibre_code_action {Reference : Type} {roles state checked}
         entry encoding coordinate value * (if digit logical = value then term logical else 0) =
           if digit logical = value then entry encoding coordinate value * term logical else 0 := by
       by_cases same : digit logical = value
-      · rw [if_pos same,if_pos same]
-      · rw [if_neg same,if_neg same,mul_zero]
+      · rw [ite_eq_left same,ite_eq_left same]
+      · rw [ite_eq_right same,ite_eq_right same,mul_zero]
     simp only [terms]
     exact Qleisli.Exact.range_delta_sum encoding.cols (digit logical)
       (fun value => entry encoding coordinate value * term logical) (small logical bound)

@@ -48,10 +48,10 @@ theorem step_meaning (dependencies : List Dependency) (operation : Step)
   simp only [Qleisli.Semantics.RawAction.step]
   split at h
   · rename_i disabled
-    simp only [disabled,if_true]
+    simp only [disabled,ite_true]
     exact represented _ _ _ _ h
   · rename_i active
-    simp only [active,Bool.false_eq_true,if_false]
+    simp only [active,Bool.false_eq_true,ite_false]
     cases ha : operation.action with
     | hadamard axis =>
       rw [ha] at h
@@ -68,11 +68,11 @@ theorem step_meaning (dependencies : List Dependency) (operation : Step)
         have phase := ProtectedEvaluation.phaseValue_meaning (phases[input]?.getD 0)
         change scalar (QleisliKernel.Exact.Scalar.phase (phases[input]?.getD 0)) = _ at phase
         rw [represented _ _ _ _ hp,phase] at result
-        simpa only [selected,if_true] using result
+        simpa only [selected,ite_true] using result
       · rename_i rejected
         have same := (pure_success _ _ _ _ accepted).1
         subst value
-        simpa only [rejected,if_false] using Exact.scalar_zero_meaning
+        simpa only [rejected,Bool.false_eq_true,ite_false] using Exact.scalar_zero_meaning
     | contract axes index adjoint =>
       rw [ha] at h
       dsimp only at h ⊢
@@ -204,11 +204,11 @@ theorem erased_meaning (bits : Nat) (axes : List Nat) (outcome : Nat)
   split at success
   · rename_i selected
     simp only [Bool.and_eq_true,beq_iff_eq] at selected
-    simpa only [selected,if_true] using represented _ _ _ _ success
+    simpa only [selected,true_and,ite_true] using represented _ _ _ _ success
   · rename_i absent
     simp only [Bool.and_eq_true,beq_iff_eq] at absent
     have same := (pure_success _ _ _ _ success).1
     subst value
-    simpa only [absent,if_false] using Exact.scalar_zero_meaning
+    simpa only [absent,ite_false] using Exact.scalar_zero_meaning
 
 end Qleisli.Raw.Coefficient

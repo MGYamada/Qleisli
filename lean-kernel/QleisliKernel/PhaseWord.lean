@@ -57,7 +57,7 @@ private theorem accumulate_valid (summary : Summary) (gate : Gate)
     (valid : summaryValid summary = true) :
     summaryValid (accumulate summary gate) = true := by
   cases gate with
-  | x => simpa [accumulate, summaryValid] using valid
+  | x => exact valid
   | phase ticks => simp [accumulate, summaryValid, modulus, Nat.mod_lt]
 
 private theorem fold_valid (word : Word) (summary : Summary)

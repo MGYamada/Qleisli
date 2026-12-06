@@ -217,9 +217,7 @@ theorem actual_whole_caller_action {artifact root execution fuel program block s
     have axes : RuntimeNamedFrameAxes.mixedAxes scope =
         RuntimeNamedGateLift.portAxes scope.interval.before.quantum bound.binding.port := by
       change (scope.selected.flatMap (·.wires)).map scope.interval.before.quantum.frame.idxOf = _
-      simpa only [List.flatMap_singleton] using
-        congrArg (fun ports : List Semantics.Raw.Port =>
-          (ports.flatMap (·.wires)).map scope.interval.before.quantum.frame.idxOf) selected
+      simp only [selected,List.flatMap_singleton,RuntimeNamedGateLift.portAxes]
     have unique := (RuntimeNamedFrameAxes.mixedAxes_bounds scope).1
     rw [axes] at unique localLaw
     refine ⟨returned,mapped,whole_caller_of_head_action input output bound.binding returned returnedMember

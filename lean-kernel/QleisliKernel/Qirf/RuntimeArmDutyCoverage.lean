@@ -67,7 +67,7 @@ private theorem buckets_spec {n : Nat} (keys : List (Fin n)) (start : Nat) (q : 
     · subst key
       simp [ih]
     · have different : key.val ≠ q.val := fun h => same (Fin.ext h)
-      simp only [Vector.getElem_set,if_neg different,if_neg same,ih]
+      simp only [Vector.getElem_set,different,same,ite_false,ih]
 
 def Positive (body : Traversed prepared order runtime) (link : WrittenLink body.checked) : Prop :=
   let receipt := body.checked.receipts[link.receiptIndex]

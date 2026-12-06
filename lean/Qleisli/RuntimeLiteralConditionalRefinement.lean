@@ -288,14 +288,14 @@ private theorem source_conditional_refines_with {artifact : Artifact} {root : Va
   refine ⟨choice,expected,sourceChoice_eval_iff.mpr condition,sourceRead,?_⟩
   rw [List.forall₂_map_left_iff]
   apply Forall₂.with_result paired
-  intro logical result present ⟨bits,hidden,values,represented⟩
+  intro logical result present ⟨bits,hiddenEq,values,represented⟩
   obtain ⟨retains,support⟩ := facts result present
   have measured := measurementBits_retains _ retains agrees.2.2.1
   have finalReference := (reference_measurement_row measured inputs).2
   change Agreement (RuntimeBranchCondition.reference inputs ordinary.measurements source.measurements)
     result.values action.ordinaryAfter.table at values
   rw [finalReference,← finalMeasurements] at values
-  refine ⟨rfl,hidden,?_,⟨values,?_⟩,represented⟩
+  refine ⟨rfl,hiddenEq,?_,⟨values,?_⟩,represented⟩
   · rw [finalMeasurements]
     exact measured.trans (congrArg some bits.symm)
   · intro id present
@@ -824,7 +824,7 @@ theorem recursiveSourceStepsAt_refine {artifact root mode}
       obtain ⟨expected,evaluated,paired⟩ :=
         general_named_refines (fuel := depth) checked inputs inherited (recursiveSourceStepsAt leaves inputs depth)
           scope prior.length agrees read executed writes
-          (fun rows => ih _ _ (by simpa only [ofList_stepList] using childWitness) _ childMode rows)
+          (fun rows => ih _ _ ((ofList_stepList steps).symm ▸ childWitness) _ childMode rows)
       exact ⟨expected,by simpa only [recursiveSourceStepsAt,withBranchSteps] using evaluated,paired⟩
     | routedNamed access steps =>
       have childMode := runtimeChildren_of_checked checked
@@ -834,7 +834,7 @@ theorem recursiveSourceStepsAt_refine {artifact root mode}
       obtain ⟨expected,evaluated,paired⟩ :=
         general_routed_refines (fuel := depth) checked inputs inherited (recursiveSourceStepsAt leaves inputs depth)
           scope prior.length agrees read executed writes
-          (fun rows => ih _ _ (by simpa only [ofList_stepList] using childWitness) _ childMode rows)
+          (fun rows => ih _ _ ((ofList_stepList steps).symm ▸ childWitness) _ childMode rows)
       exact ⟨expected,by simpa only [recursiveSourceStepsAt,withBranchSteps] using evaluated,paired⟩
     | conditional path event body actual actualRead action thenSteps elseSteps =>
       have childMode := runtimeChildren_of_checked checked
@@ -849,11 +849,11 @@ theorem recursiveSourceStepsAt_refine {artifact root mode}
           (inherited := inherited)
           ⟨fun rows => by
             rw [rootEq]
-            exact ih _ _ (by simpa only [ofList_stepList] using leftWitness) _ childMode.1
+            exact ih _ _ ((ofList_stepList thenSteps).symm ▸ leftWitness) _ childMode.1
               (fun step present => by simpa only [rootEq] using (rows step present).1),
            fun rows => by
             rw [rootEq]
-            exact ih _ _ (by simpa only [ofList_stepList] using rightWitness) _ childMode.2
+            exact ih _ _ ((ofList_stepList elseSteps).symm ▸ rightWitness) _ childMode.2
               (fun step present => by simpa only [rootEq] using (rows step present).1)⟩
           agrees read executed writes
       exact ⟨expected.map (finishArm action choice),
@@ -938,13 +938,17 @@ theorem sparseStepsAt_refine {artifact root mode}
         sparse_conditional_refines (artifact := artifact) (mode := mode) (fuel := depth)
           action thenSteps elseSteps checked.1.1.1 inputs row (sparseStepsAt fallback inputs depth)
           scope prior.length (inherited := none)
-          ⟨fun rows => (ih _ (stepList thenSteps) (by simpa only [ofList_stepList] using leftWitness)
+          ⟨fun rows => (ih _ (stepList thenSteps) ((ofList_stepList thenSteps).symm ▸ leftWitness)
               (fun step present => (rows step present).2)).of_certifies (fun _ cert => cert.forget),
-            fun rows => (ih _ (stepList elseSteps) (by simpa only [ofList_stepList] using rightWitness)
+            fun rows => (ih _ (stepList elseSteps) ((ofList_stepList elseSteps).symm ▸ rightWitness)
               (fun step present => (rows step present).2)).of_certifies (fun _ cert => cert.forget)⟩ agrees read executed
-      exact ⟨expected.map (finishArm action choice),
-        by simp only [withSparseSelection,RuntimeNamedThreeOccurrence.middle?,withSparseNamed,
-          withBranchSteps,choiceRead,sourceRead,bind,Option.bind,pure],paired⟩
+      have evaluated : withBranchSteps (sparseStepsAt fallback inputs depth) (fallback scope) inputs
+          scope prior (.conditional path event body actual actualRead action thenSteps elseSteps) source =
+          some (expected.map (finishArm action choice)) := by
+        simp only [withBranchSteps,choiceRead,sourceRead,bind,Option.bind,pure]
+      refine ⟨expected.map (finishArm action choice),?_,?_⟩
+      · exact evaluated
+      · exact paired
     | named event frame body bodyRead boundary finalOrdinary children =>
       cases selected : RuntimeNamedThreeOccurrence.middle?
           (.named event frame body bodyRead boundary finalOrdinary children) with

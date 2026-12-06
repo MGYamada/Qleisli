@@ -14,6 +14,8 @@ import subprocess
 import sys
 import time
 
+from check_lean_kernel import TOOLCHAIN
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "lean/schema-registry.json"
 DECLARATIONS = {
@@ -93,7 +95,7 @@ def constants(tree):
     return result
 
 
-def expected_manifest(export, revision):
+def expected_manifest(export, revision, *, toolchain=TOOLCHAIN):
     require(isinstance(export, dict) and set(export) == {"format", "version", "checker", "entries"},
             "invalid type-export fields")
     require(export["format"] == "qleisli.schema-type-export" and type(export["version"]) is int
@@ -124,7 +126,7 @@ def expected_manifest(export, revision):
             "theorem": theorem,
         })
     return {"format": "qleisli.schema-registry", "version": 1,
-            "profile": "qpe-dyadic8-v1", "lean_toolchain": "leanprover/lean4:v4.30.0",
+            "profile": "qpe-dyadic8-v1", "lean_toolchain": toolchain,
             "source_revision": revision, "checker": checker, "entries": entries}
 
 
@@ -135,8 +137,8 @@ def manifest_export(manifest):
                         for item in manifest["entries"]]}
 
 
-def verify_manifest(manifest, export, revision):
-    require(canonical(manifest) == canonical(expected_manifest(export, revision)),
+def verify_manifest(manifest, export, revision, *, toolchain=TOOLCHAIN):
+    require(canonical(manifest) == canonical(expected_manifest(export, revision, toolchain=toolchain)),
             "schema manifest differs from current types, domains, enablement or source revision; "
             "review the change, then use --write to rebuild and audit")
 

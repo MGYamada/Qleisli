@@ -182,9 +182,10 @@ theorem Checked.allOriginalOccurrences {sources owner name dependencies program 
     {source : Source sources owner name} (checked : Checked source dependencies program positions) :
     checked.sites.map (·.event.parsed.keyword.span.startByte) =
       SourceTypes.QuantumSequence.originalOffsets source.signature.original.occurrence.body := by
-  simpa only [List.map_map] using
-    (congrArg (List.map fun event => event.parsed.keyword.span.startByte) checked.everySource).trans
-      source.everyOccurrence
+  have offsets := (congrArg (List.map fun event => event.parsed.keyword.span.startByte)
+    checked.everySource).trans source.everyOccurrence
+  simp only [List.map_map] at offsets
+  exact offsets
 
 theorem Checked.completeOperations {sources owner name dependencies program positions}
     {source : Source sources owner name} (checked : Checked source dependencies program positions) :

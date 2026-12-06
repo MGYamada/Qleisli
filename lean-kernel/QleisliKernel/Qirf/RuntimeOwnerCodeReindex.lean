@@ -38,13 +38,13 @@ theorem lookup_exists {bindings} (owners : OwnerCodes bindings) (wanted : Bindin
     intro member
     by_cases same : binding = wanted
     · subst wanted
-      exact ⟨first,by rw [lookup_cons]; exact dif_pos rfl⟩
+      exact ⟨first,by simp only [lookup_cons,eq_self,dite_true]⟩
     · have later : wanted ∈ bindings := by
         rcases List.mem_cons.mp member with equal | later
         · exact False.elim (same equal.symm)
         · exact later
       obtain ⟨retained,ran⟩ := ih later
-      exact ⟨retained,by rw [lookup_cons,dif_neg same]; exact ran⟩
+      exact ⟨retained,by simpa only [lookup_cons,same,dite_false] using ran⟩
 
 /-- Missing source identity has dimension zero, never a fabricated singleton.
 The equality below is used only after an actual retained lookup succeeds. -/

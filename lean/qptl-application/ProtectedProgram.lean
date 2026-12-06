@@ -42,18 +42,18 @@ private theorem zero_map_action {bits physicalBits : Nat} {actual : Matrix}
     simp only [beq_iff_eq, Option.some.injEq]
     by_cases same : row = col
     · subst row
-      rw [if_pos rfl, if_pos rfl, one_mul]
-    · rw [if_neg (Ne.symm same), if_neg same, zero_mul]
+      rw [ite_eq_left rfl, ite_eq_left rfl, one_mul]
+    · rw [ite_eq_right (Ne.symm same), ite_eq_right same, zero_mul]
   rw [columns]
   by_cases inside : row < 2^bits
-  · rw [if_pos inside]
+  · rw [ite_eq_left inside]
     exact Qleisli.Exact.range_delta_sum _ _ _ inside
-  · rw [if_neg inside]
+  · rw [ite_eq_right inside]
     apply List.sum_eq_zero
     intro value present
     obtain ⟨col,inRange,rfl⟩ := List.mem_map.mp present
     have different : row ≠ col := fun equal => inside (equal ▸ List.mem_range.mp inRange)
-    exact if_neg different
+    exact ite_eq_right different
 
 /-- Actual local certificate success gives zero return on every physical row,
 not merely agreement after projecting away the auxiliary. The requested
@@ -115,7 +115,7 @@ theorem certified_clean_dirty (dependencies : List Dependency)
           [Raw.computeStep sourceBits dataBits ancillaBits function])
         (fun col => if col < 2^dataBits then joint col reference else 0) row = 0 := by
   rw [certified_clean_action _ _ _ _ _ _ _ _ _ _ accepted joint row reference bounded]
-  exact if_neg (Nat.not_lt.mpr dirty)
+  exact ite_eq_right (Nat.not_lt.mpr dirty)
 
 abbrev FiniteState (bits : Nat) (R : Type) := Fin (2^bits) → R → ℂ
 
@@ -151,11 +151,11 @@ theorem certified_clean_square {R : Type} (dependencies : List Dependency)
       (fun col => if col < 2^dataBits then joint col reference else 0) := by
     funext col
     by_cases physical : col < 2^(dataBits+ancillaBits)
-    · simp only [dif_pos physical, zeroImage]
+    · simp only [dite_eq_left physical, zeroImage]
     · have outside : ¬ col < 2^dataBits := by
         intro inside
         exact physical (Nat.lt_of_lt_of_le inside (Nat.pow_le_pow_right (by decide) (by omega)))
-      simp only [dif_neg physical, if_neg outside]
+      simp only [dite_eq_right physical, ite_eq_right outside]
   change (if row.val < 2^dataBits then action logical joint row.val reference else 0) =
     Qleisli.Semantics.RawAction.circuit dependencies
       ([Raw.computeStep sourceBits dataBits ancillaBits function] ++ uses ++
@@ -294,7 +294,7 @@ theorem event_action (dependencies : List Dependency) (operation : Event) (work 
         [Raw.computeStep sourceBits axes.length ancillaBits function])
       (fun col => if col < 2^axes.length then input col () else 0) (gather row axes) =
       Qleisli.Semantics.RawAction.circuit dependencies logicalSteps (fun col => input col ()) (gather row axes)
-    rw [certified_clean_action _ _ _ _ _ _ _ _ _ _ clean input _ () physicalBound,if_pos localBound]
+    rw [certified_clean_action _ _ _ _ _ _ _ _ _ _ clean input _ () physicalBound,ite_eq_left localBound]
     exact Qleisli.Finite.circuitMatrix_action dependencies (Raw.circuit axes.length logicalSteps)
       logical a b logicalRead input _ () (logicalRows.symm ▸ localBound)
   | protectedComputed bits axes sourceBits ancillaBits function uses =>
@@ -304,10 +304,11 @@ theorem event_action (dependencies : List Dependency) (operation : Event) (work 
     let input : Qleisli.Semantics.Protected.Logical Unit := fun source target _ =>
       joint (scatter row axes (source+target*2^sourceBits))
     have factor := (ConcreteCategory.congr_hom square.w input).symm
+    simp only [types_comp_apply,TypeCat.ofHom_apply] at factor
     have coordinate := congrArg (fun state =>
       state (gather row axes % 2^sourceBits) 0 (gather row axes / 2^sourceBits) ()) factor
     simpa only [Qleisli.Semantics.RawAction.event,Qleisli.Semantics.RawAction.embed,
-      logicalEvent,Qleisli.Semantics.Protected.zero,if_pos rfl] using coordinate
+      logicalEvent,Qleisli.Semantics.Protected.zero,ite_true] using coordinate
 
 /-- Replacement commutes with the complete original event order. -/
 theorem events_action (dependencies : List Dependency) (operations : List Event)

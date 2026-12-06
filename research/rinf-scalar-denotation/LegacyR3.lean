@@ -329,13 +329,17 @@ theorem sparseToLegacy_zero :
     sparseToLegacy QleisliKernel.RInfScalar.zero QleisliKernel.RInfScalar.zero_canonical
       (by simp [QleisliKernel.RInfScalar.zero]) = 0 := by
   apply evaluation_injective
-  rw [sparseToLegacy_evaluation, RInfScalarDenotation.evaluation_zero, evaluation_zero]
+  exact (sparseToLegacy_evaluation QleisliKernel.RInfScalar.zero QleisliKernel.RInfScalar.zero_canonical
+    (by simp [QleisliKernel.RInfScalar.zero])).trans
+    (RInfScalarDenotation.evaluation_zero.trans evaluation_zero.symm)
 
 theorem sparseToLegacy_one :
     sparseToLegacy QleisliKernel.RInfScalar.one QleisliKernel.RInfScalar.one_canonical
       (by simp [QleisliKernel.RInfScalar.one_terms]) = legacyOne := by
   apply evaluation_injective
-  rw [sparseToLegacy_evaluation, RInfScalarDenotation.evaluation_one, evaluation_one]
+  exact (sparseToLegacy_evaluation QleisliKernel.RInfScalar.one QleisliKernel.RInfScalar.one_canonical
+    (by simp [QleisliKernel.RInfScalar.one_terms])).trans
+    (RInfScalarDenotation.evaluation_one.trans evaluation_one.symm)
 
 /-- Addition commutes at every successful production output in the legacy basis. -/
 theorem sparseToLegacy_add (left right result : Scalar)

@@ -109,8 +109,8 @@ theorem fixedScratch_iff [Fintype K] [Fintype O] [Fintype I] [DecidableEq I] [De
               if l = i then (if j = i then (Complex.normSq (kraus k a o i) : ℂ) else 0) else 0 := by
           by_cases h : l = i <;> by_cases h' : j = i <;>
             simp [input,h,h',Complex.mul_conj]
-        simpa only [jointOutput,different,false_and,if_false,term,Finset.sum_ite_irrel,
-          Finset.sum_ite_eq',Finset.mem_univ,Finset.sum_const_zero,if_true] using diagonal
+        simpa only [jointOutput,different,false_and,ite_false,term,Finset.sum_ite_irrel,
+          Finset.sum_ite_eq',Finset.mem_univ,Finset.sum_const_zero,ite_true] using diagonal
       have casted := congrArg Complex.re asComplex
       have realSum (indices : Finset K) :
           (∑ k ∈ indices, (Complex.normSq (kraus k a o i) : ℂ)).re =
@@ -162,7 +162,7 @@ private theorem marginal_basis [Fintype K] [Fintype O] [Fintype I] [DecidableEq 
     by_cases h : l = i <;> by_cases h' : j = i <;>
       simp [basisProjector_entry,h,h',Complex.mul_conj]
   change (∑ o, ∑ k, ∑ l, ∑ j, kraus k a o l * basisProjector i l j * star (kraus k a o j)) = _
-  simp only [term,Finset.sum_ite_irrel,Finset.sum_ite_eq',Finset.mem_univ,if_true,
+  simp only [term,Finset.sum_ite_irrel,Finset.sum_ite_eq',Finset.mem_univ,ite_true,
     Finset.sum_const_zero,Complex.ofReal_sum]
   exact Finset.sum_comm (f := fun o k => (Complex.normSq (kraus k a o i) : ℂ))
 
@@ -206,10 +206,12 @@ theorem scratchMarginal_eq_iff [Fintype K] [Fintype A] [Fintype O] [Fintype I]
       by_cases h : a = clean ∧ b = clean
       · obtain ⟨rfl,rfl⟩ := h
         simp
-      · simp only [h,if_false]
+      · simp only [h,ite_false]
         exact Finset.sum_eq_zero fun o _ => by
-          simpa [basisProjector_entry,h] using
-            separates (ULift.{reference} Unit) (fun x y => ρ x.1 y.1) a b o o ⟨()⟩ ⟨()⟩
+          have lifted := separates (ULift.{reference} Unit) (fun x y => ρ x.1 y.1)
+            a b o o ⟨()⟩ ⟨()⟩
+          simp [basisProjector_entry,h,jointOutput] at lifted ⊢
+          exact lifted
     have normalized := preservesTrace ρ positive
     have cleanEntry : scratchMarginal kraus ρ clean clean = 1 := by
       change (∑ a, scratchMarginal kraus ρ a a) = 1 at normalized

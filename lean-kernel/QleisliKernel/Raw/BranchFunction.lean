@@ -253,8 +253,11 @@ private theorem reorderIdentity (dependencies : List Dependency) (bits : Nat) (i
   have size : Exact.matrixValid (2^bits) (2^bits) = true := by
     have powers := Nat.pow_le_pow_right (n := 2) (by decide) bounded
     have positive : 1 ≤ dim := Nat.two_pow_pos bits
-    simp only [Exact.matrixValid, Bool.and_eq_true, decide_eq_true_eq, Exact.maxDimension]
-    exact ⟨⟨⟨positive,powers⟩,positive⟩,powers⟩
+    unfold Exact.matrixValid Exact.maxDimension
+    have lower : decide (1 ≤ 2^bits) = true := decide_eq_true positive
+    have upper : decide (2^bits ≤ 2^Exact.maxDenseBits) = true := decide_eq_true powers
+    rw [lower,upper]
+    rfl
   simp only [size,Bool.not_true,Bool.false_eq_true,↓reduceIte] at read
   rw [read]
   rfl

@@ -181,18 +181,20 @@ private def visit {artifact catalogue context description graph implementations 
         | some key =>
           let source := observed.trans (congrArg some (keyOf_some identity))
           let some wrapper := unwrap paired | throw .request
-          match binding,transport with
-          | .root ..,_ => throw .request
-          | .named (event := event) (invocation := invocation) (application := app) (target := target) prior _,receipt =>
-            let pieces := RuntimeFormalActual.splitInvocation invocation app target receipt
-            let choice ← NaturalAffine.witness (RuntimeFormalActual.readChoice wrapper.selected)
-            let supply ← NaturalAffine.witness (RuntimeFormalActual.readSupply event app.original pieces.transfer key choice.val)
-            let hop : Selected event app.original pieces.transfer paired :=
-              ⟨key,source,wrapper,choice.val,by with_reducible exact choice.property,
-                supply.val,by with_reducible exact supply.property,supply.val.returned⟩
-            let interior ← NaturalAffine.witness (readInterior hop prior pieces.tail)
-            let tail ← next prior pieces.tail hop.wrapper.child
-            return .formal hop ⟨interior.val,by with_reducible exact interior.property⟩ tail)
+          let selected : WorkM (Chain binding transport paired) :=
+            match binding,transport with
+            | .root ..,_ => throw .request
+            | .named (event := event) (invocation := invocation) (application := app) (target := target) prior _,receipt => do
+              let pieces := RuntimeFormalActual.splitInvocation invocation app target receipt
+              let choice ← NaturalAffine.witness (RuntimeFormalActual.readChoice wrapper.selected)
+              let supply ← NaturalAffine.witness (RuntimeFormalActual.readSupply event app.original pieces.transfer key choice.val)
+              let hop : Selected event app.original pieces.transfer paired :=
+                ⟨key,source,wrapper,choice.val,by with_reducible exact choice.property,
+                  supply.val,by with_reducible exact supply.property,supply.val.returned⟩
+              let interior ← NaturalAffine.witness (readInterior hop prior pieces.tail)
+              let tail ← next prior pieces.tail hop.wrapper.child
+              return .formal hop ⟨interior.val,by with_reducible exact interior.property⟩ tail
+          selected)
 
 def read {artifact catalogue context description graph implementations references prepared root requested checked
     queue rootOwner rootName owner name path record invocation original result native index cursor terminal}

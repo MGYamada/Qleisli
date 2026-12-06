@@ -114,17 +114,17 @@ inductive Definition (table : Table) : RawExpression → Expression → Type whe
       Definition table (.and left right) (.and first.expression second.expression)
 
 def readExpression (table : Table) (raw : RawExpression) :
-    WorkM ((source : Expression) × Definition table raw source) := do
+    WorkM ((source : Expression) × Definition table raw source) :=
   match raw with
-  | .constant value => return ⟨.bit value,.constant value⟩
-  | .not input =>
+  | .constant value => pure ⟨.bit value,.constant value⟩
+  | .not input => do
     let operand ← read table input
     return ⟨.not operand.expression,.not input operand⟩
-  | .xor left right =>
+  | .xor left right => do
     let first ← read table left
     let second ← read table right
     return ⟨.xor first.expression second.expression,.xor left right first second⟩
-  | .and left right =>
+  | .and left right => do
     let first ← read table left
     let second ← read table right
     return ⟨.and first.expression second.expression,.and left right first second⟩

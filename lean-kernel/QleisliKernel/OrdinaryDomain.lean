@@ -21,10 +21,10 @@ private structure ForestRead (bases : List Basis) where
   reference : forest bases = some code
 
 private def forests : Nat → ((bases : List Basis) → WorkM (ForestRead bases)) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next bases => do
+  Nat.rec (fun _ => throw .limit) (fun _ next bases =>
     match bases with
-    | [] => return ⟨singleton,rfl⟩
-    | first :: rest =>
+    | [] => pure ⟨singleton,rfl⟩
+    | first :: rest => do
       let head ← readLayout first
       let tail ← next rest
       guard (head.code.bits+tail.code.bits ≤ 6 &&
@@ -67,7 +67,8 @@ theorem assignment_codes {bases : List Basis} (checked : Checked bases) :
     apply List.map_congr_left
     intro label member
     exact bits_value _ _ (checked.bounded label member)
-  simpa only [Function.comp_apply,List.map_id] using same
+  rw [List.map_id] at same
+  exact same
 
 /-- No canonical input label can be omitted from actual supplied rows. This
 does not prove original AST evaluation, runtime IO or a quantum-code theorem. -/

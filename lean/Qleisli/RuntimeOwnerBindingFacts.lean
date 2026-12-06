@@ -69,9 +69,9 @@ private theorem resolve_result (state : QleisliKernel.Raw.Observation.State) (ce
   | owner role bits =>
     cases found : state.quantum.live.find? (fun port => port.token == token) with
     | none =>
-      have impossible : (Except.error Error.request : Except Error Binding) = .ok binding := by
-        simpa only [RuntimeOwnerTransition.resolve,found] using congrArg Prod.fst ran
-      cases impossible
+      simp only [RuntimeOwnerTransition.resolve,found] at ran
+      change (Except.error Error.request,work) = (.ok binding,left) at ran
+      cases ran
     | some port =>
       have performed : ((do
           guard (port.bits == bits) .request

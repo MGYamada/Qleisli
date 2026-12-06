@@ -5,7 +5,7 @@ import QleisliKernel.CoefficientParadigm
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchyCoefficient
 
-open Gate CoefficientParadigm Hierarchical.Artifact
+open _root_.QleisliKernel.Protocol.ExecutionView.Gate CoefficientParadigm Hierarchical.Artifact
 open QleisliKernel.Hierarchical
 open CheckedHierarchy.Modes (Core Inspected)
 

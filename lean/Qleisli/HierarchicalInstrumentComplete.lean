@@ -41,12 +41,10 @@ private theorem requested_relation (request : Readout.Request) (axes : Array Nat
     (found : Readout.requestedAxes request = some axes) :
     List.Forall₂ (AxisOf request.inputs.quantum.toList) request.owners.toList axes.toList := by
   have converted := congrArg (fun (value : Option (Array Nat)) => Array.toList <$> value) found
-  dsimp only at converted
   rw [Readout.requestedAxes,Array.toList_mapM] at converted
   have related := option_mapM_forall₂ _ _ _ converted
   apply related.imp
   intro owner axis read
-  try dsimp only at read
   simp only [bind,Option.bind] at read
   repeat (split at read <;> (try dsimp only at read) <;> (try contradiction))
   all_goals

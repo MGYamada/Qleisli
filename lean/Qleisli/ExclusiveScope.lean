@@ -55,8 +55,8 @@ theorem align_domain {Name : Type} (entry current : Env Name) (updates : Set Nam
         cases c with
         | none => simp [domain, align, alignBinding, he, hc]
         | some w =>
-          cases w <;> simp [domain, align, alignBinding, he, hc] <;>
-            (split_ifs <;> simp)
+          cases w <;> simp [domain, align, alignBinding, he, hc]
+          all_goals (split_ifs <;> simp)
 
 theorem closeUpdated_preserves {Name : Type} {entry current output : Env Name}
     {updates : Set Name} (h : closeUpdated entry current updates = some output) :

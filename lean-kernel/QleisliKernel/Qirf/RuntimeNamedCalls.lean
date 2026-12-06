@@ -100,12 +100,12 @@ def perform {artifact owner name arguments}
     (block : RuntimeInterval.Block root.dependencies program) (before : SourceState)
     {pair : SourceRuntimeContext.Event artifact.sources owner × Position}
     (action : RuntimeNamedCallsSource.Action source pair) :
-    WorkM (Performed source root block before action) := do
+    WorkM (Performed source root block before action) :=
   match action with
-  | .primitive (event := event) (position := position) _ =>
+  | .primitive (event := event) (position := position) _ => do
     return .primitive (← readPrimitive event position block before)
-  | .ordinary prepared => return .ordinary prepared (← RuntimeNamedOrdinaryLocal.read prepared root block before)
-  | .selection _ prepared => return .selection prepared (← RuntimeNamedSelectionLocal.readCall prepared root block before)
+  | .ordinary prepared => do return .ordinary prepared (← RuntimeNamedOrdinaryLocal.read prepared root block before)
+  | .selection _ prepared => do return .selection prepared (← RuntimeNamedSelectionLocal.readCall prepared root block before)
 
 structure Receipt {artifact owner name arguments}
     (source : RuntimeBodyDiscovery.PreparedSource artifact owner name arguments)

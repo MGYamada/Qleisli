@@ -50,7 +50,7 @@ private theorem branchBits (arity : Nat) (before after : List Semantics.FiniteCa
         before.drop arity)) = some after) : stackBits after = stackBits before := by
   by_cases tooMany : arity > before.length
   · simp [tooMany] at read
-  · simp only [tooMany,if_false,Option.some.injEq] at read
+  · simp only [tooMany,ite_false,Option.some.injEq] at read
     subst after
     have split := congrArg stackBits (List.take_append_drop arity before)
     simp only [stackBits,List.map_append,List.sum_append] at split

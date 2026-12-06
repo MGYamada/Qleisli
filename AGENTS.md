@@ -46,7 +46,7 @@ Actively reuse applicable [QPTL](qptl/README.md) theorems for general proofs.
 Lean alone issues new accepted handles. Retire legacy paths after replacement
 checks. Full Soundness stays v0.5.0. External schemas await binding gates.
 
-Pin Lean/Mathlib 4.30.0 and development Python 3.11+. Validate locally via
+Pin Lean/Mathlib 4.35.0 and development Python 3.11+. Validate locally via
 [shared checks](.github/ci/README.md); CI runs on push, PRs and completion/release.
 Build/audit native checkers, run independent tests and compile changed proofs;
 full replay for releases, full checks and policy risks. Reject project axioms, unsafe/

@@ -532,7 +532,7 @@ private def second : PhaseLayout.Definition :=
 example : PhasePolynomial.normalize [⟨[0], 16⟩, ⟨[], 7⟩, ⟨[0], 240⟩] = [⟨[], 7⟩] := by decide +kernel
 example : PhasePolynomial.normalize [⟨[], 255⟩, ⟨[], 2⟩] = [⟨[], 1⟩] := by decide +kernel
 example : remap (fun i => 1 - i) [⟨[0, 1], 16⟩] = [⟨[0, 1], 16⟩] := by
-  simp [remap, List.mergeSort]
+  simp [remap]
 #guard (PhaseLayout.check [first, second] 1 expected).isOk
 #guard !(PhaseLayout.check [first, second] 1 {expected with phases := [⟨[0], 16⟩, ⟨[1], 16⟩]}).isOk
 #guard !(PhaseLayout.check [{first with claimedPhases := []}, second] 1 expected).isOk

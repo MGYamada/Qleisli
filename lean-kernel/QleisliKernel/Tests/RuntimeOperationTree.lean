@@ -198,9 +198,9 @@ private def inspectFormalPrefix (wrong : Bool) (slot : Nat) (includeReference : 
       (original.signature.sourceRows ++ call.target.sourceRows ++ prepared.rows)
       (artifact.root :: prepared.roots).eraseDups
     let checked ← RuntimeOperationTree.read prepared root request.requested
-    match prepared.formal,checked.formal with
-    | none,.none => return false
-    | some _,.bound prepared _ _ _ _ => return prepared.request.declarationName == "Identity"
+    return (match prepared.formal,checked.formal with
+      | none,.none => false
+      | some _,.bound prepared _ _ _ _ => prepared.request.declarationName == "Identity")
   else throw .request
 
 #guard ((inspectFormalPrefix false 1 true).run 20000000).1.toOption == some true

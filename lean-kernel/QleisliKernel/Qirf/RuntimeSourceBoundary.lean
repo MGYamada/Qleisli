@@ -24,10 +24,10 @@ inductive StorageReads : List Semantics.RuntimeType.Tree → List Semantics.Runt
 
 def readStores : Nat → (types : List Semantics.RuntimeType.Tree) →
     (stores : List Semantics.RuntimeStorage.Value) → WorkM (StorageReads types stores) :=
-  Nat.rec (fun _ _ => throw .limit) (fun _ next types stores => do
+  Nat.rec (fun _ _ => throw .limit) (fun _ next types stores =>
     match types,stores with
-    | [],[] => return .nil
-    | ty::types,stored::stores =>
+    | [],[] => pure .nil
+    | ty::types,stored::stores => do
       let head ← QleisliKernel.RuntimeStorage.read ty stored
       let tail ← next types stores
       return .cons head tail

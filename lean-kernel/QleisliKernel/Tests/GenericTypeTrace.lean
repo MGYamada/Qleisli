@@ -104,9 +104,9 @@ private def coherentBody (form block : String) : Sources :=
 #guard summary (coherentBody "qmatch" "h(c)") = none
 #guard summary (coherentBody "qmatch" "(h(q),())") = none
 
-private def inlineAccess (requires : String) : Option Bool :=
+private def inlineAccess (premises : String) : Option Bool :=
   let sources := program ("pub unitary fn root[const U:Op<Bit>](c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>) requires " ++
-    requires ++ " {qmatch(c,q){0=>h,1=>{U(q)}}}")
+    premises ++ " {qmatch(c,q){0=>h,1=>{U(q)}}}")
   let action := do
     let definition ← SourceTypes.GenericTypeTrace.readDefinition sources "main" "root"
     let tokens := definition.original.envelope.occurrence.body

@@ -49,8 +49,9 @@ theorem output_owner_axes_disjoint {dependencies program block start count input
   have unique : (source.transport.after.bindings.flatMap
       (fun binding => binding.port.wires.map frame.interval.after.quantum.frame.idxOf)).Nodup := by
     simpa only [forestAxes,List.map_flatMap] using output_axes_unique frame source
-  exact List.Pairwise.forall (fun _ _ disjoint => disjoint.symm)
-    (List.nodup_flatMap.mp unique).2 firstMember secondMember different
+  let axes (binding : Binding) := binding.port.wires.map frame.interval.after.quantum.frame.idxOf
+  let : Std.Symm (fun a b => (axes a).Disjoint (axes b)) := ⟨fun _ _ disjoint => disjoint.symm⟩
+  exact (List.nodup_flatMap.mp unique).2.forall firstMember secondMember different
 
 theorem gather_disjoint (physical replacement : Nat) (selected untouched : List Nat)
     (disjoint : untouched.Disjoint selected) :
@@ -142,7 +143,7 @@ theorem bit_target_flip_entry
     have shape := actual.reference.2.2
     rw [actualLayout] at shape
     simpa only [axes,List.length_map] using shape
-  have rowBound : gather physical axes < 2 := by simpa only [length] using gather_bound physical axes
+  have rowBound : gather physical axes < 2 := by simpa only [length, Nat.pow_one] using gather_bound physical axes
   have unique : order.Nodup :=
     List.Pairwise.of_map (fun binding : Binding => binding.port.token)
       (fun _ _ different same => different (congrArg (fun binding : Binding => binding.port.token) same))
@@ -175,7 +176,7 @@ theorem bit_target_flip_entry
         have changed : decode order cards flipped targetBinding = 1-digit := by
           have original := updated.2 targetBinding member
           change decode order cards flipped targetBinding = (if targetBinding = targetBinding then 1-digit else digit) at original
-          simpa only [if_pos rfl] using original
+          simpa only [ite_true] using original
         have smallRow : 1-gather physical axes < 2 := by omega
         rw [factorAt_eq _ _ _ _ member actual,factorAt_eq _ _ _ _ member actual,changed,
           gather_scatter_one physical _ axes length smallRow,
@@ -186,7 +187,7 @@ theorem bit_target_flip_entry
           have original := updated.2 binding present
           change decode order cards flipped binding =
             (if binding = targetBinding then 1-digit else decode order cards logical binding) at original
-          simpa only [if_neg same] using original
+          simpa only [ite_eq_right same] using original
         rw [changed]
         obtain ⟨spectator,_read⟩ := lookup_exists output.owners binding present
         have disjoint := output_owner_axes_disjoint frame codes.owners binding targetBinding present member same
@@ -285,10 +286,10 @@ theorem bit_target_flip_domain
         (if binding = wanted then 1-digit else decode order cards logical binding) at read
       by_cases same : binding = wanted
       · subst binding
-        rw [if_pos rfl] at read ⊢
+        rw [ite_eq_left rfl] at read ⊢
         rw [read]
         omega
-      · rw [if_neg same,read,if_neg same]
+      · rw [ite_eq_right same,read,ite_eq_right same]
     _ = logical := encode_decode order cards logical unique (cards_positive output.owners) logicalBound
 
 theorem target_flip_domain
@@ -405,8 +406,8 @@ theorem update_self {roles state checked} (output : @Frame roles state checked)
       intro binding _member
       by_cases same : binding = wanted
       · subst binding
-        rw [if_pos rfl]
-      · rw [if_neg same]
+        rw [ite_eq_left rfl]
+      · rw [ite_eq_right same]
     _ = logical := encode_decode checked.bindings (dimensionAt output.owners) logical unique
       (cards_positive output.owners) logicalBound
 
@@ -426,7 +427,7 @@ private theorem bit_entry_support {roles state checked} (output : @Frame roles s
     rw [layout] at shape
     simpa only [List.length_map] using shape
   have rowBound : gather physical (wanted.port.wires.map state.quantum.frame.idxOf) < 2 := by
-    simpa only [length] using gather_bound physical (wanted.port.wires.map state.quantum.frame.idxOf)
+    simpa only [length, Nat.pow_one] using gather_bound physical (wanted.port.wires.map state.quantum.frame.idxOf)
   have logicalBound : logical < volume checked.bindings (dimensionAt output.owners) := by
     rw [frame_volume output]
     exact bound
@@ -442,7 +443,7 @@ private theorem bit_entry_support {roles state checked} (output : @Frame roles s
       (fun {_} present => present) unique logicalBound]
   apply List.prod_eq_zero
   refine List.mem_map.mpr ⟨wanted,member,?_⟩
-  rw [factorAt_eq _ _ _ _ member actual,bit_delta actual basis _ _ rowBound digitBound,if_neg (Ne.symm different)]
+  rw [factorAt_eq _ _ _ _ member actual,bit_delta actual basis _ _ rowBound digitBound,ite_eq_right (Ne.symm different)]
 
 theorem singleton_axis (axes : List Nat) (length : axes.length = 1) : ∃ axis,axes = [axis] := by
   cases axes with
@@ -500,7 +501,7 @@ theorem bit_target_set_references
     simpa only [axes,List.length_map] using shape
   obtain ⟨axis,singleton⟩ := singleton_axis axes length
   have unique : axes.Nodup := by rw [singleton]; simp
-  have rowBound : row < 2 := by simpa only [length] using gather_bound physical axes
+  have rowBound : row < 2 := by simpa only [length, Nat.pow_one] using gather_bound physical axes
   have support (logical : Nat) (bound : logical < output.code.dimension) (different : digit logical ≠ row) :
       scalar (output.embedding physical logical) = 0 :=
     bit_entry_support output wanted member basis physical logical bound different
@@ -667,7 +668,7 @@ theorem returned_coordinate_bound
   obtain ⟨firstAxis,secondAxis,_firstAxes,_secondAxes,axes,_different⟩ :=
     returned_bit_axes frame codes selectorBasis targetBasis literal
   rw [axes]
-  simpa only [List.length_cons,List.length_nil] using gather_bound physical [firstAxis,secondAxis]
+  exact gather_bound physical [firstAxis,secondAxis]
 
 /-- The original two-returned-port sector slice is precisely replacement of
 the same target's logical digit in the complete caller code. Both source port

@@ -78,7 +78,7 @@ theorem normalize_eq_rec (fuel : Nat) (x : Coefficient) :
   | zero => rfl
   | succ fuel =>
     unfold normalize
-    rw [if_neg (Nat.succ_ne_zero fuel)]
+    simp only [Nat.succ_ne_zero fuel, ite_false]
     rw [normalizeRec_clamp, normalizeRec_succ]
     split
     · rfl
@@ -193,7 +193,7 @@ def liftExact {α : Type} (result : Except Error α) : WorkM α :=
 private theorem coefficient_make_zero (e : Nat) (bounded : e ≤ maxInputExponent) :
     Coefficient.make 0 e = .ok (.integer 0) := by
   unfold Coefficient.make
-  simp only [show checkedInt 0 = .ok 0 from rfl, if_neg (Nat.not_lt.mpr bounded)]
+  simp only [show checkedInt 0 = .ok 0 from rfl, Nat.not_lt.mpr bounded, ite_false]
   rfl
 
 private theorem coefficient_zero_mul (v : Coefficient) (bounded : v.exponent ≤ maxInputExponent) :
@@ -215,7 +215,7 @@ private theorem coefficient_valid_parts (c : Coefficient) (valid : Coefficient.v
 private theorem coefficient_canonical_zero (c : Coefficient) (valid : Coefficient.valid c = true)
     (zero : c.numerator = 0) : c = .integer 0 := by
   have exp : c.exponent = 0 := by
-    simpa only [zero,if_true,decide_eq_true_eq] using (coefficient_valid_parts c valid).2
+    simpa only [zero,ite_true,decide_eq_true_eq] using (coefficient_valid_parts c valid).2
   cases c
   simp_all [Coefficient.integer]
 
@@ -229,28 +229,28 @@ private theorem normalize_canonical (c : Coefficient) (valid : Coefficient.valid
   · rw [coefficient_canonical_zero c valid zero]
     rfl
   · have terminal : (decide (c.exponent = 0) || decide (c.numerator % 2 ≠ 0)) = true := by
-      simpa only [zero,if_false] using (coefficient_valid_parts c valid).2
+      simpa only [zero,ite_false] using (coefficient_valid_parts c valid).2
     rw [normalize_succ 127 c]
-    simp only [zero,if_false,terminal,if_true]
+    simp only [zero,ite_false,terminal,ite_true]
 
 private theorem coefficient_make_canonical (c : Coefficient) (valid : Coefficient.valid c = true) :
     Coefficient.make c.numerator c.exponent = .ok c := by
   have n : numeratorValid c.numerator = true := (coefficient_valid_parts c valid).1.1
   have repr : (⟨c.numerator,c.exponent⟩ : Coefficient) = c := by cases c; rfl
-  simp only [Coefficient.make,checkedInt,n,if_true,Nat.not_lt.mpr (coefficient_valid_exponent c valid),if_false,
+  simp only [Coefficient.make,checkedInt,n,ite_true,Nat.not_lt.mpr (coefficient_valid_exponent c valid),ite_false,
     repr,normalize_canonical c valid,valid]
 
 private theorem coefficient_one_mul (c : Coefficient) (valid : Coefficient.valid c = true) :
     Coefficient.mul (.integer 1) c = .ok c := by
   have n : numeratorValid c.numerator = true := (coefficient_valid_parts c valid).1.1
   simpa only [Coefficient.mul,Coefficient.integer,Int.one_mul,Nat.zero_add,
-    checkedInt,n,if_true,bind,Except.bind] using coefficient_make_canonical c valid
+    checkedInt,n,ite_true,bind,Except.bind] using coefficient_make_canonical c valid
 
 private theorem coefficient_mul_one (c : Coefficient) (valid : Coefficient.valid c = true) :
     Coefficient.mul c (.integer 1) = .ok c := by
   have n : numeratorValid c.numerator = true := (coefficient_valid_parts c valid).1.1
   simpa only [Coefficient.mul,Coefficient.integer,Int.mul_one,Nat.add_zero,
-    checkedInt,n,if_true,bind,Except.bind] using coefficient_make_canonical c valid
+    checkedInt,n,ite_true,bind,Except.bind] using coefficient_make_canonical c valid
 
 private theorem coefficient_add_zero (x : Coefficient) (valid : Coefficient.valid x = true) :
     Coefficient.add x (.integer 0) = .ok x := by
@@ -261,7 +261,7 @@ private theorem coefficient_add_zero (x : Coefficient) (valid : Coefficient.vali
     have canonical : x = .integer 0 := by cases x; simp_all [Semantics.Exact.Coefficient.integer]
     subst x
     rfl
-  · simp [Coefficient.add,zero,Semantics.Exact.Coefficient.integer,bind,Except.bind,pure,Except.pure]
+  · simp [Coefficient.add,zero,Semantics.Exact.Coefficient.integer] <;> rfl
 
 theorem scalar_add_zero (x : Scalar) (valid : Scalar.valid x = true) :
     Scalar.add x Scalar.zero = .ok x := by
@@ -514,13 +514,13 @@ theorem charge_success (amount remaining : Nat) (enough : amount ≤ remaining) 
     (charge amount).run remaining = (.ok (), remaining - amount) := by
   change (if remaining < amount then (Except.error Error.workLimit, remaining)
     else (Except.ok (), remaining - amount) : Except Error Unit × Nat) = _
-  rw [if_neg (Nat.not_lt.mpr enough)]
+  simp only [Nat.not_lt.mpr enough, ite_false]
 
 theorem charge_failure (amount remaining : Nat) (short : remaining < amount) :
     (charge amount).run remaining = (.error .workLimit, remaining) := by
   change (if remaining < amount then (Except.error Error.workLimit, remaining)
     else (Except.ok (), remaining - amount) : Except Error Unit × Nat) = _
-  rw [if_pos short]
+  simp only [short, ite_true]
 
 /-- Successful binding exposes the actual intermediate value. -/
 theorem bind_success {α β : Type} (first : Except Error α) (next : α → Except Error β)
@@ -542,8 +542,9 @@ theorem coefficient_add_valid (x y z : Coefficient)
   · simp [Coefficient.add, hx, pure, Except.pure] at ok
     simpa [← ok] using vy
   · by_cases hy : y.numerator = 0
-    · simp [Coefficient.add, hx, hy, pure, Except.pure, bind, Except.bind] at ok
-      simpa [← ok] using vx
+    · simp only [Coefficient.add, hx, hy, ite_true, ite_false] at ok
+      have same : x = z := Except.ok.inj ok
+      exact same ▸ vx
     · simp [Coefficient.add, hx, hy] at ok
       obtain ⟨_, _, h⟩ := bind_success _ _ z ok
       obtain ⟨_, _, h⟩ := bind_success _ _ z h
@@ -713,7 +714,10 @@ theorem spends_bind {α β : Type} (first : WorkM α) (next : α → WorkM β)
     simp only [he] at h ⊢
     cases result with
     | error e => simpa [ExceptT.bindCont, pure, StateT.pure] using h
-    | ok value => simpa [ExceptT.bindCont] using Nat.le_trans (hn value left) h
+    | ok value =>
+      have spent := hn value left
+      change (next value left).2 ≤ left at spent
+      simpa [ExceptT.bindCont] using Nat.le_trans spent h
 
 theorem spends_fold {α β : Type} (step : β → α → WorkM β)
     (hs : ∀ b a, Spends (step b a)) (xs : List α) (initial : β) :
@@ -736,24 +740,23 @@ theorem compose_spends (x y : Matrix) : Spends (Matrix.composeWork x y) := by
   unfold Matrix.composeWork
   split
   · exact spends_throw _
-  · apply spends_bind _ _ (spends_pure ())
-    intro _
+  · try rw [pure_bind]
     apply spends_bind _ _ (spends_charge _)
     intro _
-    apply spends_bind _ _
-      (spends_map _ (fun i => spends_bind _ _
-        (spends_fold _ (fun sum k => spends_bind _ _ (spends_lift _) (fun product => spends_lift _)) _ _)
-        (fun sum => spends_pure sum)) _)
-    intro entries
-    exact spends_lift _
+    apply spends_bind _ _ (spends_map _ ?_ _)
+    · intro entries
+      exact spends_lift _
+    · intro i
+      dsimp only
+      try rw [bind_pure]
+      exact spends_fold _ (fun sum k => spends_bind _ _ (spends_lift _) (fun product => spends_lift _)) _ _
 
 theorem tensor_spends (x y : Matrix) : Spends (Matrix.tensorWork x y) := by
   unfold Matrix.tensorWork
   dsimp only
   split
   · exact spends_throw _
-  · apply spends_bind _ _ (spends_pure ())
-    intro _
+  · try rw [pure_bind]
     apply spends_bind _ _ (spends_charge _)
     intro _
     exact spends_bind _ _ (spends_map _ (fun i => spends_lift _) _) (fun entries => spends_lift _)
@@ -767,8 +770,7 @@ theorem isometry_spends (x : Matrix) : Spends (Matrix.isometryWork x) := by
   unfold Matrix.isometryWork
   split
   · exact spends_pure false
-  · apply spends_bind _ _ (spends_pure ())
-    intro _
+  · try rw [pure_bind]
     exact spends_bind _ _ (adjoint_spends x) (fun adjoint =>
       spends_bind _ _ (compose_spends adjoint x) (fun product =>
       spends_bind _ _ (spends_lift _) (fun identity => spends_pure (product == identity))))

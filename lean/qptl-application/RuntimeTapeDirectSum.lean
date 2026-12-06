@@ -106,18 +106,20 @@ theorem program_qif_directSum {Reference : Type} (dependencies : List Dependency
   · intro label
     change TapeMatch 1 label.val tape.steps (arms label)
     by_cases low : label.val = 0
-    · simpa only [arms,low,if_true] using checkedZero
+    · have selected : arms label = zero := ite_eq_left low
+      simpa only [low,selected] using checkedZero
     · have high : label.val = 1 := by
         have small : label.val < 2 := label.isLt
         omega
-      simpa only [arms,low,high,if_false] using checkedOne
+      have selected : arms label = one := ite_eq_right low
+      simpa only [high,selected] using checkedOne
   · intro label
     apply armBounds
     change (if label.val = 0 then zero else one) ∈ [zero,one]
     by_cases low : label.val = 0
-    · rw [if_pos low]
+    · rw [ite_eq_left low]
       exact List.mem_cons_self
-    · rw [if_neg low]
+    · rw [ite_eq_right low]
       exact List.mem_cons_of_mem _ List.mem_cons_self
 
 #print axioms program_directSum

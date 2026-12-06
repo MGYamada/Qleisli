@@ -61,7 +61,7 @@ theorem constant_branches_derive_selected_value
   let ready : History → Prop := fun history =>
     lookup history.values 1 = none ∧ lookup history.values 2 = none
   have readyInitial : ready initial := by
-    constructor <;> change lookup initial.values _ = none <;> rw [values] <;> rfl
+    constructor <;> rw [values] <;> rfl
   have arms : ∀ selected, ArmRunPreserves dependencies
       (if selected then [.classical (.constant true) 1] else [.classical (.constant false) 2])
       ready [.unit] .unit [.bit] (.bit (if selected then 1 else 2))

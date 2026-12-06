@@ -64,7 +64,7 @@ theorem forest_layout {bindings : RuntimeOwnerMap.Map} (owners : OwnerCodes bind
         have root : layoutStep (.tuple (firstBinding :: secondBinding :: thirdBinding :: bindings).length)
             (some layouts) = some [layouts.foldl tensor Semantics.FiniteCarrier.singleton] := by
           rw [← count]
-          simp only [layoutStep,children,bind,Option.bind,Nat.lt_irrefl,if_false,
+          simp only [layoutStep,children,bind,Option.bind,Nat.lt_irrefl,ite_false,
             List.take_length,List.drop_length]
         refine ⟨layouts.foldl tensor Semantics.FiniteCarrier.singleton,?_⟩
         simp only [Semantics.FiniteCarrier.layout,shape,List.foldr_cons,stack,root,

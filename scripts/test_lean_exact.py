@@ -459,6 +459,7 @@ def runtime_capacity_contract(all_cases, outcomes):
         issue=99,
         audit_policy_source_sha256={str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                                     for p in [ROOT / "scripts/check_lean_kernel.py",
+                                              ROOT / "lean-kernel/lean-toolchain",
                                               ROOT / "lean-kernel/Audit.lean", ROOT / "lean/Audit.lean"]},
         common_input_domain={
             "numerator": "signed i128, -2^127 through 2^127-1",
@@ -488,7 +489,8 @@ def runtime_capacity_contract(all_cases, outcomes):
             "evaluation_order": "Lean addition evaluates both factors before scaled numerators; Lean adjoint enumerates output row-major while Rust enumerates input row-major. Observable error class and prepaid work agree; exact internal failure trace is not claimed",
         },
         declared_native_assumptions=[
-            "Lean 4.30.0 kernel validates proof terms; fresh leanchecker replay does not prove native compilation",
+            "The Lean kernel identified by the recorded version validates proof terms. "
+            "Native execution depends on the separate compiler and runtime assumptions below.",
             "Pinned Lean code generation, C compiler, native runtime, allowed Init/Std primitives, operating system and hardware execute the audited definitions correctly",
             "Project source and compiled declaration audits exclude unsafe/partial/extern/implemented_by substitutions, including private/generated helpers",
             "Temporary test harnesses provide raw values only, serialize results faithfully, and independently execute Rust; no Rust success result is fed to Lean",

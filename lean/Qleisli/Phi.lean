@@ -45,10 +45,10 @@ def Renaming.config (ρ : Renaming) (c : Config) : Config :=
 theorem Renaming.store_valid (ρ : Renaming) {s : Store} (h : s.Valid) :
     Store.Valid (s.map ρ.register) where
   slots_unique := by
-    simpa [slots, register, port, List.map_map] using
+    simpa [slots, register, port, List.map_map, Function.comp_def] using
       List.Nodup.map ρ.slot_injective h.slots_unique
   tokens_unique := by
-    simpa [tokens, register, List.map_map] using
+    simpa [tokens, register, List.map_map, Function.comp_def] using
       List.Nodup.map ρ.token_injective h.tokens_unique
   wires_unique := by
     simpa [wires, register, List.flatMap_map, List.map_flatMap] using
@@ -60,7 +60,7 @@ theorem Renaming.store_valid (ρ : Renaming) {s : Store} (h : s.Valid) :
 theorem Renaming.preserves (ρ : Renaming) {c : Config} (h : c.Valid) :
     (ρ.config c).Valid where
   coverage := by
-    simpa [config, ports, register, List.map_map] using h.coverage.map ρ.port
+    simpa [config, ports, register, List.map_map, Function.comp_def] using h.coverage.map ρ.port
   store_valid := ρ.store_valid h.store_valid
 
 /-- Every output ownership occurrence has an input occurrence, even at width 0. -/
@@ -100,7 +100,7 @@ theorem BranchPhi.left_preserves {l r out : Config} (phi : BranchPhi l r out)
   coverage := by
     have renamed : (own l.holders |>.map phi.leftNames.port).Perm
         (ports (l.store.map phi.leftNames.register)) := by
-      simpa [ports, Renaming.register, List.map_map] using h.coverage.map phi.leftNames.port
+      simpa [ports, Renaming.register, List.map_map, Function.comp_def] using h.coverage.map phi.leftNames.port
     exact (phi.left_holders.trans renamed).trans (phi.left_store.symm.map Register.port)
   store_valid := (phi.leftNames.store_valid h.store_valid).perm phi.left_store.symm
 
@@ -109,7 +109,7 @@ theorem BranchPhi.right_preserves {l r out : Config} (phi : BranchPhi l r out)
   coverage := by
     have renamed : (own r.holders |>.map phi.rightNames.port).Perm
         (ports (r.store.map phi.rightNames.register)) := by
-      simpa [ports, Renaming.register, List.map_map] using h.coverage.map phi.rightNames.port
+      simpa [ports, Renaming.register, List.map_map, Function.comp_def] using h.coverage.map phi.rightNames.port
     exact (phi.right_holders.trans renamed).trans (phi.right_store.symm.map Register.port)
   store_valid := (phi.rightNames.store_valid h.store_valid).perm phi.right_store.symm
 

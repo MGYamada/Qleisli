@@ -102,8 +102,8 @@ theorem target_update {owners : Map} (frame : Frame owners)
     funext binding
     change sourceDimension order binding = sourceDimension owners binding
     by_cases present : binding ∈ owners
-    · simp only [sourceDimension,if_pos present,if_pos (permutation.mem_iff.mp present)]
-    · simp only [sourceDimension,if_neg present,if_neg (fun found => present (permutation.mem_iff.mpr found))]
+    · simp only [sourceDimension,ite_eq_left present,ite_eq_left (permutation.mem_iff.mp present)]
+    · simp only [sourceDimension,ite_eq_right present,ite_eq_right (fun found => present (permutation.mem_iff.mpr found))]
   have reorder := regroup_action ordered frame permutation.symm (permutation.nodup uniqueOwners)
     physicalFrame (applyHead matrix orderedJoint) physical reference
   rw [dimensions] at reorder

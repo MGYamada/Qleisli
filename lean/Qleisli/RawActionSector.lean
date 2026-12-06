@@ -32,7 +32,7 @@ theorem step_disabled (dependencies : List Dependency) (operation : Step)
     step dependencies operation values (pack selector low high) = values (pack selector low high) := by
   have control := enabled_pack selector low high bound operation.controls
   rw [disabled, Bool.false_and] at control
-  simp only [step, control, Bool.not_false, if_true]
+  simp only [step, control, Bool.not_false, ite_true]
 
 theorem step_active (dependencies : List Dependency) (operation : Step)
     (selector low high : Nat) (bound : low < 2^selector) (values : Nat → ℂ)

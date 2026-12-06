@@ -85,7 +85,10 @@ def source_binding(root: Path, expected_head: str | None, environment: dict | No
     lean = output(["lake", "env", "lean", "--version"], root / "lean-kernel")
     rust = output(["rustc", "--version"])
     cargo = output(["cargo", "--version"])
-    if not lean.startswith("Lean (version 4.30.0,") or not rust.startswith("rustc 1.98.1 ") or not cargo.startswith("cargo 1.98.1 "):
+    lean_release = LEAN_TOOLCHAIN.rsplit(":v", 1)[1]
+    if (not lean.startswith(f"Lean (version {lean_release},")
+            or not rust.startswith(f"rustc {RUST_TOOLCHAIN} ")
+            or not cargo.startswith(f"cargo {RUST_TOOLCHAIN} ")):
         raise ValueError("native comparison toolchain mismatch")
     return dict(head=head, lean_pin=pin, lean_version=lean, rust_version=rust,
                 cargo_version=cargo, environment=environment)

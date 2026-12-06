@@ -125,7 +125,7 @@ private theorem step_bounds (atom : Atom) (pending : Option (List Layout)) (vali
           · subst code
             exact combined
           · exact valid code (List.mem_of_mem_drop later)
-        simpa only [layoutStep,arities,bind,Option.bind,tooMany,if_false,StackBounds] using all
+        simpa only [layoutStep,arities,bind,Option.bind,tooMany,ite_false,StackBounds] using all
 
 private theorem stack_bounds (basis : Basis) : StackBounds (basis.foldr layoutStep (some [])) := by
   induction basis with

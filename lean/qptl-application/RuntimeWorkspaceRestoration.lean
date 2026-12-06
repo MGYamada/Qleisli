@@ -42,7 +42,7 @@ private theorem cleanContract {bits work left : Nat} {logical : Matrix} {contrac
       contract = ⟨encoding,encoding,logical⟩ := by
   unfold Raw.Workspace.required at ok
   obtain ⟨_,first,_,rest⟩ := bind_success _ _ _ _ _ ok
-  simp only [Bool.false_eq_true,if_false] at rest
+  simp only [Bool.false_eq_true,ite_false] at rest
   obtain ⟨encoding,last,encoded,ret⟩ := bind_success _ _ _ _ _ rest
   exact ⟨encoding,first,last,encoded,(pure_success _ _ _ _ ret).1⟩
 
@@ -55,7 +55,7 @@ private theorem dirtyContract {bits work left : Nat} {logical : Matrix} {contrac
         ⟨Raw.registerBasis (bits+1),Raw.registerBasis (bits+1),identity⟩,promoted⟩ := by
   unfold Raw.Workspace.required at ok
   obtain ⟨_,first,_,rest⟩ := bind_success _ _ _ _ _ ok
-  simp only [if_true] at rest
+  simp only [ite_true] at rest
   obtain ⟨identity,middle,mapped,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨promoted,last,promotedRead,ret⟩ := bind_success _ _ _ _ _ rest
   exact ⟨identity,promoted,first,middle,last,mapped,promotedRead,(pure_success _ _ _ _ ret).1⟩
@@ -122,7 +122,7 @@ theorem dirty_action {deps : List Dependency} {bits work left : Nat} {steps : Li
     intro col member
     change entry actual row col * joint col r = entry actual row col * action identity joint col r
     have inIdentity : col < identity.rows := cols ▸ List.mem_range.mp member
-    rw [allocation_action mapping joint col r inIdentity,if_pos (mapping.1 ▸ inIdentity)]
+    rw [allocation_action mapping joint col r inIdentity,ite_eq_left (mapping.1 ▸ inIdentity)]
   calc
     _ = action actual joint row r :=
       (Qleisli.Finite.circuitMatrix_action _ _ _ circuitWork circuitLeft circuitRead joint row r physicalBound).symm
@@ -130,7 +130,7 @@ theorem dirty_action {deps : List Dependency} {bits work left : Nat} {steps : Li
     _ = action identity (fun col ref => action promoted joint col ref) row r :=
       Qleisli.Finite.check_reference _ _ _ _ _ _ _ checked joint row r physicalBound
     _ = action promoted joint row r := by
-      rw [allocation_action mapping _ row r (rows ▸ physicalBound),if_pos bound]
+      rw [allocation_action mapping _ row r (rows ▸ physicalBound),ite_eq_left bound]
     _ = _ := promoted_action mapLeft promoteLeft promotedRead joint row r
       ((Qleisli.Raw.promote_denotes _ _ _ _ _ _ promotedRead).1.symm ▸ bound)
 
@@ -162,9 +162,9 @@ theorem literal_action {sources caller deps program block start count before eve
   obtain ⟨_,after,restored⟩ := Raw.Workspace.checkOriginal_bound _ _ _ _ _ _ _ work left checked
   cases fresh : event.fresh
   · simp only [fresh,Bool.not_false] at restored
-    simpa only [fresh,Bool.false_eq_true,if_false] using dirty_action restored joint row r bound
+    simpa only [fresh,Bool.false_eq_true,ite_false] using dirty_action restored joint row r bound
   · simp only [fresh,Bool.not_true] at restored
-    simpa only [fresh,if_true] using clean_action restored joint row r bound
+    simpa only [fresh,ite_true] using clean_action restored joint row r bound
 
 open CategoryTheory
 

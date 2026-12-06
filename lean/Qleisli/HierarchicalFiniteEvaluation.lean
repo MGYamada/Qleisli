@@ -194,7 +194,6 @@ theorem ordinary_evaluate {S : Type} (algebra : Algebra S) (leaves : Leaves S) (
             algebra.apply m.interface mt (mc.map meanings) := by
           simpa [HierarchicalSemantics.physical,HierarchicalSemantics.logical,ph,mh] using same
         refine ⟨algebra.apply d.interface pt (pc.map operations),actual,?_⟩
-        change logical algebra leaves artifact (fuel+1) proof.meaning = _
         rw [eq]
         exact expected
 

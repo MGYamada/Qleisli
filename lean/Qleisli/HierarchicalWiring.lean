@@ -63,6 +63,7 @@ theorem route_at (interface : Interface) (n : Nat) (axes : Wiring.Code)
   refine ⟨size,inside,hi,ho,?_⟩
   intro output input os ins
   simp [apply,bounded,raw,select,hi,ho,os,ins]
+  rfl
 
 theorem compose_at (n : Nat) (a b : Wiring.Code) (first second : Operator)
     (ha : At n a first) (hb : At n b second) :

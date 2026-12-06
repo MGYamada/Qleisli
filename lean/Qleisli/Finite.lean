@@ -100,7 +100,7 @@ theorem contributions_meaning (dependencies : List Dependency) (step : Step)
       cases action : step.action with
       | hadamard target =>
         simp only [contributions,Qleisli.Semantics.Finite.contributions,zero,active,
-          action,Bool.false_eq_true,Bool.not_true,if_false,pure_bind] at ok ⊢
+          action,Bool.false_eq_true,Bool.not_true,ite_false,pure_bind] at ok ⊢
         obtain ⟨scaled,hm,h⟩ := except_bind_success _ _ _ ok
         have multiplied := Exact.scalar_mul_preserves _ _ _ (arithmetic_success _ _ hm)
         rw [halfRoot_meaning] at multiplied
@@ -117,7 +117,7 @@ theorem contributions_meaning (dependencies : List Dependency) (step : Step)
           simp [positive,termMeaning,multiplied]
       | monomial axes permutation phases =>
         simp only [contributions,Qleisli.Semantics.Finite.contributions,zero,active,
-          action,Bool.false_eq_true,Bool.not_true,if_false,pure_bind] at ok ⊢
+          action,Bool.false_eq_true,Bool.not_true,ite_false] at ok ⊢
         obtain ⟨output,ho,h⟩ := except_bind_success _ _ _ ok
         obtain ⟨exponent,he,h⟩ := except_bind_success _ _ _ h
         obtain ⟨scaled,hm,h⟩ := except_bind_success _ _ _ h
@@ -128,7 +128,7 @@ theorem contributions_meaning (dependencies : List Dependency) (step : Step)
         simp [readOption_success _ _ ho,readOption_success _ _ he,termMeaning,multiplied]
       | contract axes index adjoint =>
         simp only [contributions,Qleisli.Semantics.Finite.contributions,zero,active,
-          action,Bool.false_eq_true,Bool.not_true,if_false,pure_bind] at ok ⊢
+          action,Bool.false_eq_true,Bool.not_true,ite_false] at ok ⊢
         obtain ⟨dependency,hd,h⟩ := except_bind_success _ _ _ ok
         rw [readOption_success _ _ hd]
         simp only [bind,Option.bind]
@@ -143,7 +143,7 @@ theorem contributions_meaning (dependencies : List Dependency) (step : Step)
             [(scatter label axes output,scalar value * coefficient)])
         have folded := except_fold_reference _ reference (List.map termMeaning) ?_
           (List.range dependency.meaning.rows) [] terms h
-        · simpa only [reference] using folded
+        · exact folded
         · intro initial output result success
           unfold contractContribution at success
           obtain ⟨coefficient,hc,h⟩ := except_bind_success _ _ _ success
@@ -160,7 +160,7 @@ theorem contributions_meaning (dependencies : List Dependency) (step : Step)
             else entry dependency.meaning output (gather label axes) := by
             unfold dependencyCoefficient at hc
             cases adjoint
-            · simp only [Bool.false_eq_true,if_false] at raw_eq ⊢
+            · simp only [Bool.false_eq_true,ite_false] at raw_eq ⊢
               rw [raw_eq]
               rfl
             · exact Exact.scalar_conjugate_preserves _ _ (arithmetic_success _ _ hc)
@@ -169,9 +169,8 @@ theorem contributions_meaning (dependencies : List Dependency) (step : Step)
             simp only [pure,Except.pure,Except.ok.injEq] at h
             subst result
             have eq := beq_iff_eq.mp zero
-            simp only [reference,← raw_eq,eq,beq_self_eq_true,if_true]
+            simp only [reference,← raw_eq,eq,beq_self_eq_true,ite_true]
           · rename_i nonzero
-            simp only [pure_bind] at h
             obtain ⟨scaled,hm,h⟩ := except_bind_success _ _ _ h
             have multiplied := Exact.scalar_mul_preserves _ _ _ (arithmetic_success _ _ hm)
             simp only [pure,Except.pure,Except.ok.injEq] at h

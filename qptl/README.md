@@ -8,7 +8,7 @@ direct package dependency is mathlib. [QPTL scope and milestones](https://github
 ## Build and test
 
 With elan installed, run these commands in `qptl/`. The toolchain and Lake
-manifest pin Lean and mathlib to 4.30.0.
+manifest pin Lean and mathlib to 4.35.0.
 
 ```sh
 lake build
@@ -28,7 +28,7 @@ lake exe cache get Mathlib.CategoryTheory.CommSq Mathlib.CategoryTheory.Monoidal
 
 ## API documentation
 
-The separate `docbuild/` workspace pins doc-gen4 to its Lean 4.30.0 release
+The separate `docbuild/` workspace pins doc-gen4 to its Lean 4.35.0 release
 and uses this checkout of QPTL. Its own lockfile keeps the documentation tools
 out of QPTL's library dependencies and the production verifier. Install elan
 and a C compiler, then run from `qptl/`:
@@ -58,7 +58,7 @@ When deliberately updating doc-gen4, keep its release aligned with QPTL's
 Lean toolchain, update its pinned revision, and regenerate only this workspace's
 lockfile with `MATHLIB_NO_CACHE_ON_UPDATE=1 lake update doc-gen4` from
 `docbuild/`. Review the lockfile and leave the parent package pins unchanged.
-See the [doc-gen4 setup guide](https://github.com/leanprover/doc-gen4/blob/v4.30.0/README.md).
+See the [doc-gen4 setup guide](https://github.com/leanprover/doc-gen4/blob/v4.35.0/README.md).
 
 ## Prove a composition
 

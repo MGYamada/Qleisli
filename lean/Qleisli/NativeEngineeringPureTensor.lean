@@ -40,8 +40,8 @@ theorem reindex_norm {I I' O O' : Type}
     [Fintype I] [Fintype I'] [Fintype O] [Fintype O']
     (input : I ≃ I') (output : O ≃ O') (matrix : Matrix O' I' ℂ) :
     ‖operator (fun row col => matrix (output row) (input col))‖ = ‖operator matrix‖ := by
-  rw [reindex_operator, LinearIsometry.norm_toContinuousLinearMap_comp,
-    ContinuousLinearMap.opNorm_comp_linearIsometryEquiv]
+  rw [reindex_operator, LinearIsometry.norm_toContinuousLinearMap_comp]
+  exact ContinuousLinearMap.opNorm_comp_linearIsometryEquiv (operator matrix) (coordinates input)
 
 /-- Exact.Matrix.tensor places the first component in the low coordinate. -/
 def lowEquiv (m n : Nat) : Fin m × Fin n ≃ Fin (m*n) :=

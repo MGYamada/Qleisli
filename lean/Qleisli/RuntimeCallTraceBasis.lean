@@ -103,7 +103,7 @@ private theorem lift_sum (parent child spectators after localAfter inputWires ou
       apply Qleisli.Exact.sum_map_congr
       intro high _
       by_cases same : environment = high
-      · rw [if_pos same]
+      · rw [ite_eq_left same]
         simp only [term,same,and_true]
       · simp [term,same]
     _ = _ := by

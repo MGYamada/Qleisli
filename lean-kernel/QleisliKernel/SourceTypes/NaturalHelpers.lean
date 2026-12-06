@@ -35,11 +35,11 @@ private def premiseLoop {meaning : Valuation → Prop} (context : Context meanin
     Nat → (pending : List Numeric) →
       WorkM (Established (∀ values,meaning values → NumericsTruth pending
         (NaturalSubstitute.replacementValues replacements values))) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse pending => do
-    Finite.exactWork (Exact.charge 1)
+  Nat.rec (fun _ => throw .limit) (fun _ recurse pending =>
+    Finite.exactWork (Exact.charge 1) >>= fun _ =>
     match pending with
-    | [] => return ⟨by intro _ _ _ member; cases member⟩
-    | fact :: rest =>
+    | [] => pure ⟨by intro _ _ _ member; cases member⟩
+    | fact :: rest => do
       let a ← NaturalSubstitute.substitute variables fact.left replacements
       let b ← NaturalSubstitute.substitute variables fact.right replacements
       let proved ← implies context a.form fact.comparison b.form

@@ -207,6 +207,25 @@ class SourceChecksTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'toolchain mismatch'):
                         checks.toolchain(spec, {})
 
+    def test_native_source_checks_require_the_approved_lean_build(self):
+        spec = checks.describe("native-runtime")
+        self.assertEqual(spec["environment"]["ELAN_TOOLCHAIN"], "leanprover/lean4:v4.35.0")
+        probe = spec["tools"]["lean"]
+        approved = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+        for target in ("x86_64-unknown-linux-gnu", "arm64-apple-darwin24.6.0"):
+            current = f"Lean (version 4.35.0, {target}, commit {approved}, Release)"
+            for version in (current, current.replace("4.35.0", "4.30.0"),
+                            current.replace(approved, "a" * 40)):
+                with self.subTest(version=version), patch.object(
+                        checks.subprocess, "run",
+                        return_value=subprocess.CompletedProcess([], 0, version, "")):
+                    if version == current:
+                        self.assertEqual(checks.toolchain({"tools": {"lean": probe}}, {})["lean"]["version"],
+                                         current)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "toolchain mismatch"):
+                            checks.toolchain({"tools": {"lean": probe}}, {})
+
     def test_repository_checks_keep_prior_coverage_and_separate_continuity(self):
         commands = checks.plan('repository-integrity')
         codec = ['python3', 'scripts/test_current_metadata.py']

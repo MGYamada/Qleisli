@@ -176,7 +176,8 @@ theorem actual_root_finish {artifact owner name arguments request prepared order
   have outputs := body.checked.outputs.rawOutputs
   rw [body.checked.outputs.originalOwners] at outputs
   have tokens : body.root.program.outputs = body.checked.owners.bindings.map (fun binding => binding.port.token) := by
-    simpa only [RuntimeSourceBoundary.returnedOwners,List.map_map] using outputs.symm
+    rw [RuntimeSourceBoundary.returnedOwners,List.map_map] at outputs
+    exact outputs.symm
   obtain ⟨output⟩ := RuntimeBoundaryFrameEvidence.outputs_frame body.checked.outputs
   refine ⟨reference,?_,output,fun joint row bound ref =>
     reorder_packed output body.root.dependencies (final_axes_permutation _ checked.state) joint row bound ref⟩

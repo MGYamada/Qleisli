@@ -88,7 +88,7 @@ theorem circuitMatrix_pull (dependencies : List Dependency) (circuit : Circuit)
       Nat.div_eq_of_lt columnBound, Nat.zero_add]
   rw [actualEq]
   simpa only [entry, Matrix.entry, List.getElem?_map, List.getElem?_range, indexBound,
-    if_true, Option.map_some, Option.getD_some, indexMod, indexDiv,
+    ite_true, Option.map_some, Option.getD_some, indexMod, indexDiv,
     List.getElem?_eq_getElem columnIn] using coefficient
 
 #print axioms circuitMatrix_pull

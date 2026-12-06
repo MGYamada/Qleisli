@@ -57,7 +57,9 @@ theorem child_endpoints_of_reads {dependencies childProgram}
   have before := RuntimeAdjacentSlices.checkOps_unique all childRead
   have empty : RuntimeInterval.Computed
       (Raw.Observation.checkOps dependencies 65 native.before []) native.after := by
-    simpa only [List.take_zero] using native.intervalRead
+    have read := native.intervalRead
+    simp only [List.take_zero] at read
+    exact read
   exact ⟨before,(RuntimeAdjacentSlices.checkOps_unique empty
     (RuntimeIntervalStates.empty_read dependencies 64 native.before native.history.1)).trans before⟩
 

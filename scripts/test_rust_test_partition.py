@@ -20,7 +20,7 @@ ROOT = Path('/reviewed/root')
 
 def commands(group='rust-latest', rest=('alpha',)):
     """Build independent literal command fixtures, including unchanged followups."""
-    cargo = ['cargo', '+1.98.1'] if group == 'rust-latest' else ['python3', 'scripts/run_msrv.py']
+    cargo = ['cargo', '+1.99.1'] if group == 'rust-latest' else ['python3', 'scripts/run_msrv.py']
     native = ['python3', 'scripts/run_kernel_tests.py', '--']
     scheduler = ['python3', 'scripts/run_rust_tests.py', '--workers', '2', '--record', '{record}', '--']
     before = [cargo + ['fmt', '--check']] if group == 'rust-latest' else []
@@ -152,7 +152,7 @@ class PartitionTests(unittest.TestCase):
     def test_native_wrapper_pin_categories_and_guard_order_cannot_change(self):
         mutations = []
         value = commands(); value[2] = value[2][3:]; mutations.append(value)
-        value = commands(); value[2][value[2].index('+1.98.1')] = '+1.85.0'; mutations.append(value)
+        value = commands(); value[2][value[2].index('+1.99.1')] = '+1.85.0'; mutations.append(value)
         value = commands(); value[2][value[2].index('--workers') + 1] = '4'; mutations.append(value)
         value = commands(); value[4].remove('--benches'); mutations.append(value)
         value = commands(); value[1], value[2] = value[2], value[1]; mutations.append(value)

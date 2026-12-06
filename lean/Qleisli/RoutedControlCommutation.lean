@@ -126,16 +126,16 @@ theorem sector_fibre_exchange {B A C S I Ref : Type}
   · intro b a c s b' a' c' s'
     by_cases diagonal : b = b' ∧ c = c' ∧ s = s'
     · obtain ⟨rfl,rfl,rfl⟩ := diagonal
-      rw [if_pos ⟨rfl,rfl,rfl⟩]
+      rw [ite_eq_left ⟨rfl,rfl,rfl⟩]
       exact firstFibre b a a' c s
-    · rw [if_neg diagonal]
+    · rw [ite_eq_right diagonal]
       exact not_ne_iff.mp (fun nonzero => diagonal (firstSupport b a c s b' a' c' s' nonzero))
   · intro b a c s b' a' c' s'
     by_cases diagonal : b = b' ∧ a = a' ∧ s = s'
     · obtain ⟨rfl,rfl,rfl⟩ := diagonal
-      rw [if_pos ⟨rfl,rfl,rfl⟩]
+      rw [ite_eq_left ⟨rfl,rfl,rfl⟩]
       exact secondFibre b a c c' s
-    · rw [if_neg diagonal]
+    · rw [ite_eq_right diagonal]
       exact not_ne_iff.mp (fun nonzero => diagonal (secondSupport b a c s b' a' c' s' nonzero))
 
 theorem permutation_sandwich {I : Type} [Fintype I] [DecidableEq I]
@@ -220,6 +220,7 @@ theorem permutation_mul {I : Type} [Fintype I] [DecidableEq I] (a b : I ≃ I) :
     permutation (a.trans b) = permutation b * permutation a := by
   ext output input
   simp [permutation,Matrix.mul_apply,Equiv.trans_apply]
+  rfl
 
 theorem spine_product {I : Type} [Fintype I] [DecidableEq I]
     (a b : I ≃ I) (A B : Matrix I I ℂ) :
@@ -299,7 +300,8 @@ theorem stage_evaluates (leaves : HierarchicalFiniteEvaluation.Leaves Operator)
   simp only [HierarchicalFiniteEvaluation.physical] at *
   simp [hp] at control
   simp [control,renameMore] at step
-  simpa [step,restMore,Stage.operator,Stage.stepOperator] using tensor
+  simp [step,restMore] at tensor
+  exact tensor
 
 theorem step_matrix (s : Stage) (n N : Nat) (provider rename : Operator)
     (widths : s.Widths n N) (ready : HierarchicalWiring.At (n+1) (List.range (n+1)) rename) :
@@ -361,7 +363,8 @@ theorem spine_evaluates (leaves : HierarchicalFiniteEvaluation.Leaves Operator)
     .sequence [s.enter,s.first.tensor,s.middle,s.second.tensor,s.leave] bound.1
     (by simp [physicalCode,bound.2.1])
   simp only [HierarchicalFiniteEvaluation.physical] at *
-  simpa [Spine.operator,first,second,enterMore,middleMore,leaveMore] using root
+  simp [first,second,enterMore,middleMore,leaveMore] at root
+  exact root
 
 theorem spine_matrix (s : Spine) (N n m : Nat)
     (U V renameA restA renameB restB enter middle leave : Operator)

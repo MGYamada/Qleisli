@@ -56,7 +56,7 @@ private theorem named_child_flow {artifact root mode fuel program block step}
     obtain ⟨_,_,_,flow,_⟩ := RuntimeNamedChildRuns.core_flow artifact root mode fuel
       .localScope (.whole body controlled) path scope.program request plan _ scope.visible.ssa
       scope.prepared.block (result,receipts) ⟨afterInput,afterChild,childRead⟩
-    exact ⟨by simpa only [named_stepList_ofList] using flow.literal,pure_steps_ordinary flow.ordinary⟩
+    exact ⟨(named_stepList_ofList result.steps).symm ▸ flow.literal,pure_steps_ordinary flow.ordinary⟩
 
 private theorem singleton_at {dependencies program block start stop step}
     (partition : @Partition dependencies program block start [step] stop) : At start stop step := by

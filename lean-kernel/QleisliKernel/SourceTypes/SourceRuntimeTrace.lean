@@ -166,7 +166,8 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
           ([] : List (String × String)),startContext)
       let evaluateSelection (originalTokens : List LocatedToken) (parsed : QuantumMatch.Parsed)
           (original : QuantumMatch.parse originalTokens = .ok (parsed,[]))
-          (selectorTree : SourceSyntax.Tree parsed.selector) (targetTree : SourceSyntax.Tree parsed.target) := do
+          (selectorTree : SourceSyntax.Tree parsed.selector) (targetTree : SourceSyntax.Tree parsed.target) :
+          Finite.WorkM (Outcome sources owner environment × SourceContext.Context sources owner) := do
         let (first,context) ← recurse naturals held scope nextOrdinal environment selectorTree context
         let [.owner selector] := first.value | throw .request
         let (last,context) ← recurse naturals (held ++ [selector]) scope first.nextOrdinal first.remaining targetTree context
@@ -175,8 +176,8 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
         Finite.guard (selector.ordinal != target.ordinal &&
           QuantumSequence.armsAllowed scope signature.operationNames parsed.arms) .request
         let references := selector :: held ++ owners last.remaining
-        let offsets ← (List.finRange parsed.arms.length).mapM fun index => do
-          let written := parsed.arms[index]
+        let offsets ← (List.finRange parsed.arms.length).mapM fun (index : Fin parsed.arms.length) => do
+          let written : QuantumMatch.Arm := parsed.arms[index]
           if written.operation.head?.map (·.text) != some "{" then return ([],[])
           Finite.exactWork (Exact.charge (SourceTrace.Meter.syntaxWork written.operation))
           -- These keywords only decide whether an early traversal is needed.
@@ -597,7 +598,7 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
         Finite.exactWork (Exact.charge (8*(index+1)))
         return (← outcome environment [.ordinary [.bit] (.field (2^index) 2 expression)]
           result.remaining result.allocated result.consumed result.nextOrdinal result.tracedEvents result.staticRows,context)
-      | .move tokens _ _ =>
+      | .move _ _ _ =>
         Finite.exactWork (Exact.charge (SourceTrace.Meter.moveWork tokens []+16*environmentCells environment))
         let (value,remaining) ← adapt (move tokens environment)
         return (← outcome environment value remaining [] [] nextOrdinal Events.empty,context)
@@ -645,11 +646,11 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
           | .and,[first,second] => pure (.and first second)
           | _,_ => throw "ordinary Boolean arity")
         return (← outcome environment [.ordinary [.bit] expression] remaining allocated consumed ordinal events rows,context)
-      | .selection tokens parsed original =>
+      | .selection _ parsed original =>
         let selector ← adapt (SourceSyntax.read (parsed.selector.length+1) 0 false parsed.selector)
         let target ← adapt (SourceSyntax.read (parsed.target.length+1) 0 false parsed.target)
         evaluateSelection tokens parsed original selector target
-      | .selectionExpression tokens parsed original selectorTree targetTree =>
+      | .selectionExpression _ parsed original selectorTree targetTree =>
         evaluateSelection tokens parsed original selectorTree targetTree
       | .basis written inputTree bodyTree =>
         let (inputResult,context) ← recurse naturals held scope nextOrdinal environment inputTree context

@@ -1614,7 +1614,7 @@ private def rejectOuterChain {artifact catalogue context description graph imple
     {paired : @RuntimeClosedSubject.Paired artifact catalogue context description graph implementations references prepared root requested
       checked native index cursor terminal}
     (other : SourceRuntimeContext.NamedEvent artifact.sources "main")
-    (chain : RuntimeForwardedSupply.Chain binding transport paired) : WorkM Unit := do
+    (chain : RuntimeForwardedSupply.Chain binding transport paired) : WorkM Unit :=
   match chain with
   | .direct .. => throw .invalid
   | .formal hop _ _ => rejectCrossedOuterSupply other hop.supply
@@ -1626,7 +1626,7 @@ private def rejectForwardedChain {artifact catalogue context description graph i
     {paired : @RuntimeClosedSubject.Paired artifact catalogue context description graph implementations references prepared root requested
       checked native index cursor terminal}
     (other : SourceRuntimeContext.NamedEvent artifact.sources "main")
-    (chain : RuntimeForwardedSupply.Chain binding transport paired) : WorkM Unit := do
+    (chain : RuntimeForwardedSupply.Chain binding transport paired) : WorkM Unit :=
   match chain with
   | .direct .. => throw .invalid
   | .formal _ _ tail => rejectOuterChain other tail
@@ -1921,7 +1921,7 @@ private def checkFourLevelChain {artifact catalogue context description graph im
     {paired : @RuntimeClosedSubject.Paired artifact catalogue context description graph implementations references prepared root requested
       checked native index cursor terminal}
     (fault : TailFault) (chain : RuntimeForwardedSupply.Chain binding transport paired) :
-    WorkM (List (List TailNodeView)) := do
+    WorkM (List (List TailNodeView)) :=
   match chain with
   | .direct .. => throw .invalid
   | .formal hop inside _ =>

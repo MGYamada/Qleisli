@@ -56,7 +56,7 @@ theorem bit_write (label axis replacement query : Nat) (bound : replacement < 2)
     rw [← write_pack label axis replacement bound] at actual
     have old := FiniteRestriction.bit_selector axis (label % 2^axis) (label / 2^axis) query before
     rw [original] at old
-    rw [if_neg (Nat.ne_of_lt before)]
+    simp only [Nat.ne_of_lt before, ite_false]
     exact actual.trans old.symm
   · have index : axis+(query-axis) = query := by omega
     have actual := FiniteRestriction.bit_target axis (label % 2^axis)
@@ -70,10 +70,11 @@ theorem bit_write (label axis replacement query : Nat) (bound : replacement < 2)
     rw [upper] at previous
     rw [previous] at old
     by_cases same : query = axis
-    · simpa only [same,Nat.sub_self,if_pos rfl] using actual
+    · simp only [same,Nat.sub_self,ite_true] at actual ⊢
+      exact actual
     · have different : query-axis ≠ 0 := by omega
-      rw [if_neg different] at actual old
-      rw [if_neg same]
+      simp only [different,ite_false] at actual old
+      simp only [same,ite_false]
       exact actual.trans old.symm
 
 end QleisliKernel.FiniteRestriction.BitUpdate

@@ -321,12 +321,12 @@ jobs:
         id: cargo-cache
         uses: ./.github/actions/cargo-archives
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
           enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
       - name: Install the tested Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
       - name: Install independent validators
         run: |
           sudo apt-get update
@@ -335,7 +335,7 @@ jobs:
           /tmp/qleisli-interop-validation/bin/pip install -r scripts/interop-validation-requirements.txt
           /tmp/qleisli-interop-validation/bin/pip install -r scripts/qir-reader-requirements.txt
           /tmp/qleisli-interop-validation/bin/pip install --no-deps ./python
-      - run: cargo +1.98.1 build --example interop --bin qleisli
+      - run: cargo +1.99.1 build --example interop --bin qleisli
       - name: Independently parse OpenQASM and verify QIR with LLVM
         run: /tmp/qleisli-interop-validation/bin/python scripts/test_interop_external.py target/debug/examples/interop --llvm-as llvm-as-18 --opt opt-18
       - name: Installed Python API and independently authored QIR input
@@ -465,21 +465,21 @@ jobs:
       dependency-cache: ${{ steps.cargo-cache.outputs.status }}
     runs-on: ubuntu-latest
     env:
-      RUSTUP_TOOLCHAIN: 1.98.1
+      RUSTUP_TOOLCHAIN: 1.99.1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Restore dependency archives
         id: cargo-cache
         uses: ./.github/actions/cargo-archives
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
           enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
       - name: Install the tested Rust toolchain for native host comparisons
         uses: ./.github/actions/rust-toolchain
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
       - name: Fetch Rust dependencies before offline native host comparisons
-        run: cargo +1.98.1 fetch
+        run: cargo +1.99.1 fetch
       - name: Prepare the required native acceptance runtime
         uses: ./.github/actions/native-runtime
       - name: Check sparse exact scalar addition and canonical transfer
@@ -607,15 +607,15 @@ jobs:
         id: cargo-cache
         uses: ./.github/actions/cargo-archives
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
           enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
       - name: Install the tested Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
           set-default: 'true'
       - name: Fetch package dependencies before offline distribution checks
-        run: cargo +1.98.1 fetch
+        run: cargo +1.99.1 fetch
       - name: Verify package, archive, installation and research
         id: distribution
         run: python3 scripts/check_distribution.py --package-only --report "$RUNNER_TEMP/distribution-evidence/qleisli-distribution.json" --target-dir "$RUNNER_TEMP/qleisli-distribution-target"
@@ -644,7 +644,7 @@ jobs:
       - name: Install the tested Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
           set-default: 'true'
       - name: Prepare the audited checker from this checkout
         uses: ./.github/actions/native-runtime
@@ -691,7 +691,7 @@ jobs:
       - name: Install the tested Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
           set-default: 'true'
       - name: Prepare the audited checker from this checkout
         uses: ./.github/actions/native-runtime

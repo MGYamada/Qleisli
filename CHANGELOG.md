@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Pin Rust 1.99.1 for primary build and CI lanes. Keep Rust 1.85.0 as the
+  separately tested Cargo compatibility floor (#469).
 - Reuse a bounded Lean request stream during ordinary project compilation on
   Unix. Every native decision still binds its exact request, and the compiler
   checks the worker's exit before returning a result (#274).
@@ -77,6 +79,8 @@ development milestones from the scope of their evidence.
   comparing the historical acceptance corpus (#275).
   Distinguish malformed QIRF from invalid dependency graphs and replay the
   native and CLI diagnostics for all 294 historical disagreements.
+- Report native exact-arithmetic capacity exhaustion as a localized source
+  limit for function contract applications (#278).
 
 - **Breaking, MINOR-classified for v0.3.1.** Retire public `std::basis` and
   replace `xor2` and `and2` with the ordinary `xor` and `and` Bit operators.

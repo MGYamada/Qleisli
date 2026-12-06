@@ -194,7 +194,8 @@ theorem original_branch_classical_join {sources rootOwner rootName caller name d
       original_merge_agrees action reference choice item computed proof.1 proof.2.1 proof.2.2)
   refine ⟨results,?_,related⟩
   rw [actualStep,ran]
-  simpa only [List.map_id] using merged
+  simp only [List.map_id] at merged
+  exact merged
 
 #print axioms original_merge_agrees_with_inherited
 #print axioms original_merge_agrees

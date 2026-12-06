@@ -112,6 +112,8 @@ structure SelectionCodes {dependencies program block start count}
   outputRead : RuntimeInterval.Computed
     (Carrier.ownerCode [⟨owners.returned.second.port,target.basis⟩]) outputCode
 
+-- Selection witnesses prove accessibility by structural induction.
+set_option genSizeOf false in
 mutual
 inductive Node (dependencies : List Semantics.Finite.Dependency) :
     (program : Semantics.Observation.Program) → RuntimeInterval.Block dependencies program → Type where
@@ -407,6 +409,8 @@ structure RoutedAccess {dependencies program} (block : RuntimeInterval.Block dep
     (RuntimeExclusiveAction.selectedState opening) childHistory childRetired source.checked.summary.value
   closed : RuntimeExclusiveAction.BranchClosed opening frame boundary.after event.consumed childOrdinary
 
+-- Selection witnesses prove accessibility by structural induction.
+set_option genSizeOf false in
 mutual
 /-- The common loop records every actual mixed interval. Pure composition
 continues to consume only its pure islands and requires complete pure coverage;
@@ -530,14 +534,14 @@ private def consumeOperationChild {artifact : Artifact} {root : Validity.Root} {
       execution.queries.GraphData event.operation.graph (SourceRuntimeScope.applicationDemand controlled) (.application event) → Bool →
       WorkM (Semantics.Exact.Matrix × List (Island root.dependencies) × execution.queries.Cursor × List execution.Receipt))
     (operation : RuntimeBodyQueries.Operation execution.queries event controlled) :
-    WorkM (Semantics.Exact.Matrix × List (Island root.dependencies) × List execution.Receipt) := do
+    WorkM (Semantics.Exact.Matrix × List (Island root.dependencies) × List execution.Receipt) :=
   match execution,consume,operation with
-  | .fresh _,consume,operation =>
+  | .fresh _,consume,operation => do
     let (expected,children,remaining,performed) ← consume
       (RuntimeBodyPlan.Queues.ofContext operation.child) () (!operation.child.references.isEmpty)
     guard (remaining.bodies.isEmpty && remaining.references.isEmpty) .request
     pure (expected,children,performed)
-  | .planned _ _,consume,operation =>
+  | .planned _ _,consume,operation => do
     let ⟨references,_,graph⟩ := operation.graph
     let (expected,children,_,performed) ← consume () ⟨operation.child.bodies,references,graph⟩ true
     pure (expected,children,performed)
@@ -838,16 +842,16 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
         (site : RuntimeGraphOperation.Site siteOwner siteName origin)
         (requests : List RuntimeProviderHeader.Request)
         (references : List (List RuntimeProviderHeader.Request)) :
-        WorkM (Semantics.Exact.Matrix × List (Island dependencies) × List operations.Receipt) := do
+        WorkM (Semantics.Exact.Matrix × List (Island dependencies) × List operations.Receipt) :=
       match operations with
-      | .extended continuation =>
+      | .extended continuation => do
         let call : RuntimeGraphOperation.Request artifact := ⟨context,description,graph,requested,requests,references,origin⟩
         let checked ← NaturalAffine.witness (continuation.read call)
         exactWork (Exact.charge 8)
         let receipt : RuntimeGraphOperation.CheckedReceipt continuation :=
           ⟨call,⟨rootOwner,rootName,siteOwner,siteName,sitePath,site⟩,checked.val,by with_reducible exact checked.property⟩
         return (continuation.action checked.val,continuation.obligations checked.val,[receipt])
-      | .strict =>
+      | .strict => do
         guard references.isEmpty .request
         let paths ← RuntimeOperationPaths.read graph root requested requests
         let children ← paths.bodies.mapM fun {_} {headerRequest} header _ native => do
@@ -870,9 +874,9 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
         (site : RuntimeGraphOperation.Site siteOwner siteName origin)
         (cursor : execution.queries.Cursor)
         (data : execution.queries.GraphData graph requested origin) (explicit : Bool) :
-        WorkM (Semantics.Exact.Matrix × List (Island dependencies) × execution.queries.Cursor × List execution.Receipt) := do
+        WorkM (Semantics.Exact.Matrix × List (Island dependencies) × execution.queries.Cursor × List execution.Receipt) :=
       match execution with
-      | .fresh operations =>
+      | .fresh operations => do
         let occurrences ← StaticOperation.readOccurrences description
         let count := (RuntimeProviderHeaders.providerIndices description occurrences).length
         guard (count ≤ cursor.bodies.length) .request
@@ -884,7 +888,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
         let (logical,checked,receipts) ← checkFreshOperation operations childRun graph requested origin sitePath site
           (cursor.bodies.take count) group
         pure (logical,checked,{cursor with bodies := cursor.bodies.drop count, references},receipts)
-      | .planned preparation continuation =>
+      | .planned preparation continuation => do
         let ⟨implementations,references,plan⟩ := data
         let call : RuntimeGraphOperation.Request artifact :=
           ⟨context,description,graph,requested,implementations,references,origin⟩
@@ -938,8 +942,8 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
         let readOwners := RuntimeOwnerTransition.read interval callerFrame.bindings
         let continuation (owners : RuntimeOwnerTransition.Checked interval callerFrame.bindings) :
             RuntimeStructuralAction.SourceState := {before with bindings := owners.after.bindings}
-        match event,data,origin with
-        | .primitive event,data,origin =>
+        return ← (match event,data,origin with
+        | .primitive event,data,origin => do
           if structural then
             let action ← RuntimeStructuralAction.read block position.start position.count event before
             let node : Node dependencies program block := .structural action
@@ -956,16 +960,16 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
             let (after,node) ← primitiveAt interval history boundFrame (.primitive event) (some ⟨position,rfl,rfl,origin⟩)
             return (after,retired,ordinary,actions ++ [node],steps ++ [.pure node],
               obligations,position.start+position.count,sourceCursor,receipts)
-        | .phase event,data,origin =>
+        | .phase event,data,origin => do
           let (after,node) ← primitiveAt interval history boundFrame (.phase event) (some ⟨position,rfl,rfl,origin⟩)
           return (after,retired,ordinary,actions ++ [node],steps ++ [.pure node],
             obligations,position.start+position.count,sourceCursor,receipts)
-        | .registerPrimitive event,data,origin =>
+        | .registerPrimitive event,data,origin => do
           let action ← RuntimeRegisterAction.read interval event before
           let node : Node dependencies program block := .register ⟨position,rfl,rfl,origin⟩ action
           return (action.after,retired ++ event.consumed,ordinary,actions ++ [node],steps ++ [.pure node],
             obligations,position.start+position.count,sourceCursor,receipts)
-        | .basis event,data,origin =>
+        | .basis event,data,origin => do
           let sourceBody ← RuntimeBodyQueries.readBasis execution.queries source event position data
           let action ← RuntimeBasisAction.read event interval before
           let node : Node dependencies program block :=
@@ -974,7 +978,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
           let consumed := if event.input == event.output then [] else [event.input]
           return (after,retired ++ consumed,ordinary,actions ++ [node],steps ++ [.pure node],
             obligations,position.start+position.count,sourceCursor,receipts)
-        | .computed event children,data,origin =>
+        | .computed event children,data,origin => do
           let finish output node :=
             let after := RuntimeComputedPredicate.continued event before output
             pure (after,retired ++ event.body.consumed ++ [event.returned.auxiliary],ordinary,actions ++ [node],steps ++ [.pure node],
@@ -994,7 +998,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
             | .inr prepared =>
               let action ← RuntimeCertifiedComputed.read prepared interval before
               finish action.literal.output (.certifiedComputed interval ⟨position,rfl,rfl,origin⟩ prepared action)
-        | .workspace event children,data,origin =>
+        | .workspace event children,data,origin => do
           let prepared ← RuntimeBodyQueries.readWorkspace execution.queries source event children position data
           let action ← RuntimeWorkspace.readLiteral prepared interval before
           let map ← RuntimeWorkspace.readCallerMap action root.receipts
@@ -1002,7 +1006,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
           let retired := retired ++ event.body.consumed ++ (if event.fresh then [event.scratchOut] else [])
           return (action.continuation,retired,ordinary,actions ++ [node],steps ++ [.pure node],
             obligations,position.start+position.count,sourceCursor,receipts)
-        | .named event,data,_ =>
+        | .named event,data,_ => do
           let named ← RuntimeBodyQueries.readNamed execution.queries source event position sourceCursor data
           let child := named.context
           let original := named.body
@@ -1059,7 +1063,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
               return (boundary.after,retired ++ event.consumed,nested.ordinary,actions,steps ++ [step],
                 obligations ++ nested.obligations,position.start+position.count,sourceCursor,receipts ++ childReceipts)
           else throw .request
-        | .conditional event thenEvents elseEvents,data,_ =>
+        | .conditional event thenEvents elseEvents,data,_ => do
           match mode with
           | .pureBody => throw .request
           | .runtimeBody =>
@@ -1085,7 +1089,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
                 obligations ++ left.islands ++ right.islands,position.start+position.count,selected.cursor,
                 receipts ++ leftReceipts ++ rightReceipts)
             else throw .request
-        | .operation event,data,_ =>
+        | .operation event,data,_ => do
           let operation ← RuntimeBodyQueries.readOperation execution.queries source event position sourceCursor data
           if caller : event.callerName = name then
             let (expected,children,performed) ← consumeOperationChild execution event source.requiresControl
@@ -1104,7 +1108,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
               let after := RuntimeRectangularOperation.continued before checked.source.input checked.source.output checked.returned
               finish after (retired ++ event.consumed) (.rectangularOperation checked)
           else throw .request
-        | .transform event,data,_ =>
+        | .transform event,data,_ => do
           let transformed ← RuntimeBodyQueries.readTransform execution.queries source event position sourceCursor data
           let forward ← RuntimeTransformAction.readForward artifact dependencies transformed.request
           let body := transformed.request.source
@@ -1119,7 +1123,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
             forward child.history.bindings logical owners action (Nodes.ofList child.actions)
           return (owners.after,retired ++ event.consumed,ordinary,actions ++ [node],steps ++ [.pure node],
             obligations ++ child.islands,position.start+position.count,transformed.cursor,receipts ++ performed)
-        | .selection event,data,_ =>
+        | .selection event,data,_ => do
           let selector := event.selector
           let target := event.target
           let owners ← RuntimeOwnerTransition.read interval callerFrame.bindings
@@ -1171,16 +1175,16 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
                   cursor,receipts ++ inlineCheck.receipts))
               mixed.arms (initial mixed.cursor)
             finish table mixed.site result (fun arm => match arm with | .inline .. => true | .operation _ => false)
-        | _,_,_ =>
+        | _,_,_ => do
           let _ ← readOwners
-          throw .request
+          throw .request)
     let step : (event : SourceRuntimeContext.Event artifact.sources owner) → (position : Position) →
         RuntimeSourceEvent.Origin event position → execution.queries.EventData source event position →
         QueryState dependencies program block execution.queries.Cursor execution.Receipt →
           WorkM (QueryState dependencies program block execution.queries.Cursor execution.Receipt) :=
-      fun event position origin data state => do
+      fun event position origin data state =>
         match event,data,origin with
-        | .exclusive access child,data,origin =>
+        | .exclusive access child,data,origin => do
           let size := RuntimeExclusiveAction.routeCount access
           guard (size ≤ position.start && child.effect == .unitary &&
             child.callOffset == some position.offset && position.offset == access.written.parsed.calleeOffset) .request
@@ -1213,9 +1217,9 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
         RuntimeSourceEvent.At (source.events.zip request.positions) event position →
         execution.queries.EventData source event position →
         QueryState dependencies program block execution.queries.Cursor execution.Receipt →
-          WorkM (QueryState dependencies program block execution.queries.Cursor execution.Receipt) := fun event position entry data state => do
+          WorkM (QueryState dependencies program block execution.queries.Cursor execution.Receipt) := fun event position entry data state =>
         match event,data,entry with
-        | .staticConditional event children,data,entry =>
+        | .staticConditional event children,data,entry => do
           let (_,_,_,_,_,_,_,incomingSourceCursor,_) := state
           let pureOnly := match mode with | .pureBody => true | .runtimeBody => false
           let actual ← NaturalAffine.witness (RuntimeBodyQueries.readStatic execution.queries source event children position
@@ -1245,7 +1249,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
           let _ ← RuntimeStaticPrimitive.readContinuationAfter sequence interval before after retired afterRetired
             source.suspended
           return result
-        | .staticFold event iterations,data,entry =>
+        | .staticFold event iterations,data,entry => do
           let (_,_,_,_,_,_,_,incomingSourceCursor,_) := state
           let selected ← RuntimeBodyQueries.readFold execution.queries source event iterations position incomingSourceCursor data
           let (history,retired,ordinary,actions,steps,obligations,cursor,_,receipts) ← advance state position.start

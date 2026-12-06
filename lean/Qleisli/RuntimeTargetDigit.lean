@@ -40,8 +40,8 @@ theorem update_digits {roles state checked} (frame : @Frame roles state checked)
     intro binding member
     by_cases same : binding = target
     · subst binding
-      simpa only [changed,if_pos rfl] using small
-    · simpa only [changed,if_neg same] using
+      simpa only [changed,ite_eq_left rfl] using small
+    · simpa only [changed,ite_eq_right same] using
         decode_bound order cards logical (cards_positive frame.owners) logicalBound binding member
   constructor
   · rw [← frame_volume frame]
@@ -126,7 +126,7 @@ theorem source_target_update
     apply encode_congr
     intro binding member
     have different : binding ≠ second := by intro equal; exact secondAbsent (equal ▸ member)
-    exact if_neg different
+    exact ite_eq_right different
   have oldPrefix : regroupIndex output wanted logical =
       digits first + 2*(digits second + 2*encode rest cards digits) := by
     change digits first + cards first*(digits second + cards second*encode rest cards digits) = _
@@ -136,7 +136,7 @@ theorem source_target_update
     rw [newEncoding]
     change changed first + cards first*(changed second + cards second*encode rest cards changed) = _
     rw [tail,firstCard,secondCard]
-    simp only [changed,if_neg firstDifferent,if_pos rfl]
+    simp only [changed,ite_eq_right firstDifferent,ite_eq_left rfl]
   have firstBound : digits first < 2 := by rw [← firstCard]; exact digitBounds first members.1
   have secondBound : digits second < 2 := by rw [← secondCard]; exact digitBounds second members.2
   have low : regroupIndex output wanted logical % 2 = digits first := by omega

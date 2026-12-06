@@ -35,7 +35,7 @@ theorem scatter_overwrite (base first second : Nat) (axes : List Nat) (unique : 
 
 private theorem bit_zero (label bits axis : Nat) (bound : label < 2^bits)
     (outside : bits ≤ axis) : bit label axis = 0 := by
-  have power : 2^bits ≤ 2^axis := by gcongr; norm_num
+  have power : 2^bits ≤ 2^axis := by gcongr
   simp [bit,Nat.div_eq_of_lt (Nat.lt_of_lt_of_le bound power)]
 
 /-- Gather the same exact ordered axes after their literal overwrite. This

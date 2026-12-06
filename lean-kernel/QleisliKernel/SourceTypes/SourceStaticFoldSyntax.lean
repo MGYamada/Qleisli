@@ -91,27 +91,30 @@ private def splitYield {fuel : Nat} (prepared : StatementSyntax.Prepared fuel) :
         if statement.leading.isEmpty then throw "empty static fold statement"
         next statement.suffix ((statement.leading ++ [statement.delimiter])::steps))
 
-def read (tokens : List LocatedToken) : Except String (Checked tokens) := do
-  let keyword :: marker :: index :: inToken :: originalTail := tokens | throw "missing original static fold header"
-  let (start,rangeFirst,rest) ← SourceControlSyntax.delimiter "." originalTail
-  let rangeLast :: rest := rest | throw "missing second range dot"
-  let (stop,carry,rest) ← NaturalSyntax.cut "carry" rest
-  let (pattern,equals,rest) ← SourceControlSyntax.delimiter "=" rest
-  let closing :: backwards := rest.reverse | throw "missing original static fold body"
-  let (initial,opening,body) ← splitBody (backwards.length + 1) 0 backwards []
-  let bodyFuel := body.length+1
-  let (steps,yieldToken,result,semicolon) ← splitYield (StatementSyntax.prepare bodyFuel) bodyFuel body []
-  let parts : Parts := ⟨keyword,marker,index,inToken,start,rangeFirst,rangeLast,stop,carry,
-    pattern,equals,initial,opening,steps,yieldToken,result,semicolon,closing⟩
-  if original : parts.render = keyword :: marker :: index :: inToken :: originalTail then
-    if spelling : parts.spelling = true then
-      match startRead : NaturalSyntax.read (parts.first.map (·.text)),
-          stopRead : NaturalSyntax.read (parts.last.map (·.text)),
-          patternRead : QuantumMoves.parsePattern 65 (parts.pattern.map (·.text)) with
-      | .ok first,.ok last,.ok carry =>
-        pure ⟨parts,original,spelling,first,startRead,last,stopRead,carry,patternRead⟩
-      | .error msg,_,_ | _,.error msg,_ | _,_,.error msg => throw msg
-    else throw "static fold spelling"
-  else throw "static fold original reconstruction"
+def read (tokens : List LocatedToken) : Except String (Checked tokens) :=
+  match tokens with
+  | keyword :: marker :: index :: inToken :: originalTail => do
+    let (start,rangeFirst,rest) ← SourceControlSyntax.delimiter "." originalTail
+    let rangeLast :: rest := rest | throw "missing second range dot"
+    let (stop,carry,rest) ← NaturalSyntax.cut "carry" rest
+    let (pattern,equals,rest) ← SourceControlSyntax.delimiter "=" rest
+    let closing :: backwards := rest.reverse | throw "missing original static fold body"
+    let (initial,opening,body) ← splitBody (backwards.length + 1) 0 backwards []
+    let bodyFuel := body.length+1
+    let (steps,yieldToken,result,semicolon) ← splitYield (StatementSyntax.prepare bodyFuel) bodyFuel body []
+    let parts : Parts := ⟨keyword,marker,index,inToken,start,rangeFirst,rangeLast,stop,carry,
+      pattern,equals,initial,opening,steps,yieldToken,result,semicolon,closing⟩
+    if original : parts.render = keyword :: marker :: index :: inToken :: originalTail then
+      if spelling : parts.spelling = true then
+        match startRead : NaturalSyntax.read (parts.first.map (·.text)),
+            stopRead : NaturalSyntax.read (parts.last.map (·.text)),
+            patternRead : QuantumMoves.parsePattern 65 (parts.pattern.map (·.text)) with
+        | .ok first,.ok last,.ok carry =>
+          pure ⟨parts,original,spelling,first,startRead,last,stopRead,carry,patternRead⟩
+        | .error msg,_,_ | _,.error msg,_ | _,_,.error msg => throw msg
+      else throw "static fold spelling"
+    else throw "static fold original reconstruction"
+  | _ => .error "missing original static fold header"
+
 
 end QleisliKernel.SourceTypes.SourceStaticFoldSyntax

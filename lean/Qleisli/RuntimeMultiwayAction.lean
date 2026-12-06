@@ -50,7 +50,9 @@ theorem selector_support
   let ordinal := originalOrdinal frame codes layouts literal index
   have coded : labels[ordinal.val]? = some
       (gather physical (codes.owners.returned.first.port.wires.map frame.interval.after.quantum.frame.idxOf)) := by
-    simpa only [layout] using support.2
+    have checked := support.2
+    rw [layout] at checked
+    exact checked
   rw [List.getElem?_eq_getElem ordinal.isLt] at coded
   exact Option.some.inj coded
 
@@ -75,7 +77,7 @@ theorem supported_ordinal
     simpa only [layout] using retained
   have equal := (selector_support frame codes layouts literal physical index nonzero).trans coordinate
   apply Fin.ext
-  apply (List.getElem?_inj (originalOrdinal frame codes layouts literal index).isLt unique).mp
+  apply (List.Nodup.getElem?_inj (originalOrdinal frame codes layouts literal index).isLt unique).mp
   rw [List.getElem?_eq_getElem (originalOrdinal frame codes layouts literal index).isLt,
     List.getElem?_eq_getElem ordinal.isLt]
   exact congrArg some equal
@@ -295,7 +297,7 @@ theorem supported_caller_action {Reference : Type}
   have rowBound : row < 2 := by
     change gather physical (codes.owners.returned.second.port.wires.map frame.interval.after.quantum.frame.idxOf) < 2
     rw [axisRead]
-    simpa only [List.length_cons,List.length_nil] using gather_bound physical [axis]
+    exact gather_bound physical [axis]
   have packed : gather physical (forestAxes frame.interval.after.quantum.frame codes.owners.returned.toList) =
       pack selectorBits labels[ordinal.val] row := by
     rw [axes,gather_append,length]
@@ -423,7 +425,7 @@ theorem padding_caller_action {Reference : Type}
   have rowBound : row < 2 := by
     change gather physical (codes.owners.returned.second.port.wires.map frame.interval.after.quantum.frame.idxOf) < 2
     rw [axisRead]
-    simpa only [List.length_cons,List.length_nil] using gather_bound physical [axis]
+    exact gather_bound physical [axis]
   have packed : gather physical selected = pack selectorBits low row := by
     change gather physical (forestAxes frame.interval.after.quantum.frame codes.owners.returned.toList) = _
     rw [axes,gather_append,length]

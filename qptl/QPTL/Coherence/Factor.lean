@@ -47,25 +47,31 @@ theorem Factors.inv {f : Expr X Y} (hf : Factors F f p q) : Factors F f.inv q p 
   · intro b y
     obtain ⟨x, rfl⟩ := (f.perm b).surjective y
     rw [hr, perm, Equiv.symm_apply_apply, perm]
-    cases (pull X p).perm b x <;> simp
-  · rw [eval, eval, Iso.symm_hom, Iso.symm_hom, Iso.inv_comp_eq]
-    simp only [obj] at er ⊢
+    cases (pull X p).perm b x <;> simp <;> rfl
+  · simp only [eval, Iso.symm_hom, obj]
+    simp only [obj] at er
+    rw [Iso.inv_comp_eq]
     rw [← Category.assoc, er, Category.assoc, ← whiskerLeft_comp]
     simp
 
 variable (F)
 
+-- Rewriting nested pairs must unfold the indexed occurrence types.
 private theorem pull_inl (Y : Word L) (p : X.Pos a) :
     ((pull (pair X Y) (Sum.inl p)).eval F).hom =
       Extraction.first ((pull X p).eval F).hom (Y.obj F) := by
-  simp only [pull, eval, Iso.trans_hom, tensorIso_hom, Iso.refl_hom, tensorHom_id]
+  simp only [pull, eval, obj]
+  rw (config := { transparency := .default })
+    [Iso.trans_hom, tensorIso_hom, Iso.refl_hom, tensorHom_id]
   rfl
 
 private theorem pull_inr (X : Word L) (q : Y.Pos a) :
     ((pull (pair X Y) (Sum.inr q)).eval F).hom =
       second (X.obj F) ((pull Y q).eval F).hom := by
-  simp only [pull, move, eval, Iso.trans_hom, tensorIso_hom, Iso.refl_hom, tensorHom_id,
-    id_tensorHom, Iso.symm_hom]
+  simp only [pull, move, eval, obj]
+  rw (config := { transparency := .default })
+    [Iso.trans_hom, Iso.trans_hom, Iso.trans_hom, tensorIso_hom, tensorIso_hom,
+    Iso.refl_hom, Iso.refl_hom, id_tensorHom, tensorHom_id, Iso.symm_hom]
   rfl
 
 /-- The two injections extended over a common distinguished summand. -/
@@ -92,8 +98,8 @@ theorem factor (f : Expr X Y) (p : X.Pos a) : Factors F f p (f.perm a p) := by
       change (pull X p).perm b x = Sum.map _root_.id (Equiv.refl _) ((pull X p).perm b x)
       cases (pull X p).perm b x <;> rfl
     · change 𝟙 _ ≫ _ = _ ≫ _ ◁ 𝟙 _
-      simp
-      rfl
+      simp only [perm, Equiv.refl_apply, whiskerLeft_id, obj]
+      rw [Category.id_comp, Category.comp_id]
   | comp f g h k => exact (h p).comp (k _)
   | inv f h =>
     obtain ⟨q, rfl⟩ := (f.perm a).surjective p
@@ -186,12 +192,12 @@ theorem factor (f : Expr X Y) (p : X.Pos a) : Factors F f p (f.perm a p) := by
       · intro b x
         obtain (x | x) | x := x
         · change (pull (pair X (pair Y Z)) (Sum.inl p)).perm b (Sum.inl x) = _
-          rw [perm_inl, perm_inl, perm_inl]
+          rw (config := { transparency := .default }) [perm_inl, perm_inl, perm_inl]
           cases (pull X p).perm b x <;> rfl
         · rfl
         · rfl
       · change _ ≫ ((pull (pair X (pair Y Z)) (Sum.inl p)).eval F).hom = _
-        rw [pull_inl, pull_inl, pull_inl]
+        rw (config := { transparency := .default }) [pull_inl, pull_inl, pull_inl]
         exact assoc₁ _ _ _
     · refine ⟨assoc _ _ _, ?_, ?_⟩
       · intro b x
@@ -199,11 +205,11 @@ theorem factor (f : Expr X Y) (p : X.Pos a) : Factors F f p (f.perm a p) := by
         · rfl
         · change (pull (pair X (pair Y Z)) (Sum.inr (Sum.inl p))).perm b
             (Sum.inr (Sum.inl x)) = _
-          rw [perm_inr, perm_inl, perm_inl, perm_inr]
+          rw (config := { transparency := .default }) [perm_inr, perm_inl, perm_inl, perm_inr]
           cases (pull Y p).perm b x <;> rfl
         · rfl
       · change _ ≫ ((pull (pair X (pair Y Z)) (Sum.inr (Sum.inl p))).eval F).hom = _
-        rw [pull_inr, pull_inl, pull_inl, pull_inr]
+        rw (config := { transparency := .default }) [pull_inr, pull_inl, pull_inl, pull_inr]
         exact assoc₂ _ _ _
     · refine ⟨assoc _ _ _, ?_, ?_⟩
       · intro b x
@@ -212,10 +218,10 @@ theorem factor (f : Expr X Y) (p : X.Pos a) : Factors F f p (f.perm a p) := by
         · rfl
         · change (pull (pair X (pair Y Z)) (Sum.inr (Sum.inr p))).perm b
             (Sum.inr (Sum.inr x)) = _
-          rw [perm_inr, perm_inr, perm_inr]
+          rw (config := { transparency := .default }) [perm_inr, perm_inr, perm_inr]
           cases (pull Z p).perm b x <;> rfl
       · change _ ≫ ((pull (pair X (pair Y Z)) (Sum.inr (Sum.inr p))).eval F).hom = _
-        rw [pull_inr, pull_inr, pull_inr]
+        rw (config := { transparency := .default }) [pull_inr, pull_inr, pull_inr]
         exact assoc₃ _ _ _
 
 end QPTL.Coherence

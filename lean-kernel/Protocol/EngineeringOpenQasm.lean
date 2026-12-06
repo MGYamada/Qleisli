@@ -92,10 +92,10 @@ def ResourceBound (target : Target.CanonicalOpenQasm.Decoded) : Option GateCount
   | some limits => target.gateCounts.within limits = true
 
 def checkResources (target : Target.CanonicalOpenQasm.Decoded) (limits : Option GateCounts) :
-    WorkM (Subtype fun (_ : Unit) => ResourceBound target limits) := do
+    WorkM (Subtype fun (_ : Unit) => ResourceBound target limits) :=
   match limits with
-  | none => return ⟨(),trivial⟩
-  | some bounds =>
+  | none => pure ⟨(),trivial⟩
+  | some bounds => do
     exactWork (Exact.charge (target.gates.length+1))
     if fits : target.gateCounts.within bounds = true then
       return ⟨(),fits⟩

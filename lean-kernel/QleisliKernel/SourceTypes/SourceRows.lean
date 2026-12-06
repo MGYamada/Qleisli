@@ -24,7 +24,7 @@ theorem equal_value (row head : Row) (before after : Nat) (answer : Bool)
   obtain ⟨_,paid,_,rest⟩ := bind_success _ _ before after answer ran
   change answer = ((row.1 == head.1) && (row.2 == head.2))
   by_cases same : (row.1 == head.1) = true
-  · simp only [same,if_true,Bool.true_and] at rest ⊢
+  · simp only [same,ite_true,Bool.true_and] at rest ⊢
     obtain ⟨_,middle,_,returned⟩ := bind_success _ _ paid after answer rest
     exact (pure_success _ _ _ _ returned).1
   · simp only [same] at rest
@@ -68,7 +68,7 @@ private theorem collect_value (raw seen output : List Row) (before after : Nat)
     have occurrence := contains_value row seen paid last found comparison
     have nextIs := (pure_success (if found then seen else row :: seen) next last middle returned).1
     subst next
-    cases found <;> simpa only [List.eraseDupsBy.loop,← occurrence] using ih _ middle tail
+    cases found <;> simp only [List.eraseDupsBy.loop,← occurrence] <;> exact ih _ middle tail
 
 /-- Keep the first occurrence of each exact owner/source pair, charging for
 visited rows and the byte comparisons actually made by this invocation. -/

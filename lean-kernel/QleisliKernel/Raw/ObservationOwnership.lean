@@ -133,7 +133,8 @@ theorem checkStep_ownership (dependencies : List Dependency)
         (view merged) := by
       apply Raw.Ownership.inputs _
         {elseState.quantum with live := [],frame := [],iso := thenState.quantum.iso || elseState.quantum.iso} merged
-      simpa only [Semantics.Ownership.phiPorts,List.foldlM_map] using (lift_success _ _ _ _ hm).1
+      simp only [Semantics.Ownership.phiPorts,List.foldlM_map]
+      exact (lift_success _ _ _ _ hm).1
     rw [outputs]
     exact .branch _ _ _ _ _ _ _ _ _ leftRun rightRun (phi_ownership _ _ _ (guard_success _ _ _ _ hp).1) merge
 
@@ -196,7 +197,8 @@ theorem verify_ownershipSafe (dependencies : List Dependency) (program : Semanti
   have inputs := Raw.Ownership.inputs _ _ _ (lift_success _ _ _ _ hq).1
   refine ⟨view initial.quantum,view state.quantum,?_,checkOps_ownership _ _ _ _ _ _ _ hops,
     returned_ownership _ _ (guard_success _ _ _ _ hout).1⟩
-  simpa only [initialQuantum] using inputs
+  rw [initialQuantum]
+  exact inputs
 
 /-- Expand the executable instruction checks and history charges at every fuel
 and work budget, including failures and their remaining work. -/

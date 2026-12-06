@@ -88,10 +88,15 @@ theorem erase_histories (dependencies : List Dependency) (parentDepth childDepth
   refine ⟨parentTaken,outcomes.map p,outcomes.map (fun outcome high => c high outcome),parentTake,after,?_⟩
   refine ⟨?_,?_,map_pair _ _ ?_⟩
   · rw [run_single]
-    simpa only [erasure,parentAxes,axes,List.length_map,outcomes] using pStep
+    simp only [parentAxes,axes,List.length_map] at pStep
+    simp only [erasure,axes,outcomes]
+    exact pStep
   · intro high
     rw [run_single,List.map_map]
-    simpa only [erasure,childAxes,axes,List.length_map,outcomes,Function.comp_def] using cStep high
+    have step := cStep high
+    simp only [childAxes,axes,List.length_map] at step
+    simp only [erasure,axes,outcomes,Function.comp_def]
+    exact step
   · intro outcome member
     refine ⟨?_,?_,?_⟩
     · intro high

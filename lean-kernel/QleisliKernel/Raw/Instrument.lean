@@ -174,7 +174,7 @@ private theorem stepWithin_preserves (maxBits : Nat) (dependencies : List Depend
   | erase bits axes output =>
     apply preserves_bind (preserves_guard .limit ?_) (fun _ => preserves_same _)
     intro bounded
-    simpa only [decide_eq_true_eq] using
+    simpa only [decide_eq_true_eq, Nat.min_self] using
       Nat.le_trans (of_decide_eq_true bounded) (Nat.min_le_right maxBits Exact.maxDenseBits)
   | classical expr output => exact preserves_same _
   | branch condition thenEvents elseEvents phis =>

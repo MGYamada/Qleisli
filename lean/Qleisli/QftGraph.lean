@@ -52,7 +52,7 @@ theorem check_fourier (definitions : List QleisliKernel.QftGraph.Definition)
     rw [QleisliKernel.Qft.matched_output width i i.isLt receipt.summary.gates
       (receipt.summary.axes.getD []) matched]
     exact finiteBits_inside choices i
-  simp only [coefficient, endpoints, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+  simp only [coefficient, endpoints, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
   change pathWeight (runFrom receipt.summary.gates (finiteBits output)
     (realize width (initial width) (finiteBits input) (finiteBits output))) = _
   rw [matched_weight width receipt.summary.gates (receipt.summary.axes.getD []) matched,

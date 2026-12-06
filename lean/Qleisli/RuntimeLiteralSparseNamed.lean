@@ -64,9 +64,10 @@ theorem sparse_named_primitive_refines {artifact root mode fuel program block st
     have axes : RuntimeNamedFrameAxes.mixedAxes scope =
         RuntimeNamedGateLift.portAxes scope.interval.before.quantum bound.binding.port := by
       change (scope.selected.flatMap (·.wires)).map scope.interval.before.quantum.frame.idxOf = _
-      simpa only [List.flatMap_singleton] using
-        congrArg (fun selected : List Semantics.Raw.Port =>
-          (selected.flatMap (·.wires)).map scope.interval.before.quantum.frame.idxOf) ports
+      have equation := congrArg (fun selected : List Semantics.Raw.Port =>
+        (selected.flatMap (·.wires)).map scope.interval.before.quantum.frame.idxOf) ports
+      simp only [List.flatMap_singleton] at equation
+      exact equation
     rw [axes] at localLaw
     have inputShape := primitive.action.logicalShape.1
     have outputShape := primitive.action.logicalShape.2

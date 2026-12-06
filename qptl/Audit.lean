@@ -12,7 +12,7 @@ open Lean in
 run_cmd do
   let env ← getEnv
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  let mut checked := 0
+  let mut checked : Nat := 0
   for (name, info) in env.constants.toList do
     let some index := env.getModuleIdxFor? name | continue
     let owner := env.header.moduleNames[index]!

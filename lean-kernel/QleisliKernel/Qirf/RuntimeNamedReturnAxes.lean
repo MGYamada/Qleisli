@@ -159,7 +159,8 @@ private theorem self_indices (wires : List Nat) (distinct : wires.Nodup) :
     apply List.map_eq_map_iff.mpr
     intro v member
     have different : w ≠ v := fun same => fresh (same.symm ▸ member)
-    simp [List.idxOf_cons,cond_eq_ite,different]
+    have notEqual : (w == v) = false := beq_eq_false_iff_ne.mpr different
+    simp [List.idxOf_cons,notEqual]
 
 /-- The output coordinate permutation goes from source result order to
 the order of the actual local program outputs. Together these maps recover
@@ -358,8 +359,9 @@ private theorem finish (prepared : RuntimeInterval.Prepared dependencies program
       ((state.live.find? (fun p => p.token == token)).map Port.wires).getD [])
     let output : Semantics.Observation.Prepared := ⟨state,events ++ [.pure (.reorder state.frame.length
       (Semantics.RawTrace.axes state outWires))],(Semantics.RawTrace.initial program.inputs).frame.length⟩
-    have recorded : output = prepared.whole.prepared :=
-      Option.some.inj (by simpa only [body] using original : some output = some prepared.whole.prepared)
+    have recorded : output = prepared.whole.prepared := by
+      simp only [body] at original
+      exact Option.some.inj original
     have stateEq : state = localState.reference :=
       (congrArg Semantics.Observation.Prepared.state recorded).trans actual
     have emitted := (congrArg Semantics.Observation.Prepared.events recorded).symm

@@ -363,7 +363,7 @@ private theorem literal_factorization (width : Nat) (clauses : List (List Semant
       if aux = 0 then ψ source else 0 := by
     by_cases zero : aux = 0
     · simpa [zero, FiniteRestriction.pack] using
-        (if_pos bound : (if source < 2^width then ψ source else 0) = ψ source)
+        (ite_eq_left bound : (if source < 2^width then ψ source else 0) = ψ source)
     · have tooLarge : ¬ FiniteRestriction.pack width source aux < 2^width := by
         unfold FiniteRestriction.pack
         have atLeast := Nat.mul_le_mul_left (2^width) (Nat.one_le_iff_ne_zero.mpr zero)
@@ -373,7 +373,7 @@ private theorem literal_factorization (width : Nat) (clauses : List (List Semant
   simp only [initial]
   by_cases zero : aux = 0
   · simp [zero]
-  · simp only [if_neg zero, blocks_zero]
+  · simp only [ite_eq_right zero, blocks_zero]
 
 /-- The actual emitted forward, use, and inverse circuit implements the
 original phase and returns the private auxiliary to zero. Each reference
@@ -396,13 +396,13 @@ theorem literal_clean_return {sources caller computeSteps inverseSteps uses}
   conv => lhs; rw [checked.forward.literal, checked.reverse.literal]
   rw [action, choice]
   by_cases zero : aux = 0
-  · simp only [if_pos zero, ← checked.equation]
+  · simp only [ite_eq_left zero, ← checked.equation]
     have parts := RuntimeComputedProtectedAction.auxiliary_fibres checked.emitted source
       (fun _ (_ : Unit) => ψ source) 0 ()
     rcases selected_bit original source with off | on
     · simpa [off, RuntimeComputedUse.RawAction.matrix, Semantics.Exact.Matrix.entry] using parts.1
     · simpa [on, RuntimeComputedUse.RawAction.matrix, Semantics.Exact.Matrix.entry] using parts.2
-  · simp only [if_neg zero]
+  · simp only [ite_eq_right zero]
 
 /-- The logical action of a structurally checked Raw predicate uses the ordered
 controls in its literal forward circuit. The result multiplies the original
@@ -440,7 +440,8 @@ theorem raw_event_action {axes forward inverse uses clauses}
   have choice := raw_xor_value checked (Semantics.Finite.gather row axes)
   simp only [Qleisli.Semantics.RawAction.event, logicalAction, Qleisli.Semantics.RawAction.embed, choice]
   rw [facts.1, facts.2.2.1]
-  simpa only [FiniteRestriction.pack, Nat.mul_zero, Nat.add_zero, if_pos rfl, StructuralXor.toggle] using action
+  simp only [FiniteRestriction.pack, Nat.mul_zero, Nat.add_zero, ite_true] at action
+  exact action
 
 /-- The same phase acts on the literal selected axes of the caller frame.
 An arbitrary caller amplitude function retains all spectator correlations. -/
@@ -461,7 +462,7 @@ theorem literal_event {sources caller computeSteps inverseSteps uses}
   have action := literal_clean_return checked valid (fun input => ψ (Semantics.Finite.scatter row axes input))
     (Semantics.Finite.gather row axes) 0 bounded (by decide)
   simpa only [Qleisli.Semantics.RawAction.event, Qleisli.Semantics.RawAction.embed, width,
-    FiniteRestriction.pack, Nat.mul_zero, Nat.add_zero, if_pos rfl,
+    FiniteRestriction.pack, Nat.mul_zero, Nat.add_zero, ite_true,
     RuntimeScatterTransport.scatter_gather row axes unique] using action
 
 /-- Extract the very event checked in the source interval, with the caller's
@@ -555,8 +556,7 @@ theorem raw_word_clean_return {width forward inverse uses clauses}
   have facts := Raw.structuralComputeClauses_conditions checked
   have choice := raw_xor_value checked source
   rw [choice,facts.1,facts.2.2.1]
-  simpa only [StructuralXor.toggle] using
-    literal_factorization width clauses facts.2.2.2.1 uses facts.2.1 ψ source aux bound small
+  exact literal_factorization width clauses facts.2.2.2.1 uses facts.2.1 ψ source aux bound small
 
 #print axioms raw_word_clean_return
 
@@ -619,7 +619,7 @@ theorem raw_structural_clean {width forward inverse uses clauses}
   rw [circuit_no_contract _ noContract dependencies]
   rw [show Raw.physicalUse 0 width = Semantics.Protected.physical 0 width from funext (physical_use_reference 0 width)]
   by_cases low : row < 2^width
-  · simp only [Qleisli.Semantics.RawAction.event,low,if_true]
+  · simp only [Qleisli.Semantics.RawAction.event,low,ite_true]
   · let source := row % 2^width
     let auxiliary := row / 2^width
     have sourceIn : source < 2^width := Nat.mod_lt _ (Nat.two_pow_pos _)
@@ -632,8 +632,8 @@ theorem raw_structural_clean {width forward inverse uses clauses}
       exact low (before.resolve_left (Nat.ne_of_gt (Nat.two_pow_pos _)))
     have original : FiniteRestriction.pack width source auxiliary = row := Nat.mod_add_div row (2^width)
     have restored := raw_word_clean_return verified data source auxiliary sourceIn auxIn
-    rw [original,if_neg nonzero] at restored
-    simpa only [Qleisli.Semantics.RawAction.event,low,if_false] using restored
+    rw [original,ite_eq_right nonzero] at restored
+    simpa only [Qleisli.Semantics.RawAction.event,low,ite_false] using restored
 
 #print axioms raw_structural_clean
 

@@ -184,138 +184,141 @@ def readNode {functions} (metadata : Metadata functions) (nodes : List Node)
           (node.children.length+1)))
         let child := next environment
         let reference := evaluateNode nodes callee fuel environment
-        match kind : node with
-        | .unit | .bit _ | .emptyBits | .variable _ | .variant .. =>
-          let result ← runPure (nodeAction callee (evaluateNode nodes callee fuel) environment node)
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((congrArg (nodeAction callee (evaluateNode nodes callee fuel) environment) kind).symm.trans
-                result.property)⟩
-        | .tuple fields =>
-          let values ← readList reference child fields
-          return ⟨.tuple fields.length :: values.val.flatten,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              (bindResult values (fun values => .ok ((.tuple fields.length :: values.flatten) : Value)))⟩
-        | .not input =>
-          let value ← child input
-          let result ← runPure (do
-            let value ← bitValue value.val
-            pure [.ordinary [.bit] (1-value)])
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult value (fun value => do
-                let value ← bitValue value
-                Except.ok (([.ordinary [.bit] (1-value)] : Value)))).trans result.property)⟩
-        | .xor firstIndex secondIndex =>
-          let first ← child firstIndex
-          let a ← runPure (bitValue first.val)
-          let second ← child secondIndex
-          let b ← runPure (bitValue second.val)
-          return ⟨[.ordinary [.bit] (if a.val == b.val then 0 else 1)],by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult first (fun first => do
-                let a ← bitValue first
-                let second ← reference secondIndex
-                let b ← bitValue second
-                Except.ok (([.ordinary [.bit] (if a == b then 0 else 1)] : Value)))).trans
-              ((bindResult a (fun a => do
-                let second ← reference secondIndex
-                let b ← bitValue second
-                Except.ok (([.ordinary [.bit] (if a == b then 0 else 1)] : Value)))).trans
-              ((bindResult second (fun second => do
-                let b ← bitValue second
-                Except.ok (([.ordinary [.bit] (if a.val == b then 0 else 1)] : Value)))).trans
-                (bindResult b (fun b => Except.ok (([.ordinary [.bit] (if a.val == b then 0 else 1)] : Value)))))))⟩
-        | .and firstIndex secondIndex =>
-          let first ← child firstIndex
-          let a ← runPure (bitValue first.val)
-          let second ← child secondIndex
-          let b ← runPure (bitValue second.val)
-          return ⟨[.ordinary [.bit] (if a.val == 1 && b.val == 1 then 1 else 0)],by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult first (fun first => do
-                let a ← bitValue first
-                let second ← reference secondIndex
-                let b ← bitValue second
-                Except.ok (([.ordinary [.bit] (if a == 1 && b == 1 then 1 else 0)] : Value)))).trans
-              ((bindResult a (fun a => do
-                let second ← reference secondIndex
-                let b ← bitValue second
-                Except.ok (([.ordinary [.bit] (if a == 1 && b == 1 then 1 else 0)] : Value)))).trans
-              ((bindResult second (fun second => do
-                let b ← bitValue second
-                Except.ok (([.ordinary [.bit] (if a.val == 1 && b == 1 then 1 else 0)] : Value)))).trans
-                (bindResult b (fun b => Except.ok (([.ordinary [.bit] (if a.val == 1 && b == 1 then 1 else 0)] : Value)))))))⟩
-        | .conditional condition left right =>
-          let condition ← child condition
-          let selected ← runPure (bitValue condition.val)
-          let result ← child (if selected.val == 1 then left else right)
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult condition (fun condition => do
-                let selected ← bitValue condition
-                reference (if selected == 1 then left else right))).trans
-              ((bindResult selected (fun selected => reference (if selected == 1 then left else right))).trans
-                result.property))⟩
-        | .staticConditional selected left right =>
-          let result ← child (if selected then left else right)
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans result.property⟩
-        | .binding pattern value rest =>
-          let value ← child value
-          exactWork (Exact.charge (32*(patternCells pattern+1)*
-            (valueCells value.val+environmentCells environment+1)))
-          let bound ← runPure (bind pattern value.val environment)
-          let result ← next bound.val rest
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult value (fun value => do
-                let bound ← bind pattern value environment
-                evaluateNode nodes callee fuel bound rest)).trans
-              ((bindResult bound (fun bound => evaluateNode nodes callee fuel bound rest)).trans result.property))⟩
-        | .sequence first rest =>
-          let first ← child first
-          let result ← child rest
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult first (fun _ => reference rest)).trans result.property)⟩
-        | .record original written =>
-          let values ← readList (fun (name,index) => do return (name,← reference index))
-            (fun (name,index) => do
-              let value ← child index
-              return ⟨(name,value.val),bindResult value (fun value => .ok (name,value))⟩) written
-          let result ← runPure (construct original values.val)
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult values (construct original)).trans result.property)⟩
-        | .projection original field receiver =>
-          let receiver ← child receiver
-          let result ← runPure (project original field receiver.val)
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult receiver (project original field)).trans result.property)⟩
-        | .bitIndex bit receiver =>
-          let receiver ← child receiver
-          let result ← runPure (readBitIndex bit receiver.val)
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult receiver (readBitIndex bit)).trans result.property)⟩
-        | .matching scrutinee labels bodies =>
-          let scrutinee ← child scrutinee
-          let selected ← runPure (selectMatch labels bodies scrutinee.val)
-          let result ← child selected.val
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult scrutinee (fun scrutinee => do
-                let selected ← selectMatch labels bodies scrutinee
-                reference selected)).trans
-              ((bindResult selected reference).trans result.property))⟩
-        | .call function arguments =>
-          let arguments ← readList reference child arguments
-          let result ← readCallee function arguments.val
-          return ⟨result.val,by
-            exact (nodeAt nodes callee fuel environment index _ present).trans
-              ((bindResult arguments (callee function)).trans result.property)⟩)
+        let readPresent (node : Node) : nodes[index]? = some node →
+            WorkM (Result (evaluateNode nodes callee (fuel+1) environment index)) :=
+          match kind : node with
+          | .unit | .bit _ | .emptyBits | .variable _ | .variant .. => fun present => do
+            let result ← runPure (nodeAction callee (evaluateNode nodes callee fuel) environment node)
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((congrArg (nodeAction callee (evaluateNode nodes callee fuel) environment) kind).symm.trans
+                  result.property)⟩
+          | .tuple fields => fun present => do
+            let values ← readList reference child fields
+            return ⟨.tuple fields.length :: values.val.flatten,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                (bindResult values (fun values => .ok ((.tuple fields.length :: values.flatten) : Value)))⟩
+          | .not input => fun present => do
+            let value ← child input
+            let result ← runPure (do
+              let value ← bitValue value.val
+              pure [.ordinary [.bit] (1-value)])
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult value (fun value => do
+                  let value ← bitValue value
+                  Except.ok (([.ordinary [.bit] (1-value)] : Value)))).trans result.property)⟩
+          | .xor firstIndex secondIndex => fun present => do
+            let first ← child firstIndex
+            let a ← runPure (bitValue first.val)
+            let second ← child secondIndex
+            let b ← runPure (bitValue second.val)
+            return ⟨[.ordinary [.bit] (if a.val == b.val then 0 else 1)],by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult first (fun first => do
+                  let a ← bitValue first
+                  let second ← reference secondIndex
+                  let b ← bitValue second
+                  Except.ok (([.ordinary [.bit] (if a == b then 0 else 1)] : Value)))).trans
+                ((bindResult a (fun a => do
+                  let second ← reference secondIndex
+                  let b ← bitValue second
+                  Except.ok (([.ordinary [.bit] (if a == b then 0 else 1)] : Value)))).trans
+                ((bindResult second (fun second => do
+                  let b ← bitValue second
+                  Except.ok (([.ordinary [.bit] (if a.val == b then 0 else 1)] : Value)))).trans
+                  (bindResult b (fun b => Except.ok (([.ordinary [.bit] (if a.val == b then 0 else 1)] : Value)))))))⟩
+          | .and firstIndex secondIndex => fun present => do
+            let first ← child firstIndex
+            let a ← runPure (bitValue first.val)
+            let second ← child secondIndex
+            let b ← runPure (bitValue second.val)
+            return ⟨[.ordinary [.bit] (if a.val == 1 && b.val == 1 then 1 else 0)],by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult first (fun first => do
+                  let a ← bitValue first
+                  let second ← reference secondIndex
+                  let b ← bitValue second
+                  Except.ok (([.ordinary [.bit] (if a == 1 && b == 1 then 1 else 0)] : Value)))).trans
+                ((bindResult a (fun a => do
+                  let second ← reference secondIndex
+                  let b ← bitValue second
+                  Except.ok (([.ordinary [.bit] (if a == 1 && b == 1 then 1 else 0)] : Value)))).trans
+                ((bindResult second (fun second => do
+                  let b ← bitValue second
+                  Except.ok (([.ordinary [.bit] (if a.val == 1 && b == 1 then 1 else 0)] : Value)))).trans
+                  (bindResult b (fun b => Except.ok (([.ordinary [.bit] (if a.val == 1 && b == 1 then 1 else 0)] : Value)))))))⟩
+          | .conditional condition left right => fun present => do
+            let condition ← child condition
+            let selected ← runPure (bitValue condition.val)
+            let result ← child (if selected.val == 1 then left else right)
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult condition (fun condition => do
+                  let selected ← bitValue condition
+                  reference (if selected == 1 then left else right))).trans
+                ((bindResult selected (fun selected => reference (if selected == 1 then left else right))).trans
+                  result.property))⟩
+          | .staticConditional selected left right => fun present => do
+            let result ← child (if selected then left else right)
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans result.property⟩
+          | .binding pattern value rest => fun present => do
+            let value ← child value
+            exactWork (Exact.charge (32*(patternCells pattern+1)*
+              (valueCells value.val+environmentCells environment+1)))
+            let bound ← runPure (bind pattern value.val environment)
+            let result ← next bound.val rest
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult value (fun value => do
+                  let bound ← bind pattern value environment
+                  evaluateNode nodes callee fuel bound rest)).trans
+                ((bindResult bound (fun bound => evaluateNode nodes callee fuel bound rest)).trans result.property))⟩
+          | .sequence first rest => fun present => do
+            let first ← child first
+            let result ← child rest
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult first (fun _ => reference rest)).trans result.property)⟩
+          | .record original written => fun present => do
+            let values ← readList (fun (name,index) => do return (name,← reference index))
+              (fun (name,index) => do
+                let value ← child index
+                return ⟨(name,value.val),bindResult value (fun value => .ok (name,value))⟩) written
+            let result ← runPure (construct original values.val)
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult values (construct original)).trans result.property)⟩
+          | .projection original field receiver => fun present => do
+            let receiver ← child receiver
+            let result ← runPure (project original field receiver.val)
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult receiver (project original field)).trans result.property)⟩
+          | .bitIndex bit receiver => fun present => do
+            let receiver ← child receiver
+            let result ← runPure (readBitIndex bit receiver.val)
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult receiver (readBitIndex bit)).trans result.property)⟩
+          | .matching scrutinee labels bodies => fun present => do
+            let scrutinee ← child scrutinee
+            let selected ← runPure (selectMatch labels bodies scrutinee.val)
+            let result ← child selected.val
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult scrutinee (fun scrutinee => do
+                  let selected ← selectMatch labels bodies scrutinee
+                  reference selected)).trans
+                ((bindResult selected reference).trans result.property))⟩
+          | .call function arguments => fun present => do
+            let arguments ← readList reference child arguments
+            let result ← readCallee function arguments.val
+            return ⟨result.val,by
+              exact (nodeAt nodes callee fuel environment index _ present).trans
+                ((bindResult arguments (callee function)).trans result.property)⟩
+        readPresent node present)
 
 /-- Actual ordinary calls retain complete source types and fresh local pattern
 bindings. The shared type cache is unchanged across every canonical input. -/

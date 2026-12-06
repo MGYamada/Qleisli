@@ -49,14 +49,15 @@ before Rust, native and distribution builds start. The independent
 `current-proof-records` workflow can still regenerate and verify those records.
 Rust and distribution aggregation start only after successful selection and
 source preflight. The required contexts still report a failed preflight.
-Each Rust producer also runs the pinned strict Clippy command before native
+The primary Rust lane pins Rust 1.99.1. The separate 1.85.0 lane verifies the
+Cargo compatibility floor. Each Rust producer runs strict Clippy before native
 preparation and test execution. The canonical lint/research verification remains
 in its complete validation plan and retains its source-bound receipt.
 
 The v0.3.0 full-profile and scoped release-readiness gates also require
 **`check-julia`** and **`check-qptl`** in the main workflow. Julia 1.13.1
 instantiates `julia/Project.toml` in an isolated load path and runs
-`julia/test/runtests.jl`. The QPTL job uses its pinned Lean 4.30.0/mathlib
+`julia/test/runtests.jl`. The QPTL job uses its pinned Lean 4.35.0/mathlib
 environment, builds the library, and runs the tactic regressions in
 `QPTLTests.lean`. Both workflows audit the compiled QPTL declarations and
 run a negative regression for a private project axiom. The standalone

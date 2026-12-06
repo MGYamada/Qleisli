@@ -489,7 +489,8 @@ theorem named_source_traversal_of_flow {artifact root mode fuel origin program b
   have sameInput : input.bindings = initial.bindings :=
     inputMap.trans (sameAssigned.symm.trans initialMap.symm)
   refine ⟨finish,?_,returned⟩
-  simpa only [sameInput,stepList_ofList] using flow
+  simp only [sameInput]
+  exact (stepList_ofList steps).symm ▸ flow
 
 
 theorem actual_named_source_traversal {artifact root mode fuel origin program block step}
@@ -506,7 +507,8 @@ theorem actual_named_source_traversal {artifact root mode fuel origin program bl
         scope.prepared.block (result,receipts) ⟨afterInput,afterChild,childRead⟩
     have sourceRead : RuntimeInterval.Computed _ originalAssigned := ⟨beforeInput,afterInput,inputRead⟩
     apply named_source_traversal_of_flow initial sourceRead initialOrdered _ returned
-    simpa only [rootRead origin rfl] using flow
+    rw [rootRead origin rfl] at flow
+    exact flow
 
 /-- The selected child starts on the original selected ports and the exact
 caller SSA retained by the branch projection. Its actual return also
@@ -529,9 +531,13 @@ theorem actual_routed_source_traversal {artifact root mode fuel origin program b
       access.boundary.input.ordered access.boundary.input.orderRead).2
     have sameRoot : RuntimeBranchCondition.rootEntries path = origin :=
       (RuntimeBranchInputDomain.named_entries _ _ _ _).trans (rootRead origin rfl)
-    refine ⟨initial,originalAssigned,?_,initialOrdered,finish,?_,by simpa only [history] using returned⟩
-    · simpa only [roles] using sourceRead
-    · simpa only [sameRoot,ordinary,stepList_ofList] using flow
+    refine ⟨initial,originalAssigned,?_,initialOrdered,finish,?_,?_⟩
+    · simp only [roles]
+      exact sourceRead
+    · rw [sameRoot,ordinary] at flow
+      exact (stepList_ofList result.steps).symm ▸ flow
+    · rw [history] at returned
+      exact returned
 
 #print axioms source_input_on_slice
 #print axioms CheckedCallRun.refine_source_slices

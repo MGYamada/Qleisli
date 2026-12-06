@@ -1619,10 +1619,10 @@ private def inferAllCohort {sources} (records : List (BodyRecord sources))
 still performs its own exact-root lookup and effect/classical guard. Arbitrary
 subset callers keep the prepared traversal rather than checking extra roots. -/
 def inferAll {sources} (records : List (BodyRecord sources))
-    (pending : List (BodyRecord sources)) : WorkM (AllInferred records pending) := do
+    (pending : List (BodyRecord sources)) : WorkM (AllInferred records pending) :=
   match pending with
   | [] => pure .nil
-  | first :: rest =>
+  | first :: rest => do
     let prepared ← SourceEffectClosure.prepare (effectEntries records)
     let fields := ((first :: rest).map fun body => body.owner.utf8ByteSize+body.name.utf8ByteSize+2).sum+
       (records.map fun body => body.owner.utf8ByteSize+body.name.utf8ByteSize+2).sum

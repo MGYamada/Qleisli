@@ -72,7 +72,7 @@ private theorem coordinatesFrom_wires (ports : List QuantumPort) (offset : Nat) 
     change (List.range port.axes.size).map (offset + ·) ++
       Layout.wires (coordinatesFrom (offset + port.axes.size) rest) = _
     rw [ih]
-    simpa only [coordinateWidth, List.range'_eq_map_range] using
+    simpa only [coordinateWidth, List.foldr_cons, List.range'_eq_map_range] using
       (List.range'_append_1 (s := offset) (m := port.axes.size) (n := coordinateWidth rest))
 
 private theorem physicalFold_width (ports : List QuantumPort) (acc : Array Nat) :
@@ -265,8 +265,9 @@ private theorem identityClassical (source destination : Side) (map : PortMap)
     refine ⟨source.classical[i.val], ?_, ?_⟩
     · simp [Layout.indexAt, mapping, inside]
     · have equal := congrArg (fun entries : Array Basis => entries[i.val]?) bases
-      simpa only [Array.getElem?_map, Array.getElem?_eq_getElem inside,
-        Array.getElem?_eq_getElem i.isLt, Option.map_some, Option.some.injEq] using equal
+      simp only [Array.getElem?_map, Array.getElem?_eq_getElem inside,
+        Array.getElem?_eq_getElem i.isLt, Option.map_some, Option.some.injEq] at equal
+      exact equal
 
 private theorem positionalIdentity_sound (source destination : Side) (map : PortMap)
     (before : sideValid source = true) (_after : sideValid destination = true)
@@ -477,7 +478,8 @@ private theorem shapeOfPreparedPorts_eq (source destination : Side) (map : PortM
   apply Bool.eq_iff_iff.mpr
   simp [shapeOfPreparedPorts, shapeValid, Layout.structureValid, layout, witness, before, after,
     fastPermutation_eq, arrayPortsMatch_eq, coordinates_length, coordinates_wires_length,
-    coordinates_interfaceValid source before, coordinates_interfaceValid destination after]
+    coordinates_interfaceValid source before, coordinates_interfaceValid destination after, decide_eq_true_eq] <;>
+    (intros; exact ⟨decide_eq_true, of_decide_eq_true⟩)
 
 /-- Validated immutable side headers permit the positional identity test or
 an array-based check of the complete owner and axis permutations. -/

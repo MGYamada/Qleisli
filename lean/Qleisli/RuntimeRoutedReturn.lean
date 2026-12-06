@@ -61,7 +61,9 @@ theorem projected_named_map {sources caller dependencies program block offset ac
   have distinct : (opening.initial.bindings.map (fun b : Binding => b.port.token)).Nodup :=
     opening.nativeBindings ▸ opening.frame.tokensDistinct
   have tokenOrder : ordered.map (fun binding => binding.port.token) = tokens := by
-    simpa only [List.map_map] using boundary.input.sameTokens
+    have tokens := boundary.input.sameTokens
+    simp only [List.map_map] at tokens
+    exact tokens
   have consumed := selected_frame_consumed opening.initial.bindings ordered tokens
     event.inputOwners distinct inside tokenOrder roles
   exact boundary.afterBindings.trans (congrArg (· ++ boundary.mapped) consumed)

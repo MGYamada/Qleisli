@@ -34,7 +34,9 @@ private def asScalar (scalar : Scalar) (canonical : scalar.Canonical) : QPTL.RIn
   · apply List.all_eq_true.mpr
     intro term member
     obtain ⟨original, found, rfl⟩ := List.mem_map.mp member
-    simpa only [Bool.and_eq_true] using canonical.validTerms original found
+    have valid := canonical.validTerms original found
+    simp only [Bool.and_eq_true] at valid ⊢
+    exact valid
   · rw [List.pairwise_map]
     exact canonical.increasing
 
@@ -455,7 +457,8 @@ private theorem termConj_evaluation (term result : Term) (conjugated : termConjR
     rw [← conjugate_dyadicPhase] at signed
     have meaning : (starRingEnd ℂ) (phaseEvaluation (asPhase term.phase)) =
         (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
-      simpa only [phaseEvaluation, asPhase, dyadicPhase, Int.cast_ofNat] using signed
+      simp only [phaseEvaluation, asPhase, dyadicPhase] at signed ⊢
+      exact signed
     have reflected : (starRingEnd ℂ) (termEvaluation term) =
         (if negative then -1 else 1) * termEvaluation { term with phase } := by
       simp only [termEvaluation, map_mul, conjugate_coefficientEvaluation, meaning]
@@ -514,7 +517,7 @@ theorem checkedConj_evaluation (scalar result : Scalar) (conjugated : checkedCon
           simp [termEvaluation, phaseEvaluation, asPhase, zero, conjugate_coefficientEvaluation]
         rw [computed, evaluateTerms_cons first reflected, evaluateTerms_cons first rest, map_add, real,
           conjugatedTerms_evaluation _ _ tail, evaluateTerms_reverse]
-    · simp only [terms, zero, if_false, Except.map] at computed
+    · simp only [terms, zero, ite_false, Except.map] at computed
       rw [← evaluateTerms_reverse (first :: rest)]
       exact conjugatedTerms_evaluation _ _ computed.symm
 
@@ -723,7 +726,7 @@ private theorem accumulateProductAt_evaluation (terms result : Array Term) (term
           subst result
           have replaced : termEvaluation { existing with coefficient } =
               termEvaluation existing + termEvaluation term := combined
-          rw [Array.toList_set, List.set_eq_take_append_cons_drop, if_pos presentInList,
+          rw [Array.toList_set, List.set_eq_take_append_cons_drop, ite_eq_left presentInList,
             evaluateTerms_append, evaluateTerms_cons, replaced, before]
           ring
     · exact inserted accumulated
@@ -784,7 +787,7 @@ theorem checkedMul_evaluation (left right result : Scalar) (multiplied : checked
   rw [multiplied] at terms
   unfold evaluation
   by_cases empty : (left.terms.isEmpty || right.terms.isEmpty) = true
-  · simp only [empty, if_true, Except.map, Except.ok.injEq] at terms
+  · simp only [empty, ite_true, Except.map, Except.ok.injEq] at terms
     have either : left.terms.isEmpty = true ∨ right.terms.isEmpty = true := by
       simpa only [Bool.or_eq_true] using empty
     rcases either with emptyLeft | emptyRight
@@ -1041,7 +1044,7 @@ private theorem terms_evaluation_at_legacy_basis (terms : List Term)
           unfold termEvaluation
           rw [← key, legacyPhase_evaluation index]
         have zeroValue : coefficientEvaluation ⟨0, 0⟩ = 0 := by simp [coefficientEvaluation_eq]
-        rw [first, missing, if_pos rfl, termValue, zeroValue, zero_mul, add_zero]
+        rw [first, missing, ite_eq_left rfl, termValue, zeroValue, zero_mul, add_zero]
       · have different : ¬(term.phase == legacyPhases[atIndex]) := by
           intro same
           apply equal
@@ -1051,7 +1054,7 @@ private theorem terms_evaluation_at_legacy_basis (terms : List Term)
           unfold legacyBasisCoefficient
           rw [List.find?_cons_of_neg (p := fun candidate : Term => candidate.phase == legacyPhases[atIndex])
             (a := term) different]
-        rw [retained, if_neg equal, zero_add]
+        rw [retained, ite_eq_right equal, zero_add]
     rw [evaluateTerms_cons, ih restSupported restOrdered]
     simp [lookup, Finset.sum_add_distrib]
 

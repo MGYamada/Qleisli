@@ -88,10 +88,10 @@ theorem Maps.logicals_length {inputCode outputCode histories} (maps : Maps input
 
 private def readMaps (inputCode outputCode : Matrix) : Nat →
     (histories : List Raw.Instrument.History) → WorkM (Maps inputCode outputCode histories) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse histories => do
+  Nat.rec (fun _ => throw .limit) (fun _ recurse histories =>
     match histories with
     | [] => pure .nil
-    | first :: rest =>
+    | first :: rest => do
       let head ← readMap inputCode outputCode first.operator
       let tail ← recurse rest
       return .cons head tail)

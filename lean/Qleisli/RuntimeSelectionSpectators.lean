@@ -56,7 +56,7 @@ theorem interval_spectators {dependencies program block arity start count inputs
   have movedSubset := (RuntimeSelectionPartition.order_values _ _ _ reordered).1
   have afterTokens : (interval.after.quantum.live.map (·.token)).Nodup :=
     (transport.after.complete.map (·.token)).nodup
-      (by simpa only [List.map_map] using transport.after.tokensDistinct)
+      (by simpa only [List.map_map, Function.comp_def] using transport.after.tokensDistinct)
   have inputTokens : frame.selected.map (·.token) = inputs :=
     (RuntimeNamedFrameAxes.selectedPorts _ _ _ frame.atEntry).2
   intro binding member notChosen

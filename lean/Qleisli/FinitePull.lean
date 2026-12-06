@@ -33,7 +33,7 @@ private theorem bit_ext (left right : Nat)
 
 private theorem bit_zero (label bits axis : Nat) (bound : label < 2^bits)
     (outside : bits ≤ axis) : bit label axis = 0 := by
-  have power : 2^bits ≤ 2^axis := by gcongr; norm_num
+  have power : 2^bits ≤ 2^axis := by gcongr
   simp [bit, Nat.div_eq_of_lt (Nat.lt_of_lt_of_le bound power)]
 
 private theorem bound_of_bits (label bits : Nat)
@@ -258,7 +258,10 @@ private theorem active_contributions (dependencies : List Dependency) (bits : Na
         have inputCases : bit label axis = 0 ∨ bit label axis = 1 := by omega
         have outputCases : bit row axis = 0 ∨ bit row axis = 1 := by omega
         simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, targets]
-        rw [if_pos selected]
+        change _ = if scatter label [axis] (gather row [axis]) = row then
+          scalar value * kernel dependencies (.hadamard axis) (gather row [axis]) (gather label [axis])
+        else 0
+        rw [ite_eq_left selected]
         simp only [lowIff, highIff, sign, kernel, gathered]
         rcases inputCases with inputCoordinate | inputCoordinate <;>
           rcases outputCases with outputCoordinate | outputCoordinate <;>
@@ -323,7 +326,7 @@ private theorem active_contributions (dependencies : List Dependency) (bits : Na
     have rawMeaning (output : Nat) : scalar (raw output) = coefficient output := by
       cases adjoint <;> simp [raw, coefficient, entry, rawStar_meaning]
     refine ⟨(List.range dependency.meaning.rows).flatMap pieces, ?_, ?_⟩
-    · simp only [Qleisli.Semantics.Finite.contributions, beq_iff_eq, nonzero, if_false,
+    · simp only [Qleisli.Semantics.Finite.contributions, beq_iff_eq, nonzero, ite_false,
         active, Bool.not_true, Bool.false_eq_true, lookup, bind, Option.bind, pure]
       rw [option_fold_pure]
       have localStep : (fun (acc : List (Nat × ℂ)) (output : Nat) =>
@@ -362,7 +365,7 @@ private theorem active_contributions (dependencies : List Dependency) (bits : Na
               gather row axes = output := ⟨And.left, fun coordinate => ⟨coordinate, spectator⟩⟩
         simp only [collapse]
         rw [Exact.range_delta_sum _ _ _ (by rw [rows]; exact gather_bound row axes)]
-        simp only [targets, if_pos (mask.mpr spectator), kernel, lookup, coefficient]
+        simp only [targets, ite_eq_left (mask.mpr spectator), kernel, lookup, coefficient]
       · simp [spectator, mask, targets]
 
 private theorem contributions_entry (dependencies : List Dependency) (bits : Nat) (step : Step)
@@ -460,7 +463,7 @@ private theorem sum_fiber (bits row : Nat) (axes : List Nat) (unique : axes.Nodu
           if gather label axes = input ∧ scatter label axes (gather row axes) = row
           then f label input else 0)).sum := by
     by_cases mask : scatter label axes (gather row axes) = row
-    · simp only [mask, and_true, if_true]
+    · simp only [mask, and_true, ite_true]
       exact (Exact.range_delta_sum _ _ _ (gather_bound label axes)).symm
     · simp [mask]
   rw [Exact.sum_map_congr _ _ _ (fun label _ => expand label), Exact.sum_swap]
@@ -571,17 +574,17 @@ theorem applyStep_pull (dependencies : List Dependency) (bits : Nat) (step : Ste
     rw [same]
     simp [List.getElem?_map, List.getElem?_eq_getElem resultBound]
   rw [interpreted, coefficient]
-  simp only [List.getElem?_replicate, bound, if_true, Option.getD_some, zero_add,
+  simp only [List.getElem?_replicate, bound, ite_true, Option.getD_some, zero_add,
     List.map_map, Function.comp_def]
   rw [← Pull.kernel_action dependencies bits step valid _ row]
   by_cases active : enabled step.controls row = true
-  · simp only [active, Bool.not_true, Bool.false_eq_true, if_false]
+  · simp only [active, Bool.not_true, Bool.false_eq_true, ite_false]
     exact Pull.sum_fiber bits row _ (Pull.geometry dependencies bits step valid).1
       (Pull.geometry dependencies bits step valid).2.1 bound
       (fun label input => scalar (values[label]?.getD Scalar.zero) *
         Pull.kernel dependencies step.action (gather row (targets step.action)) input)
   · have inactive : enabled step.controls row = false := Bool.eq_false_iff.mpr active
-    simp only [inactive, Bool.not_false, if_true]
+    simp only [inactive, Bool.not_false, ite_true]
     exact Exact.range_delta_sum _ _ _ bound
 
 /-- A valid original step reads no amplitude outside its stated physical
@@ -596,14 +599,14 @@ theorem rawStep_congr (dependencies : List Dependency) (bits : Nat) (step : Step
   rw [← Pull.kernel_action dependencies bits step valid left row,
     ← Pull.kernel_action dependencies bits step valid right row]
   by_cases active : enabled step.controls row = true
-  · simp only [active, Bool.not_true, Bool.false_eq_true, if_false]
+  · simp only [active, Bool.not_true, Bool.false_eq_true, ite_false]
     apply Exact.sum_map_congr
     intro input _present
     rw [same (scatter row (targets step.action) input)
       (Pull.scatter_bound row bits input (targets step.action) bound
         (Pull.geometry dependencies bits step valid).2.1)]
   · have inactive : enabled step.controls row = false := Bool.eq_false_iff.mpr active
-    simp only [inactive, Bool.not_false, if_true]
+    simp only [inactive, Bool.not_false, ite_true]
     exact same row bound
 
 #print axioms applyStep_pull

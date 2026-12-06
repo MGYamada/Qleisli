@@ -83,7 +83,7 @@ theorem selected_eq (leaves : Leaves Operator) (artifact : Artifact) (index fuel
     selected leaves artifact index = op := by
   have existsValue : ∃ value, ∃ depth, physical algebra leaves artifact depth index = some value :=
     ⟨op,fuel,evaluated⟩
-  rw [selected,dif_pos existsValue]
+  rw [selected,dite_eq_left existsValue]
   obtain ⟨depth,found⟩ := Classical.choose_spec existsValue
   exact evaluate_unique algebra (definition leaves artifact) depth fuel index _ op found evaluated
 
@@ -226,7 +226,8 @@ theorem inspected_atoms (leaves : Leaves Operator) (artifact : Artifact)
     have equal : h = atom := by
       rw [Array.getElem?_eq_getElem bound] at hh
       exact (Option.some.inj hh).symm.trans same
-    simpa only [equal] using actual
+    rw [← equal]
+    exact actual
   · obtain ⟨axis,bound,same⟩ := Array.mem_iff_getElem.mp pm
     have inPhase : axis < request.phase.size := by omega
     obtain ⟨h,power,_,hp,_,actual,_⟩ := inspected_stages leaves artifact request candidate remaining pending checked
@@ -234,7 +235,8 @@ theorem inspected_atoms (leaves : Leaves Operator) (artifact : Artifact)
     have equal : power = atom := by
       rw [Array.getElem?_eq_getElem bound] at hp
       exact (Option.some.inj hp).symm.trans same
-    simpa only [equal] using actual
+    rw [← equal]
+    exact actual
   · subst atom
     exact inverse.1
 

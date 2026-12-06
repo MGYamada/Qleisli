@@ -464,7 +464,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "sized_source",
@@ -482,7 +482,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "sized_review_dialects",
@@ -501,7 +501,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "sized_cli",
@@ -519,7 +519,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "native_named_qpe",
@@ -770,7 +770,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "build",
           "--locked",
           "--offline",
@@ -787,7 +787,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "native_paths",
@@ -815,7 +815,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "run",
           "--example",
           "lean_kernel",
@@ -835,7 +835,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "native_acceptance",
@@ -844,7 +844,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "native_roundtrip",
@@ -853,84 +853,84 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "predicate_domain"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "ordinary_types"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "unit_patterns"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "quantum_unit_source"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "quantum_unit_maps"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "quantum_tuple_unitors"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "runtime_parameter_patterns"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "ordinary_booleans"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "mixed_booleans"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "selected_source_cli"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "raw_source_replay"
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "build",
           "--locked",
           "--offline",
@@ -979,7 +979,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "engineering_pure",
@@ -988,7 +988,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "engineering_pure_cli",
@@ -997,7 +997,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--doc",
           "engineering_pure"
@@ -1013,7 +1013,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "engineering_instrument",
@@ -1022,7 +1022,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "engineering_instrument_cli",
@@ -1031,7 +1031,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--doc",
           "engineering_instrument"
@@ -1047,7 +1047,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "engineering_pure_tensor",
@@ -1056,7 +1056,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "engineering_pure_tensor_cli",
@@ -1065,7 +1065,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--doc",
           "engineering_pure_tensor"
@@ -1087,7 +1087,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "engineering_openqasm",
@@ -1096,7 +1096,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "engineering_openqasm_cli",
@@ -1105,7 +1105,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--doc",
           "engineering_openqasm"
@@ -1135,7 +1135,7 @@
       "commands": [
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "native::carrier",
@@ -1144,7 +1144,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--lib",
           "native::qmatch",
@@ -1170,7 +1170,7 @@
         ],
         [
           "cargo",
-          "+1.98.1",
+          "+1.99.1",
           "test",
           "--test",
           "static_semantics",

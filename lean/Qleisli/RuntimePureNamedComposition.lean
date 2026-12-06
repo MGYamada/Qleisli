@@ -120,8 +120,11 @@ theorem evaluateOriginalPureNamed_from_actual {dependencies program block start 
       (.pure (.named event scope body bodyRead boundary (Nodes.ofList actions))) source =
     evaluateGeneralNamed children sourceScope ordinal
       (originalPureStep event scope body bodyRead boundary empty unitary steps) source := by
-  simp only [evaluateOriginalPureNamed,empty,unitary,dif_pos,
-    Qleisli.RuntimeLiteralSelectionWitness.pureSteps_ofList,stepList_ofList,← actualSteps]
+  simp only [evaluateOriginalPureNamed,unitary,dite_eq_left]
+  have stepsMatch := (congrArg stepList (Qleisli.RuntimeLiteralSelectionWitness.pureSteps_ofList actions)).trans
+    (stepList_ofList _)
+  rw [stepsMatch,← actualSteps]
+  simp only [dite_eq_left empty]
 
 /-- The same child step list retains the original pure block shape and each
 named callback's actual incoming empty ordinary state. -/
@@ -218,9 +221,13 @@ theorem original_pure_step_refines {artifact : Artifact} {root : Validity.Root}
   have ordinaryEq : result.ordinary = ({} : RuntimeOrdinaryBody.State) := (sameOrdinary.pure rfl).ordinary
   let original : @OriginalChildFlow artifact root mode fuel origin _ _ _ body assigned result.history
       ⟨scope.program,scope.prepared⟩ :=
-    ⟨entry,entryRead,result.steps,last,by simpa only [rootEntries,Prod.fst,ordinaryEq] using flow,
-      returned,pureChildBlock scope,(sameOrdinary.pure rfl).allPure,
-      by simpa only [rootEntries,Prod.fst] using (sameOrdinary.pure rfl).calls⟩
+    ⟨entry,entryRead,result.steps,last,by
+        simp only [rootEntries,ordinaryEq] at flow
+        exact flow,
+      returned,pureChildBlock scope,(sameOrdinary.pure rfl).allPure,by
+        have calls := (sameOrdinary.pure rfl).calls
+        simp only [rootEntries] at calls
+        exact calls⟩
   let view := pureScope scope empty unitary
   let sameSubject := pureScope_subject scope empty unitary
   let shifted : @OriginalChildFlow artifact root mode fuel origin _ _ _ body assigned result.history
@@ -239,7 +246,9 @@ theorem original_pure_step_refines {artifact : Artifact} {root : Validity.Root}
       (finalOrdinary := {}) (steps := Steps.ofList shifted.steps) shifted.entry inputRead shifted.entryRead)
   have traversal := named_source_traversal_of_flow (bodyRead := bodyRead) (boundary := viewedBoundary)
     shifted.entry inputRead shifted.entryRead
-    (by simpa only [view,pureScope_ssa] using shifted.flow) shifted.returned
+    (by
+      simp only [view,pureScope_ssa]
+      exact shifted.flow) shifted.returned
   have sameStep : originalPureStep event scope body bodyRead boundary empty unitary result.steps =
       .named event view body bodyRead viewedBoundary {} (Steps.ofList shifted.steps) := by
     rw [stepsEq]
@@ -251,8 +260,8 @@ theorem original_pure_step_refines {artifact : Artifact} {root : Validity.Root}
       (admitted := pureScope_ssa scope empty unitary) inputs inherited children sourceScope ordinal
       agrees read executed writes laws
   · refine ⟨shifted.shape,?_,?_⟩
-    · simpa only [stepList_ofList] using shifted.allPure
-    · simpa only [stepList_ofList] using shifted.calls
+    · exact (stepList_ofList shifted.steps).symm ▸ shifted.allPure
+    · exact (stepList_ofList shifted.steps).symm ▸ shifted.calls
 
 /-- The shared recursion cannot consume a pure named child at zero fuel. -/
 theorem pure_named_zero_impossible {artifact root mode origin ordinary program block node}
@@ -430,7 +439,8 @@ theorem pure_named_successor_in_frame {artifact : Artifact} {root : Validity.Roo
     have flowOn : @Flow artifact root mode (runBlockCore artifact root mode fuel) origin scope.program scope.prepared.block
         ⟨entry.bindings,(SourceTypes.SourceRuntimeScope.Subject.whole body).initialRoles,body.checked.summary.nextOwner⟩
         result.steps last callOrdinary callOrdinary scope.prepared.block.operations.length := by
-      simpa only [entries,Prod.fst,unchanged] using flow
+      simp only [entries,unchanged] at flow
+      exact flow
     obtain ⟨expected,evaluated,paired⟩ := pure_named_refines_of_flow scope body boundary entry
       ⟨beforeInput,afterInput,inputRead⟩ entryRead flowOn returned inputs inherited children sourceScope ordinal
       agrees read executed writes (by
@@ -438,8 +448,11 @@ theorem pure_named_successor_in_frame {artifact : Artifact} {root : Validity.Roo
         intro first present checked
         exact ⟨checked,by simpa only [entries,Prod.fst] using pure.calls first present⟩)
     refine ⟨expected,?_,paired.imp (fun _ _ agrees => ⟨rfl,agrees⟩)⟩
-    simpa only [evaluateActualPureNamed,if_pos unitary,
-      Qleisli.RuntimeLiteralSelectionWitness.pureSteps_ofList,stepList_ofList,← pure.literal] using evaluated
+    simp only [evaluateActualPureNamed,ite_eq_left unitary]
+    have stepsMatch := (congrArg stepList
+      (Qleisli.RuntimeLiteralSelectionWitness.pureSteps_ofList result.actions)).trans (stepList_ofList _)
+    rw [stepsMatch,← pure.literal]
+    exact evaluated
 
 #print axioms pure_named_successor
 #print axioms pure_named_successor_in_frame

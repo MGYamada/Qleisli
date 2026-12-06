@@ -39,7 +39,8 @@ theorem of_references (left right : List Dependency) (fuel : Nat) :
       intro index present
       exact localAgreement index (by
         rw [references_succ] at present
-        simpa only [List.flatMap_cons,List.flatMap_nil,List.append_nil] using present)
+        simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil] at present
+        exact present)
     | branch condition zero one quantum classical =>
       constructor
       · apply ih

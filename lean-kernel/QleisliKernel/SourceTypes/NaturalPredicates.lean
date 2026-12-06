@@ -49,42 +49,45 @@ def comparison (a : Form) (op : Comparison) (b : Form) :
   have oneMeaning : ∀ values,one.val.evaluate values = 1 := by
     obtain ⟨work,left,ok⟩ := one.property
     exact constant_meaning _ _ _ _ _ ok
-  match op with
-  | .eq => return ⟨[[diff.form,neg.form]],by
-      intro values
-      simp only [satisfies_singleton,holds_pair,neg.correct,diff.correct,Comparison.Relation]
-      omega⟩
-  | .ne =>
-    let first ← increment diff.form one.val oneMeaning
-    let second ← increment neg.form one.val oneMeaning
-    return ⟨[[first.form],[second.form]],by
-      intro values
-      simp only [satisfies_pair,holds_singleton,first.correct,second.correct,neg.correct,
-        diff.correct,Comparison.Relation]
-      omega⟩
-  | .le => return ⟨[[diff.form]],by
-      intro values
-      simp only [satisfies_singleton,holds_singleton,diff.correct,Comparison.Relation]
-      omega⟩
-  | .lt =>
-    let first ← increment diff.form one.val oneMeaning
-    return ⟨[[first.form]],by
-      intro values
-      simp only [satisfies_singleton,holds_singleton,first.correct,
-        diff.correct,Comparison.Relation]
-      omega⟩
-  | .ge => return ⟨[[neg.form]],by
-      intro values
-      simp only [satisfies_singleton,holds_singleton,neg.correct,
-        diff.correct,Comparison.Relation]
-      omega⟩
-  | .gt =>
-    let first ← increment neg.form one.val oneMeaning
-    return ⟨[[first.form]],by
-      intro values
-      simp only [satisfies_singleton,holds_singleton,first.correct,
-        neg.correct,diff.correct,Comparison.Relation]
-      omega⟩
+  let compareKnown (op : Comparison) :
+      WorkM (Context (fun values => op.Relation (a.evaluate values) (b.evaluate values))) :=
+    match op with
+    | .eq => pure ⟨[[diff.form,neg.form]],by
+        intro values
+        simp only [satisfies_singleton,holds_pair,neg.correct,diff.correct,Comparison.Relation]
+        omega⟩
+    | .ne => do
+      let first ← increment diff.form one.val oneMeaning
+      let second ← increment neg.form one.val oneMeaning
+      return ⟨[[first.form],[second.form]],by
+        intro values
+        simp only [satisfies_pair,holds_singleton,first.correct,second.correct,neg.correct,
+          diff.correct,Comparison.Relation]
+        omega⟩
+    | .le => pure ⟨[[diff.form]],by
+        intro values
+        simp only [satisfies_singleton,holds_singleton,diff.correct,Comparison.Relation]
+        omega⟩
+    | .lt => do
+      let first ← increment diff.form one.val oneMeaning
+      return ⟨[[first.form]],by
+        intro values
+        simp only [satisfies_singleton,holds_singleton,first.correct,
+          diff.correct,Comparison.Relation]
+        omega⟩
+    | .ge => pure ⟨[[neg.form]],by
+        intro values
+        simp only [satisfies_singleton,holds_singleton,neg.correct,
+          diff.correct,Comparison.Relation]
+        omega⟩
+    | .gt => do
+      let first ← increment neg.form one.val oneMeaning
+      return ⟨[[first.form]],by
+        intro values
+        simp only [satisfies_singleton,holds_singleton,first.correct,
+          neg.correct,diff.correct,Comparison.Relation]
+        omega⟩
+  compareKnown op
 
 def conjunction {a b : Valuation → Prop} (first : Context a) (second : Context b) :
     WorkM (Context (fun values => a values ∧ b values)) := do

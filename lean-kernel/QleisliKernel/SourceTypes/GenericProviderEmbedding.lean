@@ -76,15 +76,18 @@ theorem ProviderChildren.embedded {sources app original checked parent owner nam
     rw [built.description]
     simp only [GenericOperation.provider,List.foldl_map]
     apply upto
-    simpa only [List.length_nil,Nat.zero_add] using blockAt addNodes Prod.fst (fun s => s.1.length)
+    have inBlock := blockAt addNodes Prod.fst (fun s => s.1.length)
       (fun a => nodeSize a.2) (fun a => a.2.description.nodes) (fun offset n => n.remap (·+offset))
       (fun s a => by simp [addNodes,nodeSize]) (fun _ _ => rfl) supplied ([],[],[]) atPosition found
+    simp only [List.length_nil,Nat.zero_add] at inBlock
+    exact inBlock
   · intro i j origin found
     have inBlock := blockAt addSuppliers Prod.snd Prod.fst (fun a => nodeSize a.2) (fun a => a.2.suppliers)
       (fun offset (v : Nat × GenericOperation.Origin sources) => (v.1+offset,v.2))
       (fun _ _ => rfl) (fun _ _ => rfl) supplied (0,[]) atPosition found
     rw [built.suppliers]
     apply upto
-    simpa only [List.length_nil,Nat.zero_add] using inBlock
+    simp only [List.length_nil,Nat.zero_add] at inBlock
+    exact inBlock
 
 end QleisliKernel.SourceTypes.GenericOperationSubstitute

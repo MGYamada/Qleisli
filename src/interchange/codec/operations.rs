@@ -231,7 +231,33 @@ impl Codec for RawOp {
         }
     }
     fn read(v: &Value, c: &Decoder<'_>) -> Result<Self> {
-        match v.field("tag")?.text()? {
+        let tag = v.field("tag")?.text()?;
+        if tag != "classical_branch" {
+            return Self::read_leaf(v, c, tag);
+        }
+        v.fields(&[
+            "tag",
+            "condition",
+            "then_ops",
+            "else_ops",
+            "quantum_phis",
+            "classical_phis",
+        ])?;
+        Ok(Self::ClassicalBranch {
+            condition: Codec::read(v.field("condition")?, c)?,
+            then_ops: Codec::read(v.field("then_ops")?, c)?,
+            else_ops: Codec::read(v.field("else_ops")?, c)?,
+            quantum_phis: Codec::read(v.field("quantum_phis")?, c)?,
+            classical_phis: Codec::read(v.field("classical_phis")?, c)?,
+        })
+    }
+}
+
+impl RawOp {
+    // Keep leaf decoding out of the recursive classical-branch stack frame.
+    #[inline(never)]
+    fn read_leaf(v: &Value, c: &Decoder<'_>, tag: &str) -> Result<Self> {
+        match tag {
             "pack_unit" => {
                 v.fields(&["tag", "output"])?;
                 Ok(Self::PackUnit {
@@ -408,23 +434,6 @@ impl Codec for RawOp {
                     left: Codec::read(v.field("left")?, c)?,
                     right: Codec::read(v.field("right")?, c)?,
                     output: Codec::read(v.field("output")?, c)?,
-                })
-            }
-            "classical_branch" => {
-                v.fields(&[
-                    "tag",
-                    "condition",
-                    "then_ops",
-                    "else_ops",
-                    "quantum_phis",
-                    "classical_phis",
-                ])?;
-                Ok(Self::ClassicalBranch {
-                    condition: Codec::read(v.field("condition")?, c)?,
-                    then_ops: Codec::read(v.field("then_ops")?, c)?,
-                    else_ops: Codec::read(v.field("else_ops")?, c)?,
-                    quantum_phis: Codec::read(v.field("quantum_phis")?, c)?,
-                    classical_phis: Codec::read(v.field("classical_phis")?, c)?,
                 })
             }
             "compute_use_uncompute" => {
