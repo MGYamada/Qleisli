@@ -8,7 +8,7 @@ unitary fn direct(q: Q<Bit>) -> Q<Bit> {
 }
 unitary fn computed(q: Q<Bit>) -> Q<Bit> {
     with_computed(q, copy_label, phase) {
-        | data, auxiliary |(data, h(h(z(auxiliary))))
+        |data, auxiliary| (data, h(h(z(auxiliary))))
     }
 }
 // Replacing computed(q) with direct(q) leaves the client unchanged.

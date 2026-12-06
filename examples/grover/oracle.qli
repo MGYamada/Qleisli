@@ -5,6 +5,6 @@ classical fn marked((a, b): (Bit, Bit)) -> Bit {
 }
 pub unitary fn mark(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     with_computed(q, marked) {
-        | ancilla | z(ancilla)
+        |ancilla| z(ancilla)
     }
 }

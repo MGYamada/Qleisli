@@ -5,6 +5,6 @@ classical fn linear((a, b): (Bit, Bit)) -> Bit {
 }
 pub unitary fn mark(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     with_computed(q, linear) {
-        | ancilla | z(ancilla)
+        |ancilla| z(ancilla)
     }
 }

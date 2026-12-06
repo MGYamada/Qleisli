@@ -10,9 +10,9 @@ pub unitary fn hadamard2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     join(h(a), h(b))
 }
 /// Apply turn 1/2^(active + 1 - axis) on each of the low active axes.
-unitary fn phase_gradient[const n: Nat, const active: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires
-    active <= n {
-    qfor static axis in 0 .. active carry register = q {
+unitary fn phase_gradient[const n: Nat, const active: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+        requires active <= n {
+    qfor static axis in 0..active carry register = q {
         let (bit, rest) = take_bit[n, axis](register);
         let bit = phase[1, active + 1 - axis](bit);
         yield put_bit[n, axis](bit, rest);
@@ -22,7 +22,7 @@ unitary fn phase_gradient[const n: Nat, const active: Nat](q: Q<Bits<n>>) -> Q<B
 /// Axis zero has weight one and the transform includes output reversal.
 /// Consume and return the register without measurement or auxiliary wires.
 pub unitary fn qft[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
-    let q = qfor static stage in 0 .. n carry register = q {
+    let q = qfor static stage in 0..n carry register = q {
         let (high, rest) = take_bit[n, n - 1 - stage](register);
         let high = h(high);
         let (high, rest) = if static stage + 1 < n {
@@ -32,7 +32,7 @@ pub unitary fn qft[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
         };
         yield put_bit[n, n - 1 - stage](high, rest);
     };
-    qfor static low in 0 .. n carry register = q {
+    qfor static low in 0..n carry register = q {
         yield if static low + low + 2 <= n {
             transpose_axes[n, low, n - 1 - low](register)
         } else {

@@ -7,6 +7,6 @@ unitary fn phase(a: Q<Bit>) -> Q<Bit> {
 }
 pub unitary fn phase_oracle(q: Q<Bit>) -> Q<Bit> {
     with_computed(q, predicate) {
-        | a | phase(a)
+        |a| phase(a)
     }
 }

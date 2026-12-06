@@ -39,8 +39,8 @@ unitary fn phase_leaf[const j: Nat, const k: Nat](q: Q<Bit>) -> Q<Bit> {
 /// Exact diag(1,1,1,exp(2*pi*i*j/2^k)) in control/target axis order.
 /// The phase provider retains its own concrete coefficient/profile conditions.
 /// Both owners return; no measurement, workspace or implicit phase quotient.
-pub unitary fn controlled_phase[const j: Nat, const k: Nat](a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>,
-    Q<Bit>) {
+pub unitary fn controlled_phase[const j: Nat, const k: Nat](a: Q<Bit>, b: Q<Bit>)
+        -> (Q<Bit>, Q<Bit>) {
     controlled(phase_leaf[j, k])(a, b)
 }
 /// Exact controlled X. Inputs and outputs are control then target.
