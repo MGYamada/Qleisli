@@ -41,7 +41,7 @@ private def typeStep (state : List Nat × Nat) (atom : TypeAtom) :
   let (pending, width) ← match atom with
     | .unit => some (next, state.2)
     | .bit => some (next, state.2 + 1)
-    | .bits n => if n ≤ 8 then some (next, state.2 + n) else none
+    | .bits n => some (next, state.2 + n)
     | .tuple arity =>
       if 2 ≤ arity && arity ≤ 64 then some (arity :: next, state.2) else none
   if pending.length > 33 || width > 16 then none else some (pending, width)
@@ -54,11 +54,12 @@ def basisWidth (basis : Basis) : Option Nat := do
     if (result.1.dropWhile (· == 0)).isEmpty then some result.2 else none
 
 theorem basisWidth_bits (n : Nat) : basisWidth [.bits n] =
-    if n ≤ 8 then some n else none := by
-  by_cases bounded : n ≤ 8
+    if n ≤ 16 then some n else none := by
+  by_cases bounded : n ≤ 16
   · have total : ¬16 < n := by omega
     simp [basisWidth,typeStep,bounded,total]
-  · simp [basisWidth,typeStep,bounded]
+  · have total : 16 < n := by omega
+    simp [basisWidth,typeStep,bounded,total]
 
 def wires (ports : Interface) : List Nat := ports.flatMap Port.axes
 

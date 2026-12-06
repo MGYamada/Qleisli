@@ -6,10 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Qirf.Validity
 open Semantics.Exact Semantics.Finite Semantics.Observation Finite
 
-/-- Root type transport keeps the twelve-bit structural domain. Finite
-equations separately retain their existing six-bit capacity. -/
-def rootBasis (basis : Basis) : Bool :=
-  basis.length ≤ 4096 && width basis ≤ 12 &&
+private def rootBasisTree (basis : Basis) : Bool :=
   basis.foldl (fun (pending : Option (List Nat)) atom => do
     let depth :: rest ← pending | none
     if depth > 64 then none else
@@ -19,6 +16,15 @@ def rootBasis (basis : Basis) : Bool :=
     | .tuple n =>
       if n < 3 || n > 4096 then none else some (List.replicate n (depth+1) ++ rest))
       (some [1]) == some []
+
+/-- Historical twelve-bit basis type profile for fixed transport comparisons. -/
+def rootBasis (basis : Basis) : Bool :=
+  basis.length ≤ 4096 && width basis ≤ 12 && rootBasisTree basis
+
+/-- The structural root checks the represented width sum. Its actual ordered
+ports are independently checked and must match both retained width sums. -/
+def structuralRootBasis (basis : Basis) : Bool :=
+  basis.length ≤ 4096 && width basis ≤ 4294967295 && rootBasisTree basis
 
 /-- Historical square-interface predicate retained for the fixed Basis
 representation transport. It is not the production interface gate. -/
@@ -38,7 +44,7 @@ def portInterfaceValid (artifact : Qirf.Artifact) (program : Program) : Bool :=
   match artifact.rootInterface with
   | none => true
   | some (input,output) =>
-    rootBasis input && rootBasis output &&
+    structuralRootBasis input && structuralRootBasis output &&
     (program.effect == .unitary || program.effect == .iso) &&
     program.classicalInputs.isEmpty && program.classicalOutputs.isEmpty &&
     program.inputs.length == 1 && program.outputs.length == 1 &&

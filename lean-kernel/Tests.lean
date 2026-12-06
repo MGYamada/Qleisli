@@ -460,7 +460,9 @@ example : basisWidth [.tuple 3, .bit, .unit, .bit] = some 2 := by decide
 example : basisWidth [.tuple 2, .tuple 2, .bit, .unit, .bit] = some 2 := by decide
 example : basisWidth [.tuple 1, .unit] = none := by decide
 example : basisWidth [.unit, .unit] = none := by decide
-example : basisWidth [.bits 9] = none := by decide
+example : basisWidth [.bits 13] = some 13 := by decide
+example : basisWidth [.tuple 2, .bits 13, .bits 3] = some 16 := by decide
+example : basisWidth [.bits 17] = none := by decide
 example : basisWidth [.bits 0] = some 0 := by decide
 example : Layout.check moved witness moved = .ok ⟨3, 3, 12, 2888⟩ := by rfl
 example : Layout.check moved ⟨[0, 1, 2], [2, 0, 1]⟩ moved = .error .invalidIr := by rfl
@@ -748,7 +750,8 @@ private def identity (bits : Nat) : Program :=
   ⟨[⟨0,List.range bits,bits⟩],[],[0],.unitary⟩
 -- These inspect metadata only: no maximum-size quantum matrix is generated.
 example : (QleisliKernel.Raw.prepare [] (identity 12)).isOk = true := by decide +kernel
-example : (QleisliKernel.Raw.prepare [] (identity 13)).isOk = false := by decide +kernel
+example : (QleisliKernel.Raw.prepare [] (identity 13)).isOk = true := by decide +kernel
+example : (QleisliKernel.Raw.prepare [] (identity 256)).isOk = false := by decide +kernel
 example : (QleisliKernel.Raw.prepare []
   ⟨[⟨0,List.range 12,12⟩,⟨1,(List.range 12).map (·+12),12⟩],[],[1,0],.unitary⟩).isOk = true := by decide +kernel
 example : (QleisliKernel.Raw.prepare [] ⟨[⟨0,[],0⟩,⟨1,[],0⟩],[],[0],.unitary⟩).isOk = false := by decide +kernel

@@ -58,6 +58,9 @@ The [typed QFT phase gradient study](qft-phase-gradient-v031/session.json)
 preserves the recursive and fixed-width implementations, their diagnostics,
 and separate ordinary, exact comparison, and named QPE checks.
 
+The [logical register width study](logical-register-width-v031/README.md)
+retains the first width refusal, bounded project checks and a QIRF round trip.
+
 The [recursive register study](recursive-register-check-v030/README.md) retains
 the reported 11-bit program and its original project work-limit diagnostic.
 

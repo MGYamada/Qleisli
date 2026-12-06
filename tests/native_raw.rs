@@ -1101,20 +1101,30 @@ fn branch_depth_limit_counts_empty_branches_in_both_arms() {
 )]
 #[test]
 fn oversized_register_and_deeply_nested_branch_are_rejected() {
+    let first = QuantumPort {
+        token: t(0),
+        wires: (0..128).map(w).collect(),
+        shape: BasisShape { bits: 128 },
+    };
+    let second = QuantumPort {
+        token: t(1),
+        wires: (128..256).map(w).collect(),
+        shape: BasisShape { bits: 128 },
+    };
     rejected(
         program(
-            vec![QuantumPort {
-                token: t(0),
-                wires: (0..13).map(w).collect(),
-                shape: BasisShape { bits: 13 },
+            vec![first, second],
+            vec![],
+            vec![RawOp::Join {
+                left: t(0),
+                right: t(1),
+                output: t(2),
             }],
-            vec![],
-            vec![],
-            vec![t(0)],
+            vec![t(2)],
             vec![],
             Effect::Isometry,
         ),
-        "finite basis shape",
+        "joined port exceeds the Raw width field",
     );
 
     let mut nested = vec![];

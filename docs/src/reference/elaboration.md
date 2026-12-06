@@ -1179,9 +1179,9 @@ means that the chapter states no limit for that target.
 | Form | Finite project | Selected Raw | Selected hierarchy |
 | --- | --- | --- | --- |
 | `ctrl` places | Admits a retained concrete `ctrl` call after a fresh native sector check | Admits the same call when lowering runs with the native checker. Checker-free lowering rejects every control obligation. | Supported pure `ctrl` calls only. Each control decision covers at most six physical input bits and uses the exact scalar ring. Three things are outside the profile: control occurrences that are not retained, observing entries and entries bound to a Meaning. |
-| Static ordered-axis places | Concrete places within the bounded profile | Concrete places within the bounded profile | `excl` indices and slices on owners of up to eight axes |
+| Static ordered-axis places | Concrete places within the bounded profile | Concrete places within the bounded profile | Structural `excl` indices and slices within the 16 live-wire frame |
 | Runtime classical `if` | Raw `ClassicalBranch` | The supported selected branch representation. The selected projection can reject a runtime `if` as unsupported. | — |
-| `take_bit[N,K]`, `put_bit[N,K]` | — | Supported within the bounded concrete profile | — |
+| `take_bit[N,K]`, `put_bit[N,K]` | Raw port representation and ordered index | Supported within the 16 live-wire frame | Structural repartition within the 16 live-wire frame |
 | `basis q as p { e }` | Finite `LiftBasis` | `LiftBasis` with a complete supported label map | The general bridge is unsupported |
 
 Further limits:

@@ -26,7 +26,8 @@ private theorem apply_dispatch (dependencies : List Basis) (before : Raw.State)
   obtain ⟨inserted,insertRead,h⟩ := except_bind_success _ _ _ h
   have same := Except.ok.inj h
   subst result
-  exact ⟨port,rest,taken,Raw.require_success _ valid,insertRead,rfl⟩
+  have checks := Bool.and_eq_true_iff.mp (Raw.require_success _ valid)
+  exact ⟨port,rest,taken,checks.2,insertRead,rfl⟩
 
 private theorem step_bounds (dependencies : List Basis) (bits : Nat) (steps : List Step)
     (valid : Raw.circuitStepsValid dependencies bits steps = true) (original : Step) (member : original ∈ steps) :

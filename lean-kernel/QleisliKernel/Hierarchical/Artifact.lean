@@ -61,7 +61,7 @@ inductive StructuralOp where
 
 def StructuralOp.bounded : StructuralOp → Bool
   | .takeBit width position | .putBit width position =>
-    1 ≤ width && width ≤ 8 && position < width
+    1 ≤ width && width ≤ 16 && position < width
   | _ => true
 
 inductive Body where

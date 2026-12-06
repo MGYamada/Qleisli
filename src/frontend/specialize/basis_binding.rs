@@ -261,11 +261,11 @@ impl types::SourceTypeContext for Context<'_, '_> {
             (self.charge)(span, cells).map_err(check::SourceError::from)
         })
         .map_err(Error::from)?;
-        if ty.basis_width().is_none_or(|n| n > 8) {
+        if ty.basis_width().is_none() {
             return Err(Error::new(
                 "limit",
                 source.span,
-                "closed Basis binding exceeds eight bits or type storage capacity",
+                "closed Basis width exceeds u32",
             ));
         }
         Ok(())

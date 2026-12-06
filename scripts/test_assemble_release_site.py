@@ -5,6 +5,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 
 import json
 from pathlib import Path
+import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -15,6 +16,9 @@ from assemble_release_site import (
     check_stdlib_qualification, file_digest, inventory, read_qptl, rehearse, write_json,
 )
 from check_ratification_packet import PacketError
+from check_release_ready import Snapshot, digest
+from release_site_readiness import artifact_name, verify_site
+from test_check_release_ready import archive
 
 
 class VersionedSite(unittest.TestCase):
@@ -95,6 +99,71 @@ class VersionedSite(unittest.TestCase):
         with patch("assemble_release_site.qptl_toolchain", return_value={"lean": "wrong"}):
             with self.assertRaisesRegex(PacketError, "different toolchain"):
                 read_qptl(self.root, directory, record, self.identity, None)
+
+    def test_release_readiness_joins_the_site_to_the_package_and_approved_tools(self):
+        root, evidence = self.root / "candidate", self.root / "evidence"
+        context = dict(repository="MGYamada/Qleisli", commit=self.identity["commit"],
+                       tree=self.identity["tree"], event="push", run_id="61", attempt="2")
+        directory = evidence / artifact_name(context)
+        site = directory / self.release.name
+        shutil.copytree(self.release, site)
+        manifest = (site / RECEIPT).read_bytes()
+        toolchain = {"lean": "checked-pin"}
+        qptl = dict(format="qleisli.release-qptl-input", version=1, candidate=self.identity,
+                    context=context, toolchain=toolchain, files=inventory(site / "api/qptl"))
+        source = "pub fn example() -> Bit { 0 }\n"
+        std_manifest = '[qrate]\nversion="0.3.1"\n'
+        std_path = "stdlib/Qlirgo.toml"
+        source_path = "stdlib/src/example.qli"
+        self.write(root, std_path, std_manifest)
+        self.write(root, source_path, source)
+        crate = archive({std_path: std_manifest.encode(), source_path: source.encode(),
+                         ".cargo_vcs_info.json": json.dumps(dict(git=dict(sha1=context["commit"]))).encode()},
+                        prefix="qleisli-0.3.1/")
+        exact_candidate = dict(commit=context["commit"], tree=context["tree"], clean=True)
+        package_report = "2" * 64
+        report = dict(format="qleisli.distribution-validation", version=2, status="passed",
+                      candidate=exact_candidate, package={"version": "0.3.1"}, archive_rust={},
+                      package_report_sha256=package_report, crate={"sha256": digest(crate)})
+        distribution = {"distribution.json": json.dumps(report).encode(), "package.crate": crate, "source.tar": b"archive"}
+        pin = dict(commit="c" * 40, version="0.3.1", lock_sha256="d" * 64)
+        approved = json.dumps(dict(companion=pin)).encode()
+        stdlib = dict(format="qleisli.stdlib-api-reference", version=1, status="passed", qualification="non-registry",
+                      product_version="0.3.1", candidate=exact_candidate, context=context,
+                      package_report_sha256=package_report, crate_sha256=digest(crate),
+                      companion_commit=pin["commit"], companion_version=pin["version"],
+                      companion_lock_sha256=pin["lock_sha256"],
+                      effective_std=dict(name="std", version="0.3.1", edition="2026",
+                                         manifest_sha256=f"sha256:{digest(std_manifest.encode())}",
+                                         modules=[dict(name="std::example", sha256=f"sha256:{digest(source.encode())}")]))
+
+        def publish_receipts(stdlib_report, qptl_report):
+            for name, receipt in (("stdlib", stdlib_report), ("qptl", qptl_report)):
+                self.write(directory, f"{name}-reference.json", json.dumps(receipt))
+            updated = json.loads(manifest)
+            updated["inputs"] = {"stdlib-markdown": file_digest(directory / "stdlib-reference.json"),
+                                 "qptl-html": file_digest(directory / "qptl-reference.json")}
+            self.write(site, RECEIPT, json.dumps(updated))
+            return dict(result="success", outputs={"site_manifest_sha256": file_digest(site / RECEIPT)})
+
+        def validate(job, inputs=distribution, requirements=approved):
+            with patch("assemble_release_site.qptl_toolchain", return_value=toolchain):
+                verify_site(root, evidence, job, context, requirements, inputs, Snapshot())
+
+        job = publish_receipts(stdlib, qptl)
+        validate(job)
+        with self.assertRaisesRegex(PacketError, "missing checked same-run"):
+            validate(dict(job, result="skipped"))
+        with self.assertRaisesRegex(PacketError, "trusted producer digest"):
+            validate(dict(job, outputs={"site_manifest_sha256": "0" * 64}))
+        with self.assertRaisesRegex(PacketError, "different crate"):
+            validate(job, distribution | {"package.crate": b"alternate package"})
+        with self.assertRaisesRegex(PacketError, "different approved companion"):
+            validate(job, requirements=json.dumps(dict(companion=pin | {"lock_sha256": "0" * 64})).encode())
+        with self.assertRaisesRegex(PacketError, "different package producer report"):
+            validate(publish_receipts(dict(stdlib, package_report_sha256="0" * 64), qptl))
+        with self.assertRaisesRegex(PacketError, "different candidate or run"):
+            validate(publish_receipts(stdlib, dict(qptl, context=dict(context, attempt="1"))))
 
     def test_other_theorems_correct_source_does_not_cover_the_witness(self):
         name = self.witness["theorem"]

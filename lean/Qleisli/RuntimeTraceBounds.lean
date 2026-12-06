@@ -227,7 +227,8 @@ theorem apply_bounds (dependencies : List Basis) (before : Raw.State) (input out
   obtain ⟨_,checked,h⟩ := except_bind_success _ _ _ h
   obtain ⟨next,_,h⟩ := except_bind_success _ _ _ h
   have axes := port_axes before port valid (take_fields _ _ _ _ taken).1
-  have original := tape_bound dependencies port.bits written (Raw.require_success _ checked)
+  have checks := Bool.and_eq_true_iff.mp (Raw.require_success _ checked)
+  have original := tape_bound dependencies port.bits written checks.2
   have same := Except.ok.inj h
   subst result
   have tape : written.map (Raw.remap (Raw.axes before port.wires)) = steps := by

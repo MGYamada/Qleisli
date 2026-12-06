@@ -317,7 +317,7 @@ fn frame_capacity<'a>(ports: impl Iterator<Item = &'a Port>) -> Result<()> {
         width = width
             .checked_add(port.axes.len())
             .ok_or_else(|| limit("frame width overflow"))?;
-        if cells > 4096 || port.axes.len() > 8 || width > 16 {
+        if cells > 4096 || width > super::MAX_LIVE_QUBITS {
             return Err(limit(
                 "frame exceeds basis representation or quantum width capacity",
             ));
@@ -333,11 +333,10 @@ fn validate(ports: &[Port]) -> Result<()> {
         return Err(fail("proposal aliases an owner or exceeds port capacity"));
     }
     let wires = axes(ports);
-    if wires.len() > 16
+    if wires.len() > super::MAX_LIVE_QUBITS
         || wires.iter().collect::<BTreeSet<_>>().len() != wires.len()
         || ports.iter().any(|p| {
-            p.axes.len() > 8
-                || p.basis.storage_size(4096, 64).is_none()
+            p.basis.storage_size(4096, 64).is_none()
                 || p.basis.basis_width() != Some(p.axes.len() as u32)
                 || match p.kind {
                     PortKind::Unit => p.basis.kind() != "unit",
@@ -808,7 +807,7 @@ impl Lower<'_> {
     }
     fn fresh_basis(&mut self, basis: &SourceType, axes: Vec<u32>) -> Result<Port> {
         if basis.storage_size(4096, 64).is_none()
-            || axes.len() > 8
+            || axes.len() > super::MAX_LIVE_QUBITS
             || basis.basis_width() != Some(axes.len() as u32)
         {
             return Err(limit("quantum port exceeds exact type/width capacity"));
@@ -843,7 +842,7 @@ impl Lower<'_> {
                 let end = next
                     .checked_add(width)
                     .ok_or_else(|| limit("axis range overflow"))?;
-                if width > 8 || end > 16 {
+                if end > super::MAX_LIVE_QUBITS as u32 {
                     return Err(limit("entry exceeds selected quantum width capacity"));
                 }
                 ports.push(self.fresh(leaf.ty(), (next..end).collect())?);
@@ -2260,13 +2259,13 @@ pub(super) fn hierarchy_eligibility(source: &ElaboratedProgram) -> Result<Hierar
             }
             if step
                 .partition()
-                .is_some_and(|partition| partition.width > 8)
+                .is_some_and(|partition| partition.width > super::MAX_LIVE_QUBITS as u32)
             {
                 return Ok(HierarchyEligibility::Ineligible(
                     Error::new(
                         "unsupported",
                         step.span(),
-                        "hierarchical place owner exceeds eight axes",
+                        "hierarchical place owner exceeds the 16 live-wire capacity",
                     )
                     .in_module(step.module()),
                 ));

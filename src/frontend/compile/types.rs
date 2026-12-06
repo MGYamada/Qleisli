@@ -28,7 +28,7 @@ impl Location<'_> {
 enum FailureKind {
     TreeLimit,
     WorkOverflow,
-    BasisWidth,
+    BasisWidthOverflow,
     RegisterWidth(RegisterWidthError),
     Parameter,
     Nominal,
@@ -63,10 +63,9 @@ impl Failure {
                 ErrorCode::Limit,
                 "finite type copy work accounting overflow".to_owned(),
             ),
-            FailureKind::BasisWidth => (
-                ErrorCode::Limit,
-                "basis type exceeds the initial 12-bit limit".to_owned(),
-            ),
+            FailureKind::BasisWidthOverflow => {
+                (ErrorCode::Limit, "basis type width exceeds u32".to_owned())
+            }
             FailureKind::RegisterWidth(RegisterWidthError::Unresolved) => (
                 ErrorCode::Unsupported,
                 "finite register size requires an exact closed natural".to_owned(),
@@ -105,7 +104,7 @@ struct Measured {
     nodes: usize,
     copy_work: usize,
     metadata_work: usize,
-    basis_bits: Option<usize>,
+    basis_bits: Option<u32>,
 }
 
 fn original_basis(original: Location<'_>) -> Location<'_> {
@@ -155,7 +154,7 @@ fn measure_inner<N: FiniteRegisterSize>(
         return Err(Failure::at(original, FailureKind::TreeLimit));
     }
     *visited += 1;
-    let result = match &checked.kind {
+    Ok(match &checked.kind {
         Kind::Unit => Measured {
             nodes: 1,
             copy_work: 1,
@@ -172,11 +171,6 @@ fn measure_inner<N: FiniteRegisterSize>(
             let width = size
                 .finite_width()
                 .map_err(|error| Failure::at(original, FailureKind::RegisterWidth(error)))?;
-            let width = usize::try_from(width)
-                .map_err(|_| Failure::at(original, FailureKind::WorkOverflow))?;
-            if width > MAX_BITS {
-                return Err(Failure::at(original, FailureKind::BasisWidth));
-            }
             Measured {
                 nodes: 1,
                 copy_work: 1,
@@ -195,8 +189,7 @@ fn measure_inner<N: FiniteRegisterSize>(
                 // cardinality or the native code-space obligation.
                 basis_bits: Some(match &nominal.body {
                     Body::Enum(labels) => {
-                        usize::BITS as usize
-                            - labels.len().saturating_sub(1).leading_zeros() as usize
+                        usize::BITS - labels.len().saturating_sub(1).leading_zeros()
                     }
                     Body::Record(_) => 0,
                 }),
@@ -215,13 +208,13 @@ fn measure_inner<N: FiniteRegisterSize>(
                     .metadata_work
                     .checked_add(child.metadata_work)
                     .ok_or_else(|| Failure::at(original, FailureKind::WorkOverflow))?;
-                result.basis_bits = match (result.basis_bits, child.basis_bits) {
-                    (Some(a), Some(b)) => Some(
-                        a.checked_add(b)
-                            .ok_or_else(|| Failure::at(original, FailureKind::WorkOverflow))?,
-                    ),
-                    _ => None,
-                };
+                result.basis_bits =
+                    match (result.basis_bits, child.basis_bits) {
+                        (Some(a), Some(b)) => Some(a.checked_add(b).ok_or_else(|| {
+                            Failure::at(original, FailureKind::BasisWidthOverflow)
+                        })?),
+                        _ => None,
+                    };
             }
             result.copy_work = result
                 .copy_work
@@ -292,13 +285,13 @@ fn measure_inner<N: FiniteRegisterSize>(
                     .metadata_work
                     .checked_add(child.metadata_work)
                     .ok_or_else(|| Failure::at(original, FailureKind::WorkOverflow))?;
-                result.basis_bits = match (result.basis_bits, child.basis_bits) {
-                    (Some(a), Some(b)) => Some(
-                        a.checked_add(b)
-                            .ok_or_else(|| Failure::at(original, FailureKind::WorkOverflow))?,
-                    ),
-                    _ => None,
-                };
+                result.basis_bits =
+                    match (result.basis_bits, child.basis_bits) {
+                        (Some(a), Some(b)) => Some(a.checked_add(b).ok_or_else(|| {
+                            Failure::at(original, FailureKind::BasisWidthOverflow)
+                        })?),
+                        _ => None,
+                    };
             }
             result.copy_work = result
                 .copy_work
@@ -306,11 +299,7 @@ fn measure_inner<N: FiniteRegisterSize>(
                 .ok_or_else(|| Failure::at(original, FailureKind::WorkOverflow))?;
             result
         }
-    };
-    if stage == Stage::Basis && result.basis_bits.is_some_and(|bits| bits > MAX_BITS) {
-        return Err(Failure::at(original, FailureKind::BasisWidth));
-    }
-    Ok(result)
+    })
 }
 
 fn copy_reserved<'a, N: FiniteRegisterSize>(
@@ -477,7 +466,7 @@ fn capacity_at(
                 "limit",
                 "finite closed type exceeds its tree or work capacity",
             ),
-            FailureKind::BasisWidth => ("limit", "basis type exceeds the initial 12-bit limit"),
+            FailureKind::BasisWidthOverflow => ("limit", "basis type width exceeds u32"),
             FailureKind::RegisterWidth(_) => ("limit", "finite register size is not represented"),
             FailureKind::Parameter => ("static", "finite closed type retains an unbound Basis"),
             _ => (
@@ -585,13 +574,13 @@ mod tests {
             kind: TypeKind::Tuple(vec![named(root), named(child)]),
             span: root,
         };
-        let checked = Closed::pair(Closed::unit(), Closed::bits(13));
-        assert_eq!(
-            measure(&original, &checked, Stage::Basis, 1, &mut 0)
-                .unwrap_err()
-                .span,
-            child
+        let checked = Closed::pair(
+            Closed::unit(),
+            Closed::pair(Closed::bits(u32::MAX), Closed::bit()),
         );
+        let failure = measure(&original, &checked, Stage::Basis, 1, &mut 0).unwrap_err();
+        assert_eq!(failure.kind, FailureKind::BasisWidthOverflow);
+        assert_eq!(failure.span, child);
         assert_eq!(
             measure(&named(root), &checked, Stage::Basis, 1, &mut 0)
                 .unwrap_err()
@@ -619,7 +608,10 @@ mod tests {
             span: original.span,
         });
         for (checked, expected) in [
-            (Closed::bits(13), FailureKind::BasisWidth),
+            (
+                Closed::pair(Closed::bits(u32::MAX), Closed::bit()),
+                FailureKind::BasisWidthOverflow,
+            ),
             (parameter, FailureKind::Parameter),
             (Closed::quantum(Closed::bit()), FailureKind::QuantumBasis),
             (Closed::tuple(Vec::new()), FailureKind::TupleArity),
