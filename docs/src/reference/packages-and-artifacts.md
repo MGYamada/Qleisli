@@ -656,12 +656,13 @@ that the releases fit together. Select one complete release of each product.
 | Product | Components with the product's exact release version | Version authority |
 | --- | --- | --- |
 | Qleisli | Compiler, native checker and canonical std. QLT, QDB and QCP join the same release when shipped. | Qleisli root Cargo `[package].version` |
-| qlirgo | `qlirgo`, `qlinties`, `qlifmt` and `qlidoc` | qlirgo root Cargo `[package].version` |
+| qlirgo | `qlirgo`, `qlilint`, `qlifmt` and `qlidoc` | qlirgo root Cargo `[package].version` |
 | qleisliup | The installer and selector use their own release | qleisliup root Cargo `[package].version` |
 
-Earlier companion bundles used the names `qargo` and `qlippy`. The current
-release inventory of Qleisli comprises the compiler, the checker and std.
-QLT, QDB and QCP have planned implementation scope.
+The linter uses the name `qlilint` starting with v0.3.1. Earlier companion
+bundles used `qlinties` or `qlippy` for the linter and `qargo` for the project
+tool. The current Qleisli release inventory comprises the compiler, the
+checker and std. QLT, QDB and QCP have planned implementation scope.
 
 A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the

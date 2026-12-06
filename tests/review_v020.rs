@@ -5,7 +5,8 @@ use common::accept;
 use qleisli::frontend::compile::{ErrorCode, check_project, compile_project};
 use qleisli::interchange::{self, Version};
 use qleisli::ir::*;
-use qleisli::sim::{SampleError, SampleLimits, sample_closed};
+use qleisli::sim::{SampleError, SampleLimits, SimulationError, sample_closed};
+use std::cell::Cell;
 use std::process::Command;
 
 #[test]
@@ -26,10 +27,54 @@ fn long_source_trajectory_samples_with_the_original_cli_budget() {
     assert_eq!(json.matches("\"bits\":[false]").count(), 3, "{json}");
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bounded_source_trajectory_samples_through_the_project_cli() {
+    let original = common::current_source_text(
+        "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/long_trajectory/main.qli",
+    );
+    let start = original.find("unitary fn d0(").unwrap();
+    let end = original.find("unitary fn d7(").unwrap();
+    let definitions = &original[start..end];
+    let root = SourceRoot::new(&format!(
+        "use std::state::init0;\nuse std::gate::t;\n{definitions}\
+         observe fn main() -> Bit {{ measure_z(d6(d5(init0()))) }}\n"
+    ));
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .arg("sample")
+        .arg(&root.0)
+        .args(["--shots=3", "--seed=0", "--format=json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let json = String::from_utf8(output.stdout).unwrap();
+    let shots = concat!(
+        "\"shots\":[{\"bits\":[true],\"execution_steps\":292},",
+        "{\"bits\":[false],\"execution_steps\":292},",
+        "{\"bits\":[false],\"execution_steps\":292}],\"execution_steps\":876"
+    );
+    assert!(json.contains(shots), "{json}");
+}
+
 #[test]
 #[ignore = "historical large Rust trajectory; maximum-size runs are deferred during native cutover"]
 fn long_identity_circuits_normalize_both_flat_and_compound_steps() {
-    const GATES: u32 = 12_000;
+    check_identity_trajectories(12_000);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bounded_identity_trajectories_preserve_outcomes_and_execution_charges() {
+    check_identity_trajectories(256);
+}
+
+fn check_identity_trajectories(gates: u32) {
     for compound in [false, true] {
         let mut operations = vec![RawOp::Init0 {
             output: TokenId(0),
@@ -39,7 +84,7 @@ fn long_identity_circuits_normalize_both_flat_and_compound_steps() {
             operations.push(RawOp::ApplyUnitary {
                 input: TokenId(0),
                 output: TokenId(1),
-                steps: (0..GATES)
+                steps: (0..gates)
                     .map(|_| CircuitStep {
                         controls: vec![],
                         action: CircuitAction::Hadamard { target: 0 },
@@ -48,12 +93,12 @@ fn long_identity_circuits_normalize_both_flat_and_compound_steps() {
             });
             TokenId(1)
         } else {
-            operations.extend((0..GATES).map(|i| RawOp::Gate {
+            operations.extend((0..gates).map(|i| RawOp::Gate {
                 gate: SingleGate::H,
                 input: TokenId(i),
                 output: TokenId(i + 1),
             }));
-            TokenId(GATES)
+            TokenId(gates)
         };
         operations.push(RawOp::MeasureZ {
             input: output,
@@ -68,30 +113,42 @@ fn long_identity_circuits_normalize_both_flat_and_compound_steps() {
             declared_effect: Effect::Observe,
         })
         .unwrap();
-        let mut draws = 0;
+        // Charge preparation, measurement dispatch and the one retained
+        // amplitude copied by projection. Compound execution adds a dispatch.
+        let required = gates as usize + 3 + usize::from(compound);
+        let draws = Cell::new(0);
         let mut rng = || {
-            draws += 1;
+            draws.set(draws.get() + 1);
             Ok::<_, ()>(0)
         };
-        let sample = sample_closed(&program, &mut rng, SampleLimits::default()).unwrap();
-        // H^(2k) is the identity, independently of numerical execution.
-        assert_eq!(sample.bits, vec![false]);
+        let insufficient = required - 1;
         assert_eq!(
-            sample.execution_steps,
-            u64::from(GATES) + 2 + u64::from(compound)
-        );
-        assert!(matches!(
             sample_closed(
                 &program,
                 &mut rng,
                 SampleLimits {
-                    max_execution_steps: GATES as usize,
+                    max_execution_steps: insufficient,
                     ..SampleLimits::default()
                 }
             ),
-            Err(SampleError::Limit(_))
-        ));
-        assert_eq!(draws, 1); // Renormalization consumes no random words.
+            Err(SampleError::Limit(SimulationError::ExecutionLimit {
+                max: insufficient,
+            }))
+        );
+        assert_eq!(draws.get(), 0);
+        let sample = sample_closed(
+            &program,
+            &mut rng,
+            SampleLimits {
+                max_execution_steps: required,
+                ..SampleLimits::default()
+            },
+        )
+        .unwrap();
+        // H^(2k) is the identity, independently of numerical execution.
+        assert_eq!(sample.bits, vec![false]);
+        assert_eq!(sample.execution_steps, required as u64);
+        assert_eq!(draws.get(), 1);
     }
 }
 

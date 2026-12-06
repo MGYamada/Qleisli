@@ -80,34 +80,58 @@ fn appended_classical_history_fits_the_native_deadline() {
     assert_eq!(checked.program().classical_outputs, vec![c(count - 1)]);
 }
 
-#[test]
-#[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
-fn many_live_wires_do_not_require_quadratic_duplicate_checks() {
-    let count = 80_000u32;
+fn allocated_wires(count: u32) -> RawProgram {
     let operations = (0..count)
         .map(|id| RawOp::Init0 {
             output: t(id),
             wire: w(id),
         })
         .collect();
-    let checked = accept(program(
+    program(
         vec![],
         vec![],
         operations,
         (0..count).map(t).collect(),
         vec![],
         Effect::Isometry,
-    ))
-    .unwrap();
-    assert_eq!(checked.program().quantum_outputs.len(), count as usize);
+    )
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bounded_live_wires_keep_output_order_and_reject_reused_wire_ids() {
+    for count in [16, 64, 256] {
+        let valid = allocated_wires(count);
+        let checked =
+            accept(valid.clone()).expect("distinct live wires must pass structural checking");
+        assert_eq!(checked.program(), &valid);
+
+        let mut reused = valid;
+        reused.operations.push(RawOp::Init0 {
+            output: t(count),
+            wire: w(0),
+        });
+        reused.quantum_outputs.push(t(count));
+        let error = accept(reused).expect_err("allocation must reject a reused wire ID");
+        assert_eq!(error.code, "invalid_ir", "{count} live wires: {error}");
+    }
 }
 
 #[test]
 #[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
-fn many_branches_share_freshness_history_without_leaking_classical_scopes() {
+fn many_live_wires_do_not_require_quadratic_duplicate_checks() {
+    let count = 80_000u32;
+    let checked = accept(allocated_wires(count)).unwrap();
+    assert_eq!(checked.program().quantum_outputs.len(), count as usize);
+}
+
+fn classical_branch_chain(branches: u32) -> RawProgram {
     let mut operations = Vec::new();
     let mut condition = c(0);
-    for index in 0..8_000u32 {
+    for index in 0..branches {
         let then_id = c(index * 3 + 1);
         let else_id = c(index * 3 + 2);
         let output = c(index * 3 + 3);
@@ -130,15 +154,80 @@ fn many_branches_share_freshness_history_without_leaking_classical_scopes() {
         });
         condition = output;
     }
-    accept(program(
+    program(
         vec![],
         vec![c(0)],
         operations,
         vec![],
         vec![condition],
         Effect::Unitary,
-    ))
-    .unwrap();
+    )
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bounded_classical_branch_chain_preserves_freshness_and_scope() {
+    use qleisli::sim::{SimulationLimits, run_closed};
+    use std::collections::BTreeMap;
+
+    let chain = classical_branch_chain(129);
+    for input in [false, true] {
+        let mut closed = chain.clone();
+        closed.classical_inputs.clear();
+        closed.operations.insert(
+            0,
+            RawOp::ClassicalConst {
+                output: c(0),
+                value: input,
+            },
+        );
+        let checked =
+            accept(closed).expect("native checking must accept a chain with fresh local IDs");
+        assert_eq!(
+            run_closed(&checked, SimulationLimits::default()).unwrap(),
+            BTreeMap::from([(vec![!input], 1.0)]),
+            "129 classical negations reverse either input value",
+        );
+    }
+
+    // The first arm-local ID is fresh only at its original definition. Its
+    // value is out of scope after the first branch, even after many joins.
+    let mut leak = chain.clone();
+    let RawOp::ClassicalBranch { else_ops, .. } = leak.operations.last_mut().unwrap() else {
+        panic!("last operation must be a branch");
+    };
+    let RawOp::ClassicalNot { input, .. } = &mut else_ops[0] else {
+        panic!("branch must negate the current input");
+    };
+    *input = c(1);
+    let error = accept(leak).expect_err("an earlier arm-local value must remain out of scope");
+    assert_eq!(error.code, "invalid_ir", "{error}");
+
+    let mut reuse = chain;
+    let RawOp::ClassicalBranch {
+        then_ops,
+        classical_phis,
+        ..
+    } = reuse.operations.last_mut().unwrap()
+    else {
+        panic!("last operation must be a branch");
+    };
+    let RawOp::ClassicalNot { output, .. } = &mut then_ops[0] else {
+        panic!("branch must negate the current input");
+    };
+    *output = c(1);
+    classical_phis[0].then_id = c(1);
+    let error = accept(reuse).expect_err("an earlier arm-local ID must remain reserved");
+    assert_eq!(error.code, "invalid_ir", "{error}");
+}
+
+#[test]
+#[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
+fn many_branches_share_freshness_history_without_leaking_classical_scopes() {
+    accept(classical_branch_chain(8_000)).unwrap();
 
     rejected(
         program(
