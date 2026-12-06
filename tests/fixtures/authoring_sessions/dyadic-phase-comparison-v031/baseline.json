@@ -1,0 +1,17 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--offline",
+    "--test",
+    "phase_equality_probe",
+    "--",
+    "--nocapture"
+  ],
+  "cwd": "/private/tmp/qleisli-309-inclusion-trial",
+  "checker": "/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+  "recorded_utc": "2026-12-03T12:57:54Z",
+  "exit_code": 0,
+  "transcript": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s\n     Running tests/phase_equality_probe.rs (target/debug/build/qleisli/f0ce2a71a2a06590/out/phase_equality_probe-f0ce2a71a2a06590)\n\nrunning 1 test\nidentical: Some(RInfinity)\nreduced: contract: Lean composition-request checking: the native checker rejected the artifact or request (contract)\ntest compare_original_reducible_dyadic_phase_with_independent_request ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s\n\n"
+}

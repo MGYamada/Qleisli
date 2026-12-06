@@ -88,20 +88,27 @@ def workCharge (request : Request) (packet : Packet) : Nat :=
   let requestCost := 1 + sideCharge request.inputs + sideCharge packet.outputs
   let steps := packet.measurements.foldl (fun n definition => n + definition.interface.charge) 0
   let count := 1 + request.owners.size + packet.pack.size
-  let original := header + 64 * count * (requestCost + steps)
-  -- Keep request-owner lookup, output filtering, owner uniqueness and ordered
-  -- pack comparisons under the original count multiplier. Projection and
-  -- step checking each scan one actual definition; their complete frame costs
-  -- are already summed in `steps`. Keep factor 64 and every original validity
-  -- predicate, while avoiding charging every frame once per unrelated step.
-  min original (header + 64 * (count * requestCost + steps))
+  let previous := header + 64 * (count * requestCost + steps)
+  -- Charge request-side validity once. Owner lookup, filtering and
+  -- uniqueness each have a separate charge from the actual array sizes.
+  let owners := request.owners.size
+  let searches := 2 * owners * request.inputs.quantum.size + owners^2 +
+    owners + packet.pack.size + request.inputs.classical.size
+  min previous (header + 64 * (requestCost + steps + searches))
 
 private theorem workCharge_le_original (request : Request) (packet : Packet) :
     workCharge request packet ≤ headerCharge request packet +
       64 * (1 + request.owners.size + packet.pack.size) *
         (1 + sideCharge request.inputs + sideCharge packet.outputs +
-          packet.measurements.foldl (fun n definition => n + definition.interface.charge) 0) :=
-  Nat.min_le_left _ _
+          packet.measurements.foldl (fun n definition => n + definition.interface.charge) 0) := by
+  unfold workCharge
+  apply Nat.le_trans (Nat.min_le_left _ _)
+  apply Nat.add_le_add_left
+  simp only [Nat.mul_assoc]
+  apply Nat.mul_le_mul_left
+  simp only [Nat.mul_add]
+  have positive : 0 < 1 + request.owners.size + packet.pack.size := by omega
+  exact Nat.add_le_add_left (Nat.le_mul_of_pos_left _ positive) _
 
 structure Checked where
   visits : Nat

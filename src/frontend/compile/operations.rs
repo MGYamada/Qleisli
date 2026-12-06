@@ -1318,7 +1318,7 @@ pub(super) fn matrix_power(
 
 /// Check the emitted circuit against an independently obtained expectation.
 /// Chunking preserves the existing finite per-circuit bound without requiring
-/// a dense matrix beyond six bits or limiting a flat repeat to 1024 steps.
+/// a matrix beyond the dense profile or limiting a flat repeat to 1024 steps.
 pub(super) fn check_steps_meaning(
     signature: &BasisType,
     steps: &[CircuitStep],
@@ -1536,7 +1536,7 @@ impl Operation {
                 module,
                 span,
                 ErrorCode::Limit,
-                "requested operation exceeds the six-bit contract profile",
+                format!("requested operation exceeds the {MAX_CONTRACT_BITS}-bit contract profile"),
             ));
         }
         Ok(())

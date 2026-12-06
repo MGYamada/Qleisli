@@ -587,6 +587,7 @@ pub struct SourceDefinition {
     inputs: Vec<SourceValue>,
     output: SourceValue,
     steps: Vec<SourceStep>,
+    pub(super) empty_fold_bodies: Vec<(usize, usize)>,
     effect: Effect,
     span: Span,
     peak_quantum: usize,
@@ -633,6 +634,7 @@ impl SourceDefinition {
 #[derive(Clone, Debug)]
 pub struct ElaboratedProgram {
     instance: Instantiation,
+    phase_limit: u32,
     definitions: Arc<[SourceDefinition]>,
     root: usize,
     calls: usize,
@@ -938,6 +940,15 @@ impl ElaboratedProgram {
         super::lower::lower_with_controls(self)
     }
 
+    /// Prepare an ordinary composition from the retained typed source.
+    /// When requested, include the explicit native source-control obligations.
+    pub fn lower_composition_hierarchy(
+        &self,
+        check_controls: bool,
+    ) -> Result<super::HierarchyProposal> {
+        super::lower::lower_composition(self, check_controls)
+    }
+
     /// Produce a bounded Raw proposal from this retained specialization.
     /// This performs no native acceptance or source-preservation proof.
     pub fn lower_raw(&self) -> Result<super::RawSourceProposal> {
@@ -1008,6 +1019,7 @@ struct Key {
 }
 struct Builder<'a> {
     program: &'a ParsedProgram,
+    phase_limit: u32,
     definitions: Vec<SourceDefinition>,
     cache: BTreeMap<Key, usize>,
     active: BTreeSet<Key>,
@@ -1041,20 +1053,21 @@ struct Frame {
     lexical: Arc<Table>,
     effect: Effect,
     steps: Vec<SourceStep>,
+    fold_body_empty: BTreeMap<(usize, usize), bool>,
     next_value: u32,
     next_binding: usize,
     live_quantum: BTreeMap<u32, usize>,
     peak: usize,
 }
 
-pub(super) fn elaborate(instance: &Instantiation) -> Result<ElaboratedProgram> {
-    build(instance, &[]).map(|(source, _)| source)
+pub(super) fn elaborate(instance: &Instantiation, phase_limit: u32) -> Result<ElaboratedProgram> {
+    build_profile(instance, &[], false, phase_limit).map(|(source, _)| source)
 }
 
 // The only caller immediately emits and independently checks a sealed typed
 // carrier request. Never return this preparation through an ordinary API.
 pub(super) fn carrier_preparation(instance: &Instantiation) -> Result<(ElaboratedProgram, usize)> {
-    build_profile(instance, &[], true)
+    build_profile(instance, &[], true, 8)
 }
 
 /// Rebuild the same selected graph first, then append closed original bodies
@@ -1119,21 +1132,18 @@ pub(super) fn with_control_roots(
     if roots.is_empty() {
         return Ok(None);
     }
-    let (audited, work) = build(&source.instance, &roots)?;
+    let (audited, work) = build_profile(&source.instance, &roots, false, source.phase_limit)?;
     budget
         .charge(work)
         .map_err(|e| error("limit", span, e.to_string()))?;
     Ok(Some(audited))
 }
 
-fn build(instance: &Instantiation, extra_roots: &[DefId]) -> Result<(ElaboratedProgram, usize)> {
-    build_profile(instance, extra_roots, false)
-}
-
 fn build_profile(
     instance: &Instantiation,
     extra_roots: &[DefId],
     carrier: bool,
+    phase_limit: u32,
 ) -> Result<(ElaboratedProgram, usize)> {
     let mut cells = 0;
     if !carrier {
@@ -1152,6 +1162,7 @@ fn build_profile(
     }
     let mut builder = Builder {
         program: &instance.program,
+        phase_limit,
         definitions: Vec::new(),
         cache: BTreeMap::new(),
         active: BTreeSet::new(),
@@ -1247,6 +1258,7 @@ fn build_profile(
     Ok((
         ElaboratedProgram {
             instance: instance.clone(),
+            phase_limit,
             definitions: builder.definitions.into(),
             root,
             calls: builder.calls,
@@ -1804,6 +1816,7 @@ impl Builder<'_> {
                 lexical: Arc::clone(&function.lexical),
                 effect: function.effect,
                 steps: Vec::new(),
+                fold_body_empty: BTreeMap::new(),
                 next_value: 0,
                 next_binding: 0,
                 live_quantum: BTreeMap::new(),
@@ -1875,6 +1888,11 @@ impl Builder<'_> {
                     .iter()
                     .fold(Effect::Unitary, |effect, step| effect.max(step.effect)),
                 steps: frame.steps,
+                empty_fold_bodies: frame
+                    .fold_body_empty
+                    .into_iter()
+                    .filter_map(|(body, empty)| empty.then_some(body))
+                    .collect(),
                 span: function.span,
                 peak_quantum: frame.peak,
             };
@@ -2648,6 +2666,7 @@ impl Builder<'_> {
                 &naturals,
                 &values.iter().map(|value| &value.ty).collect::<Vec<_>>(),
                 span,
+                self.phase_limit,
             )?;
             self.step(
                 StepKind::Primitive(kind, naturals),
@@ -3048,6 +3067,12 @@ impl Builder<'_> {
                         "concrete source exceeds 1024 aggregate fold iterations",
                     ));
                 }
+                self.charge_cells(1, body.span)?;
+                frame
+                    .fold_body_empty
+                    .entry((body.span.start, body.span.end))
+                    .and_modify(|empty| *empty &= count == 0)
+                    .or_insert(count == 0);
                 let mut value = self.expr(initial, scope, frame, depth)?;
                 let carry_type = value.ty.clone();
                 for index_value in start..end {
@@ -3396,6 +3421,7 @@ fn primitive(
     ns: &[u32],
     inputs: &[&SourceType],
     span: Span,
+    phase_limit: u32,
 ) -> Result<(Vec<SourceType>, SourceType, Effect)> {
     let signature = kind.signature();
     if ns.len() != signature.natural_arity {
@@ -3438,11 +3464,13 @@ fn primitive(
     // These are concrete preparation capacities, not generic source premises.
     match kind {
         Primitive::Phase | Primitive::ControlledPhase => {
-            if ns[1] > 8 || ns[0] >= (1u32 << ns[1]) {
+            let [numerator, exponent] = [ns[0], ns[1]];
+            let numerator_bits = u32::BITS - numerator.leading_zeros();
+            if exponent > phase_limit || numerator_bits > exponent {
                 return Err(error(
                     "limit",
                     span,
-                    "dyadic phase requires k <= 8 and j < 2^k",
+                    format!("dyadic phase requires k <= {phase_limit} and j < 2^k"),
                 ));
             }
         }

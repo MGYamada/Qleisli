@@ -8,6 +8,17 @@ runs:
   using: composite
   steps:
     - name: Install the pinned Lean toolchain
+      id: install-lean
+      continue-on-error: true
+      uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+      with:
+        lake-package-directory: lean-kernel
+        auto-config: 'false'
+        use-github-cache: 'false'
+        build: 'false'
+        use-mathlib-cache: 'false'
+    - name: Retry the pinned Lean toolchain installation
+      if: steps.install-lean.outcome == 'failure'
       uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
       with:
         lake-package-directory: lean-kernel

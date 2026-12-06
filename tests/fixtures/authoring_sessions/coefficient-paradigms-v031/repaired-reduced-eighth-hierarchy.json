@@ -1,0 +1,42 @@
+{
+  "recorded_utc": "2026-12-03T11:52:43+00:00",
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=tests/fixtures/authoring_sessions/coefficient-paradigms-v031/attempt-02/reduced-eighth/main.qli",
+    "--ir-profile=hierarchy",
+    "--lean-kernel=/private/tmp/qleisli-309-native.RQ8VXy/qleisli-kernel-0.3.0-aarch64-apple-darwin/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "status": "checked",
+      "profile": "sized-unitary",
+      "contract": "composition",
+      "verification": {
+        "scope": "producer-consistency",
+        "request_origin": "producer",
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "checker_path": "/private/tmp/qleisli-309-native.RQ8VXy/qleisli-kernel-0.3.0-aarch64-apple-darwin/bin/qleisli-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": true,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false,
+      "entry": "main::turn",
+      "ir_profile": "hierarchy",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "stderr": ""
+}

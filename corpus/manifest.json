@@ -1876,6 +1876,42 @@
       "contract": "Phase-fixed equality into either initial target value; both arbitrary input registers restored coherently, no scratch.",
       "limitations": "Small widths 0\u20133; zero width is a local ownership boundary case. No maximum-size checking or capacity claim. Production source/runtime, independently bound arithmetic contracts, general source preservation and standard adoption remain open.",
       "sha256": "2578fb5c72d36fa056979ff4f40bc0e5ecd6f509c51cb6652883f08555b51729"
+    },
+    {
+      "id": "sized/katas_bernstein_vazirani_oracle",
+      "source": "quantum_katas",
+      "file": "sized/katas_bernstein_vazirani/oracle.qli",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "Oracle_ProductFunction_Reference; Oracle_OddNumberOfOnes_Reference",
+      "license": "MIT",
+      "status": "experimental-source-path",
+      "contract": "XOR interval parity into either target basis value with coefficient +1, or apply the corresponding signed phase to the query alone.",
+      "limitations": "The static mask is one half-open interval, with full parity as a special case. The phase entry specializes a |-> answer and uses no scratch.",
+      "sha256": "4bc80fac8d9811efae5128c26273bd286d5ef4e28249d81724ede62e47ca55ad"
+    },
+    {
+      "id": "sized/katas_bernstein_vazirani_query",
+      "source": "quantum_katas",
+      "file": "sized/katas_bernstein_vazirani/query.qli",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "DJ_StatePrep_Reference; BV_Algorithm_Reference",
+      "license": "MIT",
+      "status": "experimental-source-path",
+      "contract": "Apply the shared parity phase between register Hadamards; maps any query label x to x xor mask with coefficient +1.",
+      "limitations": "Specializes to the supplied interval phase oracle. Widths zero through three are used for semantic validation.",
+      "sha256": "14482d1ea1c4025848e2e03ca6bb364083e25554b02ac21bc7a120bfd9fc5f6c"
+    },
+    {
+      "id": "sized/katas_bernstein_vazirani_experiment",
+      "source": "quantum_katas",
+      "file": "sized/katas_bernstein_vazirani/experiment.qli",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "BV_Algorithm_Reference",
+      "license": "MIT",
+      "status": "experimental-source-path",
+      "contract": "Prepare zero, run the shared query and consume the register into an ordered Bits<n> value equal to the mask with probability one.",
+      "limitations": "Interval masks only. The answer register is eliminated by phase kickback. Zero width is a local ownership boundary case.",
+      "sha256": "a7fa610d31f7d7c750f86a911f2a89e4d79c2c7d5fe6bfccfa9f96f6409f5d52"
     }
   ],
   "sized_local_compositions": [

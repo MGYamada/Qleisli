@@ -1,45 +1,64 @@
-//! Coherent Hadamard and fixed positive-phase Fourier transformations.
-//!
-//! Ordinary checked .qli definitions; no general-size or approximate QFT API.
-//! Fourier basis labels are little-endian; Fourier circuits include output-bit reversal.
-//! Contracts and finite regression status: F001-F002 and R001.
-use std::gate::t;
-use std::gate::s;
-use std::gate::id;
-
-/// Fixed Bit identity for the zero arm of a coherent conditional.
-/// Instantiate the Basis argument before selecting the provider.
-unitary fn bit_identity(q: Q<Bit>) -> Q<Bit> { id[type(Bit)](q) }
-
+//! Coherent Hadamard and positive-phase Fourier transformations.
+//! Fourier basis labels are little-endian and include output reversal.
+use std::structure::consume_empty;
+use std::structure::empty;
+use std::structure::transpose_axes;
 /// Apply H tensor H to a two-bit register, preserving both owners and order.
 /// This unitary has no input-state promise and uses no auxiliary.
 pub unitary fn hadamard2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     let (a, b) = split(q);
     join(h(a), h(b))
 }
-
-/// Apply F4: |x> maps to sum_y exp(2*pi*i*x*y/4)|y>/2 for every input.
-/// The leftmost bit has weight 1; output reversal is part of the exact unitary.
-/// Consume and return both owners without measurement or auxiliary allocation.
+/// Apply turn 1/2^(active + 1 - axis) on each of the low active axes.
+unitary fn phase_gradient[const n: Nat, const active: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires
+    active <= n {
+    qfor static axis in 0 .. active carry register = q {
+        let (bit, rest) = take_bit[n, axis](register);
+        let bit = phase[1, active + 1 - axis](bit);
+        yield put_bit[n, axis](bit, rest);
+    }
+}
+/// Apply F[y,x] = exp(2*pi*i*x*y/2^n)/sqrt(2^n) on every input.
+/// Axis zero has weight one and the transform includes output reversal.
+/// Consume and return the register without measurement or auxiliary wires.
+pub unitary fn qft[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
+    let q = qfor static stage in 0 .. n carry register = q {
+        let (high, rest) = take_bit[n, n - 1 - stage](register);
+        let high = h(high);
+        let (high, rest) = if static stage + 1 < n {
+            controlled(phase_gradient[n - 1, n - 1 - stage])(high, rest)
+        } else {
+            (high, rest)
+        };
+        yield put_bit[n, n - 1 - stage](high, rest);
+    };
+    qfor static low in 0 .. n carry register = q {
+        yield if static low + low + 2 <= n {
+            transpose_axes[n, low, n - 1 - low](register)
+        } else {
+            register
+        };
+    }
+}
+/// F4 on the original ordered pair. Its first bit has weight one.
 pub unitary fn qft2(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
     let (a, b) = split(q);
-    let b = h(b);
-    let (a, b) = qif(a, b) { 0 => bit_identity, 1 => s };
-    let a = h(a);
-    join(b, a)
+    let register = put_bit[2, 1](b, put_bit[1, 0](a, empty()));
+    let register = qft[2](register);
+    let (b, rest) = take_bit[2, 1](register);
+    let (a, empty) = take_bit[1, 0](rest);
+    consume_empty(empty);
+    join(a, b)
 }
-
-/// Apply F8: |x> maps to sum_y exp(2*pi*i*x*y/8)|y>/sqrt(8) for every input.
-/// For input ((a,b),c), x = a + 2*b + 4*c; output reversal is included.
-/// Consume and return all three owners with no measurement or auxiliary.
+/// F8 on the original nested pair. In ((a,b),c), a has weight one.
 pub unitary fn qft3(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
     let (ab, c) = split(q);
     let (a, b) = split(ab);
-    let c = h(c);
-    let (b, c) = qif(b, c) { 0 => bit_identity, 1 => s };
-    let (a, c) = qif(a, c) { 0 => bit_identity, 1 => t };
-    let b = h(b);
-    let (a, b) = qif(a, b) { 0 => bit_identity, 1 => s };
-    let a = h(a);
-    join(join(c, b), a)
+    let register = put_bit[3, 2](c, put_bit[2, 1](b, put_bit[1, 0](a, empty())));
+    let register = qft[3](register);
+    let (c, rest) = take_bit[3, 2](register);
+    let (b, rest) = take_bit[2, 1](rest);
+    let (a, empty) = take_bit[1, 0](rest);
+    consume_empty(empty);
+    join(join(a, b), c)
 }

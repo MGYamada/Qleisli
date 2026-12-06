@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 explicit finite coefficient selection at Raw source and QIRF boundaries",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "8d98c3d60dd96c5808432808b99fc6a475fccf7d",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Measure a finite phase-sensitive circuit through the explicit Raw source route.",
+      "sha256": {
+        "main.qli": "141ce5695fcd19cdca8a4b5b0f169fa543a5ea9af0322f3a43bdd90fa0755be7"
+      },
+      "observations": [
+        "closed-None.json",
+        "closed-R_3.json",
+        "closed-R_infty.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "edition-manifest",
+      "reason": "Retain the edition of the Raw source.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/finite-coefficient-selection-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    }
+  ]
+}

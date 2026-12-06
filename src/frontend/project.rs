@@ -241,6 +241,7 @@ impl SourceFileSelection {
             })?);
         let manifest =
             edition::read_directory(resolved.parent().expect("resolved file has a parent"))
+                .map(|captured| captured.manifest)
                 .map_err(LoadFailure::into_diagnostic)?;
         Ok(Self {
             path: resolved,
@@ -366,10 +367,14 @@ pub(crate) struct LoadFailure {
 }
 
 impl LoadFailure {
+    pub(crate) fn diagnostic_coordinates(&self) -> Option<(usize, usize)> {
+        // Path/I/O failures use the empty span at the start of the file.
+        self.coordinates
+            .or_else(|| (self.error.span == Span::default()).then_some((1, 1)))
+    }
+
     pub(crate) fn into_diagnostic(self) -> Diagnostic {
-        // Path/I/O failures have no decoded source. Keep their file identity
-        // with the documented empty span, at the start of the file.
-        let (line, column) = self.coordinates.unwrap_or((1, 1));
+        let coordinates = self.diagnostic_coordinates();
         Diagnostic {
             counterexample: None,
             boundary: None,
@@ -385,7 +390,7 @@ impl LoadFailure {
             } else {
                 self.error.message
             },
-            primary: Some(SourceLocation {
+            primary: coordinates.map(|(line, column)| SourceLocation {
                 path: self.error.path,
                 span: self.error.span,
                 line,
@@ -407,9 +412,8 @@ fn located_error(
     message: impl Into<String>,
 ) -> LoadFailure {
     let mut failure = error(path, span, message);
-    let (line, column) = coordinates(source, span);
     failure.code = code;
-    failure.coordinates = Some((line, column));
+    failure.coordinates = coordinates(source, span);
     failure
 }
 
@@ -578,37 +582,44 @@ impl Project {
         Self::load_detailed_with_policy(root, policy).map_err(LoadFailure::into_diagnostic)
     }
 
+    /// Load the project and append warnings from each manifest it captures.
+    /// Successfully captured manifests can report warnings on a failed load.
+    pub fn load_with_policy_and_warnings(
+        root: &Path,
+        policy: SourcePolicy,
+        warnings: &mut Vec<Diagnostic>,
+    ) -> Result<Self, Diagnostic> {
+        Self::load_reporting(root, policy, Some(warnings)).map_err(LoadFailure::into_diagnostic)
+    }
+
     pub(crate) fn load_detailed_with_policy(
         root: &Path,
         policy: SourcePolicy,
     ) -> Result<Self, LoadFailure> {
+        Self::load_reporting(root, policy, None)
+    }
+
+    fn load_reporting(
+        root: &Path,
+        policy: SourcePolicy,
+        warnings: Option<&mut Vec<Diagnostic>>,
+    ) -> Result<Self, LoadFailure> {
         let budget = SourceBudget { policy, used: 0 };
         budget.allowance(root)?;
         let root = fs::canonicalize(root).map_err(|failure| io_error(root, failure))?;
-        Self::load_resolved(&root, policy)
-    }
-
-    // A qrate selection already has a canonical base and a checked relative
-    // suffix. Re-canonicalizing it would erase a replacement symlink (#192).
-    fn load_resolved(root: &Path, policy: SourcePolicy) -> Result<Self, LoadFailure> {
         let directory =
-            source_file::open_directory(root).map_err(|failure| io_error(root, failure))?;
-        Self::load_anchored(root, &directory, policy)
+            source_file::open_directory(&root).map_err(|failure| io_error(&root, failure))?;
+        Self::load_anchored_with_manifest(&root, &directory, policy, None, warnings)
     }
 
-    fn load_anchored(
-        root: &Path,
-        directory: &fs::File,
-        policy: SourcePolicy,
-    ) -> Result<Self, LoadFailure> {
-        Self::load_anchored_with_manifest(root, directory, policy, None)
-    }
-
+    // A qrate has a canonical base and checked relative suffix. Re-resolving
+    // the resulting path could erase a replacement link (#192).
     fn load_anchored_with_manifest(
         root: &Path,
         directory: &fs::File,
         policy: SourcePolicy,
         selected: Option<Arc<EditionManifest>>,
+        warnings: Option<&mut Vec<Diagnostic>>,
     ) -> Result<Self, LoadFailure> {
         let mut budget = SourceBudget { policy, used: 0 };
         budget.allowance(root)?;
@@ -630,14 +641,21 @@ impl Project {
         let root = root.to_path_buf();
         edition::check_bundled()?;
         let mut files = Vec::new();
-        let mut edition_context =
-            collect_qli_files(&root, directory, &mut budget, &mut files, selected)?;
+        let mut edition_context = collect_qli_files(
+            &root,
+            directory,
+            &mut budget,
+            &mut files,
+            selected,
+            warnings,
+        )?;
         files.sort_by(|a, b| a.0.cmp(&b.0));
 
         let mut collection = source::Builder::default();
         for (path, source) in files {
             let name = local_module_name(&root, &path)?;
-            let parsed = Source::local(name, Some(path), source, ParsePolicy::Project)
+            let parsed = collection
+                .parse_local(name, Some(path), source, ParsePolicy::Project)
                 .map_err(collection_error)?;
             check_declarations(&parsed)?;
             collection.insert(parsed).map_err(|name| {
@@ -647,8 +665,9 @@ impl Project {
 
         for bundled in BundledRegistry::sources() {
             budget.charge(Path::new(bundled.path()), bundled.text().len() as u64)?;
-            let parsed =
-                Source::bundled(bundled, ParsePolicy::Project).map_err(collection_error)?;
+            let parsed = collection
+                .parse_bundled(bundled, ParsePolicy::Project)
+                .map_err(collection_error)?;
             check_declarations(&parsed)?;
             collection.insert(parsed).map_err(|name| {
                 error(&root, Span::default(), format!("duplicate module `{name}`"))
@@ -721,7 +740,7 @@ impl Project {
         use super::resolve::FailureKind;
         let message = match failure.kind {
             FailureKind::InvalidPath => "import needs a module and a name".into(),
-            FailureKind::MissingModule(module) => format!("missing module `{module}`"),
+            FailureKind::MissingModule(module) => super::resolve::missing_module_message(&module),
             FailureKind::MissingName { module, name } => format!(
                 "module `{module}` has no name `{name}`{}",
                 self.public_name_hint(&name, &module)
@@ -822,6 +841,7 @@ fn collect_qli_files(
     budget: &mut SourceBudget,
     files: &mut Vec<(PathBuf, String)>,
     selected: Option<Arc<EditionManifest>>,
+    mut warnings: Option<&mut Vec<Diagnostic>>,
 ) -> Result<ProjectEdition, LoadFailure> {
     struct Directory {
         path: PathBuf,
@@ -836,27 +856,24 @@ fn collect_qli_files(
         budget: &mut SourceBudget,
         entries_used: &mut u64,
         inherited: Option<Arc<EditionManifest>>,
+        warnings: Option<&mut Vec<Diagnostic>>,
     ) -> Result<Directory, LoadFailure> {
-        let manifest = match edition::read_anchored(&path, &anchor)? {
-            Some(manifest) => {
-                budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
-                Arc::new(manifest)
+        let mut captured = edition::read_anchored(&path, &anchor)?;
+        if captured.is_none() && inherited.is_none() && root {
+            captured = Some(edition::read_directory(path.parent().unwrap_or(&path))?);
+        }
+        let manifest = if let Some(captured) = captured {
+            let manifest = &captured.manifest;
+            budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
+            if let Some(warnings) = warnings {
+                warnings.extend(manifest::warnings_for(&captured));
             }
-            None => match &inherited {
-                Some(manifest) => Arc::clone(manifest),
-                None if root => {
-                    let manifest = edition::read_directory(path.parent().unwrap_or(&path))?;
-                    budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
-                    Arc::new(manifest)
-                }
-                None => {
-                    return Err(error(
-                        &path,
-                        Span::default(),
-                        "missing inherited edition context",
-                    ));
-                }
-            },
+            Arc::new(captured.manifest)
+        } else {
+            inherited
+                .as_ref()
+                .cloned()
+                .ok_or_else(|| error(&path, Span::default(), "missing inherited edition context"))?
         };
         if inherited
             .as_ref()
@@ -902,6 +919,7 @@ fn collect_qli_files(
         budget,
         &mut entries_used,
         selected.clone(),
+        warnings.as_deref_mut(),
     )?;
     let selected = selected.unwrap_or_else(|| Arc::clone(&directory.manifest));
     let mut sources = BTreeMap::new();
@@ -935,6 +953,7 @@ fn collect_qli_files(
                     budget,
                     &mut entries_used,
                     Some(inherited),
+                    warnings.as_deref_mut(),
                 )?);
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qli") => {
@@ -946,6 +965,17 @@ fn collect_qli_files(
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qlt") => {
                 sources.insert(path, Arc::clone(&directory.manifest));
+            }
+            source_file::Kind::Other
+                if path
+                    .extension()
+                    .is_some_and(|ext| ext == "qli" || ext == "qlt") =>
+            {
+                return Err(error(
+                    &path,
+                    Span::default(),
+                    "source must be a regular file",
+                ));
             }
             _ => {}
         }
@@ -1014,6 +1044,9 @@ fn collection_error(failure: source::Failure) -> LoadFailure {
         source::FailureKind::ReservedModule => {
             ("project", "local modules cannot occupy `std`".into())
         }
+        source::FailureKind::Parse(error) if error.is_import_expansion_limit() => {
+            ("limit", error.message)
+        }
         source::FailureKind::Parse(error) => ("parse", format!("parse error: {}", error.message)),
     };
     located_error(
@@ -1039,4 +1072,17 @@ fn check_declarations(module: &Source) -> Result<(), LoadFailure> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::{Path, Span, located_error};
+
+    #[test]
+    fn an_invalid_span_does_not_become_a_location_at_the_start_of_the_file() {
+        for span in [Span::new(1, 2), Span::new(3, 3)] {
+            let failure = located_error(Path::new("main.qli"), "β", span, "parse", "invalid span");
+            assert_eq!(failure.into_diagnostic().primary, None);
+        }
+    }
 }

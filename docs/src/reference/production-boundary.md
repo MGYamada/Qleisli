@@ -2,9 +2,10 @@
 
 The **production verification boundary** is the set of entry paths that reach
 the native checker, together with what each check establishes. The **native
-checker** is the Lean executable that `lean-kernel/` builds. A **mode** is one
-dispatch argument of the native checker, such as `--runtime-root-check`. An
-**entry path** is a Rust API or a CLI command that submits bytes to a mode.
+checker** is the Lean executable that `lean-kernel/` builds. The compiler
+invokes it with `--verify-request` and sends a typed verification request.
+A **mode** is the obligation selected inside that request. An **entry path**
+is a Rust API or Qleisli CLI command that prepares and submits those bytes.
 
 Read this chapter to find out what a successful check proves and what it
 leaves open. For each mode, the chapter states four things: the request that
@@ -55,7 +56,7 @@ Elaboration or adaptation proposes artifact and evidence bytes
     |
     v
 ------------ independent production acceptance boundary ------------
-Native Lean gate checks the actual bytes, profile and applicable evidence
+Native Lean gate reads --verify-request and checks the selected obligation
     |
     v
 Accepted judgment binds the decoded artifact, contract and evidence
@@ -107,8 +108,9 @@ Rules:
 ## Entrypoints and actual checked representations
 
 Use this section to find the mode that a Rust API or a CLI command reaches.
-The table below maps each entry path to the bytes that its mode checks. It
-uses these names:
+The table below maps each entry path to its checked bytes. Its production
+selectors travel inside `--verify-request`. The final two rows describe
+separate helper interfaces. The table uses these names:
 
 - `native::Kernel` means `interchange::native::Kernel`.
 - The ordinary `NativeChecked` of that kernel retains the artifact, the
@@ -123,7 +125,7 @@ uses these names:
   obligations. The reports of the module's dedicated protocols are not
   ordinary `AcceptedProgram` handles.
 
-| Entry path | Artifact or request that the mode checks | Mode and checker | Proof scope and open obligations |
+| Entry path | Artifact or request that the mode checks | Obligation selector and checker | Proof scope and open obligations |
 | --- | --- | --- | --- |
 | Checks and compilation of a source, a project or a qrate; raw IR; function and meaning evidence; QIRF import, export, conversion and `verify-ir`; foreign and Python imports | A QLV3 envelope. It contains the original QLV1 packet of QIRF and request. When the caller requests execution, it also contains the actual retained execution view. Source, evidence and foreign adapters produce these bytes. | `native::Kernel` → `--qirf-native` → `Protocol.NativeContext.run` → `ExecutionView.Native.ordinary` → the original QIRF check and requested view comparison | [Ordinary QIRF root requests](#ordinary-qirf-root-requests) |
 | `CheckedContract::check`, its checked compositions, and `check_computed` | The QIRF root and an encoded equation in a `qleisli.native-contract` request | `Kernel::check_encoded` → `--qirf-contract` → `ExecutionView.Native.contract` → `Protocol.NativeContract.checkRetained` → `Qirf.checkContract` | [Encoded and square-leaf requests](#encoded-and-square-leaf-requests) |
@@ -147,18 +149,16 @@ uses these names:
 | `check_instrument` / `check_instrument_native` | Instrument payload and preparation/evolution/readout request | `--instrument-pending` → `Instrument.checkAll`, `checkLeaves` and `checkPairs` | `Instrument.checkAll_stages` / `checkAll_boundary` and the native finite results cover components. They do not establish that the complete source or the host execution is preserved. |
 | `check_qpe_instrument` / `check_qpe_instrument_native` | Instrument payload, named provider request and candidate binding | `--qpe-instrument-pending` → `QpeInstrument.checkAll`, `checkLeaves`, `checkPairs` and `checkHadamards` | The mode checks the named structural and finite obligations. The complete native bridge to the analytic Operator and the general meaning of source QPE are open. |
 | Private readout and preparation protocols | QLM1 readout and QLZ1 preparation packets | `--readout-check` → `Readout.check`; `--preparation-check` → `Preparation.check` | The component results `check_reference` / `check_boundary` retain explicit premises. These reports are not handles of complete programs and not runtime guarantees. |
-| Phase-word, phase DAG, layout, layout DAG and phase-layout file protocols | Separate component artifacts and requirements | `Cli.Finite` → `verify`, `Hierarchy.check`, `Layout.check`, `LayoutDag.check`, `PhaseLayout.check` | The existing component results for phase and layout do not extend automatically to ordinary production programs. |
+| Phase-word, phase DAG, layout, layout DAG and phase-layout file protocols | Separate component artifacts and requirements | File-based `Cli.Finite` tools → `verify`, `Hierarchy.check`, `Layout.check`, `LayoutDag.check`, `PhaseLayout.check` | The existing component results for phase and layout do not extend automatically to ordinary production programs. |
 | `Finite.check` / `checkAll`, `circuitMatrix`, `FiniteCodec.readMatrix` | Finite circuits, contracts or serialized matrices | Finite checking, evaluation or decoding, respectively | The finite component theorems have explicit inputs. Evaluation and decoding alone are not acceptance. Composition with each actual production root is required. |
 
-> **Implementation note.** `lean-kernel/Main.lean` dispatches the native
-> modes, each of which has an explicit version. The engineering comparisons
-> are among them and are mechanically separate.
-> `lean-kernel/Cli/NativeContext.lean` invokes the pure dispatcher
-> `Protocol.NativeContext.run` and its single reply projection. It checks the
-> original QLV3 edition and the compiled product, and then applies the
-> existing gate of the mode. The strict version-3 reply binds that same
-> context. The older IO adapters are unused and await retirement after
-> replacement conformance coverage. They are not fallback entry points.
+> **Implementation note.** `lean-kernel/Main.lean` passes
+> `--verify-request` to `Cli.runVerificationRequest`. The pure
+> `Protocol.VerificationRequest` reader checks the QLR1 frame and dispatches
+> the selector to `Protocol.NativeContext.run`. The selected gate checks its
+> packet, including the edition and scope it carries. The version-4 reply
+> binds the complete request and its result. The file-based tools have
+> separate dispatch paths.
 
 These files contain the bridge theorems that the table and the sections below
 cite by name:
@@ -343,8 +343,8 @@ Rules:
   branches and hidden observation histories. Measurement, reset and discard
   cannot be relabeled pure or erased from the equation.
 - Zero-width owners, exact phase and axis order are part of the obligation.
-- Both endpoint dimensions keep the six-bit dense bound and the shared
-  exact-work accounting. The kind adds no unbounded matrix API.
+- Both endpoint dimensions use the [dense exact matrix limits](#dense-exact-matrices).
+  Checking the original body and the requested matrix uses the same work counter.
 - Every receipt requires fresh native acceptance, including a receipt that
   uses previously checked dependency data.
 
@@ -897,7 +897,7 @@ A `qleisli.qmatch-request` asks the checker to compare the parts of a source
 function with their literal Raw intervals. Two modes read such a request.
 Each accepts one version of the request:
 
-| Version | Mode | Profile | Subject |
+| Version | Obligation selector | Profile | Subject |
 | --- | --- | --- | --- |
 | 4 | `--qmatch-source-check` | `finite-source-qmatch-context-v4` | The named-arm component: [Version 4](#version-4-named-arm-component-requests) |
 | 5 | `--qmatch-source-v5-check` | One of four profiles | The original source body: [Version 5](#version-5-source-body-requests) |
@@ -1669,14 +1669,43 @@ Rules for compatibility:
   correspondence are explicit assumptions. Having Lean source does not prove
   compilation or the entire pipeline correct.
 
+### Dense exact matrices
+
+The dense finite matrix reader admits rows and columns independently in
+`1..=256`. Each entry retains its exact coefficient, position and complex
+phase. A complete request also needs to fit its own work and transport limits.
+A nine-bit dense dimension returns `limit` before allocating matrix entries.
+
+- Composition precharges `2 * left.rows * left.cols * right.cols` units.
+  Tensor products also check both output dimensions. The scalar overflow
+  and canonical encoding checks apply to every coefficient.
+- A square eight-bit pure-leaf execution request may use up to 40,000,000
+  shared exact-work units. Its original checked trace must be a single
+  full-width circuit followed by the identity output permutation. Lean
+  checks the entire required matrix and its exact Gram matrix.
+- Encoded checks spend work on both code maps and the original operator.
+  An encoded Hadamard with seven physical bits and a full seven-bit logical
+  code exceeds its work allowance. Observing contract reconstruction allows
+  at most seven quantum bits in its input, residual output and event
+  matrices. It checks every hidden history and the complete applicable
+  coefficient equations.
+- The finite JSON reader limits its input to 16 MiB and one million values.
+  Transport, exact-work and process limits apply independently.
+- Nominal carrier enumeration, exact sectors, computed workspaces,
+  engineering comparisons, and exact-zero presentation use their own
+  six-bit bounds. See the rules for each path and the independent limits on
+  source and execution.
+
 ### Shared exact-work ceiling
 
 - Ordinary and source-`qmatch` checks share a public ceiling of 20,000,000
   exact-work units per request. The limit is inclusive.
-- Decoding, source and graph checks, and execution-view comparison spend from
-  the same counter.
-- Rust also charges native receipts against the unspent exact work of the
-  compilation, across all sites and calls.
+- The square eight-bit pure-leaf allowance covers the original request and
+  complete comparison. Its original root validation uses at most 20,000,000
+  of the available work. The equation uses the unspent work from the same
+  counter.
+- Rust charges native receipts against the unspent exact work of the caller,
+  across all sites and calls.
 
 ### CLI success reports
 
@@ -1888,10 +1917,16 @@ annotation of exact zeros.
 - Closed-project `run` reports a numerical reference distribution. Text uses
   scientific notation with twelve digits after the decimal point. JSON retains
   numeric probabilities under the output range policy.
+- Closed-project `run` limits live state-vector axes to 16 qubits, the retained
+  ensemble to 65,536 components and the total retained amplitudes across the
+  ensemble to 1,048,576 complex cells. Its execution budget is 1,000,000 steps,
+  shared across components. This counts IR visits, expanded circuit steps and
+  copied metadata entries.
 - Reset and discard trace out the last quantum axis by summing both hidden
-  outcome weights. Visible measurements retain every numerically positive
-  outcome, including rare events and floating-point residues. These rows
-  count toward the ensemble limits.
+  outcome weights. Visible measurements can produce multiple ensemble
+  components for the same final output. Every numerically positive component,
+  including rare events and floating-point residues, counts toward the
+  ensemble limits. The number of final output rows can be much smaller.
 - Sampling uses the numerical execution model. A small floating-point residue
   can appear at a mathematically zero outcome.
 - For project-mode text `run`, `--show-exact-zeros` appends `[exact zero]` to
@@ -1958,15 +1993,18 @@ the repository against it.
 ## Stable verification request migration
 
 The compiler sends one native verification request with an explicit obligation
-selector. The selector chooses a bounded checker and its required
-input and evidence shape. Existing QLV3 source packets carry QLV1 artifacts,
+selector through `--verify-request`. For example, the compiler writes
+`--runtime-root-check` in the selector field of a QLR1 request to check a
+mixed runtime root. The kernel process receives `--verify-request` as its
+argument and reads the request on standard input. Its version-4 reply
+reports the result for that selector. Existing QLV3 source packets carry QLV1 artifacts,
 graph and caller execution views, and alias indices. The placement packet
 carries a source packet, emitted target and alignment evidence. Each
 inner reader checks its original bytes and its own
 obligations. A request for a different scope or a weaker source profile
 cannot replace an obligation that failed.
 
-| Existing native flag | Obligation selector | Checked result and obligations |
+| Wire selector | Obligation | Checked result and obligations |
 | --- | --- | --- |
 | `--qirf-native` | Ordinary | Ordinary Raw, ownership, classical scope, and graph/caller views when selected. |
 | `--qirf-contract` | Contract | Ordinary Raw with the retained exact contract and required graph/caller views. |
@@ -1989,6 +2027,10 @@ cannot replace an obligation that failed.
 | `--engineering-openqasm-gate-check` | Engineering OpenQASM gate | Engineering-checked, gate block interface, target correspondence and literal counts. |
 | `--readout-check` | Readout | Checked inspection of the readout request and packet. |
 | `--preparation-check` | Preparation | Checked inspection of the preparation request and packet. |
+
+Earlier executables took these selector strings as command arguments. The
+production dispatcher accepts them as request fields and rejects the former
+command forms.
 
 The migration keeps the ordinary project, selected Raw, and sized/hierarchy
 source emitters. The explicit `--legacy-source-limits` compatibility policy
@@ -2014,8 +2056,11 @@ includes the command route, the source-byte policy when selected by the
 ordinary command engine, and the product and protocol identities. For each
 native invocation it records the subject and request hashes, obligation,
 edition, scope, and outcome or diagnostic ID. The trace reports at most 128
-native invocations and counts any further invocations in `omitted`. Source
-text, file names and diagnostic messages are excluded from this record.
+native invocations and counts any further invocations in `omitted`.
+
+A malformed placement header leaves the subject hash, edition, and scope as `null`.
+The entry retains the request hash, obligation, and outcome or diagnostic ID.
+Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.
 

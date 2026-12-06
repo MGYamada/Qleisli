@@ -296,3 +296,7 @@ tests/fixtures/authoring_sessions/ordinary-primitive-remaining-tests-v030/attemp
 tests/fixtures/authoring_sessions/ordinary-primitive-remaining-tests-v030/attempt-01/z-rectangular/rectangular/negative-2.qli -text whitespace=-blank-at-eol
 tests/fixtures/authoring_sessions/ordinary-primitive-remaining-tests-v030/attempt-01/z-rectangular/rectangular/negative-3.qli -text whitespace=-blank-at-eol
 tests/fixtures/authoring_sessions/ordinary-primitive-remaining-tests-v030/attempt-01/z-rectangular/rectangular/negative-4.qli -text whitespace=-blank-at-eol
+
+# Preserve the original CRLF inputs for the selected-entry diagnostics.
+tests/fixtures/authoring_sessions/selected-diagnostic-locations-v030/attempt-01/name/main.qli -text whitespace=cr-at-eol
+tests/fixtures/authoring_sessions/selected-diagnostic-locations-v030/attempt-01/parse/main.qli -text whitespace=cr-at-eol

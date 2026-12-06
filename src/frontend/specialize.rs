@@ -19,6 +19,7 @@ mod runtime_selection;
 
 pub(in crate::frontend) use basis_binding::carrier_description_budgeted;
 
+use super::diagnostic::SourceLocation;
 use super::resolve::{DefId, Failure, FailureKind};
 use super::source::{self, ParsePolicy, Source, SourceCollection};
 use std::collections::BTreeMap;
@@ -42,6 +43,10 @@ const MAX_MODULES: usize = 64;
 const MAX_SOURCE_BYTES: usize = 65_536;
 const MAX_TOTAL_BYTES: usize = 1_048_576;
 
+fn source_location(source: &Source, span: Span) -> Option<SourceLocation> {
+    SourceLocation::from_span(source.path()?, source.text(), span)
+}
+
 impl From<super::check::SourceError> for Error {
     fn from(error: super::check::SourceError) -> Self {
         Self {
@@ -54,6 +59,7 @@ impl From<super::check::SourceError> for Error {
             span: error.span,
             message: error.message,
             boundary: error.boundary,
+            location: None,
         }
     }
 }
@@ -236,7 +242,8 @@ impl ParsedProgram {
                 )
                 .in_module(&name));
             }
-            let module = Source::local(name.clone(), path, source, ParsePolicy::ExplicitModules)
+            let module = collection
+                .parse_local(name.clone(), path, source, ParsePolicy::ExplicitModules)
                 .map_err(Self::collection_error)?;
             collection.insert(module).map_err(|duplicate| {
                 Error::new(
@@ -260,7 +267,8 @@ impl ParsedProgram {
                     "source exceeds 64 KiB per module or 1 MiB aggregate including std",
                 ));
             }
-            let module = Source::bundled(bundled, ParsePolicy::ExplicitModules)
+            let module = collection
+                .parse_bundled(bundled, ParsePolicy::ExplicitModules)
                 .map_err(Self::collection_error)?;
             collection.insert(module).map_err(|duplicate| {
                 Error::new(
@@ -318,7 +326,14 @@ impl ParsedProgram {
                     Ok((projections, meaning_targets, runtime_roots))
                 },
             )
-            .map_err(Error::from)?;
+            .map_err(|failure| {
+                let error = Error::from(failure);
+                let location = error
+                    .module()
+                    .and_then(|module| sources.get(module))
+                    .and_then(|source| source_location(source, error.span()));
+                error.with_location(location)
+            })?;
         let projections = projections
             .into_iter()
             .map(|(id, projected)| {
@@ -352,10 +367,11 @@ impl ParsedProgram {
             let selected = super::project::SourceFileSelection::select(&path).map_err(|e| {
                 Error::new(
                     e.code,
-                    e.primary.map_or(Span::default(), |p| p.span),
+                    e.primary.as_ref().map_or(Span::default(), |p| p.span),
                     e.message,
                 )
                 .in_module(&name)
+                .with_location(e.primary)
             })?;
             let manifest = selected.manifest();
             let captured = if let Some(previous) = by_path.get(manifest.path()) {
@@ -396,10 +412,11 @@ impl ParsedProgram {
                 .map_err(|e| {
                     Error::new(
                         e.code,
-                        e.primary.map_or(Span::default(), |p| p.span),
+                        e.primary.as_ref().map_or(Span::default(), |p| p.span),
                         e.message,
                     )
                     .in_module(&name)
+                    .with_location(e.primary)
                 })?;
             total = total.checked_add(source.len()).ok_or_else(|| {
                 Error::new("limit", Span::default(), "source byte count overflow")
@@ -438,7 +455,13 @@ impl ParsedProgram {
                 (code, error.message)
             }
         };
-        Error::new(code, span, message).in_module(&failure.name)
+        let location = failure
+            .path
+            .as_deref()
+            .and_then(|path| SourceLocation::from_span(path, &failure.text, span));
+        Error::new(code, span, message)
+            .in_module(&failure.name)
+            .with_location(location)
     }
 
     fn definition(&self, id: DefId) -> Result<(&str, &Arc<ast::Function>)> {
@@ -490,6 +513,11 @@ impl ParsedProgram {
     /// Complete original text, including comments and line endings.
     pub fn source(&self, module: &str) -> Option<&str> {
         self.sources.get(module).map(Source::text)
+    }
+
+    /// Locate a byte span within the exact text and path retained at load time.
+    pub fn source_location(&self, module: &str, span: Span) -> Option<SourceLocation> {
+        source_location(self.sources.get(module)?, span)
     }
 
     /// Inspect the implementation principal, assertion and checked public effect.
@@ -750,8 +778,15 @@ impl Instantiation {
     /// Elaborate bounded concrete source bodies into an untrusted, source-order
     /// ownership proposal. No IR verification seal or execution authority is made.
     pub fn elaborate(&self) -> Result<ElaboratedProgram> {
-        elaborate::elaborate(self)
+        elaborate::elaborate(self, 8)
     }
+
+    /// Prepare a hierarchy proposal with the bounded sparse phase syntax.
+    /// The selected native request must still admit its coefficient paradigm.
+    pub fn elaborate_with_sparse_phases(&self) -> Result<ElaboratedProgram> {
+        elaborate::elaborate(self, crate::exact_scalar::MAX_EXPONENT)
+    }
+
     pub fn program(&self) -> &ParsedProgram {
         &self.program
     }

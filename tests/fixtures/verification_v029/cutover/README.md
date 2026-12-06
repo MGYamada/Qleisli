@@ -74,4 +74,62 @@ hierarchy semantic composition and independent specification review remain
 open. External schemas remain disabled; old inputs, counterexamples and proof
 components have not been discarded with the Rust verifier.
 
+## v0.3.1 bounded trajectory follow-up
+
+The [one-qubit CLI observations](../../verification_v031/native-capacity-trajectories.json)
+compare six prefixes of the original doubling chain, from 3 to 96 applications
+of `t(h(q))`. Both routes emitted identical QIRF, reported the same three seeded
+shots with the same execution charges, and matched the probabilities from an
+independent two-amplitude recurrence. The existing Rust test target exercises
+the 96-pair case through `qleisli sample`. The original large trajectory remains
+on [#278](https://github.com/MGYamada/Qleisli/issues/278).
+
+The [shared-receipt observations](../../verification_v031/native-capacity-shared-receipts.json)
+check 2, 8 and 16 distinct identity-contract pairs with and without a 20,000-byte
+comment. Both routes emitted the same QIRF, verified it independently and
+returned `false` with probability one. Each artifact retained one source
+snapshot, and adding the comment increased each artifact by exactly 20,000
+bytes. The original larger receipt cases remain on #278.
+
+From a complete source checkout, run
+[`scripts/replay_native_capacity.py`](../../../../scripts/replay_native_capacity.py)
+with the paths to a matching `qleisli` and `qleisli-kernel` to replay both sets.
+
+### Capacity coverage on the v0.3.1 base
+
+On macOS arm64, the capacity changes at
+`037abac824efb9ce5e1158177454c49777843ed1`, based on `175419b6`, passed
+35 focused Rust tests with Rust 1.98.1. The Lean 4.30.0 checker built
+from the same tree and passed its declaration audit. Its SHA-256 was
+`798d4a8e54b500f6bc3e7cf5783e1149b40dd280ee629b7be6ab8d2286d7629c`.
+The CLI replay matched all six trajectory rows and six receipt rows.
+The frozen native replay matched all 799 pairs in each of `R_3` and
+`R_infty` (263 acceptances and 536 refusals), plus all 263 inclusion checks.
+The Rust test targets retained their six historical ignored cases.
+
+### Earlier rehearsal on the combined v0.3.1 candidate
+
+On macOS arm64, the local source at
+`9b87b04a34e3128ac43999a2fc79aa27ccf440d0` passed 34 focused Rust tests with
+Rust 1.99.1 and the audited Lean 4.35.0 checker. The checker SHA-256 was
+`df90c77dd1988a323eabddcecc170361df777231e862f50c49282d8b719d1f01`.
+The CLI replay matched all six trajectory rows and six receipt rows.
+The frozen native replay matched all 799 pairs in each of `R_3` and `R_infty`,
+with 263 acceptances and 536 refusals in each domain. All 263 canonical
+inclusion checks passed.
+
+| Historical case | Checked coverage | Remaining scope for #278 |
+| --- | --- | --- |
+| 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Measure duplicate-check scaling at the historical boundary. |
+| 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review the scaling boundary and the historical case. |
+| Evidence depth and expanded work | The all-targets run checks untrusted capacity refusal and shared work exhaustion. | Qualify the historical maximum-depth and shared-expansion expectations separately. |
+| Export capacity | The all-targets run checks the terminal exporter width limit independently of raw acceptance. | Qualify the historical 4,097-gate case. |
+| Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Qualify the original long trajectory. |
+| Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Qualify the original 12,000-gate cases. |
+| Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Qualify the historical receipt and 300 KB case. |
+| Localized capacity diagnostics | The all-targets run checks static capacity failures with original obligation spans and reasons. | Review declaration attribution and diagnostic ordering for the historical expansion. |
+| 256 specializations with 100 KB of source | The all-targets run checks retained source identity across small native specializations. | Qualify the historical source size and specialization count. |
+| Distinct contract pairs and static providers | The CLI rows retain a single original snapshot across bounded distinct contract pairs. | Qualify the historical pair and provider inventory. |
+| 1,024 directly expanded TH pairs | The all-targets run checks the recurrence through 1,024 static repetitions and direct inline equivalence at 16. | Review direct inline-1,024 capacity on Linux. |
+
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.

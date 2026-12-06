@@ -1,0 +1,17 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-qft-cutover/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "python3",
+    "scripts/run_kernel_tests.py",
+    "--",
+    "cargo",
+    "test",
+    "--locked",
+    "--lib",
+    "native_named_qpe"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T06:11:36.952792+00:00",
+  "transcript": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 2 tests\ntest frontend::specialize::qpe::tests::native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation ... ok\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 719 filtered out; finished in 25.38s\n\nnative test gate: zero conditional native skips\n"
+}

@@ -9,6 +9,7 @@ namespace QleisliKernel.Protocol.ExecutionView.Gate
 
 inductive Error where
   | packet | edition | version | invalidView | native (error : Finite.Error) | encoding | decodedView
+  | coefficientDomain
   | hierarchy (kind : Hierarchical.Artifact.Error) (atNode : Option Hierarchical.Artifact.Ref)
   deriving BEq, DecidableEq, Repr
 

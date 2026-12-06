@@ -5,7 +5,7 @@
 //! private auxiliary's exact cleanup.
 
 use super::*;
-use crate::contract::{MAX_CONTRACT_BITS, MAX_CONTRACT_STEPS};
+use crate::contract::{MAX_CLEAN_COMPUTATION_BITS, MAX_CONTRACT_STEPS};
 
 impl Lowerer<'_, '_> {
     #[allow(clippy::too_many_arguments)]
@@ -26,14 +26,14 @@ impl Lowerer<'_, '_> {
         self.compiler
             .charge(module, span, self.raw.registers[&source_slot].size())?;
         let source_reg = self.raw.registers[&source_slot].clone();
-        if source_reg.wires.len() >= MAX_CONTRACT_BITS {
+        if source_reg.wires.len() >= MAX_CLEAN_COMPUTATION_BITS {
             return Err(self.error(
                 module,
                 span,
                 ErrorCode::Limit,
                 format!(
                     "semantic contracts currently allow at most {} data bits and 1 auxiliary bit",
-                    MAX_CONTRACT_BITS - 1
+                    MAX_CLEAN_COMPUTATION_BITS - 1
                 ),
             ));
         }
@@ -141,14 +141,14 @@ impl Lowerer<'_, '_> {
         let bits = reg.wires.len();
         self.compiler.charge(module, span, reg.size())?;
         let basis = reg.basis.clone();
-        if bits >= MAX_CONTRACT_BITS {
+        if bits >= MAX_CLEAN_COMPUTATION_BITS {
             return Err(self.error(
                 module,
                 span,
                 ErrorCode::Limit,
                 format!(
                     "workspace contracts allow at most {} data bits and one scratch bit",
-                    MAX_CONTRACT_BITS - 1
+                    MAX_CLEAN_COMPUTATION_BITS - 1
                 ),
             ));
         }

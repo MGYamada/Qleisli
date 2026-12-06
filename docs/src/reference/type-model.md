@@ -41,7 +41,7 @@ Rules:
 - The common judgment covers every original declaration, owner rule, effect
   rule, capability, dependency and static branch. This includes private and
   unused declarations, both arms of a branch, the body of a loop with zero
-  iterations and all eight ordinary bundled modules.
+  iterations and all seven ordinary bundled modules.
 - The checker reports a source-semantic error before it decides whether the
   program is eligible for a concrete profile.
 - An input that is a directory or a qrate and an input of explicit modules
@@ -1142,6 +1142,7 @@ module bindings. On this route, the commands `check`, `run`, `sample` and
 | `--ir-profile=auto\|raw\|hierarchy` | The IR and checker route |
 | `--basis=N` | The quantum input selector of a hierarchy execution |
 | `--request=PATH` or `--qpe-provider=PATH` | Check the hierarchy against a caller-supplied composition request or a named QPE provider. Supply at most one. |
+| `--target-openqasm=PATH`, `--max-gates=N`, `--max-t-gates=N` | With `check`, verify a pure hierarchy against an [exact literal gate realization](realization.md#exact-realization-of-a-pure-hierarchy-by-a-literal-gate). |
 | `--shots=N` and `--seed=N` | Sampling requires both. The shot count ranges from 1 through 1024. |
 | `--output=PATH` | Destination for `emit-proposal`. |
 | `--lean-kernel`, with the alias `--kernel` | The native checker. An explicitly configured `QLEISLI_KERNEL` also selects it. |
@@ -1268,6 +1269,9 @@ Rules:
 - A hierarchy result retains its separate scope: producer-consistency,
   caller-composition or named-QPE. It does not claim the Raw step
   comparison.
+- The producer-consistency route uses the ordinary typed composition of the
+  selected source, including calls to `std::transform::qft`. Explicit
+  composition and named QPE requests use their respective bindings.
 - An unsupported combination of source and profile is refused explicitly. Raw
   retains its own classification.
 
@@ -1308,7 +1312,13 @@ source preservation.
 | Built-in `qmatch` slice | Six joined bits, 1024 steps | Finite executable profile |
 | Operation Meaning bindings | 1024 bindings, 100000 aggregate provider bytes | `check_operation_meanings` |
 | Shots of `sample` | 1024 | Selected-entry route |
-| Shots of `sample` | 1,000,000 | Project route |
+| Requested shots of `sample` | 1,000,000 | Project and interop routes |
+| Execution work of Raw sampling | 1,000,000 steps per shot and 10,000,000 across all shots in a request | Project, interop and selected-entry Raw sampling |
+
+The number of shots that can complete depends on the program and the executed
+branches. For example, the README Bell program uses 19 steps per shot and
+fits 526,315 shots in one request. A request that exhausts the shared budget
+reports how many shots completed and returns no partial samples.
 
 Limits that apply to these capacities:
 
@@ -1851,11 +1861,14 @@ The private `CheckedSourceMeanings` collection:
 - Source `ctrl` can coexist with Meaning requests on Selected Raw through the
   exact sector gate. Finite equations and their sector replay share the budget
   of the caller.
-- Expanded closed audit roots check every original request in their own
-  concrete graph, requests in unused bodies included. All original control
-  obligations must retain concrete call coverage.
-- Unclosed generics, erased call intervals and symbolic inverse or control
-  bodies that contain source `ctrl` are rejected.
+- Expanded closed audit roots check original requests in their concrete graph,
+  including requests in unused bodies. Selected Raw checks the original body of
+  each `qfor static`. A fold body whose visits all contain zero iterations
+  discharges occurrence coverage for the control calls inside it. Executed
+  calls use their ordered ports for the six-bit sector limit.
+- Control obligations outside verified empty fold bodies require concrete call
+  coverage. Unclosed generics and symbolic inverse or control bodies that
+  contain source `ctrl` are rejected.
 - The selected-entry commands use the same all-binding gate. A native failure
   cannot select another profile. For a refined source, `emit-proposal` needs
   the native checker for these binding checks, and its output is an untrusted

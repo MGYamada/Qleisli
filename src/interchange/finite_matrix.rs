@@ -85,9 +85,10 @@ pub fn decode(description: &[u8], budget: &mut Budget) -> Result<Matrix> {
     let dimension = |name: &str| -> Result<usize> {
         let n = value.field(name)?.number()?;
         if n == 0 || n > MAX_MATRIX_DIMENSION as u64 {
-            return Err(
-                Error::limit("exact matrix dimensions must be in 1..=64").at(format!("/{name}"))
-            );
+            return Err(Error::limit(format!(
+                "exact matrix dimensions must be in 1..={MAX_MATRIX_DIMENSION}"
+            ))
+            .at(format!("/{name}")));
         }
         Ok(n as usize)
     };

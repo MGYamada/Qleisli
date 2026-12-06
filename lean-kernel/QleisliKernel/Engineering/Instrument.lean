@@ -76,7 +76,7 @@ witness traversal and coordinate allocation; missing/extra witnesses fail. -/
 def checkHistories (rows cols results : Nat)
     (actual expected : List Raw.InstrumentEquality.History)
     (epsilon : Coefficient) (majorants : List Coefficient) : WorkM Checked := do
-  guard (Exact.matrixValid rows cols) .limit
+  guard (Pure.matrixValid rows cols) .limit
   guard (Exact.Coefficient.valid epsilon) .invalid
   guard (0 ≤ epsilon.numerator) .request
   exactWork (Exact.charge (1 + majorants.length))

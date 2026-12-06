@@ -8,6 +8,7 @@ not unitary proofs, entry evidence, finite reconstruction or semantic equations.
 namespace QleisliKernel.Hierarchical.ContractTyping
 open Artifact
 open NodeTyping (quantumOnly append disjointFrames closed controlledInterface)
+open NodeTyping (tensorAfterHeaders tensorAfterHeaders_eq tensorAttemptCharge stationaryTensor)
 
 /-- Instruments cannot be operands of the pure meaning constructors. -/
 def pureMeaning (meaning : Meaning) : Bool :=
@@ -120,17 +121,6 @@ private theorem portsAfterHeaders_eq (optimized : Bool) (source destination : Si
   · simpa only [portsAfterHeaders, ↓reduceIte] using
       Ports.shapeAfterHeaders_eq source destination map before after
 
-private def structureAfterHeaders (operation : StructuralOp) (interface : Interface) : Bool :=
-  operation.bounded && interface.inputs.classical.isEmpty && interface.outputs.classical.isEmpty &&
-    Structural.fresh interface && Structural.shape operation interface &&
-    decide (Layout.Permutation (wires interface.inputs).size
-      (Structural.axisMap interface) (Structural.inverseAxes interface))
-
-private theorem structureAfterHeaders_eq (operation : StructuralOp) (interface : Interface)
-    (header : interface.valid = true) :
-    structureAfterHeaders operation interface = Structural.valid operation interface := by
-  simp [structureAfterHeaders, Structural.valid, header]
-
 private def meaningAfterHeaders (optimized : Bool) (artifact : Artifact) (meaning : Meaning) : Bool :=
   meaning.body.bounded && match meaning.body with
   | .qpeInstrument n m provider => qpeBoundary artifact meaning n m provider
@@ -143,9 +133,8 @@ private def meaningAfterHeaders (optimized : Bool) (artifact : Artifact) (meanin
       (do
         let a ← artifact.meanings[left]?
         let b ← artifact.meanings[right]?
-        return pureMeaning a && pureMeaning b && disjointFrames a.interface b.interface &&
-          meaning.interface == (⟨append a.interface.inputs b.interface.inputs,
-            append a.interface.outputs b.interface.outputs⟩ : Interface)).getD false
+        return pureMeaning a && pureMeaning b &&
+          tensorAfterHeaders optimized meaning.interface a.interface b.interface).getD false
     | .inverse child =>
       (do
         let u ← artifact.meanings[child]?
@@ -161,7 +150,7 @@ private def meaningAfterHeaders (optimized : Bool) (artifact : Artifact) (meanin
         return pureMeaning u && u.interface.inputs == u.interface.outputs &&
           meaning.interface == u.interface).getD false
     | .rewire permutation => portsAfterHeaders optimized meaning.interface.inputs meaning.interface.outputs permutation
-    | .structural operation => structureAfterHeaders operation meaning.interface
+    | .structural operation => Structural.preparedValid operation meaning.interface
     | .phase _ _ => meaning.interface.inputs == meaning.interface.outputs &&
       onePort meaning.interface.inputs #[.bit]
     | .qft width => meaning.interface.inputs == meaning.interface.outputs &&
@@ -191,8 +180,16 @@ private theorem meaningAfterHeaders_eq (optimized : Bool) (artifact : Artifact) 
     simpa only [Interface.valid, Bool.and_eq_true] using header
   cases hb : meaning.body <;>
     simp only [meaningAfterHeaders, meaningConditions, hb, header, Bool.true_and]
+  case tensor left right =>
+    cases hLeft : artifact.meanings[left]? with
+    | none => simp
+    | some a =>
+      cases hRight : artifact.meanings[right]? with
+      | none => simp [bind, Option.bind]
+      | some b =>
+        simp only [bind, Option.bind, tensorAfterHeaders_eq optimized _ _ _ header, Bool.and_assoc]
   case rewire permutation => rw [portsAfterHeaders_eq optimized _ _ _ sides.1 sides.2]
-  case structural operation => rw [structureAfterHeaders_eq _ _ header]
+  case structural operation => rw [Structural.preparedValid_eq _ _ header]
 
 private theorem encodingAfterHeaders_eq (optimized : Bool) (artifact : Artifact) (headers : Headers artifact)
     (encoding : Encoding) (before : sideValid encoding.logical = true)
@@ -463,12 +460,28 @@ private def Subject.mapAttempts (cost : Side → Side → PortMap → Nat)
         (fun source => cost source.physical e.physical map)).getD 0
     | _ => 0
 
-private def Subject.selectedMapsCost (artifact : Artifact) (value : Subject) : Nat :=
+private def Subject.selectedMapsCost (artifact : Artifact) (value : Subject) (requestBudget : Bool) : Nat :=
+  let mapping := fun source destination map =>
+    Ports.selectedWorkCharge source destination map requestBudget
   match value with
   | .meaning m => match m.body with
-    | .structural _ => value.mapsCost artifact
-    | _ => value.mapAttempts Ports.selectedWorkCharge artifact
-  | .encoding _ => value.mapAttempts Ports.selectedWorkCharge artifact
+    | .structural operation =>
+      if requestBudget then Structural.preparedWorkCharge operation m.interface
+      else Structural.workCharge m.interface
+    | _ => value.mapAttempts mapping artifact
+  | .encoding _ => value.mapAttempts mapping artifact
+
+private def Subject.selectedRowCost (value : Subject) (scan legacy maps : Nat)
+    (requestBudget : Bool) : Nat :=
+  if !requestBudget then legacy - maps else match value with
+  | .meaning m => match m.body with
+    | .rewire _ | .structural _ =>
+      min (legacy - maps) (NodeTyping.localMapRowCharge scan value.bodyCharge value.interface)
+    | _ => legacy - maps
+  | .encoding e => match e.body with
+    -- Array equality compares corresponding fields after checking lengths.
+    | .identity => min legacy (scan + 16 * (1 + value.bodyCharge + sideFields e.logical))
+    | _ => legacy - maps
 
 private def finishPrepared (optimized : Bool) (artifact : Artifact) (value : Subject)
     (charge remaining : Nat) : Except Error Checked :=
@@ -496,7 +509,35 @@ private theorem finishPrepared_conditions (optimized : Bool) (artifact : Artifac
         exact ⟨Nat.le_of_not_gt charged,
           by simpa only [subjectAfterHeaders_eq optimized artifact headers ref value found] using complete⟩
 
-private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) : Except Error Checked :=
+private def Subject.linearHeaderCost (artifact : Artifact) (value : Subject) : Nat :=
+  value.interface.charge + value.references.foldl
+    (fun sum ref => sum + 1 + NodeTyping.refCost sideFields artifact ref) 0
+
+/-- Prepared sequence, power, inverse and control meanings inspect the
+referenced headers by ordered comparison or a linear wire count. Layout
+validation of those references was charged by preparation. -/
+private def Subject.preparedHeaderCost (artifact : Artifact) (value : Subject) (requestBudget : Bool) : Nat :=
+  let full := value.headerCost sideCharge artifact
+  match value with
+  | .meaning m => match m.body with
+    | .sequence children =>
+      min full (if requestBudget then
+        NodeTyping.sequenceHeaderCost artifact.meanings Meaning.interface children m.interface
+        else value.linearHeaderCost artifact)
+    | .inverse _ | .control _ _ | .power _ _ =>
+      min full (value.linearHeaderCost artifact)
+    | _ => full
+  | .encoding _ => full
+
+private def Subject.tensorOperands (artifact : Artifact) (value : Subject) :
+    Option (Interface × Interface) :=
+  match value with
+  | .meaning {body := .tensor left right, ..} =>
+    NodeTyping.tensorOperands artifact.meanings Meaning.interface left right
+  | _ => none
+
+private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) (requestBudget : Bool) :
+    Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
   match subject artifact ref with
   | none => .error .invalidIr
@@ -505,22 +546,35 @@ private def preparedCheck (artifact : Artifact) (ref : Ref) (remaining : Nat) : 
     if initial > remaining then .error .limit else
     let scan := initial + value.headerCost sideScan artifact
     if scan > remaining then .error .limit else
-    let original := fullCharge artifact value
+    let original := scan +
+      16 * (1 + value.bodyCharge + value.preparedHeaderCost artifact requestBudget) + value.mapsCost artifact
     let legacy := preparedCharge original value.interface
-    let upper := value.mapAttempts Ports.identityAttemptUpper artifact
+    let operands := value.tensorOperands artifact
+    let tensorAttempt := tensorAttemptCharge operands requestBudget
+    let upper := value.mapAttempts Ports.identityAttemptUpper artifact + tensorAttempt
     if legacy ≤ remaining && legacy + upper > remaining then
       finishPrepared false artifact value legacy remaining
     else
       let probe := value.mapAttempts Ports.identityScanCharge artifact
       if scan + probe > remaining then .error .limit else
-      let attempt := value.mapAttempts Ports.identityAttemptCharge artifact
-      if scan + attempt > remaining then .error .limit else
-      let charge := legacy - value.mapsCost artifact + value.selectedMapsCost artifact
-      finishPrepared true artifact value charge remaining
+      let attempt := value.mapAttempts
+        (fun source destination map => Ports.identityAttemptCharge source destination map requestBudget)
+        artifact
+      if scan + attempt + tensorAttempt > remaining then .error .limit else
+      let charge := value.selectedRowCost scan legacy (value.mapsCost artifact) requestBudget +
+        value.selectedMapsCost artifact requestBudget
+      let charge := (operands.map fun (a, b) =>
+        if stationaryTensor a b then
+          let header := if requestBudget then NodeTyping.stationaryTensorHeaderCost value.interface a b
+            else value.linearHeaderCost artifact
+          let linear := scan + 16 * (1 + value.bodyCharge + header)
+          min charge (preparedCharge linear value.interface)
+        else charge).getD charge
+      finishPrepared true artifact value (charge + tensorAttempt) remaining
 
 private theorem preparedCheck_conditions (artifact : Artifact) (headers : Headers artifact)
     (ref : Ref) (remaining : Nat) (checked : Checked)
-    (accepted : preparedCheck artifact ref remaining = .ok checked) :
+    {requestBudget : Bool} (accepted : preparedCheck artifact ref remaining requestBudget = .ok checked) :
     checked.visits ≤ remaining ∧ remaining ≤ 2000000 ∧
     ∃ value, subject artifact ref = some value ∧ value.conditions artifact = true := by
   unfold preparedCheck at accepted
@@ -553,9 +607,15 @@ private theorem preparedCheck_conditions (artifact : Artifact) (headers : Header
 
 /-- Read only array lengths before comparing full fields. A failed comparison
 reads at most the meaning's matching prefix; prepared fallback retains its
-linear field allowance. Only equal headers incur the two-header cost scan.
+linear field allowance. Each successful pairwise comparison is paid by one
+complete header and the size scans.
 Success uses no permutation search or repeated type validation. -/
-private def reused (artifact : Artifact) (ref : Ref) (remaining : Nat) : Option Nat := do
+private def pairedDefinitionFields (definition : Definition) (requestBudget : Bool) : Nat :=
+  if requestBudget then 0 else
+    equalityFields definition.interface.inputs + equalityFields definition.interface.outputs +
+      definition.body.charge
+
+private def reused (artifact : Artifact) (ref : Ref) (remaining : Nat) (requestBudget : Bool) : Option Nat := do
   let .meaning := ref.table | none
   let definition ← artifact.definitions[ref.index]?
   let meaning ← artifact.meanings[ref.index]?
@@ -563,26 +623,28 @@ private def reused (artifact : Artifact) (ref : Ref) (remaining : Nat) : Option 
     definition.body.charge + meaning.body.charge
   if scan > remaining then none else do
     if !mirrored definition meaning then none else do
-    let cost := scan + 8 * (1 + equalityFields definition.interface.inputs +
-      equalityFields definition.interface.outputs + equalityFields meaning.interface.inputs +
-      equalityFields meaning.interface.outputs + definition.body.charge + meaning.body.charge)
+    let cost := scan + 8 * (1 + pairedDefinitionFields definition requestBudget +
+      equalityFields meaning.interface.inputs +
+      equalityFields meaning.interface.outputs + meaning.body.charge)
     if cost > remaining then none else
     -- Never spend more than the existing path: old accepted budget boundaries
     -- must not become rejections after this optimization.
     if cost > fullCharge artifact (.meaning meaning) then none else some cost
 
-private def checkTyped (artifact : Artifact) (ref : Ref) (remaining : Nat) : Except Error Checked :=
+private def checkTyped (artifact : Artifact) (ref : Ref) (remaining : Nat) (requestBudget : Bool) :
+    Except Error Checked :=
   if remaining > Limits.maxVisits then .error .limit else
-  match reused artifact ref remaining with
+  match reused artifact ref remaining requestBudget with
   | some cost => .ok ⟨cost⟩
-  | none => preparedCheck artifact ref remaining
+  | none => preparedCheck artifact ref remaining requestBudget
 
 private def NodeContext (artifact : Artifact) : Prop :=
   ∀ (i : Nat) (definition : Definition), artifact.definitions[i]? = some definition →
     NodeTyping.conditions artifact definition = true
 
 private theorem reused_sound (artifact : Artifact) (context : NodeContext artifact)
-    (ref : Ref) (remaining cost : Nat) (accepted : reused artifact ref remaining = some cost) :
+    (ref : Ref) (remaining cost : Nat) {requestBudget : Bool}
+    (accepted : reused artifact ref remaining requestBudget = some cost) :
     cost ≤ remaining ∧ ∃ value, subject artifact ref = some value ∧ value.conditions artifact = true := by
   cases ht : ref.table <;> try { simp [reused,ht] at accepted }
   cases hd : artifact.definitions[ref.index]? with
@@ -610,14 +672,14 @@ private theorem reused_sound (artifact : Artifact) (context : NodeContext artifa
 
 private theorem checkTyped_conditions (artifact : Artifact) (headers : Headers artifact) (context : NodeContext artifact)
     (ref : Ref) (remaining : Nat) (checked : Checked)
-    (accepted : checkTyped artifact ref remaining = .ok checked) :
+    {requestBudget : Bool} (accepted : checkTyped artifact ref remaining requestBudget = .ok checked) :
     checked.visits ≤ remaining ∧ remaining ≤ 2000000 ∧
     ∃ value, subject artifact ref = some value ∧ value.conditions artifact = true := by
   unfold checkTyped at accepted
   split at accepted
   next exceeded => contradiction
   next bounded =>
-    cases hr : reused artifact ref remaining with
+    cases hr : reused artifact ref remaining requestBudget with
     | none => exact preparedCheck_conditions artifact headers ref remaining checked (by simpa [hr] using accepted)
     | some cost =>
       have same : (⟨cost⟩ : Checked) = checked := by simpa [hr] using accepted
@@ -625,19 +687,21 @@ private theorem checkTyped_conditions (artifact : Artifact) (headers : Headers a
       obtain ⟨bound,valid⟩ := reused_sound artifact context ref remaining cost hr
       exact ⟨bound,Nat.le_of_not_gt bounded,valid⟩
 
-private def stepTyped (artifact : Artifact) (used : Nat) (ref : Ref) : Except Failure Nat :=
-  match checkTyped artifact ref (Limits.maxVisits-used) with
+private def stepTyped (artifact : Artifact) (requestBudget : Bool) (used : Nat) (ref : Ref) :
+    Except Failure Nat :=
+  match checkTyped artifact ref (Limits.maxVisits-used) requestBudget with
   | .error kind => .error ⟨kind,some ref⟩
   | .ok checked =>
     if used + checked.visits > Limits.maxVisits then .error ⟨.limit,some ref⟩
     else .ok (used + checked.visits)
 
-private def scanTyped (artifact : Artifact) (refs : List Ref) (used : Nat) : Except Failure Nat :=
-  refs.foldlM (stepTyped artifact) used
+private def scanTyped (artifact : Artifact) (refs : List Ref) (used : Nat) (requestBudget : Bool) :
+    Except Failure Nat :=
+  refs.foldlM (stepTyped artifact requestBudget) used
 
 private theorem scanTyped_conditions (artifact : Artifact) (headers : Headers artifact) (context : NodeContext artifact)
     (refs : List Ref) (used total : Nat) (bounded : used ≤ 2000000)
-    (accepted : scanTyped artifact refs used = .ok total) :
+    {requestBudget : Bool} (accepted : scanTyped artifact refs used requestBudget = .ok total) :
     used ≤ total ∧ total ≤ 2000000 ∧ ∀ ref ∈ refs,
       ∃ value, subject artifact ref = some value ∧ value.conditions artifact = true := by
   induction refs generalizing used with
@@ -646,13 +710,13 @@ private theorem scanTyped_conditions (artifact : Artifact) (headers : Headers ar
     subst total
     exact ⟨Nat.le_refl _,bounded,by simp⟩
   | cons ref rest ih =>
-    cases hc : checkTyped artifact ref (2000000-used) with
+    cases hc : checkTyped artifact ref (2000000-used) requestBudget with
     | error e => simp [scanTyped,stepTyped,hc,bind,Except.bind] at accepted
     | ok checked =>
       have facts := checkTyped_conditions artifact headers context ref _ checked hc
       by_cases exceeded : used + checked.visits > 2000000
       · simp [scanTyped,stepTyped,hc,exceeded,bind,Except.bind] at accepted
-      · have tail : scanTyped artifact rest (used+checked.visits) = .ok total := by
+      · have tail : scanTyped artifact rest (used+checked.visits) requestBudget = .ok total := by
           simpa [scanTyped,stepTyped,hc,exceeded] using accepted
         have all := ih _ (by omega) tail
         refine ⟨by omega,all.2.1,?_⟩
@@ -663,24 +727,25 @@ private theorem scanTyped_conditions (artifact : Artifact) (headers : Headers ar
 
 /-- Every shared meaning/encoding is checked once, without a dense evaluator.
 The later semantic checker must still validate all finite and rule obligations. -/
-def checkAll (artifact : Artifact) (order : Array Nat) : Except Failure Typed :=
-  match NodeTyping.checkAll artifact order with
+def checkAll (artifact : Artifact) (order : Array Nat) (requestBudget : Bool := false) :
+    Except Failure Typed :=
+  match NodeTyping.checkAll artifact order requestBudget with
   | .error failure => .error failure
   | .ok nodes =>
     let start := nodes.totalVisits + 6 * (artifact.meanings.size + artifact.encodings.size)
     if start > Limits.maxVisits then .error ⟨.limit,none⟩ else
-      match scanTyped artifact (subjects artifact) start with
+      match scanTyped artifact (subjects artifact) start requestBudget with
       | .error failure => .error failure
       | .ok total => .ok ⟨nodes,total⟩
 
 theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (typed : Typed)
-    (accepted : checkAll artifact order = .ok typed) :
-    NodeTyping.checkAll artifact order = .ok typed.nodes ∧
+    {requestBudget : Bool} (accepted : checkAll artifact order requestBudget = .ok typed) :
+    NodeTyping.checkAll artifact order requestBudget = .ok typed.nodes ∧
     typed.nodes.totalVisits ≤ typed.totalVisits ∧ typed.totalVisits ≤ 2000000 ∧
     ∀ ref ∈ subjects artifact,
       ∃ value, subject artifact ref = some value ∧ value.conditions artifact = true := by
   unfold checkAll at accepted
-  cases hp : NodeTyping.checkAll artifact order with
+  cases hp : NodeTyping.checkAll artifact order requestBudget with
   | error failure => simp [hp] at accepted
   | ok nodes =>
     simp only [hp] at accepted
@@ -688,7 +753,7 @@ theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (typed : T
     next invalid => contradiction
     next bounded =>
       cases hs : scanTyped artifact (subjects artifact)
-          (nodes.totalVisits + 6 * (artifact.meanings.size + artifact.encodings.size)) with
+          (nodes.totalVisits + 6 * (artifact.meanings.size + artifact.encodings.size)) requestBudget with
       | error failure => simp [hs] at accepted
       | ok total =>
         simp only [hs] at accepted
@@ -704,7 +769,8 @@ theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (typed : T
         exact ⟨rfl, Nat.le_trans (Nat.le_add_right _ _) h.1, h.2⟩
 
 theorem checkAll_meaning (artifact : Artifact) (order : Array Nat) (typed : Typed) (index : Nat)
-    (accepted : checkAll artifact order = .ok typed) (inside : index < artifact.meanings.size) :
+    {requestBudget : Bool} (accepted : checkAll artifact order requestBudget = .ok typed)
+    (inside : index < artifact.meanings.size) :
     ∃ meaning, artifact.meanings[index]? = some meaning ∧ meaningConditions artifact meaning = true := by
   have member : (⟨.meaning,index⟩ : Ref) ∈ subjects artifact :=
     List.mem_append_left _ (List.mem_map.mpr ⟨index, List.mem_range.mpr inside, rfl⟩)
@@ -717,7 +783,8 @@ theorem checkAll_meaning (artifact : Artifact) (order : Array Nat) (typed : Type
     exact ⟨meaning, rfl, valid⟩
 
 theorem checkAll_encoding (artifact : Artifact) (order : Array Nat) (typed : Typed) (index : Nat)
-    (accepted : checkAll artifact order = .ok typed) (inside : index < artifact.encodings.size) :
+    {requestBudget : Bool} (accepted : checkAll artifact order requestBudget = .ok typed)
+    (inside : index < artifact.encodings.size) :
     ∃ encoding, artifact.encodings[index]? = some encoding ∧ encodingConditions artifact encoding = true := by
   have member : (⟨.encoding,index⟩ : Ref) ∈ subjects artifact :=
     List.mem_append_right _ (List.mem_map.mpr ⟨index, List.mem_range.mpr inside, rfl⟩)

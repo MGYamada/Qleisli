@@ -1,4 +1,5 @@
 import QleisliKernel.Layout
+import QleisliKernel.RInfScalar
 import QleisliKernel.Hierarchical.Graph
 
 /-! Typed data and dependency/endpoint preparation for the selected hierarchy.
@@ -289,7 +290,17 @@ def mapCharge (map : PortMap) : Nat := 1 + map.owners.size + map.axes.size + map
 
 def mapBounded (map : PortMap) : Bool := map.owners.all u32 && map.axes.all u32 && map.classical.all u32
 
-def angleValid (j k : Nat) : Bool := if k > 8 then false else j < 2^k
+/-- For a bounded numerator, validate the exact interval without forming the
+denominator. The profile selects the admitted phase range separately. -/
+def angleValid (j k : Nat) : Bool :=
+  u32 j && k ≤ RInfScalar.maxExponent && (j == 0 || j.log2 < k)
+
+theorem angleValid_iff (j k : Nat) :
+    angleValid j k = true ↔ j < 2^32 ∧ k ≤ RInfScalar.maxExponent ∧ j < 2^k := by
+  by_cases zero : j = 0
+  · subst j
+    simp [angleValid, u32, Nat.two_pow_pos]
+  · simp [angleValid, u32, zero, Nat.log2_lt zero] <;> omega
 
 def Body.charge : Body → Nat
   | .call _ input output => 1 + mapCharge input + mapCharge output
@@ -458,23 +469,42 @@ private def projectEncoding (artifact : Artifact) (state : Projection) (i : Nat)
     (fun _ => encoding.body.references)
     (fun _ => sideValid encoding.logical && sideValid encoding.physical && encoding.body.bounded)
 
-private def projectProof (artifact : Artifact) (state : Projection) (i : Nat) :
+/-- Compare four complete typed endpoint pairs. Array lengths are checked
+before paired fields are read. An instrument also compares the two encodings'
+logical and physical sides. -/
+private def requestEndpointCost (artifact : Artifact) (proof : Proof) : Nat :=
+  let physical := (artifact.definitions[proof.implementation]?.map fun d =>
+    sideFields d.interface.inputs + sideFields d.interface.outputs).getD 0
+  let logical := (artifact.meanings[proof.meaning]?.map fun m =>
+    sideFields m.interface.inputs + sideFields m.interface.outputs).getD 0
+  let encoding := if proof.kind == .instrument then
+    (artifact.encodings[proof.inputEncoding]?.map fun e => sideFields e.logical).getD 0 +
+    (artifact.encodings[proof.outputEncoding]?.map fun e => sideFields e.logical).getD 0
+    else 0
+  min (endpointCost sideCharge artifact proof)
+    (4 + endpointCost sideScan artifact proof + 2 * (physical + logical + encoding))
+
+private def proofCost (artifact : Artifact) (proof : Proof) (requestBudget : Bool) : Nat :=
+  1 + proof.witness.parameters.size +
+    if requestBudget then requestEndpointCost artifact proof else endpointCost sideCharge artifact proof
+
+private def projectProof (artifact : Artifact) (requestBudget : Bool) (state : Projection) (i : Nat) :
     Except Failure Projection := do
   let some proof := artifact.proofs[i]? | throw ⟨.invalidIr, some ⟨.proof, i⟩⟩
   let state ← add artifact ⟨.proof, i⟩ state proof.referenceCount (endpointCost sideScan artifact proof) 0
-    (fun _ => 1 + proof.witness.parameters.size + endpointCost sideCharge artifact proof)
+    (fun _ => proofCost artifact proof requestBudget)
     (fun _ => proof.references) (fun _ => proof.bounded)
   if !endpoints artifact proof then throw ⟨.contract, some ⟨.proof, i⟩⟩
   return state
 
 /-- Projection reads all node constructors and proof fields itself. Definitions
 inside count-zero repeats and all finite bytes remain present for later checks. -/
-def project (artifact : Artifact) : Except Failure Projection := do
+def project (artifact : Artifact) (requestBudget : Bool := false) : Except Failure Projection := do
   if totalNodes artifact = 0 || totalNodes artifact > Limits.maxNodes then throw ⟨.limit, none⟩
   let state ← projectRows (projectDefinition artifact) artifact.definitions.size 0 {}
   let state ← projectRows (projectMeaning artifact) artifact.meanings.size 0 state
   let state ← projectRows (projectEncoding artifact) artifact.encodings.size 0 state
-  projectRows (projectProof artifact) artifact.proofs.size 0 state
+  projectRows (projectProof artifact requestBudget) artifact.proofs.size 0 state
 
 /-- Facts reconstructed by this invocation on the complete immutable artifact.
 This is a proposition, never a producer-supplied flag or serialized cache. -/
@@ -543,8 +573,8 @@ private theorem projectEncoding_headers (artifact : Artifact) (state next : Proj
   simp only [Bool.and_eq_true] at checked
   exact checked.1
 
-theorem project_headers (artifact : Artifact) (projected : Projection)
-    (accepted : project artifact = .ok projected) : Headers artifact := by
+theorem project_headers (artifact : Artifact) (projected : Projection) {requestBudget : Bool}
+    (accepted : project artifact requestBudget = .ok projected) : Headers artifact := by
   unfold project at accepted
   split at accepted
   next invalid => simp [bind, Except.bind] at accepted
@@ -581,7 +611,7 @@ def ProofEndpoints (artifact : Artifact) : Prop :=
 
 private theorem projectProof_endpoints (artifact : Artifact) (state next : Projection)
     (i : Nat) (proof : Proof) (found : artifact.proofs[i]? = some proof)
-    (accepted : projectProof artifact state i = .ok next) :
+    {requestBudget : Bool} (accepted : projectProof artifact requestBudget state i = .ok next) :
     proof.bounded = true ∧ endpoints artifact proof = true := by
   unfold projectProof at accepted
   simp only [found, bind, Except.bind, pure, Except.pure] at accepted
@@ -593,12 +623,12 @@ private theorem projectProof_endpoints (artifact : Artifact) (state next : Proje
     next valid =>
       exact ⟨add_valid artifact ⟨.proof,i⟩ state middle proof.referenceCount
         (endpointCost sideScan artifact proof) 0
-        (fun _ => 1 + proof.witness.parameters.size + endpointCost sideCharge artifact proof)
+        (fun _ => proofCost artifact proof requestBudget)
         (fun _ => proof.references) (fun _ => proof.bounded) added,
         by simpa using valid⟩
 
-theorem project_proofEndpoints (artifact : Artifact) (projected : Projection)
-    (accepted : project artifact = .ok projected) : ProofEndpoints artifact := by
+theorem project_proofEndpoints (artifact : Artifact) (projected : Projection) {requestBudget : Bool}
+    (accepted : project artifact requestBudget = .ok projected) : ProofEndpoints artifact := by
   unfold project at accepted
   split at accepted
   next invalid => simp [bind, Except.bind] at accepted
@@ -650,8 +680,9 @@ def finish (artifact : Artifact) (projected : Projection) (order : Array Nat) : 
             else .ok ⟨projected, schedule, totalVisits⟩
 
 /-- Structural preparation only. No function returns semantic evidence here. -/
-def prepare (artifact : Artifact) (order : Array Nat) : Except Failure Prepared :=
-  match project artifact with
+def prepare (artifact : Artifact) (order : Array Nat) (requestBudget : Bool := false) :
+    Except Failure Prepared :=
+  match project artifact requestBudget with
   | .error failure => .error failure
   | .ok projected => finish artifact projected order
 
@@ -687,12 +718,12 @@ theorem finish_conditions (artifact : Artifact) (projected : Projection) (order 
               exact ⟨rfl, Nat.le_of_not_gt bounded, [implementation, proofIndex], hg⟩
 
 theorem prepare_conditions (artifact : Artifact) (order : Array Nat) (prepared : Prepared)
-    (accepted : prepare artifact order = .ok prepared) :
-    project artifact = .ok prepared.projection ∧ prepared.totalVisits ≤ 2000000 ∧
+    {requestBudget : Bool} (accepted : prepare artifact order requestBudget = .ok prepared) :
+    project artifact requestBudget = .ok prepared.projection ∧ prepared.totalVisits ≤ 2000000 ∧
     ∃ roots, Graph.checkWithBudget prepared.projection.nodes roots order
       (2000000 - prepared.projection.visits) = .ok prepared.schedule := by
   unfold prepare at accepted
-  cases hp : project artifact with
+  cases hp : project artifact requestBudget with
   | error failure => simp [hp] at accepted
   | ok projected =>
     have h := finish_conditions artifact projected order prepared (by simpa [hp] using accepted)
@@ -700,19 +731,20 @@ theorem prepare_conditions (artifact : Artifact) (order : Array Nat) (prepared :
     exact ⟨rfl, h.2⟩
 
 theorem prepare_headers (artifact : Artifact) (order : Array Nat) (prepared : Prepared)
-    (accepted : prepare artifact order = .ok prepared) : Headers artifact :=
+    {requestBudget : Bool} (accepted : prepare artifact order requestBudget = .ok prepared) : Headers artifact :=
   project_headers artifact prepared.projection
     (prepare_conditions artifact order prepared accepted).1
 
 theorem prepare_proofEndpoints (artifact : Artifact) (order : Array Nat) (prepared : Prepared)
-    (accepted : prepare artifact order = .ok prepared) : ProofEndpoints artifact :=
+    {requestBudget : Bool} (accepted : prepare artifact order requestBudget = .ok prepared) :
+    ProofEndpoints artifact :=
   project_proofEndpoints artifact prepared.projection
     (prepare_conditions artifact order prepared accepted).1
 
 /-- The checked graph is the projection of this artifact, not a supplied list.
 Typed reference bounds and the remaining shared budget precede scheduling. -/
 theorem prepare_acyclic (artifact : Artifact) (order : Array Nat) (prepared : Prepared)
-    (accepted : prepare artifact order = .ok prepared) (node : Nat) :
+    {requestBudget : Bool} (accepted : prepare artifact order requestBudget = .ok prepared) (node : Nat) :
     ¬Graph.Path prepared.projection.nodes node node := by
   obtain ⟨_, _, roots, checked⟩ := prepare_conditions artifact order prepared accepted
   exact Graph.checkWithBudget_acyclic _ roots order _ prepared.schedule checked node

@@ -23,11 +23,16 @@ fn explanation(message: &str, inferred: &str, asserted: &str) {
         message.contains(&format!("asserted `{asserted}`")),
         "{message}"
     );
-    assert!(message.contains(UNSUPPORTED), "{message}");
-    assert!(
-        message.contains("cannot override the effect inferred from the body"),
-        "{message}"
-    );
+    if asserted == "Unitary" {
+        assert!(message.contains(UNSUPPORTED), "{message}");
+        assert!(
+            message.contains("cannot override the effect inferred from the body"),
+            "{message}"
+        );
+    } else {
+        assert!(!message.contains("externally unitary"), "{message}");
+        assert!(message.ends_with("effect of `f`."), "{message}");
+    }
     assert!(!message.contains("github.com"), "{message}");
     assert!(!message.contains("#283"), "{message}");
     assert!(!message.contains("#315"), "{message}");
@@ -46,7 +51,11 @@ fn false_annotations_reject_direct_and_transitive_effects_in_both_profiles() {
             "Observe",
             "Isometry",
         ),
-        ("unitary fn f()->Q<Bit>{init0()}", "Isometry", "Unitary"),
+        (
+            "unitary fn f()->Q<Bit>{basis unit(()) as _ { 0 }}",
+            "Isometry",
+            "Unitary",
+        ),
         (
             "fn g(q:Q<Bit>)->Bit{measure_z(q)} unitary fn f(q:Q<Bit>)->Bit{g(q)}",
             "Observe",
@@ -70,6 +79,61 @@ fn false_annotations_reject_direct_and_transitive_effects_in_both_profiles() {
         assert_eq!(sized.code(), "effect", "{sized}");
         explanation(sized.message(), inferred, asserted);
     }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn imported_public_effect_points_to_the_call_and_provider_declaration() {
+    let cases = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/effect-diagnostics-v030/attempt-01");
+    check_project(&cases.join("same-module")).unwrap();
+    check_project(&cases.join("external-unitary")).unwrap();
+    let root = cases.join("external-observe");
+    let source = std::fs::read_to_string(root.join("main.qli")).unwrap();
+    let provider = std::fs::read_to_string(root.join("provider.qli")).unwrap();
+
+    let expected = "`provider::kick` is publicly `Observe`. This call requires `Unitary`.";
+    let error = check_project(&root).unwrap_err();
+    let call = source.find("kick(q)").unwrap();
+    assert_eq!(error.code, ErrorCode::Effect);
+    assert_eq!(
+        (error.span.start, error.span.end),
+        (call, call + "kick(q)".len())
+    );
+    assert_eq!(error.message, expected);
+
+    let sized = ParsedProgram::parse(
+        qleisli::edition::Edition::E2026,
+        BTreeMap::from([("main".into(), source), ("provider".into(), provider)]),
+    )
+    .unwrap_err();
+    assert_eq!(sized.code(), "effect");
+    assert_eq!(sized.message(), expected);
+
+    let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    cli.arg("check").arg(&root);
+    let text = cli.output().unwrap();
+    assert!(!text.status.success());
+    let stderr = String::from_utf8(text.stderr).unwrap();
+    assert!(stderr.contains(expected), "{stderr}");
+    assert!(
+        stderr.contains("provider.qli:1:16: note: checked public effect declared here"),
+        "{stderr}"
+    );
+
+    let json = cli.arg("--format=json").output().unwrap();
+    assert!(!json.status.success());
+    assert!(json.stderr.is_empty());
+    let stdout = String::from_utf8(json.stdout).unwrap();
+    assert!(stdout.contains(expected), "{stdout}");
+    assert!(
+        stdout.contains("\"primary\":{\"path\":\"main.qli\""),
+        "{stdout}"
+    );
+    assert!(stdout.contains("\"related\":[{\"message\":\"checked public effect declared here\",\"location\":{\"path\":\"provider.qli\",\"start\":15,\"end\":19,\"line\":1,\"column\":16}}]"), "{stdout}");
 }
 
 #[cfg_attr(
@@ -345,7 +409,7 @@ fn derived_stdlib_exports_explicit_checked_public_effects() {
     for (module, functions, effect) in [
         (
             "transform",
-            &["hadamard2", "qft2", "qft3"][..],
+            &["hadamard2", "qft", "qft2", "qft3"][..],
             Effect::Unitary,
         ),
         ("reflection", &["reflect_uniform2"][..], Effect::Unitary),

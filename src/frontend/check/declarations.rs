@@ -18,7 +18,7 @@ pub(super) fn resolution_error(f: Failure) -> SourceError {
     };
     let message = match f.kind {
         FailureKind::InvalidPath => "import needs a module and a name".into(),
-        FailureKind::MissingModule(m) => format!("missing module `{m}`"),
+        FailureKind::MissingModule(m) => super::super::resolve::missing_module_message(&m),
         FailureKind::MissingName { module, name } => {
             format!(
                 "module `{module}` has no name `{name}`{}",

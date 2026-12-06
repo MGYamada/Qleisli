@@ -13,7 +13,7 @@ pub(super) fn eligible(source: &ElaboratedProgram, profile: Effect) -> Result<()
     if profile != Effect::Unitary || source.has_operation_meanings() {
         return source.require_control_evidence();
     }
-    control_subjects(source, &mut Budget::new(DEFAULT_EXACT_WORK))?;
+    control_subjects(source, &mut Budget::new(DEFAULT_EXACT_WORK), false)?;
     Ok(())
 }
 
@@ -28,7 +28,7 @@ pub(super) fn requests(proposal: &HierarchyProposal) -> Result<Vec<ControlReques
         ));
     }
     zero_basis::validate(proposal)?;
-    let subjects = control_subjects(source, &mut Budget::new(DEFAULT_EXACT_WORK))?;
+    let subjects = control_subjects(source, &mut Budget::new(DEFAULT_EXACT_WORK), false)?;
     let mut requests = Vec::new();
     for subject in subjects {
         let trace = proposal

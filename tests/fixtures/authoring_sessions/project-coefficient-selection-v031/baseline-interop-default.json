@@ -1,0 +1,30 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "interop",
+    "check",
+    "/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/interop/bell.qasm",
+    "--input=qasm",
+    "--edition=2026",
+    "--lean-kernel=/private/tmp/qleisli-309-openqasm-realization-kernel"
+  ],
+  "recorded_utc": "2026-12-03T15:48:00Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "interop check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "checker_path": "/private/tmp/qleisli-309-openqasm-realization-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": false,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false
+    }
+  },
+  "stderr": "",
+  "binary_commit": "1f4800998fb49aef9c6c413e99ed5a506248e35e"
+}

@@ -3,6 +3,40 @@ mod common;
 use common::SourceRoot;
 use std::process::Command;
 
+#[cfg(unix)]
+#[test]
+fn text_diagnostics_escape_control_characters_in_paths_and_embedded_names() {
+    let name = "test_\n\u{1b}\u{7f}\u{85}_name";
+    let escaped = r"test_\u{a}\u{1b}\u{7f}\u{85}_name";
+
+    let invalid_module = SourceRoot::new("fn main() -> Bit { 0 }");
+    std::fs::create_dir(invalid_module.0.join(name)).unwrap();
+    invalid_module.write(&format!("{name}/data.qli"), "fn value() -> Bit { 0 }");
+
+    let linked_source = SourceRoot::new("fn main() -> Bit { 0 }");
+    std::os::unix::fs::symlink(linked_source.0.join("main.qli"), linked_source.0.join(name))
+        .unwrap();
+
+    for (source, message, occurrences) in [
+        (invalid_module, "invalid module path component", 2),
+        (linked_source, "symlinks are not allowed", 1),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("check")
+            .arg(&source.0)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        let text = String::from_utf8(output.stderr).unwrap();
+        let body = text.strip_suffix('\n').unwrap();
+        let body = body.strip_suffix('\r').unwrap_or(body);
+        assert!(!body.chars().any(char::is_control), "{body:?}");
+        assert!(body.contains(message), "{body}");
+        assert_eq!(body.matches(escaped).count(), occurrences, "{body}");
+    }
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"

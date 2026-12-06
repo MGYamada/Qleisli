@@ -37,8 +37,8 @@ theorem acceptance_root_meaning {bytes : ByteArray} {answer : Bool} {work left :
         (QleisliKernel.Qirf.Validity.checkRoot_postcondition _ _ _ _ _ request.rootAccepted)⟩
   | pureLeaf request =>
     have facts := QleisliKernel.Qirf.PureLeaf.check_postcondition _ _ _ _ _ _ _ _ _ _ request.accepted
-    obtain ⟨after,accepted⟩ := facts.root
-    exact ⟨request.checked.root,request.afterMatrix,after,accepted,
+    obtain ⟨before,after,accepted⟩ := facts.root
+    exact ⟨request.checked.root,before,after,accepted,
       Qleisli.Qirf.Validity.root_meaning _ _ _ _
         (QleisliKernel.Qirf.Validity.checkRoot_postcondition _ _ _ _ _ accepted)⟩
   | control request =>

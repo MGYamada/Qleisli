@@ -104,6 +104,7 @@ private def checkPureLeafRetained (artifact : QleisliKernel.Qirf.Artifact) (orde
   let input ← adapt (port (← adapt (value.getObjVal? "input")))
   let output ← adapt (port (← adapt (value.getObjVal? "output")))
   let matrix ← FiniteCodec.readMatrixValue (← adapt (value.getObjVal? "matrix"))
+    (QleisliKernel.Qirf.PureLeaf.workLimit domain codomain)
   let checked ← QleisliKernel.Qirf.PureLeaf.check artifact order domain codomain input output matrix
   return ⟨domain,codomain,input,output,matrix,checked⟩
 
@@ -119,6 +120,7 @@ private theorem checkPureLeaf_projection (artifact : QleisliKernel.Qirf.Artifact
   let input ← adapt (port (← adapt (value.getObjVal? "input")))
   let output ← adapt (port (← adapt (value.getObjVal? "output")))
   let matrix ← FiniteCodec.readMatrixValue (← adapt (value.getObjVal? "matrix"))
+    (QleisliKernel.Qirf.PureLeaf.workLimit domain codomain)
   QleisliKernel.Qirf.PureLeaf.check artifact order domain codomain input output matrix) := by
   simp only [checkPureLeaf, checkPureLeafRetained, bind_assoc, pure_bind, bind_pure]
 
@@ -168,6 +170,25 @@ private def checkRequestRetained (artifact : QleisliKernel.Qirf.Artifact)
     pure (.pureLeaf (← checkPureLeafRetained artifact order value))
   else throw .request
 
+private def permitsWide (kind : String) (value : Json) : Bool :=
+  kind == "pure-leaf" && ((do
+    let domain ← Qirf.basis 129 (← value.getObjVal? "domain")
+    let codomain ← Qirf.basis 129 (← value.getObjVal? "codomain")
+    pure (QleisliKernel.Qirf.PureLeaf.wide domain codomain) : Except String Bool).toOption.getD false)
+
+private def checkAllowance (kind : String) (value : Json) : WorkM Unit := fun work =>
+  if work ≤ exactWorkLimit || (work ≤ widePureLeafWorkLimit && permitsWide kind value) then
+    (.ok (),work)
+  else (.error .limit,work)
+
+private theorem checkAllowance_unchanged (kind : String) (value : Json) (work left : Nat)
+    (ok : (checkAllowance kind value).run work = (.ok (),left)) : left = work := by
+  unfold checkAllowance at ok
+  change (if work ≤ exactWorkLimit || (work ≤ widePureLeafWorkLimit && permitsWide kind value)
+    then (Except.ok (),work) else (Except.error Finite.Error.limit,work)) = (.ok (),left) at ok
+  split at ok <;> cases ok
+  rfl
+
 def checkRetained (bytes : ByteArray) : WorkM Retained := do
   let (body,request) ← adapt (Validity.packet bytes)
   let some request := request | throw .request
@@ -177,6 +198,7 @@ def checkRetained (bytes : ByteArray) : WorkM Retained := do
   let format ← adapt ((← adapt (value.getObjVal? "format")).getStr?)
   let version ← adapt ((← adapt (value.getObjVal? "version")).getNat?)
   guard (format == "qleisli.native-contract" && version == 1) .request
+  checkAllowance kind value
   let (artifact,order) ← Qirf.read body
   let result ← checkRequestRetained artifact order value kind
   return ⟨body,request,text,value,artifact,order,result⟩
@@ -203,6 +225,7 @@ theorem check_projection (bytes : ByteArray) : check bytes = (do
   let format ← adapt ((← adapt (value.getObjVal? "format")).getStr?)
   let version ← adapt ((← adapt (value.getObjVal? "version")).getNat?)
   guard (format == "qleisli.native-contract" && version == 1) .request
+  checkAllowance kind value
   let (artifact,order) ← Qirf.read body
   if kind == "encoded" then
     adapt (fields value ["format","version","kind","contract"])
@@ -401,7 +424,8 @@ structure PureLeafAcceptance (artifact : QleisliKernel.Qirf.Artifact) (order : A
   outputBound : value.getObjVal? "output" = .ok outputJson
   outputDecoded : PortBinding outputJson output
   matrixBound : value.getObjVal? "matrix" = .ok matrixJson
-  matrixDecoded : (FiniteCodec.readMatrixValue matrixJson).run work = (.ok matrix,afterMatrix)
+  matrixDecoded : (FiniteCodec.readMatrixValue matrixJson
+    (QleisliKernel.Qirf.PureLeaf.workLimit domain codomain)).run work = (.ok matrix,afterMatrix)
   accepted : (QleisliKernel.Qirf.PureLeaf.check artifact order domain codomain input output matrix).run
     afterMatrix = (.ok checked,left)
 
@@ -483,7 +507,10 @@ theorem checkRetained_bound (bytes : ByteArray) (checked : Retained) (work left 
       obtain ⟨profile,sameWork⟩ := guard_success _ _ _ _ hguard
       have hguarded := sameWork ▸ h
       simp only [Bool.and_eq_true,beq_iff_eq] at profile
-      obtain ⟨⟨artifact,order⟩,afterArtifact,hread,h⟩ := bind_success _ _ _ _ _ hguarded
+      obtain ⟨_,budget,allow,h⟩ := bind_success _ _ _ _ _ hguarded
+      have unchanged := checkAllowance_unchanged _ _ _ _ allow
+      subst budget
+      obtain ⟨⟨artifact,order⟩,afterArtifact,hread,h⟩ := bind_success _ _ _ _ _ h
       obtain ⟨result,afterRequest,hrequest,h⟩ := bind_success _ _ _ _ _ h
       have final := pure_success _ _ _ _ h
       cases final.1
@@ -574,7 +601,10 @@ theorem check_acceptance (bytes : ByteArray) (answer : Bool) (work left : Nat)
         simp [fj,bind,Except.bind,f,profile.1]
       have versionBound : (value.getObjVal? "version" >>= Json.getNat?) = .ok 1 := by
         simp [vj,bind,Except.bind,v,profile.2]
-      obtain ⟨⟨artifact,order⟩,w₉,hread,h⟩ := bind_success _ _ _ _ _ hguarded
+      obtain ⟨_,budget,allow,h⟩ := bind_success _ _ _ _ _ hguarded
+      have unchanged := checkAllowance_unchanged _ _ _ _ allow
+      subst budget
+      obtain ⟨⟨artifact,order⟩,w₉,hread,h⟩ := bind_success _ _ _ _ _ h
       suffices binding : Nonempty (RequestAcceptance artifact order value w₉ left) ∧ answer = true by
         obtain ⟨⟨binding⟩,answered⟩ := binding
         exact ⟨⟨body,request,text,value,artifact,order,w₉,packet,utf8,parsed,

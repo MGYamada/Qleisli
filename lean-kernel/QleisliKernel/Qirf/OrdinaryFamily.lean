@@ -172,9 +172,10 @@ typed source root check. -/
 private def sourceRoot (artifact : Artifact) (order : Array Nat) (request : Request)
     (entry : SourceTypes.OrdinarySignature.Checked artifact.sources request.moduleName request.declarationName) :
     WorkM (Σ root, TypedSourceRoot.Binding artifact order request.moduleName request.declarationName
-      {} (sourceRows request entry) root) := do
+      {} (sourceRows request entry) root (some entry.original)) := do
   exactWork (Exact.charge (8 * sourceNodes request entry + 5))
-  TypedSourceRoot.read artifact order request.moduleName request.declarationName {} (sourceRows request entry)
+  TypedSourceRoot.read artifact order request.moduleName request.declarationName
+    {} (sourceRows request entry) (some entry.original)
 
 structure Checked (artifact : Artifact) (order : Array Nat) (request : Request) where
   entry : SourceTypes.OrdinarySignature.Checked artifact.sources request.moduleName request.declarationName
@@ -185,7 +186,7 @@ structure Checked (artifact : Artifact) (order : Array Nat) (request : Request) 
   declaredResult : entry.basis = request.basis
   root : Validity.Root
   sourceBinding : TypedSourceRoot.Binding artifact order request.moduleName request.declarationName
-    {} (sourceRows request entry) root
+    {} (sourceRows request entry) root (some entry.original)
   actualInputs : ∃ before after,
     (inputIds request.inputStorage).run before = (.ok root.program.classicalInputs,after)
   actualOutputs : ∃ before after,

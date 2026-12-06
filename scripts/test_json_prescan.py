@@ -104,7 +104,7 @@ def checked_response(row, expected, native=False):
         raise ValueError(f"unexpected child stderr: {row}")
     if native:
         # Memory bodies are valid JSON but deliberately not QIRF envelopes.
-        if row['returncode'] != 1 or row['stdout'] != 'qleisli.native-result 3\nerror\ninvalid_ir\n':
+        if row['returncode'] != 1 or row['stdout'] != 'qleisli.native-result 3\nerror\nformat\n':
             raise ValueError(f"unexpected native refusal (crashes are not rejections): {row}")
     elif expected:
         if row['returncode'] != 0 or row['stdout'] != 'accepted\n':

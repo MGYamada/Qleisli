@@ -1,4 +1,5 @@
-import Qleisli.HierarchicalCircuitTraceEvaluation
+import Qleisli.HierarchicalCircuitTraceStream
+import Qleisli.HierarchicalFourierRoute
 import Qleisli.HierarchicalQpeLayout
 import Qleisli.HierarchicalRoutedPower
 import QleisliKernel.Hierarchical.QpeSchedule
@@ -54,17 +55,14 @@ theorem inverse_evaluates (leaves : Leaves Operator) (artifact : Artifact)
     (width : Nat) (atom : CircuitTrace.Atom) (order : Array Nat)
     (remaining : Nat) (inverse : QpeSchedule.Inverse)
     (checked : QpeSchedule.checkInverse artifact width atom order remaining = .ok inverse)
-    (equations : ∀ r ∈ inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r) :
+    (equations : HierarchicalFourierRoute.ScheduledEquations leaves artifact inverse.fourier) :
     ∃ fuel op, physical algebra leaves artifact fuel atom.index = some op ∧
       op.inputWidth = width ∧ op.outputWidth = width ∧
       matrixAt width width op = (HierarchicalFourier.fourier width)ᴴ := by
   have facts := QpeSchedule.checkInverse_conditions artifact width atom order remaining inverse checked
   obtain ⟨found,body,_,_,sized⟩ := QpeSchedule.inverseView_bound artifact width atom inverse.view facts.1
-  obtain ⟨fuel,forward,actual,hi,ho,matrix⟩ := HierarchicalFourierRoot.inspect_evaluates leaves
-    (QpeSchedule.atEntry artifact inverse.view.child) ⟨width,inverse.view.forward.interface⟩ order
-    remaining inverse.fourier facts.2.1 equations
-  rw [physical_ir_only algebra leaves (QpeSchedule.atEntry artifact inverse.view.child) artifact rfl] at actual
-  change physical algebra leaves artifact fuel inverse.view.child = some forward at actual
+  obtain ⟨fuel,forward,actual,hi,ho,matrix⟩ := HierarchicalFourierRoute.inspectScheduled_evaluates leaves
+    artifact inverse.view.child ⟨width,inverse.view.forward.interface⟩ order remaining inverse.fourier facts.2.1 equations
   have dims := RoutedPower.sized_fields width inverse.view.definition sized
   refine ⟨fuel+1,apply inverse.view.definition.interface .inverse [forward],?_,dims.2.2.1,dims.2.2.2,?_⟩
   · rw [physical_step algebra leaves artifact fuel atom.index inverse.view.definition .inverse
@@ -153,7 +151,7 @@ theorem inverse_selected (leaves : Leaves Operator) (artifact : Artifact)
     (width : Nat) (atom : CircuitTrace.Atom) (order : Array Nat)
     (remaining : Nat) (inverse : QpeSchedule.Inverse)
     (checked : QpeSchedule.checkInverse artifact width atom order remaining = .ok inverse)
-    (equations : ∀ r ∈ inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r) :
+    (equations : HierarchicalFourierRoute.ScheduledEquations leaves artifact inverse.fourier) :
     ActualAtom leaves artifact atom ∧
       matrixAt width width (selected leaves artifact atom.index) = (HierarchicalFourier.fourier width)ᴴ := by
   have facts := QpeSchedule.checkInverse_conditions artifact width atom order remaining inverse checked
@@ -209,7 +207,7 @@ theorem inspected_atoms (leaves : Leaves Operator) (artifact : Artifact)
     (pending : QpeSchedule.Pending)
     (checked : QpeSchedule.inspect artifact request candidate remaining = .ok pending)
     (equations : ∀ part ∈ pending.parts.values, LeafEquation leaves part.hadamard)
-    (fourierEquations : ∀ r ∈ pending.inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r)
+    (fourierEquations : HierarchicalFourierRoute.ScheduledEquations leaves artifact pending.inverse.fourier)
     (providerFuel : Nat) (provider : Operator)
     (evaluated : physical algebra leaves artifact providerFuel request.provider = some provider)
     (hi : provider.inputWidth = request.target.size) (ho : provider.outputWidth = request.target.size) :
@@ -245,7 +243,7 @@ theorem inspected_matrices (leaves : Leaves Operator) (artifact : Artifact)
     (pending : QpeSchedule.Pending)
     (checked : QpeSchedule.inspect artifact request candidate remaining = .ok pending)
     (equations : ∀ part ∈ pending.parts.values, LeafEquation leaves part.hadamard)
-    (fourierEquations : ∀ r ∈ pending.inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r)
+    (fourierEquations : HierarchicalFourierRoute.ScheduledEquations leaves artifact pending.inverse.fourier)
     (providerFuel : Nat) (provider : Operator)
     (evaluated : physical algebra leaves artifact providerFuel request.provider = some provider)
     (hi : provider.inputWidth = request.target.size) (ho : provider.outputWidth = request.target.size)
@@ -288,16 +286,17 @@ theorem inspect_evaluates (leaves : Leaves Operator) (artifact : Artifact)
     (pending : QpeSchedule.Pending)
     (checked : QpeSchedule.inspect artifact request candidate remaining = .ok pending)
     (equations : ∀ part ∈ pending.parts.values, LeafEquation leaves part.hadamard)
-    (fourierEquations : ∀ r ∈ pending.inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r)
+    (fourierEquations : HierarchicalFourierRoute.ScheduledEquations leaves artifact pending.inverse.fourier)
     (providerFuel : Nat) (provider : Operator)
     (evaluated : physical algebra leaves artifact providerFuel request.provider = some provider)
     (hi : provider.inputWidth = request.target.size) (ho : provider.outputWidth = request.target.size) :
     ∃ fuel op, physical algebra leaves artifact fuel artifact.entry.implementation = some op ∧
       HierarchicalCircuitTrace.At (selected leaves artifact) (QpeSchedule.expected request candidate) op := by
-  exact HierarchicalCircuitTrace.derives_evaluates leaves artifact (QpeSchedule.atoms candidate)
+  obtain ⟨_,_,_,_,_,_,_,_,walked,_,_,_⟩ :=
+    QpeSchedule.inspect_conditions artifact request candidate remaining pending checked
+  exact HierarchicalCircuitTraceStream.walks_evaluates leaves artifact (QpeSchedule.atoms candidate)
     (selected leaves artifact) (inspected_atoms leaves artifact request candidate remaining pending checked
-      equations fourierEquations providerFuel provider evaluated hi ho) _ _
-    (QpeSchedule.inspect_derives artifact request candidate remaining pending checked)
+      equations fourierEquations providerFuel provider evaluated hi ho) _ _ walked
 
 /-- A complete target branch of an actual root in the request's checked physical
 frames. The frame proof is obtained from `QpeSchedule.inspect_conditions`. -/
@@ -318,7 +317,7 @@ theorem inspect_kraus (leaves : Leaves Operator) (artifact : Artifact)
     (pending : QpeSchedule.Pending)
     (checked : QpeSchedule.inspect artifact request candidate remaining = .ok pending)
     (equations : ∀ part ∈ pending.parts.values, LeafEquation leaves part.hadamard)
-    (fourierEquations : ∀ r ∈ pending.inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r)
+    (fourierEquations : HierarchicalFourierRoute.ScheduledEquations leaves artifact pending.inverse.fourier)
     (providerFuel : Nat) (provider : Operator)
     (evaluated : physical algebra leaves artifact providerFuel request.provider = some provider)
     (hi : provider.inputWidth = request.target.size) (ho : provider.outputWidth = request.target.size)
@@ -356,7 +355,7 @@ theorem inspect_reference {R : Type} [Fintype R] [DecidableEq R]
     (pending : QpeSchedule.Pending)
     (checked : QpeSchedule.inspect artifact request candidate remaining = .ok pending)
     (equations : ∀ part ∈ pending.parts.values, LeafEquation leaves part.hadamard)
-    (fourierEquations : ∀ r ∈ pending.inverse.fourier.body.requests, HierarchicalHadamard.Equation leaves r)
+    (fourierEquations : HierarchicalFourierRoute.ScheduledEquations leaves artifact pending.inverse.fourier)
     (providerFuel : Nat) (provider : Operator)
     (evaluated : physical algebra leaves artifact providerFuel request.provider = some provider)
     (hi : provider.inputWidth = request.target.size) (ho : provider.outputWidth = request.target.size)

@@ -35,6 +35,6 @@ theorem duplicated_original_source_index :
 
 theorem empty_function_identity :
     (identityView (entry := ⟨[.unit],0,.phase8 [2],"","independent::phase",[0]⟩)
-      matches .error .limit) = true := by decide +kernel
+      matches .error .invalid) = true := by decide +kernel
 
 end QleisliKernel.Tests.SourceEntries

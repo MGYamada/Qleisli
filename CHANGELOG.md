@@ -1,27 +1,329 @@
 # Changelog
 
-**Unreleased security update.** Build the Python package with setuptools 84.1.0
-to address [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w).
-
 Versions follow the versioning and compatibility policy.
 The [VM plan](https://github.com/MGYamada/Qleisli/issues/276) and fixture records distinguish
 development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Reuse a bounded Lean request stream during ordinary project compilation on
+  Unix. Every native decision still binds its exact request, and the compiler
+  checks the worker's exit before returning a result (#274).
+- Admit up to 128 rows and columns in the dense exact matrix carrier.
+  Exact sectors, computed workspaces, engineering comparisons, and exact-zero
+  presentation have separate limits. Coefficient normalization returns early
+  for reduced inputs and caps the halving loop by the denominator exponent
+  with the same exact result (#620).
+- Admit up to 256 rows and columns for dense exact matrices. A square
+  eight-bit pure leaf can use 40,000,000 shared work units for an original
+  full-width circuit with unchanged output order, including its exact Gram
+  check. Real dyadic products use a verified reduced computation (#620).
+- Add the sized positive Fourier transform `std::transform::qft`. The
+  `qft2` and `qft3` wrappers preserve their existing tuple interfaces and
+  exact phase (#353).
+- Implement `std::gate::t` through `phase[1,3]` on the original Bit owner (#353).
+- Compare two checked ordinary hierarchy instruments in Lean using exact
+  coherent operators, ordered zero preparation and ordered readout (#353).
+- Group each QFT stage's phases into an ordinary typed gradient to reduce
+  the structural work of checking measured QPE (#353).
+- Index nonzero row entries during exact sparse matrix multiplication and prove
+  equality with the complete ordered dot product (#353).
+- Charge prepared sequence, power, inverse and control references for ordered
+  header comparisons. The ordinary measured QPE checker verifies a separately
+  elaborated caller request at target width five and precision three (#353).
+- Check prepared owner and axis permutations with array inverses and charge
+  zero preparation and ordered readout by their actual frame scans. The
+  ordinary verifier checks precision-four QPE at target widths one and two
+  within the existing budget and matches the complete legacy operators (#353).
+- Use the ordinary typed hierarchy for producer-owned CLI requests.
+  Check precision-four QPE at target widths three and four and both
+  width-eight Fourier sources within the existing structural limits.
+  Bound ordered port comparisons and reuse the proved axis bijection of
+  bit extraction and insertion in request-bound checking (#353).
+- Prove that the bounded Fourier gate-word comparison preserves the action on
+  every complex input, accounting for exact dyadic turns and commutation on
+  the original register coordinates (#353).
+- Prove the Fourier coefficient formula for the checked word followed by
+  reversal. Derive the bounded word from the original typed dependencies and
+  axis routes, retaining the exact original indices for Hadamard checks (#353).
+- Check a short ordered circuit trace in one traversal of the original typed
+  dependencies. Bind each event to its complete input frame and atom interface
+  without materializing intermediate traces. Prove the same circuit meaning
+  from the independently checked opaque operations (#353).
+- Use streamed trace checking for named QPE with a caller-supplied provider
+  equation. Check the submitted dependency order against the actual visited
+  nodes under the existing shared structural allowance (#353).
+- Prove that the native Fourier walk describes the exact operator of the
+  original circuit when checked finite leaves realize the required Hadamards.
+  Keep control polarity, routed phase coefficients and final output order (#353).
+- Check the original ordinary inverse Fourier operand in named QPE. Bind its
+  Hadamards to actual leaf bytes and preserve the independently requested
+  provider, complete phase schedule, preparation and readout (#353).
+- Use one verifier for standalone Fourier requests and the inverse operator in
+  QPE. Check repeated diagonal bodies once and scale their exact turns by the
+  original repetition count after verifying that they restore their wire order
+  (#353).
+- Lower Fourier and QPE source through the ordinary typed hierarchy. Retire
+  the Fourier-specific source rewrite and recursive-shell checker. Preserve the
+  `qft2` and `qft3` owned tuple APIs and the named request compatibility checks
+  (#353).
+
+- Record native replay outcomes with a versioned decision origin. Count only
+  request-bound Lean decisions and the reviewed empty-proposal rejection when
+  comparing the historical acceptance corpus (#275).
+  Distinguish malformed QIRF from invalid dependency graphs and replay the
+  native and CLI diagnostics for all 294 historical disagreements.
+
+- **Breaking, MINOR-classified for v0.3.1.** Retire public `std::basis` and
+  replace `xor2` and `and2` with the ordinary `xor` and `and` Bit operators.
+  See the [migration](docs/src/reference/stdlib.md#std-basis-migration) (#324).
+
+- Format the bundled stdlib and maintained examples for the paired qlifmt
+  check (#699).
+- Keep the historical v0.2.9 debt-repayment source map in the full source
+  archive and omit it from registry packaging to stay under 10 MB.
+
+- Specify the internal Source Evidence Checker obligation set and exercise
+  occurrence-specific diagnostic handoff with bounded Lean and Rust fixtures
+  (#628).
+- Document the published compiler and matching native checker in a shared
+  installation guide for the README and Book (#284).
+- Check Selected Raw `ctrl` on its concrete call ports and retain original
+  checking of zero-iteration fold bodies. Report the call width on a sector
+  limit in both source routes (#725).
+- Wait for native checker pipe readiness on Unix to reduce transport overhead
+  while retaining per-request verification (#274).
+- Count PR and fixture text changes from committed blobs independently of Git
+  attributes (#789).
+- Lower the whole-PR text change threshold to 100,000 lines through the
+  500,000- and 250,000-line stages (#397).
+- Keep the historical qmatch source-coupling catalog in the complete source
+  archive to keep the registry package within its publication size limit.
+- Check exact scalar membership in R₃ or R∞ and verify explicit R₃ inclusion
+  using the canonical sparse wire and a fresh Lean decision (#309).
+- Select R₃ or R∞ for pure hierarchy requests and bind the choice to the
+  native-checked execution view and exact phase checks (#309).
+- Admit bounded large dyadic phase exponents through selected pure hierarchy
+  requests and preserve both literal coordinates in the native view (#309).
+- Evaluate selected hierarchy `ctrl` sectors with canonical sparse
+  coefficients and retain explicit R₃ domain restrictions (#309).
+- Bind canonical inclusion from a live R₃ hierarchy to the same exact
+  request and retained execution plan in a fresh Lean check. The target R∞
+  handle shares that same plan (#309).
+- Default to `R_infty` for project, Raw QIRF and composed hierarchy checks.
+  Bind `--paradigm=R_3` or `--paradigm=R_infty` to the original Lean decision,
+  including typed roots and rechecks (#309).
+- Issue a fresh execution decision under the original coefficient selection
+  before reusing a closed Raw body from caller scope (#309).
+- Recheck finite `R_3` execution handles under canonical inclusion into
+  `R_infty`, preserving their original typed request, execution view,
+  and any checked caller aliases. Recheck unitary and rectangular pure-leaf
+  handles against their retained exact contract (#309).
+- Check exact correspondence between distinct finite pure implementations
+  against one shared operator, including global phase (#309).
+- Verify equality of distinct bounded pure hierarchy roots with exact sparse
+  coefficients. Recheck both original requests and execution views in Lean
+  before comparing the complete operators, including global phase (#309).
+- Check exact canonical OpenQASM gate realizations of pure hierarchies and
+  bind literal gate and T/TDG ceilings to the actual emitted bytes. Selected
+  `check` accepts a target file and reports the checked counts (#309).
+- Verify finite QIRF format conversions against the original Lean-checked
+  execution view, preserving exact relative and global phase (#309).
+- Compare independent pure hierarchy phase requests by exact dyadic turns
+  under explicit R₃ and R∞ selection (#309).
+- Select exact coefficient domains for composed hierarchy instruments and
+  bind typed R₃ inclusion to the checked preparation, circuit and readout (#309).
+- Use `R_infty` for the R∞ coefficient paradigm in CLI usage and native
+  replies (#309).
+- Use the same exact coefficient selection for `interop` project, QIRF,
+  and OpenQASM inputs, with `R_infty` as the default. Report the checked
+  coefficient paradigm for interop runs and samples (#309).
+- Normalize bounded raw exact scalar supports in Rust and Lean (#339).
+  Match canonical bytes with Julia after reduction, sorting, duplicate-phase
+  coalescing and zero removal. Prove canonical output, exact evaluation,
+  and idempotence for the executable Lean normalizer. Match the extracted
+  Rust normalizer to Lean, including invalid keys and capacity errors.
+- Add bounded sparse exact scalar addition and canonical wire checks across
+  Rust, Lean and the independent Julia reference (#339). Check both the
+  canonical zero-wire round trip and normalization at the signed numerator
+  limit in the extracted Rust model and the production Lean implementation.
+  Replay the extraction proofs in a dedicated GitHub Actions job.
+  Prove exact dyadic coefficient normalization, uniqueness and idempotence,
+  exact phase ordering, and the nonzero phase-key exponent bound. Check Rust
+  phase comparison and validation against the same exact rules.
+  Prove that the extracted Rust denominator cancellation preserves the exact
+  dyadic value and leaves an odd numerator whenever the denominator remains.
+  Prove the complete extracted Rust coefficient adder returns the exact
+  canonical sum, zero, or the prescribed capacity error for all inputs.
+  Prove that public addition with either empty operand preserves the support
+  and applies the output term limit in both implementations.
+  Prove the extracted Rust merge steps, including coefficient error propagation
+  and bounds on input consumption and output size. Relate the complete public
+  Rust merge to a terminating list reference whenever the combined input
+  length fits in a machine word, including every pair within the input limit.
+  Prove the public Rust and Lean adders agree for corresponding single-term
+  supports with the same phase.
+  Name the Lean merge state and prove the loop follows the recursive list
+  specification. Bound successful output by the combined input support.
+  Relate the complete Rust and Lean adders throughout the bounded input
+  domain, matching exact output coordinates and typed errors.
+  Add bounded negation and subtraction and match their canonical bytes with
+  Julia. Subtract before narrowing so identical signed minima cancel.
+  Prove Rust–Lean correspondence for scalar negation and subtraction, including
+  the output term limit after cancellation.
+  Construct zero, one and signed dyadic phases in the bounded scalar core.
+  Reuse half-turn reduction for conjugation and check the canonical bytes
+  against the Julia reference.
+  Prove Rust–Lean correspondence for these constructors and conjugation,
+  including exact half-turn remainders and typed capacity errors.
+  Multiply sparse scalars in Rust and Lean with exact half-turn reduction,
+  cancellation, and checked capacity. Compare the result bytes with Julia.
+  Prove matching phase products and the 64-bit phase alignment refusal.
+  Prove Rust–Lean correspondence for a bounded term pair, including the
+  signed coefficient product, normalization, and typed capacity errors.
+  Prove matching sparse insertion positions, coefficient updates,
+  cancellations, and capacity refusals when accumulating one product.
+  Prove that the complete Rust and Lean products agree, including the
+  term-pair limit and the live support bound.
+  Mirror the sparse Lean coordinates in QPTL and prove the finite dyadic
+  quotient basis, complex embedding, and finite-level scalar evaluation.
+  Prove the unbounded dyadic basis and reflect sparse coordinates through
+  complex equality. Expose the unbounded exact ring for QPTL coefficients.
+  Relate complex equality to equality of the stored canonical terms and
+  check zero and one against the production Lean scalar.
+  Prove that every successful Lean wire decode preserves the canonical
+  dyadic and phase invariants, including strict phase order.
+  Prove that successful production Lean phase construction, negation, addition,
+  subtraction, multiplication, and conjugation preserve their exact complex
+  meanings. Prove that the production Boolean comparison decides exact complex
+  equality for canonical inputs. Check these proofs in the QPTL audit.
+  Prove the legacy R₃ coordinate isomorphism, its exact inclusion into R∞,
+  and agreement with successful production Lean operations in the four-phase basis.
+  Convert legacy coordinates in both Rust and Lean and compare the canonical
+  bytes with Julia, including a sum of 2^127 before reduction.
+  Prove that successful production Lean forward conversion returns canonical
+  terms and preserves the original four dyadic values under the inverse model.
+  Check the production Lean inverse against the legacy evaluator and prove
+  both coordinate round trips when the conversions succeed.
+  Verify extracted Rust alignment, checked wide sums and differences, and
+  the two changed R₃ coordinates before sparse narrowing.
+  Prove that extracted Rust and production Lean forward R₃ conversion
+  agree on well-formed coordinates, including zero removal, phase order,
+  and capacity refusal at intermediate and final bounds.
+  Prove that the extracted Rust phase lookup selects the same R₃ basis slots
+  as Lean and that the public inverse returns absence for outside support.
+  Match all four coordinates collected from a phase-ordered scalar to
+  the production Lean lookups.
+  Match the extracted legacy dyadic constructor to Lean on exact reduction,
+  canonical zero and the denominator capacity check. Verify the extracted
+  four-coordinate constructor against those Lean reductions.
+  Prove full Rust and Lean R₃ inverse correspondence on mapped canonical
+  sparse scalars with bounded coefficient exponents, including absence,
+  intermediate capacity refusals and the final dyadic coordinates.
+  Prove the total type equivalence of the unbounded canonical Rust model
+  and production Lean scalars, with exact complex evaluation and equality.
+  Prove the corresponding storage equivalence for the actual Rust words
+  and vector, and connect the executed Rust equality comparison to it.
+  Characterize the actual Lean unsigned and signed wire field readers by
+  the exact printed decimal spelling and their machine word ranges.
+  Prove both round trips for the production Lean wire codec, including
+  exact reconstruction of accepted bytes and the bounds on a full support.
+  Prove the extracted Rust decimal reader against a byte-level model,
+  including the signed value and malformed-field and capacity refusals.
+  Prove that the extracted Rust encoder emits the complete header and
+  all term fields in order for each support within the term limit.
+  Prove exact Rust decoder framing and header parsing through the
+  handoff of the stripped message, cursor and count to the payload reader.
+  Prove the extracted Rust payload loop against the row model, including
+  count, previous phase, first error and remaining data checks.
+  Relate the complete extracted Rust decoder to the byte model, including
+  the four word fields, canonical terms, and exact phase ordering.
+  Prove byte equality between the Rust and Lean encoders and recover the
+  corresponding canonical Lean scalar from Rust's actual wire output.
+  Prove the extracted Rust decoder reads every canonical Lean encoding in
+  the shared executable profile and recovers the original terms. Preserve
+  the scalar equations through total library iteration and folds so the
+  native build passes its declaration audit.
+  Expose the proved byte codec at the public Rust and Lean boundaries, retaining
+  the canonical ASCII format and testing the shared fixtures as raw bytes.
+  Prove canonical results for successful phase construction, negation,
+  addition, subtraction, conjugation and multiplication. Replay the scalar
+  boundary table through the Rust and Lean byte APIs.
+
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 
+- Select full proof validation when either retained Lean reduction file
+  changes (#792).
+- Expand the sized corpus with a shared Bernstein–Vazirani query, interval
+  parity oracles and ordered `Bits<n>` readout. Document bit registers as the
+  basis for future corpus additions.
+- Record the stable v0.3.0 post-release approval and retain its validation
+  evidence. Require an exact requirements approval binding for v0.3.1 (#770).
 - Define a weekly Claude Managed Agents adversarial review of `main` under
   `.github/agents/adversarial-review`. It reports only reproduced
   counterexamples, holds no credentials and gates nothing (#372).
+- Specify the QLT, QDB, QCP and QPTL names and their responsibilities across
+  the independent checking boundary (#347).
+- Document the native verification request and the `phase_by` encoding
+  (#708, #720).
+- Describe the source semantics shared by noisy and fault-tolerant target
+  realizations and the target-specific evidence each requires (#308).
+- Record the stable release changes under their release heading (#715).
+- Use each captured manifest for both project loading and CLI warnings.
+  Report keys in nested and qrate-selecting manifests (#191, #787).
+- Reject nonregular `.qli` and `.qlt` files during project discovery (#786).
+- Reject nonregular artifact and request paths before CLI reads (#761).
+- Format negative terms in exact scalar diagnostics with subtraction (#724).
+- Name CNOT's control and target in the API reference and show their return
+  order in the Bell-pair lesson (#713).
+- Highlight the full quantum type rejected by a classical signature (#723).
+- Read block-valued ordinary match scrutinees in the native original-source
+  checker and reuse checked callee declarations so the reported parity
+  feed-forward program fits the existing work budget (#651).
+- Reuse checked record declarations during field projection and source
+  dependency collection for ordinary cross-module calls (#650).
+- Omit source coordinates when a diagnostic span falls outside its original UTF-8
+  source or splits a character (#716).
+- Report selected-entry source locations from the retained bytes, name the
+  searched manifest on refusal, and diagnose a misplaced static-fold `yield` (#726).
+- Escape control characters in CLI text diagnostics, including paths and
+  file names embedded in diagnostic messages (#762).
+- Report the aggregate sampling work budget and completed shots on exhaustion,
+  document the Raw sampling and run limits, and prefix text run errors with
+  their input path and diagnostic code (#772).
+- Retain placement verification trace entries when the packet header cannot be
+  read and record the resulting diagnostic (#717).
+- Report a cross-module call's checked public effect and required caller
+  effect, with a related declaration location when available. Keep the
+  unitarity explanation specific to Unitary assertions and requirements (#721).
+- Bound grouped-import prefix expansion across an entire source collection and
+  report the member that exceeds the shared allowance (#754).
+- Report invalid function evidence ports, effects and identities separately
+  from capacity failures in native diagnostics (#784).
+- Check the reported recursive register preparation and readout through 12
+  bits within the existing project work limit, retaining Lean-checked Raw
+  bodies across identical specializations within one compilation (#748).
+- Charge hierarchical control reconstruction for each leaf's input bytes
+  before decoding it (#759).
+- Document ordinary maintainer decisions in the Issues ledger and community
+  deliberation in Discussions under the ratified Constitution (#492, #493).
+- Specify shared exact coefficient semantics for human-facing and canonical
+  generated source notation (#314).
+
+## 0.3.0 — 2026-11-22
+
+Tagged stable snapshot for edition 2026. The two admitted QLV1 guarantees
+retain their recorded scopes. The broader QS, PR, quantitative RS and
+exactness obligations remain open.
+
+- Build the Python package with setuptools 84.1.0 to address
+  [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w).
 - Use `Qlirgo.toml` in new projects and for bundled std. Accept `Qargo.toml`
   for existing projects and reject any dual manifests with different bytes (#349).
 - Bind native replies to one versioned request, and share source and artifact
   CLI decisions between text and JSON (#622).
 - Require exact candidate companion checks and a successful earlier pre-tag
   record for formal release readiness (#698).
-
-
 - Export typed workspace programs to OpenQASM from the Python CLI and report
   malformed Rust interop results as structured host errors (#692, #694).
 - Keep representable subnormal branch probabilities and normalize the

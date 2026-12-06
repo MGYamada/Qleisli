@@ -1,0 +1,125 @@
+"""Regression tests for the maintained Qleisli lint and format audit.
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from check_qleisli_sources import audit_maintained, file_digest, inventory, maintained_projects, validate_linked_lock
+from check_ratification_packet import PacketError
+
+
+class MaintainedAudit(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        directory = Path(temporary.name).resolve()
+        self.root, self.tools, self.kernel = directory / "candidate", directory / "bin", directory / "kernel"
+        self.tools.mkdir()
+        self.kernel.write_bytes(b"synthetic checker")
+        for name in ("qlilint", "qlifmt", "qlirgo"):
+            (self.tools / name).write_text(name, encoding="utf-8")
+        for project, relative in (("stdlib", "src"), ("examples/small", ".")):
+            cwd = self.root / project
+            (cwd / relative).mkdir(parents=True)
+            (cwd / "Qlirgo.toml").write_text(f'schema-version = 2\n[qrate]\nedition = "2026"\n[source]\nroot = "{relative}"\n')
+            (cwd / relative / "main.qli").write_text("fn main() -> Bit { 0 }\n")
+        (self.root / "Cargo.toml").write_text('[package]\nname = "qleisli"\nversion = "0.3.1"\n')
+
+    def tool_run(self, args, cwd, env, *, capture_output, timeout, deny_lint=False, change_format=False,
+                 wrong_std=False):
+        tool = Path(args[0])
+        identity = dict(name=tool.name, qleisli_version="0.3.1", version="0.3.1",
+                        executable_sha256=f"sha256:{file_digest(tool)}")
+        if tool.name == "qlirgo":
+            self.assertEqual(args[1:3], ["check", "--manifest-path"])
+            self.assertEqual(env["QLEISLI_KERNEL"], str(self.kernel))
+            std = self.root / "stdlib"
+            source_sha = file_digest(std / "src/main.qli")
+            effective_std = dict(name="std", version="0.3.1", edition="2026",
+                                 manifest_sha256="sha256:" + file_digest(std / "Qlirgo.toml"),
+                                 modules=[dict(name="std::main", sha256="sha256:" + ("0" * 64 if wrong_std else source_sha))])
+            details = dict(tool=identity, qleisli_check=dict(status="passed"),
+                           native_decisions=dict(complete=True, checker_paths=[str(self.kernel)], concrete_ir_roots=dict(bundled=1)),
+                           effective_std=dict(qleisli_version="0.3.1", std=effective_std))
+            report = dict(format="qlirgo.result", version=2, command="check", outcome="ok", result=details)
+            return SimpleNamespace(returncode=0, stdout=json.dumps(report).encode())
+        lint = tool.name == "qlilint"
+        if cwd.name in {"clean", "denied-warning", "format-only"}:
+            deny_lint, change_format = cwd.name == "denied-warning", cwd.name == "format-only"
+        failure = deny_lint if lint else change_format
+        self.assertEqual(args[1], str(cwd if cwd.name == "small" else cwd / "src"))
+        self.assertEqual(args[2:], ["--deny-warnings" if lint else "--check", "--format=json"])
+        self.assertEqual(env["QLEISLI_KERNEL"], str(self.kernel))
+        details = dict(
+            source_count=1, source_id="sha256:" + "a" * 64,
+            tool=identity,
+            qleisli_check=dict(status="passed" if lint else "not_run"),
+        )
+        if not lint:
+            details.update(check=True, updated_files=[], changed_files=["main.qli"] if failure else [])
+        diagnostics = [dict(id="unused_import" if lint else "formatting_required")] if failure else []
+        report = dict(format=f"{tool.name}.result", version=1, command="lint" if lint else "fmt",
+                      outcome="error" if failure else "ok", result=details, diagnostics=diagnostics)
+        return SimpleNamespace(returncode=1 if failure else 0, stdout=json.dumps(report).encode())
+
+    def test_clean_lint_denial_and_format_only_failure_preserve_the_repository(self):
+        before = inventory(self.root)
+        for deny_lint, change_format in ((False, False), (True, False), (False, True)):
+            with self.subTest(deny_lint=deny_lint, change_format=change_format):
+                def paired_tool(*args, **kwargs):
+                    return self.tool_run(*args, **kwargs, deny_lint=deny_lint, change_format=change_format)
+
+                with patch("check_qleisli_sources.subprocess.run", side_effect=paired_tool):
+                    result = audit_maintained(self.root, self.tools, self.kernel, "0.3.1", "qlilint")
+                self.assertEqual(result["status"], "failed" if deny_lint or change_format else "passed")
+                self.assertEqual(len(result["projects"]), 2)
+                self.assertEqual([(probe["name"], probe["lint"]["status"], probe["format_check"]["status"])
+                                  for probe in result["probes"]],
+                                 [("clean", "passed", "passed"), ("denied-warning", "failed", "passed"),
+                                  ("format-only", "passed", "failed")])
+                for project in result["projects"]:
+                    self.assertEqual(project["lint"]["status"], "failed" if deny_lint else "passed")
+                    self.assertEqual(project["lint"]["compiler_status"], "passed")
+                    self.assertEqual(project["format_check"]["changed_files"], ["main.qli"] if change_format else [])
+                self.assertEqual(inventory(self.root), before)
+
+    def test_refuses_uncovered_maintained_source(self):
+        (self.root / "examples/orphan.qli").write_text("fn main() -> Bit { 0 }\n")
+        with self.assertRaisesRegex(PacketError, "covered by exactly one manifest"):
+            maintained_projects(self.root)
+
+    def test_refuses_source_changes_by_a_tool(self):
+        def rewriting_tool(*args, **kwargs):
+            if Path(args[0][0]).name != "qlirgo":
+                self.root.joinpath("examples/small/main.qli").write_text("fn main() -> Bit { 1 }\n")
+            return self.tool_run(*args, **kwargs)
+
+        with patch("check_qleisli_sources.subprocess.run", side_effect=rewriting_tool):
+            with self.assertRaisesRegex(PacketError, "files changed during lint and format"):
+                audit_maintained(self.root, self.tools, self.kernel, "0.3.1", "qlilint")
+
+    def test_refuses_the_same_version_with_different_embedded_std_bytes(self):
+        def wrong_std_tool(*args, **kwargs):
+            return self.tool_run(*args, **kwargs, wrong_std=True)
+
+        with patch("check_qleisli_sources.subprocess.run", side_effect=wrong_std_tool):
+            with self.assertRaisesRegex(PacketError, "checked bundled std differs"):
+                audit_maintained(self.root, self.tools, self.kernel, "0.3.1", "qlilint")
+
+    def test_candidate_override_changes_only_the_exact_compiler_source(self):
+        base_compiler = '[[package]]\nname = "qleisli"\nversion = "0.3.1"\n'
+        other = '[[package]]\nname = "other"\nversion = "1.0.0"\n'
+        original = base_compiler + 'source = "registry+https://example.com/index"\nchecksum = "a"\n' + other
+        linked = base_compiler + other
+        validate_linked_lock(original, linked, "0.3.1")
+        with self.assertRaisesRegex(PacketError, "unrelated companion dependencies"):
+            validate_linked_lock(original, linked.replace('version = "1.0.0"', 'version = "1.0.1"'), "0.3.1")
+
+
+if __name__ == "__main__":
+    unittest.main()

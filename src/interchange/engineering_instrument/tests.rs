@@ -69,11 +69,16 @@ fn signatures_keep_full_trees_zero_width_owners_and_validate_prefix_capacity() {
         vec![InstrumentResult::Bit, InstrumentResult::Unit],
         vec![InstrumentResult::Tuple(usize::MAX)],
         vec![InstrumentResult::Unit; 4097],
-        vec![InstrumentResult::Quantum(BasisType::Bits(7))],
+        vec![InstrumentResult::Quantum(BasisType::Bits(8))],
     ] {
         assert!(InstrumentSignature::new(BasisType::Unit, result).is_err());
     }
-    assert!(InstrumentSignature::new(BasisType::Bits(7), vec![InstrumentResult::Unit]).is_err());
+    assert!(InstrumentSignature::new(BasisType::Bits(8), vec![InstrumentResult::Unit]).is_err());
+    InstrumentSignature::new(
+        BasisType::Bits(7),
+        vec![InstrumentResult::Quantum(BasisType::Bits(7))],
+    )
+    .unwrap();
     let mut result = vec![];
     for _ in 0..65 {
         result.extend([InstrumentResult::Pair, InstrumentResult::Unit]);

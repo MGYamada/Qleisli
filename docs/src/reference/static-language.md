@@ -1404,7 +1404,7 @@ operation descriptions that they materialize. The table states them.
 | A repetition count, at every nesting level | `0..=4096`, also inside an outer zero count | At most 256 |
 | The exponent `e` of a count `2^e` | The count `2^e` must fit `0..=4096` | At most 8 |
 | The product of nested repetition counts | At most 4096 in a direct runtime transform | At most 256 |
-| An operation description that the route materializes | Six bits and 1024 steps, within the shared work limit | The aggregate limits of [Capacities](#capacities) |
+| An operation description that the route materializes | Eight bits and 1024 steps, within the applicable shared work limit | The aggregate limits of [Capacities](#capacities) |
 
 Limits of the project route:
 
@@ -1413,11 +1413,11 @@ Limits of the project route:
 - The product guard is specific to direct runtime transforms. An opaque
   operation description keeps its own materialization step and work limits.
 - A controlled application uses the checked construction of a controlled
-  circuit, and native evidence. The operation limit of six bits and 1024
+  circuit, and native evidence. The operation limit of eight bits and 1024
   steps applies, and so does the shared work limit.
 - A constructed adjoint such as `adjoint(power(U, k))(q)` uses the closed
   operation-provider profile, the exact basis and Adjointable evidence. Four
-  limits apply: the literal-count limit, the six-bit operation limit, the
+  limits apply: the literal-count limit, the eight-bit operation limit, the
   step limit and the shared work limit. An adjoint of a bare name,
   `adjoint(name)(q)`, uses the finite transform path of the direct power of
   a name.
@@ -1464,10 +1464,9 @@ language does not have.
   collections and no general phase-table facility.
 - Small Z, S and T phase schedules and computed generic sizes have
   independent checks. Those checks do not complete a general static
-  collection API, the whole of the phase-table work, a source-preservation
-  theorem or a generic QFT implementation.
-- A generic QFT implementation is outside the human-selected development
-  goal.
+  collection API, the whole of the phase-table work or a source-preservation
+  theorem. The [standard library](stdlib.md#stdtransform) specifies the
+  canonical sized QFT introduced in v0.3.1.
 - This chapter supplies no arbitrary code execution, I/O, randomness, raw IR
   injection, trusted evidence constructor or floating-point substitute for
   an exact obligation.

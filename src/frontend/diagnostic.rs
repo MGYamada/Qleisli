@@ -81,8 +81,7 @@ impl SourceLocation {
     /// Locate a UTF-8 byte span in the original source, counting CRLF as one newline.
     /// Returns `None` for inverted, out-of-bounds or non-character-boundary spans.
     pub fn from_span(path: &Path, source: &str, span: Span) -> Option<Self> {
-        source.get(span.start..span.end)?;
-        let (line, column) = coordinates(source, span);
+        let (line, column) = coordinates(source, span)?;
         Some(Self {
             path: path.into(),
             span,
@@ -159,15 +158,32 @@ pub struct Diagnostic {
     pub boundary: Option<DiagnosticBoundary>,
 }
 
+/// A project diagnostic with the source location of an associated declaration.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DiagnosticWithRelated {
+    pub diagnostic: Diagnostic,
+    pub declaration: Option<Box<SourceLocation>>,
+}
+
+impl From<Diagnostic> for DiagnosticWithRelated {
+    fn from(diagnostic: Diagnostic) -> Self {
+        Self {
+            diagnostic,
+            declaration: None,
+        }
+    }
+}
+
 impl Diagnostic {
     pub(crate) fn from_compile(error: CompileError) -> Self {
         let code = error.code.as_str();
-        let primary = (error.span != Span::default()).then_some(SourceLocation {
-            path: error.path,
-            span: error.span,
-            line: error.line,
-            column: error.column,
-        });
+        let primary = (error.span != Span::default() && error.line != 0 && error.column != 0)
+            .then_some(SourceLocation {
+                path: error.path,
+                span: error.span,
+                line: error.line,
+                column: error.column,
+            });
         Self {
             code,
             message: without_repeated_category(code, error.message),
@@ -191,11 +207,12 @@ pub(super) fn without_repeated_category(code: &str, message: String) -> String {
     }
 }
 
-pub(crate) fn coordinates(source: &str, span: Span) -> (usize, usize) {
+pub(crate) fn coordinates(source: &str, span: Span) -> Option<(usize, usize)> {
+    source.get(span.start..span.end)?;
     let mut line = 1;
     let mut column = 1;
     let mut previous_cr = false;
-    for ch in source.get(..span.start).unwrap_or("").chars() {
+    for ch in source[..span.start].chars() {
         match ch {
             '\r' => {
                 line += 1;
@@ -211,7 +228,7 @@ pub(crate) fn coordinates(source: &str, span: Span) -> (usize, usize) {
         }
         previous_cr = ch == '\r';
     }
-    (line, column)
+    Some((line, column))
 }
 
 #[cfg(test)]
@@ -225,8 +242,10 @@ mod tests {
         let path = Path::new("program.qasm");
         let location = SourceLocation::from_span(path, text, Span { start: 5, end: 6 }).unwrap();
         assert_eq!((location.line, location.column), (2, 2));
-        for (start, end) in [(4, 5), (3, 4), (6, 5), (5, 7)] {
-            assert!(SourceLocation::from_span(path, text, Span { start, end }).is_none());
+        for (start, end) in [(4, 5), (3, 4), (6, 5), (5, 7), (7, 7)] {
+            let span = Span { start, end };
+            assert_eq!(coordinates(text, span), None);
+            assert!(SourceLocation::from_span(path, text, span).is_none());
         }
     }
 

@@ -36,6 +36,35 @@ def shape : MeaningBody → MeaningBody
   | .qpeInstrument n m _ => .qpeInstrument n m 0
   | body => body
 
+/-- Explicit coefficient admission compares dyadic turns with the exact sparse
+phase-key ordering. The input bounds apply to both independently supplied literals. -/
+def shapeMatches (sparsePhases : Bool) : MeaningBody → MeaningBody → Bool
+  | .phase j k, .phase l h =>
+    if sparsePhases then
+      angleValid j k && angleValid l h && (RInfScalar.phaseOrder ⟨j,k⟩ ⟨l,h⟩ == .eq)
+    else decide (shape (.phase j k) = shape (.phase l h))
+  | actual, required => decide (shape actual = shape required)
+
+def ShapeAgreement (sparsePhases : Bool) (actual required : MeaningBody) : Prop :=
+  shape actual = shape required ∨
+    ∃ j k l h, sparsePhases = true ∧ actual = .phase j k ∧ required = .phase l h ∧
+      j * 2^h = l * 2^k
+
+theorem shapeMatches_sound (sparsePhases : Bool) (actual required : MeaningBody)
+    (matched : shapeMatches sparsePhases actual required = true) :
+    ShapeAgreement sparsePhases actual required := by
+  unfold shapeMatches at matched
+  split at matched
+  next j k l h =>
+    split at matched
+    next sparse =>
+      simp only [Bool.and_eq_true, beq_iff_eq] at matched
+      have same := matched.2
+      rw [RInfScalar.phase_order_exact] at same
+      exact Or.inr ⟨j,k,l,h,sparse,rfl,rfl,Nat.compare_eq_eq.mp same⟩
+    next => exact Or.inl (of_decide_eq_true matched)
+  next => exact Or.inl (of_decide_eq_true matched)
+
 def children (body : MeaningBody) : List Nat :=
   body.references.toList.map Ref.index
 
@@ -46,11 +75,12 @@ def project (artifact : Artifact) (request : Request) (pairs : Array Pair)
   let ps ← pair.children.toList.mapM (fun i => pairs[i]?)
   return (actual,required,ps)
 
-def aligned (artifact : Artifact) (request : Request) (pairs : Array Pair) (pair : Pair) : Bool :=
+def aligned (artifact : Artifact) (request : Request) (pairs : Array Pair) (pair : Pair)
+    (sparsePhases : Bool := false) : Bool :=
   match project artifact request pairs pair with
   | none => false
   | some (actual,required,ps) =>
-    actual.interface == required.interface && decide (shape actual.body = shape required.body) &&
+    actual.interface == required.interface && shapeMatches sparsePhases actual.body required.body &&
       children actual.body == ps.map Pair.actual && children required.body == ps.map Pair.requested
 
 def root (artifact : Artifact) (request : Request) (pairs : Array Pair) : Bool :=
@@ -92,13 +122,13 @@ reading a nested array's length does not traverse its elements. -/
 private def equalityFields (side : Side) : Nat := Artifact.sideFields side
 
 /-- `aligned` compares complete headers but does not rerun their quadratic
-uniqueness checks. Keep the old charge as an upper bound: the additional
-length-only scan is covered by its allowance, including the fallback case.
-No requested header is assumed valid merely because its field count fits. -/
+uniqueness checks. Array equality tests lengths before comparing corresponding
+elements. At every nesting level, an actual field bounds one pair of field
+visits, including reads of both values. A mismatched requested array length
+blocks traversal at that array header. Retain the original upper bound. -/
 private def equalityCharge (actual required : Interface) : Nat :=
   min (16 * (actual.charge + required.charge))
-    (16 * (equalityFields actual.inputs + equalityFields actual.outputs +
-      equalityFields required.inputs + equalityFields required.outputs))
+    (16 * (equalityFields actual.inputs + equalityFields actual.outputs))
 
 private theorem equalityCharge_le_original (actual required : Interface) :
     equalityCharge actual required ≤ 16 * (actual.charge + required.charge) :=
@@ -127,7 +157,7 @@ def payloadCharge (request : Request) : Except Error Nat :=
     if next > Limits.maxPayloadBytes then .error Error.limit else .ok next) 0
 
 def inspect (artifact : Artifact) (request : Request) (pairs : Array Pair)
-    (order : Array Nat) (remaining : Nat) : Except Error Pending :=
+    (order : Array Nat) (remaining : Nat) (sparsePhases : Bool := false) : Except Error Pending :=
   if remaining > Limits.maxVisits || pairs.isEmpty || pairs.size > Limits.maxNodes ||
       request.meanings.isEmpty || request.meanings.size > Limits.maxNodes then .error .limit else
   let initial := 16 * (pairs.size + request.meanings.size + request.interface.scan)
@@ -148,27 +178,40 @@ def inspect (artifact : Artifact) (request : Request) (pairs : Array Pair)
         let total := used + schedule.stats.visits
         if total > remaining || payload > Limits.maxPayloadBytes then .error .limit else
         if !root artifact request pairs || !covered request pairs ||
-            !(pairs.all (aligned artifact request pairs)) then .error .contract else
+            !(pairs.all fun pair => aligned artifact request pairs pair sparsePhases) then .error .contract else
         .ok ⟨total,obligations artifact request pairs⟩
+
+theorem aligned_agreement (artifact : Artifact) (request : Request) (pairs : Array Pair)
+    (pair : Pair) (sparsePhases : Bool) (accepted : aligned artifact request pairs pair sparsePhases = true) :
+    ∃ actual required ps, project artifact request pairs pair = some (actual,required,ps) ∧
+      actual.interface = required.interface ∧ ShapeAgreement sparsePhases actual.body required.body ∧
+      children actual.body = ps.map Pair.actual ∧ children required.body = ps.map Pair.requested := by
+  unfold aligned at accepted
+  split at accepted
+  next absent => contradiction
+  next actual required ps found =>
+    simp only [Bool.and_eq_true,beq_iff_eq] at accepted
+    exact ⟨actual,required,ps,found,accepted.1.1.1,
+      shapeMatches_sound _ _ _ accepted.1.1.2,accepted.1.2,accepted.2⟩
 
 theorem aligned_conditions (artifact : Artifact) (request : Request) (pairs : Array Pair)
     (pair : Pair) (accepted : aligned artifact request pairs pair = true) :
     ∃ actual required ps, project artifact request pairs pair = some (actual,required,ps) ∧
       actual.interface = required.interface ∧ shape actual.body = shape required.body ∧
       children actual.body = ps.map Pair.actual ∧ children required.body = ps.map Pair.requested := by
-  unfold aligned at accepted
-  split at accepted
-  next absent => contradiction
-  next actual required ps found =>
-    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at accepted
-    exact ⟨actual,required,ps,found,accepted.1.1.1,accepted.1.1.2,accepted.1.2,accepted.2⟩
+  obtain ⟨actual,required,ps,found,header,shape,left,right⟩ :=
+    aligned_agreement artifact request pairs pair false accepted
+  rcases shape with same | ⟨_,_,_,_,disabled,_,_,_⟩
+  · exact ⟨actual,required,ps,found,header,same,left,right⟩
+  · cases disabled
 
 theorem inspect_conditions (artifact : Artifact) (request : Request) (pairs : Array Pair)
     (order : Array Nat) (remaining : Nat) (pending : Pending)
-    (accepted : inspect artifact request pairs order remaining = .ok pending) :
+    {sparsePhases : Bool}
+    (accepted : inspect artifact request pairs order remaining sparsePhases = .ok pending) :
     pending.visits ≤ remaining ∧ pending.requests = obligations artifact request pairs ∧
       root artifact request pairs = true ∧ covered request pairs = true ∧
-      ∀ pair ∈ pairs.toList, aligned artifact request pairs pair = true := by
+      ∀ pair ∈ pairs.toList, aligned artifact request pairs pair sparsePhases = true := by
   unfold inspect at accepted
   split at accepted
   next exceeded => simp at accepted
@@ -204,7 +247,7 @@ theorem inspect_conditions (artifact : Artifact) (request : Request) (pairs : Ar
                   next valid =>
                     cases Except.ok.inj accepted
                     have all : root artifact request pairs = true ∧ covered request pairs = true ∧
-                        pairs.all (aligned artifact request pairs) = true := by
+                        (pairs.all fun pair => aligned artifact request pairs pair sparsePhases) = true := by
                       simp only [Bool.or_eq_true,Bool.not_eq_true',not_or,Bool.not_eq_false] at valid
                       exact ⟨valid.1.1,valid.1.2,valid.2⟩
                     refine ⟨?_,rfl,all.1,all.2.1,?_⟩
@@ -218,24 +261,25 @@ structure Checked where
   deriving Repr
 
 def checkAll (artifact : Artifact) (order : Array Nat) (request : Request)
-    (pairs : Array Pair) (pairOrder : Array Nat) : Except Failure Checked := do
-  let pending ← Conditional.checkAll artifact order
-  let binding ← match inspect artifact request pairs pairOrder (Limits.maxVisits-pending.state.visits) with
+    (pairs : Array Pair) (pairOrder : Array Nat) (sparsePhases : Bool := false) : Except Failure Checked := do
+  let pending ← Conditional.checkAll artifact order (requestBudget := true)
+  let binding ← match inspect artifact request pairs pairOrder (Limits.maxVisits-pending.state.visits) sparsePhases with
     | .error kind => .error ⟨kind,none⟩
     | .ok binding => .ok binding
   return ⟨pending,binding⟩
 
 theorem checkAll_conditions (artifact : Artifact) (order : Array Nat) (request : Request)
     (pairs : Array Pair) (pairOrder : Array Nat) (checked : Checked)
-    (accepted : checkAll artifact order request pairs pairOrder = .ok checked) :
-    Conditional.checkAll artifact order = .ok checked.artifact ∧
-      inspect artifact request pairs pairOrder (2000000-checked.artifact.state.visits) = .ok checked.binding := by
+    {sparsePhases : Bool}
+    (accepted : checkAll artifact order request pairs pairOrder sparsePhases = .ok checked) :
+    Conditional.checkAll artifact order (requestBudget := true) = .ok checked.artifact ∧
+      inspect artifact request pairs pairOrder (2000000-checked.artifact.state.visits) sparsePhases = .ok checked.binding := by
   unfold checkAll at accepted
-  cases ha : Conditional.checkAll artifact order with
+  cases ha : Conditional.checkAll artifact order (requestBudget := true) with
   | error e => simp [ha,bind,Except.bind] at accepted
   | ok pending =>
     simp only [ha,bind,Except.bind] at accepted
-    cases hb : inspect artifact request pairs pairOrder (2000000-pending.state.visits) with
+    cases hb : inspect artifact request pairs pairOrder (2000000-pending.state.visits) sparsePhases with
     | error e => simp [hb] at accepted
     | ok binding =>
       have same : (⟨pending,binding⟩ : Checked) = checked := by simpa [hb,pure,Except.pure] using accepted

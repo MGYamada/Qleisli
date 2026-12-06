@@ -1,0 +1,23 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Adapted from the pinned QuantumKatas DJ_StatePrep_Reference and BV_Algorithm_Reference.
+
+use oracle::parity_phase;
+
+unitary fn hadamards[const n: Nat](query: Q<Bits<n>>) -> Q<Bits<n>> {
+    qfor static k in 0..n carry query = query {
+        let (bit, rest) = take_bit[n,k](query);
+        yield put_bit[n,k](h(bit), rest);
+    }
+}
+
+/// The complete query unitary, including both layers of Hadamards.
+/// Starting at zero recovers the mask for [first,end).
+pub unitary fn recover[const n: Nat, const first: Nat, const end: Nat](
+    query: Q<Bits<n>>,
+) -> Q<Bits<n>> requires first <= end, end <= n {
+    let query = hadamards[n](query);
+    let query = parity_phase[n,first,end](query);
+    hadamards[n](query)
+}

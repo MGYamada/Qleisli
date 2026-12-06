@@ -1,0 +1,52 @@
+{
+  "task": "Check ordinary precision-four QPE against retained named instruments",
+  "scope": "Exact complete coherent operator and geometry checks of five- and six-wire instruments in R_infty",
+  "baseline_commit": "78c6b3bcdc9c45f23ddd947ef0d2033427bb4156",
+  "kernel_sha256": "8010fa0965009524604536282ea5af5c40ed5487a5cd434ec0893de074b6498b",
+  "tests": [
+    "ordinary_qpe_binds_a_separately_elaborated_caller_provider",
+    "ordinary_precision_four_matches_the_named_instrument_exactly"
+  ],
+  "cases": [
+    {
+      "target_bits": 1,
+      "precision_bits": 4,
+      "structural_work": 1899634,
+      "exact_work": 8273,
+      "operator_comparison_exact_work": 2313031,
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    },
+    {
+      "target_bits": 2,
+      "precision_bits": 4,
+      "structural_work": 1953629,
+      "exact_work": 8614,
+      "operator_comparison_exact_work": 4766485,
+      "changed_provider_result": "contract",
+      "diagnostic": "Lean composition-instrument checking: the native checker rejected the artifact or request"
+    }
+  ],
+  "named_input_sha256": {
+    "1": {
+      "payload": "6508a282ba92933996e5193619c04d1beed3549af6398efe763cef2722bbd7bf",
+      "request": "f2a8bdeb574ddb9d599cd54a09cb842df69bdaff3ec762a1276b758ed0ae0cf2",
+      "candidate": "a4985a294fe0f8e60808ffa54af73f8273a34b2e7c71930ce784b0661b3e80e7"
+    },
+    "2": {
+      "payload": "5fa017dfc898a152e89e0c408da7e1e99ed4e371d6dec071c3d72a21081c6e78",
+      "request": "414c310556c49a743afcf97e32d350a60ca3d7e63d8bf1bf80a490915df07c1a",
+      "candidate": "783761f584cc53c586384d05af43fd4c86bc6f87dba97f3c11e46f8fb36afad1"
+    }
+  },
+  "conventions": {
+    "actual_provider_turn": "1/8",
+    "requested_provider_turn": "2/16",
+    "request_mutation_turn": "3/8",
+    "equivalence_mutation_turn": "2/8"
+  },
+  "fourier_width_eight": {
+    "lifted": "limit",
+    "shared_gradient": "accepted"
+  }
+}

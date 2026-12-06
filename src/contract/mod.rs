@@ -17,9 +17,13 @@ use std::fmt;
 use crate::ir::{BitControl, CircuitAction, CircuitStep};
 use exact::{Budget, Exact, ExactError, Matrix};
 
-pub const MAX_CONTRACT_BITS: usize = 6;
+pub const MAX_CONTRACT_BITS: usize = exact::MAX_DENSE_BITS;
+pub(crate) const MAX_SECTOR_BITS: usize = 6;
+pub(crate) const MAX_CLEAN_COMPUTATION_BITS: usize = 6;
 pub const MAX_CONTRACT_STEPS: usize = 1024;
 pub const DEFAULT_EXACT_WORK: usize = 20_000_000;
+/// Shared exact work for an eight-bit square original pure-leaf equation.
+pub const WIDE_PURE_LEAF_EXACT_WORK: usize = 40_000_000;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ContractError {
@@ -253,7 +257,7 @@ impl BasisType {
         }
         if bits > MAX_CONTRACT_BITS {
             return Err(ContractError::Limit(
-                "exact contracts support at most 6 physical/logical bits",
+                "exact contracts support at most 8 physical/logical bits",
             ));
         }
         Ok(bits)
@@ -295,7 +299,7 @@ impl BasisType {
     fn register(bits: usize) -> Result<Self, ContractError> {
         if bits > MAX_CONTRACT_BITS {
             return Err(ContractError::Limit(
-                "exact contracts support at most 6 bits",
+                "exact contracts support at most 8 bits",
             ));
         }
         Ok((0..bits)
@@ -1021,7 +1025,7 @@ fn check_computed_inner(
     logical_steps: &[CircuitStep],
     budget: &mut Budget,
 ) -> Result<(), ContractDiagnostic> {
-    if source_bits >= MAX_CONTRACT_BITS {
+    if source_bits >= MAX_CLEAN_COMPUTATION_BITS {
         return Err(ContractError::Limit(
             "certified computation supports at most 5 data bits plus one auxiliary",
         )

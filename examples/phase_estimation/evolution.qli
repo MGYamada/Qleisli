@@ -1,4 +1,5 @@
 use std::gate::t;
-
 // Replace this one operation to change the unitary whose phase is sampled.
-pub unitary fn evolve(q: Q<Bit>) -> Q<Bit> { t(q) }
+pub unitary fn evolve(q: Q<Bit>) -> Q<Bit> {
+    t(q)
+}

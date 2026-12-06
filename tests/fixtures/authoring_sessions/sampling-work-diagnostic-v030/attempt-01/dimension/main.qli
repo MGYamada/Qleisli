@@ -1,0 +1,36 @@
+observe fn main() -> Bit {
+    let q0 = init0();
+    let q1 = init0();
+    let q2 = init0();
+    let q3 = init0();
+    let q4 = init0();
+    let q5 = init0();
+    let q6 = init0();
+    let q7 = init0();
+    let q8 = init0();
+    let q9 = init0();
+    let q10 = init0();
+    let q11 = init0();
+    let q12 = init0();
+    let q13 = init0();
+    let q14 = init0();
+    let q15 = init0();
+    let q16 = init0();
+    discard(q1);
+    discard(q2);
+    discard(q3);
+    discard(q4);
+    discard(q5);
+    discard(q6);
+    discard(q7);
+    discard(q8);
+    discard(q9);
+    discard(q10);
+    discard(q11);
+    discard(q12);
+    discard(q13);
+    discard(q14);
+    discard(q15);
+    discard(q16);
+    measure_z(q0)
+}

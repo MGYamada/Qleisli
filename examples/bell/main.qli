@@ -1,9 +1,5 @@
 use bell::entangle;
 use std::state::init0;
-
-
-
-
 observe fn main() -> (Bit, Bit) {
     let pair = entangle(h(init0()));
     let (left, right) = split(pair);

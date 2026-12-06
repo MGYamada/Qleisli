@@ -258,7 +258,8 @@ pub(crate) fn check_with_kernel(
             "finite leaf meaning dimensions differ from the required type",
         ));
     }
-    let program = kernel.check_leaf(payload, boundary, meaning)?;
+    let meaning = Arc::new(meaning.clone());
+    let program = kernel.check_leaf(payload, boundary, Arc::clone(&meaning))?;
     budget
         .charge(program.native_exact_work())
         .map_err(ContractError::from)
@@ -267,7 +268,7 @@ pub(crate) fn check_with_kernel(
         payload: Arc::from(payload),
         boundary: boundary.clone(),
         program,
-        meaning: Arc::new(meaning.clone()),
+        meaning,
         exact_work: before - budget.remaining(),
     })
 }

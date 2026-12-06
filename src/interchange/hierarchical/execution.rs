@@ -367,9 +367,17 @@ impl Program {
                 }
                 Op::Phase { target, j, k } => {
                     work.charge(state.len())?;
-                    let denominator = width_dimension(*k)?;
-                    let angle =
-                        std::f64::consts::TAU * (j % denominator) as f64 / denominator as f64;
+                    let exponent = *k as u32;
+                    let numerator = 1u64
+                        .checked_shl(exponent)
+                        .map_or(*j as u64, |denominator| *j as u64 % denominator);
+                    // Scale by a normal power first to avoid prematurely
+                    // losing a representable subnormal for a wide numerator.
+                    let first = exponent.min(1022);
+                    let angle = std::f64::consts::TAU
+                        * numerator as f64
+                        * 2_f64.powi(-(first as i32))
+                        * 2_f64.powi(-((exponent - first) as i32));
                     let (im, re) = angle.sin_cos();
                     let phase = [re, if task.inverse { -im } else { im }];
                     for (i, amplitude) in state.iter_mut().enumerate() {

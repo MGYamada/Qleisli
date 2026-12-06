@@ -3,9 +3,13 @@
 //! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 
 mod bridge;
+mod equivalence;
+mod realization;
 mod runtime;
 pub(crate) use bridge::ControlRequest;
-use runtime::Mode;
+pub use equivalence::CheckedHierarchyEquivalence;
+pub use realization::CheckedOpenQasmGateRealization;
+use runtime::{CoefficientCheck, Mode};
 pub mod execution;
 
 use std::path::{Path, PathBuf};
@@ -19,6 +23,7 @@ use super::{Error, Result, contract_error};
 use crate::contract::exact::{Budget, Matrix};
 use crate::contract::{BasisType, DEFAULT_EXACT_WORK};
 use crate::edition::Edition;
+use crate::interchange::native::CoefficientParadigm;
 use crate::interchange::native_context::CheckedContext;
 use crate::ir::{BasisShape, QuantumPort, TokenId, WireId};
 
@@ -38,7 +43,7 @@ struct Prepared {
     payload: Arc<[u8]>,
     request: Option<Arc<[u8]>>,
     candidate: Option<Arc<[u8]>>,
-    execution: Result<Box<execution::Plan>>,
+    execution: Result<Arc<execution::Plan>>,
 }
 
 impl Prepared {
@@ -50,7 +55,7 @@ impl Prepared {
         instrument: bool,
     ) -> Self {
         let payload: Arc<[u8]> = Arc::from(payload);
-        let execution = execution::Plan::prepare(&payload, instrument).map(Box::new);
+        let execution = execution::Plan::prepare(&payload, instrument).map(Arc::new);
         Self {
             edition,
             payload,
@@ -80,13 +85,17 @@ impl Prepared {
 #[derive(Debug)]
 pub struct Reconstructed {
     context: CheckedContext,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "retained in reconstruction diagnostics")
+    )]
     checker: PathBuf,
     payload: Arc<[u8]>,
     leaves: Vec<(usize, CheckedSerializedUnitaryLeaf)>,
     structural_work: usize,
     exact_work: usize,
     native_exact_work: usize,
-    execution: Result<Box<execution::Plan>>,
+    execution: Result<Arc<execution::Plan>>,
 }
 
 impl Reconstructed {
@@ -122,6 +131,7 @@ impl Reconstructed {
 
     /// Canonical path actually invoked for this report, not a binary attestation.
     /// Retain it without resolving the configured path or environment again.
+    #[cfg(test)]
     pub(crate) fn checker(&self) -> &Path {
         &self.checker
     }
@@ -149,7 +159,7 @@ impl Reconstructed {
     fn execution(&self) -> Result<&execution::Plan> {
         self.execution
             .as_ref()
-            .map(Box::as_ref)
+            .map(Arc::as_ref)
             .map_err(Clone::clone)
     }
 }
@@ -210,6 +220,8 @@ impl Kernel {
 #[derive(Debug)]
 pub struct NativeChecked {
     context: CheckedContext,
+    coefficient_paradigm: Option<CoefficientParadigm>,
+    coefficient_inclusion_source: Option<CoefficientParadigm>,
     checker: PathBuf,
     payload: Arc<[u8]>,
     request: Option<Arc<[u8]>>,
@@ -218,7 +230,7 @@ pub struct NativeChecked {
     instrument: bool,
     structural_work: usize,
     exact_work: usize,
-    execution: Result<Box<execution::Plan>>,
+    execution: Result<Arc<execution::Plan>>,
 }
 
 impl NativeChecked {
@@ -237,7 +249,7 @@ impl NativeChecked {
                 "native decision belongs to another edition",
             ));
         }
-        let checked_controls = response.context.mode() == Mode::ControlRequest.argument();
+        let checked_controls = response.mode == Mode::ControlRequest;
         if checked_controls == controls.is_empty() {
             return Err(Error::format(
                 "native hierarchy decision has different control obligations",
@@ -245,6 +257,8 @@ impl NativeChecked {
         }
         Ok(Self {
             context: response.context,
+            coefficient_paradigm: response.paradigm,
+            coefficient_inclusion_source: response.inclusion_source,
             checker: response.checker.clone(),
             payload: prepared.payload,
             request: prepared.request,
@@ -259,6 +273,16 @@ impl NativeChecked {
     pub fn payload(&self) -> &[u8] {
         &self.payload
     }
+    /// Explicit coefficient paradigm from this native decision.
+    pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
+        self.coefficient_paradigm
+    }
+
+    /// Source domain of the canonical inclusion recorded by the fresh decision.
+    pub fn coefficient_inclusion_source(&self) -> Option<CoefficientParadigm> {
+        self.coefficient_inclusion_source
+    }
+
     pub(crate) fn control_requests(&self) -> &[ControlRequest] {
         &self.controls
     }
@@ -288,7 +312,7 @@ impl NativeChecked {
     fn execution(&self) -> Result<&execution::Plan> {
         self.execution
             .as_ref()
-            .map(Box::as_ref)
+            .map(Arc::as_ref)
             .map_err(Clone::clone)
     }
 }
@@ -311,7 +335,56 @@ impl Kernel {
 
     /// Native original-QIRF/request checking, including phase-fixed Fourier H.
     pub fn check_against_native(&self, payload: &[u8], request: &[u8]) -> Result<NativeChecked> {
-        self.check_against_native_with_controls(payload, request, &[])
+        self.check_against_native_with_controls(payload, request, &[], None)
+    }
+
+    /// Check the actual and requested pure hierarchy under an explicit coefficient paradigm.
+    pub fn check_against_native_in_paradigm(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        paradigm: CoefficientParadigm,
+    ) -> Result<NativeChecked> {
+        self.check_against_native_with_controls(payload, request, &[], Some(paradigm))
+    }
+
+    /// Recheck a live, explicitly admitted R₃ hierarchy under canonical inclusion.
+    /// The fresh decision covers the same artifact, exact request, controls,
+    /// and retained execution plan.
+    pub fn check_r3_inclusion_native(&self, source: &NativeChecked) -> Result<NativeChecked> {
+        if source.edition() != self.edition {
+            return Err(Error::new(
+                "edition",
+                "R_3 inclusion needs the source edition",
+            ));
+        }
+        if source.coefficient_paradigm() != Some(CoefficientParadigm::R3)
+            || source.context.scope() != super::native_packet::Scope::Execution
+        {
+            return Err(Error::new(
+                "coefficient_domain",
+                "canonical inclusion needs a live explicit R_3 hierarchy admission",
+            ));
+        }
+        let request = source
+            .request()
+            .ok_or_else(|| Error::format("R_3 inclusion needs the original hierarchy request"))?;
+        let execution = source.execution.as_ref().map_err(Clone::clone)?;
+        let prepared = Prepared {
+            edition: source.edition(),
+            payload: Arc::clone(&source.payload),
+            request: source.request.clone(),
+            candidate: source.candidate.clone(),
+            execution: Ok(Arc::clone(execution)),
+        };
+        let coefficient = Some(CoefficientCheck::IncludeR3);
+        if source.is_instrument() {
+            let decoded = bridge::decode_instrument(source.payload(), request)?;
+            return self.check_prepared_instrument(prepared, decoded, coefficient);
+        }
+        let controls = source.control_requests();
+        let decoded = bridge::decode_with_controls(source.payload(), request, controls)?;
+        self.check_prepared_hierarchy(prepared, decoded, controls, coefficient)
     }
 
     pub(crate) fn check_against_native_with_controls(
@@ -319,9 +392,21 @@ impl Kernel {
         payload: &[u8],
         request: &[u8],
         controls: &[ControlRequest],
+        paradigm: Option<CoefficientParadigm>,
     ) -> Result<NativeChecked> {
         let decoded = bridge::decode_with_controls(payload, request, controls)?;
-        let mut prepared = Prepared::new(self.edition, payload, Some(request), None, false);
+        let prepared = Prepared::new(self.edition, payload, Some(request), None, false);
+        let coefficient = paradigm.map(CoefficientCheck::Membership);
+        self.check_prepared_hierarchy(prepared, decoded, controls, coefficient)
+    }
+
+    fn check_prepared_hierarchy(
+        &self,
+        mut prepared: Prepared,
+        decoded: bridge::BoundDecoded,
+        controls: &[ControlRequest],
+        coefficient: Option<CoefficientCheck>,
+    ) -> Result<NativeChecked> {
         let mode = if decoded.fourier_width.is_some() {
             Mode::Fourier
         } else if controls.is_empty() {
@@ -330,17 +415,21 @@ impl Kernel {
             Mode::ControlRequest
         };
         let view = prepared.view(controls);
+        if let (Some(_), Err(error)) = (coefficient, &prepared.execution) {
+            return Err(error.clone());
+        }
         if !controls.is_empty() && view.is_none() {
             return Err(Error::format(
                 "hierarchy source control requires a comparable execution view",
             ));
         }
-        let response = runtime::check(
+        let response = runtime::check_with_coefficient(
             &self.executable,
             self.edition,
             decoded.bridge,
             mode,
             view.as_deref(),
+            coefficient,
         )?;
         validate_leaves(&decoded.actual, &response.indices)?;
         if let Some(width) = decoded.fourier_width {
@@ -358,14 +447,51 @@ impl Kernel {
 
     /// Native composed initialization, finite circuit request and readout.
     pub fn check_instrument_native(&self, payload: &[u8], request: &[u8]) -> Result<NativeChecked> {
+        self.check_instrument_native_with_coefficient(payload, request, None)
+    }
+
+    /// Check the instrument and its independent circuit request in the selected domain.
+    pub fn check_instrument_native_in_paradigm(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        paradigm: CoefficientParadigm,
+    ) -> Result<NativeChecked> {
+        self.check_instrument_native_with_coefficient(
+            payload,
+            request,
+            Some(CoefficientCheck::Membership(paradigm)),
+        )
+    }
+
+    fn check_instrument_native_with_coefficient(
+        &self,
+        payload: &[u8],
+        request: &[u8],
+        coefficient: Option<CoefficientCheck>,
+    ) -> Result<NativeChecked> {
         let decoded = bridge::decode_instrument(payload, request)?;
-        let mut prepared = Prepared::new(self.edition, payload, Some(request), None, true);
-        let response = runtime::check(
+        let prepared = Prepared::new(self.edition, payload, Some(request), None, true);
+        self.check_prepared_instrument(prepared, decoded, coefficient)
+    }
+
+    fn check_prepared_instrument(
+        &self,
+        mut prepared: Prepared,
+        decoded: bridge::InstrumentDecoded,
+        coefficient: Option<CoefficientCheck>,
+    ) -> Result<NativeChecked> {
+        let view = prepared.view(&[]);
+        if let (Some(_), Err(error)) = (coefficient, &prepared.execution) {
+            return Err(error.clone());
+        }
+        let response = runtime::check_with_coefficient(
             &self.executable,
             self.edition,
             decoded.bridge,
             Mode::Instrument,
-            prepared.view(&[]).as_deref(),
+            view.as_deref(),
+            coefficient,
         )?;
         validate_leaves(&decoded.pure.actual, &response.indices)?;
         validate_pairs(

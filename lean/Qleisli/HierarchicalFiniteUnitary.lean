@@ -164,7 +164,7 @@ theorem derives_unitary (leaves : Leaves Operator) (artifact : Artifact) (index 
 /-- Actual entry success plus only the returned reconstructed leaf obligations
 constructs a common unitary denotation. No global unitary environment is assumed. -/
 theorem checkAll_unitary (leaves : Leaves Operator) (artifact : Artifact) (order : Array Nat)
-    (pending : Conditional.Pending) (accepted : Conditional.checkAll artifact order = .ok pending)
+    (pending : Conditional.Pending) {requestBudget : Bool} (accepted : Conditional.checkAll artifact order requestBudget = .ok pending)
     (discharged : ∀ request ∈ pending.state.requests.toList, Leaf leaves request) :
     ∃ proof parent fuel value, artifact.proofs[artifact.entry.proof]? = some proof ∧
       artifact.definitions[artifact.entry.implementation]? = some parent ∧

@@ -30,13 +30,13 @@ def identity (artifact : Artifact) (entry : Entry) : WorkM Semantics.Function.Id
   guard (Raw.unique entry.sources && entry.sources.all (· < artifact.sources.size))
   let identity : Semantics.Function.Identity := ⟨entry.implementationName,entry.specificationName,
     entry.sources.map (fun index => artifact.sources[index]?.getD ("",""))⟩
-  guard (Raw.Function.identityValid identity) .limit
+  Raw.Function.checkIdentity identity
   return identity
 
 /-- The independent meaning is the entire mathematical table, not a name or
 producer extraction. Its canonical circuit uses the published low-axis order. -/
 def meaningProgram (signature : Basis) (target : Target) : WorkM Program := do
-  guard (basisValid signature) .limit
+  guard (denseBasisValid signature) .limit
   let bits := width signature
   let (permutation,phases) ← match target with
     | .permutation table => do
@@ -175,7 +175,7 @@ def checkGraph (artifact : Artifact) (order : Array Nat) : WorkM (List Dependenc
 def reconstruct (artifact : Artifact) (order : Array Nat) (signature : Basis)
     (inputPort outputPort : Semantics.Raw.Port) : WorkM Matrix := do
   let dependencies ← checkGraph artifact order
-  guard (basisValid signature) .request
+  guard (denseBasisValid signature) .request
   guard (artifact.rootInterface == some (signature,signature)) .request
   let program ← lift (readOption artifact.programs[artifact.root]?)
   guard (program.inputs == [inputPort] && program.outputs == [outputPort.token] &&

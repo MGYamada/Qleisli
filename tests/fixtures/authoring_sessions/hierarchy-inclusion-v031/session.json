@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 retain the same hierarchy execution plan during canonical inclusion",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "3c25573287df0a5db3710acce71c301c4c7d3cf3",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Check substitutions of separately accepted pure and instrument plans at the original inclusion boundary.",
+      "sha256": {
+        "instrument-other.qli": "69ec5012995a3e389f98e1c352b4dbbf31d3d376f5bca9aff88d070b215b7bb1",
+        "instrument.qli": "7b97d4b1fa857e1918f2991199bffa952bc473f2693e2f426a7c4192d97eaa53",
+        "pure-other.qli": "086c43b0a3f118f61ecabed1c76e7e4c4eccb3990ae06204b73d636c2c472b0f",
+        "pure.qli": "ad139b0ddb299ea4fb0244f095e966ea837560212146790af084bb8493184cc2"
+      },
+      "observations": [
+        "baseline-accepted-substitutions.json",
+        "checked-retained-plan.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "original-phase-and-instrument",
+      "reason": "Preserve the original programs from which the four fixed phase variants were derived.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/sparse-hierarchy-equivalence-v031/attempt-01/phase.qli": "c91c89be13799834ef42a484ce7cc224df9c2e2374562e7cb0ed2ef8f59942ae",
+        "tests/fixtures/authoring_sessions/explicit-instrument-coefficients-v031/attempt-02/main.qli": "2e158217e88dffe0d7328a1337be4a636d33b6acadb79cee805c4a5673691f3b"
+      }
+    }
+  ]
+}

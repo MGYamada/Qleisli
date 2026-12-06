@@ -4,10 +4,10 @@ These are executable **development experiments** using the
 [Rust source compilation API](../../src/frontend/compile/mod.rs), existing hierarchical IR
 and fresh native/finite reconstruction. The
 [Python concrete producer](../../scripts/compile_sized_corpus.py) also serves
-as a differential oracle. They reuse pinned inputs and are separate from the
-42 finite corpus cases. The ordinary `qleisli check/run/sample` commands with explicit entry/module bindings select a native
-kernel explicitly. See the
-source contract.
+as a differential oracle for the earlier experiments. The sized translations
+reuse pinned inputs and have a separate inventory from the
+[finite corpus](../README.md). Use `qleisli check`, `run` or `sample` with
+explicit entry and module bindings and a selected native checker.
 
 | Source | Sizes exercised | Whole-space contract | License |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ source contract.
 | [QFT and inverse](qualtran_qft/README.md) | 1, 2, 3, 4, 8 | Positive Fourier matrix with explicit reversal; its inverse imports the same definition via `adjoint`. | Apache-2.0 |
 | [Coherent QPE](qualtran_qpe/README.md) | (n,m)=(1,3),(2,4); further maximum-size checks deferred by user decision | Hadamards, phase-fixed controlled powers and the same inverse QFT; retains both quantum registers. Measured `CBits` API remains open. | Apache-2.0 |
 | [AddK and Equals](qualtran_arithmetic/README.md) | n=1,2,3; local empty case 0 | Phase-fixed modular addition and equality into either initial target value, with coherent input restoration and no scratch. | Apache-2.0 |
+| [Bernstein–Vazirani and parity](katas_bernstein_vazirani/README.md) | n=0–3; width 8 for structural parity check | Coherent parity XOR and phase, a shared query and consuming readout of an interval mask as `Bits<n>`. | MIT |
 
 Xor illustrates why basis data may control another register without cloning
 unknown quantum states: on a superposition of x, it correlates the registers.

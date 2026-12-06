@@ -59,15 +59,58 @@ Fourier equation and not a proof.
 
 ### Observation tools
 
-QLT is a surface for observing and testing a program. It is external to the
-program.
+Core defines the types, ownership, effects, coefficient domains and exact
+meaning of `.qli`. Its independent checker uses those rules across all
+analysis profiles and target realizations. The suite designs assign the
+following responsibilities.
 
-Rules:
+| Name | Responsibility |
+| --- | --- |
+| QLT, the Qleisli Testsuite | Reproducible NISQ-style simulation and bounded behavioral tests, including exact finite reference calculations. The testing APIs are available through `.qlt`. `.qli` source has access to its ordinary language and library interfaces. |
+| QDB, the Qleisli Debugger | FTQC-oriented mathematical diagnosis and proof navigation. Its Lean 4 and mathlib proof model connects obligations, witnesses and counterexamples to the source and IR. |
+| QCP, the Qleisli Circuit Profiler | Inspection of a compiled logical circuit or target artifact. It reports resources and the evidence for any claimed bound under a selected profile. |
+| QPTL, the Qleisli Proof & Tactic Library | A standalone Lean 4 library of Qleisli-owned quantum mathematics and proof automation used by QDB. Its direct library dependency is mathlib. |
 
-- QLT permits a bounded inspection of amplitudes or of cost. That inspection
-  does not become a `.qli` primitive that inspects live coherent state or a
-  program's own denotation.
-- QDB, QCP and other analyses cannot upgrade acceptance.
+```text
+Core (.qli) -> exact meaning and independently checked evidence
+               |                 |                         |
+               v                 v                         v
+           QLT tests      QDB proof obligations       QCP artifacts
+                                 |
+                                 v
+                           QPTL theorems and tactics
+```
+
+Each workflow records the analysis implementation and profile, the exact
+artifact and evidence identities, and the inputs or assumptions needed to
+reproduce the result.
+
+1. **Test a checked program.** A `.qlt` test chooses a simulation or finite
+   evaluation profile and an independent reference. It records the program
+   identity, inputs, reference and sampling seed where applicable. A failure
+   can supply QDB with a reproducible witness to investigate. A passing test
+   establishes the observation stated by that test.
+2. **Diagnose an obligation.** QDB translates a checked `.qli` definition or
+   IR artifact and its exact `qontract` into Lean obligations. It records the
+   source and artifact identities and the proof model. QPTL supplies reusable
+   mathematical definitions, theorems and tactics. The first prover targets
+   are `unitary_equiv` for exact operator equality, including phase, and
+   proof-producing induction over the static parameter `const N: Nat`.
+   The Lean kernel checks the resulting proof. Core checks any evidence
+   submitted for acceptance at its independent boundary.
+3. **Inspect a compiled circuit.** QCP selects a circuit or target profile
+   and names the artifact, cost model and assumptions. A QLT assertion can
+   consume an identified metric, and QDB can follow its source-to-circuit
+   provenance. An independently checked realization or resource certificate
+   carries the premises for its claim. A profile estimate carries its own
+   assurance level.
+
+The workflows allow logical analysis without physical hardware. Reports
+distinguish `passed`, `failed`,
+`unsupported`, `inconclusive`, `missing evidence` and
+`resource budget exceeded`. The independent checker decides source acceptance.
+A guarantee about realization or resources requires independently validated
+evidence for the reported artifact and profile.
 
 ### Generated source
 
@@ -295,13 +338,14 @@ A manifest with the additional top-level key `unused = true` is accepted. On
 message:
 
 ```text
-unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qargo may reject unsupported metadata)
+unused manifest key `unused`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)
 ```
 
 > **Implementation note.** `parse_manifest` in
 > `src/frontend/project/edition.rs` checks the schema version and the edition.
-> `manifest_warnings` in `src/frontend/project/manifest.rs` reports the
-> unknown keys. The CLI prints a warning to standard error. With
+> Project discovery uses the same parsed table to find unknown keys in
+> every captured manifest, including the manifest that selects a qrate's
+> source root. The CLI prints the warnings to standard error. With
 > `--format=json` it reports the warning as a diagnostic record with the code
 > `project` and the severity `"warning"`.
 
@@ -348,7 +392,9 @@ Rules:
   request. It does not reread the selecting manifest.
 - A fresh selection sees an explicit edit of the manifest.
 - Discovery captures each nested manifest. It associates the manifest with
-  the original paths of its `.qli` and `.qlt` files.
+  the original paths of its `.qli` and `.qlt` files. A nondirectory entry
+  with either extension must be a regular file. Otherwise the loader
+  reports `project` at that path.
 - Project preparation rejects a changed root or a changed module inventory
   that has no matching captured context.
 - The in-memory constructor `Project::from_modules` requires an explicit
@@ -481,6 +527,19 @@ The forbidden escalations include these:
 
 Each claimed artifact needs its own applicable checking and correspondence.
 
+## Input files for artifact commands
+
+Artifact and request paths name regular files. The CLI refuses a symlink,
+directory or special entry at the final path component. This rule covers
+`verify-ir`, engineering comparison inputs and requests, `interop` files,
+and request files for selected-entry commands. `interop` also accepts
+`-` to read a QASM or QIRF stream from standard input.
+
+> **Implementation note.** On Unix the CLI opens these files with
+> `O_NOFOLLOW` and `O_NONBLOCK` and verifies each descriptor's file type
+> before reading. On Windows it opens the final entry directly and refuses
+> reparse points.
+
 ## Canonical std and the selected toolchain
 
 The **canonical std** is the standard-library qrate that an official Qleisli
@@ -597,12 +656,13 @@ that the releases fit together. Select one complete release of each product.
 | Product | Components with the product's exact release version | Version authority |
 | --- | --- | --- |
 | Qleisli | Compiler, native checker and canonical std. QLT, QDB and QCP join the same release when shipped. | Qleisli root Cargo `[package].version` |
-| qlirgo | `qlirgo`, `qlinties`, `qlifmt` and `qlidoc` | qlirgo root Cargo `[package].version` |
+| qlirgo | `qlirgo`, `qlilint`, `qlifmt` and `qlidoc` | qlirgo root Cargo `[package].version` |
 | qleisliup | The installer and selector use their own release | qleisliup root Cargo `[package].version` |
 
-Earlier companion bundles used the names `qargo` and `qlippy`. The current
-release inventory of Qleisli comprises the compiler, the checker and std.
-QLT, QDB and QCP have planned implementation scope.
+The linter uses the name `qlilint` starting with v0.3.1. Earlier companion
+bundles used `qlinties` or `qlippy` for the linter and `qargo` for the project
+tool. The current Qleisli release inventory comprises the compiler, the
+checker and std. QLT, QDB and QCP have planned implementation scope.
 
 A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the

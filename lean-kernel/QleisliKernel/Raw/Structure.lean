@@ -82,7 +82,7 @@ def circuitStepsValid (dependencies : List Basis) (bits : Nat) (steps : List Ste
       tableValid indices.length indices.length permutation true &&
       phases.length == permutation.length && phases.all (· < 8)
     | .contract indices index _ =>
-      ((dependencies[index]?).map (fun basis => Finite.basisValid basis && indices.length == width basis)).getD false
+      ((dependencies[index]?).map (fun basis => Finite.denseBasisValid basis && indices.length == width basis)).getD false
 
 def phaseExponent : Phase → Nat | .minusOne => 4 | .eighthTurn => 1
 

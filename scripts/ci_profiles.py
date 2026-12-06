@@ -86,7 +86,7 @@ def proof_lane(paths: list[str], policy: dict | None = None,
             "scripts/ci_profiles.py", "scripts/run_native_ci.py",
             "scripts/package_lean_kernel.py",
             "scripts/check_lean_kernel.py", "scripts/check_schema_registry.py",
-            "lean/Audit.lean", "lean-kernel/Audit.lean",
+            "lean/Audit.lean", "lean-kernel/Audit.lean", "lean-kernel/Tests.lean",
             "lean/schema-registry.json",
             "tests/fixtures/hierarchical_prepared_v030/Current.lean",
         } or path.endswith(("lean-toolchain", "lakefile.toml", "lake-manifest.json")):

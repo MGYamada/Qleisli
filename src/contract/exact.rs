@@ -8,8 +8,10 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
+pub(crate) const MAX_DENSE_BITS: usize = 8;
+
 /// Maximum row or column dimension admitted by the exact matrix kernel.
-pub const MAX_MATRIX_DIMENSION: usize = 64;
+pub const MAX_MATRIX_DIMENSION: usize = 1 << MAX_DENSE_BITS;
 /// Maximum denominator exponent of a nonzero canonical dyadic coefficient.
 pub const MAX_DENOMINATOR_BITS: u32 = 126;
 
@@ -148,6 +150,10 @@ impl Dyadic {
         })
     }
 
+    fn coordinates(self) -> (i128, u32) {
+        (self.numerator, self.denominator_bits)
+    }
+
     fn add(self, rhs: Self) -> Result<Self, ExactError> {
         if self.numerator == 0 {
             return Ok(rhs);
@@ -229,27 +235,35 @@ impl Exact {
 
     /// Construct `(a + b sqrt(2) + i(c + d sqrt(2))) / 2^denominator_bits`.
     pub fn new(coefficients: [i128; 4], denominator_bits: u32) -> Result<Self, ExactError> {
-        let mut canonical = [Dyadic::integer(0); 4];
-        for (output, numerator) in canonical.iter_mut().zip(coefficients) {
-            *output = Dyadic::new(numerator, denominator_bits)?;
-        }
-        Ok(Self {
-            coefficients: canonical,
-        })
+        let [a, b, c, d] = coefficients;
+        Self::from_dyadics([
+            (a, denominator_bits),
+            (b, denominator_bits),
+            (c, denominator_bits),
+            (d, denominator_bits),
+        ])
     }
 
     /// Preserve independent coefficient exponents across exact transport.
     pub(crate) fn dyadics(self) -> [(i128, u32); 4] {
-        self.coefficients.map(|d| (d.numerator, d.denominator_bits))
+        let [a, b, c, d] = self.coefficients;
+        [
+            a.coordinates(),
+            b.coordinates(),
+            c.coordinates(),
+            d.coordinates(),
+        ]
     }
 
     pub(crate) fn from_dyadics(coefficients: [(i128, u32); 4]) -> Result<Self, ExactError> {
-        let mut canonical = [Dyadic::integer(0); 4];
-        for (output, (numerator, denominator_bits)) in canonical.iter_mut().zip(coefficients) {
-            *output = Dyadic::new(numerator, denominator_bits)?;
-        }
+        let [(a, a_bits), (b, b_bits), (c, c_bits), (d, d_bits)] = coefficients;
         Ok(Self {
-            coefficients: canonical,
+            coefficients: [
+                Dyadic::new(a, a_bits)?,
+                Dyadic::new(b, b_bits)?,
+                Dyadic::new(c, c_bits)?,
+                Dyadic::new(d, d_bits)?,
+            ],
         })
     }
 
@@ -340,43 +354,43 @@ impl Exact {
     }
 
     pub(super) fn diagnostic(self) -> String {
-        let mut terms = Vec::new();
+        let mut output = String::new();
         for (coefficient, basis) in self
             .coefficients
             .iter()
             .zip(["", "sqrt(2)", "i", "i*sqrt(2)"])
         {
-            if coefficient.numerator == 0 {
+            let numerator = coefficient.numerator;
+            if numerator == 0 {
                 continue;
             }
-            if coefficient.denominator_bits == 0 && !basis.is_empty() {
-                match coefficient.numerator {
-                    1 => {
-                        terms.push(basis.to_owned());
-                        continue;
-                    }
-                    -1 => {
-                        terms.push(format!("-{basis}"));
-                        continue;
-                    }
-                    _ => {}
-                }
+            let first = output.is_empty();
+            let negative = numerator < 0;
+            if !first {
+                output.push_str(if negative { " - " } else { " + " });
             }
-            let mut term = coefficient.numerator.to_string();
-            if coefficient.denominator_bits != 0 {
-                term = format!("({term}/2^{})", coefficient.denominator_bits);
+            let sign = if first && negative { "-" } else { "" };
+            let magnitude = numerator.unsigned_abs();
+            let bits = coefficient.denominator_bits;
+            if bits != 0 {
+                output.push_str(&format!("({sign}{magnitude}/2^{bits})"));
+            } else {
+                output.push_str(sign);
+                if !basis.is_empty() && magnitude == 1 {
+                    output.push_str(basis);
+                    continue;
+                }
+                output.push_str(&magnitude.to_string());
             }
             if !basis.is_empty() {
-                term.push('*');
-                term.push_str(basis);
+                output.push('*');
+                output.push_str(basis);
             }
-            terms.push(term);
         }
-        if terms.is_empty() {
-            "0".to_owned()
-        } else {
-            terms.join(" + ")
+        if output.is_empty() {
+            output.push('0');
         }
+        output
     }
 
     // Numerical comparisons in tests never authorize a semantic certificate.
@@ -459,7 +473,7 @@ impl Matrix {
         if self.cols != rhs.rows {
             return Err(ExactError::ShapeMismatch);
         }
-        // Validated dimensions make every product below at most 2 * 64^3.
+        // Validated dimensions make every product below at most 2 * MAX_MATRIX_DIMENSION^3.
         budget.charge(2 * self.rows * self.cols * rhs.cols)?;
         let mut entries = vec![Exact::zero(); self.rows * rhs.cols];
         for row in 0..self.rows {
@@ -552,6 +566,29 @@ mod tests {
             Exact::inv_sqrt2().mul(Exact::inv_sqrt2()).unwrap(),
             Exact::new([1, 0, 0, 0], 1).unwrap()
         );
+    }
+
+    #[test]
+    fn exact_scalar_diagnostics_use_signed_separators() {
+        for (numerators, denominator_bits, expected) in [
+            ([1, -1, 0, 0], 0, "1 - sqrt(2)"),
+            ([-1, 0, 0, 3], 0, "-1 + 3*i*sqrt(2)"),
+            ([1, 0, -2, 0], 1, "(1/2^1) - i"),
+            ([0, -3, 0, -5], 2, "(-3/2^2)*sqrt(2) - (5/2^2)*i*sqrt(2)"),
+            (
+                [1, 0, i128::MIN, 0],
+                0,
+                "1 - 170141183460469231731687303715884105728*i",
+            ),
+            ([0; 4], 0, "0"),
+        ] {
+            assert_eq!(
+                Exact::new(numerators, denominator_bits)
+                    .unwrap()
+                    .diagnostic(),
+                expected
+            );
+        }
     }
 
     #[test]
@@ -723,7 +760,14 @@ mod tests {
 
     #[test]
     fn dimensions_entries_and_getters_are_bounded() {
-        for (rows, cols) in [(0, 1), (1, 0), (65, 1), (1, 65), (usize::MAX, 2)] {
+        let too_large = MAX_MATRIX_DIMENSION + 1;
+        for (rows, cols) in [
+            (0, 1),
+            (1, 0),
+            (too_large, 1),
+            (1, too_large),
+            (usize::MAX, 2),
+        ] {
             assert_eq!(
                 Matrix::new(rows, cols, vec![]),
                 Err(ExactError::Dimension { rows, cols })
@@ -736,8 +780,8 @@ mod tests {
                 actual: 1
             })
         );
-        let identity = Matrix::identity(64).unwrap();
-        assert_eq!(identity.entries().len(), 4096);
+        let identity = Matrix::identity(MAX_MATRIX_DIMENSION).unwrap();
+        assert_eq!(identity.entries().len(), MAX_MATRIX_DIMENSION.pow(2));
         assert_eq!(identity.get(usize::MAX, 0), None);
         assert_eq!(identity.get(0, usize::MAX), None);
         assert!(identity.tensor(&x(), &mut budget()).is_err());

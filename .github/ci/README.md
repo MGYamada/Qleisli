@@ -86,12 +86,14 @@ which requires an executable selection and rejects conditional native skips or
 an empty test run. Dedicated generated-fixture/Python-oracle tests and deferred
 stress tests retain their separate schedules and explicit ignore reasons.
 
-PRs with **1,000,000 or more added plus deleted text lines** are forbidden. The
+PRs with **100,000 or more added plus deleted text lines** are forbidden. The
 human-authorized exception is only the existing `MGYamada/Qleisli#307`; it does
 not cover later PRs, branches or repositories. `scripts/check_pr_size.py` counts
 the exact event head against the unique merge base of its exact base/head,
-using Git `--numstat -z --no-renames`: a move counts as deletion plus addition.
-Binary records are reported separately; this is not a file-byte limit. The
+using Git `--numstat -z --no-renames`. A move counts as deletion plus addition.
+Both size gates read the compared objects through an empty bare repository.
+Git detects text and binary from the blobs without candidate, checkout, local,
+user, or system attributes. Binary records are reported separately. The
 first `changes` check binds repository/PR number, merge ref and both merge
 parents to the workflow context, rejects missing/malformed/shallow data, and
 runs before suite selection. Failure of `changes` fails the existing required
@@ -145,7 +147,14 @@ for an exact clean checkout of `codex/beta-finite-adts`,
 `codex/beta-30-structural-rust`, `codex/beta-30-word-coordinate`,
 `codex/beta-70-30-integration`, `codex/beta-30-structural-resources`,
 `codex/beta-215-inline-coherent-arms`, `codex/beta-76-original-static-fold`,
-`codex/beta-29-original-access` or `codex/review-679`.
+`codex/beta-29-original-access`, `codex/review-679`,
+`codex/qleisli-030-stable`, `codex/v031-follow-up` or
+`codex/rinf-lean-normalization-339`.
+The cumulative comparison uses checked `main` commit
+`38553188dac398f8fe449357c097e6c6a6f0d096` for `codex/v031-follow-up` and
+`9c95864cf85c602efa261ecfa81bb704cdf3747c` for
+`codex/rinf-lean-normalization-339`. Each branch must include its checked
+base. The standard change and fixture budgets apply to each diff.
 The selected branch and workflow source must agree. On pushes, the producer
 first records the schema and scoped-guarantee source identity checks. Matching
 records finish this bootstrap workflow at that point. Stale records and manual
@@ -247,7 +256,7 @@ configured operational budgets in `size-budgets.json` are **150 MiB
 fixture text lines per PR**. Exact limits are allowed; exceeding any limit
 rejects. Only canonical `MGYamada/Qleisli#307` has the existing PR-growth
 exception. It never waives total bytes or files. The separate whole-PR rule
-still rejects 1,000,000 or more added plus deleted text lines. Raising a budget
+rejects 100,000 or more added plus deleted text lines. Raising a budget
 requires explicit human instruction; changing config, adding an ignore rule,
 relocating or compressing required records to evade a budget is unauthorized.
 Keep protected sources, proofs, counterexamples, notices and historical evidence.
@@ -426,7 +435,11 @@ source/runtime preservation claim.
 | --- | --- | --- |
 | `tests` | Ordinary known implementation/test changes; explicit manual tests | Native kernel build, source/compiled policy and Audit, all native positive/negative/differential comparisons; registry source identity and policy tests. |
 | `model` | Changed mathematical proofs or normative contracts | Tests plus Mathlib package build and compiled declaration audit. |
-| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
+| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, retained reduction or equivalence files, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
+
+A change to a file compiled by the retained reduction and equivalence replay
+selects `full`. That includes `lean-kernel/Tests.lean` and
+`tests/fixtures/hierarchical_prepared_v030/Current.lean`.
 
 Both platform bundle jobs forward this same lane to `package_lean_kernel.py`.
 `tests`/`model` build from a fresh copy, audit every native declaration and run
@@ -558,7 +571,61 @@ When executable implementations are available, also extract `qlt`, `qdb` and
 explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
+
+The `check-qleisli` job runs for full-profile pull requests and pushes to
+`main`. It uses the checked package from the same run and a native checker
+built and audited from the candidate checkout. The job links the pinned
+qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
+Version changes require a compatible entry in that pin file. The existing
+entry qualifies development builds whose Cargo version is 0.3.0.
+
+The audit runs lint with denied warnings and formatting in check mode under
+each maintained manifest in `stdlib/` and `examples/`. Its report records
+every input path, excluded source trees, embedded std, tool hashes and the
+qlidoc inventory. It also exercises successful checking, denied lint and
+format-only failure on disposable inputs.
+
+The `check-stdlib-api` job independently uses that same pinned companion and
+candidate package. It checks the effective bundled `std` with the candidate's
+native checker, then runs `qlidoc --stdlib --output-format=markdown`. The job
+checks the public module index, generated file digests and full constrained
+signatures. Its `stdlib-api-<commit>-<attempt>` artifact contains `markdown/`
+and `reference.json`, which binds those bytes to the candidate, the exact
+package, the audited kernel, and the locally built companion. The site build
+can consume this artifact without waiting for lint or a registry release.
+
+The `check-versioned-site` job consumes the checked stdlib reference and the
+Book from the same run. It compiles QPTL and doc-gen4 before generating HTML
+in a fresh Lake process with two Lean worker threads. The second build requests
+the GitHub source URLs for QPTL and its locked dependencies first to reduce
+memory pressure during Git launches. The job checks the Lean and library locks
+against the candidate. mdBook renders
+the stdlib Markdown beside the generated QPTL HTML. The job serves the release
+under `/Qleisli/v<version>/`, checks both API entries, a commit-bound theorem
+link and a nested Mathlib page, then rehearses a later main Book deployment
+with the release payload preserved byte for byte.
+
+The main Pages publisher composes its archive with each checked release in
+the current Pages mirror. The release-site artifact supplies the verified
+input for the separately qualified release promotion. Ordinary main pushes
+carry forward the retained releases alongside the moving root Book.
+
 ## Native comparisons (#206)
+
+The native-acceptance task also replays the frozen 799 artifact/request pairs
+in explicit `R_3` and `R_infty` domains. Every originally accepted pair
+requires a fresh Lean check of canonical inclusion. The runner checks that
+the inclusion handle retains the original artifact, request and live Raw
+view. Process and protocol failures fail the comparison.
+
+The same task tests the kernel's bounded request stream. It compares each
+framed decision with the response from a fresh single-request process and
+checks that replies arrive before input closes. It also exercises truncated
+frames, oversized frames, and the 256-request limit. On Unix the ordinary
+project compiler probes an empty stream before its first native verification.
+An older kernel's explicit usage response selects single-request transport.
+Framed replies must pass the same request digest and typed checks. The
+compiler waits for a clean stream close before returning a result.
 
 Local reproduction uses the same command manifests as hosted checks:
 
@@ -852,6 +919,24 @@ current Rust adapters are not described as an independent semantic verifier.
 Transport failures never count as matched semantic rejection. Existing pure
 component proofs, independent semantic oracles and audit jobs remain required.
 
+The diagnostic replay uses the same build to check the 294 historical
+classification disagreements through the native runner and the public JSON
+CLI. It verifies the original artifact and request hashes and records the
+checkout, protocol and binary digests under the native-acceptance group.
+The expectations use the decoder and request reader from `fe8f326a` to
+identify malformed inputs and dependency failures. The typed historical replay
+identifies the native reason for pairs that reached semantic checking.
+
+The 294 rows cover 283 malformed artifacts or requests, five dependency graph
+failures (191, 312, 369, 564, 772), five semantic refusals (181–183, 560, 724),
+and one empty proposal (297). The three workspace restoration refusals keep
+their native reason and share the public `contract` code. The replay also
+checks an unavailable checker and a mismatched request digest.
+See [historical QIRF diagnostic expectations](../../tests/fixtures/verification_v031/native-diagnostics/expectations.json).
+The [local replay at `461796b4`](../../tests/fixtures/verification_v031/native-diagnostics/results-461796b4.json)
+records all 294 case results, the two infrastructure controls and the binary
+identities. A release candidate reruns both replay lanes on its own build.
+
 The same group checks the streaming JSON prescan's rejection rules and host
 memory use on macOS/Linux. Long strings and arrays are measured at 1, 4, 8 and
 just below 16 MiB through the parser and original native packet boundary.
@@ -861,6 +946,47 @@ separate from all production input/work limits and quantitative RS obligations.
 These are transport payloads, not maximum-size quantum programs. Reproduce with
 `python3 scripts/test_json_prescan.py --record /tmp/qleisli-json-new`; the record
 directory must be new. The source prescan already streamed before this test.
+
+## Project checker startup benchmark (#274)
+
+The [recorded comparison](../../tests/fixtures/verification_v031/native-stream-benchmark.json.gz)
+uses the ordinary release CLI on eight existing one- to four-qubit projects.
+It compares main at `65d59024` with the stream compiler at `a1018454` on
+macOS arm64, using Rust 1.85.0 and Lean 4.30.0. Each route has three warmups
+and twenty measured runs per client and command. Times are wall milliseconds.
+The brackets enclose the first and third quartiles. Process counts come from
+a separate untimed run.
+
+| Client | Single-request median [quartiles] | Stream median [quartiles] | Native launches |
+| --- | ---: | ---: | ---: |
+| Add | 1593.3 [1549.3, 1656.5] | 111.1 [108.7, 115.1] | 81 → 2 |
+| Bell | 1349.0 [1280.8, 1371.8] | 96.7 [94.3, 102.3] | 67 → 2 |
+| Classical branch | 1190.9 [1154.2, 1233.8] | 91.4 [89.4, 93.9] | 60 → 2 |
+| Grover | 1461.9 [1400.7, 1488.1] | 99.6 [94.5, 101.3] | 73 → 2 |
+| Negative rotations | 1437.2 [1387.1, 1484.7] | 96.2 [93.3, 98.9] | 73 → 2 |
+| QAOA path | 1808.3 [1728.0, 1849.3] | 107.4 [104.1, 110.6] | 91 → 2 |
+| QFT | 1257.9 [1205.7, 1297.0] | 97.4 [95.0, 102.6] | 62 → 2 |
+| QPE | 1903.3 [1827.8, 1933.2] | 122.8 [118.8, 126.1] | 95 → 2 |
+
+The two launches are the empty capability probe and the project worker.
+The ordered SHA-256 identities of all 602 requests and the emitted QIRF bytes
+agree across both routes. The standalone `verify-ir` control launches once
+per route. The record contains the build and input digests and all samples.
+
+Build the CLI and kernel in the current checkout and in a clean checkout of
+`65d59024`, using the same toolchains. Set `benchmark_base` to the older
+checkout, then run the following from the stream checkout.
+
+```sh
+python3 scripts/benchmark_verification.py \
+  --stream-baseline "$benchmark_base/target/release/qleisli" \
+                    "$benchmark_base/lean-kernel/.lake/build/bin/qleisli-kernel" \
+  --record /tmp/qleisli-native-stream-benchmark.json
+```
+
+The harness matches the recorded inputs, ordered decisions and output digest.
+The existing native comparison jobs exercise the transport and its failure
+cases. Latency samples are local measurements.
 
 ## Scoped release readiness (Issue #142)
 
@@ -921,6 +1047,24 @@ attempt in repository variables `QLEISLI_STABLE_PRETAG_RUN_ID` and
 commit on the tag run. The tag gate checks GitHub's run, job and artifact
 metadata for the previously completed pre-tag record and also verifies all
 fresh tag-run producers. An expired or mismatched record fails the gate.
+
+### v0.3.1 requirements approval
+
+For v0.3.1 the gate requires two exact Git commits from trusted caller
+configuration, both distinct from the release candidate. The requirements
+base holds `release/v0.3.1-requirements.json`.
+The separate `QLEISLI_RELEASE_APPROVAL_COMMIT` holds
+`release/v0.3.1-requirements-approval.json` with format
+`qleisli.stable-requirements-approval` and schema version 1. The record
+binds the product version, requirements base and SHA-256 to the
+`approved-before-release` decision, the maintainer and the attributable
+GitHub comment. The maintainer supplies that decision and configures the
+trusted inputs. The gate reads the two immutable blobs and checks the binding.
+Candidate working-tree copies and the historical v0.3.0 post-release decision
+cannot satisfy it. The v0.3.1 candidate and companion qualification policy
+remains tracked in [#703](https://github.com/MGYamada/Qleisli/issues/703).
+
+### Alpha snapshot scope
 
 The separately approved [alpha snapshot scope](../../release/alpha-scope-proposal.md)
 and [human approval](../../release/alpha-scope-approval.json), recorded in

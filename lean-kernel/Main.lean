@@ -23,6 +23,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 def main (args : List String) : IO UInt32 :=
   match args with
   | ["--verify-request"] => QleisliKernel.Cli.runVerificationRequest
+  | ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationStream
   | [artifact, requirement] =>
     if (QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isSome then
       QleisliKernel.Cli.usage

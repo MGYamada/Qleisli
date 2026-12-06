@@ -139,6 +139,8 @@ fn process(
         providers: BTreeMap::new(),
         instances: vec![],
         concrete_context: instances::Context::default(),
+        dormant_static_spans: BTreeMap::new(),
+        dormant_sites_by_owner: None,
         work: 0,
         checking: Some(entry),
         exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),

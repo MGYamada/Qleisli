@@ -1,0 +1,64 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_VERIFICATION_TRACE=1",
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/phase.qli",
+    "--target-openqasm=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/s.qasm",
+    "--max-gates=1",
+    "--max-t-gates=0",
+    "--lean-kernel=/private/tmp/qleisli-309-openqasm-realization-kernel",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-03T15:44:55Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "status": "checked",
+      "profile": "sized-unitary",
+      "contract": "composition",
+      "verification": {
+        "scope": "producer-consistency",
+        "request_origin": "producer",
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "checker_path": "/private/tmp/qleisli-309-openqasm-realization-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": true,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false,
+      "coefficient_paradigm": "R_infty",
+      "realization": {
+        "kind": "exact-openqasm-gate",
+        "target_profile": "openqasm3-canonical-ordered-gate-r8-v1",
+        "target_path": "/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/s.qasm",
+        "target_sha256": "sha256:e7b1970b3cc8c5be8ac56c1e38a2655e133065cc587cb64fa545899d1e9e2c3e",
+        "checker_path": "/private/tmp/qleisli-309-openqasm-realization-kernel",
+        "resource_counts": {
+          "wires": 1,
+          "gates": 1,
+          "t_gates": 0
+        },
+        "resource_limits": {
+          "gates": 1,
+          "t_gates": 0
+        },
+        "exact_work": 8735
+      },
+      "entry": "main::turn",
+      "ir_profile": "hierarchy",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  },
+  "stderr": "{\"format\":\"qleisli.verification-trace\",\"version\":1,\"route\":\"selected-source\",\"source_policy\":null,\"success\":true,\"diagnostic\":null,\"native_protocol\":\"qleisli.native-result 4\",\"product\":\"0.3.0\",\"requests\":[{\"request_sha256\":\"a2917730f9ab6601ec024727368f88d8ff8d4d14b5718188276b94bccb55e35a\",\"subject_sha256\":\"978de62db9892c912b77ce12596dbe84fefb39b84f958965df8e11a8ac6e733b\",\"obligation\":\"--hierarchy-coefficient-check\",\"edition\":2026,\"scope\":\"execution\",\"decision\":\"pending\",\"diagnostic\":null},{\"request_sha256\":\"ecf2e7ffc3902d71cc27f18acf970266cc5930daa4ce1e25153568d02177f501\",\"subject_sha256\":\"0b5034b47027b614b593e77f90f49b0d67e0596f7a3ecd3d6b1a86056dcbf278\",\"obligation\":\"--hierarchy-openqasm-check\",\"edition\":2026,\"scope\":\"execution\",\"decision\":\"realization-checked\",\"diagnostic\":null}],\"omitted\":0}\n"
+}

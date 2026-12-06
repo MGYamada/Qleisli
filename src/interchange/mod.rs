@@ -405,17 +405,17 @@ fn encode_caller(
     program: &RawProgram,
     interface: Option<&RootInterface>,
     encoder: Encoder,
-) -> Result<(Vec<u8>, native_packet::Caller)> {
+) -> Result<(Vec<u8>, Arc<native_packet::Caller>)> {
     let (root, encoder) = prepare_proposal(program, interface, encoder)?;
     let origin = execution_view::finite::caller::Origin::collect(
         program,
         interface,
         &encoder.canonical_evidence,
     )?;
-    let caller = native_packet::Caller {
+    let caller = Arc::new(native_packet::Caller {
         bytes: origin.describe()?,
         indices: origin.alias_indices(),
-    };
+    });
     Ok((finish_proposal(root, interface, encoder)?, caller))
 }
 
@@ -1221,10 +1221,8 @@ pub fn convert(
     bytes: &[u8],
     version: Version,
 ) -> Result<Vec<u8>> {
-    import(edition, bytes, None)?;
-    let output = convert_proposal(bytes, version)?;
-    import(edition, &output, None)?;
-    Ok(output)
+    let checked = native::Kernel::selected(edition)?.convert(bytes, version, None)?;
+    Ok(checked.artifact().to_vec())
 }
 
 /// Called only after an original artifact check; output still needs a fresh

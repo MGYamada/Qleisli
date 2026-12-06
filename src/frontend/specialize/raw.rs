@@ -97,6 +97,11 @@ impl CheckedSourceMeanings<'_> {
     pub fn lower_hierarchy(&self) -> Result<super::HierarchyProposal> {
         super::lower::lower_with_checked_meanings(self)
     }
+    /// Emit an ordinary composition with the actual checked finite nodes.
+    /// Whole-artifact acceptance still requires a fresh native decision.
+    pub fn lower_composition_hierarchy(&self) -> Result<super::HierarchyProposal> {
+        super::lower::lower_with_checked_meanings(self)
+    }
     /// Emit Raw only after independently checking the actual instruction
     /// intervals against the original finite requests. No accepted root is
     /// returned; the caller must still obtain a fresh whole-artifact decision.
@@ -1929,10 +1934,13 @@ fn lower_refined_with_control(
     lower_controlled_source(source, kernel, budget, meanings)
 }
 
-/// Every original obligation must occur in every retained concrete instance.
+/// Require a concrete interval for each original control obligation in each
+/// retained instance. Raw can discharge occurrence coverage when the checked
+/// source fold containing the call has no iterations on any visit.
 pub(super) fn control_subjects(
     source: &ElaboratedProgram,
     budget: &mut Budget,
+    allow_empty_folds: bool,
 ) -> Result<Vec<usize>> {
     use crate::frontend::{ast::QuantumAccess, check::ObligationKind};
     let span = source.definitions()[source.root()].span();
@@ -1946,7 +1954,7 @@ pub(super) fn control_subjects(
             "source control checking exceeds 1024 concrete definitions",
         ));
     }
-    let mut retained = BTreeMap::<_, Vec<BTreeSet<_>>>::new();
+    let mut retained = BTreeMap::<_, Vec<_>>::new();
     let mut subjects = Vec::new();
     for (id, definition) in source.definitions().iter().enumerate() {
         let mut calls = BTreeSet::new();
@@ -1962,7 +1970,10 @@ pub(super) fn control_subjects(
         if !calls.is_empty() {
             subjects.push(id);
         }
-        retained.entry(definition.original).or_default().push(calls);
+        retained
+            .entry(definition.original)
+            .or_default()
+            .push((calls, &definition.empty_fold_bodies));
     }
     for obligation in &checked.obligations {
         if !matches!(obligation.kind, ObligationKind::ControlSectors) {
@@ -1970,11 +1981,26 @@ pub(super) fn control_subjects(
         }
         let instances = retained.get(&obligation.definition);
         let mut covered = instances.is_some();
-        for calls in instances.into_iter().flatten() {
+        for (calls, empty_bodies) in instances.into_iter().flatten() {
             budget
                 .charge(1)
                 .map_err(|e| Error::new("limit", obligation.span, e.to_string()))?;
-            covered &= calls.contains(&(obligation.span.start, obligation.span.end));
+            if calls.contains(&(obligation.span.start, obligation.span.end)) {
+                continue;
+            }
+            let mut in_empty_fold = false;
+            if allow_empty_folds {
+                for &(start, end) in *empty_bodies {
+                    budget
+                        .charge(1)
+                        .map_err(|e| Error::new("limit", obligation.span, e.to_string()))?;
+                    if start <= obligation.span.start && obligation.span.end <= end {
+                        in_empty_fold = true;
+                        break;
+                    }
+                }
+            }
+            covered &= in_empty_fold;
         }
         if !covered {
             let original = checked.resolution.declaration(obligation.definition);
@@ -1993,7 +2019,7 @@ fn lower_controlled_source(
     budget: &mut Budget,
     meanings: Arc<Vec<CheckedMeaning>>,
 ) -> Result<RawSourceProposal> {
-    let subjects = control_subjects(source, budget)?;
+    let subjects = control_subjects(source, budget, true)?;
     for subject in subjects {
         // Check each specialization, not just one representative per source
         // declaration. Zero-count providers still retain their original body.
@@ -2378,20 +2404,23 @@ fn lower_inner_profile(
                     emitter.raw.registers.values().next().ok_or_else(|| {
                         invalid(root.span(), "missing unary source output register")
                     })?;
-                Some(
-                    UnitaryBoundary::new(
-                        interface.input,
-                        raw.quantum_inputs[0].clone(),
-                        QuantumPort {
-                            token: output.token,
-                            wires: output.wires.clone(),
-                            shape: BasisShape {
-                                bits: output.wires.len() as u8,
-                            },
+                match UnitaryBoundary::new(
+                    interface.input,
+                    raw.quantum_inputs[0].clone(),
+                    QuantumPort {
+                        token: output.token,
+                        wires: output.wires.clone(),
+                        shape: BasisShape {
+                            bits: output.wires.len() as u8,
                         },
-                    )
-                    .map_err(|e| invalid(root.span(), &e.to_string()))?,
-                )
+                    },
+                ) {
+                    Ok(boundary) => Some(boundary),
+                    // Whole-space Meaning uses the finite profile. Raw source
+                    // replay above checks each actual control interval locally.
+                    Err(error) if error.code == "limit" => None,
+                    Err(error) => return Err(invalid(root.span(), &error.to_string())),
+                }
             } else {
                 None
             }

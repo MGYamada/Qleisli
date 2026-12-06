@@ -92,6 +92,18 @@ class MaintenanceRefusalTests(unittest.TestCase):
             whole.return_value = dict(status="forbidden")
             with self.assertRaises(ValueError):
                 maintenance.cumulative(head)
+            whole.return_value = dict(status="allowed")
+            for ref, base in ((maintenance.FOLLOW_UP_REF, maintenance.FOLLOW_UP_BASE),
+                              (maintenance.SCALAR_REF, maintenance.SCALAR_BASE)):
+                with self.subTest(ref=ref):
+                    counted.return_value = dict(base=base, head=head, merge_base=base)
+                    report = maintenance.cumulative(head, ref=ref)
+                    counted.assert_called_with(maintenance.ROOT, base, head)
+                    references.assert_called_with(maintenance.ROOT, base, head)
+                    self.assertEqual(report["base"], base)
+                    counted.return_value["merge_base"] = maintenance.BASE
+                    with self.assertRaisesRegex(ValueError, "head must include the checked main base"):
+                        maintenance.cumulative(head, ref=ref)
 
     def test_actual_lean_version_requires_exact_pinned_version_line(self):
         maintenance.lean_version(b"Lean (version 4.30.0, x86_64-unknown-linux-gnu, commit reviewed, Release)\n")
@@ -195,7 +207,8 @@ class MaintenanceRefusalTests(unittest.TestCase):
                 "refs/heads/codex/beta-215-inline-coherent-arms",
                 "refs/heads/codex/beta-76-original-static-fold",
                 "refs/heads/codex/beta-29-original-access", "refs/heads/codex/review-679",
-                "refs/heads/codex/qleisli-030-stable")
+                "refs/heads/codex/qleisli-030-stable", "refs/heads/codex/v031-follow-up",
+                "refs/heads/codex/rinf-lean-normalization-339", "refs/heads/codex/v031-integrated-339")
         self.assertEqual(maintenance.HOSTED_REFS, frozenset(refs))
         workflow = "MGYamada/Qleisli/.github/workflows/current-proof-records.yml@"
         for ref in refs:

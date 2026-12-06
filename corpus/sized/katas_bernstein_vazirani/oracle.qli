@@ -1,0 +1,29 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Adapted from the pinned QuantumKatas Oracle_ProductFunction_Reference.
+
+use std::gate::{cnot, z};
+
+/// XOR the parity of query coordinates in [first,end) into answer.
+pub unitary fn parity_into[const n: Nat, const first: Nat, const end: Nat](
+    query: Q<Bits<n>>,
+    answer: Q<Bit>,
+) -> (Q<Bits<n>>, Q<Bit>) requires first <= end, end <= n {
+    qfor static k in first..end carry pair = (query, answer) {
+        let (query, answer) = pair;
+        let (bit, rest) = take_bit[n,k](query);
+        let (bit, answer) = cnot(bit, answer);
+        yield (put_bit[n,k](bit, rest), answer);
+    }
+}
+
+/// The phase kicked back by parity_into with an answer prepared in |->.
+pub unitary fn parity_phase[const n: Nat, const first: Nat, const end: Nat](
+    query: Q<Bits<n>>,
+) -> Q<Bits<n>> requires first <= end, end <= n {
+    qfor static k in first..end carry query = query {
+        let (bit, rest) = take_bit[n,k](query);
+        yield put_bit[n,k](z(bit), rest);
+    }
+}

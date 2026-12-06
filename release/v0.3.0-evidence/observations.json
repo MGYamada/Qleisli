@@ -1,0 +1,713 @@
+{
+  "actions_artifacts": [
+    {
+      "bytes": 83245216,
+      "commit": "5373fd311c35ea29875fa37e5f33cee0a9119827",
+      "expires": "2027-02-20T09:30:13Z",
+      "id": 14749832736,
+      "name": "distribution-package-5373fd311c35ea29875fa37e5f33cee0a9119827-1",
+      "package_payload_members_recorded_by_digest": {
+        "qleisli-distribution-artifacts-6pig8z0z/qleisli-0.3.0-source.tar": {
+          "bytes": 212254720,
+          "sha256": "3aa848e734c4320eec041618a220dfda43f50b6737bf56c1488e19f997f2b6ed"
+        },
+        "qleisli-distribution-artifacts-6pig8z0z/qleisli-0.3.0.crate": {
+          "bytes": 9973696,
+          "sha256": "5c5bd01757f8b9f7dc72b4ffd1d72afb96a2c311e9ffa907f8dfde7edaa3c36e"
+        }
+      },
+      "retained": "earlier-package-reports.zip",
+      "run": 45007847277,
+      "sha256": "05fee718034e562ef2e05cd0255f4d7768d4e240d359841146fa87120fcde8a1",
+      "source": "https://github.com/MGYamada/Qleisli/actions/runs/45007847277/artifacts/14749832736"
+    },
+    {
+      "bytes": 845265,
+      "commit": "5373fd311c35ea29875fa37e5f33cee0a9119827",
+      "expires": "2027-02-20T09:30:13Z",
+      "id": 14751149285,
+      "name": "distribution-5373fd311c35ea29875fa37e5f33cee0a9119827-1",
+      "retained": "actions-14751149285.zip",
+      "run": 45007847277,
+      "sha256": "1b60f5922f184eaa18ee72e8435013e8ddd1b481647a3e77ac877f76550be9b9",
+      "source": "https://github.com/MGYamada/Qleisli/actions/runs/45007847277/artifacts/14751149285"
+    },
+    {
+      "bytes": 495507,
+      "commit": "5373fd311c35ea29875fa37e5f33cee0a9119827",
+      "expires": "2027-02-20T09:30:13Z",
+      "id": 14751241982,
+      "name": "native-comparisons-5373fd311c35ea29875fa37e5f33cee0a9119827-1",
+      "retained": "actions-14751241982.zip",
+      "run": 45007847277,
+      "sha256": "3dfa51650bd95942c07e56d59fac474e337af055d42400e09bda8f00b179dbba",
+      "source": "https://github.com/MGYamada/Qleisli/actions/runs/45007847277/artifacts/14751241982"
+    },
+    {
+      "bytes": 616,
+      "commit": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+      "expires": "2027-02-20T13:45:02Z",
+      "id": 14762026954,
+      "name": "stable-pre-tag-c0bbd76238a773b3c532611782fe9d46fc2750be-1",
+      "retained": "actions-14762026954.zip",
+      "run": 45029110449,
+      "sha256": "e24d521ca0df5318fe3f54ec74ed0e1c1973cc0dd32c3a408d5da667f0f98a7e",
+      "source": "https://github.com/MGYamada/Qleisli/actions/runs/45029110449/artifacts/14762026954"
+    },
+    {
+      "bytes": 495664,
+      "commit": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+      "expires": "2027-02-20T16:10:45Z",
+      "id": 14765099796,
+      "name": "native-comparisons-c0bbd76238a773b3c532611782fe9d46fc2750be-1",
+      "retained": "actions-14765099796.zip",
+      "run": 45042353176,
+      "sha256": "34725816688727513a9e671bf28978216ca66e89967673fe1418f00f4d5385df",
+      "source": "https://github.com/MGYamada/Qleisli/actions/runs/45042353176/artifacts/14765099796"
+    }
+  ],
+  "format": 1,
+  "github_release": {
+    "assets": [
+      {
+        "digest": "sha256:e2bcc9b91ca6bf6de758f64c6c3a8f0fc57f7126ee027ae2d37f1ee378882bfa",
+        "id": 780080842,
+        "name": "qleisli-0.3.0-source.tar",
+        "size": 213032960
+      },
+      {
+        "digest": "sha256:189b20a1d655c619a1dfa7b1fc013a63d3e32b7981bbc8e71062473b3b0f9918",
+        "id": 780080832,
+        "name": "qleisli-0.3.0-validation-evidence.zip",
+        "size": 1001605
+      },
+      {
+        "digest": "sha256:d749a9371d117c728deb27c44f9d06419deb2118a5339e583b51c1653713bd3d",
+        "id": 780080843,
+        "name": "qleisli-0.3.0.crate",
+        "size": 9978824
+      },
+      {
+        "digest": "sha256:4281960c9654e07bf17bd6d3bdb36fb5ff652533f1e624180d1e10db72bbe67b",
+        "id": 780080839,
+        "name": "qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz",
+        "size": 32393101
+      },
+      {
+        "digest": "sha256:60491becea0d92f99a95e5554cf662ec1d0012a28c3e218a067183dd4e74c764",
+        "id": 780080855,
+        "name": "qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz.sha256",
+        "size": 115
+      },
+      {
+        "digest": "sha256:1e3c4e146e445283065dc5dee83321d984540bff0b538d4527f5e3db320fd9da",
+        "id": 780080859,
+        "name": "qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz",
+        "size": 35908252
+      },
+      {
+        "digest": "sha256:2d42018c83c44e1665bf7773bac3a7903157281e1962262ac8d99a53258cfa16",
+        "id": 780080879,
+        "name": "qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz.sha256",
+        "size": 119
+      },
+      {
+        "digest": "sha256:4461adc929a6d86a03d1f392325de7a6fae0d1af37c5a6be19c0686fbeebb6e5",
+        "id": 780080899,
+        "name": "release-validation.json",
+        "size": 2789
+      },
+      {
+        "digest": "sha256:38efee605fa87db44380c841671e734f6a5fdd09c2f8f6194c918aee7ed3b713",
+        "id": 780080844,
+        "name": "SHA256SUMS",
+        "size": 853
+      }
+    ],
+    "published_at": "2026-11-22T18:47:19Z",
+    "tag_name": "v0.3.0"
+  },
+  "observed_on": "2026-12-02",
+  "workflow_runs": [
+    {
+      "jobs": [
+        {
+          "completed_at": "2026-11-22T13:50:00Z",
+          "conclusion": "success",
+          "id": 137228540389,
+          "name": "changes",
+          "started_at": "2026-11-22T13:45:05Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:58:31Z",
+          "conclusion": "success",
+          "id": 137229877120,
+          "name": "check-macos-source",
+          "started_at": "2026-11-22T13:50:04Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:23:44Z",
+          "conclusion": "success",
+          "id": 137229877125,
+          "name": "check-rust-remaining",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:44:44Z",
+          "conclusion": "success",
+          "id": 137229877130,
+          "name": "check-rust-differential",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:45:44Z",
+          "conclusion": "success",
+          "id": 137229877145,
+          "name": "check-rust-msrv-remaining",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:44:10Z",
+          "conclusion": "success",
+          "id": 137229877151,
+          "name": "check-rust-msrv-differential",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T13:52:43Z",
+          "conclusion": "success",
+          "id": 137229877164,
+          "name": "check-qptl",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:01:57Z",
+          "conclusion": "success",
+          "id": 137229877168,
+          "name": "check-docs",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:10:47Z",
+          "conclusion": "success",
+          "id": 137229877175,
+          "name": "check-lean",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:18:09Z",
+          "conclusion": "success",
+          "id": 137229877187,
+          "name": "check-lean-kernel",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:11:12Z",
+          "conclusion": "success",
+          "id": 137229877222,
+          "name": "check-interop",
+          "started_at": "2026-11-22T13:50:04Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:06:30Z",
+          "conclusion": "success",
+          "id": 137229877231,
+          "name": "check-distribution-package",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T13:50:52Z",
+          "conclusion": "success",
+          "id": 137229877308,
+          "name": "check-julia",
+          "started_at": "2026-11-22T13:50:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:01:58Z",
+          "conclusion": "skipped",
+          "id": 137233081249,
+          "name": "deploy-pages",
+          "started_at": "2026-11-22T14:01:58Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T14:46:00Z",
+          "conclusion": "success",
+          "id": 137245314921,
+          "name": "check-rust-msrv",
+          "started_at": "2026-11-22T14:45:47Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:00Z",
+          "conclusion": "success",
+          "id": 137256124593,
+          "name": "check-rust",
+          "started_at": "2026-11-22T15:23:47Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:25Z",
+          "conclusion": "success",
+          "id": 137256201165,
+          "name": "check-distribution",
+          "started_at": "2026-11-22T15:24:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:36:02Z",
+          "conclusion": "success",
+          "id": 137256323058,
+          "name": "stable-companion-host (ubuntu-24.04, x86_64-unknown-linux-musl, x86_64-unknown-linux-gnu, check-l...",
+          "started_at": "2026-11-22T15:24:29Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:30:21Z",
+          "conclusion": "success",
+          "id": 137256323062,
+          "name": "stable-companion-host (macos-15, aarch64-apple-darwin, aarch64-apple-darwin, check-macos-source)",
+          "started_at": "2026-11-22T15:24:29Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:02:39Z",
+          "conclusion": "success",
+          "id": 137256323065,
+          "name": "stable-companion-host (macos-15-intel, x86_64-apple-darwin)",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:37Z",
+          "conclusion": "success",
+          "id": 137256323131,
+          "name": "rust",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:35Z",
+          "conclusion": "success",
+          "id": 137256323163,
+          "name": "rust-msrv",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:36Z",
+          "conclusion": "success",
+          "id": 137256323184,
+          "name": "lean-kernel",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:39Z",
+          "conclusion": "success",
+          "id": 137256323205,
+          "name": "interop",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:37Z",
+          "conclusion": "success",
+          "id": 137256323222,
+          "name": "lean",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:36Z",
+          "conclusion": "success",
+          "id": 137256323230,
+          "name": "macos-source",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:36Z",
+          "conclusion": "success",
+          "id": 137256323248,
+          "name": "distribution",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T15:24:36Z",
+          "conclusion": "success",
+          "id": 137256323253,
+          "name": "docs",
+          "started_at": "2026-11-22T15:24:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:02:52Z",
+          "conclusion": "success",
+          "id": 137267053905,
+          "name": "check-stable-companion",
+          "started_at": "2026-11-22T16:02:42Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:03:23Z",
+          "conclusion": "success",
+          "id": 137267117094,
+          "name": "release-readiness",
+          "started_at": "2026-11-22T16:02:56Z",
+          "status": "completed"
+        }
+      ],
+      "readiness_result": {
+        "admitted": 2,
+        "context": {
+          "attempt": "1",
+          "commit": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+          "event": "workflow_dispatch",
+          "repository": "MGYamada/Qleisli",
+          "run_id": "45029110449",
+          "tree": "7469dafe42252ed852576f0fca2594e5a0fbfed3"
+        },
+        "format": "qleisli.release-readiness",
+        "identities": {
+          "edition": "2026",
+          "native_protocol": "qleisli.native-result 4",
+          "qrate_schema": 2
+        },
+        "pending": 4,
+        "product_version": "0.3.0",
+        "publication": "not-authorized-or-performed",
+        "release_scope": "complete-reviewed-feature-requirements",
+        "stable_pre_tag": {
+          "baseline_sha256": "00f95429a72489e3bdd2b41f20dc7859d53d25ece050496eae16119db419c53b",
+          "companion_commit": "b4010e93d14c27b755b3c72e6f02ec78fae4436c",
+          "context": {
+            "attempt": "1",
+            "commit": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+            "event": "workflow_dispatch",
+            "repository": "MGYamada/Qleisli",
+            "run_id": "45029110449",
+            "tree": "7469dafe42252ed852576f0fca2594e5a0fbfed3"
+          },
+          "format": "qleisli.stable-pre-tag",
+          "identities": {
+            "edition": "2026",
+            "native_protocol": "qleisli.native-result 4",
+            "qrate_schema": 2
+          },
+          "product_version": "0.3.0",
+          "requirements_base": "d0d73c48f6efe10d68a95387e9d22ad78dc62524",
+          "supplement_sha256": "beb43240bf8f1d254e1feec956bce739d9500955f27ec9ea803144ebfc20c781",
+          "version": 1
+        },
+        "status": "ready-scoped-candidate",
+        "version": 1
+      },
+      "run": {
+        "conclusion": "success",
+        "created_at": "2026-11-22T13:45:01Z",
+        "event": "workflow_dispatch",
+        "head_branch": "main",
+        "head_sha": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+        "id": 45029110449,
+        "path": ".github/workflows/ci.yml",
+        "run_attempt": 1,
+        "status": "completed",
+        "updated_at": "2026-11-22T16:03:24Z"
+      }
+    },
+    {
+      "jobs": [
+        {
+          "completed_at": "2026-11-22T16:14:33Z",
+          "conclusion": "success",
+          "id": 137269386090,
+          "name": "changes",
+          "started_at": "2026-11-22T16:10:48Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:29:36Z",
+          "conclusion": "success",
+          "id": 137270483378,
+          "name": "check-interop",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:17:05Z",
+          "conclusion": "success",
+          "id": 137270483413,
+          "name": "check-macos-source",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:23:56Z",
+          "conclusion": "success",
+          "id": 137270483426,
+          "name": "check-docs",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:17:21Z",
+          "conclusion": "success",
+          "id": 137270483431,
+          "name": "check-qptl",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:29:53Z",
+          "conclusion": "success",
+          "id": 137270483439,
+          "name": "check-distribution-package",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:07:56Z",
+          "conclusion": "success",
+          "id": 137270483451,
+          "name": "check-rust-differential",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:17:26Z",
+          "conclusion": "success",
+          "id": 137270483453,
+          "name": "check-rust-remaining",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:05:11Z",
+          "conclusion": "success",
+          "id": 137270483457,
+          "name": "check-rust-msrv-remaining",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:15:46Z",
+          "conclusion": "success",
+          "id": 137270483460,
+          "name": "check-julia",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:44:44Z",
+          "conclusion": "success",
+          "id": 137270483478,
+          "name": "check-lean",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:09:39Z",
+          "conclusion": "success",
+          "id": 137270483483,
+          "name": "check-rust-msrv-differential",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:09Z",
+          "conclusion": "success",
+          "id": 137270483556,
+          "name": "check-lean-kernel",
+          "started_at": "2026-11-22T16:14:36Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T16:23:56Z",
+          "conclusion": "skipped",
+          "id": 137273246447,
+          "name": "deploy-pages",
+          "started_at": "2026-11-22T16:23:56Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:09:56Z",
+          "conclusion": "success",
+          "id": 137286276056,
+          "name": "check-rust-msrv",
+          "started_at": "2026-11-22T17:09:42Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:17:43Z",
+          "conclusion": "success",
+          "id": 137288525623,
+          "name": "check-rust",
+          "started_at": "2026-11-22T17:17:29Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:18:04Z",
+          "conclusion": "success",
+          "id": 137288605336,
+          "name": "check-distribution",
+          "started_at": "2026-11-22T17:17:45Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:52:52Z",
+          "conclusion": "success",
+          "id": 137296748865,
+          "name": "stable-companion-host (macos-15, aarch64-apple-darwin, aarch64-apple-darwin, check-macos-source)",
+          "started_at": "2026-11-22T17:46:13Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T18:00:06Z",
+          "conclusion": "success",
+          "id": 137296748870,
+          "name": "stable-companion-host (ubuntu-24.04, x86_64-unknown-linux-musl, x86_64-unknown-linux-gnu, check-l...",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:19Z",
+          "conclusion": "success",
+          "id": 137296748893,
+          "name": "rust",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:22Z",
+          "conclusion": "success",
+          "id": 137296748910,
+          "name": "rust-msrv",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:21Z",
+          "conclusion": "success",
+          "id": 137296748918,
+          "name": "lean-kernel",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:20Z",
+          "conclusion": "success",
+          "id": 137296748939,
+          "name": "lean",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T18:40:48Z",
+          "conclusion": "success",
+          "id": 137296748943,
+          "name": "stable-companion-host (macos-15-intel, x86_64-apple-darwin)",
+          "started_at": "2026-11-22T17:46:14Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:30Z",
+          "conclusion": "success",
+          "id": 137296748987,
+          "name": "distribution",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:20Z",
+          "conclusion": "success",
+          "id": 137296748990,
+          "name": "docs",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:25Z",
+          "conclusion": "success",
+          "id": 137296748999,
+          "name": "macos-source",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T17:46:20Z",
+          "conclusion": "success",
+          "id": 137296749000,
+          "name": "interop",
+          "started_at": "2026-11-22T17:46:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T18:41:01Z",
+          "conclusion": "success",
+          "id": 137312634776,
+          "name": "check-stable-companion",
+          "started_at": "2026-11-22T18:40:51Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-11-22T18:41:32Z",
+          "conclusion": "success",
+          "id": 137312693511,
+          "name": "release-readiness",
+          "started_at": "2026-11-22T18:41:04Z",
+          "status": "completed"
+        }
+      ],
+      "readiness_result": {
+        "admitted": 2,
+        "context": {
+          "attempt": "1",
+          "commit": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+          "event": "push",
+          "repository": "MGYamada/Qleisli",
+          "run_id": "45042353176",
+          "tree": "7469dafe42252ed852576f0fca2594e5a0fbfed3"
+        },
+        "format": "qleisli.release-readiness",
+        "identities": {
+          "edition": "2026",
+          "native_protocol": "qleisli.native-result 4",
+          "qrate_schema": 2
+        },
+        "pending": 4,
+        "product_version": "0.3.0",
+        "publication": "not-authorized-or-performed",
+        "release_scope": "complete-reviewed-feature-requirements",
+        "status": "ready-scoped-candidate",
+        "version": 1
+      },
+      "run": {
+        "conclusion": "success",
+        "created_at": "2026-11-22T16:10:44Z",
+        "event": "push",
+        "head_branch": "v0.3.0",
+        "head_sha": "c0bbd76238a773b3c532611782fe9d46fc2750be",
+        "id": 45042353176,
+        "path": ".github/workflows/ci.yml",
+        "run_attempt": 1,
+        "status": "completed",
+        "updated_at": "2026-11-22T18:41:33Z"
+      }
+    }
+  ]
+}

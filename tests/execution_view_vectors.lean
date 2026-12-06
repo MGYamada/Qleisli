@@ -136,7 +136,7 @@ private def gateCases (input : ByteArray) (description : Value) : IO Nat := do
         refusals := refusals+1
   viewRejected original "QDV1".toUTF8 .invalidView
   viewRejected "QLV0".toUTF8 supplied .packet
-  viewRejected (packet "invalid QIRF".toUTF8) supplied (.native .invalid)
+  viewRejected (packet "invalid QIRF".toUTF8) supplied (.native .format)
   match (QleisliKernel.Protocol.Validity.check original).run 0 with
   | (.error error,remaining) =>
     match (CheckedFinite.check original supplied).run 0 with
@@ -387,7 +387,8 @@ private def refusalCase (path : System.FilePath) (expected : QleisliKernel.Finit
   let original := packet artifact.compress.toUTF8 request.compress.toUTF8
   match (QleisliKernel.Protocol.NativeContract.checkRetained original).run 10000000 with
   | (.error actual,_) => unless actual == expected do
-      throw (IO.userError ("preserved authoring refusal changed: " ++ path.toString))
+      throw (IO.userError ("preserved authoring refusal changed: " ++ path.toString ++
+        " expected " ++ reprStr expected ++ ", got " ++ reprStr actual))
   | (.ok _,_) => throw (IO.userError ("preserved refused contract accepted: " ++ path.toString))
 
 def main (args : List String) : IO Unit := do
@@ -457,6 +458,6 @@ def main (args : List String) : IO Unit := do
   contractCases contractPath
   completeContractCases contractPath completeContractPath
   callerCases callerPath callerRefusal
-  refusalCase firstRefusal .invalid
+  refusalCase firstRefusal .format
   refusalCase secondRefusal .equation
   IO.println "preserved original contract authoring refusals: 2 rechecked"

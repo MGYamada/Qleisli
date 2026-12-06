@@ -594,17 +594,16 @@ The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.
 
-The **bundled library** is the set of eight ordinary source modules that the
-compiler embeds under `std::`. It has 26 public definitions, six transparent
-prelude reexports and five private helpers. The helpers serve reflection,
-scalar phase, parameterized phase, packed CNOT and fixed Bit identity.
+The **bundled library** is the set of seven ordinary source modules that the
+compiler embeds under `std::`. It has 25 public definitions, six transparent
+prelude reexports and four private helpers. The helpers serve reflection,
+parameterized phase, the Fourier phase gradient and packed CNOT.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |
-| `std::basis`, `stdlib/src/basis.qli` | `xor2`, `and2` | Total finite ordinary maps of basis labels. Neither is injective over its two-input domain. A coherent enclosing construction must meet its own obligations. |
-| `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft2`, `qft3` | Ordered H tensor H. Positive finite Fourier phase, with the first leaf least significant and the output reversal included. No auxiliary and no promise about the input state. The Fourier interfaces have fixed width. |
+| `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft`, `qft2`, `qft3` | Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters. |
 | `std::reflection`, `stdlib/src/reflection.qli` | `reflect_uniform2` | Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private `nonzero2` is a normal basis helper. Hadamard comes from ordinary transform source. |
-| `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T controls a scalar phase on a zero-width Unit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
+| `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T applies `phase[1,3]` to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
 | `std::state`, `stdlib/src/state.qli` | `init0`, `reset` | `init0` is the ordinary explicit singleton-to-Bit preparation. `reset` is an observing discard followed by a preparation. The original owner, the phase and the complete reference instrument are retained. |
 | `std::structure`, `stdlib/src/structure.qli` | `permute_axes`, `transpose_axes`, `empty`, `consume_empty` | The structural two-axis map `[1,0]` and statically indexed register transpositions, with exact phase +1 and no physical gate instructions. The explicit introduction and the explicit elimination of a zero-width Bits owner use singleton basis maps. |
 | `std::measurement`, `stdlib/src/measurement.qli` | `measure_x`, `measure_z2`, `parity_zz` | Complete destructive X and Z instruments and a nondestructive data-parity measurement, with their original owner and result trees and their reference behavior. |
@@ -663,7 +662,7 @@ The project route reports every import that fails to resolve with the code
 `project`. The selected-entry route reports the class that the rule names.
 
 > **Implementation note.** `src/frontend/source.rs::BundledRegistry` embeds
-> the eight sources and their fixed manifest. Both loaders retain the complete
+> the seven sources and their fixed manifest. Both loaders retain the complete
 > original sources, their provenance and their original ASTs. Each loader
 > checks the bundled bytes under its own byte policy before it parses or
 > copies them.
@@ -686,7 +685,7 @@ records the predicates, the native modes and the theorem limits of each path.
 | Explicit module-map source: `frontend::compile::ParsedProgram`, internal `frontend::specialize` | Closes explicit bindings, retains original source identities and selects a concrete profile before checking. The Fourier and QPE recognizers discover candidates only. | Ordinary Raw checking, or the required dedicated hierarchy or request gate. A failed check cannot select another route. | Source-step comparisons and finite contract lemmas, each within its bounded scope. | Runs the checked selected root. `emit-proposal` emits untrusted data. | Retain the module, entry and binding identity and the supported finite and hierarchical contracts. The retired public sized namespace is not restored. |
 | Flat Raw IR and QIRF: `ir::RawProgram`, `interchange::{native,codec}` | Constructs original operations, evidence DAGs and versioned bytes. | `Kernel` checks the submitted root and dependencies and, for execution, the complete retained QLV3/QDV1 view. | Independent Raw and Observation meanings and the ordinary native bridge theorems. | Consumes the exact checked graph. Output validity alone is not translation preservation. | Retain the published flat IR and the QIRF profiles `finite-v0` and `finite-meaning-v1`, or publish an explicit versioned mapping before changing them. |
 | Finite contracts and leaves: `contract`, `finite_leaf`, `pure_leaf` | Constructs independent requested equations and untrusted implementation candidates. | The native contract gate binds the original bodies, complete interfaces, encodings and exact equations. | Library and operator equations and arbitrary-reference lemmas, under their stated premises. | A private checked contract is usable only for its retained artifacts and capabilities. | Preserve the distinctions between a square leaf, a rectangular pure leaf, and an encoded or control contract. No substitution by equal width or by effect. |
-| Hierarchy inspection: `interchange::hierarchical::Kernel::inspect_native` | Produces the hierarchy and the finite obligations. | `--hierarchy-pending` checks the conditional structure and the required finite leaves. | Structural and finite bridges. The complete analytic operator composition is a separate obligation. | Inspection alone grants no execution. Running requires a fresh comparison of the execution-scope view. | Preserve this distinct request-free scope and its original root and dependency identity. |
+| Hierarchy inspection: `interchange::hierarchical::Kernel::inspect_native` | Produces the hierarchy and the finite obligations. | The hierarchy inspection request selects `--hierarchy-pending` and checks the conditional structure and the required finite leaves. | Structural and finite bridges. The complete analytic operator composition is a separate obligation. | Inspection alone grants no execution. Running requires a fresh comparison of the execution-scope view. | Preserve this distinct request-free scope and its original root and dependency identity. |
 | Hierarchy composition request: `check_against_native` | Proposes a graph and a separately supplied composition request. | `--hierarchy-request-pending` checks the root, the leaves and the requested pairs. | Generic composition equations under stated premises. Producer consistency is not source preservation. | Retains and executes the same pair of graph and request. | Preserve the request grammar, the ordered ports and the finite obligations. |
 | Hierarchy control request: internal `check_against_native_with_controls`, for selected pure source with `ctrl` calls | Replays the original `ctrl` calls. Proposes the graph, the composition request and, for each call, its node index, ordered basis forest and control roles. | `--hierarchy-control-pending` checks the root, the leaves, the requested pairs and the control obligations in one invocation. It requires an execution view. | `ControlAccess.check_bound` binds the native sector predicate to the executable action of the selected node. Source occurrence replay and the general source and resource correspondence have separate scopes. | Retains and executes the same graph and request with the same control obligations. | No decision records a compatibility responsibility for this path. |
 | Hierarchy Fourier request: the Fourier branch of `check_against_native` | Rust and Python factoring proposes the original trace and the Fourier request. | `--hierarchy-fourier-pending` checks the root, the leaves and the Hadamard obligations. | Fourier mathematics belongs to the library and proof role. The specialized bridges stay in the build. | Uses the retained checked graph. It grants no QFT primitive. | Preserve the exact phase, the axes and the profile limits until a reviewed generic replacement exists. |
@@ -952,18 +951,13 @@ the adapter reports.
   type nodes or more than 64 levels (`limit`).
 - Aggregate type, width, depth, work and native limits also apply.
 - A refusal of an adapter never retries through a retired route.
-- The selected loader reserves all eight bundled module slots and counts
+- The selected loader reserves all seven bundled module slots and counts
   their bytes toward its aggregate limit. The finite loader has separate
   bounded and explicit legacy byte policies and local limits on filesystem
   discovery.
-- Generic QFT completion and the correspondence between fixed and generic
-  forms are outside all of v0.3.0 and the current goal. The role assignment
-  adds no generic QFT to the 0.3.0 scope and claims no completed independent
-  library decomposition.
-- The consolidation of the specialized Fourier and QPE components, a generic
-  prototype and the migration of the compatibility paths are planned work.
-  The common frontend of 0.3.0 and its specified namespace migration are
-  separate from that work.
+- In v0.3.1, the standard library provides the canonical sized
+  [`std::transform::qft[n]`](stdlib.md#stdtransform). Its fixed-size adapters
+  and the inverse Fourier stage of checked QPE share that implementation.
 
 The project separates code, tests, proof, preservation and specification
 review:

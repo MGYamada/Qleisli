@@ -19,10 +19,32 @@ def identityValid (identity : Identity) : Bool :=
     identity.sources.length ≤ 128 && (identity.sources.map Prod.fst).eraseDups.length == identity.sources.length &&
     identity.sources.all (fun entry => entry.1.utf8ByteSize ≤ 4096) && identityBytes identity ≤ 1048576
 
+/-- Preserve the preflight predicate and classify its failure. The classifier
+is evaluated only on rejection. -/
+def guardClassified (accepted : Bool) (failure : Unit → Finite.Error) : WorkM Unit :=
+  guard accepted (if accepted then .invalid else failure ())
+
+def checkIdentity (identity : Identity) : WorkM Unit :=
+  guardClassified (identityValid identity) fun _ =>
+    if identity.implementation.isEmpty || identity.specification.isEmpty ||
+        (identity.sources.length ≤ 128 &&
+          (identity.sources.map Prod.fst).eraseDups.length != identity.sources.length) then
+      .invalid
+    else .limit
+
+/-- Interface errors are independent of the size of the declared basis. -/
+def unaryInterface (signature : Basis) (effect : Semantics.Raw.Effect)
+    (inputs : List Port) (outputs : List Nat) : Bool :=
+  effect == .unitary && outputs.length == 1 &&
+    match inputs with
+    | [port] => port.bits == width signature && port.wires.length == width signature
+    | _ => false
+
 def stepBounded (step : Step) : Bool :=
-  step.controls.length ≤ 6 && match step.action with
-    | .monomial axes permutation phases => axes.length ≤ 6 && permutation.length ≤ 64 && phases.length ≤ 64
-    | .contract axes _ _ => axes.length ≤ 6
+  step.controls.length ≤ Exact.maxDenseBits && match step.action with
+    | .monomial axes permutation phases => axes.length ≤ Exact.maxDenseBits &&
+      permutation.length ≤ Exact.maxDimension && phases.length ≤ Exact.maxDimension
+    | .contract axes _ _ => axes.length ≤ Exact.maxDenseBits
     | _ => true
 
 def operationBounded : Op → Bool
@@ -32,7 +54,7 @@ def operationBounded : Op → Bool
     ancilla.length ≤ 6 && function.length ≤ 64 && uses.length ≤ 1024 && logical.length ≤ 1024 &&
       (uses ++ logical).all stepBounded
   | .quantumIf _ _ _ _ zero one => zero.length + one.length ≤ 1024
-  | .liftBasis _ _ wires table => wires.length ≤ 6 && table.length ≤ 64
+  | .liftBasis _ _ wires table => wires.length ≤ Exact.maxDenseBits && table.length ≤ Exact.maxDimension
   | .computeUseUncompute _ _ targets ancilla function uses =>
     targets.length ≤ 6 && ancilla.length ≤ 6 && function.length ≤ 64 && uses.length ≤ 1024 &&
       uses.all (fun use => match use with
@@ -131,9 +153,14 @@ def depth (previous : List Receipt) (input : Input) : Nat :=
 
 def checkEntry (previous : List Receipt) (input : Input) (required : Binding) : WorkM Receipt := do
   guard (input == required) .request
-  guard (identityValid input.identity) .limit
+  checkIdentity input.identity
   exactWork (Exact.charge (identityBytes input.identity))
-  guard (preflight input.body.signature input.body.implementation && preflight input.body.signature input.body.specification) .limit
+  guardClassified (preflight input.body.signature input.body.implementation &&
+      preflight input.body.signature input.body.specification) fun _ =>
+    let compatible (program : Program) :=
+      unaryInterface input.body.signature program.effect program.inputs program.outputs
+    if compatible input.body.implementation && compatible input.body.specification then .limit
+    else .invalid
   let height := depth previous input
   guard (height ≤ 32) .limit
   let dependencies := previous.map Receipt.dependency

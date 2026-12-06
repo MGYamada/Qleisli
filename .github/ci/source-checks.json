@@ -43,6 +43,18 @@
         ],
         [
           "python3",
+          "scripts/test_check_qleisli_sources.py"
+        ],
+        [
+          "python3",
+          "scripts/test_stage_stdlib_api.py"
+        ],
+        [
+          "python3",
+          "scripts/test_assemble_release_site.py"
+        ],
+        [
+          "python3",
           "scripts/test_ci_rust_producers.py"
         ],
         [
@@ -688,6 +700,8 @@
           "--test",
           "review_v028",
           "--test",
+          "rinf_scalar",
+          "--test",
           "runtime_parameter_patterns",
           "--test",
           "rust_boundary_diagnostics",
@@ -727,6 +741,8 @@
           "source_capacities",
           "--test",
           "source_collection",
+          "--test",
+          "source_evidence_diagnostics",
           "--test",
           "source_judgments",
           "--test",
@@ -1110,6 +1126,8 @@
           "--test",
           "review_v028",
           "--test",
+          "rinf_scalar",
+          "--test",
           "runtime_parameter_patterns",
           "--test",
           "rust_boundary_diagnostics",
@@ -1149,6 +1167,8 @@
           "source_capacities",
           "--test",
           "source_collection",
+          "--test",
+          "source_evidence_diagnostics",
           "--test",
           "source_judgments",
           "--test",

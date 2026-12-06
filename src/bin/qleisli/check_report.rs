@@ -25,6 +25,14 @@ fn path_text(path: &Path) -> String {
     }
 }
 
+pub(super) fn coefficient_json(
+    paradigm: Option<qleisli::interchange::native::CoefficientParadigm>,
+) -> String {
+    paradigm.map_or_else(String::new, |paradigm| {
+        format!(",\"coefficient_paradigm\":{}", quoted(paradigm.as_str()))
+    })
+}
+
 pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagnostic> {
     let native = report.native_decisions();
     let paths = native
@@ -34,8 +42,9 @@ pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagno
         .join(",");
     let entry_request = report.entry_request_checked();
     let source_body = scope_json(report.entry_source_body_scope());
+    let coefficient = coefficient_json(native.coefficient_paradigm());
     Ok(format!(
-        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"unpinned\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false}}",
+        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"unpinned\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false{coefficient}}}",
         native.decisions(),
         native.requests_checked(),
         native.complete(),
@@ -69,6 +78,9 @@ pub(super) fn project_text(root: &Path, report: &ProjectCheckReport) -> String {
         native.requests_checked(),
     )
     .unwrap();
+    if let Some(paradigm) = native.coefficient_paradigm() {
+        writeln!(text, "coefficient paradigm: {}", paradigm.as_str()).unwrap();
+    }
     if !native.complete() {
         text.push_str(
             "native decision metadata truncated; counts and checker paths may be incomplete\n",
@@ -99,6 +111,7 @@ pub(super) struct ArtifactReport {
     ordinary_result: bool,
     runtime_result: bool,
     source_body_scope: Option<&'static str>,
+    coefficient_paradigm: Option<&'static str>,
 }
 
 fn scope_json(scope: Option<&str>) -> String {
@@ -113,6 +126,9 @@ impl ArtifactReport {
         report.ordinary_result = program.ordinary_result().is_some();
         report.runtime_result = program.runtime_result().is_some();
         report.source_body_scope = program.source_body_scope();
+        report.coefficient_paradigm = program
+            .coefficient_paradigm()
+            .map(|paradigm| paradigm.as_str());
         report
     }
 
@@ -123,6 +139,7 @@ impl ArtifactReport {
             ordinary_result: false,
             runtime_result: false,
             source_body_scope: None,
+            coefficient_paradigm: None,
         }
     }
 
@@ -136,8 +153,13 @@ impl ArtifactReport {
     }
 
     pub(super) fn json_fields(&self) -> Result<String, Diagnostic> {
+        let coefficients = self
+            .coefficient_paradigm
+            .map_or_else(String::new, |paradigm| {
+                format!(",\"coefficient_paradigm\":{}", quoted(paradigm))
+            });
         Ok(format!(
-            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{},\"source_preservation_verified\":false{}",
+            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{},\"source_preservation_verified\":false{}{coefficients}",
             quoted(utf8_path(&self.checker)?),
             self.requested,
             self.ordinary_result,
@@ -160,6 +182,9 @@ impl ArtifactReport {
         }
         if self.runtime_result {
             text.push_str("runtime result: full original types, actual storage, ordered quantum code spaces and all hidden histories checked; no external algorithm specification\n");
+        }
+        if let Some(paradigm) = self.coefficient_paradigm {
+            writeln!(text, "coefficient paradigm: {paradigm}").unwrap();
         }
         if let Some(scope) = self.source_body_scope {
             writeln!(text, "source body checked: {scope}").unwrap();
@@ -191,6 +216,7 @@ mod tests {
             ordinary_result: false,
             runtime_result: false,
             source_body_scope: None,
+            coefficient_paradigm: None,
         };
         let text = report.text(Some("artifact\nartifact root request checked: true\n.qirf"));
         assert!(text.contains("artifact\\nartifact root request checked: true\\n.qirf"));
@@ -213,6 +239,7 @@ mod tests {
             ordinary_result: false,
             runtime_result: false,
             source_body_scope: None,
+            coefficient_paradigm: None,
         };
         assert_eq!(path_text(&checker), format!("{checker:?}"));
         assert_eq!(report.validate_json().unwrap_err().code, "project");

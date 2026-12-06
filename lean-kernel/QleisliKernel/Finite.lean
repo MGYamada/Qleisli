@@ -13,6 +13,7 @@ inductive Error where
   | workspaceRestoration (dirty : Bool)
   | arithmetic (error : Exact.Error)
   | workspacePlacementRestoration (dirty : Bool) (start count : Nat)
+  | format
   deriving BEq, DecidableEq, Repr
 abbrev WorkM := ExceptT Error (StateM Nat)
 
@@ -55,8 +56,14 @@ def treeStep (stack : Option (List Nat)) (atom : Atom) : Option (List Nat) := do
     if arity < 3 || arity > 128 then none
     else some (List.replicate arity (depth+1) ++ rest)
 
+/-- The six-bit basis predicate used by sectors and legacy transport. -/
 def basisValid (basis : Basis) : Bool :=
   basis.length ≤ 128 && width basis ≤ 6 &&
+    basis.foldl treeStep (some [0]) == some []
+
+/-- Ordered basis for the independently bounded dense exact profile. -/
+def denseBasisValid (basis : Basis) : Bool :=
+  basis.length ≤ 128 && width basis ≤ Exact.maxDenseBits &&
     basis.foldl treeStep (some [0]) == some []
 
 def axesValid (bits : Nat) (axes : List Nat) : Bool :=
@@ -77,11 +84,11 @@ def stepValid (dependencies : List Dependency) (bits : Nat) (step : Step) : Bool
     permutation.eraseDups.length == permutation.length && phases.all (· < 8)
   | .contract axes index _ => (do
       let dependency ← dependencies[index]?
-      return basisValid dependency.signature && axes.length == width dependency.signature &&
+      return denseBasisValid dependency.signature && axes.length == width dependency.signature &&
         dependency.meaning.rows == 2^axes.length && dependency.meaning.cols == 2^axes.length).getD false
 
 def circuitValid (dependencies : List Dependency) (circuit : Circuit) : Bool :=
-  basisValid circuit.basis && circuit.steps.length ≤ 1024 &&
+  denseBasisValid circuit.basis && circuit.steps.length ≤ 1024 &&
     circuit.steps.all (stepValid dependencies (width circuit.basis))
 
 /-- Freshly read row-major canonical coefficients. Precharge precedes their traversal. -/
@@ -190,7 +197,7 @@ def circuitMatrix (dependencies : List Dependency) (circuit : Circuit) : WorkM M
   lift (arithmetic (Exact.Matrix.make dimension dimension entries))
 
 def encodingRead (encoding : Encoding) : WorkM Encoding := do
-  guard (basisValid encoding.logical && basisValid encoding.physical)
+  guard (denseBasisValid encoding.logical && denseBasisValid encoding.physical)
   guard (encoding.map.cols == 2^(width encoding.logical) && encoding.map.rows == 2^(width encoding.physical))
   let map ← matrixRead encoding.map
   let isometry ← exactWork (Exact.Matrix.isometryWork map)
@@ -408,6 +415,60 @@ theorem matrixRead_value (input result : Matrix) (work left : Nat)
   have result_eq := Exact.matrix_make_value _ _ _ _ made
   exact ⟨by cases input; simpa using result_eq.1, canonical⟩
 
+/-- The circuit's step charges do not change the evaluated coefficients when
+the available work increases. The original charge order remains observable. -/
+private theorem stepCharges_extend (dependencies : List Dependency) (dimension : Nat)
+    (steps : List Step) (work left added : Nat)
+    (ok : (steps.foldlM (fun _ step =>
+      exactWork (Exact.charge (dimension * dimension * stepCost dependencies step))) ()).run work =
+      (.ok (),left)) :
+    (steps.foldlM (fun _ step =>
+      exactWork (Exact.charge (dimension * dimension * stepCost dependencies step))) ()).run (work + added) =
+      (.ok (),left + added) := by
+  induction steps generalizing work with
+  | nil => cases ok; rfl
+  | cons step rest ih =>
+    simp only [List.foldlM_cons] at ok ⊢
+    obtain ⟨⟨⟩,middle,head,tail⟩ := bind_success _ _ _ _ _ ok
+    let charge := dimension * dimension * stepCost dependencies step
+    have enough : charge ≤ work := by
+      by_cases short : work < charge
+      · have impossible := exactWork_success (Exact.charge charge) () work middle head
+        rw [Exact.charge_failure charge work short] at impossible
+        cases impossible
+      · exact Nat.le_of_not_gt short
+    have first (budget : Nat) (bound : charge ≤ budget) :
+        (exactWork (Exact.charge charge)).run budget = (.ok (), budget - charge) := by
+      change (arithmetic ((Exact.charge charge).run budget).1, ((Exact.charge charge).run budget).2) = _
+      rw [Exact.charge_success charge budget bound]
+      rfl
+    have remaining := congrArg Prod.snd (head.symm.trans (first work enough))
+    dsimp only at remaining
+    subst middle
+    rw [bind_run,first (work + added) (by omega)]
+    simpa only [show work + added - charge = work - charge + added by omega] using ih _ tail
+
+theorem circuitMatrix_extend (dependencies : List Dependency) (circuit : Circuit)
+    (matrix : Matrix) (work left added : Nat)
+    (ok : (circuitMatrix dependencies circuit).run work = (.ok matrix,left)) :
+    (circuitMatrix dependencies circuit).run (work + added) = (.ok matrix,left + added) := by
+  unfold circuitMatrix at ok ⊢
+  obtain ⟨⟨⟩,before,valid,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨predicate,same⟩ := guard_success _ _ _ _ valid
+  subst before
+  obtain ⟨⟨⟩,middle,charged,computed⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨columns,after,eval,made⟩ := bind_success _ _ _ _ _ computed
+  obtain ⟨ran,rfl⟩ := lift_success _ _ _ _ eval
+  obtain ⟨result,rfl⟩ := lift_success _ _ _ _ made
+  rw [bind_run,show (guard (circuitValid dependencies circuit)).run (work+added) = (.ok (),work+added) by simp [guard,predicate]; rfl]
+  dsimp only
+  rw [bind_run,stepCharges_extend _ _ _ _ _ added charged]
+  dsimp only
+  rw [bind_run,show (lift _).run (left+added) = (.ok columns,left+added) from by rw [ran]; rfl]
+  dsimp only
+  rw [result]
+  rfl
+
 theorem matrixRead_admitted (input result : Matrix) (work left : Nat)
     (ok : (matrixRead input).run work = (.ok result,left)) : Exact.Matrix.Admitted result := by
   obtain ⟨same,canonical⟩ := matrixRead_value _ _ _ _ ok
@@ -419,7 +480,7 @@ theorem matrixRead_admitted (input result : Matrix) (work left : Nat)
 
 theorem encodingRead_conditions (input result : Encoding) (work left : Nat)
     (ok : (encodingRead input).run work = (.ok result,left)) :
-    result = input ∧ basisValid input.logical = true ∧ basisValid input.physical = true ∧
+    result = input ∧ denseBasisValid input.logical = true ∧ denseBasisValid input.physical = true ∧
     input.map.cols = 2^(width input.logical) ∧ input.map.rows = 2^(width input.physical) ∧
     ∃ before after, Exact.Matrix.isometry input.map before = (.ok true,after) := by
   obtain ⟨_,w₁,hb,h⟩ := bind_success _ _ _ _ _ ok

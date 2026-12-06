@@ -1,0 +1,32 @@
+{
+  "command": [
+    "/Users/masa/.codex/worktrees/v031-teleport-budget/Qleisli/target/debug/qleisli",
+    "--format=json",
+    "check",
+    "--entry=main::qft",
+    "--module=main=/private/tmp/qleisli-v031-qft-baseline/attempt-05/main.qli",
+    "--lean-kernel=/Users/masa/.codex/worktrees/v031-teleport-budget/Qleisli/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--ir-profile=hierarchy",
+    "--paradigm=R_3",
+    "--nat=n=4"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-04T03:44:58.214502+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "coefficient_domain",
+        "severity": "error",
+        "message": "coefficient_domain: Lean composition-request checking: a coefficient lies outside the selected domain R_3; sized unitary profile, producer-consistency contract",
+        "primary": null,
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

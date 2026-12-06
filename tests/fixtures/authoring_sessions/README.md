@@ -49,6 +49,22 @@ refusal and the three bounded phase/entanglement distributions.
 
 # Authoring and repair observations
 
+The [canonical stdlib QFT study](qft-stdlib-cutover-v031/session.json)
+preserves the first source and the manifest, syntax and quantum-carry
+diagnostics. The repaired source checks sized Fourier, inverse and tuple
+adapters in the recorded coefficient paradigms.
+
+The [typed QFT phase gradient study](qft-phase-gradient-v031/session.json)
+preserves the recursive and fixed-width implementations, their diagnostics,
+and separate ordinary, exact comparison, and named QPE checks.
+
+The [recursive register study](recursive-register-check-v030/README.md) retains
+the reported 11-bit program and its original project work-limit diagnostic.
+
+The [selected Raw GHZ control study](selected-ctrl-register-v030/session.json)
+retains the original Issue #725 program and the first zero-iteration and
+whole-register width refusals.
+
 The [nested coherent arm study](inline-coherent-adjoint-v030/README.md)
 preserves the first source and the native refusal for the primitive adjoint in
 its named arm helper.
@@ -63,6 +79,15 @@ quantum headers before locally recognized forms gained syntax guidance.
 The [classical and coherent control study](classical-quantum-control-diagnostics-v030/README.md)
 preserves the original diagnostics when `if`, `match`, `qif`, or `qmatch`
 receives a condition or selector of the wrong ownership type.
+
+The [imported enum feed-forward study](imported-match-feed-forward-v030/README.md)
+retains the original native refusal and the passing local-enum and Bit controls.
+
+The [selected diagnostic location study](selected-diagnostic-locations-v030/README.md)
+retains the original selected-entry parser, name, edition and fold refusals.
+
+The [sampling work diagnostic study](sampling-work-diagnostic-v030/README.md)
+records the exact Bell shot boundary and the original run-limit diagnostic.
 
 The [invisible source character study](invisible-source-characters-v030/README.md)
 retains the original source bytes and the pre-change `doc` transcript. It
@@ -344,6 +369,7 @@ Analytical expectations, actual outputs and executable identities distinguish
 numerical observations from general proofs and source-preservation claims.
 
 Six related example files later received the language-primitive import migration.
+Formatting also changed the Grover and Bernstein–Vazirani entry points.
 Their original logical paths, hashes and session JSON remain unchanged. The
 [retained-source index](retained-source-records-v1.json) binds exact Git-recovered
 bytes in inert `.qli.txt` copies to that original session and each source record.
@@ -873,3 +899,23 @@ control, including both selected-profile refusals and the closed truth tables.
 The [unified source comparison](unified-source-comparison-v030/README.md)
 records v0.2.9 and beta observations for finite and sized programs, the fixed
 standard library and shipped examples, including the first observer refusal.
+
+The [exact phase coefficient study](coefficient-paradigms-v031/README.md)
+retains three first programs, their import-only repair and 18 observations.
+The existing project, selected Raw and selected hierarchy results give the
+baseline for explicit coefficient-domain selection in Issue #309.
+
+The [sparse hierarchy phase study](sparse-hierarchy-phase-v031/README.md)
+preserves a one-qubit source at exponent 4096, its original elaboration
+refusal, and its subsequent explicit coefficient-domain checks.
+
+The [finite conversion study](finite-conversion-v031/README.md) retains the
+first independently accepted identity, quarter turn and global phase used
+in the #309 representation conversion check.
+
+The [finite coefficient study](finite-coefficient-selection-v031/README.md)
+retains the default Raw execution and the first explicit selection refusals.
+
+The [stdlib basis migration](stdlib-basis-retirement-v031/README.md) retains
+both the pre-retirement coherent predicate and its equivalent operator-only
+source, with their original execution results.

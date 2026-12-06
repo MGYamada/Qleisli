@@ -1,7 +1,6 @@
 //! Explicit engineering comparisons, separate from source/realization acceptance.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use std::ffi::OsString;
-use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -88,7 +87,7 @@ pub(super) fn read_bounded(
     limit_message: &'static str,
 ) -> Result<Vec<u8>, Error> {
     let mut bytes = Vec::new();
-    File::open(path)
+    super::artifacts::open_regular(path)
         .map_err(|e| error("io", format!("{}: {e}", path.display())))?
         .take(max_bytes as u64 + 1)
         .read_to_end(&mut bytes)
@@ -220,7 +219,7 @@ pub(super) fn fail_for_command(failure: Error, json: bool, command: &str) -> Exi
             "engineering diagnostic",
         );
     } else {
-        eprintln!("{failure}");
+        super::print_diagnostic(failure);
     }
     ExitCode::FAILURE
 }

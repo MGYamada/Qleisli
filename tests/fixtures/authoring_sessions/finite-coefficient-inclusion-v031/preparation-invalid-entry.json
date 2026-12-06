@@ -1,0 +1,21 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-309-leaf-r3-kernel",
+    "rustup",
+    "run",
+    "1.85.0",
+    "cargo",
+    "test",
+    "--locked",
+    "--lib",
+    "interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests",
+    "--",
+    "--exact"
+  ],
+  "recorded_utc": "2026-12-03T16:20:15+00:00",
+  "exit_code": 101,
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-paradigm-309)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.00s\n     Running unittests src/lib.rs (target/debug/deps/qleisli-0a10744ef9d33cf8)\n\nrunning 1 test\ntest interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests ... FAILED\n\nfailures:\n\n---- interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests stdout ----\n\nthread 'interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests' (13372367) panicked at src/interchange/native/recheck_tests.rs:363:10:\ncalled `Result::unwrap()` on an `Err` value: Diagnostic { code: \"invalid_entry\", message: \"main must be an ordinary fn main() with a closed classical result\", primary: Some(SourceLocation { path: \"/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/finite-coefficient-inclusion-v031/attempt-02/main.qli\", span: Span { start: 24, end: 93 }, line: 3, column: 1 }), counterexample: None, boundary: None }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 716 filtered out; finished in 0.81s\n\nerror: test failed, to rerun pass `--lib`\n",
+  "kernel_sha256": "d2e78bc44ccd856a1219285a3af51f27aead781c0e479ee191097da8474178eb",
+  "diagnostic": "invalid_entry"
+}

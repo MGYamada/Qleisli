@@ -27,7 +27,14 @@ theorem step_event {left right : List Dependency} (first second : Recurse)
   | pure operation =>
     change ActionAgrees left right operation at actions
     have equal := protected_event (left := left) (right := right) (event := operation) actions
-    simp only [Raw.Instrument.stepEvent,equal]
+    let formula : Finite.WorkM Semantics.Exact.Matrix → Finite.WorkM (List Raw.Instrument.History) :=
+      fun action => do
+        Finite.exactWork (Exact.charge 1)
+        let operator ← action
+        return [← Raw.Instrument.apply history operator]
+    change formula (Raw.ProtectedEvaluation.eventMatrix left operation) =
+      formula (Raw.ProtectedEvaluation.eventMatrix right operation)
+    rw [equal]
   | erase _ _ _ => rfl
   | classical _ _ => rfl
   | branch condition zero one phis =>

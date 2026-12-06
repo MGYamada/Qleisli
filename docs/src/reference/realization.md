@@ -72,6 +72,28 @@ grants no arbitrary dirty workspace, and it does not verify the output of a
 particular compiler. See the
 [original theorem](https://arxiv.org/html/1212.0506v3#S2).
 
+## A shared language for NISQ and FTQC
+
+Qleisli uses the same source types, effects and exact meanings for noisy
+intermediate-scale quantum (NISQ) and fault-tolerant quantum computing
+(FTQC). The v1 design goal is that moving a program across hardware regimes
+requires a suitable realization of the same program. Its quantum ownership,
+ancilla cleanup obligations and constitutional guarantees apply in both regimes.
+See the [v1 algorithm goals](../imaginary-v1/index.md).
+
+Consider the [Bell-pair program](../learn/bell-pair.md). A realization on a
+noisy device must account for that device's available gates, connectivity and
+readout. A fault-tolerant realization may instead encode the two logical owners
+in an error-correcting code. Both routes start from the same ordered outcomes
+and the same exact instrument. Each route carries evidence for its own
+artifact, encoding and target assumptions. An engineering claim about a noisy
+realization states its metric, bound and assumptions separately.
+
+The compiler may choose different decompositions and schedules for the two
+targets. Resource estimates count the actual operations and workspace of the
+chosen realization. Their costs, constraints and available optimizations can
+differ even when their source meaning is identical.
+
 ## Observing instruments on a target
 
 This section states what a target artifact owes to a program that measures.
@@ -1015,6 +1037,58 @@ the ideal requires a fresh check. A timeout or a refusal returns an error.
 
 > **Implementation note.** The execution view holds the original bytes, the
 > decoded ordered instructions, the closed budgets and the fresh ideal graphs.
+
+## Exact realization of a pure hierarchy by a literal gate
+
+```text
+qleisli check --entry=main::turn --module=main=phase.qli \
+  --target-openqasm=implementation.qasm --max-gates=1 --max-t-gates=0 \
+  --paradigm=R_infty --format=json
+```
+
+For this invocation, `phase.qli` contains the selected unitary.
+
+```qli
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {
+    phase[1,3](phase[1,3](q))
+}
+```
+
+`implementation.qasm` contains the complete gate definition.
+
+```text
+OPENQASM 3.0;
+include "stdgates.inc";
+gate implementation a {
+s a;
+}
+```
+
+Supply both ceilings with `--target-openqasm`. This option selects the exact
+hierarchy route for `check`. The `realization` result records the checked
+profile, the target path and SHA-256, and the resource counts and ceilings.
+The target check retains the source verification scope of the selected entry.
+
+`hierarchical::Kernel::check_openqasm_gate_realization_native` takes a live
+pure hierarchy composition checked under an explicit coefficient paradigm,
+the complete canonical OpenQASM gate bytes, and ceilings for literal gates
+and T/TDG gates. It checks the `openqasm3-canonical-ordered-gate-r8-v1` target
+profile. Its gate grammar, eight-line and 1,024-byte limits, and ordered
+`Bit` or `(Bit, Bit)` boundary are those specified for the literal OpenQASM
+gate definition above. Formal `a` is the low axis and `b` is the high axis.
+
+Lean rechecks the original hierarchy and its retained view. It decodes the
+target, counts its literal instructions, and embeds their finite exact
+action into the same canonical sparse carrier as the hierarchy's action.
+The comparison includes global phase. Both resource ceilings apply to these
+target bytes. The result retains the original hierarchy, target, paradigm,
+profile and ceilings and reports the checks on that instance.
+
+One `s a;` and two consecutive `t a;` instructions both realize the action
+of two eighth-turn phases on one wire. Their literal resource counts are one
+gate with zero T gates and two gates with two T gates, respectively. A ceiling
+of one gate and zero T gates admits the first artifact. The second artifact
+requires a fresh check with ceilings that cover its own counts.
 
 ## Quantitative resource claims
 

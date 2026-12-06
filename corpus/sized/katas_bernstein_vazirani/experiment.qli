@@ -1,0 +1,33 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Adapted from the pinned QuantumKatas BV_Algorithm_Reference.
+
+use query::recover;
+use std::state::init0;
+use std::structure::{empty, consume_empty};
+
+isometry fn zeros[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 {
+        empty()
+    } else {
+        put_bit[n,0](init0(), zeros[n-1]())
+    }
+}
+
+observe fn readout[const n: Nat](query: Q<Bits<n>>) -> Bits<n> {
+    if static n == 0 {
+        consume_empty(query);
+        empty_bits()
+    } else {
+        let (head, tail) = take_bit[n,0](query);
+        let head = measure_z(head);
+        prepend_bit[n-1](head, readout[n-1](tail))
+    }
+}
+
+/// Recover the mask from a zero query, in increasing coordinate order.
+pub observe fn bernstein_vazirani[const n: Nat, const first: Nat, const end: Nat]()
+    -> Bits<n> requires first <= end, end <= n {
+    readout[n](recover[n,first,end](zeros[n]()))
+}

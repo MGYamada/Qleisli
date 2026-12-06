@@ -28,7 +28,7 @@ pub(super) const CONTROLLED: &str = "controlled-low-selector-v1";
 pub(super) const ERROR_CATEGORY: &str = "implementation-distance";
 pub const RESOURCE_MODEL: &str = "openqasm3-ordered-gate-literal-gates-v1";
 pub const MAX_TARGET_BYTES: usize = 1024;
-const MAX_GATES: usize = 8;
+pub(super) const MAX_GATES: usize = 8;
 const MAX_FILE_BYTES: usize = 16 << 20;
 const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";
 

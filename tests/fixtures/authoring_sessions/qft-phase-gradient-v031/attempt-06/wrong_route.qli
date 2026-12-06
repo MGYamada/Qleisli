@@ -1,0 +1,7 @@
+use std::structure::transpose_axes;
+use std::transform::qft;
+
+pub unitary fn forward[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+requires n >= 2 {
+    transpose_axes[n, 0, n - 1](qft[n](q))
+}

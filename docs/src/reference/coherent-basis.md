@@ -277,8 +277,9 @@ Proof status:
 Tooling:
 
 - The public Qleisli library and the CLI produce the diagnostics above.
-- The qlirgo project maintains the external linter `qlinties`.
-- A later claim of `qlinties` support must validate the consumer version and its
+- The qlirgo project maintains the external linter, named `qlilint` starting
+  with v0.3.1.
+- A claim of `qlilint` support must validate the consumer version and its
   diagnostic forwarding against this grammar. A Reference contract or a
   Qleisli CLI test alone does not establish that integration.
 
@@ -297,6 +298,8 @@ Tooling:
 - The maintainer excluded the qlippy consumer integration from the completion
   conditions of the migration by an explicit decision. The companion rename to
   `qlinties` is tracked in [qlirgo#45](https://github.com/MGYamada/qlirgo/issues/45).
+  The synchronized v0.3.1 releases adopt `qlilint` under
+  [#707](https://github.com/MGYamada/Qleisli/issues/707).
 - Historical first sources, diagnostics and artifacts are unchanged. They sit
   beside explicit migration derivatives.
 

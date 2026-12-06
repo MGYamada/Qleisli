@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "#324 retire std::basis while preserving coherent predicate behavior",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "8d98c3d60dd96c5808432808b99fc6a475fccf7d",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Retain the existing coherent predicate with both bundled calls.",
+      "sha256": {
+        "main.qli": "f57c36b79569d5273bf1608aec657b4d11a57b101c7667e0091ff7edf0383bd3"
+      },
+      "observations": [
+        "attempt-01-run.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Inline the ordinary operators in the same coherent predicate and compare the measured outcome.",
+      "sha256": {
+        "main.qli": "1efdb3777217f557abfaedd26dec703f8b2a8b99d1c2c5b4b8aad710bc33ef0c"
+      },
+      "observations": [
+        "attempt-02-run.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "edition-manifests",
+      "reason": "Retain the exact input edition manifests.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/stdlib-basis-retirement-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2",
+        "tests/fixtures/authoring_sessions/stdlib-basis-retirement-v031/attempt-02/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    }
+  ]
+}

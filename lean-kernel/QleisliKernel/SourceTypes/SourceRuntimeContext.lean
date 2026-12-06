@@ -81,10 +81,20 @@ def fromPreparedWithArguments {sources owner name arguments}
 
 def readSignature (sources : Sources) (owner name : String) (arguments : StaticTypes.Arguments)
     (context : StaticOperation.Context := .external)
-    (catalogue : Option (GenericCatalogue.Checked sources) := none) :
+    (catalogue : Option (GenericCatalogue.Checked sources) := none)
+    (original : Option (OrdinarySignature.Original sources owner name) := none) :
     Finite.WorkM (Signature sources owner name) := do
-  let checked ← StaticRuntimeSignature.prepareWithArguments sources owner name arguments
-    (catalogue.map (·.originals)) (catalogue.map (·.helpers))
+  let checked ← match original with
+    | none => do
+      StaticRuntimeSignature.prepareWithArguments sources owner name arguments
+        (catalogue.map (·.originals)) (catalogue.map (·.helpers))
+    | some original => do
+      let header ← StaticHeaders.readOriginal original
+      let helpers ← match catalogue with
+        | some catalogue => pure catalogue.helpers
+        | none => NaturalHelpers.read sources
+      StaticRuntimeSignature.fromEnvironment
+        (← StaticTypes.prepareOriginalWithObligations header arguments helpers (catalogue.map (·.originals)))
   let instantiation : StaticInstantiation.Checked checked.original := .static arguments checked.environment rfl
   let operations ← StaticOperation.checkArgumentsWithInstantiation instantiation context catalogue
   return ⟨arguments,checked,context,operations⟩
@@ -211,15 +221,24 @@ def readTargetWithWritten {sources caller callerName scope tokens}
     (callerSignature : Signature sources caller callerName) (naturals : PhaseApplication.Naturals sources)
     (written : StaticApplication.Syntax tokens)
     (candidate : CallName.Checked sources caller scope written.callee)
-    (access : List AccessSyntax.MarkedSlot := []) :
+    (access : List AccessSyntax.MarkedSlot := [])
+    (reachable : Option (RuntimeGenericAnalysis.Reachable sources) := none) :
     Finite.WorkM (WithWritten (sources := sources) (caller := caller) (scope := scope) written) := do
   match selected : QuantumSignature.candidateResolution candidate with
   | none => throw .request
   | some resolution =>
     let operationReader := SourceOperation.buildWithInstantiation callerSignature.instantiation
       naturals.helpers.val naturals.environment scope naturals.generic 65
-    let actualsWithState ← StaticApplication.readWithState callerSignature.instantiation naturals.helpers.val
-      naturals.environment scope written resolution.moduleName resolution.declaration.name operationReader naturals.generic
+    let readHeader := StaticHeaders.read sources resolution.moduleName resolution.declaration.name
+      callerSignature.instantiation.originals
+    let targetHeader ← match reachable with
+      | none => readHeader
+      | some bodies => do
+        match ← bodies.find resolution.moduleName resolution.declaration.name with
+        | none => readHeader
+        | some entry => pure entry.header
+    let actualsWithState ← StaticApplication.readWithTargetAndState callerSignature.instantiation naturals.helpers.val
+      naturals.environment scope written targetHeader operationReader naturals.generic
     let actuals := actualsWithState.val
     let operationActuals ← SourceOperation.checkApplicationActualsWithBuilder actuals callerSignature.supply (by
       change SourceOperation.buildWithInstantiation callerSignature.instantiation naturals.helpers.val
@@ -227,8 +246,10 @@ def readTargetWithWritten {sources caller callerName scope tokens}
         SourceOperation.buildWithInstantiation callerSignature.instantiation naturals.helpers.val
           naturals.environment scope actualsWithState.val.genericState 65
       rw [actualsWithState.property])
-    let checked ← StaticRuntimeSignature.prepareWithArguments sources resolution.moduleName resolution.declaration.name actuals.arguments
-      (callerSignature.operations.catalogue.map (·.originals)) (callerSignature.operations.catalogue.map (·.helpers)) access
+    let helpers : NaturalHelpers.Checked sources := ⟨naturals.helpers.val,naturals.helpers.property⟩
+    let environment ← StaticTypes.prepareOriginalWithObligations actuals.target actuals.arguments helpers
+      (callerSignature.operations.catalogue.map (·.originals))
+    let checked ← StaticRuntimeSignature.fromEnvironment environment access
     let prepared ← fromPreparedWithArguments checked (.source caller) operationActuals.actuals callerSignature.operations.catalogue
     let signature := prepared.signature
     if arguments : signature.arguments = actuals.arguments then
@@ -247,9 +268,10 @@ def readTarget {sources caller callerName scope tokens}
     (callerSignature : Signature sources caller callerName) (naturals : PhaseApplication.Naturals sources)
     (written : StaticApplication.Syntax tokens)
     (candidate : CallName.Checked sources caller scope written.callee)
-    (access : List AccessSyntax.MarkedSlot := []) :
+    (access : List AccessSyntax.MarkedSlot := [])
+    (reachable : Option (RuntimeGenericAnalysis.Reachable sources) := none) :
     Finite.WorkM (Target sources caller scope tokens) := do
-  return (← readTargetWithWritten callerSignature naturals written candidate access).target
+  return (← readTargetWithWritten callerSignature naturals written candidate access reachable).target
 
 def Target.sourceRows {sources caller scope tokens} (target : Target sources caller scope tokens) :
     List (String × String) :=
@@ -268,9 +290,11 @@ structure Summary {sources owner name} (signature : Signature sources owner name
   tree : SourceSyntax.Tree signature.original.occurrence.body
   parsed : SourceSyntax.read (signature.original.occurrence.body.length+1) 0 true
     signature.original.occurrence.body = .ok tree
+  reachable : Option (RuntimeGenericAnalysis.Reachable sources)
   generic : RuntimeGenericAnalysis.Checked signature.original
   genericRead : ∃ before after,
-    (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue).run before = (.ok generic,after)
+    (RuntimeGenericAnalysis.readParsed signature.instantiation tree parsed signature.operations.catalogue reachable).run before =
+      (.ok generic,after)
   originalAsserted : SourceEffect.permits signature.original.parsedHeader.effect generic.inferredEffect = true
   basis : SourceBasisBindings.Checked signature.instantiation generic.basisObligations
   computed : SourceComputedBindings.Checked signature.instantiation generic.computedObligations

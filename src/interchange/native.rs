@@ -6,6 +6,7 @@
 
 mod binding;
 mod carrier;
+mod coefficient;
 mod openqasm_placement;
 mod ordinary_root;
 mod qmatch;
@@ -17,6 +18,7 @@ mod runtime_root;
 mod recheck_tests;
 
 pub use carrier::CarrierChecked;
+pub use coefficient::{CheckedCoefficient, CoefficientParadigm};
 pub use qmatch::QmatchChecked;
 pub(crate) use reporting::DecisionLog;
 pub use reporting::NativeDecisionSummary;
@@ -24,10 +26,42 @@ pub use reporting::NativeDecisionSummary;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::native_context::CheckedContext;
+use super::native_context::{CheckedContext, FiniteChoice, Mode, VerificationMode};
+use super::native_packet::{Caller, Scope};
 use super::{Encoder, Error, Imported, Result, RootInterface, Version};
 use crate::edition::Edition;
 use crate::ir::RawProgram;
+use contracts::LeafRequest;
+
+/// The outcome of a failed native admission, before rendering a diagnostic.
+#[derive(Debug)]
+pub enum AdmissionFailure {
+    /// A well-formed refusal bound to the request that the checker received.
+    NativeRejection {
+        code: &'static str,
+        diagnostic: Error,
+    },
+    /// The request did not produce a usable native admission decision.
+    Infrastructure(Error),
+}
+
+impl AdmissionFailure {
+    fn into_diagnostic(self) -> Error {
+        match self {
+            Self::NativeRejection { diagnostic, .. } | Self::Infrastructure(diagnostic) => {
+                diagnostic
+            }
+        }
+    }
+}
+
+impl From<Error> for AdmissionFailure {
+    fn from(error: Error) -> Self {
+        Self::Infrastructure(error)
+    }
+}
+
+type AdmissionResult<T> = std::result::Result<T, AdmissionFailure>;
 
 /// Fresh native acceptance of immutable QIRF/request bytes. This report carries
 /// no decoded execution view and cannot be deserialized from a success receipt.
@@ -48,6 +82,8 @@ pub(crate) struct Subject {
     request: Option<Arc<[u8]>>,
     checker: PathBuf,
     decisions: Option<DecisionLog>,
+    finite_selection: Option<FiniteChoice>,
+    exact_work_limit: usize,
 }
 
 impl Subject {
@@ -68,6 +104,7 @@ impl NativeChecked {
             edition: self.edition(),
             executable: self.checker().to_owned(),
             decisions: self.subject.decisions.clone(),
+            finite_selection: self.context.finite_paradigm().map(FiniteChoice::Admit),
         }
     }
     pub fn edition(&self) -> Edition {
@@ -127,16 +164,30 @@ impl Prepared {
     }
 
     fn bind(self, native: NativeChecked) -> Result<Checked> {
+        self.bind_with_caller(native, None)
+    }
+
+    fn bind_with_caller(
+        self,
+        native: NativeChecked,
+        caller: Option<Arc<Caller>>,
+    ) -> Result<Checked> {
         if !Arc::ptr_eq(&self.subject, &native.subject) {
             return Err(Error::new(
                 "kernel",
                 "native decision belongs to a different subject",
             ));
         }
-        if native.context.scope() == super::native_packet::Scope::Inspection {
+        if native.context.scope() == Scope::Inspection {
             return Err(Error::new(
                 "kernel",
                 "inspection does not authorize an execution view",
+            ));
+        }
+        if (native.context.scope() == Scope::Caller) != caller.is_some() {
+            return Err(Error::new(
+                "kernel",
+                "native decision and retained caller scope differ",
             ));
         }
         let root_interface = self.decoded.interface.clone();
@@ -144,6 +195,7 @@ impl Prepared {
             program: AcceptedProgram {
                 native: Arc::new(native.clone()),
                 decoded: self.decoded,
+                caller,
                 interface: root_interface.clone(),
                 derived_effect: self.derived_effect,
                 output_ports: self.output_ports,
@@ -153,9 +205,7 @@ impl Prepared {
                 source_computed_normalizations: Arc::from([]),
                 specialization_origins: Arc::default(),
                 source_context: None,
-                ordinary_result: None,
-                runtime_result: None,
-                qmatch_result: None,
+                retained_request: RetainedRequest::None,
             },
             root_interface,
             request_checked: native.request().is_some(),
@@ -176,6 +226,7 @@ pub struct Kernel {
     edition: Edition,
     executable: PathBuf,
     decisions: Option<DecisionLog>,
+    finite_selection: Option<FiniteChoice>,
 }
 
 /// Metadata for a fresh native decision and its decoded execution view.
@@ -192,6 +243,10 @@ impl Kernel {
     /// Selected path only; resolving it does not attest the native binary.
     pub(in crate::interchange) fn checker_path(&self) -> &Path {
         &self.executable
+    }
+
+    pub(crate) fn project_requests(&mut self) -> super::process::ProjectRequests {
+        super::process::ProjectRequests::enter(&mut self.executable)
     }
 
     /// Explicit environment selection for convenience APIs. No PATH search,
@@ -213,7 +268,52 @@ impl Kernel {
             edition,
             executable: executable.as_ref().to_owned(),
             decisions: None,
+            finite_selection: None,
         }
+    }
+
+    /// Select the exact domain for finite checks issued by this checker.
+    pub fn with_coefficient_paradigm(mut self, paradigm: CoefficientParadigm) -> Self {
+        self.finite_selection = Some(FiniteChoice::Admit(paradigm));
+        self
+    }
+
+    fn rechecking(&self, original: CheckedContext) -> Result<Self> {
+        let selected = self.finite_selection.map(FiniteChoice::paradigm);
+        if selected.is_some() && selected != original.finite_paradigm() {
+            return Err(Error::new(
+                "coefficient_domain",
+                "the requested paradigm differs from the original native decision",
+            ));
+        }
+        Ok(Self {
+            finite_selection: original.finite_selection(),
+            ..self.clone()
+        })
+    }
+
+    pub(super) fn rechecking_pure_source(&self, program: &AcceptedProgram) -> Result<Self> {
+        if program.edition() != self.edition {
+            return Err(Error::new(
+                "edition",
+                "pure replacement requires the source edition",
+            ));
+        }
+        let Some(paradigm) = program.coefficient_paradigm() else {
+            return Err(Error::new(
+                "coefficient_domain",
+                "pure replacement requires an explicit finite coefficient decision",
+            ));
+        };
+        if program.native.context.scope() != super::native_packet::Scope::Execution
+            || !(program.has_raw_execution_check() || program.native.mode() == "--qirf-contract")
+        {
+            return Err(Error::format(
+                "pure replacement requires a finite pure-checkable execution view",
+            ));
+        }
+        self.rechecking(program.native.context)
+            .map(|kernel| kernel.with_coefficient_paradigm(paradigm))
     }
 
     /// Requested constitutional edition, independently of the selected executable.
@@ -230,6 +330,7 @@ impl Kernel {
                 edition: self.edition,
                 executable: self.executable.clone(),
                 decisions: Some(decisions.clone()),
+                finite_selection: self.finite_selection,
             },
             decisions,
         )
@@ -239,25 +340,66 @@ impl Kernel {
     /// unsupported form, exhausted capacity or transport failure blocks use.
     /// A separate request is optional and checked independently by Lean.
     pub fn check(&self, artifact: &[u8], request: Option<&[u8]>) -> Result<Checked> {
-        self.check_mode(artifact, request, "--qirf-native")
-            .map_err(|mut failure| {
-                // Diagnose only an already rejected artifact. The native code and
-                // message remain authoritative, including for request-only failures.
-                if matches!(failure.code, "format" | "invalid_ir")
-                    && failure.message == runtime::REJECTION_MESSAGE
-                {
-                    if let Err(detail) = super::json::parse(artifact)
-                        .and_then(|value| super::envelope(&value).map(|_| ()))
-                    {
-                        failure.json_pointer = detail.json_pointer;
-                    }
-                }
-                failure
-            })
+        self.check_admission(artifact, request, Mode::Ordinary)
+            .map_err(AdmissionFailure::into_diagnostic)
     }
 
-    fn check_mode(&self, artifact: &[u8], request: Option<&[u8]>, mode: &str) -> Result<Checked> {
-        self.check_bound(artifact, request, mode, Prepared::description, None)
+    /// Check a finite QIRF artifact under the explicitly selected exact domain.
+    /// Both selections admit the exact legacy finite carrier by canonical inclusion.
+    pub fn check_finite_in_paradigm(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        paradigm: CoefficientParadigm,
+    ) -> Result<Checked> {
+        if self
+            .finite_selection
+            .is_some_and(|selection| selection.paradigm() != paradigm)
+        {
+            return Err(Error::new(
+                "coefficient_domain",
+                "the requested paradigm differs from the checker selection",
+            ));
+        }
+        let mode = if self.finite_selection.is_some() {
+            Mode::Ordinary
+        } else {
+            Mode::FiniteCoefficient(paradigm)
+        };
+        self.check_admission(artifact, request, mode)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    fn check_admission(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: Mode,
+    ) -> AdmissionResult<Checked> {
+        self.check_bound_admission(
+            artifact,
+            request,
+            mode.argument(),
+            Prepared::description,
+            None,
+            None,
+        )
+        .map_err(|mut failure| {
+            // Recover a pointer for an already rejected artifact. Native
+            // classification remains authoritative for request-only failures.
+            if let AdmissionFailure::NativeRejection {
+                code: "format" | "invalid_ir",
+                diagnostic,
+            } = &mut failure
+            {
+                if let Err(detail) = super::json::parse(artifact)
+                    .and_then(|value| super::envelope(&value).map(|_| ()))
+                {
+                    diagnostic.json_pointer = detail.json_pointer;
+                }
+            }
+            failure
+        })
     }
 
     /// Verify manually built IR through the same original-QIRF boundary as
@@ -270,29 +412,112 @@ impl Kernel {
     /// All nested evidence and both branch arms reach the kernel. Modes whose
     /// complete typed request view is not retained here reject without erasure.
     pub fn check_program(&self, program: &AcceptedProgram) -> Result<Checked> {
+        let context = program.native.context;
+        self.rechecking(context)?
+            .check_retained_program(program, context.mode(), context.scope())
+    }
+
+    /// Obtain a fresh execution decision for a retained body. The execution
+    /// scope compares the original artifact, request and live graph directly.
+    pub(crate) fn check_program_execution(&self, program: &AcceptedProgram) -> Result<Checked> {
+        let context = program.native.context;
+        self.rechecking(context)?
+            .check_retained_program(program, context.mode(), Scope::Execution)
+    }
+
+    /// Recheck an immutable finite R₃ execution handle under canonical inclusion
+    /// into R∞. The original artifact, typed request and execution view are
+    /// compared by Lean before issuing the target handle. A caller decision
+    /// also retains and rechecks its original view and evidence aliases.
+    pub fn check_r3_inclusion(&self, source: &AcceptedProgram) -> Result<Checked> {
+        if source.coefficient_paradigm() != Some(CoefficientParadigm::R3)
+            || source.native.context.scope() == Scope::Inspection
+        {
+            return Err(Error::new(
+                "coefficient_domain",
+                "canonical inclusion requires an explicit R_3 execution decision",
+            ));
+        }
+        if self.finite_selection == Some(FiniteChoice::Admit(CoefficientParadigm::R3)) {
+            return Err(Error::new(
+                "coefficient_domain",
+                "canonical inclusion requires R_infty as the target",
+            ));
+        }
+        let mode = match source.native.mode() {
+            "--qirf-r3-check" => "--qirf-native",
+            mode => mode,
+        };
+        Self {
+            finite_selection: Some(FiniteChoice::IncludeR3),
+            ..self.clone()
+        }
+        .check_retained_program(source, mode, source.native.context.scope())
+    }
+
+    fn check_retained_program(
+        &self,
+        program: &AcceptedProgram,
+        mode: &str,
+        scope: Scope,
+    ) -> Result<Checked> {
         if program.edition() != self.edition {
             return Err(Error::new(
                 "edition",
                 "accepted program belongs to a different edition",
             ));
         }
-        let mode = program.native.mode();
+        let caller = match (
+            program.native.context.scope(),
+            scope,
+            program.caller.as_ref(),
+        ) {
+            (Scope::Execution, Scope::Execution, None)
+            | (Scope::Caller, Scope::Execution, Some(_)) => None,
+            (Scope::Caller, Scope::Caller, Some(origin)) => Some(origin),
+            _ => {
+                return Err(Error::format(
+                    "recheck requires the original execution or caller view",
+                ));
+            }
+        };
         // Compare the exact immutable graph and metadata the caller will keep
         // using. Decoding the original artifact again would compare a different
         // allocation and could hide a divergent retained execution view.
         let graph = match mode {
-            "--qirf-native" => program.execution_view_description()?,
-            "--runtime-root-check" => {
-                let request = program.runtime_result().ok_or_else(|| {
-                    Error::format("runtime recheck requires the complete retained request")
+            "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check" => {
+                program.execution_view_description()?
+            }
+            "--qirf-contract" => {
+                let RetainedRequest::Leaf(request) = &program.retained_request else {
+                    return Err(Error::format(
+                        "leaf recheck requires the complete retained contract request",
+                    ));
+                };
+                request.describe(program.execution_view_graph())?
+            }
+            "--ordinary-root-check" => {
+                let request = program.ordinary_result().ok_or_else(|| {
+                    Error::format("ordinary recheck requires the complete retained request")
                 })?;
+                super::execution_view::finite::ordinary_root::complete(
+                    program.execution_view_graph(),
+                    request,
+                )?
+            }
+            "--runtime-root-check" => {
+                let RetainedRequest::Runtime(request) = &program.retained_request else {
+                    return Err(Error::format(
+                        "runtime recheck requires the complete retained request",
+                    ));
+                };
                 super::execution_view::finite::runtime_root::complete(
                     program.execution_view_graph(),
                     request,
                 )?
             }
             "--qmatch-source-v5-check" => {
-                let request = program.qmatch_result.as_deref().ok_or_else(|| {
+                let request = program.qmatch_request().ok_or_else(|| {
                     Error::format("qmatch recheck requires the complete retained request")
                 })?;
                 super::execution_view::finite::qmatch_v5::complete(
@@ -307,17 +532,22 @@ impl Kernel {
                 ));
             }
         };
-        let subject = self.subject(program.artifact(), program.request())?;
+        let subject = self.subject_with_work(
+            program.artifact(),
+            program.request(),
+            program.native.subject.exact_work_limit,
+        )?;
         let native = Self::submit_subject(
             subject,
             mode,
             Some(super::native_packet::View {
                 graph: &graph,
-                caller: None,
+                caller: caller.map(|origin| origin.parts()),
             }),
         )?;
         let retained = AcceptedProgram {
             native: Arc::new(native.clone()),
+            caller: caller.cloned(),
             ..program.clone()
         };
         Ok(Checked {
@@ -389,8 +619,9 @@ impl Kernel {
         )
     }
 
-    /// Check both original and converted artifacts against the same request.
-    /// A target format that cannot represent a meaning entry rejects explicitly.
+    /// Check the original and converted artifacts against the same request and
+    /// the same complete execution view. A target format that cannot represent
+    /// a meaning entry rejects explicitly.
     pub fn convert(
         &self,
         artifact: &[u8],
@@ -399,7 +630,7 @@ impl Kernel {
     ) -> Result<Checked> {
         let original = self.check(artifact, request)?;
         let converted = super::convert_proposal(original.artifact(), version)?;
-        self.check(&converted, original.request())
+        self.check_against_finite_view(original.program(), &converted)
     }
 
     /// Native-only inspection does not call Rust semantic acceptance. Execution views use `check`.
@@ -417,6 +648,15 @@ impl Kernel {
     }
 
     fn subject(&self, artifact: &[u8], request: Option<&[u8]>) -> Result<Arc<Subject>> {
+        self.subject_with_work(artifact, request, crate::contract::DEFAULT_EXACT_WORK)
+    }
+
+    fn subject_with_work(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        exact_work_limit: usize,
+    ) -> Result<Arc<Subject>> {
         if artifact.is_empty()
             || artifact.len() > 16 << 20
             || request.is_some_and(|r| r.is_empty() || r.len() > 16 << 20)
@@ -433,6 +673,8 @@ impl Kernel {
             request: request.map(Arc::from),
             checker,
             decisions: self.decisions.clone(),
+            finite_selection: self.finite_selection,
+            exact_work_limit,
         }))
     }
 
@@ -463,18 +705,42 @@ impl Kernel {
         mode: &str,
         view: Option<super::native_packet::View<'_>>,
     ) -> Result<NativeChecked> {
+        Self::submit_subject_admission(subject, mode, view)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    fn submit_subject_admission(
+        subject: Arc<Subject>,
+        mode: &str,
+        view: Option<super::native_packet::View<'_>>,
+    ) -> AdmissionResult<NativeChecked> {
         let request = &subject.request;
+        let mode = VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?;
         let (packet, scope) = Self::encode_subject(&subject, view)?;
+        let work = if mode.base == Mode::Contract && scope == Scope::Execution {
+            subject.exact_work_limit
+        } else {
+            crate::contract::DEFAULT_EXACT_WORK
+        };
         let decision = runtime::check_mode(
             subject.checker(),
             packet,
-            request.is_some(),
             mode,
-            scope,
-            subject.edition,
+            runtime::Invocation {
+                requested: request.is_some(),
+                scope,
+                edition: subject.edition,
+                work,
+            },
         )?;
         if let Some(decisions) = &subject.decisions {
-            decisions.record(subject.checker(), mode, request.is_some(), scope);
+            decisions.record(
+                subject.checker(),
+                decision.context.mode(),
+                request.is_some(),
+                decision.context.scope(),
+                decision.context.finite_paradigm(),
+            );
         }
         Ok(NativeChecked {
             subject,
@@ -581,6 +847,8 @@ pub struct AcceptedProgram {
     // Retain the complete actual graph for #362's native comparison. Execution
     // reads the root Arc in this graph; it is never decoded again to run.
     decoded: Arc<super::DecodedGraph>,
+    // The compared caller encoding and alias indices stay with a caller decision.
+    caller: Option<Arc<Caller>>,
     interface: Option<RootInterface>,
     derived_effect: crate::ir::Effect,
     output_ports: Vec<crate::ir::QuantumPort>,
@@ -602,12 +870,19 @@ pub struct AcceptedProgram {
     // Actual source lowering coordinates stay with the same prepared Raw body.
     // They are untrusted proposals consumed only by the enclosing qmatch gate.
     source_context: Option<Arc<super::qmatch::ContextSubject>>,
-    // Actual typed objects compared with Lean's fresh decoding, retained by all
-    // clones and execution. This is not an arbitrary source-meaning contract.
-    ordinary_result: Option<Arc<super::ordinary_root::Request>>,
-    runtime_result: Option<Arc<super::runtime_root::Request>>,
-    qmatch_result: Option<Arc<super::qmatch::v5::Request>>,
+    retained_request: RetainedRequest,
 }
+
+/// The typed request compared by the selected native mode, shared by clones.
+#[derive(Clone, Debug)]
+enum RetainedRequest {
+    None,
+    Ordinary(Arc<super::ordinary_root::Request>),
+    Runtime(Arc<super::runtime_root::Request>),
+    Qmatch(Arc<super::qmatch::v5::Request>),
+    Leaf(Arc<LeafRequest>),
+}
+
 type SpecializationOrigin = (String, crate::frontend::ast::Span, Arc<str>);
 
 #[derive(Debug)]
@@ -695,22 +970,49 @@ impl AcceptedProgram {
         self
     }
     pub fn ordinary_result(&self) -> Option<&super::ordinary_root::Request> {
-        self.ordinary_result.as_deref()
+        match &self.retained_request {
+            RetainedRequest::Ordinary(request) => Some(request),
+            _ => None,
+        }
     }
     pub fn runtime_result(&self) -> Option<&super::runtime_root::Request> {
-        self.qmatch_result
-            .as_ref()
-            .map(|request| request.runtime.as_ref())
-            .or(self.runtime_result.as_deref())
+        match &self.retained_request {
+            RetainedRequest::Runtime(request) => Some(request),
+            RetainedRequest::Qmatch(request) => Some(&request.runtime),
+            _ => None,
+        }
+    }
+    fn qmatch_request(&self) -> Option<&super::qmatch::v5::Request> {
+        match &self.retained_request {
+            RetainedRequest::Qmatch(request) => Some(request),
+            _ => None,
+        }
     }
     /// The original context profile checked by the retained v5 decision.
     pub fn source_body_scope(&self) -> Option<&'static str> {
-        self.qmatch_result.as_ref().map(|request| request.profile())
+        self.qmatch_request().map(|request| request.profile())
     }
 
     /// Whether the native decision checked the original v5 qmatch context.
     pub fn qmatch_source_checked(&self) -> bool {
         self.source_body_scope() == Some(super::qmatch::v5::PROFILE)
+    }
+    /// Coefficient selection confirmed in the retained native execution decision.
+    pub fn coefficient_paradigm(&self) -> Option<CoefficientParadigm> {
+        self.native.context.finite_paradigm()
+    }
+
+    /// The source domain recorded by a fresh finite canonical inclusion check.
+    pub fn coefficient_inclusion_source(&self) -> Option<CoefficientParadigm> {
+        (self.native.context.finite_selection() == Some(FiniteChoice::IncludeR3))
+            .then_some(CoefficientParadigm::R3)
+    }
+
+    pub(crate) fn has_raw_execution_check(&self) -> bool {
+        matches!(
+            self.native.mode(),
+            "--qirf-native" | "--qirf-r3-check" | "--qirf-r-infty-check"
+        ) && self.native.context.scope() == super::native_packet::Scope::Execution
     }
     pub fn edition(&self) -> Edition {
         self.native.edition()
@@ -721,7 +1023,7 @@ impl AcceptedProgram {
     /// Portable artifacts cannot silently drop the internal typed-result frame.
     /// `artifact()` remains inspection of the original untrusted subject bytes.
     pub fn portable_artifact(&self) -> Result<&[u8]> {
-        if self.ordinary_result.is_some() || self.runtime_result().is_some() {
+        if self.ordinary_result().is_some() || self.runtime_result().is_some() {
             return Err(Error::new(
                 "unsupported",
                 "typed result export requires complete typed artifact/request transport",
@@ -818,9 +1120,19 @@ impl AcceptedProgram {
 }
 impl Kernel {
     pub fn accept(&self, proposal: &Proposal) -> Result<AcceptedProgram> {
-        self.check(proposal.artifact(), proposal.request())
+        self.accept_with_provenance(proposal)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    /// Run the same admission as `accept` and retain the origin of a failure.
+    pub fn accept_with_provenance(
+        &self,
+        proposal: &Proposal,
+    ) -> std::result::Result<AcceptedProgram, AdmissionFailure> {
+        self.check_admission(proposal.artifact(), proposal.request(), Mode::Ordinary)
             .map(Checked::into_program)
     }
+
     pub fn accept_raw(&self, program: RawProgram) -> Result<AcceptedProgram> {
         self.verify(&program).map(Checked::into_program)
     }

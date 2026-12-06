@@ -1,8 +1,6 @@
 use estimation::phase3;
 use std::state::init0;
 use std::gate::x;
-
-
 observe fn main() -> (((Bit, Bit), Bit), Bit) {
     let (phase, q) = phase3(x(init0()));
     (phase, measure_z(q))

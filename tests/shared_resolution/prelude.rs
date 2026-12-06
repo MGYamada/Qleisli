@@ -398,11 +398,7 @@ fn optout_preserves_bare_primitives_and_explicit_complete_basis_actuals() {
 
 #[test]
 fn reexport_chains_enforce_original_visibility_effects_and_cycles() {
-    for public_path in [
-        "std::gate::scalar_eighth",
-        "std::prelude::h",
-        "std::quantum::h",
-    ] {
+    for public_path in ["std::gate::cnot_pair", "std::prelude::h", "std::quantum::h"] {
         let source = format!("unitary fn f(q:Q<Bit>)->Q<Bit>{{{public_path}(q)}}");
         let error = ParsedProgram::parse(
             qleisli::edition::Edition::E2026,
@@ -411,10 +407,7 @@ fn reexport_chains_enforce_original_visibility_effects_and_cycles() {
         .unwrap_err();
         assert!(matches!(error.code(), "visibility" | "name"), "{error}");
     }
-    selected_error(
-        &[("main", "pub use std::gate::scalar_eighth;")],
-        "visibility",
-    );
+    selected_error(&[("main", "pub use std::gate::cnot_pair;")], "visibility");
     selected_error(&[("a", "pub use b::x;"), ("b", "pub use a::x;")], "name");
     let library = "pub observe fn broad(q:Q<Bit>)->Q<Bit>{q}";
     for call in ["broad(q)", "facade::broad(q)", "library::broad(q)"] {

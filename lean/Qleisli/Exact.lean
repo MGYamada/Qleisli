@@ -27,9 +27,7 @@ theorem normalize_preserves (fuel : Nat) (x : Coefficient) :
   induction fuel generalizing x with
   | zero => rfl
   | succ fuel ih =>
-    change rational (if x.numerator = 0 then Coefficient.integer 0 else
-      if x.exponent = 0 || x.numerator % 2 ≠ 0 then x else
-      normalize fuel ⟨x.numerator / 2, x.exponent - 1⟩) = rational x
+    rw [normalize_succ]
     split
     · simp_all [rational, Coefficient.integer]
     · split

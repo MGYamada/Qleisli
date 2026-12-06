@@ -4,13 +4,14 @@
 use super::ExecutableProgram;
 use crate::AcceptedProgram;
 use crate::contract::exact::{Budget, Exact, ExactError};
-use crate::contract::{Circuit, ContractError, MAX_CONTRACT_BITS, MAX_CONTRACT_STEPS};
+use crate::contract::{Circuit, ContractError, MAX_CONTRACT_STEPS};
 use crate::ir::{BitControl, CircuitAction, CircuitStep, RawOp, RawProgram, TokenId, UnitaryStep};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use self::ExactZeroUnavailable::{Limit, Unsupported};
 
+const MAX_EXACT_ZERO_BITS: usize = 6;
 const MAX_RAW_OPERATIONS: usize = 2_048;
 const MAX_EXACT_WORK: usize = 1_000_000;
 
@@ -72,7 +73,8 @@ fn raw_terminal_zeros(raw: &RawProgram) -> Result<BTreeSet<Vec<bool>>> {
     {
         return Err(Unsupported);
     }
-    if raw.operations.len() > MAX_RAW_OPERATIONS || raw.classical_outputs.len() > MAX_CONTRACT_BITS
+    if raw.operations.len() > MAX_RAW_OPERATIONS
+        || raw.classical_outputs.len() > MAX_EXACT_ZERO_BITS
     {
         return Err(Limit);
     }
@@ -187,7 +189,7 @@ impl Prefix {
     ) -> Result<()> {
         let mut axes = self.take(input)?;
         let added = output_width.checked_sub(axes.len()).ok_or(Unsupported)?;
-        if added > MAX_CONTRACT_BITS - self.axes {
+        if added > MAX_EXACT_ZERO_BITS - self.axes {
             return Err(Limit);
         }
         if table.len() != 1 << axes.len() {
@@ -233,7 +235,7 @@ impl Prefix {
     fn append(&mut self, operation: &RawOp) -> Result<()> {
         match operation {
             RawOp::Init0 { output, .. } => {
-                if self.axes == MAX_CONTRACT_BITS {
+                if self.axes == MAX_EXACT_ZERO_BITS {
                     return Err(Limit);
                 }
                 // Dense positions are assigned in allocation order. A later

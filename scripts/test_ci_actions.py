@@ -90,17 +90,33 @@ class CIActions(unittest.TestCase):
         build, deploy = job('check-docs'), job('deploy-pages')
         trusted = ("if: github.event_name == 'push' && github.ref == 'refs/heads/main' "
                    "&& github.repository == 'MGYamada/Qleisli'")
-        package = build.split('- name: Package the checked HTML for Pages')[1].split('- name:')[0]
-        self.assertIn(trusted, package)
-        self.assertIn('path: target/mdbook/', package)
+        site = job('check-versioned-site')
+        self.assertIn('name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}', build)
+        self.assertIn('include-hidden-files: true', build)
         self.assertIn(trusted, deploy)
         self.assertIn('needs: check-docs', deploy)
         self.assertIn('name: github-pages\n', deploy)
         for permission in ('pages: write', 'id-token: write', 'contents: write'):
             self.assertIn(permission, deploy)
             self.assertNotIn(permission, workflow.replace(deploy, ''))
-        self.assertIn('name: ${{ needs.check-docs.outputs.pages_artifact }}', deploy)
-        self.assertIn('artifact_name: ${{ needs.check-docs.outputs.pages_artifact }}', deploy)
+        self.assertIn('name: ${{ needs.check-docs.outputs.book_artifact }}', deploy)
+        self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site"', deploy)
+        self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
+        self.assertIn('needs: [changes, check-docs, check-stdlib-api]', site)
+        self.assertIn('STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}', site)
+        prepare = site.split('- name: Prepare the QPTL and doc-gen4 build products', 1)[1]
+        build, render = prepare.split('- name: Generate QPTL API HTML at the candidate commit', 1)
+        self.assertIn("run: lake build QPTL '@doc-gen4/doc-gen4'", build)
+        self.assertIn("LEAN_NUM_THREADS: '2'", build)
+        self.assertIn("DOCGEN_SRC: github", render)
+        self.assertIn("LEAN_NUM_THREADS: '2'", render)
+        self.assertIn('Path("../lake-manifest.json")', render)
+        self.assertIn('f"@{name}:srcUri.github"', render)
+        self.assertIn('lake build "${source_targets[@]}" QPTL:docs', render)
+        self.assertIn('assemble_release_site.py rehearse', site)
+        self.assertIn('Mathlib/Algebra/Algebra/Defs.html', site)
+        self.assertNotIn('deploy-pages@', site)
+        self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)
 
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.
@@ -215,6 +231,8 @@ class CIActions(unittest.TestCase):
             'check-interop': ('1.98.1', '', '', 'false'),
             'check-lean-kernel': ('1.98.1', '', '', 'false'),
             'check-distribution-package': ('1.98.1', '', '', 'true'),
+            'check-qleisli': ('1.98.1', '', '', 'true'),
+            'check-stdlib-api': ('1.98.1', '', '', 'true'),
             'stable-companion-host': ('1.85.0', '', '', 'true'),
         }
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
@@ -234,6 +252,13 @@ class CIActions(unittest.TestCase):
                                     block.index('rustup target add --toolchain 1.85.0'))
                     self.assertLess(block.index('rustup target add --toolchain 1.85.0'),
                                     block.index('scripts/qualify_stable_companion.py'))
+                    continue
+                if name in ('check-qleisli', 'check-stdlib-api'):
+                    driver = 'check_qleisli_sources' if name == 'check-qleisli' else 'stage_stdlib_api'
+                    self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
+                                    block.index('uses: ./.github/actions/native-runtime'))
+                    self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
+                                    block.index(f'scripts/{driver}.py'))
                     continue
                 self.assertIn("if: needs.changes.outputs.profile == 'full'", block)
                 self.assertLess(block.index('uses: ./.github/actions/cargo-archives'),
@@ -259,6 +284,29 @@ class CIActions(unittest.TestCase):
                              if 'cargo +1.98.1 fetch' in step]
                     self.assertEqual(len(fetch), 1)
                     self.assertNotIn('        if:', fetch[0])
+
+    def test_maintained_qleisli_audit_uses_the_same_run_package(self):
+        block = job('check-qleisli')
+        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn("needs.changes.outputs.profile == 'full'", block)
+        self.assertIn("github.event_name == 'pull_request'", block)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", block)
+        self.assertIn('distribution-package-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
+        self.assertIn('--package-report "$RUNNER_TEMP/maintained-package/qleisli-distribution.json"', block)
+        self.assertIn('--kernel "$QLEISLI_KERNEL"', block)
+
+    def test_stdlib_api_does_not_depend_on_lint_and_retains_the_bound_artifact(self):
+        block = job('check-stdlib-api')
+        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
+        self.assertIn('distribution-package-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn('scripts/check_qleisli_sources.py --pin', block)
+        self.assertIn('--package-report "$RUNNER_TEMP/stdlib-package/qleisli-distribution.json"', block)
+        self.assertIn('stdlib-api-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn('if-no-files-found: error', block)
+        self.assertNotIn('continue-on-error', block)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.release_readiness", block)
 
     def test_distribution_joins_current_run_and_keeps_package_checks_parallel(self):
         package = job('check-distribution-package')
@@ -378,6 +426,16 @@ class CIActions(unittest.TestCase):
         self.assertIn('group: native-runtime', native)
         self.assertIn("build: 'false'", native)
         self.assertIn('native-runtime-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}', native)
+
+    def test_native_toolchain_installation_retries_once_and_requires_success(self):
+        initial, retry, build, _ = re.split(r'(?m)^    - name: ', action('native-runtime'))[1:]
+        self.assertIn('id: install-lean', initial)
+        self.assertIn('continue-on-error: true', initial)
+        self.assertIn("if: steps.install-lean.outcome == 'failure'", retry)
+        self.assertNotIn('continue-on-error', retry)
+        self.assertEqual(initial.split('      uses: ')[1], retry.split('      uses: ')[1])
+        self.assertIn('uses: ./.github/actions/source-check', build)
+        self.assertNotIn('always()', build)
 
     def test_shared_rust_suite_keeps_optional_coverage_artifacts_and_refusal(self):
         shared = action('rust-suite')

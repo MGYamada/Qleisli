@@ -220,8 +220,14 @@ class NativeCI(unittest.TestCase):
 
     def test_retains_every_pre_206_command_and_environment(self):
         tasks = load_tasks(MANIFEST)
-        self.assertEqual(len(tasks), 73)
-        self.assertEqual(sum(len(task["commands"]) for task in tasks), 118)
+        self.assertEqual(len(tasks), 72)
+        self.assertEqual(sum(len(task["commands"]) for task in tasks), 122)
+        canonical_fourier = next(task for task in tasks if task['id'] == 'canonical-source-fourier')
+        self.assertEqual(canonical_fourier['commands'], [
+            ['cargo', 'test', '--test', 'qft_hierarchy', 'stdlib_fourier_matches_the_original_complete_operator_in_both_domains'],
+            ['cargo', 'test', '--test', 'derived_gate_source', 'bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration'],
+            ['cargo', 'test', '--lib', 'native_named_qpe_uses_the_canonical_fourier_at_the_retained_widths'],
+        ])
         carrier = next(task for task in tasks if task['id'] == 'finite-carrier-pure')
         self.assertEqual(carrier['commands'], [
             ['cargo', '+1.98.1', 'test', '--lib', 'native::carrier', '--', '--include-ignored'],
@@ -277,7 +283,20 @@ class NativeCI(unittest.TestCase):
         # native-acceptance already used include-ignored before this migration.
         actual = [c for c in actual if "native_acceptance" not in c]
         self.assertEqual(sorted(actual), sorted(migrated))
-        inventory = [{key: value for key, value in task.items() if key in ("commands", "env")} for task in tasks if task["id"] not in {"native-paths", "native-acceptance", "execution-view-encoding", "engineering-pure", "engineering-instrument", "engineering-pure-tensor", "engineering-openqasm", "finite-carrier-pure"}]
+        # #353 replaces the recursive body and producer-only checks with tests
+        # of the actual ordinary route. Recover only those two historical rows
+        # in their original positions for the retained workflow fingerprint.
+        retired_before = {
+            'hierarchical-wiring': 'scripts/test_hierarchical_fourier_body.py',
+            'sized-qpe': 'scripts/test_rust_fourier_factoring.py',
+        }
+        historical_tasks = []
+        for task in tasks:
+            if task['id'] in retired_before:
+                historical_tasks.append({'id': 'retired', 'commands': [['python3', retired_before[task['id']]]]})
+            if task['id'] != 'canonical-source-fourier':
+                historical_tasks.append(task)
+        inventory = [{key: value for key, value in task.items() if key in ("commands", "env")} for task in historical_tasks if task["id"] not in {"native-paths", "native-acceptance", "execution-view-encoding", "engineering-pure", "engineering-instrument", "engineering-pure-tensor", "engineering-openqasm", "finite-carrier-pure"}]
         inventory = copy.deepcopy(inventory)
         for task in inventory:
             task["commands"] = [command for command in task["commands"]
@@ -380,6 +399,7 @@ class NativeCI(unittest.TestCase):
     def test_native_handles_and_original_input_replay_are_required(self):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'native-acceptance')
         self.assertEqual(task['commands'], [
+            ['python3', 'scripts/test_native_request_stream.py'],
             ['cargo', '+1.98.1', 'test', '--test', 'native_acceptance', '--', '--include-ignored'],
             ['cargo', '+1.98.1', 'test', '--test', 'native_roundtrip', '--', '--nocapture'],
             ['cargo', '+1.98.1', 'test', '--test', 'predicate_domain'],
@@ -393,8 +413,12 @@ class NativeCI(unittest.TestCase):
             ['cargo', '+1.98.1', 'test', '--test', 'mixed_booleans'],
             ['cargo', '+1.98.1', 'test', '--test', 'selected_source_cli'],
             ['cargo', '+1.98.1', 'test', '--lib', 'raw_source_replay'],
-            ['cargo', '+1.98.1', 'build', '--locked', '--offline', '--example', 'native_acceptance'],
+            ['cargo', '+1.98.1', 'build', '--locked', '--offline', '--bin', 'qleisli',
+             '--example', 'native_acceptance'],
             ['python3', 'scripts/test_native_acceptance_replay.py', '--record', '{record}'],
+            ['python3', 'scripts/test_native_acceptance_replay.py', '--coefficient-paradigms',
+             '--record', '{record}/coefficients'],
+            ['python3', 'scripts/test_native_diagnostic_replay.py', '--record', '{record}/diagnostics'],
             ['python3', 'scripts/test_json_prescan.py', '--record', '{record}/json-prescan'],
             ['python3', 'scripts/test_test_json_prescan.py'],
         ])

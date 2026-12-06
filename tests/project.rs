@@ -107,6 +107,40 @@ fn load_on_small_stack(root: &Path) -> Result<Project, ProjectError> {
 }
 
 #[test]
+fn grouped_import_expansion_is_bounded_across_project_modules() {
+    use std::fmt::Write as _;
+
+    let root = TempRoot::new();
+    let names = (0..128)
+        .map(|index| format!("item{index}"))
+        .collect::<Vec<_>>();
+    let mut support = String::new();
+    for name in &names {
+        writeln!(support, "pub classical fn {name}() -> Unit {{ () }}").unwrap();
+    }
+    root.write("support.qli", &support);
+    let grouped = format!("use support::{{{}}};", names.join(", "));
+    for index in 0..511 {
+        root.write(&format!("m{index:04}.qli"), &grouped);
+    }
+    let project = Project::load_with_policy(root.path(), Default::default()).unwrap();
+    assert_eq!(project.module("m0510").unwrap().imports.len(), 128);
+    drop(project);
+
+    let last = "use support::{item0};";
+    root.write("m0511.qli", &grouped);
+    root.write("m0512.qli", last);
+    let error = Project::load_with_policy(root.path(), Default::default())
+        .map(|_| ())
+        .expect_err("one extra grouped import exceeds the project-wide expansion limit");
+    assert_eq!(error.code, "limit");
+    assert!(error.message.contains("65536 copied identifiers"));
+    let primary = error.primary.expect("original import location");
+    assert!(primary.path.ends_with("m0512.qli"));
+    assert_eq!(&last[primary.span.start..primary.span.end], "item0");
+}
+
+#[test]
 fn bell_module_and_bundled_imports_resolve() {
     let root = TempRoot::new();
     root.write(
@@ -115,7 +149,7 @@ fn bell_module_and_bundled_imports_resolve() {
     );
     root.write(
         "main.qli",
-        "use bell::entangle;\n\nuse std::state::init0;\nuse std::basis::xor2;\n\nobserve fn main() -> Bit { measure_z(init0()) }",
+        "use bell::entangle;\n\nuse std::state::init0;\nuse std::gate::swap;\n\nobserve fn main() -> Bit { measure_z(init0()) }",
     );
     root.write(
         "nested/helper.qli",
@@ -129,13 +163,39 @@ fn bell_module_and_bundled_imports_resolve() {
     assert_eq!(main.imports["entangle"].module, "bell");
     assert_eq!(main.imports["entangle"].origin, ImportOrigin::Local);
     assert!(!main.imports.contains_key("h"));
-    assert_eq!(main.imports["xor2"].origin, ImportOrigin::Bundled);
+    assert_eq!(main.imports["swap"].origin, ImportOrigin::Bundled);
     assert!(!main.imports.contains_key("measure_z"));
     assert_eq!(main.imports["init0"].origin, ImportOrigin::Bundled);
-    let basis = project.module("std::basis").unwrap();
-    assert_eq!(basis.origin, ModuleOrigin::Bundled);
-    assert_eq!(basis.ast.decls.len(), 2);
+    let gates = project.module("std::gate").unwrap();
+    assert_eq!(gates.origin, ModuleOrigin::Bundled);
+    assert!(
+        gates
+            .ast
+            .decls
+            .iter()
+            .any(|decl| decl.public && decl.name.text == "swap")
+    );
+    assert!(project.module("std::basis").is_none());
     assert!(project.module("std::quantum").is_none());
+}
+
+#[test]
+fn retired_std_basis_import_explains_the_operator_migration() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+
+    let root = TempRoot::new();
+    let source = "use std::basis::{xor2, and2};\n";
+    root.write("main.qli", source);
+    let project = Project::load(root.path()).unwrap_err();
+    let selected =
+        ParsedProgram::parse(Edition::E2026, [("main".into(), source.into())].into()).unwrap_err();
+    for message in [&project.message, selected.message()] {
+        assert!(message.contains("missing module `std::basis`"), "{message}");
+        assert!(message.contains("`x xor y`"), "{message}");
+        assert!(message.contains("`x and y`"), "{message}");
+    }
+    assert_eq!(selected.code(), "module");
 }
 
 #[test]
@@ -331,7 +391,7 @@ fn semantic_stdlib_modules_are_bundled_source_with_private_helpers() {
 fn semantic_stdlib_public_paths_resolve_without_retired_namespace_aliases() {
     let root = TempRoot::new();
     for (module, names) in [
-        ("transform", &["hadamard2", "qft2", "qft3"][..]),
+        ("transform", &["hadamard2", "qft", "qft2", "qft3"][..]),
         ("reflection", &["reflect_uniform2"][..]),
         ("measurement", &["measure_x", "measure_z2", "parity_zz"][..]),
         ("state", &["init0", "reset"][..]),

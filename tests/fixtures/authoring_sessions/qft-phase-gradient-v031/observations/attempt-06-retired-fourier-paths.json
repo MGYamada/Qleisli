@@ -1,0 +1,246 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "scripts/test_hierarchical_fourier_host.py",
+    "--record",
+    "/private/tmp/qleisli-v031-retired-fourier/host.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T18:15:19.344081+00:00",
+  "baseline_commit": "c7d9bd1b54d7363fcfc22bed3514bc5264d7cdbf",
+  "kernel_sha256": "b82a1bbebc925fb598926fb1df77958f82c68566da0adf3ad088d49663e524b1",
+  "driver_files": {
+    "src/frontend/specialize/lower.rs": "6da47901f04b8221f92cffb8e10d1b12c232c13100c2dfe3e6b74735e578a563",
+    "src/frontend/specialize/lower/compact.rs": "aad48dbe74b561804dd645018c55e6f24be2911cf5649709f7e74ff6f1f422af",
+    "src/frontend/specialize/qpe.rs": "97a4281f6b5c6e4b2030cc974be8bf2dd7284a12372e26456a3a1a57bbcb434a",
+    "src/frontend/specialize/raw.rs": "38aec246989cdc5e118d1494ac06882597cefaadca3ecfd4648efa893ddd5992",
+    "src/bin/qleisli/source_plan.rs": "18b0cef7cd2d5a1f03be2f3973a8465ff477a786b3366d8bbf4c88c2d97be5cc",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoot.lean": "269d13b3cb168c667a24fed6e108f6bf5d413ebf0518cef75472c836406326c3",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoute.lean": "4e01e02bbee18263b4c61c7da8cec2a725e83a1f328e5aa87b7bc2c541d10e2e",
+    "lean/Qleisli/HierarchicalFourierRoot.lean": "0da486d6837f0c071a88632b960d0a855439a3778b1f21c251dae049ab3ad019",
+    "tests/sized_source.rs": "b16995cac54bc8bc675ea158e864cf38d9e25b650164db0228cecef987e9c93d",
+    "tests/derived_gate_source.rs": "7e86afedb560ad02c7ae71e6b7e2eba202f4b3e433d51ee5850778d4756739e0",
+    "scripts/test_hierarchical_wiring.py": "92a009217e36b007e6980910b19454d721173f0d33e0c84cc789d3727430ec63",
+    "scripts/test_hierarchical_fourier_root.py": "f6ae31daed43c33463e00119462fcfc6ad5b0e4104d23abeac2693e0227ddfe1",
+    "scripts/test_hierarchical_fourier_host.py": "5f0d67b84f60407afb932d1ea330b3641d70fb8931c601167059a169eb1e2f3e",
+    "scripts/test_hierarchical_qft.py": "252135a5bef1aff229cddc6d1515744410cd50d49291f11f7216850a5b3a1345",
+    "tests/qft_hierarchy.rs": "72d0e05b20721ca11f51d84eaf50400a76841363ee0483522269e2d28f68c7f7"
+  },
+  "transcript": "\nrunning 1 test\nHOST|width-1|ok|36262|181\nHOST|width-2|ok|118361|362\nHOST|width-3|ok|172695|543\nHOST|width-4|ok|284424|724\nHOST|width-5|ok|358965|905\nHOST|width-6|ok|510079|1086\nHOST|width-7|ok|612315|1267\nHOST|width-8|ok|814846|1448\nHOST|named-bit-boundary|contract\nHOST|named-open-boundary|contract\nHOST|request-kind|contract\nHOST|request-effect|contract\nHOST|request-entry|invalid_ir\nHOST|request-width-0|limit\nHOST|request-width-3|contract\nHOST|request-width-9|limit\nHOST|header-owner|contract\nHOST|coordinated-header-owner|contract\nHOST|header-axes|contract\nHOST|coordinated-header-axes|contract\nHOST|header-basis|contract\nHOST|coordinated-header-basis|contract\nHOST|extra-meaning|contract\nHOST|producer-flag|format\nHOST|phase|contract\nHOST|polarity|contract\nHOST|repeat|contract\nHOST|missing-reversal|contract\nHOST|commuting-swaps|ok|284424|724\nHOST|negative-h|contract\nHOST|x-h|contract\nHOST|empty-owner|invalid_ir\nHOST|reindexed-definitions|ok|313448|724\nHOST|missing-h|format\nHOST|duplicate-h|format\nHOST|outside-h|format\nHOST|nonleaf-h|format\nHOST|too-many-h|limit\nHOST|truncated-h|format\ntest native_fourier_request_faults ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 13.13s\n\n",
+  "standalone": {
+    "host_cases": 39,
+    "binary_cases": 187,
+    "shared_gradient": [
+      [
+        "1",
+        "accepted",
+        "33460",
+        "181",
+        "1"
+      ],
+      [
+        "2",
+        "accepted",
+        "107305",
+        "362",
+        "2"
+      ],
+      [
+        "3",
+        "accepted",
+        "155247",
+        "543",
+        "3"
+      ],
+      [
+        "4",
+        "accepted",
+        "246341",
+        "724",
+        "4"
+      ],
+      [
+        "5",
+        "accepted",
+        "304676",
+        "905",
+        "5"
+      ],
+      [
+        "6",
+        "accepted",
+        "414393",
+        "1086",
+        "6"
+      ],
+      [
+        "7",
+        "accepted",
+        "484721",
+        "1267",
+        "7"
+      ],
+      [
+        "8",
+        "accepted",
+        "615749",
+        "1448",
+        "8"
+      ]
+    ],
+    "lifted": [
+      [
+        "1",
+        "accepted",
+        "24228",
+        "181",
+        "1"
+      ],
+      [
+        "2",
+        "accepted",
+        "107100",
+        "362",
+        "2"
+      ],
+      [
+        "3",
+        "accepted",
+        "232969",
+        "543",
+        "3"
+      ],
+      [
+        "4",
+        "accepted",
+        "440137",
+        "724",
+        "4"
+      ],
+      [
+        "8",
+        "limit",
+        "Lean artifact inspection: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply"
+      ]
+    ]
+  },
+  "auxiliary_traversal": {
+    "root_cases": 78,
+    "phase_fixed_finite_requests": 40,
+    "wiring_cases": 93,
+    "wiring_vectors": 2736
+  },
+  "prior_named_packets": "1|4|5|checked|992517|5476\n2|4|6|checked|1024070|5635\n3|4|7|checked|1068574|5838\n4|3|7|checked|768367|4266\n5|2|7|checked|515278|2901\n5|3|8|checked|798327|4424\n6|1|7|checked|274502|1369\n6|2|8|checked|539453|3042\n7|1|8|checked|292444|1493\n8|1|9|checked|311202|1625\n8|2|10|checked|591307|3348\n4|4|8|checked|1084170|5915\n",
+  "canonical_named_cases": [
+    {
+      "target_bits": 1,
+      "precision_bits": 4,
+      "total_physical_bits": 5,
+      "structural_work": 1619616,
+      "exact_work": 1448
+    },
+    {
+      "target_bits": 2,
+      "precision_bits": 4,
+      "total_physical_bits": 6,
+      "structural_work": 1678034,
+      "exact_work": 1448
+    },
+    {
+      "target_bits": 3,
+      "precision_bits": 4,
+      "total_physical_bits": 7,
+      "structural_work": 1739476,
+      "exact_work": 1448
+    },
+    {
+      "target_bits": 4,
+      "precision_bits": 4,
+      "total_physical_bits": 8,
+      "structural_work": 1803942,
+      "exact_work": 1448
+    },
+    {
+      "target_bits": 4,
+      "precision_bits": 3,
+      "total_physical_bits": 7,
+      "structural_work": 1207722,
+      "exact_work": 1086
+    },
+    {
+      "target_bits": 5,
+      "precision_bits": 2,
+      "total_physical_bits": 7,
+      "structural_work": 817629,
+      "exact_work": 724
+    },
+    {
+      "target_bits": 5,
+      "precision_bits": 3,
+      "total_physical_bits": 8,
+      "structural_work": 1260509,
+      "exact_work": 1086
+    },
+    {
+      "target_bits": 6,
+      "precision_bits": 1,
+      "total_physical_bits": 7,
+      "structural_work": 438097,
+      "exact_work": 362
+    },
+    {
+      "target_bits": 6,
+      "precision_bits": 2,
+      "total_physical_bits": 8,
+      "structural_work": 858161,
+      "exact_work": 724
+    },
+    {
+      "target_bits": 7,
+      "precision_bits": 1,
+      "total_physical_bits": 8,
+      "structural_work": 465152,
+      "exact_work": 362
+    },
+    {
+      "target_bits": 8,
+      "precision_bits": 1,
+      "total_physical_bits": 9,
+      "structural_work": 493375,
+      "exact_work": 362
+    },
+    {
+      "target_bits": 8,
+      "precision_bits": 2,
+      "total_physical_bits": 10,
+      "structural_work": 944649,
+      "exact_work": 724
+    }
+  ],
+  "named_faults": {
+    "native_cases": 21,
+    "response_faults": 11,
+    "binary_transport": {
+      "cases": 72,
+      "captured_execution_roundtrip": true,
+      "shared_word_budget": "rejected before semantic checking",
+      "maximum_qubit_corpus_generated": false
+    }
+  },
+  "source_tests": {
+    "canonical_and_wrappers": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.35s\n     Running tests/qft_hierarchy.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/969b9e30c382734a/out/qft_hierarchy-969b9e30c382734a)\n\nrunning 1 test\ntest stdlib_fourier_matches_the_original_complete_operator_in_both_domains ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 3.71s\n\n   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.70s\n     Running tests/derived_gate_source.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/d6afe16c737684e8/out/derived_gate_source-d6afe16c737684e8)\n\nrunning 6 tests\ntest a_global_scalar_on_bit_is_unitary_but_is_not_t ... ok\ntest bundled_fixed_fourier_keeps_positive_exact_coefficients_after_gate_migration ... ok\ntest ordinary_controlled_flips_have_independent_exact_permutations ... ok\ntest ordinary_controlled_phase_has_independent_exact_phase_and_axis_equations ... ok\ntest derived_t_keeps_phase_under_adjoint_reference_and_nested_control ... ok\ntest ordinary_phase_and_pauli_gates_satisfy_independent_exact_equations ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.81s\n\n   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.72s\n     Running unittests src/lib.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 9 tests\ntest frontend::specialize::qpe::tests::qpe_candidate_retains_a_separate_caller_request_and_actual_h_roles ... ok\ntarget_bits=1 precision_bits=3 structural_work=811136 exact_work=5383 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntarget_bits=1 precision_bits=4 structural_work=1619616 exact_work=1448\ntarget_bits=1 precision_bits=3 structural_work=1183458 exact_work=1086 changed_provider=contract\ntarget_bits=1 precision_bits=4 comparison_exact_work=2313031\ntarget_bits=1 precision_bits=4 structural_work=1210050 exact_work=8273 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\nnamed QPE n=1,m=2: textbook (\"ok\", Some(713073), Some(724)), delayed (\"ok\", Some(713073), Some(724)), standard (\"ok\", Some(673581), Some(724))\ntarget_bits=2 precision_bits=4 structural_work=1678034 exact_work=1448\ntarget_bits=2 precision_bits=3 structural_work=1228997 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation ... ok\ntarget_bits=2 precision_bits=4 structural_work=1238809 exact_work=8614 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntarget_bits=3 precision_bits=4 structural_work=1739476 exact_work=1448\ntarget_bits=3 precision_bits=3 structural_work=1276952 exact_work=1086 changed_provider=contract\ntarget_bits=2 precision_bits=4 comparison_exact_work=4766485\ntest frontend::specialize::qpe::tests::ordinary_precision_four_matches_the_named_instrument_exactly ... ok\ntest frontend::specialize::qpe::tests::standard_fourier_preserves_the_exact_coherent_estimation_operator ... ok\ntarget_bits=3 precision_bits=4 structural_work=1267568 exact_work=8963 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntest frontend::specialize::qpe::tests::native_named_qpe_binds_a_separately_elaborated_provider has been running for over 60 seconds\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome has been running for over 60 seconds\ntest frontend::specialize::qpe::tests::native_named_qpe_uses_the_canonical_fourier_at_the_retained_widths has been running for over 60 seconds\ntest frontend::specialize::qpe::tests::ordinary_qpe_binds_a_separately_elaborated_caller_provider has been running for over 60 seconds\ntest frontend::specialize::qpe::tests::standard_fourier_preserves_the_exact_observing_estimation_operator has been running for over 60 seconds\nnamed QPE n=1,m=3: textbook (\"ok\", Some(1183458), Some(1086)), delayed (\"ok\", Some(1183458), Some(1086)), standard (\"ok\", Some(1063857), Some(1086))\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome ... ok\ntarget_bits=4 precision_bits=4 structural_work=1803942 exact_work=1448\ntarget_bits=4 precision_bits=3 structural_work=1327323 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_binds_a_separately_elaborated_provider ... ok\ntarget_bits=4 precision_bits=4 structural_work=1296327 exact_work=9320 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntarget_bits=4 precision_bits=3 structural_work=1207722 exact_work=1086\ntarget_bits=4 precision_bits=3 structural_work=880217 exact_work=6229 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntarget_bits=5 precision_bits=2 structural_work=817629 exact_work=724\ntest frontend::specialize::qpe::tests::standard_fourier_preserves_the_exact_observing_estimation_operator ... ok\ntarget_bits=5 precision_bits=3 structural_work=903244 exact_work=6527 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntarget_bits=5 precision_bits=3 structural_work=1260509 exact_work=1086\ntarget_bits=8 precision_bits=2 structural_work=644008 exact_work=5000 changed_provider=Lean composition-instrument checking: the native checker rejected the artifact or request\ntest frontend::specialize::qpe::tests::ordinary_qpe_binds_a_separately_elaborated_caller_provider ... ok\ntarget_bits=6 precision_bits=1 structural_work=438097 exact_work=362\ntarget_bits=6 precision_bits=2 structural_work=858161 exact_work=724\ntarget_bits=7 precision_bits=1 structural_work=465152 exact_work=362\ntarget_bits=8 precision_bits=1 structural_work=493375 exact_work=362\ntarget_bits=8 precision_bits=2 structural_work=944649 exact_work=724\ntest frontend::specialize::qpe::tests::native_named_qpe_uses_the_canonical_fourier_at_the_retained_widths ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 706 filtered out; finished in 129.37s\n\n",
+    "retained_source": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.62s\n     Running tests/sized_source.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/a0080064640fa145/out/sized_source-a0080064640fa145)\n\nrunning 2 tests\ntest ordinary_fourier_keeps_each_source_and_its_original_graph ... ok\nFourier n=1, inverse=false: textbook work 18616, delayed work 18616\nFourier n=1, inverse=true: textbook work 32460, delayed work 32460\nFourier n=2, inverse=false: textbook work 144437, delayed work 144437\nFourier n=2, inverse=true: textbook work 159838, delayed work 159838\nFourier n=3, inverse=false: textbook work 285954, delayed work 285954\nFourier n=3, inverse=true: textbook work 302894, delayed work 302894\ntest reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 43 filtered out; finished in 2.47s\n\n",
+    "selected_cli_count": 33,
+    "tuple_R_3_inclusion": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.32s\n     Running tests/qft_hierarchy.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/969b9e30c382734a/out/qft_hierarchy-969b9e30c382734a)\n\nrunning 1 test\ntest stdlib_fourier_matches_the_original_complete_operator_in_both_domains ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 3.72s\n\n",
+    "sized_source_after_isolating_baseline_failure": 44
+  },
+  "scope": "Legacy and ordinary requests retain their measured finite compatibility after deleting the Rust rewrite and old recursive root checker. Canonical named cases execute one phase-sensitive eigenstate and refuse a changed provider. Separate small-domain native operator comparisons bind the exact Fourier operators, tuple adapters and QPE outcomes. Structural admissions and capacity refusals remain bounded to the recorded profiles.",
+  "local_baseline_diagnostic": {
+    "test": "concrete_shared_call_budget_and_recursion_depth_are_enforced",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)",
+    "baseline": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-retired-fourier/baseline)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.05s\n     Running tests/sized_source.rs (/private/tmp/qleisli-v031-qft-current-main-validator-cargo/debug/build/qleisli/a0080064640fa145/out/sized_source-a0080064640fa145)\n\nrunning 1 test\n\nthread '<unknown>' (4890851) has overflowed its stack\nfatal runtime error: stack overflow, aborting\nerror: test failed, to rerun pass `--test sized_source`\n\nCaused by:\n  process didn't exit successfully: `/private/tmp/qleisli-v031-qft-current-main-validator-cargo/debug/build/qleisli/a0080064640fa145/out/sized_source-a0080064640fa145 concrete_shared_call_budget_and_recursion_depth_are_enforced --exact` (signal: 6, SIGABRT: process abort signal)\n",
+    "candidate": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.93s\n     Running tests/sized_source.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/a0080064640fa145/out/sized_source-a0080064640fa145)\n\nrunning 1 test\n\nthread '<unknown>' (4887221) has overflowed its stack\nfatal runtime error: stack overflow, aborting\nerror: test failed, to rerun pass `--test sized_source`\n\nCaused by:\n  process didn't exit successfully: `/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/a0080064640fa145/out/sized_source-a0080064640fa145 concrete_shared_call_budget_and_recursion_depth_are_enforced --exact` (signal: 6, SIGABRT: process abort signal)\n",
+    "scope": "The explicit 2 MiB thread stack failed at the same elaboration test on the earlier commit and the candidate. The focused Fourier checks run independently."
+  }
+}

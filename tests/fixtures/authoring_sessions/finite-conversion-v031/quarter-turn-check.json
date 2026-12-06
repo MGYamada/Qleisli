@@ -1,0 +1,28 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "verify-ir",
+    "/private/tmp/qleisli-309-finite-conversion-baseline/quarter-turn.qirf",
+    "--edition=2026",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-03T13:21:53Z",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "verify-ir",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "checker_path": "/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": false,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false
+    }
+  },
+  "stderr": ""
+}

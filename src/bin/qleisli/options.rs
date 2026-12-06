@@ -1,4 +1,5 @@
 use qleisli::frontend::project::SourcePolicy;
+use qleisli::interchange::native::CoefficientParadigm;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -31,7 +32,7 @@ pub(super) const USAGE: &str = "usage:
   qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]
   qleisli sample <source-root> --shots=N --seed=S [--format=json] [source-options]
   qleisli emit-ir <source-root> --output=PATH [--format=json] [source-options]
-  qleisli verify-ir <artifact-file> --edition=2026 [--against=REQUEST] [--lean-kernel=PATH] [--format=json]
+  qleisli verify-ir <artifact-file> --edition=2026 [--against=REQUEST] [--paradigm=R_3|R_infty] [--lean-kernel=PATH] [--format=json]
   qleisli engineering compare-pure ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]
   qleisli engineering compare-pure-tensor ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]
   qleisli engineering compare-instrument ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]
@@ -43,24 +44,29 @@ pub(super) const USAGE: &str = "usage:
   qleisli interop <check|run|sample|emit-ir|emit-qasm|emit-qir> <source> --input=qli [--expect-edition=2026] [--shots=N --seed=S] [--lean-kernel=PATH]
   qleisli interop emit-qasm <source> --input=qli --resources [--expect-edition=2026] [--lean-kernel=PATH]
   interop always returns JSON; qli input takes a project directory.
+  --paradigm=R_3|R_infty selects interop coefficients (default: R_infty).
   Raw qirf/qasm interop requires --edition=2026; source projects select it in Qlirgo.toml.
   Edition selects the constitutional regime, independently of the compiler release.
 source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; --qrate
   --lean-kernel=PATH selects the required native Lean verifier (or set QLEISLI_KERNEL).
   Use an explicitly built/audited native kernel. No automatic download or fallback.
+  --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).
   --qrate selects the explicit [source].root in the selected directory's Qlirgo.toml.
   Byte limits are positive decimal integers; defaults: 1048576/file, 16777216/project.
   Bounded projects allow max(64, project byte limit / 1024) directory entries.
   --legacy-source-limits cannot be combined with explicit byte limits.
 selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::FUNCTION
   --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy
+  --paradigm=R_3|R_infty selects exact coefficients; the default is R_infty.
   --operation-type=NAME.PARAMETER=TYPE binds a provider's own Basis parameters.
   --type binds exact ordinary Basis types; it is distinct from runtime --basis.
   --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL
   --request=PATH or --qpe-provider=PATH lock the hierarchy route.
+  --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.
   --basis=N is hierarchy run/sample quantum input; Raw requires a closed source entry.
   Selected-source samples are bounded to 1024 shots. emit-proposal is untrusted.
-  Project --shots: 1..1000000; --seed: 0..18446744073709551615 (decimal, no leading zeros).
+  Project and interop accept --shots=1..1000000 and --seed=0..18446744073709551615 (decimal, no leading zeros).
+  Raw sampling also limits execution to 1000000 steps per shot and 10000000 steps per request.
   doc produces Markdown text; verify-ir does not accept source-options.
 discovery: qleisli help ecosystem introduces language/tools without a project/kernel.
   QLT: mathematical tests; QDB: failure/obligation navigation; QCP: circuit/resource profiling.
@@ -81,6 +87,7 @@ pub(super) struct Options {
     pub show_exact_zeros: bool,
     pub lean_kernel: Option<PathBuf>,
     pub edition: Option<qleisli::edition::Edition>,
+    pub paradigm: Option<CoefficientParadigm>,
 }
 
 /// Canonical unsigned decimal spelling; the caller supplies its range and type.
@@ -95,15 +102,26 @@ pub(super) fn natural<T: std::str::FromStr>(text: &str) -> Option<T> {
     }
 }
 
+pub(super) const DEFAULT_COEFFICIENT_PARADIGM: CoefficientParadigm = CoefficientParadigm::RInfinity;
+
+pub(super) fn coefficient_paradigm(value: &str) -> Option<CoefficientParadigm> {
+    match value {
+        "R_3" => Some(CoefficientParadigm::R3),
+        "R_infty" | "R_infinity" => Some(CoefficientParadigm::RInfinity),
+        _ => None,
+    }
+}
+
 impl Options {
     pub fn kernel(
         &self,
         edition: qleisli::edition::Edition,
     ) -> Result<qleisli::interchange::native::Kernel, qleisli::interchange::Error> {
-        match &self.lean_kernel {
-            Some(path) => Ok(qleisli::interchange::native::Kernel::new(path, edition)),
-            None => qleisli::interchange::native::Kernel::selected(edition),
-        }
+        let kernel = match &self.lean_kernel {
+            Some(path) => qleisli::interchange::native::Kernel::new(path, edition),
+            None => qleisli::interchange::native::Kernel::selected(edition)?,
+        };
+        Ok(kernel.with_coefficient_paradigm(self.paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM)))
     }
 
     pub fn requested_edition(
@@ -126,12 +144,16 @@ impl Options {
         let mut show_exact_zeros = false;
         let mut lean_kernel = None;
         let mut edition = None;
+        let mut paradigm = None;
         for arg in args {
             match arg.to_str() {
                 Some("--format=json") if json && !format => format = true,
                 Some("--legacy-source-limits") if !legacy => legacy = true,
                 Some("--qrate") if !qrate => qrate = true,
                 Some("--show-exact-zeros") if !json && !show_exact_zeros => show_exact_zeros = true,
+                Some(s) if s.starts_with("--paradigm=") && paradigm.is_none() => {
+                    paradigm = Some(coefficient_paradigm(&s[11..])?);
+                }
                 Some(s) if s.starts_with("--edition=") && edition.is_none() => {
                     edition = Some(s[10..].parse().ok()?);
                 }
@@ -176,7 +198,7 @@ impl Options {
             || matches!(command, "emit-ir" | "verify-ir") && (shots.is_some() || seed.is_some())
             || command == "verify-ir" && (legacy || source.is_some() || project.is_some())
             || matches!(command, "verify-ir" | "doc") && qrate
-            || command == "doc" && lean_kernel.is_some()
+            || command == "doc" && (lean_kernel.is_some() || paradigm.is_some())
             || command != "verify-ir" && edition.is_some()
             || command != "run" && show_exact_zeros
         {
@@ -209,6 +231,7 @@ impl Options {
             show_exact_zeros,
             lean_kernel,
             edition,
+            paradigm,
         })
     }
 }

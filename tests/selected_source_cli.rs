@@ -38,6 +38,131 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     command
 }
 
+#[test]
+fn selected_openqasm_target_options_reject_incomplete_or_incompatible_requests() {
+    let missing = Path::new("missing-realization-source.qli");
+    for (action, args) in [
+        (
+            "check",
+            &["--target-openqasm=missing.qasm", "--max-gates=1"][..],
+        ),
+        ("check", &["--max-gates=1", "--max-t-gates=0"]),
+        (
+            "run",
+            &[
+                "--target-openqasm=missing.qasm",
+                "--max-gates=1",
+                "--max-t-gates=0",
+            ],
+        ),
+        (
+            "check",
+            &[
+                "--target-openqasm=missing.qasm",
+                "--max-gates=1",
+                "--max-t-gates=0",
+                "--ir-profile=raw",
+            ],
+        ),
+        (
+            "check",
+            &[
+                "--target-openqasm=missing.qasm",
+                "--max-gates=1",
+                "--max-t-gates=0",
+                "--qpe-provider=missing.json",
+            ],
+        ),
+    ] {
+        let output = selected(action, missing, "main::turn")
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let report = result(output, action, false);
+        assert!(report.contains("\"code\":\"usage\""), "{report}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_openqasm_target_checks_exact_action_and_the_actual_target_costs() {
+    let sources = SourceRoot::new(include_str!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/phase.qli"
+    ));
+    let source = sources.0.join("main.qli");
+    let target = sources.0.join("implementation.qasm");
+    let one = include_bytes!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/s.qasm"
+    );
+    let two = include_bytes!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/tt.qasm"
+    );
+    let shifted = include_bytes!(
+        "fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/global-shift.qasm"
+    );
+    let invoke = |gate_limit, t_limit, paradigm: Option<&str>| {
+        let mut command = selected("check", &source, "main::turn");
+        command
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .arg(format!("--target-openqasm={}", target.display()))
+            .arg(format!("--max-gates={gate_limit}"))
+            .arg(format!("--max-t-gates={t_limit}"));
+        command.env("QLEISLI_VERIFICATION_TRACE", "1");
+        if let Some(paradigm) = paradigm {
+            command.arg(format!("--paradigm={paradigm}"));
+        }
+        let mut output = command.output().unwrap();
+        let trace = String::from_utf8(std::mem::take(&mut output.stderr)).unwrap();
+        assert!(trace.contains("\"route\":\"selected-source\""), "{trace}");
+        assert!(
+            trace.contains("\"obligation\":\"--hierarchy-openqasm-check\""),
+            "{trace}"
+        );
+        output
+    };
+    std::fs::write(&target, one).unwrap();
+    let report = result(invoke(1, 0, None), "check", true);
+    for field in [
+        "\"coefficient_paradigm\":\"R_infty\"",
+        "\"ir_profile\":\"hierarchy\"",
+        "\"source_preservation_verified\":false",
+        "\"kind\":\"exact-openqasm-gate\"",
+        "\"target_profile\":\"openqasm3-canonical-ordered-gate-r8-v1\"",
+        "\"target_sha256\":\"sha256:e7b1970b3cc8c5be8ac56c1e38a2655e133065cc587cb64fa545899d1e9e2c3e\"",
+        "\"resource_counts\":{\"wires\":1,\"gates\":1,\"t_gates\":0}",
+        "\"resource_limits\":{\"gates\":1,\"t_gates\":0}",
+    ] {
+        assert!(report.contains(field), "{field}: {report}");
+    }
+    let restricted = result(invoke(1, 0, Some("R_3")), "check", true);
+    assert!(
+        restricted.contains("\"coefficient_paradigm\":\"R_3\""),
+        "{restricted}"
+    );
+
+    std::fs::write(&target, two).unwrap();
+    let refusal = result(invoke(1, 0, None), "check", false);
+    assert!(refusal.contains("\"code\":\"contract\""), "{refusal}");
+    let replacement = result(invoke(2, 2, None), "check", true);
+    assert!(
+        replacement.contains("\"resource_counts\":{\"wires\":1,\"gates\":2,\"t_gates\":2}"),
+        "{replacement}"
+    );
+    assert!(
+        replacement
+            .contains("sha256:25aa5133559e932bc860aebcffc164da2ad9a26ddfcc3413fa8f7ea07c638005"),
+        "{replacement}"
+    );
+
+    std::fs::write(&target, shifted).unwrap();
+    let refusal = result(invoke(5, 0, None), "check", false);
+    assert!(refusal.contains("\"code\":\"contract\""), "{refusal}");
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
@@ -240,19 +365,34 @@ fn selected_qmatch_calls_preserve_interference_and_choose_original_runtime_lower
         {
             let calls = log.calls();
             assert!(
-                calls.iter().any(|mode| mode == "--qirf-contract"),
+                calls.iter().any(|mode| mode == "--qirf-contract+R_infty"),
                 "{calls:?}"
             );
             assert!(
-                calls.iter().any(|mode| mode == "--qmatch-source-v5-check"),
+                calls
+                    .iter()
+                    .any(|mode| mode == "--qmatch-source-v5-check+R_infty"),
                 "{calls:?}"
             );
             assert!(
-                calls.iter().all(|mode| mode != "--runtime-root-check"),
+                calls
+                    .iter()
+                    .all(|mode| !mode.starts_with("--runtime-root-check")),
                 "{calls:?}"
             );
         }
     }
+    let text = result(
+        selected("run", &files.0.join("main.qli"), "main::route")
+            .args(["--nat=n=1", "--ir-profile=raw", "--paradigm=R_3"])
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap(),
+        "run",
+        true,
+    );
+    distribution(&text, &[(&[true, false], 1.0)]);
+    assert!(text.contains("\"coefficient_paradigm\":\"R_3\""), "{text}");
     let text = result(
         selected("check", &files.0.join("main.qli"), "main::unrelated")
             .arg("--ir-profile=raw")
@@ -754,7 +894,7 @@ fn selected_caller_h_request_rejects_x_once_without_a_raw_retry() {
         }
         log.attach(&mut command, true);
         let text = result(command.output().unwrap(), "check", success);
-        assert_eq!(log.calls(), ["--hierarchy-request-pending"], "{text}");
+        assert_eq!(log.calls(), ["--hierarchy-coefficient-check"], "{text}");
         if success {
             scope(&text, "main::f", "hierarchy");
             let actual_checker = std::fs::canonicalize(log.files.0.join("native")).unwrap();
@@ -833,6 +973,74 @@ fn selected_auto_keeps_hierarchy_fine_phase_and_zero_width_bits_axes() {
         );
         assert!(text.contains("\"quantum_bits\":1"), "{text}");
         amplitudes(&text, &expected);
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+#[cfg(unix)]
+fn selected_precision_four_qpe_checks_the_ordinary_composition() {
+    let modules = [
+        ("measurement", "corpus/sized/measured_qpe/measurement.qli"),
+        (
+            "initialization",
+            "corpus/sized/measured_qpe/initialization.qli",
+        ),
+        ("readout", "corpus/sized/measured_qpe/readout.qli"),
+        (
+            "preparation",
+            "tests/fixtures/frontend_v030/qfor/current/corpus/sized/qualtran_qpe/preparation.qli",
+        ),
+        ("evolution", "corpus/sized/qualtran_qpe/evolution.qli"),
+    ];
+    let estimation = common::current_source_text(
+        "tests/fixtures/frontend_v030/qfor/current/corpus/sized/qualtran_qpe/estimation.qli",
+    );
+    assert_eq!(estimation.matches("fourier[m]").count(), 1);
+    let estimation = SourceRoot::new(
+        &estimation
+            .replace("use fourier::fourier;", "use std::transform::qft;")
+            .replace("fourier[m]", "qft[m]"),
+    );
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for target in [3, 4] {
+        let log = LoggedKernel::new();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        command
+            .args([
+                "--format=json",
+                "check",
+                "--entry=measurement::qpe",
+                "--ir-profile=hierarchy",
+                "--nat=m=4",
+                "--operation=U=evolution::evolve",
+                "--operation-nat=U.j=1",
+                "--operation-nat=U.d=3",
+            ])
+            .arg(format!("--nat=n={target}"))
+            .arg(format!("--operation-nat=U.n={target}"))
+            .arg(format!(
+                "--module=estimation={}",
+                estimation.0.join("main.qli").display()
+            ));
+        for (name, path) in modules {
+            let current = common::current_namespace_fixture(&root.join(path));
+            command.arg(format!("--module={name}={}", current.display()));
+        }
+        log.attach(&mut command, true);
+        let report = result(command.output().unwrap(), "check", true);
+        assert!(
+            report.contains("\"scope\":\"producer-consistency\""),
+            "{report}"
+        );
+        assert!(
+            report.contains("\"coefficient_paradigm\":\"R_infty\""),
+            "{report}"
+        );
+        assert_eq!(log.calls(), ["--hierarchy-coefficient-check"], "{report}");
     }
 }
 
@@ -955,15 +1163,8 @@ fn selected_tiny_qpe_keeps_the_fixed_provider_request_after_candidate_changes() 
         }
         log.attach(&mut command, true);
         let text = result(command.output().unwrap(), action, success);
-        let expected_calls: &[&str] = if success {
-            // Successful canonical checking is followed by the mandatory
-            // original source-graph instrument obligation under the same kernel.
-            &["--qpe-instrument-pending", "--instrument-pending"]
-        } else {
-            // A rejected fixed provider equation cannot reach source replay.
-            &["--qpe-instrument-pending"]
-        };
-        assert_eq!(log.calls(), expected_calls, "{text}");
+        // Named QPE checks the original typed circuit in one native decision.
+        assert_eq!(log.calls(), &["--qpe-instrument-pending"], "{text}");
         if success {
             scope(&text, "measurement::qpe", "hierarchy");
             assert!(text.contains("\"scope\":\"named-qpe\""), "{text}");
@@ -1116,6 +1317,104 @@ fn control_access_recovery_keeps_text_json_categories_and_original_spans() {
 }
 
 #[test]
+fn selected_diagnostics_locate_retained_parse_and_name_errors() {
+    for (body, marker, code) in [
+        ("    let answer = ;", ";", "parse"),
+        ("    unresolved", "unresolved", "name"),
+    ] {
+        let source = format!("pub fn route() -> Bit {{\r\n    // β\r\n{body}\r\n}}");
+        let files = SourceRoot::new(&source);
+        let path = files.0.join("main.qli");
+        let start = source.find(marker).unwrap();
+        let end = start + marker.len();
+        let column = body.find(marker).unwrap() + 1;
+
+        let output = selected("check", &path, "main::route").output().unwrap();
+        let report = result(output, "check", false);
+        assert!(
+            report.contains(&format!(
+                "\"start\":{start},\"end\":{end},\"line\":3,\"column\":{column}"
+            )),
+            "{report}"
+        );
+
+        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args(["check", "--entry=main::route"])
+            .arg(format!("--module=main={}", path.display()))
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            text.starts_with(&format!("{}:3:{column}: {code}: ", path.display())),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn selected_manifest_refusal_names_the_manifest_that_was_searched() {
+    let files = SourceRoot::new("pub fn route() -> Bit { 0 }");
+    for name in ["Qlirgo.toml", "Qargo.toml"] {
+        let manifest = files.0.join(name);
+        if manifest.exists() {
+            std::fs::remove_file(manifest).unwrap();
+        }
+    }
+    let output = selected("check", &files.0.join("main.qli"), "main::route")
+        .output()
+        .unwrap();
+    let report = result(output, "check", false);
+    assert!(report.contains("\"module\":\"main\""), "{report}");
+    assert!(report.contains("Qlirgo.toml\""), "{report}");
+    assert!(report.contains("missing Qlirgo.toml"), "{report}");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .args(["check", "--entry=main::route"])
+        .arg(format!(
+            "--module=main={}",
+            files.0.join("main.qli").display()
+        ))
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(text.contains("Qlirgo.toml:1:1: project:"), "{text}");
+}
+
+#[test]
+fn selected_parse_reports_a_misplaced_static_fold_yield() {
+    for (body, line) in [
+        (
+            "        let a = if static i < 1 { yield a } else { a };\n        yield a;",
+            3,
+        ),
+        ("        yield a;\n        let a = a;", 3),
+    ] {
+        let source = format!(
+            "pub unitary fn route(q:Q<Bit>) -> Q<Bit> {{\n    qfor static i in 0..1 carry a = q {{\n{body}\n    }}\n}}"
+        );
+        let files = SourceRoot::new(&source);
+        let output = selected("check", &files.0.join("main.qli"), "main::route")
+            .output()
+            .unwrap();
+        let report = result(output, "check", false);
+        let start = source.find("yield").unwrap();
+        assert!(
+            report.contains("`yield` must be the final statement of a static fold body"),
+            "{report}"
+        );
+        assert!(
+            report.contains(&format!(
+                "\"start\":{start},\"end\":{},\"line\":{line}",
+                start + "yield".len()
+            )),
+            "{report}"
+        );
+    }
+}
+
+#[test]
 fn unsupported_method_receivers_keep_text_json_spans_before_native_dispatch() {
     for ty in ["Bit", "Q<Bit>"] {
         let effect = if ty.contains("Q<") { "unitary " } else { "" };
@@ -1150,7 +1449,13 @@ fn unsupported_method_receivers_keep_text_json_spans_before_native_dispatch() {
                 assert!(text.contains("\"code\":\"parse\""));
                 assert!(text.contains(&format!("\"start\":{start},\"end\":{}", start + 1)));
             } else {
-                assert!(text.starts_with(&format!("main:{start}..{}: parse: ", start + 1)));
+                let path = files.0.join("main.qli");
+                let (_, line) = source[..start].rsplit_once('\n').unwrap();
+                assert!(text.starts_with(&format!(
+                    "{}:2:{}: parse: ",
+                    path.display(),
+                    line.chars().count() + 1
+                )));
             }
         }
     }
@@ -1372,7 +1677,7 @@ fn selected_hierarchy_checks_the_original_control_roles_on_the_executed_graph() 
     let text = result(command.output().unwrap(), "check", false);
     assert!(text.contains("\"code\":\"contract\""), "{text}");
     #[cfg(unix)]
-    assert_eq!(log.calls(), ["--hierarchy-control-pending"]);
+    assert_eq!(log.calls(), ["--hierarchy-coefficient-check"]);
 
     let text = result(
         selected("run", &positive, "main::route")
@@ -1439,4 +1744,312 @@ fn selected_raw_control_checks_without_weakening_emission() {
     let text = result(command.output().unwrap(), "emit-proposal", false);
     assert!(text.contains("unsupported"), "{text}");
     assert!(!output.exists());
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_hierarchy_uses_reduced_phase_membership() {
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (source, r3) in [
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,3](q) }",
+            true,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[2,4](q) }",
+            true,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,4](q) }",
+            false,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,4096](q) }",
+            false,
+        ),
+        (
+            "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[0,4096](q) }",
+            true,
+        ),
+    ] {
+        let files = SourceRoot::new(source);
+        for (paradigm, accepted) in [("R_3", r3), ("R_infty", true)] {
+            let output = selected("check", &files.0.join("main.qli"), "main::turn")
+                .args(["--ir-profile=hierarchy", &checker])
+                .arg(format!("--paradigm={paradigm}"))
+                .output()
+                .unwrap();
+            let report = result(output, "check", accepted);
+            if accepted {
+                assert!(
+                    report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
+                    "{report}"
+                );
+            } else {
+                assert!(
+                    report.contains("\"code\":\"coefficient_domain\""),
+                    "{report}"
+                );
+            }
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_hierarchy_checks_sparse_control_sectors_and_the_selected_domain() {
+    let source =
+        include_str!("fixtures/authoring_sessions/rinf-control-sectors-v031/attempt-01/main.qli");
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (body, paradigm, expected_error) in [
+        ("phase[1,4](q)", "R_infty", None),
+        ("phase[1,4](q)", "R_3", Some("coefficient_domain")),
+        ("phase[1,4096](q)", "R_infty", None),
+        ("phase[0,4096](q)", "R_3", None),
+        ("phase[1,3](q)", "R_3", None),
+        ("phase[1,3](q)", "R_infty", None),
+        ("let q = phase[1,4](q); h(h(q))", "R_infty", None),
+        ("h(phase[1,4](q))", "R_infty", Some("contract")),
+    ] {
+        let files = SourceRoot::new(&source.replace("phase[1,4](q)", body));
+        let output = selected("check", &files.0.join("main.qli"), "main::route")
+            .args(["--ir-profile=hierarchy", &checker])
+            .arg(format!("--paradigm={paradigm}"))
+            .output()
+            .unwrap();
+        let report = result(output, "check", expected_error.is_none());
+        match expected_error {
+            Some(code) => assert!(report.contains(&format!("\"code\":\"{code}\"")), "{report}"),
+            None => {
+                assert!(
+                    report.contains("\"source_control_checked\":true"),
+                    "{report}"
+                );
+                assert!(
+                    report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
+                    "{report}"
+                );
+            }
+        }
+    }
+
+    let files = SourceRoot::new(source);
+    let report = result(
+        selected("run", &files.0.join("main.qli"), "main::route")
+            .args([
+                "--ir-profile=hierarchy",
+                "--paradigm=R_infty",
+                "--basis=1",
+                &checker,
+            ])
+            .output()
+            .unwrap(),
+        "run",
+        true,
+    );
+    let angle = std::f64::consts::TAU / 16.0;
+    amplitudes(&report, &[[0.0, 0.0], [angle.cos(), angle.sin()]]);
+
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/hierarchy-ctrl-v030/attempt-01");
+    for (file, accepted) in [("main.qli", true), ("wrong.qli", false)] {
+        let report = result(
+            selected("check", &directory.join(file), "main::route")
+                .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+                .output()
+                .unwrap(),
+            "check",
+            accepted,
+        );
+        if accepted {
+            assert!(
+                report.contains("\"source_control_checked\":true"),
+                "{report}"
+            );
+        } else {
+            assert!(report.contains("\"code\":\"contract\""), "{report}");
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_hierarchy_admits_the_same_textbook_qft_under_two_domains() {
+    let fourier = common::current_source_text("corpus/sized/qualtran_qft/fourier.qli");
+    let original_header = "fourier[static n: Nat]";
+    assert_eq!(fourier.matches(original_header).count(), 1);
+    let files = SourceRoot::new(&fourier.replacen(original_header, "fourier[const n: Nat]", 1));
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (width, paradigm, accepted) in [
+        (2, Some("R_3"), true),
+        (3, Some("R_3"), true),
+        (4, Some("R_3"), false),
+        (4, Some("R_infty"), true),
+        (4, None, true),
+        (7, None, true),
+        (8, None, true),
+    ] {
+        let mut command = selected("check", &files.0.join("main.qli"), "main::fourier");
+        command
+            .args(["--ir-profile=hierarchy", &checker])
+            .arg(format!("--nat=n={width}"));
+        if let Some(paradigm) = paradigm {
+            command.arg(format!("--paradigm={paradigm}"));
+        }
+        let report = result(command.output().unwrap(), "check", accepted);
+        let paradigm = paradigm.unwrap_or("R_infty");
+        if accepted {
+            assert!(
+                report.contains(&format!("\"coefficient_paradigm\":\"{paradigm}\"")),
+                "{report}"
+            );
+        } else {
+            assert!(
+                report.contains("\"code\":\"coefficient_domain\""),
+                "{report}"
+            );
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_instrument_keeps_native_domain_through_run_and_sampling() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/explicit-instrument-coefficients-v031/attempt-02/main.qli"
+    );
+    let files = SourceRoot::new(source);
+    let path = files.0.join("main.qli");
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (action, flags, expected) in [
+        ("check", &[][..], "\"profile\":\"sized-instrument\""),
+        ("run", &[][..], "\"branches\":[[["),
+        ("sample", &["--shots=8", "--seed=5"][..], "\"outcomes\":["),
+    ] {
+        let output = selected(action, &path, "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+            .args(flags)
+            .output()
+            .unwrap();
+        let report = result(output, action, true);
+        assert!(
+            report.contains("\"coefficient_paradigm\":\"R_infty\""),
+            "{report}"
+        );
+        assert!(report.contains(expected), "{report}");
+    }
+
+    let compatible = result(
+        selected("check", &path, "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infinity", &checker])
+            .output()
+            .unwrap(),
+        "check",
+        true,
+    );
+    assert!(
+        compatible.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{compatible}"
+    );
+
+    let rejected = result(
+        selected("check", &path, "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_3", &checker])
+            .output()
+            .unwrap(),
+        "check",
+        false,
+    );
+    assert!(
+        rejected.contains("\"code\":\"coefficient_domain\""),
+        "{rejected}"
+    );
+
+    let fine = SourceRoot::new(&source.replace("phase[1,4]", "phase[1,4096]"));
+    let checked = result(
+        selected("check", &fine.0.join("main.qli"), "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+            .output()
+            .unwrap(),
+        "check",
+        true,
+    );
+    assert!(
+        checked.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{checked}"
+    );
+
+    let isometry = SourceRoot::new("pub isometry fn route() -> Q<Bit> { phase[1,4](h(init0())) }");
+    let checked = result(
+        selected("run", &isometry.0.join("main.qli"), "main::route")
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty", &checker])
+            .output()
+            .unwrap(),
+        "run",
+        true,
+    );
+    let half_root = std::f64::consts::FRAC_1_SQRT_2;
+    let phase = std::f64::consts::TAU / 16.0;
+    amplitudes(
+        &checked,
+        &[
+            [half_root, 0.0],
+            [half_root * phase.cos(), half_root * phase.sin()],
+        ],
+    );
+    assert!(
+        checked.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{checked}"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_raw_uses_the_native_coefficient_selection_through_execution() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/finite-coefficient-selection-v031/attempt-01/main.qli"
+    );
+    let files = SourceRoot::new(source);
+    let path = files.0.join("main.qli");
+    let checker = format!("--lean-kernel={}", kernel().display());
+    for (action, args) in [
+        ("check", &[][..]),
+        ("run", &[][..]),
+        ("sample", &["--shots=8", "--seed=4"][..]),
+    ] {
+        let invoke = |paradigm: Option<&str>| {
+            let mut command = selected(action, &path, "main::route");
+            command.args(["--ir-profile=raw", &checker]).args(args);
+            if let Some(paradigm) = paradigm {
+                command.arg(format!("--paradigm={paradigm}"));
+            }
+            result(command.output().unwrap(), action, true)
+        };
+        let baseline = invoke(None);
+        assert_eq!(baseline, invoke(Some("R_infty")));
+        let default_field = ",\"coefficient_paradigm\":\"R_infty\"";
+        assert_eq!(baseline.matches(default_field).count(), 1);
+        let baseline = baseline.replacen(default_field, "", 1);
+        for paradigm in ["R_3", "R_infty"] {
+            let explicit = invoke(Some(paradigm));
+            let field = format!(",\"coefficient_paradigm\":\"{paradigm}\"");
+            assert_eq!(explicit.matches(&field).count(), 1);
+            assert_eq!(explicit.replacen(&field, "", 1), baseline);
+        }
+    }
 }

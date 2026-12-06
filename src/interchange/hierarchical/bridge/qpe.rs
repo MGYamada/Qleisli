@@ -12,11 +12,15 @@ pub(crate) struct QpeDecoded {
     pub hadamards: BTreeSet<usize>,
 }
 
-fn body<'a>(definitions: &'a [Value], index: usize, tag: &str) -> Result<&'a Value> {
-    let value = definitions
+fn definition_body(definitions: &[Value], index: usize) -> Result<&Value> {
+    definitions
         .get(index)
         .ok_or_else(|| Error::format("QPE candidate definition outside table"))?
-        .field("body")?;
+        .field("body")
+}
+
+fn body_of_kind<'a>(definitions: &'a [Value], index: usize, tag: &str) -> Result<&'a Value> {
+    let value = definition_body(definitions, index)?;
     if value.field("tag")?.text()? != tag {
         return Err(Error::new(
             "contract",
@@ -26,15 +30,9 @@ fn body<'a>(definitions: &'a [Value], index: usize, tag: &str) -> Result<&'a Val
     Ok(value)
 }
 
-fn child(values: &[Value], index: usize) -> Result<usize> {
-    values
-        .get(index)
-        .ok_or_else(|| Error::new("contract", "QPE candidate misses a child"))
-        .and_then(|v| number(v).map(|n| n as usize))
-}
-
-/// Only recover the exact finite-obligation indices; Lean independently checks
-/// every shape, interface, route and equation. At most eight stages are read.
+/// Collect leaf obligations from actual definitions so the host can compare
+/// the native response with the packet. Lean checks the complete Fourier word
+/// and each leaf's exact action.
 fn expected_hadamards(graph: &Value, candidate: &Value, width: usize) -> Result<BTreeSet<usize>> {
     if !(1..=8).contains(&width) {
         return Err(Error::limit("QPE precision requires 1..=8 bits"));
@@ -48,47 +46,44 @@ fn expected_hadamards(graph: &Value, candidate: &Value, width: usize) -> Result<
     for atom in phase {
         atom.fields(&["index", "interface"])?;
         let index = number(atom.field("index")?)? as usize;
-        body(definitions, index, "leaf")?;
+        body_of_kind(definitions, index, "leaf")?;
         expected.insert(index);
     }
     let inverse = candidate.field("inverse_fourier")?;
     inverse.fields(&["index", "interface"])?;
-    let inverse = body(
+    let inverse = body_of_kind(
         definitions,
         number(inverse.field("index")?)? as usize,
         "inverse",
     )?;
-    let forward = body(
-        definitions,
-        number(inverse.field("definition")?)? as usize,
-        "sequence",
-    )?;
-    let mut index = child(forward.field("children")?.array()?, 1)?;
-    for remaining in (1..=width).rev() {
-        let stage = body(definitions, index, "sequence")?;
-        let children = stage.field("children")?.array()?;
-        if children.len() != if remaining == 1 { 4 } else { 5 } {
-            return Err(Error::new("contract", "QPE Fourier stage arity differs"));
+    let mut pending = vec![number(inverse.field("definition")?)? as usize];
+    let mut seen = vec![false; definitions.len()];
+    while let Some(index) = pending.pop() {
+        let body = definition_body(definitions, index)?;
+        if std::mem::replace(&mut seen[index], true) {
+            continue;
         }
-        let first = body(definitions, child(children, 1)?, "tensor")?;
-        let h = body(
-            definitions,
-            number(first.field("left")?)? as usize,
-            "sequence",
-        )?;
-        let h_children = h.field("children")?.array()?;
-        if h_children.len() != 2 {
-            return Err(Error::new(
-                "contract",
-                "QPE Fourier H wrapper arity differs",
-            ));
-        }
-        let leaf = child(h_children, 0)?;
-        body(definitions, leaf, "leaf")?;
-        expected.insert(leaf);
-        if remaining > 1 {
-            let last = body(definitions, child(children, 3)?, "tensor")?;
-            index = number(last.field("right")?)? as usize;
+        match body.field("tag")?.text()? {
+            "leaf" => {
+                expected.insert(index);
+            }
+            "sequence" => {
+                for child in body.field("children")?.array()? {
+                    pending.push(number(child)? as usize);
+                }
+            }
+            "tensor" => {
+                pending.push(number(body.field("left")?)? as usize);
+                pending.push(number(body.field("right")?)? as usize);
+            }
+            "control" | "repeat" => pending.push(number(body.field("definition")?)? as usize),
+            "structural" | "rewire" | "dyadic_phase" => {}
+            _ => {
+                return Err(Error::new(
+                    "contract",
+                    "unexpected definition in the QPE Fourier operand",
+                ));
+            }
         }
     }
     Ok(expected)

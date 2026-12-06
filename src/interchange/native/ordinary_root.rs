@@ -43,7 +43,7 @@ impl Kernel {
             }),
         )?;
         let mut checked = prepared.bind(native)?;
-        checked.imported.program.ordinary_result = Some(request);
+        checked.imported.program.retained_request = RetainedRequest::Ordinary(request);
         Ok(checked)
     }
 }

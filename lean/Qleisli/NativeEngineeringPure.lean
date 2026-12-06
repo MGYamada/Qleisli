@@ -21,8 +21,8 @@ original root, dependency graph, type trees and ordered ports remain explicit. -
 structure LeafMeaning (leaf : LeafRequest) (domain codomain : Basis)
     (checked : QleisliKernel.Qirf.PureLeaf.Checked) : Prop where
   rootMeaning : Qleisli.Qirf.Validity.RootMeaning leaf.artifact leaf.order checked.root
-  domainValid : QleisliKernel.Finite.basisValid domain = true
-  codomainValid : QleisliKernel.Finite.basisValid codomain = true
+  domainValid : QleisliKernel.Finite.denseBasisValid domain = true
+  codomainValid : QleisliKernel.Finite.denseBasisValid codomain = true
   interface : leaf.artifact.rootInterface = some (domain,codomain)
   inputs : checked.root.program.inputs = [leaf.input]
   outputs : checked.root.program.outputs = [leaf.output.token]
@@ -47,12 +47,10 @@ theorem leaf_meaning (leaf : LeafRequest) (domain codomain : Basis)
       leaf.input leaf.output leaf.required).run work = (.ok checked,left)) :
     LeafMeaning leaf domain codomain checked := by
   have facts := QleisliKernel.Qirf.PureLeaf.check_postcondition _ _ _ _ _ _ _ _ _ _ ok
-  obtain ⟨after,accepted⟩ := facts.root
+  obtain ⟨before,after,accepted⟩ := facts.root
   have root := Qleisli.Qirf.Validity.root_meaning _ _ _ _
     (QleisliKernel.Qirf.Validity.checkRoot_postcondition _ _ _ _ _ accepted)
-  obtain ⟨a,b,reconstructed⟩ := facts.body
-  have body := Qleisli.Raw.BranchFunction.reconstruct_denotes _ _ facts.classicalInputs
-    _ _ _ reconstructed
+  have body := Qleisli.Raw.BranchFunction.reconstruction_denotes _ _ facts.classicalInputs _ facts.body
   obtain ⟨c,d,isometry⟩ := facts.isometry
   have gram := (Qleisli.Exact.isometry_gram _ _ _ isometry).2
   rw [facts.equation] at body gram

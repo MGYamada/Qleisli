@@ -6,29 +6,8 @@ in that basis? Write a program to find out, then change its preparation.
 
 ## Set up the tools
 
-Open a shell at the root of the [Qleisli repository](https://github.com/MGYamada/Qleisli).
-Keep this shell open for the lessons. Save the checkout path so you can
-find the tools and compare your programs with the bundled examples.
-
-```sh
-export QLEISLI_REPO="$PWD"
-```
-
-If you have a matching `qleisli` command and native verifier configured, go
-straight to the project below. To build them from this checkout you need
-Rust 1.85 or later and Lean 4.30.0 with Lake and its native build tools.
-Run both build commands from the repository root.
-
-```sh
-cargo build --locked --bin qleisli
-(cd lean-kernel && lake build && lake env lean -DwarningAsError=true Audit.lean)
-export PATH="$QLEISLI_REPO/target/debug:$PATH"
-export QLEISLI_KERNEL="$QLEISLI_REPO/lean-kernel/.lake/build/bin/qleisli-kernel"
-```
-
-The first command builds the CLI. The second builds and audits the native
-verifier, a separate program that decides whether each of your programs is
-accepted. `QLEISLI_KERNEL` tells the CLI which executable to use for checking.
+Follow [Installing Qleisli](install.md) to set up the CLI and its matching
+native verifier. Keep the configured shell open for the lessons.
 
 ## Prepare and measure
 

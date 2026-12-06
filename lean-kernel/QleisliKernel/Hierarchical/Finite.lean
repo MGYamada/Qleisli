@@ -8,8 +8,7 @@ reconstruct their complete bytes and independently check their exact equation. -
 namespace QleisliKernel.Hierarchical.Finite
 open Artifact
 
-deriving instance ReflBEq, LawfulBEq for Layout.TypeAtom, QuantumPort, ClassicalPort,
-  Side, Interface, Rule
+deriving instance ReflBEq, LawfulBEq for Rule
 
 structure Request where
   index : Nat

@@ -21,6 +21,90 @@ function invariants(x)
 end
 
 @testset "RInfScalar: exact regression and independent reference" begin
+    @testset "Shared legacy coordinate fixtures" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        midpoint = big(1) << 126
+        sample = (-3//4, 5//2, 7//8, -1//4)
+        wide = (0, (midpoint - 1)//midpoint, 0, (midpoint + 1)//midpoint)
+        for (coordinates, file) in ((sample, "legacy-r3.wire"), (wide, "legacy-r3-wide.wire"))
+            wire = read(joinpath(fixtures, file), String)
+            @test encode_rinf(from_r3(coordinates...)) == wire
+            @test q.(to_r3(decode_rinf(wire))) == coordinates
+        end
+    end
+
+    @testset "Shared Rust and Lean wire fixture" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        left = read(joinpath(fixtures, "left.wire"), String)
+        right = read(joinpath(fixtures, "right.wire"), String)
+        expected = read(joinpath(fixtures, "sum.wire"), String)
+        a, b = decode_rinf(left), decode_rinf(right)
+        @test encode_rinf(a) == left
+        @test encode_rinf(b) == right
+        @test encode_rinf(a + b) == expected
+        @test encode_rinf(b + a) == expected
+        negative = read(joinpath(fixtures, "negative-left.wire"), String)
+        difference = read(joinpath(fixtures, "left-minus-right.wire"), String)
+        @test encode_rinf(-a) == negative
+        @test encode_rinf(a - b) == difference
+        @test encode_rinf(-(-a)) == left
+        @test b - a == -(a - b)
+        minimum = S(typemin(Int64))
+        @test minimum - minimum == zero(S)
+        @test encode_rinf(-minimum) == "rinfty-sparse-v1\n1\n0 0 9223372036854775808 0\n"
+        last = s(0, 0, typemax(Int64), 1)
+        @test encode_rinf(last - (-last)) == "rinfty-sparse-v1\n1\n0 0 9223372036854775807 0\n"
+    end
+    @testset "Shared signed phase and conjugation wire fixtures" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        expected = read(joinpath(fixtures, "phase-negative.wire"), String)
+        for (numerator, exponent) in [(-3, 5), (-6, 6), (29, 5), (-35, 5)]
+            @test encode_rinf(rinf_phase(numerator, exponent)) == expected
+        end
+        @test encode_rinf(zero(S)) == "rinfty-sparse-v1\n0\n"
+        @test encode_rinf(one(S)) == "rinfty-sparse-v1\n1\n0 0 1 0\n"
+        @test rinf_phase(-1, 0) == one(S)
+        @test rinf_phase(-1, 1) == -one(S)
+        @test encode_rinf(rinf_phase(typemin(Int128) + 1, 128)) == "rinfty-sparse-v1\n1\n1 128 -1 0\n"
+        @test encode_rinf(rinf_phase(2, 1_000_001)) == "rinfty-sparse-v1\n1\n1 1000000 1 0\n"
+        input = read(joinpath(fixtures, "conjugation-input.wire"), String)
+        output = read(joinpath(fixtures, "conjugation-output.wire"), String)
+        original = decode_rinf(input)
+        @test encode_rinf(conj(original)) == output
+        @test encode_rinf(conj(decode_rinf(output))) == input
+        @test conj(zero(S)) == zero(S)
+        @test conj(rinf_phase(1, 4096)) == s((big(1) << 4095) - 1, 4096, -1)
+        @test conj(s(1, 3, typemin(Int64))) == s(3, 3, big(1) << 63)
+    end
+    @testset "Shared canonical multiplication wire fixture" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        a = decode_rinf(read(joinpath(fixtures, "product-left.wire"), String))
+        b = decode_rinf(read(joinpath(fixtures, "product-right.wire"), String))
+        product = read(joinpath(fixtures, "product.wire"), String)
+        @test encode_rinf(a * b) == product
+        @test encode_rinf(b * a) == product
+        @test a * one(S) == a
+        @test zero(S) * a == a * zero(S) == zero(S)
+        root = rinf_phase(1, 4096)
+        @test root * root == rinf_phase(1, 4095)
+        @test root * rinf_phase(1, 3) == rinf_phase((big(1) << 4093) + 1, 4096)
+        large_numerator = big(typemax(UInt64))
+        @test encode_rinf(rinf_phase(large_numerator, 65) * rinf_phase(large_numerator, 128)) ==
+            "rinfty-sparse-v1\n1\n9223372036854775807 128 -1 0\n"
+        @test s(0, 0, typemax(Int64), 1) * S(2) == S(typemax(Int64))
+        @test s(1, 2, big(1) << 62) * s(1, 2, 2) == S(typemin(Int64))
+        @test s(0, 0, 1, 1_000_000) * S(2) == s(0, 0, 1, 999_999)
+    end
+    @testset "Shared raw support normalization" begin
+        fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
+        terms = [t(1,2,2,1), t(2,4,-4,2), t(0,4096,-6,2), t(1,3,1),
+                 t(1,4096,8,2), t(3,3,0,5), t(1,2,6,2)]
+        normalized = S(terms)
+        expected = read(joinpath(fixtures, "normalized-support.wire"), String)
+        @test encode_rinf(normalized) == expected
+        @test decode_rinf(expected) == normalized == S(normalized.terms)
+        @test_throws DomainError t(1,1,0)
+    end
     @testset "Issue boundary cases and constructor invariants" begin
         for (n,k,en,ek) in [(0,5,0,0),(2,0,2,0),(8,2,2,0),(6,2,3,1),(-8,2,-2,0),(-6,2,-3,1)]
             c=D(n,k)

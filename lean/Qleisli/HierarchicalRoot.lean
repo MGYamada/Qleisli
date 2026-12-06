@@ -61,6 +61,27 @@ theorem render_equal {S : Type} (algebra : Algebra S) (leaves : Leaves S) (a r :
   cases ha : a.body <;> cases hr : r.body <;>
     simp_all [Root.shape,render,logicalCode]
 
+/-- A model using exact phase comparison interprets a turn by its dyadic value. -/
+def RespectsDyadicTurns {S : Type} (algebra : Algebra S) : Prop :=
+  ∀ interface owner j k l h values, j * 2^h = l * 2^k →
+    algebra.apply interface (.phase owner j k) values =
+      algebra.apply interface (.phase owner l h) values
+
+theorem render_agrees {S : Type} (algebra : Algebra S) (leaves : Leaves S) (a r : Meaning)
+    {sparsePhases : Bool} (turns : sparsePhases = true → RespectsDyadicTurns algebra)
+    (same : a.interface = r.interface) (agrees : Root.ShapeAgreement sparsePhases a.body r.body)
+    (finite : ∀ left right, a.body = .finite left → r.body = .finite right →
+      leaves.meaning a.interface left = leaves.meaning r.interface right) :
+    ∀ values, render algebra leaves a values = render algebra leaves r values := by
+  rcases agrees with shape | ⟨j,k,l,h,selected,actual,required,angle⟩
+  · exact render_equal algebra leaves a r same shape finite
+  · intro values
+    cases target : r.interface.inputs.quantum[0]? with
+    | none => simp [render,actual,required,logicalCode,same,target]
+    | some port =>
+      simpa [render,actual,required,logicalCode,same,target] using
+        congrArg some (turns selected r.interface port.owner j k l h values angle)
+
 theorem pair_mapM {S : Type} (ps : List Root.Pair) (left right : Nat → Option S)
     (same : ∀ p ∈ ps, left p.actual = right p.requested) :
     (ps.map Root.Pair.actual).mapM left = (ps.map Root.Pair.requested).mapM right := by
@@ -70,10 +91,11 @@ theorem pair_mapM {S : Type} (ps : List Root.Pair) (left right : Nat → Option 
     simp only [List.map_cons,List.mapM_cons]
     rw [same p (by simp),ih (fun child member => same child (by simp [member]))]
 
-theorem pairs_denote {S : Type} (algebra : Algebra S) (leaves : Leaves S)
+theorem pairs_denote_with {S : Type} (algebra : Algebra S) (leaves : Leaves S)
     (artifact : Artifact) (request : Root.Request) (pairs : Array Root.Pair)
     (order : Array Nat) (remaining : Nat) (pending : Root.Pending)
-    (accepted : Root.inspect artifact request pairs order remaining = .ok pending)
+    {sparsePhases : Bool} (turns : sparsePhases = true → RespectsDyadicTurns algebra)
+    (accepted : Root.inspect artifact request pairs order remaining sparsePhases = .ok pending)
     (finite : ∀ i ∈ pending.requests, ∀ obligation,
       Root.finitePair artifact request pairs i = some obligation → FiniteEquation leaves obligation) :
     ∀ (fuel i : Nat) (pair : Root.Pair), pairs[i]? = some pair →
@@ -89,7 +111,7 @@ theorem pairs_denote {S : Type} (algebra : Algebra S) (leaves : Leaves S)
       obtain ⟨h,equal⟩ := Array.getElem?_eq_some_iff.mp found
       exact Array.mem_toList_iff.mpr (equal ▸ Array.getElem_mem h)
     obtain ⟨a,r,ps,project,header,shape,left,right⟩ :=
-      Root.aligned_conditions artifact request pairs pair (checked.2.2.2.2 pair member)
+      Root.aligned_agreement artifact request pairs pair sparsePhases (checked.2.2.2.2 pair member)
     obtain ⟨ha,hr,hps⟩ := project_fields artifact request pairs pair a r ps project
     rw [logical_step_all algebra leaves artifact fuel pair.actual a ha,
       logical_step_all algebra leaves (requested request) fuel pair.requested r (by exact hr),left,right]
@@ -101,7 +123,7 @@ theorem pairs_denote {S : Type} (algebra : Algebra S) (leaves : Leaves S)
     rw [mapped]
     congr 1
     funext values
-    apply render_equal algebra leaves a r header shape
+    apply render_agrees algebra leaves a r turns header shape
     intro x y hx hy
     let obligation : Root.FinitePair := ⟨a,r,x,y⟩
     have projected : Root.finitePair artifact request pairs i = some obligation := by
@@ -111,6 +133,18 @@ theorem pairs_denote {S : Type} (algebra : Algebra S) (leaves : Leaves S)
       simp only [Root.obligations,List.mem_filter,List.mem_range]
       exact ⟨(Array.getElem?_eq_some_iff.mp found).choose,by simp [projected]⟩
     exact finite i inside obligation projected
+
+theorem pairs_denote {S : Type} (algebra : Algebra S) (leaves : Leaves S)
+    (artifact : Artifact) (request : Root.Request) (pairs : Array Root.Pair)
+    (order : Array Nat) (remaining : Nat) (pending : Root.Pending)
+    (accepted : Root.inspect artifact request pairs order remaining = .ok pending)
+    (finite : ∀ i ∈ pending.requests, ∀ obligation,
+      Root.finitePair artifact request pairs i = some obligation → FiniteEquation leaves obligation) :
+    ∀ (fuel i : Nat) (pair : Root.Pair), pairs[i]? = some pair →
+      logical algebra leaves artifact fuel pair.actual =
+        logical algebra leaves (requested request) fuel pair.requested :=
+  pairs_denote_with algebra leaves artifact request pairs order remaining pending
+    (fun disabled => by cases disabled) accepted finite
 
 theorem root_fields (artifact : Artifact) (request : Root.Request) (pairs : Array Root.Pair)
     (accepted : Root.root artifact request pairs = true) :
@@ -133,10 +167,11 @@ theorem root_fields (artifact : Artifact) (request : Root.Request) (pairs : Arra
         exact ⟨d,p,first,rfl,rfl,rfl,accepted.1.1.1.1.1,accepted.1.1.1.1.2,
           accepted.1.1.1.2,accepted.1.1.2,accepted.1.2,accepted.2⟩
 
-theorem checkAll_denotes {S : Type} (algebra : Algebra S) (leaves : Leaves S)
+theorem checkAll_denotes_with {S : Type} (algebra : Algebra S) (leaves : Leaves S)
     (artifact : Artifact) (order : Array Nat) (request : Root.Request)
     (pairs : Array Root.Pair) (pairOrder : Array Nat) (checked : Root.Checked)
-    (accepted : Root.checkAll artifact order request pairs pairOrder = .ok checked)
+    {sparsePhases : Bool} (turns : sparsePhases = true → RespectsDyadicTurns algebra)
+    (accepted : Root.checkAll artifact order request pairs pairOrder sparsePhases = .ok checked)
     (implementations : ∀ leaf ∈ checked.artifact.state.requests.toList, Equation leaves leaf)
     (meanings : ∀ i ∈ checked.binding.requests, ∀ obligation,
       Root.finitePair artifact request pairs i = some obligation → FiniteEquation leaves obligation) :
@@ -149,12 +184,49 @@ theorem checkAll_denotes {S : Type} (algebra : Algebra S) (leaves : Leaves S)
   obtain ⟨d,p,first,_,found,hf,_,_,_,_,left,right⟩ := root_fields artifact request pairs bound.2.2.1
   have same : p = proof := Option.some.inj (found.symm.trans hp)
   subst p
-  have equal := pairs_denote algebra leaves artifact request pairs pairOrder _ checked.binding hb meanings fuel 0 first hf
+  have equal := pairs_denote_with algebra leaves artifact request pairs pairOrder _ checked.binding turns hb meanings fuel 0 first hf
   rw [left,right] at equal
   exact ⟨fuel,value,physical,equal ▸ logical⟩
 
+theorem checkAll_denotes {S : Type} (algebra : Algebra S) (leaves : Leaves S)
+    (artifact : Artifact) (order : Array Nat) (request : Root.Request)
+    (pairs : Array Root.Pair) (pairOrder : Array Nat) (checked : Root.Checked)
+    (accepted : Root.checkAll artifact order request pairs pairOrder = .ok checked)
+    (implementations : ∀ leaf ∈ checked.artifact.state.requests.toList, Equation leaves leaf)
+    (meanings : ∀ i ∈ checked.binding.requests, ∀ obligation,
+      Root.finitePair artifact request pairs i = some obligation → FiniteEquation leaves obligation) :
+    ∃ fuel value, physical algebra leaves artifact fuel artifact.entry.implementation = some value ∧
+      logical algebra leaves (requested request) fuel request.entry = some value :=
+  checkAll_denotes_with algebra leaves artifact order request pairs pairOrder checked
+    (fun disabled => by cases disabled) accepted implementations meanings
+
 open HierarchicalOperators HierarchicalTyping
 open scoped Matrix
+
+theorem complex_respects_dyadic_turns : RespectsDyadicTurns algebra := by
+  intro interface owner j k l h values exactAngle
+  have multiplied : (j : ℂ) * (2 : ℂ)^h = (l : ℂ) * (2 : ℂ)^k := by
+    exact_mod_cast exactAngle
+  have nonzero : (2 : ℂ) ≠ 0 := by norm_num
+  have ratio : (j : ℂ) / (2 : ℂ)^k = (l : ℂ) / (2 : ℂ)^h :=
+    (div_eq_div_iff (pow_ne_zero _ nonzero) (pow_ne_zero _ nonzero)).mpr multiplied
+  have phaseEq : phase j k = phase l h := by
+    simp only [phase, mul_div_assoc, ratio]
+  cases values <;> simp [algebra, HierarchicalOperators.apply, raw, phaseEq]
+
+/-- Exact paired phases preserve the actual complex operator, including
+its phase, in the hierarchy checked against the independent request. -/
+theorem checkAll_exact_phase_denotes (leaves : Leaves Operator)
+    (artifact : Artifact) (order : Array Nat) (request : Root.Request)
+    (pairs : Array Root.Pair) (pairOrder : Array Nat) (checked : Root.Checked)
+    (accepted : Root.checkAll artifact order request pairs pairOrder true = .ok checked)
+    (implementations : ∀ leaf ∈ checked.artifact.state.requests.toList, Equation leaves leaf)
+    (meanings : ∀ i ∈ checked.binding.requests, ∀ obligation,
+      Root.finitePair artifact request pairs i = some obligation → FiniteEquation leaves obligation) :
+    ∃ fuel value, physical algebra leaves artifact fuel artifact.entry.implementation = some value ∧
+      logical algebra leaves (requested request) fuel request.entry = some value :=
+  checkAll_denotes_with algebra leaves artifact order request pairs pairOrder checked
+    (fun _ => complex_respects_dyadic_turns) accepted implementations meanings
 
 /-- The requested graph has the same constructed unitary value, with the
 complete independently requested interface and arbitrary reference systems. -/

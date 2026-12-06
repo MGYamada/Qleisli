@@ -1,0 +1,82 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "scripts/test_hierarchical_fourier_host.py",
+    "--record",
+    "/private/tmp/qleisli-v031-unified-final/fourier-host.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T18:00:14.246886+00:00",
+  "baseline_commit": "adb7486494041ef0cc26ddd0b657cd66c8df5777",
+  "kernel_sha256": "c3a73766adc3c7928ba1c0f3be6ed9117181c83ba3637ee8e5a58f6f66497ea9",
+  "driver_files": {
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoute.lean": "4e01e02bbee18263b4c61c7da8cec2a725e83a1f328e5aa87b7bc2c541d10e2e",
+    "lean-kernel/QleisliKernel/Hierarchical/FourierRoot.lean": "043f934739493d55aefcbfc8e928f9ad60991b7cc00cae17a2d3352c337e86a8",
+    "lean-kernel/QleisliKernel/Hierarchical/QpeSchedule.lean": "dd15736619ec8cf81c1f3017ba8f56c9e8ae710e03b4c92448b7249fefcd81d3",
+    "lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean": "dd2a580fa37b90bd90dce8fc66a8581d49bc015b56426eb30b5d3a02a0a72adc",
+    "lean/Qleisli/HierarchicalFourierRouteTrace.lean": "c729d635e07372df1731750dde6800304d669ee1f0f30618d3a35d1cf6e80fde",
+    "lean/Qleisli/HierarchicalFourierRoutePhase.lean": "ea4994da950d155ff2fcefd0e419f03007172ea109cb6457cc9d39de8b66f204",
+    "lean/Qleisli/HierarchicalFourierRoute.lean": "86b89b2d8367d6b2372126f2d4a0779c861f2242b32e9e0cf6893a2c8c486ec5",
+    "scripts/test_hierarchical_fourier_host.py": "5f0d67b84f60407afb932d1ea330b3641d70fb8931c601167059a169eb1e2f3e",
+    "scripts/test_hierarchical_qft.py": "252135a5bef1aff229cddc6d1515744410cd50d49291f11f7216850a5b3a1345"
+  },
+  "standalone_fourier_host_cases": 39,
+  "standalone_fourier_binary_cases": 187,
+  "shared_command": [
+    "python3",
+    "-B",
+    "scripts/test_hierarchical_qft.py",
+    "--construction",
+    "shared-gradient",
+    "--record",
+    "/private/tmp/qleisli-v031-unified-final/shared.json"
+  ],
+  "shared_stdout": "\nrunning 1 test\nQFT|1|accepted|33460|181|1\nFOURIER|1|accepted|36262|181\nQFT|2|accepted|107305|362|2\nFOURIER|2|accepted|118361|362\nQFT|3|accepted|155247|543|3\nFOURIER|3|accepted|172695|543\nQFT|4|accepted|246341|724|4\nFOURIER|4|accepted|284424|724\nQFT|5|accepted|304676|905|5\nFOURIER|5|accepted|358965|905\nQFT|6|accepted|414393|1086|6\nFOURIER|6|accepted|510079|1086\nQFT|7|accepted|484721|1267|7\nFOURIER|7|accepted|612315|1267\nQFT|8|accepted|615749|1448|8\nFOURIER|8|accepted|814846|1448\nFAULT|layout|invalid_ir\nFAULT|empty-owner|invalid_ir\nFAULT|h|contract\nFAULT|phase|contract\nFAULT|repeat|contract\ntest inspect_authored_qft_hierarchies ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 5.22s\n\n",
+  "shared_native_faults": [
+    [
+      "layout",
+      "invalid_ir"
+    ],
+    [
+      "empty-owner",
+      "invalid_ir"
+    ],
+    [
+      "h",
+      "contract"
+    ],
+    [
+      "phase",
+      "contract"
+    ],
+    [
+      "repeat",
+      "contract"
+    ]
+  ],
+  "lifted_command": [
+    "python3",
+    "-B",
+    "scripts/test_hierarchical_qft.py",
+    "--construction",
+    "lifted",
+    "--record",
+    "/private/tmp/qleisli-v031-unified-final/lifted.json"
+  ],
+  "lifted_stdout": "\nrunning 1 test\nQFT|1|accepted|24228|181|1\nQFT|2|accepted|107100|362|2\nQFT|3|accepted|232969|543|3\nQFT|4|accepted|440137|724|4\nQFT|8|limit|Lean artifact inspection: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\nFAULT|layout|invalid_ir\nFAULT|empty-owner|invalid_ir\nFAULT|h|contract\nFAULT|phase|contract\ntest inspect_authored_qft_hierarchies ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 1.47s\n\n",
+  "qpe_host_regressions": {
+    "native_cases": 21,
+    "response_faults": 11,
+    "binary_transport": {
+      "cases": 72,
+      "captured_execution_roundtrip": true,
+      "shared_word_budget": "rejected before semantic checking",
+      "maximum_qubit_corpus_generated": false
+    }
+  },
+  "qpe_source_transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-qft-current-main)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.27s\n     Running unittests src/lib.rs (/private/tmp/qleisli-v031-qft-current-main-cargo/debug/build/qleisli/d502f5c310e87d91/out/qleisli-d502f5c310e87d91)\n\nrunning 4 tests\ntarget_bits=1 precision_bits=4 structural_work=1619616 exact_work=1448\ntarget_bits=1 precision_bits=3 structural_work=975445 exact_work=1086 changed_provider=contract\ntarget_bits=2 precision_bits=4 structural_work=1678034 exact_work=1448\nnamed QPE n=1,m=2: textbook (\"ok\", Some(621218), Some(724)), delayed (\"ok\", Some(621218), Some(724)), standard (\"ok\", Some(621218), Some(724))\ntest frontend::specialize::qpe::tests::native_named_qpe_from_rust_source_checks_phase_reference_and_provider_mutation ... ok\ntarget_bits=3 precision_bits=4 structural_work=1739476 exact_work=1448\ntarget_bits=2 precision_bits=3 structural_work=1020984 exact_work=1086 changed_provider=contract\ntarget_bits=4 precision_bits=4 structural_work=1803942 exact_work=1448\ntest frontend::specialize::qpe::tests::native_named_qpe_uses_the_original_precision_four_fourier_operand ... ok\ntarget_bits=3 precision_bits=3 structural_work=1068939 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_binds_a_separately_elaborated_provider has been running for over 60 seconds\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome has been running for over 60 seconds\nnamed QPE n=1,m=3: textbook (\"ok\", Some(975445), Some(1086)), delayed (\"ok\", Some(975445), Some(1086)), standard (\"ok\", Some(975445), Some(1086))\ntest frontend::specialize::qpe::tests::native_named_qpe_commuting_fourier_variants_have_the_same_outcome ... ok\ntarget_bits=4 precision_bits=3 structural_work=1119310 exact_work=1086 changed_provider=contract\ntest frontend::specialize::qpe::tests::native_named_qpe_binds_a_separately_elaborated_provider ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 721 filtered out; finished in 64.29s\n\n",
+  "retained_qpe_packet_transcript": "1|4|5|checked|992517|5476\n2|4|6|checked|1024070|5635\n3|4|7|checked|1068574|5838\n4|3|7|checked|768367|4266\n5|2|7|checked|515278|2901\n5|3|8|checked|798327|4424\n6|1|7|checked|274502|1369\n6|2|8|checked|539453|3042\n7|1|8|checked|292444|1493\n8|1|9|checked|311202|1625\n8|2|10|checked|591307|3348\n4|4|8|checked|1084170|5915\n",
+  "scope": "The same bounded traversal now checks standalone Fourier requests and each original inverse operand in named QPE. Existing packets retain their phase-free order checks. The tests distinguish the shared named successes, the lifted width-eight capacity failure, and the measured compatibility surface. The old producer rewrite is outside this verifier change.",
+  "transcript": "\nrunning 1 test\nHOST|width-1|ok|36262|181\nHOST|width-2|ok|118361|362\nHOST|width-3|ok|172695|543\nHOST|width-4|ok|284424|724\nHOST|width-5|ok|358965|905\nHOST|width-6|ok|510079|1086\nHOST|width-7|ok|612315|1267\nHOST|width-8|ok|814846|1448\nHOST|named-bit-boundary|contract\nHOST|named-open-boundary|contract\nHOST|request-kind|contract\nHOST|request-effect|contract\nHOST|request-entry|invalid_ir\nHOST|request-width-0|limit\nHOST|request-width-3|contract\nHOST|request-width-9|limit\nHOST|header-owner|contract\nHOST|coordinated-header-owner|contract\nHOST|header-axes|contract\nHOST|coordinated-header-axes|contract\nHOST|header-basis|contract\nHOST|coordinated-header-basis|contract\nHOST|extra-meaning|contract\nHOST|producer-flag|format\nHOST|phase|contract\nHOST|polarity|contract\nHOST|repeat|contract\nHOST|missing-reversal|contract\nHOST|commuting-swaps|ok|284424|724\nHOST|negative-h|contract\nHOST|x-h|contract\nHOST|empty-owner|invalid_ir\nHOST|reindexed-definitions|ok|313448|724\nHOST|missing-h|format\nHOST|duplicate-h|format\nHOST|outside-h|format\nHOST|nonleaf-h|format\nHOST|too-many-h|limit\nHOST|truncated-h|format\ntest native_fourier_request_faults ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 20.34s\n\n"
+}

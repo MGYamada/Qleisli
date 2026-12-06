@@ -15,6 +15,25 @@ mod controls;
 #[cfg(test)]
 mod tests;
 
+#[derive(Default)]
+pub(super) struct DormantSites {
+    obligations: Vec<usize>,
+    body_statics: Vec<NodeId>,
+    static_calls: Vec<UseSiteId>,
+}
+
+fn dormant_ordinals(
+    count: usize,
+    sites: Option<&DormantSites>,
+) -> impl Iterator<Item = usize> + '_ {
+    let unfiltered = if sites.is_none() { count } else { 0 };
+    (0..unfiltered).chain(
+        sites
+            .into_iter()
+            .flat_map(|sites| sites.obligations.iter().copied()),
+    )
+}
+
 pub(super) fn charge_port_copy(
     ty: &Ty,
     copies: usize,
@@ -476,31 +495,128 @@ impl<'a> Compiler<'a> {
         let owner = instance.definition;
         let frame = self.enter_instance(instance, module, span)?;
         let result = (|| {
-            self.check_dormant_operations_inner(Some(owner))?;
-            self.check_dormant_controls_inner(Some(owner), replay_mixed_control)
+            let sites = self.dormant_sites(owner, module, span)?;
+            self.check_dormant_operations_inner(Some(&sites))?;
+            self.check_dormant_controls_inner(Some(&sites), replay_mixed_control)
         })();
         self.leave_instance(frame);
         result
     }
 
+    fn dormant_static_span(
+        &mut self,
+        node: super::NodeId,
+        module: &str,
+        declaration_span: Span,
+    ) -> Result<Span, CompileError> {
+        let lookup_work = 1 + self.dormant_static_spans.len().max(1).ilog2() as usize;
+        self.charge(module, declaration_span, lookup_work)?;
+        if let Some(&span) = self.dormant_static_spans.get(&node) {
+            return Ok(span);
+        }
+        let plan = &self.source.body_statics[&node];
+        let mut work = self.work;
+        let checked = (|| {
+            let Some(original) = self.locals().original_node_budgeted(node, |at, cells| {
+                self.charge_at(&mut work, module, at, cells)
+            })?
+            else {
+                let message = "dormant static root lacks its original source association";
+                self.charge_at(&mut work, module, declaration_span, message.len() + 1)?;
+                return Err(self.error(module, declaration_span, ErrorCode::TypeMismatch, message));
+            };
+            let span = original.span();
+            let source = match original {
+                OriginalNode::Operation(original) => BodyStaticOriginal::Operation(original),
+                OriginalNode::Natural(original) => BodyStaticOriginal::Natural(original),
+                OriginalNode::Expression(original) => BodyStaticOriginal::Expression(original),
+                _ => {
+                    let message = "dormant static root has a different original syntax category";
+                    self.charge_at(&mut work, module, span, message.len() + 1)?;
+                    return Err(self.error(module, span, ErrorCode::TypeMismatch, message));
+                }
+            };
+            original_body_static(
+                &self.source,
+                &self.locals(),
+                plan.owner,
+                plan.module,
+                source,
+                &mut |at, cells| self.charge_at(&mut work, module, at, cells),
+                &|at, message| self.error(module, at, ErrorCode::TypeMismatch, message),
+            )?;
+            Ok(span)
+        })();
+        self.work = work;
+        let span = checked?;
+        self.charge(module, span, lookup_work + 1)?;
+        // Original AST and plan tables stay fixed throughout this compilation.
+        // Each concrete instance still evaluates the plan in its own bindings.
+        self.dormant_static_spans.insert(node, span);
+        Ok(span)
+    }
+
+    fn dormant_sites(
+        &mut self,
+        owner: Key,
+        module: &str,
+        span: Span,
+    ) -> Result<Arc<DormantSites>, CompileError> {
+        if self.dormant_sites_by_owner.is_none() {
+            let rows = self.source.obligations.len()
+                + self.source.body_statics.len()
+                + self.source.static_calls.len();
+            let lookup = self.declarations.len().max(1).ilog2() as usize + 2;
+            self.charge(module, span, rows.saturating_mul(lookup) + 1)?;
+            let mut index: BTreeMap<Key, DormantSites> = BTreeMap::new();
+            // Preserve source-table order within each owner. Only enumeration
+            // is shared; the concrete environment still controls each check.
+            for (ordinal, obligation) in self.source.obligations.iter().enumerate() {
+                index
+                    .entry(obligation.definition)
+                    .or_default()
+                    .obligations
+                    .push(ordinal);
+            }
+            for (&node, plan) in &self.source.body_statics {
+                index.entry(plan.owner).or_default().body_statics.push(node);
+            }
+            for (&site, plan) in &self.source.static_calls {
+                index.entry(plan.owner).or_default().static_calls.push(site);
+            }
+            self.dormant_sites_by_owner = Some(
+                index
+                    .into_iter()
+                    .map(|(owner, sites)| (owner, Arc::new(sites)))
+                    .collect(),
+            );
+        }
+        let index = self.dormant_sites_by_owner.as_ref().unwrap();
+        self.charge(module, span, index.len().max(1).ilog2() as usize + 2)?;
+        Ok(self
+            .dormant_sites_by_owner
+            .as_ref()
+            .unwrap()
+            .get(&owner)
+            .cloned()
+            .unwrap_or_default())
+    }
+
     fn check_dormant_operations_inner(
         &mut self,
-        owner_filter: Option<Key>,
+        sites: Option<&DormantSites>,
     ) -> Result<(), CompileError> {
         let Some((&first, declaration)) = self.declarations.first_key_value() else {
             return Ok(());
         };
         let at = declaration.span;
         let root_module = self.dormant_module(first, at)?;
-        for ordinal in 0..self.source.obligations.len() {
+        for ordinal in dormant_ordinals(self.source.obligations.len(), sites) {
             self.tick(&root_module, at)?;
             let obligation = &self.source.obligations[ordinal];
             let check::ObligationKind::MeaningEquality { required, .. } = obligation.kind else {
                 continue;
             };
-            if owner_filter.is_some_and(|owner| owner != obligation.definition) {
-                continue;
-            }
             let EvidenceSubject::Operation { .. } = &obligation.plan.subject else {
                 continue;
             };
@@ -547,85 +663,55 @@ impl<'a> Compiler<'a> {
         // Standalone original body statics do not require an incidental call
         // or Meaning obligation. Visit their closed siblings even when an
         // initializer is unused or a fold executes zero times.
-        self.charge(&root_module, at, self.source.body_statics.len() + 1)?;
-        let nodes: Vec<_> = self.source.body_statics.keys().copied().collect();
-        for node in nodes {
+        let all_sites;
+        let sites = match sites {
+            Some(sites) => sites,
+            None => {
+                self.charge(
+                    &root_module,
+                    at,
+                    self.source.body_statics.len() + self.source.static_calls.len() + 2,
+                )?;
+                all_sites = DormantSites {
+                    body_statics: self.source.body_statics.keys().copied().collect(),
+                    static_calls: self.source.static_calls.keys().copied().collect(),
+                    ..DormantSites::default()
+                };
+                &all_sites
+            }
+        };
+        for &node in &sites.body_statics {
             self.tick(&root_module, at)?;
             let plan = &self.source.body_statics[&node];
-            if owner_filter.is_some_and(|owner| owner != plan.owner)
-                || matches!(plan.kind, BodyStaticKind::PrimitiveCall { .. })
-            {
+            if matches!(plan.kind, BodyStaticKind::PrimitiveCall { .. }) {
                 continue;
             }
-            let (owner, module_id) = (plan.owner, plan.module);
+            let owner = plan.owner;
             let declaration_span = self.declarations[&owner].span;
             let module = self.dormant_module(owner, declaration_span)?;
-            let mut work = self.work;
-            let captured = (|| {
-                let Some(original) = self.locals().original_node_budgeted(node, |at, cells| {
-                    self.charge_at(&mut work, &module, at, cells)
-                })?
-                else {
-                    let message = "dormant static root lacks its original source association";
-                    self.charge_at(&mut work, &module, declaration_span, message.len() + 1)?;
-                    return Err(self.error(
-                        &module,
-                        declaration_span,
-                        ErrorCode::TypeMismatch,
-                        message,
-                    ));
-                };
-                let span = original.span();
-                let source = match original {
-                    OriginalNode::Operation(original) => BodyStaticOriginal::Operation(original),
-                    OriginalNode::Natural(original) => BodyStaticOriginal::Natural(original),
-                    OriginalNode::Expression(original) => BodyStaticOriginal::Expression(original),
-                    _ => {
-                        let message =
-                            "dormant static root has a different original syntax category";
-                        self.charge_at(&mut work, &module, span, message.len() + 1)?;
-                        return Err(self.error(&module, span, ErrorCode::TypeMismatch, message));
-                    }
-                };
-                let plan = original_body_static(
-                    &self.source,
-                    &self.locals(),
-                    owner,
-                    module_id,
-                    source,
-                    &mut |at, cells| self.charge_at(&mut work, &module, at, cells),
-                    &|at, message| self.error(&module, at, ErrorCode::TypeMismatch, message),
-                )?;
-                self.charge_at(&mut work, &module, span, 6)?;
-                let (naturals, operation, range) = match &plan.kind {
-                    BodyStaticKind::Binding { value, .. } | BodyStaticKind::Natural { value } => {
-                        (vec![Arc::clone(value)], None, false)
-                    }
-                    BodyStaticKind::Predicate { left, right, .. } => {
-                        (vec![Arc::clone(left), Arc::clone(right)], None, false)
-                    }
-                    BodyStaticKind::Fold { start, end, .. } => {
-                        (vec![Arc::clone(start), Arc::clone(end)], None, true)
-                    }
-                    BodyStaticKind::Operation {
-                        operation,
-                        requested,
-                        ..
-                    } => (Vec::new(), Some((Arc::clone(operation), *requested)), false),
-                    BodyStaticKind::PrimitiveCall { .. } => {
-                        unreachable!("primitive operands retain separate natural roots")
-                    }
-                };
-                Ok::<_, CompileError>((
-                    naturals,
+            let span = self.dormant_static_span(node, &module, declaration_span)?;
+            self.charge(&module, span, 6)?;
+            let plan = &self.source.body_statics[&node];
+            let (naturals, operation, range) = match &plan.kind {
+                BodyStaticKind::Binding { value, .. } | BodyStaticKind::Natural { value } => {
+                    (vec![Arc::clone(value)], None, false)
+                }
+                BodyStaticKind::Predicate { left, right, .. } => {
+                    (vec![Arc::clone(left), Arc::clone(right)], None, false)
+                }
+                BodyStaticKind::Fold { start, end, .. } => {
+                    (vec![Arc::clone(start), Arc::clone(end)], None, true)
+                }
+                BodyStaticKind::Operation {
                     operation,
-                    range,
-                    Arc::clone(&plan.environment),
-                    span,
-                ))
-            })();
-            self.work = work;
-            let (naturals, operation, range, environment, span) = captured?;
+                    requested,
+                    ..
+                } => (Vec::new(), Some((Arc::clone(operation), *requested)), false),
+                BodyStaticKind::PrimitiveCall { .. } => {
+                    unreachable!("primitive operands retain separate natural roots")
+                }
+            };
+            let environment = Arc::clone(&plan.environment);
             self.visit_dormant_environment(&environment, &module, span, |compiler, inactive| {
                 let mut start = None;
                 for (ordinal, natural) in naturals.iter().enumerate() {
@@ -655,12 +741,10 @@ impl<'a> Compiler<'a> {
                 Ok(())
             })?;
         }
-        self.charge(&root_module, at, self.source.static_calls.len() + 1)?;
-        let sites: Vec<_> = self.source.static_calls.keys().copied().collect();
-        for site in sites {
+        for &site in &sites.static_calls {
             self.tick(&root_module, at)?;
             let plan = &self.source.static_calls[&site];
-            if plan.arguments.is_empty() || owner_filter.is_some_and(|owner| owner != plan.owner) {
+            if plan.arguments.is_empty() {
                 continue;
             }
             let (owner, span) = (plan.owner, self.declarations[&plan.owner].span);

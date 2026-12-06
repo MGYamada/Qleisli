@@ -49,8 +49,9 @@ version-1 object:
 
 Rules:
 
-- When `outcome` is `"error"`, `diagnostics` holds the one error that stopped
-  the command.
+- When `outcome` is `"error"`, the first entry of `diagnostics` is the error
+  that stopped the command. On the project route, warnings from manifests
+  captured before the error follow that entry.
 - When `outcome` is `"ok"` on the project route, `diagnostics` holds the
   warnings of the run, each with severity `"warning"`. It may be empty.
 - On the project route, the process exits with status 2 for the code `usage`
@@ -78,13 +79,32 @@ failed rule.
 
 Rules:
 
-- A source diagnostic of the project route has an empty `related` array.
+- When the callee's checked public effect exceeds the effect required by a
+  call, the project-route `effect` diagnostic may carry one related note. Its
+  `location` points to the callee's declaration name. Other project-route
+  source diagnostics have an empty `related` array.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
   `location` is `null`.
 - A selected-entry diagnostic has an empty `related` array, or one such
   pointer note.
+
+Text errors and warnings escape control characters in paths and message text as
+`\u{...}`.
+
+### Portable artifact verification
+
+For `verify-ir`, `format` identifies malformed UTF-8, JSON, or schema in a
+QIRF artifact or caller request. `invalid_ir` identifies a failed structural
+check after decoding, such as an out-of-range dependency or a dependency
+cycle. A failed semantic requirement is `contract`, including a checked
+workspace restoration failure. The checker reports `limit` when a size or
+work bound prevents it from completing the check.
+
+These diagnostic codes describe the failure shown to the caller. The typed
+admission outcome identifies whether the checker issued a refusal for the
+exact request or whether setup or transport failed.
 
 ## Locations
 
@@ -96,7 +116,7 @@ the route.
 | `path` | The file, relative to the source root, with `/` separators | The file, or `null` |
 | `module` | Absent | The module name, or `null` |
 | `start`, `end` | The half-open byte span in the original source | The same |
-| `line`, `column` | One-based coordinates of `start` | Absent |
+| `line`, `column` | One-based coordinates of `start` | The same, when the location has coordinates |
 
 Rules:
 
@@ -107,13 +127,10 @@ Rules:
 - The project route does not report a location whose file has no label
   relative to the source root. The record then has `primary` equal to `null`
   and the code `project`.
-- On the selected-entry route, a failure does not always name a file itself.
-  Where it names none, `path` comes from the `--module` binding of the module.
-  It is `null` when neither names one.
-
-> **Implementation note.** The selected-entry loader reports the original byte
-> span of a failure and no line or column. The CLI does not reread the file to
-> compute them.
+- On the selected-entry route, the loader computes coordinates from the original
+  retained bytes. A missing manifest names the manifest path that was searched.
+  When a failure supplies only a module name, `path` comes from its `--module`
+  binding if available. Unavailable coordinates are omitted.
 
 ## Codes
 

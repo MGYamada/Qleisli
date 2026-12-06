@@ -1,0 +1,34 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-309-leaf-r3-kernel",
+    "rustup",
+    "run",
+    "1.85.0",
+    "cargo",
+    "test",
+    "--locked",
+    "--lib",
+    "interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests",
+    "--",
+    "--exact"
+  ],
+  "recorded_utc": "2026-12-03T16:23:34+00:00",
+  "exit_code": 0,
+  "transcript": "   Compiling qleisli v0.3.0 (/private/tmp/qleisli-v031-paradigm-309)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.56s\n     Running unittests src/lib.rs (target/debug/deps/qleisli-0a10744ef9d33cf8)\n\nrunning 1 test\ntest interchange::native::recheck_tests::finite_contract_recheck_keeps_unitary_and_rectangular_requests ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 716 filtered out; finished in 0.27s\n\n",
+  "kernel_sha256": "d2e78bc44ccd856a1219285a3af51f27aead781c0e479ee191097da8474178eb",
+  "selectors": [
+    "--qirf-contract+R_3",
+    "--qirf-contract+R_3-inclusion"
+  ],
+  "unitary_matrix_shape": [
+    2,
+    2
+  ],
+  "pure_matrix_shape": [
+    2,
+    1
+  ],
+  "asserted_changed_view_diagnostic": "decoded_view",
+  "asserted_missing_view_diagnostic": "format"
+}

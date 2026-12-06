@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use super::ast::{Module, Span};
-use super::parser::{ParseError, parse_bounded_module, parse_module};
+use super::parser::{
+    BOUNDED_MODULE_LEX_LIMITS, ImportPrefixBudget, ParseError, parse_module_with_import_budget,
+};
 
 /// Existing parser capacities, independently of downstream lowering eligibility.
 #[derive(Clone, Copy)]
@@ -46,11 +48,6 @@ impl BundledRegistry {
     }
     pub fn sources() -> &'static [BundledSource] {
         static SOURCES: &[BundledSource] = &[
-            BundledSource {
-                name: "std::basis",
-                path: "<bundled>/std/basis.qli",
-                text: include_str!("../../stdlib/src/basis.qli"),
-            },
             BundledSource {
                 name: "std::gate",
                 path: "<bundled>/std/gate.qli",
@@ -122,45 +119,19 @@ impl Failure {
 }
 
 impl Source {
-    pub fn local(
-        name: String,
-        path: Option<PathBuf>,
-        text: String,
-        policy: ParsePolicy,
-    ) -> Result<Self, Failure> {
-        if name == "std" || name.starts_with("std::") {
-            return Err(Failure {
-                name,
-                path,
-                text,
-                kind: FailureKind::ReservedModule,
-            });
-        }
-        Self::parse(name, path, text, false, policy)
-    }
-
-    pub fn bundled(source: &'static BundledSource, policy: ParsePolicy) -> Result<Self, Failure> {
-        Self::parse(
-            source.name.into(),
-            Some(source.path.into()),
-            source.text.into(),
-            true,
-            policy,
-        )
-    }
-
     fn parse(
         name: String,
         path: Option<PathBuf>,
         text: String,
         bundled: bool,
         policy: ParsePolicy,
+        import_prefix: &mut ImportPrefixBudget,
     ) -> Result<Self, Failure> {
-        let result = match policy {
-            ParsePolicy::Project => parse_module(&text),
-            ParsePolicy::ExplicitModules => parse_bounded_module(&text),
+        let limits = match policy {
+            ParsePolicy::Project => None,
+            ParsePolicy::ExplicitModules => Some(BOUNDED_MODULE_LEX_LIMITS),
         };
-        let syntax = match result {
+        let syntax = match parse_module_with_import_budget(&text, limits, import_prefix) {
             Ok(syntax) => syntax,
             Err(error) => {
                 return Err(Failure {
@@ -199,8 +170,42 @@ impl Source {
 #[derive(Default)]
 pub(super) struct Builder {
     entries: BTreeMap<String, Source>,
+    import_prefix: ImportPrefixBudget,
 }
 impl Builder {
+    pub fn parse_local(
+        &mut self,
+        name: String,
+        path: Option<PathBuf>,
+        text: String,
+        policy: ParsePolicy,
+    ) -> Result<Source, Failure> {
+        if name == "std" || name.starts_with("std::") {
+            return Err(Failure {
+                name,
+                path,
+                text,
+                kind: FailureKind::ReservedModule,
+            });
+        }
+        Source::parse(name, path, text, false, policy, &mut self.import_prefix)
+    }
+
+    pub fn parse_bundled(
+        &mut self,
+        source: &'static BundledSource,
+        policy: ParsePolicy,
+    ) -> Result<Source, Failure> {
+        Source::parse(
+            source.name.into(),
+            Some(source.path.into()),
+            source.text.into(),
+            true,
+            policy,
+            &mut self.import_prefix,
+        )
+    }
+
     /// Reject a collision without replacing the earlier original source.
     pub fn insert(&mut self, source: Source) -> Result<(), String> {
         use std::collections::btree_map::Entry;

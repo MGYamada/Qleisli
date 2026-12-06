@@ -79,6 +79,8 @@ fn compiler_from_prepared<'p>(
         providers: BTreeMap::new(),
         instances: Vec::new(),
         concrete_context: Default::default(),
+        dormant_static_spans: BTreeMap::new(),
+        dormant_sites_by_owner: None,
         work: 0,
         checking: None,
         exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),

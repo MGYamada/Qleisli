@@ -1,0 +1,4 @@
+observe fn main() -> Bit {
+    let q = phase[1,2](h(init0()));
+    measure_z(h(q))
+}

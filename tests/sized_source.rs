@@ -347,7 +347,6 @@ fn measured_qpe_dependency_closure_and_concrete_entry_bindings() {
     // Compare the complete independent namespace set, including ordinary std.
     let mut expected: Vec<_> = files.keys().map(String::as_str).collect();
     expected.extend([
-        "std::basis",
         "std::gate",
         "std::measurement",
         "std::prelude",
@@ -703,11 +702,11 @@ fn preparation_limits_and_utf8_diagnostics_are_explicit() {
         "limit",
     );
     // Eight ordinary bundled modules consume their actual fixed-cap slots.
-    let at_limit = (0..56)
+    let at_limit = (0..57)
         .map(|i| (format!("m{i}"), prefix.to_owned()))
         .collect();
     ParsedProgram::parse(qleisli::edition::Edition::E2026, at_limit).unwrap();
-    for count in [57, 65] {
+    for count in [58, 65] {
         let many = (0..count)
             .map(|i| (format!("m{i}"), prefix.to_owned()))
             .collect();
@@ -716,7 +715,7 @@ fn preparation_limits_and_utf8_diagnostics_are_explicit() {
         assert!(
             error
                 .message()
-                .contains("8 bundled modules count toward 64")
+                .contains("7 bundled modules count toward 64")
         );
     }
     let text = "pub unitary fn f(q: Q<Bit>) -> Q<Bit> { α }";
@@ -1422,7 +1421,7 @@ fn hierarchy_eligibility_retains_boolean_location_and_body_checks() {
 }
 
 #[test]
-fn root_fourier_factoring_accepts_commuting_stage_reordering_and_retains_source() {
+fn ordinary_fourier_keeps_each_source_and_its_original_graph() {
     let textbook = historical_fourier_header(&common::current_source_text(
         "tests/fixtures/frontend_v030/qfor/current/corpus/sized/qualtran_qft/fourier.qli",
     ));
@@ -1438,29 +1437,13 @@ fn root_fourier_factoring_accepts_commuting_stage_reordering_and_retains_source(
                 .source("fourier"),
             Some(delayed.as_str())
         );
-        for p in [&standard, &reordered] {
-            let graph = std::str::from_utf8(p.payload()).unwrap();
-            let precursor = std::str::from_utf8(p.lowering_precursor()).unwrap();
-            let definitions = graph.split_once(",\"meanings\":").unwrap().0;
-            let last_sequence = definitions.rsplit_once("\"children\":[").unwrap().1;
-            let children = last_sequence.split_once(']').unwrap().0.split(',').count();
-            assert!(
-                (4..=5).contains(&children),
-                "root must use the recursive Fourier shell"
-            );
-            assert!(precursor.len() > graph.len());
+        for proposal in [&standard, &reordered] {
+            assert_eq!(proposal.payload(), proposal.pure_graph());
+            assert_eq!(proposal.pure_graph(), proposal.source_trace_graph());
         }
-        assert_eq!(
-            std::str::from_utf8(standard.payload())
-                .unwrap()
-                .matches("\"interface\":")
-                .count(),
-            std::str::from_utf8(reordered.payload())
-                .unwrap()
-                .matches("\"interface\":")
-                .count(),
-            "equivalent traces use the same bounded candidate shape",
-        );
+        if n == 3 {
+            assert_ne!(standard.payload(), reordered.payload());
+        }
     }
 }
 
@@ -1541,10 +1524,7 @@ fn reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference() {
                 "Fourier n={n}, inverse={inverse}: textbook work {}, delayed work {}",
                 work[0], work[1]
             );
-            assert_eq!(
-                work[0], work[1],
-                "commuting variants share the same checking work"
-            );
+            assert!(work.into_iter().all(|visits| visits <= 2_000_000));
         }
     }
 }
@@ -1699,6 +1679,181 @@ fn close(actual: &[[f64; 2]], expected: &[[f64; 2]]) {
         .fold(0.0, f64::max);
     assert!(error < 1e-10, "complex coefficient error {error}");
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn sized_bernstein_vazirani_matches_coherent_reference_columns() {
+    use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
+
+    let edition = qleisli::edition::Edition::E2026;
+    let program = ParsedProgram::parse(
+        edition,
+        BTreeMap::from([
+            (
+                "oracle".into(),
+                include_str!("../corpus/sized/katas_bernstein_vazirani/oracle.qli").into(),
+            ),
+            (
+                "query".into(),
+                include_str!("../corpus/sized/katas_bernstein_vazirani/query.qli").into(),
+            ),
+            (
+                "experiment".into(),
+                include_str!("../corpus/sized/katas_bernstein_vazirani/experiment.qli").into(),
+            ),
+        ]),
+    )
+    .unwrap();
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), edition);
+    let limits = ExecutionLimits {
+        max_amplitudes: 4096,
+        max_steps: 1_000_000,
+    };
+    // Include empty, one-bit, interior and full masks with explicit ordinals.
+    for (n, first, end, mask) in [
+        (0, 0, 0, 0),
+        (1, 0, 1, 1),
+        (2, 1, 2, 2),
+        (3, 1, 1, 0),
+        (3, 1, 2, 2),
+        (3, 1, 3, 6),
+        (3, 0, 3, 7),
+    ] {
+        let lower = |entry| {
+            program
+                .instantiate(
+                    entry,
+                    naturals(&[("n", n), ("first", first), ("end", end)]),
+                    BTreeMap::new(),
+                )
+                .unwrap()
+                .elaborate()
+                .unwrap()
+                .lower()
+                .unwrap()
+        };
+        for entry in [
+            "oracle::parity_into",
+            "oracle::parity_phase",
+            "query::recover",
+        ] {
+            let proposal = lower(entry);
+            let checked = kernel
+                .check_against(proposal.payload(), proposal.comparison_request())
+                .unwrap_or_else(|err| panic!("{entry} [{n},{first},{end}]: {err}"));
+            let query_dimension = 1usize << n;
+            let dimension = if entry == "oracle::parity_into" {
+                2 * query_dimension
+            } else {
+                query_dimension
+            };
+            let mut input = vec![[0.0, 0.0]; dimension * dimension];
+            let mut expected = input.clone();
+            // Label every input column with a reference coordinate. Comparing
+            // real and imaginary parts retains the phase between all columns.
+            for column in 0..dimension {
+                let query = column % query_dimension;
+                let odd = (query & mask).count_ones() % 2 == 1;
+                let (row, sign) = match entry {
+                    "oracle::parity_into" if odd => (column ^ query_dimension, 1.0),
+                    "oracle::parity_phase" if odd => (column, -1.0),
+                    "query::recover" => (column ^ mask, 1.0),
+                    _ => (column, 1.0),
+                };
+                input[column + dimension * column] = [1.0, 0.0];
+                expected[row + dimension * column] = [sign, 0.0];
+            }
+            close(
+                &checked
+                    .execute(&input, dimension, limits)
+                    .unwrap()
+                    .amplitudes,
+                &expected,
+            );
+        }
+        // The CLI regression covers the zero-width Raw result.
+        if n != 0 {
+            let proposal = lower("experiment::bernstein_vazirani");
+            let checked = kernel
+                .check_instrument(proposal.payload(), proposal.comparison_request())
+                .unwrap();
+            let result = checked.execute(&[[1.0, 0.0]], 1, limits).unwrap();
+            assert_eq!(result.measured_bits, n as usize);
+            assert_eq!(result.residual_quantum_bits, 0);
+            assert_eq!(result.branches.len(), 1 << n);
+            for (outcome, amplitudes) in result.branches.iter().enumerate() {
+                let amplitude = if outcome == mask { 1.0 } else { 0.0 };
+                close(amplitudes, &[[amplitude, 0.0]]);
+            }
+        }
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn sized_bernstein_vazirani_cli_preserves_readout_order_and_bounds() {
+    let root =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/sized/katas_bernstein_vazirani");
+    let invoke = |action: &str, entry: &str, n, first, end| {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        cmd.args([action, "--format=json"])
+            .arg(format!("--entry={entry}"))
+            .arg(format!("--nat=n={n}"))
+            .arg(format!("--nat=first={first}"))
+            .arg(format!("--nat=end={end}"))
+            .args(["oracle", "query", "experiment"].map(|module| {
+                format!(
+                    "--module={module}={}",
+                    root.join(format!("{module}.qli")).display()
+                )
+            }));
+        if action == "sample" {
+            cmd.args(["--shots=4", "--seed=0"]);
+        }
+        let output = cmd.output().unwrap();
+        assert!(output.stderr.is_empty(), "{output:?}");
+        let report = String::from_utf8(output.stdout).unwrap();
+        (output.status.success(), report)
+    };
+
+    let (ok, report) = invoke("run", "experiment::bernstein_vazirani", 0, 0, 0);
+    assert!(ok, "{report}");
+    assert!(
+        report.contains(r#""distribution":[{"bits":[],"probability":1}]"#),
+        "{report}"
+    );
+    for (n, first, end, mask) in [(1, 0, 1, 1), (2, 0, 1, 1), (3, 2, 2, 0), (3, 1, 3, 6)] {
+        let (ok, report) = invoke("sample", "experiment::bernstein_vazirani", n, first, end);
+        assert!(ok, "{report}");
+        assert!(
+            report.contains(&format!(r#""measured_bits":{n},"#)),
+            "{report}"
+        );
+        assert!(
+            report.contains(&format!(r#""outcomes":[{mask}, {mask}, {mask}, {mask}]"#)),
+            "{report}"
+        );
+    }
+
+    for (first, end, premise) in [(2, 1, "first <= end"), (1, 4, "end <= n")] {
+        let (ok, report) = invoke("check", "oracle::parity_phase", 3, first, end);
+        assert!(!ok, "{report}");
+        assert!(report.contains(r#""code":"size""#), "{report}");
+        assert!(report.contains(premise), "{report}");
+    }
+    // Build and check a larger register structurally, without state simulation.
+    let (ok, report) = invoke("check", "oracle::parity_phase", 8, 7, 8);
+    assert!(ok, "{report}");
+    assert!(report.contains(r#""ir_profile":"hierarchy""#), "{report}");
+    assert!(report.contains(r#""request_checked":true"#), "{report}");
+}
+
 fn validated_order_candidate(outcome: usize, bits: usize) -> Option<usize> {
     if outcome == 0 {
         return None;

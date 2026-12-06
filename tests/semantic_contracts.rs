@@ -697,7 +697,7 @@ fn capacity_and_shared_work_exhaustion_fail_closed() {
     }
     assert!(matches!(too_deep.bits(), Err(ContractError::Limit(_))));
     let mut too_wide = BasisType::Bit;
-    for _ in 0..6 {
+    for _ in 0..8 {
         too_wide = BasisType::pair(BasisType::Bit, too_wide);
     }
     assert!(matches!(too_wide.bits(), Err(ContractError::Limit(_))));
@@ -898,4 +898,34 @@ fn raw_ir_retains_zero_width_ownership_and_fresh_auxiliary_wires() {
         ancilla_wires.clear();
     }
     assert!(accept(missing_wire).is_err());
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn seven_physical_bits_can_check_a_one_bit_encoded_action() {
+    let physical = BasisType::Bits(7);
+    let encoding = Encoding::new(
+        BasisType::Bit,
+        physical.clone(),
+        matrix(128, 2, |row, col| {
+            Exact::integer(i128::from(row == 64 * col))
+        }),
+        &mut work(),
+    )
+    .unwrap();
+    let required = Contract::new(encoding.clone(), encoding, hadamard(), &mut work()).unwrap();
+    let circuit = Circuit::new(physical, vec![h(6)]).unwrap();
+    let mut budget = work();
+    let checked = CheckedContract::check(
+        qleisli::edition::Edition::E2026,
+        circuit,
+        required.clone(),
+        &mut budget,
+    )
+    .unwrap();
+    assert_eq!(checked.contract(), &required);
+    assert!(budget.remaining() < DEFAULT_EXACT_WORK);
 }

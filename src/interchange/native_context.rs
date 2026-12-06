@@ -1,12 +1,15 @@
 //! Strict native reply context. Parsed context alone issues no accepted handle.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use super::native::CoefficientParadigm;
 use super::native_packet::Scope;
 use super::{Error, Result};
 use crate::edition::Edition;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Mode {
     Ordinary,
+    FiniteCoefficient(CoefficientParadigm),
     Contract,
     CarrierPure,
     OrdinaryRoot,
@@ -27,12 +30,19 @@ pub(super) enum Mode {
     EngineeringOpenQasmGate,
     Readout,
     Preparation,
+    Coefficient,
+    HierarchyCoefficient,
+    HierarchyEquivalence,
+    HierarchyInstrumentEquivalence,
+    HierarchyOpenQasm,
 }
 
 impl Mode {
     pub(super) fn argument(self) -> &'static str {
         match self {
             Self::Ordinary => "--qirf-native",
+            Self::FiniteCoefficient(CoefficientParadigm::R3) => "--qirf-r3-check",
+            Self::FiniteCoefficient(CoefficientParadigm::RInfinity) => "--qirf-r-infty-check",
             Self::Contract => "--qirf-contract",
             Self::CarrierPure => "--carrier-pure-check",
             Self::OrdinaryRoot => "--ordinary-root-check",
@@ -53,12 +63,19 @@ impl Mode {
             Self::EngineeringOpenQasmGate => "--engineering-openqasm-gate-check",
             Self::Readout => "--readout-check",
             Self::Preparation => "--preparation-check",
+            Self::Coefficient => "--coefficient-check",
+            Self::HierarchyCoefficient => "--hierarchy-coefficient-check",
+            Self::HierarchyEquivalence => "--hierarchy-equivalence-check",
+            Self::HierarchyInstrumentEquivalence => "--hierarchy-instrument-equivalence-check",
+            Self::HierarchyOpenQasm => "--hierarchy-openqasm-check",
         }
     }
 
     pub(super) fn parse(argument: &str) -> Result<Self> {
         match argument {
             "--qirf-native" => Ok(Self::Ordinary),
+            "--qirf-r3-check" => Ok(Self::FiniteCoefficient(CoefficientParadigm::R3)),
+            "--qirf-r-infty-check" => Ok(Self::FiniteCoefficient(CoefficientParadigm::RInfinity)),
             "--qirf-contract" => Ok(Self::Contract),
             "--carrier-pure-check" => Ok(Self::CarrierPure),
             "--ordinary-root-check" => Ok(Self::OrdinaryRoot),
@@ -79,13 +96,32 @@ impl Mode {
             "--engineering-openqasm-gate-check" => Ok(Self::EngineeringOpenQasmGate),
             "--readout-check" => Ok(Self::Readout),
             "--preparation-check" => Ok(Self::Preparation),
+            "--coefficient-check" => Ok(Self::Coefficient),
+            "--hierarchy-coefficient-check" => Ok(Self::HierarchyCoefficient),
+            "--hierarchy-equivalence-check" => Ok(Self::HierarchyEquivalence),
+            "--hierarchy-instrument-equivalence-check" => Ok(Self::HierarchyInstrumentEquivalence),
+            "--hierarchy-openqasm-check" => Ok(Self::HierarchyOpenQasm),
             _ => Err(Error::format("unknown native mode")),
         }
+    }
+
+    pub(super) fn supports_finite_selection(self) -> bool {
+        matches!(
+            self,
+            Self::Ordinary
+                | Self::Contract
+                | Self::CarrierPure
+                | Self::OrdinaryRoot
+                | Self::RuntimeRoot
+                | Self::QmatchSource
+                | Self::QmatchSourceV5
+        )
     }
 
     pub(super) fn status(self) -> &'static str {
         match self {
             Self::Ordinary
+            | Self::FiniteCoefficient(_)
             | Self::Contract
             | Self::CarrierPure
             | Self::OrdinaryRoot
@@ -97,20 +133,24 @@ impl Mode {
             | Self::HierarchyFourier
             | Self::Instrument
             | Self::QpeInstrument
-            | Self::HierarchyControl => "pending",
+            | Self::HierarchyControl
+            | Self::HierarchyCoefficient => "pending",
+            Self::HierarchyEquivalence | Self::HierarchyInstrumentEquivalence => "equivalent",
+            Self::HierarchyOpenQasm => "realization-checked",
             Self::EngineeringPure
             | Self::EngineeringPureTensor
             | Self::EngineeringInstrument
             | Self::EngineeringOpenQasm
             | Self::EngineeringOpenQasmGate => "engineering-checked",
             Self::Readout | Self::Preparation => "checked",
+            Self::Coefficient => "coefficient-checked",
             Self::OpenQasmPlacement => "placement-checked",
         }
     }
 
     fn permits(self, scope: Scope) -> bool {
         match self {
-            Self::Ordinary | Self::Contract => true,
+            Self::Ordinary | Self::FiniteCoefficient(_) | Self::Contract => true,
             Self::Hierarchy
             | Self::HierarchyRequest
             | Self::HierarchyFourier
@@ -127,8 +167,80 @@ impl Mode {
             | Self::EngineeringInstrument
             | Self::EngineeringOpenQasm
             | Self::EngineeringOpenQasmGate
-            | Self::HierarchyControl => scope == Scope::Execution,
-            Self::Readout | Self::Preparation => scope == Scope::Inspection,
+            | Self::HierarchyControl
+            | Self::HierarchyCoefficient
+            | Self::HierarchyOpenQasm
+            | Self::HierarchyEquivalence
+            | Self::HierarchyInstrumentEquivalence => scope == Scope::Execution,
+            Self::Readout | Self::Preparation | Self::Coefficient => scope == Scope::Inspection,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum FiniteChoice {
+    Admit(CoefficientParadigm),
+    IncludeR3,
+}
+
+impl FiniteChoice {
+    pub(super) fn paradigm(self) -> CoefficientParadigm {
+        match self {
+            Self::Admit(paradigm) => paradigm,
+            Self::IncludeR3 => CoefficientParadigm::RInfinity,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Admit(paradigm) => paradigm.as_str(),
+            Self::IncludeR3 => "R_3-inclusion",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct VerificationMode {
+    pub(super) base: Mode,
+    selection: Option<FiniteChoice>,
+}
+
+impl From<Mode> for VerificationMode {
+    fn from(base: Mode) -> Self {
+        Self {
+            base,
+            selection: None,
+        }
+    }
+}
+
+impl VerificationMode {
+    pub(super) fn new(base: Mode, selection: Option<FiniteChoice>) -> Result<Self> {
+        if selection.is_some() && !base.supports_finite_selection() {
+            return Err(Error::format(
+                "native mode does not support a coefficient selection",
+            ));
+        }
+        Ok(Self { base, selection })
+    }
+
+    pub(super) fn parse(argument: &str) -> Result<Self> {
+        let Some((base, selection)) = argument.split_once('+') else {
+            return Ok(Mode::parse(argument)?.into());
+        };
+        let choice = match selection {
+            "R_3" => FiniteChoice::Admit(CoefficientParadigm::R3),
+            "R_infty" => FiniteChoice::Admit(CoefficientParadigm::RInfinity),
+            "R_3-inclusion" => FiniteChoice::IncludeR3,
+            _ => return Err(Error::format("unknown native coefficient selection")),
+        };
+        Self::new(Mode::parse(base)?, Some(choice))
+    }
+
+    pub(super) fn argument(self) -> Cow<'static, str> {
+        match self.selection {
+            Some(choice) => format!("{}+{}", self.base.argument(), choice.name()).into(),
+            None => self.base.argument().into(),
         }
     }
 }
@@ -138,7 +250,7 @@ impl Mode {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct CheckedContext {
     edition: Edition,
-    mode: Mode,
+    mode: VerificationMode,
     scope: Scope,
 }
 
@@ -148,7 +260,18 @@ impl CheckedContext {
     }
 
     pub(super) fn mode(self) -> &'static str {
-        self.mode.argument()
+        self.mode.base.argument()
+    }
+
+    pub(super) fn finite_selection(self) -> Option<FiniteChoice> {
+        self.mode.selection
+    }
+
+    pub(super) fn finite_paradigm(self) -> Option<CoefficientParadigm> {
+        match self.mode.base {
+            Mode::FiniteCoefficient(paradigm) => Some(paradigm),
+            _ => self.finite_selection().map(FiniteChoice::paradigm),
+        }
     }
 
     pub(super) fn scope(self) -> Scope {
@@ -166,7 +289,13 @@ pub(super) enum Reply<'a> {
 
 /// Require the one current frame before a profile interprets its own payload.
 /// No old reply, mismatched claim, implicit edition or trailing frame is accepted.
-pub(super) fn parse(bytes: &[u8], edition: Edition, mode: Mode, scope: Scope) -> Result<Reply<'_>> {
+pub(super) fn parse(
+    bytes: &[u8],
+    edition: Edition,
+    mode: impl Into<VerificationMode>,
+    scope: Scope,
+) -> Result<Reply<'_>> {
+    let mode = mode.into();
     let text =
         std::str::from_utf8(bytes).map_err(|_| Error::format("invalid native response UTF-8"))?;
     let fields: Vec<_> = text.split('\n').collect();
@@ -184,14 +313,16 @@ pub(super) fn parse(bytes: &[u8], edition: Edition, mode: Mode, scope: Scope) ->
             "decoded_view" => "decoded_view",
             "version" => "version",
             "edition" => "edition",
+            "coefficient_domain" => "coefficient_domain",
             _ => return Err(Error::format("unknown native rejection")),
         }));
     }
     if fields.len() < 8 || fields.last() != Some(&"") {
         return Err(Error::format("truncated or trailing native response"));
     }
-    if !mode.permits(scope)
-        || fields[1] != mode.status()
+    if !mode.base.permits(scope)
+        || mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection
+        || fields[1] != mode.base.status()
         || fields[2] != edition.as_str()
         || fields[3] != env!("CARGO_PKG_VERSION")
         || fields[4] != mode.argument()
@@ -293,6 +424,8 @@ mod tests {
     fn every_mode_requires_its_own_explicit_context_and_claim_class() {
         for mode in [
             Mode::Ordinary,
+            Mode::FiniteCoefficient(CoefficientParadigm::R3),
+            Mode::FiniteCoefficient(CoefficientParadigm::RInfinity),
             Mode::Contract,
             Mode::CarrierPure,
             Mode::OrdinaryRoot,
@@ -302,6 +435,9 @@ mod tests {
             Mode::OpenQasmPlacement,
             Mode::Hierarchy,
             Mode::HierarchyRequest,
+            Mode::HierarchyEquivalence,
+            Mode::HierarchyInstrumentEquivalence,
+            Mode::HierarchyOpenQasm,
             Mode::HierarchyControl,
             Mode::HierarchyFourier,
             Mode::Instrument,
@@ -329,6 +465,9 @@ mod tests {
                     | Mode::EngineeringOpenQasm
                     | Mode::EngineeringOpenQasmGate
                     | Mode::HierarchyControl
+                    | Mode::HierarchyEquivalence
+                    | Mode::HierarchyInstrumentEquivalence
+                    | Mode::HierarchyOpenQasm
             ) {
                 Scope::Execution
             } else {

@@ -119,6 +119,28 @@ Rules:
   dependency cycle is an error.
 - The checker checks every declared Meaning, including an unused one.
 
+### Diagonal phases
+
+A `phase_by(f)` body specifies a diagonal Meaning. Its domain and codomain
+are the same ordered basis tree `A`. The function supplies one phase for
+each basis state.
+
+Rules:
+
+- `f` must resolve to a classical function with one argument of type `A`
+  and result type `(Bit, (Bit, Bit))`.
+- For an input `x`, the returned `(b0, (b1, b2))` sends `|x⟩` to
+  `ζ₈^(b0 + 2*b1 + 4*b2) |x⟩`, where `ζ₈ = exp(2πi/8)`. The first
+  leaf `b0` is the least significant exponent bit. The basis state and
+  axis order are preserved.
+
+| Meaning | Function input | Returned phase bits |
+| --- | --- | --- |
+| Z | `b: Bit` | `(0, (0, b))` |
+| S | `b: Bit` | `(0, (b, 0))` |
+| T | `b: Bit` | `(b, (0, 0))` |
+| CZ | `(a, b): (Bit, Bit)` | `(0, (0, a and b))` |
+
 ### Composition
 
 A `compose` body specifies one Meaning followed by another. For
@@ -184,7 +206,7 @@ Rules:
   those uses.
 
 > **Implementation note.** For monomial operands, `compose` and `tensor`
-> normalize their targets within the six-bit finite bound and the work limits.
+> normalize their targets within the eight-bit matrix dimensions and the applicable work limits.
 > A reference graph is retained even when its denotation is monomial, such as
 > a reference to the identity or `compose(H, H)`. The public monomial-only
 > `FiniteMeaning` accessor rejects every graph that contains a reference.
@@ -306,7 +328,7 @@ Limits:
 
 | Limit | Value |
 | --- | --- |
-| Finite Meaning equations | The six-bit bound of the exact carrier, with its arithmetic and work limits |
+| Finite Meaning equations | Up to eight bits in the matrix carrier, subject to the selected exact-check profile |
 | Cells of a reference expression graph | 4,096 |
 | Depth of a reference expression graph | 64 |
 | Aggregate materialized artifact bytes of a reference expression graph | 100,000 |
@@ -366,9 +388,9 @@ it checks Meanings as follows:
   sector and the exact active-sector matrix.
 - Coordinate reconstruction follows the same surrounding controls. It
   preserves metadata-only axis changes and the Unit phase.
-- These finite equations use the six-bit bound, the shared work budget and the
-  final whole-artifact acceptance. All finite equations and the sector replay
-  consume the same caller budget.
+- Finite equations use the dense matrix bound and require whole-artifact
+  acceptance. Exact sector checks keep their six-bit bound. All finite
+  equations and sector replay consume the same caller budget.
 - Refined Raw source `ctrl` uses the exact sector gate as well as the Meaning
   gate.
 - Closed audit roots are re-elaborated, and all their original Meaning

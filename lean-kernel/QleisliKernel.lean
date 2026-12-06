@@ -3,6 +3,7 @@ import QleisliKernel.Raw.StreamedInstrument
 import QleisliKernel.Raw.BranchFunction
 import QleisliKernel.PhaseWord
 import QleisliKernel.Exact
+import QleisliKernel.RInfScalar
 import QleisliKernel.ExactCapacity
 import QleisliKernel.ExactMatrix
 import QleisliKernel.Finite
@@ -188,11 +189,12 @@ import QleisliKernel.Hierarchical.Conditional
 import QleisliKernel.Hierarchical.ControlAccess
 import QleisliKernel.Hierarchical.Root
 import QleisliKernel.Hierarchical.Gradient
+import QleisliKernel.Hierarchical.FourierWord
+import QleisliKernel.Hierarchical.FourierRoute
 import QleisliKernel.Hierarchical.FourierStage
 import QleisliKernel.Hierarchical.FourierBase
 import QleisliKernel.Hierarchical.Hadamard
 import QleisliKernel.Hierarchical.FourierControl
-import QleisliKernel.Hierarchical.FourierBody
 import QleisliKernel.Hierarchical.Wiring
 import QleisliKernel.Hierarchical.FourierRoot
 import QleisliKernel.Hierarchical.Readout
@@ -200,6 +202,7 @@ import QleisliKernel.Hierarchical.Preparation
 import QleisliKernel.Hierarchical.Instrument
 import QleisliKernel.Hierarchical.RoutedPower
 import QleisliKernel.Hierarchical.CircuitTrace
+import QleisliKernel.Hierarchical.CircuitTraceStream
 import QleisliKernel.Hierarchical.QpeSchedule
 import QleisliKernel.Hierarchical.QpeRoot
 import QleisliKernel.Hierarchical.QpeInstrument

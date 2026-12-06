@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 from check_pr_size import (
-    EXCEPTION, NUMBER, ROOT, SHA, exact_commit, git, hosted_context, unique_object,
+    EXCEPTION, NUMBER, ROOT, SHA, committed_numstat, exact_commit, git, hosted_context, parse_numstat, unique_object,
 )
 
 
@@ -223,10 +223,7 @@ def working_totals(root: Path) -> dict:
 
 def fixture_growth(root: Path, base: str, head: str, merge_base: str) -> dict:
     # All three hashes were verified by count_diff or hosted_context beforehand.
-    data = git(root, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff",
-               "--no-textconv", "--diff-algorithm=myers", "--ignore-submodules=none",
-               merge_base, head, "--", FIXTURE_ROOT)
-    from check_pr_size import parse_numstat
+    data = committed_numstat(root, merge_base, head, FIXTURE_ROOT)
     paths = [record.split(b"\t", 2)[2] for record in records(data) if len(record.split(b"\t", 2)) == 3]
     counts = parse_numstat(data)
     if any(not fixture_path(path) for path in paths):

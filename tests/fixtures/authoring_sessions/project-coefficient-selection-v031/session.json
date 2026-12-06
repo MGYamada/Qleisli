@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#309 Select the exact coefficient paradigm for an ordinary project",
+  "author": "Informed Codex probe",
+  "project_version": "0.3.0",
+  "baseline_commit": "5ae00c2a75593b05acb0d80c24604ec389a04724",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Measure a finite phase-sensitive project before and after exposing both coefficient domains.",
+      "sha256": {
+        "main.qli": "71affa1c66d0bd6d1f4212d72efcad3b56d6609615c8ec4143ee2558b0e859a6"
+      },
+      "observations": [
+        "baseline-default.json",
+        "baseline-R_3.json",
+        "baseline-R_infty.json",
+        "checked-default.json",
+        "checked-R_3.json",
+        "checked-R_infty.json",
+        "baseline-interop-default.json",
+        "baseline-interop-r3.json",
+        "checked-interop-default.json",
+        "checked-interop-r3.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "edition-manifest",
+      "reason": "Retain the project edition.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/project-coefficient-selection-v031/attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      }
+    },
+    {
+      "id": "interop-bell",
+      "reason": "Reuse the original emitted Bell artifact for the coefficient selection comparison.",
+      "sha256": {
+        "tests/fixtures/interop/bell.qasm": "9cd5bbd5e6663e5b07e225be9dded8df23601e4cb2902bb6b0954286d30f76af"
+      }
+    }
+  ]
+}

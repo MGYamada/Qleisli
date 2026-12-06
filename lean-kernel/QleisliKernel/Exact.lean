@@ -15,7 +15,8 @@ def minNumerator : Int := -(2 ^ 127)
 def maxNumerator : Int := 2 ^ 127 - 1
 def maxExponent : Nat := 126
 def maxInputExponent : Nat := 2 ^ 32 - 1
-def maxDimension : Nat := 64
+def maxDenseBits : Nat := 8
+def maxDimension : Nat := 2 ^ maxDenseBits
 
 def numeratorValid (n : Int) : Bool := minNumerator ≤ n && n ≤ maxNumerator
 def Coefficient.valid (x : Coefficient) : Bool :=
@@ -25,13 +26,70 @@ def Coefficient.valid (x : Coefficient) : Bool :=
 def Scalar.valid (x : Scalar) : Bool :=
   Coefficient.valid x.a && Coefficient.valid x.b && Coefficient.valid x.c && Coefficient.valid x.d
 
-/-- At most 128 halvings; the loop is an explicit total structural recursor. -/
-def normalize (fuel : Nat) : Coefficient → Coefficient :=
+private def normalizeRec (fuel : Nat) : Coefficient → Coefficient :=
   Nat.rec (motive := fun _ => Coefficient → Coefficient) id
     (fun _ next x =>
       if x.numerator = 0 then .integer 0
       else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
       else next ⟨x.numerator / 2, x.exponent - 1⟩) fuel
+
+private theorem normalizeRec_succ (fuel : Nat) (x : Coefficient) :
+    normalizeRec (fuel + 1) x =
+      (if x.numerator = 0 then .integer 0
+       else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
+       else normalizeRec fuel ⟨x.numerator / 2, x.exponent - 1⟩) := rfl
+
+private theorem normalizeRec_clamp (fuel : Nat) (x : Coefficient) :
+    normalizeRec (min fuel (x.exponent + 1)) x = normalizeRec fuel x := by
+  induction fuel generalizing x with
+  | zero => simp [normalizeRec]
+  | succ fuel ih =>
+    rw [Nat.succ_min_succ, normalizeRec_succ, normalizeRec_succ]
+    split
+    · rfl
+    · split
+      · rfl
+      · rename_i reduced
+        have positive : x.exponent ≠ 0 := by
+          intro h
+          simp [h] at reduced
+        have step := ih ⟨x.numerator / 2, x.exponent - 1⟩
+        change normalizeRec (min fuel (x.exponent - 1 + 1)) _ = _ at step
+        simpa only [Nat.sub_add_cancel (Nat.pos_of_ne_zero positive)] using step
+
+/-- Return immediately for an already reduced coefficient. In the remaining
+case the exponent bounds the number of useful halving steps. -/
+def normalize (fuel : Nat) (x : Coefficient) : Coefficient :=
+  if fuel = 0 then x
+  else if x.numerator = 0 then .integer 0
+  else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
+  else normalizeRec (min fuel (x.exponent + 1)) x
+
+/-- Capping the halving loop preserves the original recursor for every fuel
+and coefficient, including zero and an unreduced input at exhausted fuel. -/
+theorem normalize_eq_rec (fuel : Nat) (x : Coefficient) :
+    normalize fuel x = Nat.rec (motive := fun _ => Coefficient → Coefficient) id
+      (fun _ next y =>
+        if y.numerator = 0 then .integer 0
+        else if y.exponent = 0 || y.numerator % 2 ≠ 0 then y
+        else next ⟨y.numerator / 2, y.exponent - 1⟩) fuel x := by
+  change normalize fuel x = normalizeRec fuel x
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+    unfold normalize
+    rw [if_neg (Nat.succ_ne_zero fuel)]
+    rw [normalizeRec_clamp, normalizeRec_succ]
+    split
+    · rfl
+    · split <;> rfl
+
+theorem normalize_succ (fuel : Nat) (x : Coefficient) :
+    normalize (fuel + 1) x =
+      (if x.numerator = 0 then .integer 0
+       else if x.exponent = 0 || x.numerator % 2 ≠ 0 then x
+       else normalize fuel ⟨x.numerator / 2, x.exponent - 1⟩) := by
+  rw [normalize_eq_rec (fuel + 1) x, normalize_eq_rec fuel]
 
 def checkedInt (n : Int) : Except Error Int :=
   if numeratorValid n then .ok n else .error .arithmeticCapacity
@@ -122,6 +180,9 @@ abbrev WorkM := ExceptT Error (StateM Nat)
 /-- Initial exact-work allowance shared by ordinary and source-qmatch decisions. -/
 def _root_.QleisliKernel.exactWorkLimit : Nat := 20000000
 
+/-- Shared allowance for a directly checked square eight-bit pure leaf. -/
+def _root_.QleisliKernel.widePureLeafWorkLimit : Nat := 40000000
+
 def charge (amount : Nat) : WorkM Unit := fun remaining =>
   if amount > remaining then (.error .workLimit, remaining)
   else (.ok (), remaining - amount)
@@ -169,9 +230,7 @@ private theorem normalize_canonical (c : Coefficient) (valid : Coefficient.valid
     rfl
   · have terminal : (decide (c.exponent = 0) || decide (c.numerator % 2 ≠ 0)) = true := by
       simpa only [zero,if_false] using (coefficient_valid_parts c valid).2
-    change (if c.numerator = 0 then Coefficient.integer 0
-      else if (decide (c.exponent = 0) || decide (c.numerator % 2 ≠ 0)) then c
-      else normalize 127 ⟨c.numerator / 2,c.exponent - 1⟩) = c
+    rw [normalize_succ 127 c]
     simp only [zero,if_false,terminal,if_true]
 
 private theorem coefficient_make_canonical (c : Coefficient) (valid : Coefficient.valid c = true) :
@@ -309,11 +368,56 @@ private theorem smallExponents_bound (v : Scalar) (safe : smallExponents v = tru
   · exact safe.1.2
   · exact safe.2
 
-/-- Matrix coefficients are often zero. Check the other coefficient's
-exponents before omitting the zero products, since raw scalars can be malformed. -/
+theorem make_valid (n : Int) (e : Nat) (x : Coefficient) (ok : Coefficient.make n e = .ok x) :
+    Coefficient.valid x = true := by
+  unfold Coefficient.make at ok
+  split at ok
+  · cases ok
+  · split at ok
+    · cases ok
+    · dsimp only at ok
+      split at ok <;> simp_all
+
+theorem coefficient_mul_valid (x y value : Coefficient) (ok : Coefficient.mul x y = .ok value) :
+    Coefficient.valid value = true := by
+  unfold Coefficient.mul at ok
+  cases found : checkedInt (x.numerator*y.numerator) with
+  | error error =>
+    rw [found] at ok
+    cases ok
+  | ok numerator =>
+    rw [found] at ok
+    exact make_valid _ _ _ ok
+
+private def real (x : Coefficient) : Scalar :=
+  ⟨x,.integer 0,.integer 0,.integer 0⟩
+
+private def multiplyReal (x y : Coefficient) : Except Error Scalar :=
+  (Coefficient.mul x y).map real
+
+private theorem multiplyReal_equiv (x y : Coefficient) (hx : x.exponent ≤ maxInputExponent)
+    (hy : y.exponent ≤ maxInputExponent) : multiplyReal x y = Scalar.mul (real x) (real y) := by
+  cases h : Coefficient.mul x y with
+  | error failure =>
+    simp [multiplyReal,real,Scalar.mul,coefficientPairs,show List.range 4 = [0,1,2,3] by decide,
+      multiplyTerm,Scalar.zero,Scalar.get,bind,Except.bind,Except.map,h]
+  | ok value =>
+    have addZero := coefficient_add_zero value (coefficient_mul_valid _ _ _ h)
+    simp [multiplyReal,real,Scalar.mul,coefficientPairs,show List.range 4 = [0,1,2,3] by decide,
+      multiplyTerm,Scalar.zero,Scalar.get,Scalar.set,bind,Except.bind,pure,Except.pure,Except.map,h,addZero,
+      coefficient_mul_zero x hx,coefficient_zero_mul y hy,coefficient_zero_add,
+      show Coefficient.mul (.integer 0) (.integer 0) = .ok (.integer 0) from rfl,
+      show Coefficient.mul (.integer 0) (.integer 2) = .ok (.integer 0) from rfl,
+      show Coefficient.neg (.integer 0) = .ok (.integer 0) from rfl]
+
+/-- The matrix evaluator can skip zero terms and retain a single real dyadic
+product when both operands have exactly that form. The exponent guards keep
+the same arithmetic failures for malformed raw scalars. -/
 def mulZeroFast (a b : Scalar) : Except Error Scalar :=
   if a == Scalar.zero && smallExponents b then .ok Scalar.zero
   else if b == Scalar.zero && smallExponents a then .ok Scalar.zero
+  else if a == real a.a && b == real b.a && a.a.exponent ≤ maxInputExponent && b.a.exponent ≤ maxInputExponent then
+    multiplyReal a.a b.a
   else Scalar.mul a b
 
 theorem mulZeroFast_equiv (a b : Scalar) : mulZeroFast a b = Scalar.mul a b := by
@@ -328,7 +432,12 @@ theorem mulZeroFast_equiv (a b : Scalar) : mulZeroFast a b = Scalar.mul a b := b
       obtain ⟨zero,safe⟩ := Bool.and_eq_true_iff.mp h
       rw [beq_iff_eq.mp zero]
       exact (scalar_mul_zero a (smallExponents_bound a safe)).symm
-    · rfl
+    · split
+      · rename_i inputs
+        simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at inputs
+        have fast := multiplyReal_equiv a.a b.a inputs.1.2 inputs.2
+        exact fast.trans (by rw [← inputs.1.1.1,← inputs.1.1.2])
+      · rfl
 
 def Matrix.composeWork (x y : Matrix) : WorkM Matrix := do
   if x.cols ≠ y.rows then throw .shapeMismatch
@@ -401,16 +510,6 @@ theorem checkedInt_value (n value : Int) (ok : checkedInt n = .ok value) : value
   unfold checkedInt at ok
   split at ok <;> simp_all
 
-theorem make_valid (n : Int) (e : Nat) (x : Coefficient) (ok : Coefficient.make n e = .ok x) :
-    Coefficient.valid x = true := by
-  unfold Coefficient.make at ok
-  split at ok
-  · cases ok
-  · split at ok
-    · cases ok
-    · dsimp only at ok
-      split at ok <;> simp_all
-
 theorem charge_success (amount remaining : Nat) (enough : amount ≤ remaining) :
     (charge amount).run remaining = (.ok (), remaining - amount) := by
   change (if remaining < amount then (Except.error Error.workLimit, remaining)
@@ -435,11 +534,6 @@ theorem checkedInt_valid (n value : Int) (ok : checkedInt n = .ok value) :
     numeratorValid value = true := by
   unfold checkedInt at ok
   split at ok <;> simp_all
-
-theorem coefficient_mul_valid (x y z : Coefficient)
-    (ok : Coefficient.mul x y = .ok z) : Coefficient.valid z = true := by
-  obtain ⟨n, _, result⟩ := bind_success _ _ z ok
-  exact make_valid n (x.exponent + y.exponent) z result
 
 theorem coefficient_add_valid (x y z : Coefficient)
     (vx : Coefficient.valid x = true) (vy : Coefficient.valid y = true)

@@ -29,6 +29,8 @@ exclude = [
     "/release/beta-companion-evidence.md",
     "/release/stable-*.json",
     "/release/stable-requirements-review.md",
+    "/release/v0.3.0-evidence/**",
+    "/tests/fixtures/authoring_sessions/qmatch-source-coupling-v030/catalog.json.xz",
     "/tests/fixtures/**/*.gz",
     "/tests/fixtures/**/*.tar.xz",
     "/tests/fixtures/**/*.rs",
@@ -40,6 +42,7 @@ exclude = [
     "/tests/fixtures/**/*.json",
     "!/tests/fixtures/**/*source-map.json",
     "!/tests/fixtures/verification_v022/hierarchy/**",
+    "/tests/fixtures/releases/v0.2.9/debt-repayment/native-source-map.json",
 ]
 
 [lib]
@@ -50,7 +53,7 @@ path = "src/lib.rs"
 toml = { version = "=0.8.23", default-features = false, features = ["parse"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "=1.1.3", features = ["fs", "system", "process"] }
+rustix = { version = "=1.1.3", features = ["event", "fs", "system", "process"] }
 
 [lints.rust]
 unsafe_code = "forbid"

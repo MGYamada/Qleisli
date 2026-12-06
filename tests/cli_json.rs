@@ -1,6 +1,7 @@
 mod common;
 
 use common::SourceRoot;
+use std::path::Path;
 use std::process::{Command, Output};
 
 fn cli(args: &[&std::ffi::OsStr]) -> Output {
@@ -8,6 +9,63 @@ fn cli(args: &[&std::ffi::OsStr]) -> Output {
         .args(args)
         .output()
         .unwrap()
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn interop_checks_every_input_under_the_selected_exact_paradigm() {
+    let project = SourceRoot::new("fn main() -> Bit { 0 }\n");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    for (input, path) in [
+        ("--input=qli", project.0.clone()),
+        (
+            "--input=qirf",
+            fixtures.join("verification_v022/finite/h.v1.qirf"),
+        ),
+        ("--input=qasm", fixtures.join("interop/bell.qasm")),
+    ] {
+        for (explicit, expected) in [
+            (None, "R_infty"),
+            (Some("--paradigm=R_3"), "R_3"),
+            (Some("--paradigm=R_infty"), "R_infty"),
+        ] {
+            let mut args = vec![
+                "interop".as_ref(),
+                "check".as_ref(),
+                path.as_os_str(),
+                input.as_ref(),
+            ];
+            if input != "--input=qli" {
+                args.push("--edition=2026".as_ref());
+            }
+            args.extend(explicit.map(std::ffi::OsStr::new));
+            let output = cli(&args);
+            assert!(output.status.success(), "{input}: {output:?}");
+            let report = String::from_utf8(output.stdout).unwrap();
+            assert!(
+                report.contains(&format!("\"coefficient_paradigm\":\"{expected}\"")),
+                "{report}"
+            );
+        }
+    }
+    for extra in [
+        &["--paradigm=complex"][..],
+        &["--paradigm=R_3", "--paradigm=R_infty"],
+    ] {
+        let mut args = vec![
+            "interop".as_ref(),
+            "check".as_ref(),
+            "missing.qasm".as_ref(),
+            "--input=qasm".as_ref(),
+            "--edition=2026".as_ref(),
+        ];
+        args.extend(extra.iter().map(std::ffi::OsStr::new));
+        let output = cli(&args);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+    }
 }
 
 #[cfg_attr(
@@ -656,7 +714,7 @@ fn json_check_and_run_have_golden_envelopes_in_every_flag_position() {
             if command == "run" {
                 assert_eq!(
                     text,
-                    "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[true],\"probability\":1}]}}\n"
+                    "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[true],\"probability\":1}],\"coefficient_paradigm\":\"R_infty\"}}\n"
                 );
             } else {
                 assert!(text.starts_with("{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":["), "{text}");
@@ -740,7 +798,31 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     let external_tools = "qargo/qlippy/qlifmt/qlidoc";
     assert_eq!(historical.matches(external_tools).count(), 1);
     assert_eq!(historical.matches("Qargo.toml").count(), 1);
+    let project_shots = "  Project --shots: 1..1000000; --seed: 0..18446744073709551615 (decimal, no leading zeros).\n";
+    assert_eq!(historical.matches(project_shots).count(), 1);
     let usage = historical
+        .replace(
+            project_shots,
+            concat!(
+                "  Project and interop accept --shots=1..1000000 and --seed=0..18446744073709551615 (decimal, no leading zeros).\n",
+                "  Raw sampling also limits execution to 1000000 steps per shot and 10000000 steps per request.\n",
+            ),
+        )
+        .replace(
+            "  --qrate selects",
+            "  --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).\n  --qrate selects",
+        )
+        .replace(
+            "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n",
+            "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n  --paradigm=R_3|R_infty selects exact coefficients; the default is R_infty.\n",
+        )
+        .replace(
+            "  --request=PATH or --qpe-provider=PATH lock the hierarchy route.\n",
+            concat!(
+                "  --request=PATH or --qpe-provider=PATH lock the hierarchy route.\n",
+                "  --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.\n"
+            ),
+        )
         .replace(external_tools, "qlirgo/qlinties/qlifmt/qlidoc")
         .replace("Qargo.toml", "Qlirgo.toml")
         .replace(retired, "")
@@ -756,7 +838,9 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  qleisli engineering compare-instrument ACTUAL --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]\n",
                 "  qleisli engineering compare-openqasm3 TARGET --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]\n",
                 "  qleisli engineering compare-openqasm3-gate TARGET --edition=2026 --against=REQUEST [--lean-kernel=PATH] [--format=json]\n"
-            ), verify_ir = verify_ir.replace("<artifact-file>", "<artifact-file> --edition=2026")),
+            ), verify_ir = verify_ir
+                .replace("<artifact-file>", "<artifact-file> --edition=2026")
+                .replace("[--against=REQUEST]", "[--against=REQUEST] [--paradigm=R_3|R_infty]")),
         )
         .replace(
             "<file|-> --input=<qasm|qirf|qli>",
@@ -768,6 +852,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  qleisli interop <check|run|sample|emit-ir|emit-qasm|emit-qir> <source> --input=qli [--expect-edition=2026] [--shots=N --seed=S] [--lean-kernel=PATH]\n",
                 "  qleisli interop emit-qasm <source> --input=qli --resources [--expect-edition=2026] [--lean-kernel=PATH]\n",
                 "  interop always returns JSON; qli input takes a project directory.\n",
+                "  --paradigm=R_3|R_infty selects interop coefficients (default: R_infty).\n",
                 "  Raw qirf/qasm interop requires --edition=2026; source projects select it in Qlirgo.toml.\n",
                 "  Edition selects the constitutional regime, independently of the compiler release.\n"
             ),
@@ -814,7 +899,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn json_runtime_limit_does_not_emit_a_partial_distribution() {
+fn runtime_limit_reports_text_and_json_without_a_partial_distribution() {
     let mut source = String::from("use std::state::init0;  observe fn main() -> Unit {");
     for i in 0..17 {
         source.push_str(&format!("let q{i} = init0();"));
@@ -824,6 +909,17 @@ fn json_runtime_limit_does_not_emit_a_partial_distribution() {
     }
     source.push_str("() }");
     let root = SourceRoot::new(&source);
+    let text = cli(&["run".as_ref(), root.0.as_os_str()]);
+    assert_eq!(text.status.code(), Some(1));
+    assert!(text.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(text.stderr).unwrap(),
+        format!(
+            "{}: limit: simulation requires 17 qubits; limit is 16\n",
+            root.0.display()
+        )
+    );
+
     let output = cli(&["run".as_ref(), root.0.as_os_str(), "--format=json".as_ref()]);
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
@@ -1004,4 +1100,182 @@ fn terminal_workspace_failure_locates_the_original_specialization() {
         );
         assert!(result.contains("\"result\":null"), "{result}");
     }
+}
+
+fn selected_control_run(root: &SourceRoot) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    command
+        .current_dir(&root.0)
+        .args([
+            "run",
+            "--entry=main::main",
+            "--ir-profile=raw",
+            "--format=json",
+        ])
+        .arg(format!(
+            "--module=main={}",
+            root.0.join("main.qli").display()
+        ));
+    command
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_raw_control_uses_the_call_ports_of_a_ghz_register() {
+    let root = SourceRoot::new(include_str!(
+        "fixtures/authoring_sessions/selected-ctrl-register-v030/attempt-01/ghz.qli"
+    ));
+    for width in [1, 2, 7, 8] {
+        let output = selected_control_run(&root)
+            .arg(format!("--nat=n={width}"))
+            .output()
+            .unwrap();
+        let json = String::from_utf8(output.stdout).unwrap();
+        assert!(output.status.success(), "{width}: {json}");
+        for bit in ["false", "true"] {
+            let outcome = vec![bit; width].join(",");
+            assert!(json.contains(&format!("\"bits\":[{outcome}]")), "{json}");
+        }
+        let probabilities = json
+            .split("\"probability\":")
+            .skip(1)
+            .map(|tail| {
+                tail.split([',', '}'])
+                    .next()
+                    .unwrap()
+                    .trim()
+                    .parse::<f64>()
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(probabilities.len(), 2, "{json}");
+        assert!(
+            probabilities.iter().all(|p| (p - 0.5).abs() < 1e-14),
+            "{json}"
+        );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn zero_iterations_on_one_visit_do_not_exempt_a_later_active_control_call() {
+    let root = SourceRoot::new(
+        "pub unitary fn f[const n:Nat](q: Q<Bit>) -> Q<Bit> {
+            qfor static outer in 0..n carry r = q {
+                let s = qfor static inner in 0..outer carry s = r {
+                    h(ctrl s);
+                    yield s;
+                };
+                yield s;
+            }
+        }
+        pub observe fn main[const n:Nat]() -> Bit { measure_z(f[n](init0())) }",
+    );
+    let empty = selected_control_run(&root)
+        .arg("--nat=n=1")
+        .output()
+        .unwrap();
+    assert!(empty.status.success(), "{empty:?}");
+    let active = selected_control_run(&root)
+        .arg("--nat=n=2")
+        .output()
+        .unwrap();
+    assert_eq!(active.status.code(), Some(1), "{active:?}");
+    let json = String::from_utf8(active.stdout).unwrap();
+    assert!(json.contains("\"code\":\"contract\""), "{json}");
+    assert!(json.contains("\"line\":4"), "{json}");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn wide_control_call_reports_the_same_limited_width_at_the_call_in_both_routes() {
+    let ghz =
+        include_str!("fixtures/authoring_sessions/selected-ctrl-register-v030/attempt-01/ghz.qli");
+    let (definitions, _) = ghz.split_once("pub unitary fn ghz").unwrap();
+    let source = format!(
+        "{definitions}pub unitary fn identity(q: Q<Bits<7>>) -> Q<Bits<7>> {{ q }}
+        pub observe fn main() -> Bits<7> {{
+            let q = zeros[7]();
+            identity(ctrl q);
+            read[7](q)
+        }}"
+    );
+    let line = source
+        .lines()
+        .position(|line| line.contains("identity(ctrl q)"))
+        .unwrap()
+        + 1;
+    let root = SourceRoot::new(&source);
+    let selected = selected_control_run(&root).output().unwrap();
+    let project = cli(&["run".as_ref(), root.0.as_os_str(), "--format=json".as_ref()]);
+    for output in [selected, project] {
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let json = String::from_utf8(output.stdout).unwrap();
+        assert!(json.contains("\"code\":\"limit\""), "{json}");
+        assert!(json.contains("ctrl call has 7 input bits"), "{json}");
+        assert!(json.contains(&format!("\"line\":{line}")), "{json}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn project_and_raw_commands_report_the_lean_selected_coefficient_domain() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/project-coefficient-selection-v031/attempt-01/main.qli"
+    );
+    let root = SourceRoot::new(source);
+    let invoke = |action: &str, path: &std::path::Path, options: &[&str], choice: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        command
+            .arg(action)
+            .arg(path)
+            .arg("--format=json")
+            .args(options);
+        if let Some(choice) = choice {
+            command.arg(format!("--paradigm={choice}"));
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert!(output.stderr.is_empty(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let compare = |action, path: &std::path::Path, options: &[&str]| {
+        let implicit = invoke(action, path, options, None);
+        let wide = invoke(action, path, options, Some("R_infty"));
+        let restricted = invoke(action, path, options, Some("R_3"));
+        let field = "\"coefficient_paradigm\":\"R_infty\"";
+        assert_eq!(wide.matches(field).count(), 1, "{wide}");
+        assert_eq!(wide, implicit);
+        assert_eq!(
+            wide.replace(field, "\"coefficient_paradigm\":\"R_3\""),
+            restricted
+        );
+    };
+    compare("check", &root.0, &[]);
+    compare("run", &root.0, &[]);
+    compare("sample", &root.0, &["--shots=8", "--seed=4"]);
+    let artifact = root.0.join("project.qirf");
+    let emitted = invoke(
+        "emit-ir",
+        &root.0,
+        &[&format!("--output={}", artifact.display())],
+        None,
+    );
+    assert!(
+        emitted.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{emitted}"
+    );
+    compare("verify-ir", &artifact, &["--edition=2026"]);
 }

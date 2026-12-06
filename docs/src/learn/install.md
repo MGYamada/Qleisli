@@ -1,0 +1,100 @@
+# Installing Qleisli
+
+[Qleisli v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0) is
+the current stable release. To check or run a `.qli` program, install two
+matching executables. The `qleisli` CLI reads projects, includes the
+standard library, and runs the reference simulator. The native
+`qleisli-kernel` verifies each program before execution.
+
+## Install the stable release
+
+1. With Cargo and Rust 1.85 or later, install the exact CLI version.
+   Cargo installs the CLI into its binary directory, normally
+   `$HOME/.cargo/bin`. Add that directory to your `PATH` if needed.
+
+   ```sh
+   cargo install qleisli --version '=0.3.0' --locked
+   ```
+
+2. Download the v0.3.0 checker archive and its checksum for your platform
+   into the same directory.
+
+   | Platform | Checker archive | Checksum |
+   | --- | --- | --- |
+   | Linux x86_64 | [tar.gz](https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+   | macOS Apple Silicon | [tar.gz](https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/MGYamada/Qleisli/releases/download/v0.3.0/qleisli-kernel-0.3.0-aarch64-apple-darwin.tar.gz.sha256) |
+
+   The archive supplies the separate checker executable. It runs without a
+   Lean development environment. For Intel Mac, follow [Build from source](#build-from-source).
+   The v0.3.0 release validation built and tested the checker from source on
+   that host.
+
+3. Open a shell in the download directory. Set `qleisli_bundle` to the
+   archive's name without `.tar.gz`. The example is for Apple Silicon.
+   On Linux x86_64, use `qleisli-kernel-0.3.0-x86_64-unknown-linux-gnu`
+   and replace `shasum -a 256 -c` with `sha256sum -c`.
+
+   ```sh
+   qleisli_bundle=qleisli-kernel-0.3.0-aarch64-apple-darwin
+   qleisli_install_dir="$HOME/.local/share/qleisli"
+   shasum -a 256 -c "$qleisli_bundle.tar.gz.sha256" &&
+     mkdir -p "$qleisli_install_dir" &&
+     tar -xzf "$qleisli_bundle.tar.gz" -C "$qleisli_install_dir" &&
+     export QLEISLI_KERNEL="$qleisli_install_dir/$qleisli_bundle/bin/qleisli-kernel"
+   ```
+
+   Keep the entire extracted bundle, including its license files.
+   `QLEISLI_KERNEL` selects the checker for this shell. For a single command,
+   use `qleisli check PROJECT --lean-kernel=/absolute/path/to/qleisli-kernel`.
+   If macOS blocks the downloaded executable, keep Gatekeeper enabled and
+   use the v0.3.0 source-build instructions below.
+
+4. In the same shell, follow [Measuring your first qubit](first-qubit.md#prepare-and-measure)
+   to create a schema-2 `Qlirgo.toml` with edition `"2026"`, check the
+   project, and run it. The first program prints bit `0` with probability
+   one. Stable v0.3.0 also accepts existing schema-2 `Qargo.toml` projects.
+   If both manifest names are present in a directory, their bytes must match.
+
+## Build from source
+
+For a stable source build, start with the release checkout.
+
+```sh
+git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.git qleisli-0.3.0
+cd qleisli-0.3.0
+```
+
+For development, use the exact candidate checkout you want to test. Build both
+tools from that checkout with Cargo, Rust 1.85 or later, and the Lean toolchain
+pinned in `lean-kernel/lean-toolchain`. Rustup can install Rust and Elan selects
+Lean from that file when you run Lake in `lean-kernel/`. On macOS, install the
+Xcode Command Line Tools for the native build. Run these commands from the
+checkout root.
+
+```sh
+cargo build --locked --bin qleisli &&
+  (cd lean-kernel && lake build && lake env lean -DwarningAsError=true Audit.lean) &&
+  export PATH="$PWD/target/debug:$PATH" &&
+  export QLEISLI_KERNEL="$PWD/lean-kernel/.lake/build/bin/qleisli-kernel"
+```
+
+Run [the first project](first-qubit.md#prepare-and-measure) in the same shell.
+For the v0.3.1 macOS candidate, use this source route from the exact candidate
+checkout and keep Gatekeeper enabled. The paired macOS installer is scheduled
+for v0.3.2. The release checks record each qualified host and its first-use
+results.
+
+## Reproduce v0.3.0-beta
+
+Use this route for examples pinned to the
+[v0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta).
+
+```sh
+cargo install qleisli --version '=0.3.0-beta' --locked
+```
+
+Extract and select the matching v0.3.0-beta checker from that release
+using its accompanying SHA-256 file. If you build from source, check out
+`v0.3.0-beta` and build both tools from that tag. Follow the
+[v0.3.0-beta quickstart](https://github.com/MGYamada/Qleisli/blob/v0.3.0-beta/README.md#example),
+which uses `Qargo.toml` with schema 2 and edition `"2026"`.

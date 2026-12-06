@@ -9,6 +9,8 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Qirf.InstrumentContract
 open Semantics.Exact Semantics.Finite Semantics.InstrumentContract Finite
 
+private def maxQuantumBits : Nat := 7
+
 def signatureCost (signature : Signature) : Nat :=
   signature.result.foldl (fun cost atom => cost + 1 + match atom with
     | .quantum basis => basis.length | _ => 0) signature.input.length
@@ -90,8 +92,10 @@ def check (actual : Artifact) (actualOrder : Array Nat)
   let expectedRoot ← Validity.checkRoot expected expectedOrder
   interface actualSignature projection actualRoot
   interface expectedSignature projection expectedRoot
-  let actualInstrument ← Raw.Instrument.reconstruct actualRoot.dependencies actualRoot.program []
-  let expectedInstrument ← Raw.Instrument.reconstruct expectedRoot.dependencies expectedRoot.program []
+  let actualInstrument ← Raw.Instrument.reconstructWithin maxQuantumBits
+    actualRoot.dependencies actualRoot.program []
+  let expectedInstrument ← Raw.Instrument.reconstructWithin maxQuantumBits
+    expectedRoot.dependencies expectedRoot.program []
   let actualHistories ← Raw.InstrumentEquality.prepare actualRoot.program.classicalOutputs actualInstrument.histories
   let expectedHistories ← Raw.InstrumentEquality.prepare expectedRoot.program.classicalOutputs expectedInstrument.histories
   let rows := 2^actualInstrument.structureCheck.state.quantum.frame.length
@@ -174,6 +178,8 @@ theorem check_acceptance (actual : Artifact) (actualOrder : Array Nat)
     simpa only [Bool.and_eq_true] using valid
   exact ⟨⟨projection,w₁,w₂,w₃,w₄,w₅,w₆,w₇,w₈,w₉,w₁₀,w₁₁,
     exactWork_success _ _ _ _ hc,identities.1,identities.2,exactWork_success _ _ _ _ hsc,
-    beq_iff_eq.mp equal,hp,har,her,hai,hei,ha,he,hah,heh,hcompare⟩⟩
+    beq_iff_eq.mp equal,hp,har,her,hai,hei,
+    Raw.Instrument.reconstructWithin_success _ _ _ _ _ _ _ ha,
+    Raw.Instrument.reconstructWithin_success _ _ _ _ _ _ _ he,hah,heh,hcompare⟩⟩
 
 end QleisliKernel.Qirf.InstrumentContract

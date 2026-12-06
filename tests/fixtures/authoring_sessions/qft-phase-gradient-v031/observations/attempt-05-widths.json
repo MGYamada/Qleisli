@@ -1,0 +1,12 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_KERNEL=/private/tmp/qleisli-v031-qft-cutover/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "QLEISLI_QFT_PROBE_UNFACTORED=1",
+    "QLEISLI_QFT_PROBE_EXPORT=/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative-specimens",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative_probe"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T06:10:11.007712+00:00",
+  "transcript": "1|3|ordinary legacy Ok((1974311, 5807))|ordinary standard Ok((1729548, 5383))\n1|3|comparison Ok(1987391)\n1|4|ordinary legacy Err((\"ordinary-native\", \"limit\", \"Lean composition-instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\"))|ordinary standard Err((\"ordinary-native\", \"limit\", \"Lean composition-instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\"))\n2|3|ordinary legacy Err((\"ordinary-native\", \"limit\", \"Lean composition-instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\"))|ordinary standard Ok((1814163, 5657))\n2|4|ordinary legacy Err((\"ordinary-native\", \"limit\", \"Lean composition-instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\"))|ordinary standard Err((\"ordinary-native\", \"limit\", \"Lean composition-instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\"))\n3|3|ordinary legacy Err((\"ordinary-native\", \"limit\", \"Lean composition-instrument checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply\"))|ordinary standard Ok((1900986, 5939))\n"
+}

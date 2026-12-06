@@ -1,0 +1,31 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "--format=json",
+    "run",
+    "--entry=main::route",
+    "--module=main=/private/tmp/qleisli-309-instrument-initial/attempt-02/main.qli",
+    "--ir-profile=hierarchy",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel",
+    "--paradigm=R_infinity"
+  ],
+  "recorded_utc": "2026-12-03T13:01:50Z",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "unsupported",
+        "severity": "error",
+        "message": "explicit coefficient selection currently requires a pure hierarchy request",
+        "primary": null,
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

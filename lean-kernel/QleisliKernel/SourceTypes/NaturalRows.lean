@@ -1,5 +1,6 @@
 import QleisliKernel.SourceTypes.LexicalNatural
 import QleisliKernel.SourceTypes.CallName
+import QleisliKernel.SourceTypes.MemberFields
 import QleisliKernel.SourceTypes
 
 /-! Exact original lookup rows for actual Nat expressions and transitive
@@ -58,6 +59,13 @@ def typeTokens (sources : Sources) (caller : String) (entries : List NaturalHelp
       | _ :: rest => next rest
       | [] => pure [])
 
+private def declarationRows (sources : Sources) (entries : List NaturalHelpers.Entry)
+    (owner source : String) (declaration : Declaration) : WorkM (List (String × String)) := do
+  let helpers ← if declaration.kind == "struct" then
+    typeTokens sources owner entries [] (declaration.body.length+1) declaration.body
+    else pure []
+  pure ((owner,source) :: helpers)
+
 /-- Nominal fields use their own original closed scope. Exact source origins
 in an already checked type forest identify those declarations; only actual
 field-width helper calls and their dependency routes contribute rows. -/
@@ -76,16 +84,47 @@ def nominalOrigins (sources : Sources) (entries : List NaturalHelpers.Entry)
       guard (source == origin.source) .request
       let expected := match atom with | .record .. => "struct" | _ => "enum"
       guard (declaration.kind == expected) .request
-      let helpers ← if expected == "struct" then
-        typeTokens sources origin.moduleName entries [] (declaration.body.length+1) declaration.body
-        else pure []
-      pure ((origin.moduleName,source) :: helpers)
+      declarationRows sources entries origin.moduleName source declaration
   pure rows.flatten
+
+private def knownRecordRows (sources : Sources) (entries : List NaturalHelpers.Entry)
+    (origin : Semantics.FiniteCarrier.Origin) (declaration : Declaration)
+    (_original : lookup sources origin.moduleName origin.declarationName = .ok (origin.source,declaration)) :
+    WorkM (List (String × String)) := do
+  exactWork (Exact.charge (8*((declaration.body.map fun token => token.utf8ByteSize+1).sum +
+    origin.moduleName.utf8ByteSize+1)))
+  declarationRows sources entries origin.moduleName origin.source declaration
+
+/-- The checked record already identifies its original outer declaration.
+Only its field-width paths and nested nominal origins still need traversal. -/
+def recordOrigins (sources : Sources) (entries : List NaturalHelpers.Entry)
+    (origin : Semantics.FiniteCarrier.Origin) (definition : MemberFields.Record)
+    (read : MemberFields.OriginalRead sources origin definition) : WorkM (List (String × String)) := do
+  have facts := MemberFields.originalRead_facts read
+  let original := definition.original
+  have bound : lookup sources original.origin.moduleName original.origin.declarationName =
+      .ok (original.origin.source,original.occurrence.declaration) := by
+    change lookup sources definition.original.origin.moduleName definition.original.origin.declarationName = _
+    unfold lookup
+    rw [facts.2.original.original]
+    simp [bind,Except.bind,pure,Except.pure,facts.1.recordKind,original]
+  let head ← knownRecordRows sources entries original.origin original.occurrence.declaration bound
+  let nested ← nominalOrigins sources entries original.basis.tail
+  return head ++ nested
 
 def typeRead (sources : Sources) (caller : String) (entries : List NaturalHelpers.Entry)
     (scope tokens : List String) (query : TypeRead sources) : WorkM (List (String × String)) := do
   let direct ← typeTokens sources caller entries scope (tokens.length+1) tokens
   let fields ← nominalOrigins sources entries query.basis
+  pure (query.sourceRows ++ direct ++ fields)
+
+def recordTypeRead (sources : Sources) (caller : String) (entries : List NaturalHelpers.Entry)
+    (scope tokens : List String) (query : TypeRead sources)
+    (origin : Semantics.FiniteCarrier.Origin) (definition : MemberFields.Record)
+    (read : MemberFields.OriginalRead sources origin definition) (_basis : definition.original.basis = query.basis) :
+    WorkM (List (String × String)) := do
+  let direct ← typeTokens sources caller entries scope (tokens.length+1) tokens
+  let fields ← recordOrigins sources entries origin definition read
   pure (query.sourceRows ++ direct ++ fields)
 
 end QleisliKernel.SourceTypes.NaturalRows

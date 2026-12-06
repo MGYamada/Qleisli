@@ -6,12 +6,12 @@ Status: the design principles are fixed. Goal 1: a quantum language for the AI e
 
 This is the English development plan. Current targets and implementation boundaries do not adopt future syntax or imply completed proofs. The verification migration plan and fixture records distinguish bounded checks from pending guarantees; source validation, tagging and publication remain separate.
 
-The [0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
-was published on 2026-11-20. Formal 0.3.0 preparation follows the
-[verification cutover](https://github.com/MGYamada/Qleisli/issues/622)
-and [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
-The candidate uses the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
-and prepares compatibility qualification with qlirgo 0.2.0.
+The current stable release is [v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0).
+The release includes the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
+and follows the [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
+See the [installation guide](docs/src/learn/install.md) for the published
+compiler and checker. The [v0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
+was published on 2026-11-20.
 
 
 ## Selected v0.3.0-alpha: prerelease preparation and documentation cleanup
@@ -101,6 +101,16 @@ Current development version is `0.3.0-beta`; selecting it and completing the
 documentation cleanup do not complete the type-system specification or its
 implementation/proof gates.
 
+## v0.3.1: corpus expansion with bit registers
+
+Expand the executable [corpus](corpus/README.md#register-representation-in-qli-translations)
+using `Bits<n>` for classical bit registers and `Q<Bits<n>>` for quantum
+registers. Reuse size-parameterized source across widths where the checked
+contract applies. Compare small systems with independent semantic oracles and
+build larger instances structurally within the supported profiles. The
+[Bernstein–Vazirani family](corpus/sized/katas_bernstein_vazirani/README.md)
+adds an interval parity oracle, a coherent query and measured readout.
+
 ## v0.5.0: Qleisli Soundness Theorem and community foundation
 
 **Adopted target, 2026-09-29:** prove the **Qleisli Soundness Theorem** in Lean
@@ -181,6 +191,16 @@ Future QLT, QDB and QCP work is tracked in Issues
 [#50](https://github.com/MGYamada/Qleisli/issues/50),
 [#51](https://github.com/MGYamada/Qleisli/issues/51) and
 [#103](https://github.com/MGYamada/Qleisli/issues/103).
+The [analysis suite reference](docs/src/reference/packages-and-artifacts.md#observation-tools)
+defines the four names and the Core boundary. The tooling milestones depend
+on the shared artifact identity and analysis envelope
+[#105](https://github.com/MGYamada/Qleisli/issues/105) and
+[#106](https://github.com/MGYamada/Qleisli/issues/106).
+The evidence and release boundaries follow
+[#169](https://github.com/MGYamada/Qleisli/issues/169),
+[#230](https://github.com/MGYamada/Qleisli/issues/230),
+[#280](https://github.com/MGYamada/Qleisli/issues/280) and
+[#281](https://github.com/MGYamada/Qleisli/issues/281).
 Capabilities and evidence must be specified and reviewed before future syntax
 or library APIs are adopted.
 Historical development reports are available in Git history and published tags;

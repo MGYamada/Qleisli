@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "#748 project work and native decision growth for recursive register helpers",
+  "author": "Codex assistant; informed repository maintenance, source transcribed from the issue",
+  "project_version": "0.3.0",
+  "baseline_commit": "fa2578c52b657acc041cc98d4aeaf72fb0422422",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Reproduce the 11-bit project exactly as reported, with the required edition manifest.",
+      "sha256": {
+        "main.qli": "e4b7f087b665dd45f09389db3f092617c0cb3f037e3abcd3eb54515257cde04d",
+        "regs.qli": "900ebf3031f91d8bc686401e126abe8c809bec4e727a64c426c17aa3918078be"
+      },
+      "manifest_sha256": {
+        "attempt-01/Qargo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-11.json"
+      ]
+    }
+  ]
+}

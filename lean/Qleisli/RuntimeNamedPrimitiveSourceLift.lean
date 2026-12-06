@@ -113,12 +113,12 @@ private theorem reconstruction_receipts (dependencies : List Dependency) (progra
   obtain ⟨circuit,beforeFirstCompose,circuitEvent,firstCompose⟩ := bind_success _ _ _ _ _ first
   obtain ⟨reordered,beforeLastCompose,reorderEvent,lastCompose⟩ := bind_success _ _ _ _ _ last
   change (do
-    guard (bits ≤ 6) .limit
+    guard (bits ≤ QleisliKernel.Exact.maxDenseBits) .limit
     QleisliKernel.Finite.circuitMatrix dependencies (Raw.circuit bits steps)).run w₄ =
       (.ok circuit,beforeFirstCompose) at circuitEvent
   obtain ⟨_,circuitWork,_,circuitRead⟩ := bind_success _ _ _ _ _ circuitEvent
   change (do
-    guard (bits ≤ 6) .limit
+    guard (bits ≤ QleisliKernel.Exact.maxDenseBits) .limit
     Raw.mapping bits bits ((List.range (2^bits)).map (fun label => gather label axes))).run middle =
       (.ok reordered,beforeLastCompose) at reorderEvent
   obtain ⟨_,mappingWork,_,mappingRead⟩ := bind_success _ _ _ _ _ reorderEvent

@@ -1,0 +1,13 @@
+{
+  "command": [
+    "/private/tmp/qleisli-v031-qft-lab.HcVwyGM0/width-profile",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative-specimens/1-3-standard.qli1",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative-specimens/1-4-standard.qli1",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative-specimens/2-3-standard.qli1",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative-specimens/2-4-standard.qli1",
+    "/private/tmp/qleisli-v031-qft-direct.1obnFv15/iterative-specimens/3-3-standard.qli1"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-04T06:13:48.636718+00:00",
+  "transcript": "iterative-specimens/1-3-standard.qli1\ntables: defs=234 encodings=188 meanings=234 proofs=234 pairs=234\ntyping: 1262362\nconditional: 1344776\nroot: 233940\nboundary=7824 prep=49888 readout=93120 total=1729548\ninstrument: 1729548\niterative-specimens/1-4-standard.qli1\ntables: defs=324 encodings=264 meanings=324 proofs=324 pairs=324\ntyping: 1997437\nconditional: { kind := QleisliKernel.Hierarchical.Artifact.Error.limit, atNode := none }\niterative-specimens/2-3-standard.qli1\ntables: defs=234 encodings=188 meanings=234 proofs=234 pairs=234\ntyping: 1330343\nconditional: 1413567\nroot: 240676\nboundary=8208 prep=53472 readout=98240 total=1814163\ninstrument: 1814163\niterative-specimens/2-4-standard.qli1\ntables: defs=324 encodings=264 meanings=324 proofs=324 pairs=324\ntyping: { kind := QleisliKernel.Hierarchical.Artifact.Error.limit,\n  atNode := some { table := QleisliKernel.Hierarchical.Artifact.Table.encoding, index := 116 } }\niterative-specimens/3-3-standard.qli1\ntables: defs=234 encodings=188 meanings=234 proofs=234 pairs=234\ntyping: 1400532\nconditional: 1484566\nroot: 247412\nboundary=8592 prep=57056 readout=103360 total=1900986\ninstrument: 1900986\n"
+}

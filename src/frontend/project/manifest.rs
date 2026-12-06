@@ -1,7 +1,7 @@
 //! Additive host configuration. Legacy Project::load still uses its explicit
 //! caller root; qrate root selection is opt-in and grants no acceptance evidence.
 
-use super::{Diagnostic, Span, edition, error, io_error, located_error};
+use super::{Diagnostic, Project, SourcePolicy, Span, edition, error, io_error, located_error};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -14,6 +14,7 @@ pub struct QrateSource {
     root: PathBuf,
     directory: fs::File,
     manifest: Arc<super::EditionManifest>,
+    warnings: Vec<Diagnostic>,
 }
 
 impl QrateSource {
@@ -25,7 +26,8 @@ impl QrateSource {
         Ok(Self {
             root,
             directory,
-            manifest: Arc::new(manifest),
+            warnings: warnings_for(&manifest),
+            manifest: Arc::new(manifest.manifest),
         })
     }
 
@@ -65,17 +67,34 @@ impl QrateSource {
     }
 
     /// Load this selection without resolving a replacement symlink to another tree.
-    pub fn load_with_policy(
+    pub fn load_with_policy(&self, policy: SourcePolicy) -> Result<Project, Diagnostic> {
+        self.load_reporting(policy, None)
+    }
+
+    /// Load the project and append warnings from its captured manifests,
+    /// starting with the manifest that selected the source root.
+    pub fn load_with_policy_and_warnings(
         &self,
-        policy: super::SourcePolicy,
-    ) -> Result<super::Project, Diagnostic> {
+        policy: SourcePolicy,
+        warnings: &mut Vec<Diagnostic>,
+    ) -> Result<Project, Diagnostic> {
+        warnings.extend(self.warnings.iter().cloned());
+        self.load_reporting(policy, Some(warnings))
+    }
+
+    fn load_reporting(
+        &self,
+        policy: SourcePolicy,
+        warnings: Option<&mut Vec<Diagnostic>>,
+    ) -> Result<Project, Diagnostic> {
         self.unchanged()
             .map_err(super::LoadFailure::into_diagnostic)?;
-        let project = super::Project::load_anchored_with_manifest(
+        let project = Project::load_anchored_with_manifest(
             &self.root,
             &self.directory,
             policy,
             Some(Arc::clone(&self.manifest)),
+            warnings,
         )
         .map_err(super::LoadFailure::into_diagnostic)?;
         self.unchanged()
@@ -94,10 +113,10 @@ pub fn qrate_source_root(directory: &Path) -> Result<PathBuf, Diagnostic> {
 
 fn qrate_source_selection(
     directory: &Path,
-) -> Result<(PathBuf, super::EditionManifest), Diagnostic> {
+) -> Result<(PathBuf, edition::CapturedManifest), Diagnostic> {
     let root = fs::canonicalize(directory).map_err(|e| io_error(directory, e).into_diagnostic())?;
     let captured = edition::read_directory(&root).map_err(super::LoadFailure::into_diagnostic)?;
-    let (path, source) = (captured.path(), captured.source());
+    let (path, source) = (captured.manifest.path(), captured.manifest.source());
     let fail = |message| {
         located_error(
             path,
@@ -116,8 +135,8 @@ fn qrate_source_selection(
             "--qrate requires a Qlirgo.toml or Qargo.toml in the selected qrate directory",
         ));
     }
-    let manifest: toml::Table = source.parse().expect("edition parser validated TOML");
-    let relative = manifest
+    let relative = captured
+        .table
         .get("source")
         .and_then(toml::Value::as_table)
         .and_then(|source| source.get("root"))
@@ -166,16 +185,19 @@ pub fn manifest_warnings(directory: &Path) -> Result<Vec<Diagnostic>, Diagnostic
         fs::canonicalize(directory).map_err(|e| io_error(directory, e).into_diagnostic())?;
     let captured =
         edition::read_directory(&directory).map_err(super::LoadFailure::into_diagnostic)?;
-    let (path, source) = (captured.path(), captured.source());
-    let manifest: toml::Table = source.parse().expect("edition parser validated TOML");
+    Ok(warnings_for(&captured))
+}
+
+pub(super) fn warnings_for(captured: &edition::CapturedManifest) -> Vec<Diagnostic> {
+    let (path, source) = (captured.manifest.path(), captured.manifest.source());
     let mut unused = Vec::new();
-    for (key, value) in manifest {
+    for (key, value) in &captured.table {
         let allowed: &[&str] = match key.as_str() {
             "schema-version" => continue,
             "qrate" => &["name", "version", "edition"],
             "source" | "tests" | "docs" => &["root"],
             _ => {
-                unused.push((key, false));
+                unused.push((key.clone(), false));
                 continue;
             }
         };
@@ -187,18 +209,35 @@ pub fn manifest_warnings(directory: &Path) -> Result<Vec<Diagnostic>, Diagnostic
                 unused.push((format!("{key}.{nested}"), false));
             }
         } else {
-            unused.push((key, true));
+            unused.push((key.clone(), true));
         }
     }
     unused.sort();
-    Ok(unused.into_iter().map(|(key, non_table)| located_error(path,source,
-        Span{start:0,end:source.len()},"project",
-        if non_table {
-            format!("manifest key `{key}` must be a table; this Qleisli command ignores it; check the schema-2 spelling")
-        } else {
-            format!("unused manifest key `{key}`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)")
+    unused
+        .into_iter()
+        .map(|(key, non_table)| {
+            let message = if non_table {
+                format!(
+                    "manifest key `{key}` must be a table; this Qleisli command ignores it; check the schema-2 spelling"
+                )
+            } else {
+                format!(
+                    "unused manifest key `{key}`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)"
+                )
+            };
+            located_error(
+                path,
+                source,
+                Span {
+                    start: 0,
+                    end: source.len(),
+                },
+                "project",
+                message,
+            )
+            .into_diagnostic()
         })
-        .into_diagnostic()).collect())
+        .collect()
 }
 
 #[cfg(all(test, unix))]
@@ -236,10 +275,12 @@ mod tests {
         fs::rename(path.join("src"), path.join("saved")).unwrap();
         fs::create_dir(path.join("src")).unwrap();
         fs::write(path.join("src/main.qli"), "observe fn main()->Bit{0}").unwrap();
-        let result = super::super::Project::load_anchored(
+        let result = Project::load_anchored_with_manifest(
             selected.path(),
             &selected.directory,
-            super::super::SourcePolicy::default(),
+            SourcePolicy::default(),
+            None,
+            None,
         );
         // The traversal primitive itself remains anchored to A, even while the
         // original name resolves to B (and without relying on more path checks).

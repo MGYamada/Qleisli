@@ -37,6 +37,8 @@ if case == "failed-acceptance":
     print(f"accepted\n2026\n{version}\n{mode}\ninspection\n0\n0")
 elif case == "contract" or body == b"complete\n":
     print("error\ncontract")
+elif case in {"decoded_view", "coefficient_domain"} and mode == "--qirf-native+R_3":
+    print(f"error\n{case}")
 elif body == b"extra\n":
     print("error\ncontract\nextra")
 elif body == b"missing-newline\n":

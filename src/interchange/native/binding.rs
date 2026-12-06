@@ -30,15 +30,73 @@ impl Prepared {
 }
 
 impl Kernel {
+    pub(super) fn check_against_finite_view(
+        &self,
+        original: &AcceptedProgram,
+        artifact: &[u8],
+    ) -> Result<Checked> {
+        if !original.has_raw_execution_check() || original.edition() != self.edition() {
+            return Err(Error::new(
+                "decoded_view",
+                "the original must retain an ordinary finite execution check for this edition",
+            ));
+        }
+        let expected = original.execution_view_description()?;
+        self.rechecking(original.native.context)?
+            .check_bound_with_view(
+                artifact,
+                original.request(),
+                original.native.mode(),
+                Prepared::description,
+                None,
+                Some(&expected),
+            )
+    }
+
     pub(super) fn check_bound(
         &self,
         artifact: &[u8],
         request: Option<&[u8]>,
         mode: &str,
         describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
-        caller: Option<&Caller>,
+        caller: Option<&Arc<Caller>>,
     ) -> Result<Checked> {
+        self.check_bound_with_view(artifact, request, mode, describe, caller, None)
+    }
+
+    pub(super) fn check_bound_with_view(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Arc<Caller>>,
+        expected: Option<&[u8]>,
+    ) -> Result<Checked> {
+        self.check_bound_admission(artifact, request, mode, describe, caller, expected)
+            .map_err(AdmissionFailure::into_diagnostic)
+    }
+
+    pub(super) fn check_bound_admission(
+        &self,
+        artifact: &[u8],
+        request: Option<&[u8]>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Arc<Caller>>,
+        expected: Option<&[u8]>,
+    ) -> AdmissionResult<Checked> {
         let subject = self.subject(artifact, request)?;
+        Self::check_subject_bound(subject, mode, describe, caller, expected)
+    }
+
+    pub(super) fn check_subject_bound(
+        subject: Arc<Subject>,
+        mode: &str,
+        describe: impl FnOnce(&Prepared) -> Result<Vec<u8>>,
+        caller: Option<&Arc<Caller>>,
+        expected: Option<&[u8]>,
+    ) -> AdmissionResult<Checked> {
         let prepared = Prepared::new(Arc::clone(&subject)).and_then(|prepared| {
             let graph = describe(&prepared)?;
             Ok((prepared, graph))
@@ -48,18 +106,28 @@ impl Kernel {
             Err(error) => {
                 // Preserve the original native rejection if both decoders fail.
                 // Inspection success cannot expose the failed prepared value.
-                Self::inspect_subject(subject, mode)?;
-                return Err(error);
+                Self::submit_subject_admission(subject, mode, None)?;
+                return Err(error.into());
             }
         };
-        let native = Self::submit_subject(
+        let native = Self::submit_subject_admission(
             subject,
             mode,
             Some(View {
-                graph: &graph,
-                caller: caller.map(|c| (c.bytes.as_slice(), c.indices.as_slice())),
+                graph: expected.unwrap_or(&graph),
+                caller: caller.map(|origin| origin.parts()),
             }),
         )?;
-        prepared.bind(native)
+        // The compared bytes must also describe the actual output allocations.
+        if expected.is_some_and(|expected| expected != graph) {
+            return Err(Error::new(
+                "decoded_view",
+                "the retained output does not match the Lean-checked execution view",
+            )
+            .into());
+        }
+        prepared
+            .bind_with_caller(native, caller.cloned())
+            .map_err(AdmissionFailure::from)
     }
 }

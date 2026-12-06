@@ -1,0 +1,38 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "--format=json",
+    "check",
+    "--entry=main::route",
+    "--module=main=/private/tmp/qleisli-309-ctrl-initial/main.qli",
+    "--ir-profile=hierarchy",
+    "--paradigm=R_infinity",
+    "--lean-kernel=/private/tmp/qleisli-v031-paradigm-309/lean-kernel/.lake/build/bin/qleisli-kernel"
+  ],
+  "recorded_utc": "2026-12-03T12:43:57Z",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "limit",
+        "severity": "error",
+        "message": "limit: Lean source control and composition-request checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply",
+        "primary": {
+          "module": "main",
+          "path": "/private/tmp/qleisli-309-ctrl-initial/main.qli",
+          "start": 60,
+          "end": 129,
+          "line": 5,
+          "column": 1
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

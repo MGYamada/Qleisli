@@ -3,13 +3,32 @@
 //! This cleans up ordinary descendants, not executables that escape their group.
 use std::io::{Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use super::{Error, Result};
 
 mod limits;
 pub(crate) use limits::TransportLimits;
+
+#[cfg(unix)]
+mod stream;
+#[cfg(unix)]
+pub(crate) use stream::ProjectRequests;
+
+#[cfg(not(unix))]
+pub(crate) struct ProjectRequests;
+
+#[cfg(not(unix))]
+impl ProjectRequests {
+    pub(crate) fn enter(_: &mut std::path::PathBuf) -> Self {
+        Self
+    }
+
+    pub(crate) fn finish(self) -> Result<()> {
+        Ok(())
+    }
+}
 
 // A child stays owned until group cleanup has completed. Taking it before
 // reaping also disarms Drop, so cleanup never signals a number after reaping it.
@@ -96,6 +115,47 @@ pub(super) fn invoke<T>(
     maximum: usize,
     decode: impl FnOnce(&[u8]) -> Result<T>,
 ) -> Result<T> {
+    invoke_reply(executable, packet, mode, timeout, maximum, |bytes| {
+        decode(bytes).map(Ok)
+    })?
+    .map_err(|rejection| rejection.diagnostic)
+}
+
+pub(super) struct Rejection {
+    pub code: &'static str,
+    pub diagnostic: Error,
+}
+
+pub(super) type Reply<T> = std::result::Result<T, Rejection>;
+
+pub(super) fn invoke_reply<T>(
+    executable: &Path,
+    packet: Vec<u8>,
+    mode: &str,
+    timeout: Duration,
+    maximum: usize,
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
+    invoke_reply_with_work(
+        executable,
+        packet,
+        mode,
+        timeout,
+        maximum,
+        crate::contract::DEFAULT_EXACT_WORK,
+        decode,
+    )
+}
+
+pub(super) fn invoke_reply_with_work<T>(
+    executable: &Path,
+    packet: Vec<u8>,
+    mode: &str,
+    timeout: Duration,
+    maximum: usize,
+    work: usize,
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
     #[cfg(test)]
     if mode == "--test" {
         return invoke_raw(
@@ -107,9 +167,10 @@ pub(super) fn invoke<T>(
             decode,
         );
     }
-    let obligation = super::native_context::Mode::parse(mode)?;
+    let obligation = super::native_context::VerificationMode::parse(mode)?;
     let version = env!("CARGO_PKG_VERSION").as_bytes();
-    let selector = obligation.argument().as_bytes();
+    let selector = obligation.argument();
+    let selector = selector.as_bytes();
     if packet.len() > 64 << 20 || version.len() > 64 || selector.len() > 64 {
         return Err(Error::limit(
             "verification request exceeds transport limits",
@@ -117,7 +178,8 @@ pub(super) fn invoke<T>(
     }
     let mut request = Vec::with_capacity(16 + version.len() + selector.len() + packet.len());
     request.extend_from_slice(b"QLR1");
-    request.extend_from_slice(&(crate::contract::DEFAULT_EXACT_WORK as u32).to_le_bytes());
+    let work = u32::try_from(work).map_err(|_| Error::limit("exact-work allowance exceeds u32"))?;
+    request.extend_from_slice(&work.to_le_bytes());
     request.extend_from_slice(&(version.len() as u32).to_le_bytes());
     request.extend_from_slice(&(selector.len() as u32).to_le_bytes());
     request.extend_from_slice(version);
@@ -130,9 +192,8 @@ pub(super) fn invoke<T>(
     // Profile consumers interpret the same typed payload after the common
     // exact-request check. Only the response header changed their wire shape.
     let inner = b"qleisli.native-result 3\n";
-    let result = invoke_raw(
+    let result = invoke_verification(
         executable,
-        &["--verify-request"],
         request,
         timeout,
         maximum + frame.len() - inner.len(),
@@ -147,9 +208,40 @@ pub(super) fn invoke<T>(
         },
     );
     if let Some(trace) = trace {
-        super::verification_trace::finish(trace, result.as_ref().err());
+        let error = match &result {
+            Ok(Ok(_)) => None,
+            Ok(Err(rejection)) => Some(&rejection.diagnostic),
+            Err(error) => Some(error),
+        };
+        super::verification_trace::finish(trace, error);
     }
     result
+}
+
+fn invoke_verification<T>(
+    executable: &Path,
+    request: Vec<u8>,
+    timeout: Duration,
+    maximum: usize,
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
+    #[cfg(unix)]
+    if let Some(response) = stream::exchange(executable, &request, timeout, maximum)? {
+        let result = decode(&response.bytes)
+            .and_then(|reply| bind_status(reply, Some(response.status), Ok(())));
+        if result.is_err() {
+            stream::poison();
+        }
+        return result;
+    }
+    invoke_raw(
+        executable,
+        &["--verify-request"],
+        request,
+        timeout,
+        maximum,
+        decode,
+    )
 }
 
 fn invoke_raw<T>(
@@ -158,8 +250,41 @@ fn invoke_raw<T>(
     packet: Vec<u8>,
     timeout: Duration,
     maximum: usize,
-    decode: impl FnOnce(&[u8]) -> Result<T>,
-) -> Result<T> {
+    decode: impl FnOnce(&[u8]) -> Result<Reply<T>>,
+) -> Result<Reply<T>> {
+    let response = exchange_once(executable, arguments, packet, timeout, maximum)?;
+    bind_status(
+        decode(&response.bytes)?,
+        response.status.code(),
+        response.written,
+    )
+}
+
+fn bind_status<T>(
+    reply: Reply<T>,
+    status: Option<i32>,
+    written: std::io::Result<()>,
+) -> Result<Reply<T>> {
+    match reply {
+        // The reply already binds the entire request by digest, even if the
+        // checker closed its input before the host observed the write complete.
+        Err(rejection) if status == Some(1) => Ok(Err(rejection)),
+        Err(_) => Err(Error::new(
+            "io",
+            "Lean native rejection and process status disagree",
+        )),
+        Ok(_) if status != Some(0) => Err(Error::new(
+            "io",
+            "failed Lean native checker returned acceptance",
+        )),
+        Ok(result) => {
+            written.map_err(|e| Error::new("io", format!("native input failed: {e}")))?;
+            Ok(Ok(result))
+        }
+    }
+}
+
+fn spawn(executable: &Path, arguments: &[&str]) -> Result<(Invocation, ChildStdin, ChildStdout)> {
     // rustix cannot provide a non-reaping wait on these Unix targets. Reject
     // before spawning rather than signal an unreserved process-group number.
     if cfg!(all(unix, any(target_os = "openbsd", target_os = "redox"))) {
@@ -186,18 +311,30 @@ fn invoke_raw<T>(
         })?));
     let stdin = child.child().stdin.take().expect("piped stdin");
     let stdout = child.child().stdout.take().expect("piped stdout");
+    Ok((child, stdin, stdout))
+}
+
+struct ProcessReply {
+    bytes: Vec<u8>,
+    written: std::io::Result<()>,
+    status: ExitStatus,
+}
+
+fn exchange_once(
+    executable: &Path,
+    arguments: &[&str],
+    packet: Vec<u8>,
+    timeout: Duration,
+    maximum: usize,
+) -> Result<ProcessReply> {
+    let (mut child, stdin, stdout) = spawn(executable, arguments)?;
     let deadline = Instant::now() + timeout;
     #[cfg(unix)]
     let (bytes, written) = {
-        for fd in [
-            &stdin as &dyn std::os::fd::AsFd,
-            &stdout as &dyn std::os::fd::AsFd,
-        ] {
-            let flags = rustix::fs::fcntl_getfl(fd)
-                .map_err(|e| Error::new("io", format!("native pipe flags: {e}")))?;
-            rustix::fs::fcntl_setfl(fd, flags | rustix::fs::OFlags::NONBLOCK)
-                .map_err(|e| Error::new("io", format!("native nonblocking pipe: {e}")))?;
-        }
+        use rustix::event::{PollFd, PollFlags};
+
+        nonblocking(&stdin)?;
+        nonblocking(&stdout)?;
         let mut stdin = Some(stdin);
         let mut stdout = stdout;
         let mut offset = 0;
@@ -248,10 +385,16 @@ fn invoke_raw<T>(
             if eof && stdin.is_none() {
                 break (bytes, written);
             }
-            if Instant::now() >= deadline {
-                return Err(Error::limit("Lean native checker timed out; no fallback"));
+            let readable = PollFd::new(&stdout, PollFlags::IN);
+            match (&stdin, eof) {
+                (Some(pipe), false) => {
+                    wait_for_pipes(&mut [readable, PollFd::new(pipe, PollFlags::OUT)], deadline)?;
+                }
+                (Some(pipe), true) => {
+                    wait_for_pipes(&mut [PollFd::new(pipe, PollFlags::OUT)], deadline)?;
+                }
+                (None, _) => wait_for_pipes(&mut [readable], deadline)?,
             }
-            std::thread::sleep(Duration::from_millis(1));
         }
     };
     // Other platforms retain the existing process/pipe trust assumption. Their
@@ -287,28 +430,55 @@ fn invoke_raw<T>(
             .map_err(|_| Error::limit("Lean native checker timed out; no fallback"))?;
         (bytes, written)
     };
-    let status = loop {
+    let status = wait_for_exit(&mut child, deadline)?;
+    Ok(ProcessReply {
+        bytes,
+        written,
+        status,
+    })
+}
+
+#[cfg(unix)]
+fn nonblocking(fd: impl std::os::fd::AsFd) -> Result<()> {
+    let flags = rustix::fs::fcntl_getfl(&fd)
+        .map_err(|e| Error::new("io", format!("native pipe flags: {e}")))?;
+    rustix::fs::fcntl_setfl(fd, flags | rustix::fs::OFlags::NONBLOCK)
+        .map_err(|e| Error::new("io", format!("native nonblocking pipe: {e}")))
+}
+
+#[cfg(unix)]
+fn wait_for_pipes(pipes: &mut [rustix::event::PollFd<'_>], deadline: Instant) -> Result<()> {
+    use rustix::event::{Timespec, poll};
+
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(Error::limit("Lean native checker timed out; no fallback"));
+    }
+    // Some Unix backends convert poll timeouts to a signed millisecond count.
+    let timeout = Timespec::try_from(remaining.min(Duration::from_secs(60)))
+        .expect("bounded native pipe poll timeout");
+    match poll(pipes, Some(&timeout)) {
+        Ok(_) | Err(rustix::io::Errno::INTR) => Ok(()),
+        Err(error) => Err(Error::new(
+            "io",
+            format!("native pipe wait failed: {error}"),
+        )),
+    }
+}
+
+fn wait_for_exit(child: &mut Invocation, deadline: Instant) -> Result<ExitStatus> {
+    loop {
         if let Some(status) = child
             .try_wait()
             .map_err(|e| Error::new("io", format!("native wait failed: {e}")))?
         {
-            break status;
+            return Ok(status);
         }
         if Instant::now() >= deadline {
             return Err(Error::limit("Lean native checker timed out; no fallback"));
         }
         std::thread::sleep(Duration::from_millis(1));
-    };
-    // Preserve a framed rejection even if the checker closed its input early.
-    let result = decode(&bytes)?;
-    if !status.success() {
-        return Err(Error::new(
-            "io",
-            "failed Lean native checker returned acceptance",
-        ));
     }
-    written.map_err(|e| Error::new("io", format!("native input failed: {e}")))?;
-    Ok(result)
 }
 
 #[cfg(all(test, unix, not(any(target_os = "openbsd", target_os = "redox"))))]

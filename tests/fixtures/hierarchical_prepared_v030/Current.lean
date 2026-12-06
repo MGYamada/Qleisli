@@ -314,6 +314,17 @@ theorem current_prepared_rule_conditions (artifact : Artifact)
     checked.visits ≤ remaining ∧ remaining ≤ 2000000 ∧ Rule.Matches artifact index :=
   TypedRule.checkPrepared_conditions artifact context index remaining checked accepted
 
+-- Both sides can be valid even when the left output reuses the right input's
+-- owner. The prepared tensor check must still reject this cross-frame alias.
+example :
+    let bit (owner axis : Nat) : Side := ⟨#[⟨owner, #[.bit], #[axis]⟩], #[]⟩
+    let left : Interface := ⟨bit 0 7, bit 1 7⟩
+    let right : Interface := ⟨bit 1 17, bit 2 17⟩
+    let parent : Interface := ⟨NodeTyping.append left.inputs right.inputs,
+      NodeTyping.append left.outputs right.outputs⟩
+    parent.valid = true ∧ NodeTyping.tensorAfterHeaders true parent left right = false := by
+  constructor <;> cbv
+
 -- Real finite obligations remain; no leaf predicate is replaced by True.
 -- Historical/current total visits and near-limit acceptance need not be equal.
 theorem current_complete_conditions (artifact : Artifact) (order : Array Nat)

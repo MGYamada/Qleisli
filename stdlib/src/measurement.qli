@@ -4,20 +4,17 @@
 //! Contract identifiers: R003-R005.
 use std::state::init0;
 use std::gate::cnot;
-
 /// Measure the X eigenvalue (-1)^b and return the classical result b.
 /// Consume the target owner; interpret the measurement with all references.
 pub observe fn measure_x(q: Q<Bit>) -> Bit {
     measure_z(h(q))
 }
-
 /// Measure both bits in Z and consume both quantum owners.
 /// Return (left result, right result), corresponding to register weights 1,2.
 pub observe fn measure_z2(q: Q<(Bit, Bit)>) -> (Bit, Bit) {
     let (a, b) = split(q);
     (measure_z(a), measure_z(b))
 }
-
 /// Measure Z(a) Z(b), consuming the internal meter and returning both data owners.
 /// For result s, the data projector is (I + (-1)^s Z tensor Z)/2.
 /// Preserve coherence within each parity subspace and return ((a,b),s).

@@ -1,0 +1,34 @@
+{
+  "command": [
+    "env",
+    "QLEISLI_VERIFICATION_TRACE=1",
+    "/private/tmp/qleisli-v031-paradigm-309/target/debug/qleisli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/phase.qli",
+    "--target-openqasm=/private/tmp/qleisli-v031-paradigm-309/tests/fixtures/authoring_sessions/openqasm-exact-realization-v031/attempt-01/tt.qasm",
+    "--max-gates=1",
+    "--max-t-gates=0",
+    "--lean-kernel=/private/tmp/qleisli-309-openqasm-realization-kernel",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-03T15:44:55Z",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "contract",
+        "severity": "error",
+        "message": "Lean rejected the exact OpenQASM gate realization",
+        "primary": null,
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": "{\"format\":\"qleisli.verification-trace\",\"version\":1,\"route\":\"selected-source\",\"source_policy\":null,\"success\":false,\"diagnostic\":null,\"native_protocol\":\"qleisli.native-result 4\",\"product\":\"0.3.0\",\"requests\":[{\"request_sha256\":\"a2917730f9ab6601ec024727368f88d8ff8d4d14b5718188276b94bccb55e35a\",\"subject_sha256\":\"978de62db9892c912b77ce12596dbe84fefb39b84f958965df8e11a8ac6e733b\",\"obligation\":\"--hierarchy-coefficient-check\",\"edition\":2026,\"scope\":\"execution\",\"decision\":\"pending\",\"diagnostic\":null},{\"request_sha256\":\"b1a938f87fbf8ca9049e96aa717d52ba12d831785f0dd818d1496a4185c51b54\",\"subject_sha256\":\"bac4dd3cdebb033c405aca89de539cde70890f3f0369268fd00886b3d8d265f9\",\"obligation\":\"--hierarchy-openqasm-check\",\"edition\":2026,\"scope\":\"execution\",\"decision\":\"failed\",\"diagnostic\":\"contract\"}],\"omitted\":0}\n"
+}
