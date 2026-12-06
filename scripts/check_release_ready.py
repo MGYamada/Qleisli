@@ -97,6 +97,17 @@ def git(root, *args):
     return result.stdout
 
 
+def resolve_requirements_commit(root, selected):
+    require(type(selected) is str and COMMIT.fullmatch(selected), "require caller-selected exact trusted base commit")
+    result = subprocess.run(
+        ["git", "--no-replace-objects", "-C", str(root), "rev-parse", "--verify", "--end-of-options", selected + "^{commit}"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    )
+    resolved = result.stdout.decode("ascii", errors="replace").strip()
+    require(result.returncode == 0 and resolved == selected, "trusted base is not a commit")
+    return resolved
+
+
 class Snapshot:
     """Hold the bytes used, then reject later changes, including input records."""
     def __init__(self):
@@ -202,8 +213,7 @@ def alpha_requirements(root, base, snapshot):
 
 
 def requirements(root, base, snapshot, *, product_version=None):
-    require(type(base) is str and COMMIT.fullmatch(base), "require caller-selected exact trusted base commit")
-    require(git(root, "rev-parse", base + "^{commit}").decode().strip() == base, "trusted base is not a commit")
+    base = resolve_requirements_commit(root, base)
     if product_version == "0.3.0-alpha":
         try:
             git(root, "cat-file", "-e", f"{base}:release/alpha-scope-approval.json")
@@ -558,6 +568,9 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     context = hosted_context(root, env)
     snapshot = Snapshot()
     version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
+    # Reports identify the Git object that was reviewed. A selector supplied by
+    # a caller or the environment is validated before it reaches any receipt.
+    base_ref = resolve_requirements_commit(root, base_ref)
     if version == "0.3.1":
         from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
         from stable_readiness import approved_next_requirements, previous_next_pair, verify_next_main

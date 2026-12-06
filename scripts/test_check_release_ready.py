@@ -918,6 +918,22 @@ class SyntheticRelease(unittest.TestCase):
         self.git('rm',checker.REQUIREMENTS); empty=self.commit(); self.head=empty; self.env['GITHUB_SHA']=empty
         result=self.cli('--base-ref',empty); self.assertNotEqual(result.returncode,0); self.assertIn('missing reviewed release/requirements.json',result.stderr)
 
+    def test_release_entry_points_do_not_log_an_unresolved_requirements_selector(self):
+        self.assertEqual(checker.resolve_requirements_commit(self.root, self.base), self.base)
+        unknown_commit = "f" * 40
+        env = os.environ | self.env | {"RELEASE_TRUSTED_BASE": unknown_commit}
+        for script, args in (
+            (SCRIPT, []),
+            (ROOT / "scripts/check_constitution.py", ["--require-release-ready"]),
+        ):
+            with self.subTest(script=script.name):
+                result = subprocess.run([sys.executable, str(script), "--root", str(self.root), *args],
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("trusted base is not a commit", result.stderr)
+                self.assertNotIn(unknown_commit, result.stderr)
+
     def test_actual_cli_producer_binds_bytes_and_rejects_wrong_job(self):
         output=Path(self.temp.name)/'producer'; env=dict(self.env,GITHUB_JOB='check-rust',GITHUB_OUTPUT=str(Path(self.temp.name)/'outputs'))
         inputs=Path(self.temp.name)/'rust-inputs';inputs.mkdir()
