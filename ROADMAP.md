@@ -6,9 +6,11 @@ Status: the design principles are fixed. Goal 1: a quantum language for the AI e
 
 This is the English development plan. Current targets and implementation boundaries do not adopt future syntax or imply completed proofs. The verification migration plan and fixture records distinguish bounded checks from pending guarantees; source validation, tagging and publication remain separate.
 
-The current stable release is [v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0).
-The release includes the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
-and follows the [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
+The [latest stable release](https://github.com/MGYamada/Qleisli/releases/latest)
+has its own installation and verification records.
+[v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0) included
+the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
+and followed the [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
 See the [installation guide](docs/src/learn/install.md) for the published
 compiler and checker. The [v0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
 was published on 2026-11-20.
