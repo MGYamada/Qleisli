@@ -823,7 +823,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.\n"
             ),
         )
-        .replace(external_tools, "qlirgo/qlinties/qlifmt/qlidoc")
+        .replace(external_tools, "qlirgo/qlilint/qlifmt/qlidoc")
         .replace("Qargo.toml", "Qlirgo.toml")
         .replace(retired, "")
         .replace(
