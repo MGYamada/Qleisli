@@ -128,8 +128,8 @@ inclusion checks passed.
 | Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Qualify the original 12,000-gate cases. |
 | Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Qualify the historical receipt and 300 KB case. |
 | Localized capacity diagnostics | The all-targets run checks static capacity failures with original obligation spans and reasons. | Review declaration attribution and diagnostic ordering for the historical expansion. |
-| 256 specializations with 100 KB of source | The all-targets run checks retained source identity across small native specializations. | Qualify the historical source size and specialization count. |
-| Distinct contract pairs and static providers | The CLI rows retain a single original snapshot across bounded distinct contract pairs. | Qualify the historical pair and provider inventory. |
-| 1,024 directly expanded TH pairs | The all-targets run checks the recurrence through 1,024 static repetitions and direct inline equivalence at 16. | Review direct inline-1,024 capacity on Linux. |
+| 256 specializations with 100 KB of source | Eight native specializations retain their exact 32 KB source in one QIRF row. Adding an unrelated comment preserves the artifact bytes in QIRF1 and QIRF2. | Qualify the historical source size and specialization count. |
+| Distinct contract pairs and static providers | Eight static specializations, eight explicit contracts, and four of each retain distinct receipts and one original source row. QIRF1 and QIRF2 round trips preserve the deterministic outcome. | Qualify the historical pair and provider inventory. |
+| 1,024 directly expanded TH pairs | The recurrence agrees through 1,024 static repetitions and with 16 and 192 directly expanded pairs. | Review direct inline-1,024 capacity on Linux. |
 
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.
