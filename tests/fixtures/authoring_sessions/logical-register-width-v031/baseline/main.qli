@@ -1,0 +1,1 @@
+pub unitary fn hold(q: Q<Bits<100>>) -> Q<Bits<100>> { q }

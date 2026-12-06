@@ -32,7 +32,7 @@ def tree(tokens):
             if not 2 <= n <= 64 or depth >= 32:
                 raise ValueError("arity/depth")
             return tuple(take(depth + 1) for _ in range(n))
-        if tag == "bits" and not 0 <= n <= 8:
+        if tag == "bits" and not 0 <= n <= 16:
             raise ValueError("sized atom")
         return (tag, n)
 
@@ -134,12 +134,13 @@ def cases():
     for i, a in enumerate(triples):
         for j, b in enumerate(triples):
             add(f"triple-{i}-{j}", request(a, b))
-    for n in range(9):
+    for n in range(16):
         atoms = [("bits", n), BIT, ("bits", 0)]
         a = [("tuple", 3)] + atoms
         b = [("tuple", 3), UNIT, ("tuple", 2)] + atoms[:2] + [atoms[2]]
         add(f"sized-{n}", request(a, b))
         add(f"sized-inverse-{n}", request(b, a))
+    add("full-width-register", request([("bits", 16)], [("tuple", 2), UNIT, ("bits", 16)]))
     units = [[UNIT], [("tuple", 2), UNIT, UNIT],
              [("tuple", 3), UNIT, ("tuple", 2), UNIT, UNIT, UNIT]]
     for i, a in enumerate(units):
@@ -186,7 +187,7 @@ def cases():
     ]:
         add(name, request(a, b))
     malformed = [[], [BIT, BIT], [("tuple", 2), BIT], [("tuple", 1), BIT],
-                 [("tuple", 0)], [("bits", 9)], [("tuple", 65)] + [UNIT] * 65,
+                 [("tuple", 0)], [("bits", 17)], [("tuple", 65)] + [UNIT] * 65,
                  [("tuple", 2), UNIT] * 33 + [BIT],
                  [("tuple", 64)] + [UNIT] * 63 + [("tuple", 64)] + [UNIT] * 64]
     for i, tokens in enumerate(malformed):
@@ -263,7 +264,11 @@ def main():
         source += (f'def case{i} : IO Unit := report {json.dumps(row["name"])} '
                    f'({lean_request(row["request"])}) ({lean_request(row["required"])}) '
                    f'{row["budget"]} {json.dumps(row["samples"])}\n')
-    source += "def main : IO Unit := do\n" + "\n".join(f"  case{i}" for i in range(len(rows))) + "\n"
+    groups = range(0, len(rows), 16)
+    for first in groups:
+        source += f"def group{first} : IO Unit := do\n"
+        source += "\n".join(f"  case{i}" for i in range(first, min(first + 16, len(rows)))) + "\n"
+    source += "def main : IO Unit := do\n" + "\n".join(f"  group{i}" for i in groups) + "\n"
     commands, binary = build_and_run(source, args.record)
     results = {}
     for line in commands[-1]["stdout"].splitlines():

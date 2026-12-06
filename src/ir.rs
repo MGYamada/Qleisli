@@ -16,9 +16,9 @@ pub struct ClassicalId(pub u32);
 
 /// A finite register of ordered bits. Width zero represents `Unit`.
 ///
-/// The initial verifier limits a *single* register to 12 bits so that an
-/// explicit basis-function table cannot grow without bound. This is an
-/// implementation limit, not a proposed `.qli` language limit.
+/// The width field of the Raw port format has eight bits. A source type
+/// uses a separate static size representation. Basis-function tables and
+/// dense exact calculations also have their own finite profiles.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BasisShape {
     pub bits: u8,

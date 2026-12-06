@@ -581,10 +581,9 @@ mod tests {
     }
 
     #[test]
-    fn common_closure_does_not_adopt_the_selected_eight_bit_profile() {
+    fn logical_closure_preserves_width_and_exact_contracts_keep_their_limit() {
         let program = checked("pub unitary fn id[const A: Basis](q: Q<A>) -> Q<A> {q}");
-        // This is only a closed type, with no IR, matrix, execution or native
-        // quantum case generated. The selected public wrapper stays bounded.
+        // Closing and parsing the type require no matrix or native request.
         let basis = ClosedType::bits(9);
         let result = closed(
             &program,
@@ -595,12 +594,12 @@ mod tests {
         .unwrap();
         assert_eq!(result.parameters, [ClosedType::quantum(basis.clone())]);
         assert_eq!(result.result, ClosedType::quantum(basis));
-        assert_eq!(
-            crate::frontend::specialize::BasisBinding::parse("Bits<9>")
-                .unwrap_err()
-                .code(),
-            "limit"
-        );
+        let binding = crate::frontend::specialize::BasisBinding::parse("Bits<9>").unwrap();
+        assert_eq!(binding.ty().basis_width(), Some(9));
+        assert!(matches!(
+            crate::contract::BasisType::Bits(9).bits(),
+            Err(crate::contract::ContractError::Limit(_))
+        ));
     }
 
     #[test]

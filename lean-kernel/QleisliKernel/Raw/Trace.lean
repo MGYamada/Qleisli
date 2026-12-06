@@ -219,7 +219,7 @@ theorem dispatch_reference (dependencies : List Basis) (state : State) (op : Op)
     have length : ancilla.length = 1 := by
       have good := require_success _ hg
       simp only [Bool.and_eq_true,beq_iff_eq] at good
-      exact good.1.1.1
+      exact good.1.1.1.1
     simp only [Semantics.RawTrace.step,take_reference _ _ _ _ ht,bind,Option.bind,← same,length]
     rfl
   | structuralCompute input output scratch forward inverse uses =>

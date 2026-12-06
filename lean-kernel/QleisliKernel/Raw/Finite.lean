@@ -1,8 +1,8 @@
 import QleisliKernel.Raw.Trace
 
 /-! VM-25 finite semantics reconstructed from actual pure raw bodies.
-The general structural checker retains twelve-bit registers. Dense semantic
-inspection uses the bounded matrix profile.
+The structural checker validates ordered ports within the Raw representation.
+Dense semantic inspection uses the bounded exact matrix profile.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Raw
 open Semantics.Exact Semantics.Finite Semantics.Raw Finite

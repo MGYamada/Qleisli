@@ -107,9 +107,9 @@ def cases():
     def add(name, artifact, status, schedule="order", cost=None, payload=None):
         rows.append(dict(name=name, artifact=artifact, status=status, schedule=schedule,
                          cost=cost, payload=payload))
-    for width in range(9):
+    for width in range(17):
         add(f"bits-{width}", f"base {width}", "prepared")
-    add("bits-9", "base 9", "invalid_ir")
+    add("bits-17", "base 17", "invalid_ir")
     add("reorder-without-rebinding", "{ repeated 0 with definitions := (repeated 0).definitions.reverse, "
         "proofs := #[proof], entry := ⟨0,0⟩ }", "invalid_ir", "#[1,0,2,3,4]")  # Still points at itself.
     add("forward-definition-reference", "{repeated 0 with definitions := "
@@ -196,8 +196,9 @@ def port_cases():
     def add(name, source, destination, mapping, status, budget=2000000, visits=None):
         rows.append(dict(name="ports-"+name, source=source, destination=destination,
                          mapping=mapping, status=status, budget=budget, visits=visits))
-    for width in range(9):
+    for width in range(17):
         add(f"bits-{width}",f"side {width}",f"side {width}",f"identityMap {width}","mapped")
+    add("bits-17","side 17","side 17","identityMap 17","invalid_ir")
     add("local-ids-are-labels","bitPair","renamedPair","⟨#[0,1],#[0,1],#[]⟩","mapped")
     add("reorder-owners-and-axes","bitPair","renamedPair","⟨#[1,0],#[1,0],#[]⟩","mapped")
     add("owner-axis-disagreement","bitPair","renamedPair","⟨#[1,0],#[0,1],#[]⟩","invalid_ir")

@@ -477,14 +477,15 @@ theorem dispatch_access (dependencies : List Basis) (state : Raw.State) (op : Op
   | applyUnitary input output steps =>
     obtain ⟨⟨port,next⟩,ht,h⟩ := except_bind_success _ _ _ ok
     obtain ⟨_,hg,_⟩ := except_bind_success _ _ _ h
-    exact ⟨port,(take_access _ _ _ _ ht).1,circuit_access _ _ _ (Raw.require_success _ hg)⟩
+    have good := Bool.and_eq_true_iff.mp (Raw.require_success _ hg)
+    exact ⟨port,(take_access _ _ _ _ ht).1,circuit_access _ _ _ good.2⟩
   | certifiedCompute input output ancilla function useSteps logicalSteps =>
     obtain ⟨⟨port,next⟩,ht,h⟩ := except_bind_success _ _ _ ok
     obtain ⟨_,hg,_⟩ := except_bind_success _ _ _ h
     have good := Raw.require_success _ hg
     simp only [Bool.and_eq_true,beq_iff_eq] at good
     refine ⟨port,(take_access _ _ _ _ ht).1,?_,circuit_access _ _ _ good.2⟩
-    rw [good.1.1.1]
+    rw [good.1.1.1.1]
     exact circuit_access _ _ _ good.1.2
   | computeUseUncompute input output targets ancilla function uses =>
     obtain ⟨⟨source,next⟩,ht,h⟩ := except_bind_success _ _ _ ok

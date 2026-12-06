@@ -35,6 +35,21 @@ def encoded(data):
     return (json.dumps(data, indent=2, sort_keys=True) + '\n').encode()
 
 
+def next_approval(base, requirements):
+    return dict(format="qleisli.stable-requirements-approval", version=1,
+                product_version="0.3.1", requirements_base=base,
+                requirements_sha256=checker.digest(requirements), decision="approved-before-release",
+                approver="MGYamada", record="https://github.com/MGYamada/Qleisli/issues/703#issuecomment-1")
+
+
+def next_owner_comment(approval):
+    return dict(id=1, html_url=approval["record"],
+                issue_url="https://api.github.com/repos/MGYamada/Qleisli/issues/703",
+                user=dict(login="MGYamada", type="User"), author_association="OWNER",
+                body=f"Approve Qleisli v0.3.1 release requirements `{approval['requirements_base']}` "
+                     f"with SHA-256 `{approval['requirements_sha256']}`.")
+
+
 def archive(files, prefix=''):
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode='w') as out:
@@ -49,6 +64,36 @@ def archive(files, prefix=''):
     return stream.getvalue()
 
 
+class MaintainerApproval(unittest.TestCase):
+    def test_v031_approval_checks_github_author_identity_and_exact_statement(self):
+        from stable_readiness import verify_next_approval
+
+        approval = next_approval("a" * 40, b"reviewed requirements")
+        comment = next_owner_comment(approval)
+        for changes in (
+            {"id": True},
+            {"html_url": approval["record"].replace("/703#", "/704#")},
+            {"issue_url": "https://api.github.com/repos/MGYamada/Qleisli/issues/704"},
+            {"user": {"login": "different-maintainer", "type": "User"}},
+            {"user": {"login": "MGYamada", "type": "Bot"}},
+            {"author_association": "MEMBER"},
+        ):
+            with self.subTest(changes=changes):
+                with self.assertRaisesRegex(PacketError, "repository owner's comment"):
+                    verify_next_approval(approval, api=lambda _: encoded(dict(comment, **changes)))
+        for body in (
+            comment["body"].replace("v0.3.1", "v0.3.0"),
+            comment["body"].replace(approval["requirements_base"], "b" * 40),
+            comment["body"].replace(approval["requirements_sha256"], "c" * 64),
+            "> " + comment["body"],
+        ):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(PacketError, "does not approve the exact"):
+                    verify_next_approval(approval, api=lambda _: encoded(dict(comment, body=body)))
+        with self.assertRaisesRegex(PacketError, "attributable maintainer decision"):
+            verify_next_approval(dict(approval, record="https://example.com/approval"))
+
+
 class SyntheticRelease(unittest.TestCase):
     def test_stable_does_not_accept_a_beta_only_requirements_base(self):
         self.write('Cargo.toml', b'[package]\nname="qleisli"\nversion="0.3.0"\n')
@@ -60,31 +105,46 @@ class SyntheticRelease(unittest.TestCase):
     def test_next_stable_requires_separately_approved_exact_requirements(self):
         import stable_readiness as stable
 
-        requirements = b'{"criteria":["synthetic"]}\n'
+        requirements = encoded(dict(product_version="0.3.1", lineage="strict-ancestor", criteria=["synthetic"]))
         self.write(stable.NEXT_REQUIREMENTS, requirements)
         base = self.commit()
-        approval = dict(
-            format="qleisli.stable-requirements-approval", version=1,
-            product_version="0.3.1", requirements_base=base,
-            requirements_sha256=checker.digest(requirements), decision="approved-before-release",
-            approver="MGYamada", record="https://github.com/MGYamada/Qleisli/issues/703#issuecomment-1",
-        )
+        approval = next_approval(base, requirements)
         self.write(stable.NEXT_REQUIREMENTS_APPROVAL, encoded(approval))
         approved = self.commit()
         self.write(stable.NEXT_REQUIREMENTS, b"candidate replacement\n")
         self.write(stable.NEXT_REQUIREMENTS_APPROVAL, b"candidate replacement\n")
         self.write("Cargo.toml", b'[package]\nname="qleisli"\nversion="0.3.1"\n')
         self.head = self.commit()
+        self.env["GITHUB_REF"] = "refs/heads/main"
         self.env["GITHUB_SHA"] = self.head
-        self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
-        with self.assertRaisesRegex(PacketError, "exact trusted approval commit"):
-            checker.check(self.root, base_ref=base, env=self.env, evidence=self.evidence)
-        with self.assertRaisesRegex(PacketError, "must differ from the candidate"):
-            checker.check(self.root, base_ref=base,
-                          env=dict(self.env, RELEASE_APPROVAL_COMMIT=self.head), evidence=self.evidence)
-        with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
-            checker.check(self.root, base_ref=base,
-                          env=dict(self.env, RELEASE_APPROVAL_COMMIT=approved), evidence=self.evidence)
+        with patch("stable_readiness.github", return_value=encoded(next_owner_comment(approval))) as api:
+            self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
+            api.assert_called_once_with("repos/MGYamada/Qleisli/issues/comments/1")
+            with self.assertRaisesRegex(PacketError, "exact trusted approval commit"):
+                checker.check(self.root, base_ref=base, env=self.env, evidence=self.evidence)
+            for selected_base, selected_approval in ((self.head, approved), (base, self.head)):
+                with self.subTest(candidate_as=(selected_base, selected_approval)):
+                    with self.assertRaisesRegex(PacketError, "must differ from the candidate"):
+                        checker.check(self.root, base_ref=selected_base,
+                                      env=dict(self.env, RELEASE_APPROVAL_COMMIT=selected_approval))
+            for event, wrong_ref, right_ref, diagnostic in (
+                ("workflow_dispatch", "refs/heads/release/test", "refs/heads/main", "requires main"),
+                ("push", "refs/tags/v0.3.0", "refs/tags/v0.3.1", "release tag and product version differ"),
+            ):
+                with self.subTest(event=event):
+                    env = dict(self.env, GITHUB_EVENT_NAME=event, RELEASE_APPROVAL_COMMIT=approved)
+                    with self.assertRaisesRegex(PacketError, diagnostic):
+                        checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=wrong_ref))
+                    site_job = {"result": "success"}
+                    env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({"check-versioned-site": site_job}))
+                    distribution = {"package.crate": b"verified by producer"}
+                    with patch("check_release_ready.receipts", return_value={"check-distribution": distribution}), \
+                            patch("release_site_readiness.verify_site") as site:
+                        with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
+                            checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                        site.assert_called_once()
+                        self.assertEqual(site.call_args.args[2:6], (site_job, checker.hosted_context(self.root, env),
+                                                                    requirements, distribution))
 
         for change in (
             {"product_version": "0.3.0"},
@@ -94,10 +154,39 @@ class SyntheticRelease(unittest.TestCase):
         ):
             with self.subTest(change=change):
                 self.write(stable.NEXT_REQUIREMENTS_APPROVAL, encoded(dict(approval, **change)))
+                mismatched = self.commit()
+                self.write("candidate.txt", mismatched.encode())
+                self.commit()
                 with self.assertRaisesRegex(PacketError, "does not bind the exact requirements"):
-                    stable.approved_next_requirements(self.root, base, self.commit())
+                    stable.approved_next_requirements(self.root, base, mismatched)
         with self.assertRaisesRegex(PacketError, "separate requirements approval commit"):
             stable.approved_next_requirements(self.root, base, base)
+
+    def test_next_stable_requirements_enforce_reviewed_lineage(self):
+        import stable_readiness as stable
+
+        for lineage, refusal in (
+            ("strict-ancestor", "not a strict ancestor"),
+            ("independent-review", None),
+            ("pending", "missing reviewed v0.3.1 lineage decision"),
+        ):
+            with self.subTest(lineage=lineage):
+                requirements = encoded(dict(product_version="0.3.1", lineage=lineage))
+                self.write(stable.NEXT_REQUIREMENTS, requirements)
+                head = self.commit()
+                base = self.git("commit-tree", f"{head}^{{tree}}", "-m", "Separate review").decode().strip()
+                approval = next_approval(base, requirements)
+                self.write(stable.NEXT_REQUIREMENTS_APPROVAL, encoded(approval))
+                approved = self.commit()
+                self.write("candidate.txt", lineage.encode())
+                self.commit()
+                with patch("stable_readiness.github", return_value=encoded(next_owner_comment(approval))) as api:
+                    if refusal:
+                        with self.assertRaisesRegex(PacketError, refusal):
+                            stable.approved_next_requirements(self.root, base, approved)
+                        api.assert_not_called()
+                    else:
+                        self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='qleisli-release-test-')

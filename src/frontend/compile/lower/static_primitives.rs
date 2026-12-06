@@ -245,12 +245,12 @@ impl Lowerer<'_, '_> {
                 let [n, k] = naturals else {
                     unreachable!("checked arity")
                 };
-                if *n > MAX_BITS as u32 || k >= n {
+                if *n > u32::from(u8::MAX) || k >= n {
                     return Err(self.primitive_refusal(
                         module,
                         span,
                         ErrorCode::Limit,
-                        "register repartition requires k < n <= 12",
+                        "Raw register repartition requires k < n and a width representable as u8",
                     )?);
                 }
                 self.compiler
@@ -309,7 +309,7 @@ impl Lowerer<'_, '_> {
                 let limit = if self.compiler.force_typed_root {
                     8
                 } else {
-                    MAX_BITS as u32
+                    u32::MAX
                 };
                 if *n >= limit {
                     return Err(self.primitive_refusal(
@@ -319,7 +319,7 @@ impl Lowerer<'_, '_> {
                         if self.compiler.force_typed_root {
                             "ordinary word exceeds eight bits"
                         } else {
-                            "ordinary word exceeds 12 bits"
+                            "prepend_bit result width exceeds u32"
                         },
                     )?);
                 }
@@ -331,8 +331,11 @@ impl Lowerer<'_, '_> {
                         "prepend_bit requires Bit and exact Bits<n>",
                     )?);
                 }
-                self.compiler
-                    .charge(module, span, 6usize.saturating_add(*n as usize * 2))?;
+                self.compiler.charge(
+                    module,
+                    span,
+                    6usize.saturating_add((*n as usize).saturating_mul(2)),
+                )?;
                 let tail = args.pop().expect("word argument");
                 let Value::Classical(head) = args.pop().expect("Bit argument") else {
                     unreachable!("checked Bit")
