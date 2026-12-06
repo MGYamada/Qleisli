@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-02263e4c.js";
+            window.path_to_searchindex_js = "searchindex-f93e8e5b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9254ce7e.js"></script>
@@ -5789,9 +5789,9 @@ means that the chapter states no limit for that target.</p>
 </thead>
 <tbody>
 <tr><td><code>ctrl</code> places</td><td>Admits a retained concrete <code>ctrl</code> call after a fresh native sector check</td><td>Admits the same call when lowering runs with the native checker. Checker-free lowering rejects every control obligation.</td><td>Supported pure <code>ctrl</code> calls only. Each control decision covers at most six physical input bits and uses the exact scalar ring. Three things are outside the profile: control occurrences that are not retained, observing entries and entries bound to a Meaning.</td></tr>
-<tr><td>Static ordered-axis places</td><td>Concrete places within the bounded profile</td><td>Concrete places within the bounded profile</td><td><code>excl</code> indices and slices on owners of up to eight axes</td></tr>
+<tr><td>Static ordered-axis places</td><td>Concrete places within the bounded profile</td><td>Concrete places within the bounded profile</td><td>Structural <code>excl</code> indices and slices within the 16 live-wire frame</td></tr>
 <tr><td>Runtime classical <code>if</code></td><td>Raw <code>ClassicalBranch</code></td><td>The supported selected branch representation. The selected projection can reject a runtime <code>if</code> as unsupported.</td><td>—</td></tr>
-<tr><td><code>take_bit[N,K]</code>, <code>put_bit[N,K]</code></td><td>—</td><td>Supported within the bounded concrete profile</td><td>—</td></tr>
+<tr><td><code>take_bit[N,K]</code>, <code>put_bit[N,K]</code></td><td>Raw port representation and ordered index</td><td>Supported within the 16 live-wire frame</td><td>Structural repartition within the 16 live-wire frame</td></tr>
 <tr><td><code>basis q as p { e }</code></td><td>Finite <code>LiftBasis</code></td><td><code>LiftBasis</code> with a complete supported label map</td><td>The general bridge is unsupported</td></tr>
 </tbody>
 </table>
@@ -7199,14 +7199,16 @@ source preservation.</p>
 <tr><td>Work of the common judgment</td><td>1,000,000 units</td><td>Both routes, before specialization</td></tr>
 <tr><td>Type capacity of one value</td><td>4096 cells, depth 64</td><td>Both routes</td></tr>
 <tr><td>Retained runtime scopes</td><td>16,384 cells</td><td>Selected-entry route</td></tr>
-<tr><td>Width of a word and of a closed Basis binding</td><td>Eight total basis bits: <code>n &lt;= 8</code>, and <code>n &lt; 8</code> for <code>prepend_bit</code></td><td>Selected-entry route</td></tr>
-<tr><td>Width of a closed Basis/Nat substitution</td><td>Twelve physical bits, including nonzero registers. The result of <code>prepend_bit</code> must fit.</td><td>Finite project</td></tr>
+<tr><td>Ordinary word width</td><td><code>n &lt;= 8</code>, and <code>n &lt; 8</code> for <code>prepend_bit</code></td><td>Selected ordinary word producer</td></tr>
+<tr><td>Width of a closed <code>Bits&lt;N&gt;</code> and combined width of a closed <code>Basis</code></td><td>Nonnegative <code>u32</code>, with checked addition in products and <code>prepend_bit</code></td><td>Finite project types and generic substitution</td></tr>
+<tr><td>Width of an ordered quantum port</td><td><code>u8</code> in the Raw port shape, with explicit wires</td><td>Finite project Raw lowering and QIRF port transport</td></tr>
+<tr><td>Explicit basis tables and table-based transforms</td><td>Up to twelve bits in the enumerated interface</td><td>Finite project basis lifting, explicit permutations and supported computed tables</td></tr>
 <tr><td>Closed type description</td><td>4096 type nodes, depth 64</td><td>Selected-entry route</td></tr>
 <tr><td>Function expansions, counting calls and folds</td><td>1024</td><td>Selected-entry route</td></tr>
 <tr><td>Call depth</td><td>16</td><td>Selected-entry route</td></tr>
 <tr><td>Raw instructions</td><td>10000</td><td>Selected-entry route</td></tr>
 <tr><td>Producer work and preparation storage</td><td>100000 units or cells</td><td>Selected-entry route</td></tr>
-<tr><td>Live wires across whole call frames, checked before allocation</td><td>16</td><td>Selected Raw</td></tr>
+<tr><td>Live wires across whole call frames, checked before allocation</td><td>16</td><td>Selected Raw and structural hierarchy interfaces</td></tr>
 <tr><td>Carrier type profile</td><td>Six physical bits, 128 nodes, prefix depth 32</td><td><code>BasisBinding::carrier_description</code> and the <code>finite-ordinary-root-v2</code> request</td></tr>
 <tr><td>Ordinary-root domain</td><td>64 input rows, 64 parameters, 128 total parameter nodes, 128 input storage nodes</td><td>The <code>finite-ordinary-root-v2</code> request</td></tr>
 <tr><td>Dense mixed-runtime component</td><td>Six bits</td><td>The <code>finite-runtime-root-v2</code> request</td></tr>
@@ -7233,13 +7235,18 @@ allocated. Retained type bindings and cache data count against the
 100000-cell preparation budget.</li>
 <li>Finite project has its own aggregate, type and snapshot limits. The limits
 of this table are separate from them and from native and evidence work.</li>
-<li>The carrier type profile does not replace the twelve-bit contract of the
-broader finite language.</li>
+<li>A closed type records its width before the producer allocates storage. The
+finite project charges for explicit wires and classical cells before allocating
+them. Raw acceptance checks the order, width and exclusive ownership of the
+transported wires. Exact contracts and selected typed carriers check their
+separate capacities before enumerating basis labels.</li>
 <li>Logical cardinality and code coordinates are separate from physical width.</li>
-<li>Packaged hierarchy bases retain the width limits of the selected-entry route.
-Every node of a basis tree, a zero-width factor included, is charged to the
-preparation limits on storage and depth before copied trees are
-materialized.</li>
+<li>A selected structural port may occupy all 16 wires of its live frame.
+<code>take_bit</code>, <code>put_bit</code> and structural views check the ordered bounds inside
+that frame. The producer and independent structural checker each validate
+the port. Every basis node, including a zero-width factor, counts toward
+the corresponding storage and depth bounds. Dense typed requests and
+explicit coherent tables apply their own enumeration limits.</li>
 <li>These are limits of the implementation, not prohibitions on source types.
 They establish no separate type universes.</li>
 <li>A capacity refusal is not a proof of a semantic impossibility. The
@@ -11180,7 +11187,7 @@ this chapter: the limits of source, of concrete profiles and of preservation.</p
 <tbody>
 <tr><td>Finite project</td><td><code>excl</code> and <code>ctrl</code> on whole owners and on static index and slice arguments, with a fresh native sector check for each <code>ctrl</code> call</td></tr>
 <tr><td>Selected Raw</td><td>The same places, with a fresh native sector check for each <code>ctrl</code> call. <code>lower_raw</code> and checker-free <code>emit-proposal</code> refuse a control obligation (<code>unsupported</code>).</td></tr>
-<tr><td>Selected hierarchy</td><td>Bounded <code>excl</code> selections, on at most eight axes of each selected owner. Bounded <code>ctrl</code> calls of a pure entry, replayed with a fresh native sector check.</td></tr>
+<tr><td>Selected hierarchy</td><td>Structural <code>excl</code> selections within the 16 live-wire frame. Bounded <code>ctrl</code> calls of a pure entry, replayed with a fresh native sector check.</td></tr>
 </tbody>
 </table>
 </div>
@@ -17855,15 +17862,20 @@ control interval after the original source call has been checked.</p>
 </table>
 </div>
 <p>Keep three classes of limit separate. Logical shape includes complete type
-trees and distinct <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;0&gt;</code> and <code>Bits&lt;1&gt;</code>. The bounded finite
-project elaborator limits quantum width to twelve bits and its type-tree depth
-and node count to 64 and 4,096. Other routes and primitives use their own
-<a href="#primitive-boundary-and-admission">local limits</a>.</p>
+trees and distinct <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;0&gt;</code> and <code>Bits&lt;1&gt;</code>. The finite project
+checks a closed basis width with <code>u32</code> dimensions and bounds its type trees to
+depth 64 and 4,096 nodes. Each ordered Raw/QIRF quantum port has an explicit
+wire list and a <code>u8</code> width. The structural regression checks 100 ordered wires.
+Selected Raw and structural hierarchy share a separate limit of 16 live wires
+across call frames. Explicit basis tables retain their twelve-bit limit. See
+the <a href="#capacities">type capacities</a> and
+<a href="#primitive-boundary-and-admission">primitive limits</a>.</p>
 <p>Dense exact profiles keep the six-bit baseline and the narrower limits of
-individual checks. The matrix reader admits dimensions of up to 256. The
-pure-leaf check allows 40,000,000 shared exact-work
-units for a qualifying square eight-bit pure-leaf request. That allowance
-requires one full-width circuit and an unchanged output order. Observing
+individual checks. Gate B qualified seven-bit exact pure leaves. Gate C added
+qualifying eight-bit pure-leaf requests. The matrix reader admits dimensions of
+up to 256. A qualifying square eight-bit pure-leaf request can use 40,000,000
+shared exact-work units. That allowance requires one full-width circuit and
+an unchanged output order. Observing
 contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
 workspaces, engineering comparisons and exact-zero presentation retain their
 six-bit limits. Use the limits of the exact requested profile.
@@ -20327,9 +20339,9 @@ the adapter reports.</p>
 </thead>
 <tbody>
 <tr><td><code>phase[j,k]</code></td><td><code>k&lt;=8</code> (<code>unsupported</code>) and <code>j&lt;2^k</code> (<code>contract</code>). The Raw R8 phase lowering also requires an integral eighth-root exponent (<code>unsupported</code>).</td><td><code>k&lt;=8</code> and <code>j&lt;2^k</code> (<code>limit</code>), with the symbolic-word profile of dyadic hierarchy preparation.</td></tr>
-<tr><td><code>take_bit[n,k]</code>, <code>put_bit[n,k]</code></td><td><code>k&lt;n&lt;=12</code> (<code>limit</code>)</td><td><code>k&lt;n&lt;=8</code> (<code>size</code>)</td></tr>
-<tr><td><code>prepend_bit[n]</code></td><td><code>n&lt;12</code> (<code>limit</code>). The bound is <code>n&lt;8</code> where the finite adapter lowers a selected typed root.</td><td><code>n&lt;8</code> (<code>limit</code>)</td></tr>
-<tr><td><code>join</code></td><td>A joined register of at most 12 bits (<code>limit</code>)</td><td>A joined owner of at most 8 bits (<code>limit</code>)</td></tr>
+<tr><td><code>take_bit[n,k]</code>, <code>put_bit[n,k]</code></td><td><code>k&lt;n</code> within the Raw <code>u8</code> port width (<code>limit</code>)</td><td><code>k&lt;n</code> (<code>size</code>) and a width within the 16 live-wire capacity (<code>limit</code>)</td></tr>
+<tr><td><code>prepend_bit[n]</code></td><td><code>n+1</code> must fit <code>u32</code> and the ordinary producer work budget (<code>limit</code>). Selected typed roots use <code>n&lt;8</code>.</td><td><code>n&lt;8</code> (<code>limit</code>)</td></tr>
+<tr><td><code>join</code></td><td>A joined port width representable as <code>u8</code> (<code>limit</code>)</td><td>A joined owner within the 16 live-wire capacity (<code>limit</code>)</td></tr>
 <tr><td><code>discard</code></td><td>Supported</td><td>Unsupported (<code>unsupported</code>)</td></tr>
 <tr><td><code>std::state::reset</code></td><td>Supported</td><td>Unsupported, because its body calls <code>discard</code>. A move into std gives a definition no selected support.</td></tr>
 </tbody>

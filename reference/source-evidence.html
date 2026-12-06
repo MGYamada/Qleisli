@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-02263e4c.js";
+            window.path_to_searchindex_js = "../searchindex-f93e8e5b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -242,15 +242,20 @@ control interval after the original source call has been checked.</p>
 </table>
 </div>
 <p>Keep three classes of limit separate. Logical shape includes complete type
-trees and distinct <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;0&gt;</code> and <code>Bits&lt;1&gt;</code>. The bounded finite
-project elaborator limits quantum width to twelve bits and its type-tree depth
-and node count to 64 and 4,096. Other routes and primitives use their own
-<a href="primitive-boundary.html">local limits</a>.</p>
+trees and distinct <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;0&gt;</code> and <code>Bits&lt;1&gt;</code>. The finite project
+checks a closed basis width with <code>u32</code> dimensions and bounds its type trees to
+depth 64 and 4,096 nodes. Each ordered Raw/QIRF quantum port has an explicit
+wire list and a <code>u8</code> width. The structural regression checks 100 ordered wires.
+Selected Raw and structural hierarchy share a separate limit of 16 live wires
+across call frames. Explicit basis tables retain their twelve-bit limit. See
+the <a href="type-model.html#capacities">type capacities</a> and
+<a href="primitive-boundary.html">primitive limits</a>.</p>
 <p>Dense exact profiles keep the six-bit baseline and the narrower limits of
-individual checks. The matrix reader admits dimensions of up to 256. The
-pure-leaf check allows 40,000,000 shared exact-work
-units for a qualifying square eight-bit pure-leaf request. That allowance
-requires one full-width circuit and an unchanged output order. Observing
+individual checks. Gate B qualified seven-bit exact pure leaves. Gate C added
+qualifying eight-bit pure-leaf requests. The matrix reader admits dimensions of
+up to 256. A qualifying square eight-bit pure-leaf request can use 40,000,000
+shared exact-work units. That allowance requires one full-width circuit and
+an unchanged output order. Observing
 contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
 workspaces, engineering comparisons and exact-zero presentation retain their
 six-bit limits. Use the limits of the exact requested profile.

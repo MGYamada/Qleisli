@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-02263e4c.js";
+            window.path_to_searchindex_js = "../searchindex-f93e8e5b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -1073,9 +1073,9 @@ the adapter reports.</p>
 </thead>
 <tbody>
 <tr><td><code>phase[j,k]</code></td><td><code>k&lt;=8</code> (<code>unsupported</code>) and <code>j&lt;2^k</code> (<code>contract</code>). The Raw R8 phase lowering also requires an integral eighth-root exponent (<code>unsupported</code>).</td><td><code>k&lt;=8</code> and <code>j&lt;2^k</code> (<code>limit</code>), with the symbolic-word profile of dyadic hierarchy preparation.</td></tr>
-<tr><td><code>take_bit[n,k]</code>, <code>put_bit[n,k]</code></td><td><code>k&lt;n&lt;=12</code> (<code>limit</code>)</td><td><code>k&lt;n&lt;=8</code> (<code>size</code>)</td></tr>
-<tr><td><code>prepend_bit[n]</code></td><td><code>n&lt;12</code> (<code>limit</code>). The bound is <code>n&lt;8</code> where the finite adapter lowers a selected typed root.</td><td><code>n&lt;8</code> (<code>limit</code>)</td></tr>
-<tr><td><code>join</code></td><td>A joined register of at most 12 bits (<code>limit</code>)</td><td>A joined owner of at most 8 bits (<code>limit</code>)</td></tr>
+<tr><td><code>take_bit[n,k]</code>, <code>put_bit[n,k]</code></td><td><code>k&lt;n</code> within the Raw <code>u8</code> port width (<code>limit</code>)</td><td><code>k&lt;n</code> (<code>size</code>) and a width within the 16 live-wire capacity (<code>limit</code>)</td></tr>
+<tr><td><code>prepend_bit[n]</code></td><td><code>n+1</code> must fit <code>u32</code> and the ordinary producer work budget (<code>limit</code>). Selected typed roots use <code>n&lt;8</code>.</td><td><code>n&lt;8</code> (<code>limit</code>)</td></tr>
+<tr><td><code>join</code></td><td>A joined port width representable as <code>u8</code> (<code>limit</code>)</td><td>A joined owner within the 16 live-wire capacity (<code>limit</code>)</td></tr>
 <tr><td><code>discard</code></td><td>Supported</td><td>Unsupported (<code>unsupported</code>)</td></tr>
 <tr><td><code>std::state::reset</code></td><td>Supported</td><td>Unsupported, because its body calls <code>discard</code>. A move into std gives a definition no selected support.</td></tr>
 </tbody>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-02263e4c.js";
+            window.path_to_searchindex_js = "../searchindex-f93e8e5b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -1423,14 +1423,16 @@ source preservation.</p>
 <tr><td>Work of the common judgment</td><td>1,000,000 units</td><td>Both routes, before specialization</td></tr>
 <tr><td>Type capacity of one value</td><td>4096 cells, depth 64</td><td>Both routes</td></tr>
 <tr><td>Retained runtime scopes</td><td>16,384 cells</td><td>Selected-entry route</td></tr>
-<tr><td>Width of a word and of a closed Basis binding</td><td>Eight total basis bits: <code>n &lt;= 8</code>, and <code>n &lt; 8</code> for <code>prepend_bit</code></td><td>Selected-entry route</td></tr>
-<tr><td>Width of a closed Basis/Nat substitution</td><td>Twelve physical bits, including nonzero registers. The result of <code>prepend_bit</code> must fit.</td><td>Finite project</td></tr>
+<tr><td>Ordinary word width</td><td><code>n &lt;= 8</code>, and <code>n &lt; 8</code> for <code>prepend_bit</code></td><td>Selected ordinary word producer</td></tr>
+<tr><td>Width of a closed <code>Bits&lt;N&gt;</code> and combined width of a closed <code>Basis</code></td><td>Nonnegative <code>u32</code>, with checked addition in products and <code>prepend_bit</code></td><td>Finite project types and generic substitution</td></tr>
+<tr><td>Width of an ordered quantum port</td><td><code>u8</code> in the Raw port shape, with explicit wires</td><td>Finite project Raw lowering and QIRF port transport</td></tr>
+<tr><td>Explicit basis tables and table-based transforms</td><td>Up to twelve bits in the enumerated interface</td><td>Finite project basis lifting, explicit permutations and supported computed tables</td></tr>
 <tr><td>Closed type description</td><td>4096 type nodes, depth 64</td><td>Selected-entry route</td></tr>
 <tr><td>Function expansions, counting calls and folds</td><td>1024</td><td>Selected-entry route</td></tr>
 <tr><td>Call depth</td><td>16</td><td>Selected-entry route</td></tr>
 <tr><td>Raw instructions</td><td>10000</td><td>Selected-entry route</td></tr>
 <tr><td>Producer work and preparation storage</td><td>100000 units or cells</td><td>Selected-entry route</td></tr>
-<tr><td>Live wires across whole call frames, checked before allocation</td><td>16</td><td>Selected Raw</td></tr>
+<tr><td>Live wires across whole call frames, checked before allocation</td><td>16</td><td>Selected Raw and structural hierarchy interfaces</td></tr>
 <tr><td>Carrier type profile</td><td>Six physical bits, 128 nodes, prefix depth 32</td><td><code>BasisBinding::carrier_description</code> and the <code>finite-ordinary-root-v2</code> request</td></tr>
 <tr><td>Ordinary-root domain</td><td>64 input rows, 64 parameters, 128 total parameter nodes, 128 input storage nodes</td><td>The <code>finite-ordinary-root-v2</code> request</td></tr>
 <tr><td>Dense mixed-runtime component</td><td>Six bits</td><td>The <code>finite-runtime-root-v2</code> request</td></tr>
@@ -1457,13 +1459,18 @@ allocated. Retained type bindings and cache data count against the
 100000-cell preparation budget.</li>
 <li>Finite project has its own aggregate, type and snapshot limits. The limits
 of this table are separate from them and from native and evidence work.</li>
-<li>The carrier type profile does not replace the twelve-bit contract of the
-broader finite language.</li>
+<li>A closed type records its width before the producer allocates storage. The
+finite project charges for explicit wires and classical cells before allocating
+them. Raw acceptance checks the order, width and exclusive ownership of the
+transported wires. Exact contracts and selected typed carriers check their
+separate capacities before enumerating basis labels.</li>
 <li>Logical cardinality and code coordinates are separate from physical width.</li>
-<li>Packaged hierarchy bases retain the width limits of the selected-entry route.
-Every node of a basis tree, a zero-width factor included, is charged to the
-preparation limits on storage and depth before copied trees are
-materialized.</li>
+<li>A selected structural port may occupy all 16 wires of its live frame.
+<code>take_bit</code>, <code>put_bit</code> and structural views check the ordered bounds inside
+that frame. The producer and independent structural checker each validate
+the port. Every basis node, including a zero-width factor, counts toward
+the corresponding storage and depth bounds. Dense typed requests and
+explicit coherent tables apply their own enumeration limits.</li>
 <li>These are limits of the implementation, not prohibitions on source types.
 They establish no separate type universes.</li>
 <li>A capacity refusal is not a proof of a semantic impossibility. The

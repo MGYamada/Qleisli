@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-02263e4c.js";
+            window.path_to_searchindex_js = "../searchindex-f93e8e5b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -1302,9 +1302,9 @@ means that the chapter states no limit for that target.</p>
 </thead>
 <tbody>
 <tr><td><code>ctrl</code> places</td><td>Admits a retained concrete <code>ctrl</code> call after a fresh native sector check</td><td>Admits the same call when lowering runs with the native checker. Checker-free lowering rejects every control obligation.</td><td>Supported pure <code>ctrl</code> calls only. Each control decision covers at most six physical input bits and uses the exact scalar ring. Three things are outside the profile: control occurrences that are not retained, observing entries and entries bound to a Meaning.</td></tr>
-<tr><td>Static ordered-axis places</td><td>Concrete places within the bounded profile</td><td>Concrete places within the bounded profile</td><td><code>excl</code> indices and slices on owners of up to eight axes</td></tr>
+<tr><td>Static ordered-axis places</td><td>Concrete places within the bounded profile</td><td>Concrete places within the bounded profile</td><td>Structural <code>excl</code> indices and slices within the 16 live-wire frame</td></tr>
 <tr><td>Runtime classical <code>if</code></td><td>Raw <code>ClassicalBranch</code></td><td>The supported selected branch representation. The selected projection can reject a runtime <code>if</code> as unsupported.</td><td>—</td></tr>
-<tr><td><code>take_bit[N,K]</code>, <code>put_bit[N,K]</code></td><td>—</td><td>Supported within the bounded concrete profile</td><td>—</td></tr>
+<tr><td><code>take_bit[N,K]</code>, <code>put_bit[N,K]</code></td><td>Raw port representation and ordered index</td><td>Supported within the 16 live-wire frame</td><td>Structural repartition within the 16 live-wire frame</td></tr>
 <tr><td><code>basis q as p { e }</code></td><td>Finite <code>LiftBasis</code></td><td><code>LiftBasis</code> with a complete supported label map</td><td>The general bridge is unsupported</td></tr>
 </tbody>
 </table>
