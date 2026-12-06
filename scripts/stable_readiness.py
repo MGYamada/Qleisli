@@ -67,13 +67,8 @@ def approved_next_requirements(root, base, approval_commit, *, api=None):
             and approval["requirements_base"] == base
             and approval["requirements_sha256"] == digest(raw),
             "v0.3.1 approval does not bind the exact requirements base and digest")
-    lineage = requirements.get("lineage")
-    require(lineage in ("strict-ancestor", "independent-review"),
-            "missing reviewed v0.3.1 lineage decision (#791)")
-    if lineage == "strict-ancestor":
-        check = subprocess.run(["git", "--no-replace-objects", "merge-base", "--is-ancestor", base, candidate],
-                               cwd=root, capture_output=True)
-        require(check.returncode == 0, "reviewed requirements base is not a strict ancestor")
+    require(requirements.get("lineage") == "independent-review",
+            "v0.3.1 requires the adopted independent-review lineage (#791, #703)")
     verify_next_approval(approval, api=api)
     return raw
 

@@ -261,7 +261,7 @@ class SyntheticRelease(unittest.TestCase):
     def test_next_stable_requires_separately_approved_exact_requirements(self):
         import stable_readiness as stable
 
-        requirements = encoded(dict(product_version="0.3.1", lineage="strict-ancestor", scope=self.v031_scope()))
+        requirements = encoded(dict(product_version="0.3.1", lineage="independent-review", scope=self.v031_scope()))
         self.write(stable.NEXT_REQUIREMENTS, requirements)
         base = self.commit()
         approval = next_approval(base, requirements)
@@ -404,9 +404,9 @@ class SyntheticRelease(unittest.TestCase):
         import stable_readiness as stable
 
         for lineage, refusal in (
-            ("strict-ancestor", "not a strict ancestor"),
+            ("strict-ancestor", "requires the adopted independent-review lineage"),
             ("independent-review", None),
-            ("pending", "missing reviewed v0.3.1 lineage decision"),
+            ("pending", "requires the adopted independent-review lineage"),
         ):
             with self.subTest(lineage=lineage):
                 requirements = encoded(dict(product_version="0.3.1", lineage=lineage))
