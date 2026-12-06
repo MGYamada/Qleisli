@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "a40288799ea1b8f45088008958f4f600cda16e9ef4077e2d45e1ec78fd8ab279",
+    "sha256": "d7e4331229d966d087b08581762f0049d83f8d3bac90e3de568832a4b7a7851e",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -474,7 +474,7 @@
       "lean-kernel/Protocol/RuntimeRoot.lean": "dcd9d09e33f5e6d165fb7c06584a1be32cf84922ffcb06ece23f7f18037f83df",
       "lean-kernel/Protocol/StreamedObservation.lean": "90745fbd89f92f68d344d82ffeae2d64780a4e76ff7c2544ac5ab1bbdd7ba9ca",
       "lean-kernel/Protocol/Validity.lean": "c7bd1f72c0e94b8b02f1d1e61f7b3b61e001733316970b7d298066c641020a5f",
-      "lean-kernel/Protocol/VerificationRequest.lean": "85efab88a988eeddbc1fba03ec57b2165a89421864a151b8e2e3ecacc6e0214a",
+      "lean-kernel/Protocol/VerificationRequest.lean": "9fff8f961931b3161e57230041a306785b7fd1bfbbe02ebd52a4c56080ef593b",
       "lean-kernel/Protocol.lean": "ce7948a2325de56eebbea0bd2136410f09e59e8b570b15fea7c631ccaff1f308",
       "lean-kernel/QleisliKernel/CodeSpace.lean": "85522f2ef7c5393eaf92be1db359aec4db103cd48561a338a1e9d8acd44e30ea",
       "lean-kernel/QleisliKernel/CoefficientParadigm.lean": "e7949aaa96659e8eab0aae1bc574243ed772475af90258b5c70721798636dd0e",
