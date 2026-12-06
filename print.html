@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a0073fce.js";
+            window.path_to_searchindex_js = "searchindex-02263e4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9254ce7e.js"></script>
@@ -324,19 +324,22 @@ If both manifest names are present in a directory, their bytes must match.</p>
 <pre><code class="language-sh">git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.git qleisli-0.3.0
 cd qleisli-0.3.0
 </code></pre>
-<p>For development, use the checkout you want to test. Build both tools
-from that checkout with Cargo, Rust 1.85 or later, and the pinned
-Lean 4.30.0 toolchain with Lake and its native build tools. Rustup can
-install Rust and Elan selects Lean from the checkout’s toolchain file.
-Run these commands from the checkout root.</p>
+<p>For development, use the exact candidate checkout you want to test. Build both
+tools from that checkout with Cargo, Rust 1.85 or later, and the Lean toolchain
+pinned in <code>lean-kernel/lean-toolchain</code>. Rustup can install Rust and Elan selects
+Lean from that file when you run Lake in <code>lean-kernel/</code>. On macOS, install the
+Xcode Command Line Tools for the native build. Run these commands from the
+checkout root.</p>
 <pre><code class="language-sh">cargo build --locked --bin qleisli &amp;&amp;
   (cd lean-kernel &amp;&amp; lake build &amp;&amp; lake env lean -DwarningAsError=true Audit.lean) &amp;&amp;
   export PATH="$PWD/target/debug:$PATH" &amp;&amp;
   export QLEISLI_KERNEL="$PWD/lean-kernel/.lake/build/bin/qleisli-kernel"
 </code></pre>
 <p>Run <a href="#prepare-and-measure">the first project</a> in the same shell.
-The availability and installation process for a future release’s binaries
-are set by that release’s qualification and publication.</p>
+For the v0.3.1 macOS candidate, use this source route from the exact candidate
+checkout and keep Gatekeeper enabled. The paired macOS installer is scheduled
+for v0.3.2. The release checks record each qualified host and its first-use
+results.</p>
 <h2 id="reproduce-v030-beta"><a class="header" href="#reproduce-v030-beta">Reproduce v0.3.0-beta</a></h2>
 <p>Use this route for examples pinned to the
 <a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta">v0.3.0-beta prerelease</a>.</p>
@@ -4488,14 +4491,15 @@ that the releases fit together. Select one complete release of each product.</p>
 </thead>
 <tbody>
 <tr><td>Qleisli</td><td>Compiler, native checker and canonical std. QLT, QDB and QCP join the same release when shipped.</td><td>Qleisli root Cargo <code>[package].version</code></td></tr>
-<tr><td>qlirgo</td><td><code>qlirgo</code>, <code>qlinties</code>, <code>qlifmt</code> and <code>qlidoc</code></td><td>qlirgo root Cargo <code>[package].version</code></td></tr>
+<tr><td>qlirgo</td><td><code>qlirgo</code>, <code>qlilint</code>, <code>qlifmt</code> and <code>qlidoc</code></td><td>qlirgo root Cargo <code>[package].version</code></td></tr>
 <tr><td>qleisliup</td><td>The installer and selector use their own release</td><td>qleisliup root Cargo <code>[package].version</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>Earlier companion bundles used the names <code>qargo</code> and <code>qlippy</code>. The current
-release inventory of Qleisli comprises the compiler, the checker and std.
-QLT, QDB and QCP have planned implementation scope.</p>
+<p>The linter uses the name <code>qlilint</code> starting with v0.3.1. Earlier companion
+bundles used <code>qlinties</code> or <code>qlippy</code> for the linter and <code>qargo</code> for the project
+tool. The current Qleisli release inventory comprises the compiler, the
+checker and std. QLT, QDB and QCP have planned implementation scope.</p>
 <p>A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the
 active selection to it. Each bundled component inherits the full version of
@@ -10043,7 +10047,7 @@ lattice by implication.</li>
 <tr><td>Currying and partial application</td><td>Every call has its full arity. Capturing an argument or an owner yields no reusable callable.</td></tr>
 <tr><td>Monad and effects</td><td>The language has no general quantum Monad and no <code>do</code>. The principal Unitary, Isometry and Observe boundaries stay explicit.</td></tr>
 <tr><td>Host I/O</td><td>Host I/O is outside the quantum effect lattice and the accepted source surface.</td></tr>
-<tr><td>False friends</td><td>Qleisli’s own diagnostics plus the explanations below. External <code>qlinties</code> integration is excluded.</td></tr>
+<tr><td>False friends</td><td>Qleisli’s own diagnostics plus the explanations below. External <code>qlilint</code> integration is excluded.</td></tr>
 <tr><td>Surface convenience</td><td>Finite explicit proposals, retained identity and independent checking; no fallback acceptance.</td></tr>
 </tbody>
 </table>
@@ -10195,7 +10199,7 @@ payload-carrying variants, are under the same separate work.</li>
 <ul>
 <li>The public Qleisli library and the CLI produce the diagnostics of this
 chapter.</li>
-<li>External <code>qlinties</code> implementation, compatibility and diagnostics are excluded.
+<li>External <code>qlilint</code> implementation, compatibility and diagnostics are excluded.
 The exclusion waives neither the Qleisli compiler diagnostics nor the Rust
 Cargo Clippy checks. It establishes no qargo support and no other consumer
 support.</li>
@@ -11232,7 +11236,7 @@ states.</li>
 implementation of later trait resolution. A facility admitted later must
 preserve the rules of
 <a href="#explicit-construction-instead-of-default">explicit construction</a>.</li>
-<li>Integration with the external <code>qlinties</code> tool is outside this chapter.</li>
+<li>Integration with the external <code>qlilint</code> tool is outside this chapter.</li>
 </ul>
 <h3 id="tests-2"><a class="header" href="#tests-2">Tests</a></h3>
 <ul>
@@ -11650,8 +11654,9 @@ are pending under the adopted interpretations and the exactness boundary.</li>
 <p>Tooling:</p>
 <ul>
 <li>The public Qleisli library and the CLI produce the diagnostics above.</li>
-<li>The qlirgo project maintains the external linter <code>qlinties</code>.</li>
-<li>A later claim of <code>qlinties</code> support must validate the consumer version and its
+<li>The qlirgo project maintains the external linter, named <code>qlilint</code> starting
+with v0.3.1.</li>
+<li>A claim of <code>qlilint</code> support must validate the consumer version and its
 diagnostic forwarding against this grammar. A Reference contract or a
 Qleisli CLI test alone does not establish that integration.</li>
 </ul>
@@ -11669,7 +11674,9 @@ those of the earlier form.</li>
 The migration does not complete that broader boundary audit.</li>
 <li>The maintainer excluded the qlippy consumer integration from the completion
 conditions of the migration by an explicit decision. The companion rename to
-<code>qlinties</code> is tracked in <a href="https://github.com/MGYamada/qlirgo/issues/45">qlirgo#45</a>.</li>
+<code>qlinties</code> is tracked in <a href="https://github.com/MGYamada/qlirgo/issues/45">qlirgo#45</a>.
+The synchronized v0.3.1 releases adopt <code>qlilint</code> under
+<a href="https://github.com/MGYamada/Qleisli/issues/707">#707</a>.</li>
 <li>Historical first sources, diagnostics and artifacts are unchanged. They sit
 beside explicit migration derivatives.</li>
 </ul>

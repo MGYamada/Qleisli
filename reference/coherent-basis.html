@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a0073fce.js";
+            window.path_to_searchindex_js = "../searchindex-02263e4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -447,8 +447,9 @@ are pending under the adopted interpretations and the exactness boundary.</li>
 <p>Tooling:</p>
 <ul>
 <li>The public Qleisli library and the CLI produce the diagnostics above.</li>
-<li>The qlirgo project maintains the external linter <code>qlinties</code>.</li>
-<li>A later claim of <code>qlinties</code> support must validate the consumer version and its
+<li>The qlirgo project maintains the external linter, named <code>qlilint</code> starting
+with v0.3.1.</li>
+<li>A claim of <code>qlilint</code> support must validate the consumer version and its
 diagnostic forwarding against this grammar. A Reference contract or a
 Qleisli CLI test alone does not establish that integration.</li>
 </ul>
@@ -466,7 +467,9 @@ those of the earlier form.</li>
 The migration does not complete that broader boundary audit.</li>
 <li>The maintainer excluded the qlippy consumer integration from the completion
 conditions of the migration by an explicit decision. The companion rename to
-<code>qlinties</code> is tracked in <a href="https://github.com/MGYamada/qlirgo/issues/45">qlirgo#45</a>.</li>
+<code>qlinties</code> is tracked in <a href="https://github.com/MGYamada/qlirgo/issues/45">qlirgo#45</a>.
+The synchronized v0.3.1 releases adopt <code>qlilint</code> under
+<a href="https://github.com/MGYamada/Qleisli/issues/707">#707</a>.</li>
 <li>Historical first sources, diagnostics and artifacts are unchanged. They sit
 beside explicit migration derivatives.</li>
 </ul>
