@@ -169,7 +169,17 @@ class CIActions(unittest.TestCase):
                              ('check-stdlib-api', 'stage_stdlib_api.py')):
             with self.subTest(job=name):
                 producer = job(name)
-                self.assertIn("needs.changes.outputs.product != '0.3.1'", producer)
+                selector = producer.split('QLEISLI_APPROVED_PAIR:', 1)[1].split('    outputs:', 1)[0]
+                if name == 'check-qleisli':
+                    self.assertIn("github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1'", selector)
+                    self.assertIn("github.event_name == 'workflow_dispatch' && inputs.release_readiness", selector)
+                    self.assertNotIn("github.event_name == 'pull_request'", selector)
+                    routine = producer.split('    if: >-\n', 1)[1].split('    runs-on:', 1)[0]
+                    self.assertIn("(github.event_name == 'pull_request' ||\n"
+                                  "      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||\n"
+                                  "      (needs.changes.outputs.product == '0.3.1'", routine)
+                else:
+                    self.assertIn("needs.changes.outputs.product != '0.3.1'", producer)
                 self.assertIn("github.ref == 'refs/tags/v0.3.1'", producer)
                 self.assertIn("needs.check-lean-kernel.result == 'success'", producer)
                 self.assertIn("name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}", producer)

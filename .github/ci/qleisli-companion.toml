@@ -6,3 +6,10 @@ version = "0.2.7"
 commit = "88d4db8ec1db2e6060a931ef43366171ccbf5f09"
 lock_sha256 = "0e89ca811e5f395f12d5adfbb002ead340afc2d5ba2a084812095a67baa9827f"
 linter = "qlinties"
+
+# Source and lock qualified with the v0.3.1 release.
+[pair."0.3.1"]
+version = "0.3.1"
+commit = "ef0b99e7eec0b3c1fad0f608df96b90b2b347ddf"
+lock_sha256 = "f43c75cc8b95575112177cf4f1ea54586510f1f58d27ace16e259ca7caed2100"
+linter = "qlilint"

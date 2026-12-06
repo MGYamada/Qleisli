@@ -640,9 +640,8 @@ jobs:
       always() && !cancelled() && needs.changes.result == 'success' &&
       needs.check-distribution-package.result == 'success' &&
       needs.changes.outputs.profile == 'full' &&
-      ((needs.changes.outputs.product != '0.3.1' &&
       (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main'))) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (needs.changes.outputs.product == '0.3.1' &&
       needs.check-lean-kernel.result == 'success' &&
       ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
@@ -652,7 +651,10 @@ jobs:
       contents: read
       issues: read
     env:
-      QLEISLI_APPROVED_PAIR: ${{ needs.changes.outputs.product == '0.3.1' && 'true' || 'false' }}
+      QLEISLI_APPROVED_PAIR: >-
+        ${{ needs.changes.outputs.product == '0.3.1' &&
+        ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
+        (github.event_name == 'workflow_dispatch' && inputs.release_readiness)) && 'true' || 'false' }}
     outputs:
       audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}
     steps:
