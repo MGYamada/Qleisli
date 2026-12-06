@@ -31,6 +31,11 @@ WORKFLOW_PATH = ".github/workflows/ci.yml"
 NEXT_REQUIREMENTS = "release/v0.3.1-requirements.json"
 NEXT_REQUIREMENTS_APPROVAL = "release/v0.3.1-requirements-approval.json"
 NEXT_PRE_TAG_PAIR = "v0.3.1-pre-tag-pair"
+NEXT_REVIEWED_ISSUES = {339, 309, 353, 619, 620}
+NEXT_MANDATORY_CHECKS = {"full-ci-and-msrv", "native-distribution", "candidate-companion",
+                         "companion-tool-regressions", "package-and-versioned-site"}
+NEXT_DEFERRED_ISSUES = {278, 497, 823, 824, 825}
+NEXT_PUBLICATION_CHECKS = ["public-artifact-first-use", "registry-backed-companion"]
 
 
 def approved_next_requirements(root, base, approval_commit, *, api=None):
@@ -86,6 +91,53 @@ def approved_next_companion(raw, candidate):
             and type(pin["lock_sha256"]) is str and SHA.fullmatch(pin["lock_sha256"]),
             "missing approved exact v0.3.1 companion")
     return pin
+
+
+def reviewed_next_scope(root, candidate, approved, snapshot):
+    from check_ratification_packet import exact_keys
+    from check_release_ready import envelope, git, indexed, nonempty, require
+    from ci_profiles import valid_path
+
+    scope = json_object(approved, "approved release requirements").get("scope")
+    require(type(scope) is dict, "missing reviewed v0.3.1 release scope")
+    envelope(scope, "v031-reviewed-scope", {"mandatory_checks", "reviewed_issues", "deferred", "after_publication"})
+    checks = scope["mandatory_checks"]
+    require(type(checks) is list and all(type(check) is str for check in checks)
+            and len(checks) == len(NEXT_MANDATORY_CHECKS) and set(checks) == NEXT_MANDATORY_CHECKS,
+            "reviewed scope omitted a mandatory v0.3.1 check")
+    require(scope["after_publication"] == NEXT_PUBLICATION_CHECKS,
+            "missing public artifact or registry-backed follow-up")
+
+    issues = indexed(scope["reviewed_issues"], "v0.3.1 issue evidence", NEXT_REVIEWED_ISSUES)
+    for number, row in issues.items():
+        exact_keys(row, {"id", "assessment", "evidence"}, f"Issue {number} reviewed scope")
+        nonempty(row["assessment"], f"Issue {number} assessment")
+        require(type(row["evidence"]) is list and bool(row["evidence"]), f"Issue {number} lacks reviewed evidence")
+        for ref in row["evidence"]:
+            exact_keys(ref, {"path", "sha256"}, f"Issue {number} evidence reference")
+            path = ref["path"]
+            require(type(path) is str and valid_path(path), f"Issue {number} has an invalid evidence path")
+            require(snapshot.ref(root, ref) == git(root, "--no-replace-objects", "show", f"{candidate}:{path}"),
+                    f"Issue {number} evidence differs from the exact candidate")
+
+    deferred = indexed(scope["deferred"], "v0.3.1 deferred issues")
+    require(NEXT_DEFERRED_ISSUES <= deferred.keys()
+            and not NEXT_REVIEWED_ISSUES.intersection(deferred), "reviewed scope lost a recorded deferral or displaced required evidence")
+    for number, row in deferred.items():
+        exact_keys(row, {"id", "target", "reason", "dependent_issues", "decision"}, f"Issue {number} deferral")
+        nonempty(row["reason"], f"Issue {number} deferral reason")
+        decision = row["decision"]
+        require(type(number) is int and number > 0 and row["target"] == "0.3.2"
+                and type(decision) is str
+                and re.fullmatch(r"https://github\.com/MGYamada/Qleisli/issues/[1-9][0-9]*(?:#issuecomment-[1-9][0-9]*)?",
+                                 decision),
+                f"Issue {number} lacks the reviewed next-version target and decision")
+        dependents = row["dependent_issues"]
+        require(type(dependents) is list
+                and all(type(issue) is int and issue != number and issue in deferred for issue in dependents)
+                and len(set(dependents)) == len(dependents),
+                f"Issue {number} has dependent work without an explicit disposition")
+    return sorted(deferred)
 
 
 def verify_next_approval(approval, *, api=None):

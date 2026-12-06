@@ -230,14 +230,17 @@ def audit_maintained(root, binaries, kernel, companion, linter):
 def selected_pair(root, *, approved_release=False):
     compiler = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
     if approved_release:
-        from stable_readiness import approved_next_companion, approved_next_requirements
+        from check_release_ready import Snapshot
+        from stable_readiness import approved_next_companion, approved_next_requirements, reviewed_next_scope
 
         require(compiler == "0.3.1", "the reviewed companion selector requires Qleisli v0.3.1")
         candidate = clean_candidate(root)
         identity = dict(product_version=compiler, commit=candidate["commit"], tree=candidate["tree"])
         approved = approved_next_requirements(root, os.environ.get("RELEASE_TRUSTED_BASE"),
                                               os.environ.get("RELEASE_APPROVAL_COMMIT"))
-        return compiler, dict(approved_next_companion(approved, identity), linter="qlilint")
+        pin = approved_next_companion(approved, identity)
+        reviewed_next_scope(root, candidate["commit"], approved, Snapshot())
+        return compiler, dict(pin, linter="qlilint")
 
     config = tomllib.loads((root / PIN).read_text())
     pin = config["pair"].get(compiler)

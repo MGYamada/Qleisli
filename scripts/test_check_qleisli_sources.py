@@ -144,11 +144,13 @@ class MaintainedAudit(unittest.TestCase):
         identity = dict(commit=commit, tree=tree, product_version="0.3.1")
         approval = json.dumps(dict(candidate=identity, companion=companion)).encode()
         with patch("check_qleisli_sources.clean_candidate", return_value=dict(commit=commit, tree=tree, clean=True)), \
-                patch("stable_readiness.approved_next_requirements", return_value=approval) as read:
+                patch("stable_readiness.approved_next_requirements", return_value=approval) as read, \
+                patch("stable_readiness.reviewed_next_scope") as scope:
             with patch.dict("os.environ", RELEASE_TRUSTED_BASE="f" * 40, RELEASE_APPROVAL_COMMIT="1" * 40):
                 self.assertEqual(selected_pair(self.root, approved_release=True),
                                  ("0.3.1", dict(companion, linter="qlilint")))
                 read.assert_called_once_with(self.root, "f" * 40, "1" * 40)
+                self.assertEqual(scope.call_args.args[:3], (self.root, commit, approval))
                 read.return_value = json.dumps(dict(candidate=dict(identity, tree="2" * 40),
                                                     companion=companion)).encode()
                 with self.assertRaisesRegex(PacketError, "different Qleisli candidate"):

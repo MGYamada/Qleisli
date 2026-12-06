@@ -574,7 +574,8 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     if version == "0.3.1":
         from qualify_v031_host import JOB as HOST_JOB, verify_host_receipts
         from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
-        from stable_readiness import approved_next_requirements, previous_next_pair, verify_next_main
+        from stable_readiness import (NEXT_PUBLICATION_CHECKS, approved_next_requirements, previous_next_pair,
+                                      reviewed_next_scope, verify_next_main)
 
         if context["event"] == "push":
             require(env.get("GITHUB_REF") == "refs/tags/v0.3.1", "release tag and product version differ")
@@ -582,6 +583,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
             require(env.get("GITHUB_REF") == "refs/heads/main", "pre-tag stable readiness requires main")
         approval_commit = env.get("RELEASE_APPROVAL_COMMIT")
         approved = approved_next_requirements(root, base_ref, approval_commit)
+        deferred_issues = reviewed_next_scope(root, context["commit"], approved, snapshot)
         require(not version_plan(root, version), "product versions are not synchronized")
         _, constitution = constitution_result(root, base_ref, snapshot)
         require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
@@ -624,7 +626,13 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
             write_json(output, record)
             with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
                 handle.write("v031_pair_record=true\n")
-        raise PacketError("v0.3.1 candidate and companion qualification policy is pending (#703)")
+        return dict(format="qleisli.release-readiness", version=1, context=context, product_version=version,
+                    identities=V031_IDENTITIES, status="ready-scoped-candidate",
+                    publication="not-authorized-or-performed", release_scope="reviewed-v0.3.1-requirements",
+                    admitted=constitution["admitted_guarantees"],
+                    pending=constitution["pending_obligations"] + constitution.get("supplemental_pending_obligations", 0),
+                    deferred_issues=deferred_issues, after_publication=NEXT_PUBLICATION_CHECKS,
+                    verified_pair=record)
     require(re.fullmatch(r"0\.3\.0(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", version), "gate supports only scoped 0.3.0 product releases")
     expected, raw = requirements(root, base_ref, snapshot, product_version=version)
     stable = version == "0.3.0"

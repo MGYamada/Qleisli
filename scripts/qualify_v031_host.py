@@ -13,9 +13,9 @@ import tempfile
 from check_distribution import clean_candidate
 from check_qleisli_sources import qualification_inputs, qualified_tools, require_same_candidate
 from check_ratification_packet import PacketError, json_object
-from check_release_ready import SHA, digest, envelope, require, select_release_linux_checker, write_json
+from check_release_ready import SHA, Snapshot, digest, envelope, require, select_release_linux_checker, write_json
 from check_v031_first_use import EXECUTION, PROJECT, SOURCE, check_first_use
-from stable_readiness import approved_next_companion, approved_next_requirements
+from stable_readiness import approved_next_companion, approved_next_requirements, reviewed_next_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.3.1"
@@ -157,6 +157,7 @@ def main():
         approved = approved_next_requirements(root, os.environ.get("RELEASE_TRUSTED_BASE"),
                                               os.environ.get("RELEASE_APPROVAL_COMMIT"))
         candidate = clean_candidate(root)
+        reviewed_next_scope(root, candidate["commit"], approved, Snapshot())
         approved_next_companion(approved, dict(product_version=VERSION, commit=candidate["commit"],
                                                tree=candidate["tree"]))
         if args.matrix:

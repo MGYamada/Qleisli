@@ -229,10 +229,39 @@ class SyntheticRelease(unittest.TestCase):
         with self.assertRaisesRegex(checker.PacketError, 'stable release requires a supplement'):
             checker.check(self.root, base_ref=self.base, env=self.env, evidence=self.evidence)
 
+    def v031_scope(self):
+        ref = self.ref("release/evidence.txt")
+        return dict(format="qleisli.v031-reviewed-scope", version=1,
+                    mandatory_checks=["full-ci-and-msrv", "native-distribution", "candidate-companion",
+                                      "companion-tool-regressions", "package-and-versioned-site"],
+                    reviewed_issues=[dict(id=number, assessment="Synthetic scope observation.", evidence=[ref.copy()])
+                                     for number in (339, 309, 353, 619, 620)],
+                    deferred=[dict(id=number, target="0.3.2", reason="Synthetic deferral.", dependent_issues=[],
+                                   decision="https://github.com/MGYamada/Qleisli/issues/703")
+                              for number in (278, 497, 823, 824, 825)],
+                    after_publication=["public-artifact-first-use", "registry-backed-companion"])
+
+    def test_v031_scope_requires_exact_candidate_evidence_and_recorded_deferrals(self):
+        from stable_readiness import reviewed_next_scope
+
+        for change, diagnostic in (
+            (lambda data: data["mandatory_checks"].remove("package-and-versioned-site"), "omitted a mandatory"),
+            (lambda data: data["reviewed_issues"][0]["evidence"].clear(), "lacks reviewed evidence"),
+            (lambda data: data["reviewed_issues"][0]["evidence"][0].update(sha256="0" * 64), "stale evidence"),
+            (lambda data: data["deferred"].pop(), "lost a recorded deferral"),
+            (lambda data: data["deferred"][0].update(dependent_issues=[284]), "dependent work"),
+            (lambda data: data["after_publication"].clear(), "follow-up"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                scope = self.v031_scope()
+                change(scope)
+                with self.assertRaisesRegex(PacketError, diagnostic):
+                    reviewed_next_scope(self.root, self.head, encoded(dict(scope=scope)), checker.Snapshot())
+
     def test_next_stable_requires_separately_approved_exact_requirements(self):
         import stable_readiness as stable
 
-        requirements = encoded(dict(product_version="0.3.1", lineage="strict-ancestor", criteria=["synthetic"]))
+        requirements = encoded(dict(product_version="0.3.1", lineage="strict-ancestor", scope=self.v031_scope()))
         self.write(stable.NEXT_REQUIREMENTS, requirements)
         base = self.commit()
         approval = next_approval(base, requirements)
@@ -313,8 +342,12 @@ class SyntheticRelease(unittest.TestCase):
                             site.reset_mock()
                             maintained.reset_mock()
                             hosts.reset_mock()
-                        with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
-                            checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                        readiness = checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                        self.assertEqual(readiness["status"], "ready-scoped-candidate")
+                        self.assertEqual(readiness["publication"], "not-authorized-or-performed")
+                        self.assertEqual(readiness["deferred_issues"], [278, 497, 823, 824, 825])
+                        self.assertEqual(readiness["after_publication"], ["public-artifact-first-use",
+                                                                         "registry-backed-companion"])
                         site.assert_called_once()
                         self.assertEqual(site.call_args.args[2:6], (site_job, checker.hosted_context(self.root, env),
                                                                     requirements, distribution))
@@ -330,6 +363,7 @@ class SyntheticRelease(unittest.TestCase):
                         if event == "workflow_dispatch":
                             retained.assert_not_called()
                             record = json.loads(pre_tag.read_bytes())
+                            self.assertEqual(record, readiness["verified_pair"])
                             self.assertEqual(record["context"], checker.hosted_context(self.root, env))
                             self.assertEqual(record["approval_commit"], approved)
                             self.assertEqual(record["requirements_sha256"], checker.digest(requirements))
