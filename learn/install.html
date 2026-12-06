@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-cef19a75.js";
+            window.path_to_searchindex_js = "../searchindex-19157191.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -180,12 +180,13 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="installing-qleisli"><a class="header" href="#installing-qleisli">Installing Qleisli</a></h1>
-<p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0">Qleisli v0.3.0</a> is
-the current stable release. To check or run a <code>.qli</code> program, install two
-matching executables. The <code>qleisli</code> CLI reads projects, includes the
+<p>To check or run a <code>.qli</code> program, install two executables from the same
+version. The <code>qleisli</code> CLI reads projects, includes the
 standard library, and runs the reference simulator. The native
 <code>qleisli-kernel</code> verifies each program before execution.</p>
-<h2 id="install-the-stable-release"><a class="header" href="#install-the-stable-release">Install the stable release</a></h2>
+<p>See the <a href="https://github.com/MGYamada/Qleisli/releases/latest">latest stable release</a>
+and select its version below.</p>
+<h2 id="install-v030"><a class="header" href="#install-v030">Install v0.3.0</a></h2>
 <ol>
 <li>
 <p>With Cargo and Rust 1.85 or later, install the exact CLI version.
@@ -256,7 +257,20 @@ checkout root.</p>
   export QLEISLI_KERNEL="$PWD/lean-kernel/.lake/build/bin/qleisli-kernel"
 </code></pre>
 <p>Run <a href="first-qubit.html#prepare-and-measure">the first project</a> in the same shell.</p>
-<h2 id="v031-candidate-routes"><a class="header" href="#v031-candidate-routes">v0.3.1 candidate routes</a></h2>
+<h2 id="install-v031"><a class="header" href="#install-v031">Install v0.3.1</a></h2>
+<p>On Linux x86_64 with glibc, install the CLI from crates.io.</p>
+<pre><code class="language-sh">cargo install qleisli --version '=0.3.1' --locked
+</code></pre>
+<p>Download the GNU/Linux checker and its SHA-256 file from
+<a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.1">Qleisli v0.3.1</a>.
+Verify the checksum before extracting it, then set <code>QLEISLI_KERNEL</code> to
+the absolute path of the extracted <code>bin/qleisli-kernel</code>.</p>
+<p>On Apple Silicon and Intel Mac, keep Gatekeeper enabled and use this checkout
+with the <a href="#build-from-source">source build instructions</a>.</p>
+<pre><code class="language-sh">git clone --branch v0.3.1 --single-branch https://github.com/MGYamada/Qleisli.git qleisli-0.3.1
+cd qleisli-0.3.1
+</code></pre>
+<h2 id="v031-companion-routes"><a class="header" href="#v031-companion-routes">v0.3.1 companion routes</a></h2>
 <p>The v0.3.1 release checks use the exact Qleisli package and the pinned qlirgo
 source and lockfile. The companion supplies four commands: <code>qlirgo</code>,
 <code>qlilint</code>, <code>qlifmt</code> and <code>qlidoc</code>. The native <code>qleisli-kernel</code> is part of
@@ -267,9 +281,9 @@ Qleisli. It is selected separately from the companion commands.</p>
 <tr><th>Host</th><th>Qleisli CLI and checker</th><th>Companion target in pre-publication checks</th></tr>
 </thead>
 <tbody>
-<tr><td>Linux x86_64 with glibc</td><td>Install the CLI from the candidate crate. Verify the SHA-256 of the GNU/Linux checker archive before extracting it and selecting its checker.</td><td><code>x86_64-unknown-linux-musl</code></td></tr>
-<tr><td>macOS Apple Silicon</td><td>Build the CLI and the checker from the exact candidate checkout on arm64. Keep Gatekeeper enabled.</td><td><code>aarch64-apple-darwin</code></td></tr>
-<tr><td>macOS Intel</td><td>Build the CLI and the checker from the exact candidate checkout on x86_64. Keep Gatekeeper enabled.</td><td><code>x86_64-apple-darwin</code></td></tr>
+<tr><td>Linux x86_64 with glibc</td><td>Install the v0.3.1 CLI and GNU/Linux checker.</td><td><code>x86_64-unknown-linux-musl</code></td></tr>
+<tr><td>macOS Apple Silicon</td><td>Build both tools from the v0.3.1 tag with Gatekeeper enabled.</td><td><code>aarch64-apple-darwin</code></td></tr>
+<tr><td>macOS Intel</td><td>Build both tools from the v0.3.1 tag with Gatekeeper enabled.</td><td><code>x86_64-apple-darwin</code></td></tr>
 </tbody>
 </table>
 </div>
