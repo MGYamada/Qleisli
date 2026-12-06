@@ -583,6 +583,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
             require(env.get("GITHUB_REF") == "refs/heads/main", "pre-tag stable readiness requires main")
         approval_commit = env.get("RELEASE_APPROVAL_COMMIT")
         approved = approved_next_requirements(root, base_ref, approval_commit)
+        approval_identity = resolve_requirements_commit(root, approval_commit)
         deferred_issues = reviewed_next_scope(root, context["commit"], approved, snapshot)
         require(not version_plan(root, version), "product versions are not synchronized")
         _, constitution = constitution_result(root, base_ref, snapshot)
@@ -602,7 +603,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
         hosts = verify_host_receipts(directory, host_job, context, approved, stdlib,
                                     kernels["x86_64-unknown-linux-gnu"], snapshot)
         record = dict(format="qleisli.v031-pre-tag-pair", version=1, context=context, product_version=version,
-                      requirements_base=base_ref, requirements_sha256=digest(approved), approval_commit=approval_commit,
+                      requirements_base=base_ref, requirements_sha256=digest(approved), approval_commit=approval_identity,
                       companion_commit=stdlib["companion_commit"], companion_lock_sha256=stdlib["companion_lock_sha256"],
                       std_manifest_sha256=stdlib["effective_std"]["manifest_sha256"], artifacts_sha256={
                           "crate": stdlib["crate_sha256"],
