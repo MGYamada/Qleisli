@@ -106,9 +106,20 @@ class MaintainedPair(unittest.TestCase):
                       companion_lock_sha256="f" * 64, linked_lock_sha256="1" * 64,
                       kernel_sha256="7" * 64,
                       effective_std=dict(version="0.3.1", manifest_sha256="2" * 64))
+        probes = dict(descriptor_limit=256,
+                      grouped_import=dict(lint="unused_import", repair="passed",
+                                          range=dict(path="main.qli", start=19, end=20, line=1, column=20),
+                                          text="main.qli:1:20: warning[unused_import]: unused `z`"),
+                      formatting=dict(sources=280, direct_updates=280,
+                                      orchestrated_check_preserved_bytes=True, stale_identity_preserved_bytes=True,
+                                      invalid_source_preserved_bytes=True),
+                      build_reuse=dict(docs_siblings=280, inventory_files=284,
+                                       artifact_path=f"target/qlirgo/{'3' * 64}/{'4' * 64}",
+                                       reused_validated_artifact=True, rejected_extra_file=True))
         audit = dict(format="qleisli.maintained-source-audit", version=1, status="passed",
                      product_version="0.3.1", context=context, **stdlib,
-                     candidate=dict(commit=context["commit"], tree=context["tree"], clean=True))
+                     candidate=dict(commit=context["commit"], tree=context["tree"], clean=True),
+                     tools={"qlirgo": "4" * 64}, release_probes=probes)
         with tempfile.TemporaryDirectory() as temporary:
             evidence = Path(temporary)
             directory = evidence / f"maintained-qleisli-{context['commit']}-{context['attempt']}"
@@ -145,6 +156,13 @@ class MaintainedPair(unittest.TestCase):
                 ({"linked_lock_sha256": "3" * 64}, "different linked_lock_sha256"),
                 ({"kernel_sha256": "3" * 64}, "same-run Linux distribution checker"),
                 ({"effective_std": dict(version="0.3.0")}, "different effective_std"),
+                ({"release_probes": None}, "missing v0.3.1 companion release probes"),
+                ({"release_probes": dict(probes, formatting=dict(probes["formatting"], direct_updates=279))},
+                 "missing low-descriptor formatting"),
+                ({"release_probes": dict(probes, build_reuse=dict(probes["build_reuse"], rejected_extra_file=False))},
+                 "missing low-descriptor build reuse"),
+                ({"release_probes": dict(probes, grouped_import=dict(probes["grouped_import"], text="whole declaration"))},
+                 "missing exact grouped-import range"),
             ):
                 with self.subTest(changes=changes), self.assertRaisesRegex(PacketError, diagnostic):
                     verify(receipt(dict(audit, **changes)))

@@ -93,6 +93,8 @@ def verify_site(root, evidence, job, context, approved, distribution, snapshot):
 
 
 def verify_maintained_pair(evidence, job, context, stdlib, snapshot, checker_sha256):
+    from check_v031_companion import verify_release_probes
+
     expected = job.get("outputs", {}).get("audit_sha256")
     require(job.get("result") == "success" and type(expected) is str and SHA.fullmatch(expected),
             "missing checked same-run maintained source audit")
@@ -112,3 +114,4 @@ def verify_maintained_pair(evidence, job, context, stdlib, snapshot, checker_sha
         require(audit.get(name) == stdlib[name], f"maintained source audit used a different {name}")
     require(audit.get("kernel_sha256") == stdlib.get("kernel_sha256") == checker_sha256,
             "maintained sources and stdlib API must use the same-run Linux distribution checker")
+    verify_release_probes(audit.get("release_probes"), audit.get("tools", {}).get("qlirgo"))

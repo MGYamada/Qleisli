@@ -373,8 +373,13 @@ def qualify(root, companion, kernel, crate, candidate, compiler, pin):
         require(doc["source_count"] == len(std["files"]) and doc["source_id"] == std["lint"]["source_id"]
                 and doc["document_private_items"] is False,
                 "qlidoc checked a different source inventory")
-        return dict(result, **identity, stdlib_doc=dict(source_id=doc["source_id"],
-                    source_count=doc["source_count"], files=inventory(destination)))
+        report = dict(result, **identity, stdlib_doc=dict(source_id=doc["source_id"],
+                      source_count=doc["source_count"], files=inventory(destination)))
+        if compiler == "0.3.1":
+            from check_v031_companion import release_probes
+
+            report["release_probes"] = release_probes(binaries, kernel)
+        return report
 
 
 def qualification_inputs(root, crate, package_report):
