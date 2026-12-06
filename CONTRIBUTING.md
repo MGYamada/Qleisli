@@ -126,6 +126,9 @@ are never rewritten.
 Apply with `--write --refresh-registry` to run the existing complete registry
 build/audit/replay, followed by source, metadata, docs and edition checks.
 The report retains the exact proposed diffs, hashes and command outcomes.
+The plan also shows the current VM29 development version and surface binding
+updates. Version-only changes can carry forward that binding from the checked
+inventory. Other surface changes require a separate coverage review.
 Existing source drift requires inspection and explicit `--review-source PATH`;
 matching public signatures alone never approve implementation changes. New
 public surfaces require an inventory and [VM29 coverage](tests/fixtures/verification_v029/README.md)
