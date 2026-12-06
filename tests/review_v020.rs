@@ -278,7 +278,9 @@ fn native_arithmetic_capacity_is_a_limit_at_the_contract_application() {
     let error = check_project(&root.0).unwrap_err();
     assert_eq!(error.code, ErrorCode::Limit, "{error}");
     assert!(
-        error.message.contains("native function checking exceeded its bounded profile"),
+        error
+            .message
+            .contains("native function checking exceeded its bounded profile"),
         "{error}"
     );
     assert_eq!(
