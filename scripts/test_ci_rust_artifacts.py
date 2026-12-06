@@ -29,7 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = {'python': 'Python 3.11.15', 'git': 'git version 2.50.0',
             'rust-latest': 'rustc 1.99.1 (synthetic)', 'cargo-latest': 'cargo 1.99.1 (synthetic)',
             'rust-msrv': 'rustc 1.85.0 (synthetic)', 'cargo-msrv': 'cargo 1.85.0 (synthetic)',
-            'clippy-msrv': 'clippy 0.1.85 (synthetic)', 'lean': 'Lean (version 4.30.0, synthetic)'}
+            'clippy-msrv': 'clippy 0.1.85 (synthetic)',
+            'lean': 'Lean (version 4.35.0, x86_64-unknown-linux-gnu, '
+                    'commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Synthetic)'}
 
 
 def prepare_root(root):
