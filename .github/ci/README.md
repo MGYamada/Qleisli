@@ -573,15 +573,13 @@ explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
 
-The `check-qleisli` job uses the checked package from the same run and a
-native checker built and audited from the candidate checkout. Development
-builds whose Cargo version is 0.3.0 link the qlirgo source and lock pinned
-in `qleisli-companion.toml`. For v0.3.1, the maintained-source audit and
-stdlib API jobs run during pre-tag and tagged release checks with the
+The `check-qleisli` job audits maintained projects on full-profile pull
+requests and pushes to `main`. It builds the qlirgo source and lock pinned
+for the Cargo product version in `qleisli-companion.toml) against the checked
+package from the same run and uses the candidate's audited native checker.
+The v0.3.1 pre-tag and tagged maintained-source and stdlib API jobs use the
 independently approved companion. The reviewed criteria bind the product
-version, Qleisli commit and tree, and the exact qlirgo commit and lock
-digest. The core branch checks also run on v0.3.1 pull requests and main
-pushes while that release approval is being prepared.
+version, Qleisli commit and tree, and the exact qlirgo commit and lock digest.
 For the aligned v0.3.1 pre-publication pair, qlirgo can pin a lock with a local
 Qleisli dependency. Cargo resolves it through the checked crate override
 using `--locked`, and the qualification preserves the lock bytes exactly.

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from check_qleisli_sources import (
-    audit_maintained, file_digest, inventory, maintained_projects, selected_pair, validate_linked_lock,
+    PIN, audit_maintained, file_digest, inventory, maintained_projects, selected_pair, validate_linked_lock,
 )
 from check_ratification_packet import PacketError
 
@@ -158,6 +158,15 @@ class MaintainedAudit(unittest.TestCase):
                 read.side_effect = PacketError("missing owner approval")
                 with self.assertRaisesRegex(PacketError, "missing owner approval"):
                     selected_pair(self.root, approved_release=True)
+
+    def test_v031_development_audit_uses_its_repository_pin_without_release_approval(self):
+        pin_file = self.root / PIN
+        pin_file.parent.mkdir(parents=True)
+        pin_file.write_bytes((Path(__file__).resolve().parents[1] / PIN).read_bytes())
+        with patch("stable_readiness.approved_next_requirements") as approved:
+            compiler, pin = selected_pair(self.root)
+        approved.assert_not_called()
+        self.assertEqual((compiler, pin["version"], pin["linter"]), ("0.3.1", "0.3.1", "qlilint"))
 
 
 if __name__ == "__main__":
