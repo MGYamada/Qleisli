@@ -580,6 +580,9 @@ built and audited from the candidate checkout. The job links the pinned
 qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
 Version changes require a compatible entry in that pin file. The existing
 entry qualifies development builds whose Cargo version is 0.3.0.
+For the aligned v0.3.1 pre-publication pair, qlirgo can pin a lock with a local
+Qleisli dependency. Cargo resolves it through the checked crate override
+using `--locked`, and the qualification preserves the lock bytes exactly.
 
 The audit runs lint with denied warnings and formatting in check mode under
 each maintained manifest in `stdlib/` and `examples/`. Its report records

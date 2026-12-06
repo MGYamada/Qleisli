@@ -120,6 +120,22 @@ class MaintainedAudit(unittest.TestCase):
         with self.assertRaisesRegex(PacketError, "unrelated companion dependencies"):
             validate_linked_lock(original, linked.replace('version = "1.0.0"', 'version = "1.0.1"'), "0.3.1")
 
+    def test_pre_publication_lock_must_keep_exact_bytes_and_one_compiler_source(self):
+        local = '[[package]]\nname = "qleisli"\nversion = "0.3.1"\n'
+        other = '\n[[package]]\nname = "other"\nversion = "1.0.0"\n'
+        original = local + other
+        validate_linked_lock(original, original, "0.3.1")
+        with self.assertRaisesRegex(PacketError, "changed the pre-publication companion lock"):
+            validate_linked_lock(original, original + "\n", "0.3.1")
+        with self.assertRaisesRegex(PacketError, "changed the pre-publication companion lock"):
+            validate_linked_lock(original, original.replace('"1.0.0"', '"1.0.1"'), "0.3.1")
+        registry = local + 'source = "registry+https://example.com/index"\nchecksum = "a"\n'
+        with self.assertRaisesRegex(PacketError, "unambiguous exact registry dependency"):
+            validate_linked_lock(original + registry, original, "0.3.1")
+        historical = original.replace('"0.3.1"', '"0.3.0"')
+        with self.assertRaisesRegex(PacketError, "exact registry dependency"):
+            validate_linked_lock(historical, historical, "0.3.0")
+
 
 if __name__ == "__main__":
     unittest.main()
