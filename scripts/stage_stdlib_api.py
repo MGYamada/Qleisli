@@ -109,6 +109,25 @@ def verify_stdlib_markdown(out, files, sources):
     return declarations
 
 
+def verify_v031_docproof(root, markdown, files, commit, std_source_id, std_manifest_sha256):
+    require("evidence.md" in files, "missing v0.3.1 qlidoc verification records")
+    lines = (markdown / "evidence.md").read_text(encoding="utf-8").splitlines()
+    expected = {
+        "Qleisli source commit": commit,
+        "Stdlib source ID": std_source_id,
+        "Stdlib manifest digest": std_manifest_sha256,
+        "Theorem": "Qleisli.QftGraph.check_fourier",
+        "Lean replay": "Verified",
+        "Proof source commit": commit,
+        "Lean toolchain": (root / "lean/lean-toolchain").read_text(encoding="utf-8").strip(),
+        "Lake manifest": "sha256:" + file_digest(root / "lean/lake-manifest.json"),
+    }
+    for field, value in expected.items():
+        prefix = f"- **{field}** "
+        observed = [unescape(line.removeprefix(prefix)) for line in lines if line.startswith(prefix)]
+        require(observed == [value], f"v0.3.1 qlidoc evidence differs for {field}")
+
+
 def generate(root, binaries, kernel, companion, compiler, identity, stage):
     env = dict(PATH=str(binaries), QLEISLI_KERNEL=str(kernel))
     std_root = root / "stdlib"
@@ -125,6 +144,9 @@ def generate(root, binaries, kernel, companion, compiler, identity, stage):
     require(result["bundled_std"] == {key: std[key] for key in ("version", "edition", "manifest_sha256")},
             "qlidoc bundled std differs from the natively checked std")
     declarations = verify_stdlib_markdown(markdown, outputs, sources)
+    if compiler == "0.3.1":
+        verify_v031_docproof(root, markdown, outputs, identity["candidate"]["commit"],
+                             result["source_id"], std["manifest_sha256"])
 
     with tempfile.TemporaryDirectory(prefix="qlidoc-constraint-probe-") as temporary:
         workspace = Path(temporary).resolve()
