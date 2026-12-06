@@ -167,6 +167,8 @@ def build_book(source, markdown, stdlib, destination, site_path):
     require(heading in summary, "Book summary has no Reference section")
     chapters = ["", "- [API Reference](reference/api-reference.md)",
                 "  - [Qleisli standard library API](api/stdlib/index.md)"]
+    if "evidence.md" in stdlib:
+        chapters.append("    - [Verification records](api/stdlib/evidence.md)")
     for name in stdlib:
         if name.startswith("modules/") and name.endswith(".md"):
             module = name.removeprefix("modules/")
