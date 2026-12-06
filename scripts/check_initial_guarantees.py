@@ -352,7 +352,8 @@ def validate_evidence(root, proposal, *, record=None, archive=None):
         require(archive["revision"] == revision, "historical source archive differs from the reviewed source revision")
         require(proposal["source_binding"]["sha256"] == revision["sha256"], "proposal source binding is stale")
     manifest = json_object(files[REGISTRY_PATH], "schema registry")
-    registry.verify_manifest(manifest, registry.manifest_export(manifest), revision)
+    # Evidence in this profile uses the explicitly admitted Lean toolchain.
+    registry.verify_manifest(manifest, registry.manifest_export(manifest), revision, toolchain=TOOLCHAIN)
     validate_audit_record(files[audit_path], revision, record["files"][REGISTRY_PATH])
     validate_review(root, read_file if archive is None else archive["reader"], check_sources=not current_record)
     return record

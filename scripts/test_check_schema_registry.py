@@ -33,6 +33,16 @@ class RegistryTests(unittest.TestCase):
     def test_current_manifest(self):
         registry.verify_manifest(self.manifest, self.export, self.revision)
 
+    def test_frozen_manifest_requires_its_admitted_toolchain(self):
+        from check_initial_guarantees import ARCHIVED_REGISTRY_PATH, TOOLCHAIN as admitted_toolchain
+
+        manifest = registry.read_json((registry.ROOT / ARCHIVED_REGISTRY_PATH).read_bytes())
+        export = registry.manifest_export(manifest)
+        revision = manifest["source_revision"]
+        registry.verify_manifest(manifest, export, revision, toolchain=admitted_toolchain)
+        with self.assertRaises(registry.RegistryError):
+            registry.verify_manifest(manifest, export, revision)
+
     def test_unknown_or_duplicate_ids(self):
         self.rejects(lambda m: m["entries"][0].update(id="Qleisli.Schema.qft_sound"))
         self.rejects(lambda m: m["entries"].append(copy.deepcopy(m["entries"][0])))
