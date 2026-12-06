@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "d7e4331229d966d087b08581762f0049d83f8d3bac90e3de568832a4b7a7851e",
+    "sha256": "0ca45e32836a9d0f5c08ef76a45f9fd43819b465a5d17bd59217fbf77ad40a32",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -398,7 +398,7 @@
       "lean/Qleisli.lean": "65f1beb991b2788cff8b5615a8c6a28f0d98eeda739f850ac8d929d37ee44a46",
       "lean/SchemaExport.lean": "51e721b36c2befde9be6c384b96c1248a9a8d677ce592b9653e127e87cd13906",
       "lean/lake-manifest.json": "48acce1c3eeb2ebbc55343d99c685f87c75c1c7aff0074233b976f9b248d503f",
-      "lean/lakefile.toml": "ab376020b75d742bd52a464089abaa146b15d5f9e778f614e2b49139cafd07e4",
+      "lean/lakefile.toml": "c55b8fde0e48e1fd70ae70216fee2cf87c8aec2d1e2649714a81cc5b5fc23384",
       "lean/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
       "lean-kernel/Audit.lean": "f9110badd7f60f152dde417e11c7766f00cb6dc6645a9f6f054a46886dd759cc",
       "lean-kernel/Cli/Common.lean": "a06429168fedf0a5997fadeac786ad4d0ca9fc259d2a10fd460a701c51488c8c",
@@ -465,7 +465,7 @@
       "lean-kernel/Protocol/NativeContract.lean": "45395e37434352999eff810e100c0e0de123bc2f22a2ad2b31ac9019d1a1c2a5",
       "lean-kernel/Protocol/Observation.lean": "b2713a9adcc16619367c9034bda56988914785141f00c143a27a558a547ca075",
       "lean-kernel/Protocol/OrdinaryRoot.lean": "477ee9ec590405e6f85474248f017a428dd140d7d84a59804f7112a305b892a7",
-      "lean-kernel/Protocol/Product.lean": "891f52811bd814bc10fe39eb2c4bcf28f19baa897ef39b6d8fa84b9a67988fa1",
+      "lean-kernel/Protocol/Product.lean": "6ad0dbff7a46ad994bad3a5085b272c15377b83c932ab58385a394f5074c1099",
       "lean-kernel/Protocol/Qirf.lean": "7c2f890d6031081ff02910ceaf0eaddfd19a31f5210c5f0aaa62862427eace54",
       "lean-kernel/Protocol/Qmatch.lean": "0162ef9a8783b118d07ce29ebaadf557c9d9fad527813acad3f12a7872e496ee",
       "lean-kernel/Protocol/QmatchV5.lean": "9890d848963f5fd5f31099d791e5efa98e7aabc07b172db9470fe5ca090c7c09",
@@ -1130,7 +1130,7 @@
       "lean-kernel/QleisliKernel.lean": "3b504d2a7e600208a095578476711ab552d6ec734d382dfcd81f750d4cfaa9ba",
       "lean-kernel/Tests.lean": "ec368368df22d30c9da5906c6e1606098f75a64501fc9d0fc75bd6e4d1cb590e",
       "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28",
-      "lean-kernel/lakefile.toml": "2b6e323eefba8aeb0b8f0ec107947a382fd80f4ab3f5530bf252cabecfce326a",
+      "lean-kernel/lakefile.toml": "7ab8d0fde6fb0f3bcefed7a0bc0a698a11c2df20434313aee5f14be929a057be",
       "lean-kernel/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
       "scripts/check_lean_kernel.py": "40a065c515991565781041f290f84f217b3600011feab5ef27512c1fda1d86c9",
       "scripts/check_schema_registry.py": "ff9089e817b9e2b01890eab67b27f6733cf77ae9989827ebcf43a006391ef90b"
