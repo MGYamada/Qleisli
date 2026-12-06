@@ -14,11 +14,12 @@ categories = ["compilers", "science", "command-line-utilities"]
 # Historical validation records and corpus migration studies remain in the
 # complete GitHub source archive.
 # Retain executable fixture sources, migration maps and frozen native inputs.
-# GitHub workflows, actions, and repository review automation are in the complete source archive.
+# GitHub workflows, actions, their adapter tests, and repository review automation are in the complete source archive.
 exclude = [
     "/.github/actions/**",
     "/.github/agents/**",
     "/.github/workflows/**",
+    "/scripts/test_ci_actions.py",
     "/assets/logo-concepts/**",
     "/experimental/**",
     "/corpus/migrations/**",
