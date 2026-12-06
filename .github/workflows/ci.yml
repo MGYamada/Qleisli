@@ -1145,6 +1145,7 @@ jobs:
           name: maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence/maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
       - name: Require exact-commit scoped readiness
+        id: readiness
         env:
           RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}
           RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
@@ -1156,6 +1157,9 @@ jobs:
           RELEASE_PRETAG_ATTEMPT: ${{ vars.QLEISLI_STABLE_PRETAG_ATTEMPT }}
           RELEASE_PRODUCT_VERSION: ${{ needs.changes.outputs.product }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.1 ]]; then
+            export RELEASE_V031_PAIR_OUTPUT="$RUNNER_TEMP/v0.3.1-pre-tag-pair.json"
+          fi
           python3 scripts/check_constitution.py --require-release-ready > "$RUNNER_TEMP/readiness.json"
           cat "$RUNNER_TEMP/readiness.json"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.0 ]]; then
@@ -1167,4 +1171,11 @@ jobs:
         with:
           name: stable-pre-tag-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/stable-pre-tag.json
+          if-no-files-found: error
+      - name: Retain the checked v0.3.1 pre-tag pair
+        if: always() && steps.readiness.outputs.v031_pair_record == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v0.3.1-pre-tag-pair-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v0.3.1-pre-tag-pair.json
           if-no-files-found: error

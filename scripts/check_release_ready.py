@@ -506,13 +506,14 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
     if version == "0.3.1":
         from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
-        from stable_readiness import approved_next_requirements
+        from stable_readiness import approved_next_requirements, previous_next_pair
 
         if context["event"] == "push":
             require(env.get("GITHUB_REF") == "refs/tags/v0.3.1", "release tag and product version differ")
         else:
             require(env.get("GITHUB_REF") == "refs/heads/main", "pre-tag stable readiness requires main")
-        approved = approved_next_requirements(root, base_ref, env.get("RELEASE_APPROVAL_COMMIT"))
+        approval_commit = env.get("RELEASE_APPROVAL_COMMIT")
+        approved = approved_next_requirements(root, base_ref, approval_commit)
         require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
         directory = Path(evidence or env["RELEASE_EVIDENCE"]).resolve()
         require(not directory.is_relative_to(root), "verification receipts must be outside candidate commit")
@@ -521,10 +522,29 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
         maintained_job = needs.pop(MAINTAINED_JOB, {})
         needs.pop("check-stable-companion", None)
         files = receipts(directory, needs, context, snapshot)
-        stdlib = verify_site(root, directory, site_job, context, approved, files["check-distribution"], snapshot)
+        distribution = files["check-distribution"]
+        stdlib = verify_site(root, directory, site_job, context, approved, distribution, snapshot)
         verify_maintained_pair(directory, maintained_job, context, stdlib, snapshot)
+        record = dict(format="qleisli.v031-pre-tag-pair", version=1, context=context, product_version=version,
+                      requirements_base=base_ref, requirements_sha256=digest(approved), approval_commit=approval_commit,
+                      companion_commit=stdlib["companion_commit"], companion_lock_sha256=stdlib["companion_lock_sha256"],
+                      std_manifest_sha256=stdlib["effective_std"]["manifest_sha256"], artifacts_sha256={
+                          "crate": stdlib["crate_sha256"],
+                          "source_archive": digest(distribution["source.tar"]),
+                          "distribution": digest(distribution["distribution.json"]),
+                          "maintained_audit": maintained_job["outputs"]["audit_sha256"],
+                          "site_manifest": site_job["outputs"]["site_manifest_sha256"],
+                      })
+        if context["event"] == "push":
+            previous_next_pair(env, context, record)
         snapshot.unchanged()
         require(hosted_context(root, env) == context, "candidate changed during readiness verification")
+        if context["event"] == "workflow_dispatch" and env.get("RELEASE_V031_PAIR_OUTPUT"):
+            output = Path(env["RELEASE_V031_PAIR_OUTPUT"]).resolve()
+            require(not output.is_relative_to(root), "pre-tag pair record must be outside candidate commit")
+            write_json(output, record)
+            with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+                handle.write("v031_pair_record=true\n")
         raise PacketError("v0.3.1 candidate and companion qualification policy is pending (#703)")
     require(re.fullmatch(r"0\.3\.0(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", version), "gate supports only scoped 0.3.0 product releases")
     expected, raw = requirements(root, base_ref, snapshot, product_version=version)

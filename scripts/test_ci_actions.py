@@ -149,6 +149,15 @@ class CIActions(unittest.TestCase):
                 self.assertIn('scripts/check_qleisli_sources.py --pin "${pair_args[@]}"', producer)
                 self.assertIn(f'scripts/{script} --companion "$companion" "${{pair_args[@]}}"', producer)
 
+    def test_v031_pre_tag_pair_is_retained_only_after_pair_validation(self):
+        readiness = job('release-readiness')
+        self.assertIn('id: readiness', readiness)
+        self.assertIn('export RELEASE_V031_PAIR_OUTPUT="$RUNNER_TEMP/v0.3.1-pre-tag-pair.json"', readiness)
+        retain = readiness.split('Retain the checked v0.3.1 pre-tag pair\n', 1)[1]
+        self.assertIn("if: always() && steps.readiness.outputs.v031_pair_record == 'true'", retain)
+        self.assertIn('name: v0.3.1-pre-tag-pair-${{ github.sha }}-${{ github.run_attempt }}', retain)
+        self.assertIn('path: ${{ runner.temp }}/v0.3.1-pre-tag-pair.json', retain)
+
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.
         source = action(name)

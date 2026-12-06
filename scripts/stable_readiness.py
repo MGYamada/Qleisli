@@ -30,6 +30,7 @@ TOOLS = {"qlirgo", "qlinties", "qlifmt", "qlidoc"}
 WORKFLOW_PATH = ".github/workflows/ci.yml"
 NEXT_REQUIREMENTS = "release/v0.3.1-requirements.json"
 NEXT_REQUIREMENTS_APPROVAL = "release/v0.3.1-requirements-approval.json"
+NEXT_PRE_TAG_PAIR = "v0.3.1-pre-tag-pair"
 
 
 def approved_next_requirements(root, base, approval_commit, *, api=None):
@@ -207,11 +208,32 @@ def timestamp(value):
     return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def artifact_name(context):
-    return f"stable-pre-tag-{context['commit']}-{context['attempt']}"
+def artifact_name(context, name="stable-pre-tag"):
+    return f"{name}-{context['commit']}-{context['attempt']}"
 
 
 def previous_record(env, context, expected, api=None):
+    from check_release_ready import require
+
+    accepted, prior_context = _load_previous_record(env, context, "stable-pre-tag", api)
+    require(accepted == dict(expected, context=prior_context), "pre-tag record does not match this stable release")
+
+
+def previous_next_pair(env, context, expected, api=None):
+    """Tag producers have fresh evidence digests. The prior run has its own."""
+    from check_release_ready import SHA, require
+
+    accepted, prior_context = _load_previous_record(env, context, NEXT_PRE_TAG_PAIR, api)
+    artifacts = accepted.pop("artifacts_sha256", None)
+    require(type(artifacts) is dict and artifacts.keys() == expected["artifacts_sha256"].keys()
+            and all(type(sha) is str and SHA.fullmatch(sha) for sha in artifacts.values()),
+            "pre-tag pair has missing or invalid artifact digests")
+    identity = {key: value for key, value in expected.items() if key != "artifacts_sha256"}
+    require(accepted == dict(identity, context=prior_context),
+            "pre-tag pair does not match the v0.3.1 candidate and approval")
+
+
+def _load_previous_record(env, context, record_name, api):
     """Read trusted Actions metadata and artifact bytes for the configured run/attempt."""
     from check_release_ready import digest, require
 
@@ -242,7 +264,7 @@ def previous_record(env, context, expected, api=None):
             and timestamp(gates[0]["completed_at"]) < timestamp(current["created_at"]),
             "pre-tag release gate did not complete before the tag run")
     prior_context = dict(context, event="workflow_dispatch", run_id=run, attempt=attempt)
-    name = artifact_name(prior_context)
+    name = artifact_name(prior_context, record_name)
     rows = json_object(api(f"{prior}/artifacts?name={name}&per_page=100"), "pre-tag artifacts")
     items = [row for row in rows["artifacts"] if row["name"] == name]
     require(len(items) == 1 and items[0]["expired"] is False, "missing or expired pre-tag record")
@@ -254,7 +276,7 @@ def previous_record(env, context, expected, api=None):
     require(len(archive) == item["size_in_bytes"] and item["digest"] == f"sha256:{digest(archive)}",
             "pre-tag record differs from the Actions artifact")
     with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-        require(bundle.namelist() == ["stable-pre-tag.json"] and
-                bundle.getinfo("stable-pre-tag.json").file_size <= 16384, "invalid pre-tag artifact contents")
-        accepted = json_object(bundle.read("stable-pre-tag.json"), "pre-tag record")
-    require(accepted == dict(expected, context=prior_context), "pre-tag record does not match this stable release")
+        filename = record_name + ".json"
+        require(bundle.namelist() == [filename] and
+                bundle.getinfo(filename).file_size <= 16384, "invalid pre-tag artifact contents")
+        return json_object(bundle.read(filename), "pre-tag record"), prior_context

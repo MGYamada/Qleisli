@@ -184,16 +184,22 @@ class SyntheticRelease(unittest.TestCase):
                     env = dict(self.env, GITHUB_EVENT_NAME=event, RELEASE_APPROVAL_COMMIT=approved)
                     with self.assertRaisesRegex(PacketError, diagnostic):
                         checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=wrong_ref))
-                    site_job = {"result": "success"}
-                    maintained_job = {"result": "success"}
+                    site_job = dict(result="success", outputs=dict(site_manifest_sha256="1" * 64))
+                    maintained_job = dict(result="success", outputs=dict(audit_sha256="2" * 64))
+                    pre_tag = self.evidence / "v0.3.1-pre-tag-pair.json"
+                    outputs = self.evidence / "step-output"
                     env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({
                         "check-versioned-site": site_job, "check-qleisli": maintained_job,
-                    }))
-                    distribution = {"package.crate": b"verified by producer"}
-                    stdlib = {"candidate": self.head}
+                    }), RELEASE_V031_PAIR_OUTPUT=str(pre_tag), GITHUB_OUTPUT=str(outputs))
+                    distribution = {"package.crate": b"verified by producer", "source.tar": b"source archive",
+                                    "distribution.json": b"checked distribution"}
+                    stdlib = dict(candidate=self.head, crate_sha256=checker.digest(distribution["package.crate"]),
+                                  companion_commit="3" * 40, companion_lock_sha256="4" * 64,
+                                  effective_std=dict(manifest_sha256="sha256:" + "5" * 64))
                     with patch("check_release_ready.receipts", return_value={"check-distribution": distribution}), \
                             patch("release_site_readiness.verify_site", return_value=stdlib) as site, \
-                            patch("release_site_readiness.verify_maintained_pair") as maintained:
+                            patch("release_site_readiness.verify_maintained_pair") as maintained, \
+                            patch("stable_readiness.previous_next_pair") as retained:
                         with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
                             checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
                         site.assert_called_once()
@@ -203,6 +209,23 @@ class SyntheticRelease(unittest.TestCase):
                         self.assertEqual(maintained.call_args.args[1:4], (
                             maintained_job, checker.hosted_context(self.root, env), stdlib,
                         ))
+                        if event == "workflow_dispatch":
+                            retained.assert_not_called()
+                            record = json.loads(pre_tag.read_bytes())
+                            self.assertEqual(record["context"], checker.hosted_context(self.root, env))
+                            self.assertEqual(record["approval_commit"], approved)
+                            self.assertEqual(record["requirements_sha256"], checker.digest(requirements))
+                            self.assertEqual(record["artifacts_sha256"]["site_manifest"], "1" * 64)
+                            self.assertEqual(record["artifacts_sha256"]["distribution"],
+                                             checker.digest(distribution["distribution.json"]))
+                            self.assertEqual(outputs.read_text(), "v031_pair_record=true\n")
+                            pre_tag.unlink()
+                        else:
+                            self.assertFalse(pre_tag.exists())
+                            retained.assert_called_once()
+                            actual = retained.call_args.args[2]
+                            self.assertEqual(actual["context"], checker.hosted_context(self.root, env))
+                            self.assertEqual(actual["companion_commit"], stdlib["companion_commit"])
 
         for change in (
             {"product_version": "0.3.0"},
@@ -972,6 +995,40 @@ class SyntheticRelease(unittest.TestCase):
 
 
 class StablePreTagRecord(unittest.TestCase):
+    def test_next_pair_rechecks_identity_with_fresh_tag_digests(self):
+        import stable_readiness as stable
+
+        context = dict(repository="MGYamada/Qleisli", commit="a" * 40, tree="b" * 40,
+                       run_id="17", attempt="1", event="push")
+        prior = dict(context, event="workflow_dispatch", run_id="16", attempt="2")
+        expected = dict(format="qleisli.v031-pre-tag-pair", version=1, context=context,
+                        product_version="0.3.1", requirements_base="1" * 40,
+                        requirements_sha256="2" * 64, approval_commit="3" * 40,
+                        companion_commit="4" * 40, companion_lock_sha256="5" * 64,
+                        std_manifest_sha256="sha256:" + "6" * 64,
+                        artifacts_sha256=dict(crate="7" * 64, site_manifest="8" * 64))
+        record = dict(expected, context=prior, artifacts_sha256=dict(crate="9" * 64, site_manifest="0" * 64))
+        with patch("stable_readiness._load_previous_record", return_value=(copy.deepcopy(record), prior)) as load:
+            env = dict(RELEASE_PRETAG_RUN_ID="16", RELEASE_PRETAG_ATTEMPT="2")
+            stable.previous_next_pair(env, context, expected)
+            load.assert_called_once_with(env, context, "v0.3.1-pre-tag-pair", None)
+            for updates, diagnostic in (
+                ({"context": dict(prior, tree="0" * 40)}, "does not match"),
+                ({"context": dict(prior, attempt="1")}, "does not match"),
+                ({"product_version": "0.3.0"}, "does not match"),
+                ({"requirements_base": "0" * 40}, "does not match"),
+                ({"requirements_sha256": "0" * 64}, "does not match"),
+                ({"approval_commit": "0" * 40}, "does not match"),
+                ({"companion_commit": "0" * 40}, "does not match"),
+                ({"companion_lock_sha256": "0" * 64}, "does not match"),
+                ({"artifacts_sha256": {"crate": "0" * 64}}, "missing or invalid artifact digests"),
+                ({"artifacts_sha256": {"crate": "invalid", "site_manifest": "0" * 64}},
+                 "missing or invalid artifact digests"),
+            ):
+                with self.subTest(changes=updates), self.assertRaisesRegex(PacketError, diagnostic):
+                    load.return_value = dict(record, **updates), prior
+                    stable.previous_next_pair(env, context, expected)
+
     def test_prior_attempt_and_artifact_must_match_even_for_a_successful_tag(self):
         import zipfile
         import stable_readiness as stable
@@ -1007,6 +1064,7 @@ class StablePreTagRecord(unittest.TestCase):
             ("0.3.0", "pre-tag record does not match", {"supplement_sha256": "0" * 64}),
             ("0.3.0", "pre-tag record does not match", {"companion_commit": "0" * 40}),
             ("0.3.0", "missing or expired pre-tag", {"expired": True}),
+            ("0.3.0", "pre-tag release gate did not complete", {"gate_conclusion": "failure"}),
         ):
             with self.subTest(product=product, change=configure):
                 record = dict(tag, context=prior, product_version=product)
@@ -1019,6 +1077,9 @@ class StablePreTagRecord(unittest.TestCase):
                                             size_in_bytes=len(blob), digest=f"sha256:{checker.digest(blob)}",
                                             workflow_run=dict(id=16, head_sha=commit))])
                 entries = dict(endpoints)
+                if "gate_conclusion" in configure:
+                    entries[f"{previous}/attempts/2/jobs?per_page=100"] = dict(jobs=[
+                        dict(name="release-readiness", conclusion=configure["gate_conclusion"], completed_at=done)])
                 entries[f"{previous}/artifacts?name={name}&per_page=100"] = rows
                 entries[f"{base}/artifacts/50/zip"] = blob
 
