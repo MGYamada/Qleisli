@@ -635,8 +635,13 @@ jobs:
     if: >-
       needs.changes.outputs.profile == 'full' &&
       (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (needs.changes.outputs.product == '0.3.1' &&
+      ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
     runs-on: ubuntu-latest
+    outputs:
+      audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -666,6 +671,8 @@ jobs:
           python3 -B scripts/check_qleisli_sources.py --companion "$companion" \
             --package-report "$RUNNER_TEMP/maintained-package/qleisli-distribution.json" \
             --kernel "$QLEISLI_KERNEL" --output "$RUNNER_TEMP/maintained-qleisli.json"
+          digest=$(sha256sum "$RUNNER_TEMP/maintained-qleisli.json" | cut -d' ' -f1)
+          echo "audit_sha256=$digest" >> "$GITHUB_OUTPUT"
       - name: Retain the checked source inventory and paired tool identities
         if: always() && (steps.maintained-audit.outcome == 'success' || steps.maintained-audit.outcome == 'failure')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -1073,7 +1080,7 @@ jobs:
   release-readiness:
     # A later gate: never make a producer depend on its own aggregate result.
     if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
-    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site]
+    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site, check-qleisli]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1100,6 +1107,12 @@ jobs:
         with:
           name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Download the same-run maintained source audit
+        if: needs.changes.outputs.product == '0.3.1'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence/maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
       - name: Require exact-commit scoped readiness
         env:
           RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}

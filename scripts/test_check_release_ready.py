@@ -94,6 +94,55 @@ class MaintainerApproval(unittest.TestCase):
             verify_next_approval(dict(approval, record="https://example.com/approval"))
 
 
+class MaintainedPair(unittest.TestCase):
+    def test_release_requires_the_same_audited_candidate_and_companion(self):
+        from release_site_readiness import verify_maintained_pair
+
+        context = dict(commit="a" * 40, tree="b" * 40, attempt="2", run_id="9",
+                       event="workflow_dispatch", repository="MGYamada/Qleisli")
+        stdlib = dict(package_report_sha256="c" * 64, crate_sha256="d" * 64,
+                      companion_commit="e" * 40, companion_version="0.3.1",
+                      companion_lock_sha256="f" * 64, linked_lock_sha256="1" * 64,
+                      effective_std=dict(version="0.3.1", manifest_sha256="2" * 64))
+        audit = dict(format="qleisli.maintained-source-audit", version=1, status="passed",
+                     product_version="0.3.1", context=context, **stdlib,
+                     candidate=dict(commit=context["commit"], tree=context["tree"], clean=True))
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary)
+            directory = evidence / f"maintained-qleisli-{context['commit']}-{context['attempt']}"
+            directory.mkdir()
+            path = directory / "maintained-qleisli.json"
+
+            def receipt(value):
+                raw = encoded(value)
+                path.write_bytes(raw)
+                return dict(result="success", outputs=dict(audit_sha256=checker.digest(raw)))
+
+            job = receipt(audit)
+            verify_maintained_pair(evidence, job, context, stdlib, checker.Snapshot())
+            with self.assertRaisesRegex(PacketError, "missing checked same-run"):
+                verify_maintained_pair(evidence, {"result": "skipped"}, context, stdlib, checker.Snapshot())
+            receipt(dict(audit, status="failed"))
+            with self.assertRaisesRegex(PacketError, "trusted producer digest"):
+                verify_maintained_pair(evidence, job, context, stdlib, checker.Snapshot())
+            for changes, diagnostic in (
+                ({"version": True}, "unknown or failed"),
+                ({"product_version": "0.3.0"}, "unknown or failed"),
+                ({"context": dict(context, attempt="1")}, "different candidate or run"),
+                ({"candidate": dict(audit["candidate"], tree="3" * 40)}, "different candidate or run"),
+                ({"package_report_sha256": "3" * 64}, "different package_report_sha256"),
+                ({"crate_sha256": "3" * 64}, "different crate_sha256"),
+                ({"companion_commit": "3" * 40}, "different companion_commit"),
+                ({"companion_version": "0.3.0"}, "different companion_version"),
+                ({"companion_lock_sha256": "3" * 64}, "different companion_lock_sha256"),
+                ({"linked_lock_sha256": "3" * 64}, "different linked_lock_sha256"),
+                ({"effective_std": dict(version="0.3.0")}, "different effective_std"),
+            ):
+                with self.subTest(changes=changes), self.assertRaisesRegex(PacketError, diagnostic):
+                    verify_maintained_pair(evidence, receipt(dict(audit, **changes)), context, stdlib,
+                                           checker.Snapshot())
+
+
 class SyntheticRelease(unittest.TestCase):
     def test_stable_does_not_accept_a_beta_only_requirements_base(self):
         self.write('Cargo.toml', b'[package]\nname="qleisli"\nversion="0.3.0"\n')
@@ -136,15 +185,24 @@ class SyntheticRelease(unittest.TestCase):
                     with self.assertRaisesRegex(PacketError, diagnostic):
                         checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=wrong_ref))
                     site_job = {"result": "success"}
-                    env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({"check-versioned-site": site_job}))
+                    maintained_job = {"result": "success"}
+                    env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({
+                        "check-versioned-site": site_job, "check-qleisli": maintained_job,
+                    }))
                     distribution = {"package.crate": b"verified by producer"}
+                    stdlib = {"candidate": self.head}
                     with patch("check_release_ready.receipts", return_value={"check-distribution": distribution}), \
-                            patch("release_site_readiness.verify_site") as site:
+                            patch("release_site_readiness.verify_site", return_value=stdlib) as site, \
+                            patch("release_site_readiness.verify_maintained_pair") as maintained:
                         with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
                             checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
                         site.assert_called_once()
                         self.assertEqual(site.call_args.args[2:6], (site_job, checker.hosted_context(self.root, env),
                                                                     requirements, distribution))
+                        maintained.assert_called_once()
+                        self.assertEqual(maintained.call_args.args[1:4], (
+                            maintained_job, checker.hosted_context(self.root, env), stdlib,
+                        ))
 
         for change in (
             {"product_version": "0.3.0"},

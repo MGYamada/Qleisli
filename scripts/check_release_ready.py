@@ -505,7 +505,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     snapshot = Snapshot()
     version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
     if version == "0.3.1":
-        from release_site_readiness import JOB as SITE_JOB, verify_site
+        from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
         from stable_readiness import approved_next_requirements
 
         if context["event"] == "push":
@@ -518,9 +518,11 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
         require(not directory.is_relative_to(root), "verification receipts must be outside candidate commit")
         needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
         site_job = needs.pop(SITE_JOB, {})
+        maintained_job = needs.pop(MAINTAINED_JOB, {})
         needs.pop("check-stable-companion", None)
         files = receipts(directory, needs, context, snapshot)
-        verify_site(root, directory, site_job, context, approved, files["check-distribution"], snapshot)
+        stdlib = verify_site(root, directory, site_job, context, approved, files["check-distribution"], snapshot)
+        verify_maintained_pair(directory, maintained_job, context, stdlib, snapshot)
         snapshot.unchanged()
         require(hosted_context(root, env) == context, "candidate changed during readiness verification")
         raise PacketError("v0.3.1 candidate and companion qualification policy is pending (#703)")
@@ -551,6 +553,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
     companion_job = needs.pop("check-stable-companion", {})
     needs.pop("check-versioned-site", None)
+    needs.pop("check-qleisli", None)
     files = receipts(directory, needs, context, snapshot)
     proof_files = files["check-lean"]
     require(proof_files.keys() == {"constitution.json"}, "missing live constitutional proof receipt")

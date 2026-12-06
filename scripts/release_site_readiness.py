@@ -11,6 +11,7 @@ from check_release_ready import COMMIT, SHA, archive_bytes, digest, require
 
 VERSION = "0.3.1"
 JOB = "check-versioned-site"
+MAINTAINED_JOB = "check-qleisli"
 
 
 def artifact_name(context):
@@ -92,3 +93,24 @@ def verify_site(root, evidence, job, context, approved, distribution, snapshot):
             == (pin["commit"], pin["version"], pin["lock_sha256"]),
             "stdlib API used a different approved companion")
     verify_package(root, distribution, identity, stdlib, snapshot)
+    return stdlib
+
+
+def verify_maintained_pair(evidence, job, context, stdlib, snapshot):
+    expected = job.get("outputs", {}).get("audit_sha256")
+    require(job.get("result") == "success" and type(expected) is str and SHA.fullmatch(expected),
+            "missing checked same-run maintained source audit")
+    directory = evidence / f"maintained-qleisli-{context['commit']}-{context['attempt']}"
+    raw = snapshot.read(directory, "maintained-qleisli.json")
+    require(digest(raw) == expected, "maintained source audit differs from the trusted producer digest")
+    audit = json_object(raw, "maintained source audit")
+    require(audit.get("format") == "qleisli.maintained-source-audit"
+            and type(audit.get("version")) is int and audit["version"] == 1
+            and audit.get("status") == "passed" and audit.get("product_version") == VERSION,
+            "unknown or failed maintained source audit")
+    require(audit.get("context") == context and audit.get("candidate") ==
+            dict(commit=context["commit"], tree=context["tree"], clean=True),
+            "maintained source audit is for a different candidate or run")
+    for name in ("package_report_sha256", "crate_sha256", "companion_commit", "companion_version",
+                 "companion_lock_sha256", "linked_lock_sha256", "effective_std"):
+        require(audit.get(name) == stdlib[name], f"maintained source audit used a different {name}")

@@ -387,6 +387,10 @@ def main():
         require_same_candidate(root, identity, context)
         if context is not None:
             result["context"] = context
+        if args.package_report is not None:
+            digest = file_digest(args.package_report)
+            require(digest == os.environ.get("PACKAGE_REPORT_SHA256"), "package report changed during the audit")
+            result["package_report_sha256"] = digest
         write_json(args.output, result)
         return 0 if result["status"] == "passed" else 1
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as failure:

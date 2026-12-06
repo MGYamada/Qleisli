@@ -574,7 +574,8 @@ their checks are available.
 
 
 The `check-qleisli` job runs for full-profile pull requests and pushes to
-`main`. It uses the checked package from the same run and a native checker
+`main`, and for v0.3.1 pre-tag and tagged release checks. It uses the checked
+package from the same run and a native checker
 built and audited from the candidate checkout. The job links the pinned
 qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
 Version changes require a compatible entry in that pin file. The existing
@@ -585,6 +586,9 @@ each maintained manifest in `stdlib/` and `examples/`. Its report records
 every input path, excluded source trees, embedded std, tool hashes and the
 qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
+The v0.3.1 release gate compares the audit with the site input receipt from
+the same run and attempt. It checks the package producer digest, exact crate,
+original and linked companion locks, and the effective bundled std identity.
 
 The `check-stdlib-api` job independently uses that same pinned companion and
 candidate package. It checks the effective bundled `std` with the candidate's
