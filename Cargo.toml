@@ -32,6 +32,7 @@ exclude = [
     "/release/beta-companion-evidence.md",
     "/release/stable-*.json",
     "/release/stable-requirements-review.md",
+    "/release/v0.3.1-requirements-review.md",
     "/release/v0.3.0-evidence/**",
     "/tests/fixtures/authoring_sessions/qmatch-source-coupling-v030/catalog.json.xz",
     "/tests/fixtures/**/*.gz",
