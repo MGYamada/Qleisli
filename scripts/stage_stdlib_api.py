@@ -149,8 +149,8 @@ def generate(root, binaries, kernel, companion, compiler, identity, stage):
                 public_declarations=declarations, signature_probes=probes)
 
 
-def stage(root, companion, kernel, crate, package_report, output):
-    compiler, pin = selected_pair(root)
+def stage(root, companion, kernel, crate, package_report, output, *, approved_release=False):
+    compiler, pin = selected_pair(root, approved_release=approved_release)
     base, context, crate = qualification_inputs(root, crate, package_report)
     output = output.parent.resolve() / output.name
     require(not output.resolve().is_relative_to(root) and not output.is_symlink() and not output.exists(),
@@ -180,6 +180,7 @@ def stage(root, companion, kernel, crate, package_report, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--approved-release-pair", action="store_true")
     parser.add_argument("--companion", required=True, type=Path)
     parser.add_argument("--kernel", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
@@ -189,7 +190,7 @@ def main():
     args = parser.parse_args()
     try:
         receipt = stage(args.root.resolve(), args.companion.resolve(), args.kernel.resolve(),
-                        args.crate, args.package_report, args.output)
+                        args.crate, args.package_report, args.output, approved_release=args.approved_release_pair)
         count = sum(map(len, receipt["public_declarations"].values()))
         print(f"Staged {count} public declarations in {receipt['source_count']} std modules")
         return 0

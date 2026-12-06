@@ -72,6 +72,21 @@ def approved_next_requirements(root, base, approval_commit, *, api=None):
     return raw
 
 
+def approved_next_companion(raw, candidate):
+    from check_release_ready import COMMIT, SHA, require
+
+    requirements = json_object(raw, "approved release requirements")
+    require(requirements.get("candidate") == candidate,
+            "approved v0.3.1 companion is for a different Qleisli candidate")
+    pin = requirements.get("companion")
+    require(type(pin) is dict and pin.keys() == {"commit", "version", "lock_sha256"}
+            and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"])
+            and pin["version"] == "0.3.1"
+            and type(pin["lock_sha256"]) is str and SHA.fullmatch(pin["lock_sha256"]),
+            "missing approved exact v0.3.1 companion")
+    return pin
+
+
 def verify_next_approval(approval, *, api=None):
     from check_release_ready import require
 

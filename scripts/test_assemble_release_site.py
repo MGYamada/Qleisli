@@ -127,7 +127,7 @@ class VersionedSite(unittest.TestCase):
                       package_report_sha256=package_report, crate={"sha256": digest(crate)})
         distribution = {"distribution.json": json.dumps(report).encode(), "package.crate": crate, "source.tar": b"archive"}
         pin = dict(commit="c" * 40, version="0.3.1", lock_sha256="d" * 64)
-        approved = json.dumps(dict(companion=pin)).encode()
+        approved = json.dumps(dict(candidate=self.identity, companion=pin)).encode()
         stdlib = dict(format="qleisli.stdlib-api-reference", version=1, status="passed", qualification="non-registry",
                       product_version="0.3.1", candidate=exact_candidate, context=context,
                       package_report_sha256=package_report, crate_sha256=digest(crate),
@@ -159,7 +159,11 @@ class VersionedSite(unittest.TestCase):
         with self.assertRaisesRegex(PacketError, "different crate"):
             validate(job, distribution | {"package.crate": b"alternate package"})
         with self.assertRaisesRegex(PacketError, "different approved companion"):
-            validate(job, requirements=json.dumps(dict(companion=pin | {"lock_sha256": "0" * 64})).encode())
+            validate(job, requirements=json.dumps(dict(candidate=self.identity,
+                                                        companion=pin | {"lock_sha256": "0" * 64})).encode())
+        with self.assertRaisesRegex(PacketError, "different Qleisli candidate"):
+            validate(job, requirements=json.dumps(dict(candidate=dict(self.identity, tree="0" * 40),
+                                                        companion=pin)).encode())
         with self.assertRaisesRegex(PacketError, "different package producer report"):
             validate(publish_receipts(dict(stdlib, package_report_sha256="0" * 64), qptl))
         with self.assertRaisesRegex(PacketError, "different candidate or run"):

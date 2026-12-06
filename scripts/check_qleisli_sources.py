@@ -227,8 +227,18 @@ def audit_maintained(root, binaries, kernel, companion, linter):
                 effective_std=effective_std)
 
 
-def selected_pair(root):
+def selected_pair(root, *, approved_release=False):
     compiler = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
+    if approved_release:
+        from stable_readiness import approved_next_companion, approved_next_requirements
+
+        require(compiler == "0.3.1", "the reviewed companion selector requires Qleisli v0.3.1")
+        candidate = clean_candidate(root)
+        identity = dict(product_version=compiler, commit=candidate["commit"], tree=candidate["tree"])
+        approved = approved_next_requirements(root, os.environ.get("RELEASE_TRUSTED_BASE"),
+                                              os.environ.get("RELEASE_APPROVAL_COMMIT"))
+        return compiler, dict(approved_next_companion(approved, identity), linter="qlilint")
+
     config = tomllib.loads((root / PIN).read_text())
     pin = config["pair"].get(compiler)
     require(config["format"] == 1 and pin is not None,
@@ -315,6 +325,8 @@ def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, na
         require(lockfile.read_bytes() == original_lock, "archived companion lock differs")
         target = work / "target"
         env = dict(os.environ, QLEISLI_KERNEL=str(kernel), CARGO_TARGET_DIR=str(target))
+        env.pop("GH_TOKEN", None)
+        env.pop("GITHUB_TOKEN", None)
         cargo = ["cargo", "--config", "patch.crates-io.qleisli.path=" + json.dumps(str(package))]
         if source_locked_compiler(lock, compiler):
             require(pin["version"] == compiler, "pre-publication companion and compiler versions must match")
@@ -385,6 +397,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--pin", action="store_true")
+    parser.add_argument("--approved-release-pair", action="store_true")
     parser.add_argument("--companion", type=Path)
     package = parser.add_mutually_exclusive_group()
     package.add_argument("--crate", type=Path)
@@ -394,7 +407,7 @@ def main():
     args = parser.parse_args()
     try:
         root = args.root.resolve()
-        compiler, pin = selected_pair(root)
+        compiler, pin = selected_pair(root, approved_release=args.approved_release_pair)
         if args.pin:
             print(pin["commit"])
             return 0

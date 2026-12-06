@@ -7,7 +7,8 @@ import tomllib
 
 from assemble_release_site import RECEIPT, check_retained_release, read_stdlib_reference, validate_qptl
 from check_ratification_packet import json_object
-from check_release_ready import COMMIT, SHA, archive_bytes, digest, require
+from check_release_ready import SHA, archive_bytes, digest, require
+from stable_readiness import approved_next_companion
 
 VERSION = "0.3.1"
 JOB = "check-versioned-site"
@@ -83,12 +84,7 @@ def verify_site(root, evidence, job, context, approved, distribution, snapshot):
 
     stdlib = read_stdlib_reference(snapshot.read(directory, "stdlib-reference.json"),
                                    site["inputs"]["stdlib-markdown"], identity, context)
-    pin = json_object(approved, "approved release requirements").get("companion")
-    require(type(pin) is dict and pin.keys() == {"commit", "version", "lock_sha256"}
-            and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"])
-            and pin["version"] == VERSION
-            and type(pin["lock_sha256"]) is str and SHA.fullmatch(pin["lock_sha256"]),
-            "missing approved exact v0.3.1 companion")
+    pin = approved_next_companion(approved, identity)
     require((stdlib.get("companion_commit"), stdlib.get("companion_version"), stdlib.get("companion_lock_sha256"))
             == (pin["commit"], pin["version"], pin["lock_sha256"]),
             "stdlib API used a different approved companion")

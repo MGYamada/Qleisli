@@ -573,13 +573,15 @@ explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
 
-The `check-qleisli` job runs for full-profile pull requests and pushes to
-`main`, and for v0.3.1 pre-tag and tagged release checks. It uses the checked
-package from the same run and a native checker
-built and audited from the candidate checkout. The job links the pinned
-qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
-Version changes require a compatible entry in that pin file. The existing
-entry qualifies development builds whose Cargo version is 0.3.0.
+The `check-qleisli` job uses the checked package from the same run and a
+native checker built and audited from the candidate checkout. Development
+builds whose Cargo version is 0.3.0 link the qlirgo source and lock pinned
+in `qleisli-companion.toml`. For v0.3.1, the maintained-source audit and
+stdlib API jobs run during pre-tag and tagged release checks with the
+independently approved companion. The reviewed criteria bind the product
+version, Qleisli commit and tree, and the exact qlirgo commit and lock
+digest. The core branch checks also run on v0.3.1 pull requests and main
+pushes while that release approval is being prepared.
 For the aligned v0.3.1 pre-publication pair, qlirgo can pin a lock with a local
 Qleisli dependency. Cargo resolves it through the checked crate override
 using `--locked`, and the qualification preserves the lock bytes exactly.
@@ -1061,7 +1063,9 @@ fresh tag-run producers. An expired or mismatched record fails the gate.
 The v0.3.1 gate accepts pre-tag requests from `main` and tag evidence for
 `v0.3.1`. Caller configuration selects two exact Git commits, each distinct
 from the release candidate. The requirements base holds
-`release/v0.3.1-requirements.json`.
+`release/v0.3.1-requirements.json`. Its `candidate` object contains
+`product_version`, `commit`, and `tree`. Its `companion` object contains
+`version`, `commit`, and `lock_sha256`.
 The separate `QLEISLI_RELEASE_APPROVAL_COMMIT` holds
 `release/v0.3.1-requirements-approval.json` with format
 `qleisli.stable-requirements-approval` and schema version 1. The record

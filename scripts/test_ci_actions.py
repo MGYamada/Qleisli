@@ -137,6 +137,18 @@ class CIActions(unittest.TestCase):
                 self.assertIn('path: ${{ runner.temp }}/release-evidence/' + name, step)
         self.assertIn('audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}', job('check-qleisli'))
 
+    def test_v031_release_producers_select_only_the_reviewed_pair(self):
+        for name, script in (('check-qleisli', 'check_qleisli_sources.py'),
+                             ('check-stdlib-api', 'stage_stdlib_api.py')):
+            with self.subTest(job=name):
+                producer = job(name)
+                self.assertIn("needs.changes.outputs.product != '0.3.1'", producer)
+                self.assertIn("github.ref == 'refs/tags/v0.3.1'", producer)
+                self.assertIn('RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}', producer)
+                self.assertIn('pair_args=(--approved-release-pair)', producer)
+                self.assertIn('scripts/check_qleisli_sources.py --pin "${pair_args[@]}"', producer)
+                self.assertIn(f'scripts/{script} --companion "$companion" "${{pair_args[@]}}"', producer)
+
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.
         source = action(name)
