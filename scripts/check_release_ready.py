@@ -497,6 +497,29 @@ def artifacts(root, files, context, version, snapshot, identities=IDENTITIES):
     return dist["package.crate"], crate, kernels
 
 
+def constitution_result(root, base_ref, snapshot):
+    from check_constitution import check_constitution
+
+    ledger = snapshot.read(root, LEDGER)
+    result = check_constitution(root, base_ref=base_ref)
+    require(type(result) is dict and result.get("ledger_sha256") == digest(ledger),
+            "constitutional verifier validated different ledger bytes")
+    return ledger, result
+
+
+def verify_producer_artifacts(root, files, context, version, snapshot, result, identities):
+    proof_files = files["check-lean"]
+    require(proof_files.keys() == {"constitution.json"}, "missing live constitutional proof receipt")
+    proof = json_object(proof_files["constitution.json"], "constitutional receipt")
+    envelope(proof, "release-constitution", {"context", "ledger_sha256", "result"})
+    require(proof["context"] == context and proof["ledger_sha256"] == digest(snapshot.read(root, LEDGER)),
+            "stale constitutional replay")
+    require(proof["result"] == dict(result, mode="current-Lean-replay"), "source-only or mismatched guarantee replay")
+    for job in set(SUITES) - {*NATIVE_JOBS, "check-lean", "check-distribution", "check-rust", "check-rust-msrv"}:
+        require(not files[job], f"{job}: unexpected evidence files")
+    return artifacts(root, files, context, version, snapshot, identities)
+
+
 def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     env = dict(os.environ if env is None else env)
     require(base_ref is not None, "release readiness requires caller-selected trusted base and hosted evidence context; admission is not release approval")
@@ -506,7 +529,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
     if version == "0.3.1":
         from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
-        from stable_readiness import approved_next_requirements, previous_next_pair
+        from stable_readiness import approved_next_requirements, previous_next_pair, verify_next_main
 
         if context["event"] == "push":
             require(env.get("GITHUB_REF") == "refs/tags/v0.3.1", "release tag and product version differ")
@@ -514,6 +537,8 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
             require(env.get("GITHUB_REF") == "refs/heads/main", "pre-tag stable readiness requires main")
         approval_commit = env.get("RELEASE_APPROVAL_COMMIT")
         approved = approved_next_requirements(root, base_ref, approval_commit)
+        require(not version_plan(root, version), "product versions are not synchronized")
+        _, constitution = constitution_result(root, base_ref, snapshot)
         require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
         directory = Path(evidence or env["RELEASE_EVIDENCE"]).resolve()
         require(not directory.is_relative_to(root), "verification receipts must be outside candidate commit")
@@ -522,6 +547,8 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
         maintained_job = needs.pop(MAINTAINED_JOB, {})
         needs.pop("check-stable-companion", None)
         files = receipts(directory, needs, context, snapshot)
+        identities = dict(IDENTITIES, native_protocol="qleisli.native-result 4")
+        _, _, kernels = verify_producer_artifacts(root, files, context, version, snapshot, constitution, identities)
         distribution = files["check-distribution"]
         stdlib = verify_site(root, directory, site_job, context, approved, distribution, snapshot)
         verify_maintained_pair(directory, maintained_job, context, stdlib, snapshot)
@@ -532,11 +559,15 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
                           "crate": stdlib["crate_sha256"],
                           "source_archive": digest(distribution["source.tar"]),
                           "distribution": digest(distribution["distribution.json"]),
+                          "linux_checker": kernels["x86_64-unknown-linux-gnu"],
+                          "apple_silicon_checker": kernels["aarch64-apple-darwin"],
                           "maintained_audit": maintained_job["outputs"]["audit_sha256"],
                           "site_manifest": site_job["outputs"]["site_manifest_sha256"],
                       })
         if context["event"] == "push":
             previous_next_pair(env, context, record)
+        else:
+            verify_next_main(context)
         snapshot.unchanged()
         require(hosted_context(root, env) == context, "candidate changed during readiness verification")
         if context["event"] == "workflow_dispatch" and env.get("RELEASE_V031_PAIR_OUTPUT"):
@@ -560,11 +591,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     if context["event"] == "push":
         require(env["GITHUB_REF"] == f"refs/tags/v{version}", "release tag and product version differ")
     require(not version_plan(root, version), "product versions are not synchronized")
-    from check_constitution import check_constitution
-    ledger_bytes = snapshot.read(root, LEDGER)
-    result = check_constitution(root, base_ref=base_ref)
-    require(type(result) is dict and result.get("ledger_sha256") == digest(ledger_bytes),
-            "constitutional verifier validated different ledger bytes")
+    ledger_bytes, result = constitution_result(root, base_ref, snapshot)
     ledger = json_object(ledger_bytes, LEDGER)
     accepted = acceptance(root, expected, raw, snapshot, ledger, path=acceptance_path, identities=identities)
     require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
@@ -575,15 +602,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     needs.pop("check-versioned-site", None)
     needs.pop("check-qleisli", None)
     files = receipts(directory, needs, context, snapshot)
-    proof_files = files["check-lean"]
-    require(proof_files.keys() == {"constitution.json"}, "missing live constitutional proof receipt")
-    proof = json_object(proof_files["constitution.json"], "constitutional receipt")
-    envelope(proof, "release-constitution", {"context", "ledger_sha256", "result"})
-    require(proof["context"] == context and proof["ledger_sha256"] == digest(snapshot.read(root, LEDGER)), "stale constitutional replay")
-    require(proof["result"] == dict(result, mode="current-Lean-replay"), "source-only or mismatched guarantee replay")
-    for job in set(SUITES) - {*NATIVE_JOBS, "check-lean", "check-distribution", "check-rust", "check-rust-msrv"}:
-        require(not files[job], f"{job}: unexpected evidence files")
-    crate_bytes, crate, kernels = artifacts(root, files, context, version, snapshot, identities)
+    crate_bytes, crate, kernels = verify_producer_artifacts(root, files, context, version, snapshot, result, identities)
     pre_tag = None
     if stable:
         companion_path = directory / f"stable-companion-{context['commit']}-{context['attempt']}"

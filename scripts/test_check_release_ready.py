@@ -166,7 +166,10 @@ class SyntheticRelease(unittest.TestCase):
         self.head = self.commit()
         self.env["GITHUB_REF"] = "refs/heads/main"
         self.env["GITHUB_SHA"] = self.head
-        with patch("stable_readiness.github", return_value=encoded(next_owner_comment(approval))) as api:
+        main = dict(ref="refs/heads/main", object=dict(type="commit", sha=self.head))
+        responses = {"repos/MGYamada/Qleisli/issues/comments/1": next_owner_comment(approval),
+                     "repos/MGYamada/Qleisli/git/ref/heads/main": main}
+        with patch("stable_readiness.github", side_effect=lambda path: encoded(responses[path])) as api:
             self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
             api.assert_called_once_with("repos/MGYamada/Qleisli/issues/comments/1")
             with self.assertRaisesRegex(PacketError, "exact trusted approval commit"):
@@ -188,18 +191,45 @@ class SyntheticRelease(unittest.TestCase):
                     maintained_job = dict(result="success", outputs=dict(audit_sha256="2" * 64))
                     pre_tag = self.evidence / "v0.3.1-pre-tag-pair.json"
                     outputs = self.evidence / "step-output"
-                    env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({
+                    self.env.update(GITHUB_EVENT_NAME=event, GITHUB_REF=right_ref)
+                    self.refresh_receipts(version="0.3.1", protocol="qleisli.native-result 4")
+                    extra_jobs = {
                         "check-versioned-site": site_job, "check-qleisli": maintained_job,
-                    }), RELEASE_V031_PAIR_OUTPUT=str(pre_tag), GITHUB_OUTPUT=str(outputs))
-                    distribution = {"package.crate": b"verified by producer", "source.tar": b"source archive",
-                                    "distribution.json": b"checked distribution"}
+                    }
+                    env = dict(env, GITHUB_REF=right_ref, RELEASE_V031_PAIR_OUTPUT=str(pre_tag),
+                               GITHUB_OUTPUT=str(outputs))
+                    distribution = self.payloads["check-distribution"]
                     stdlib = dict(candidate=self.head, crate_sha256=checker.digest(distribution["package.crate"]),
                                   companion_commit="3" * 40, companion_lock_sha256="4" * 64,
                                   effective_std=dict(manifest_sha256="sha256:" + "5" * 64))
-                    with patch("check_release_ready.receipts", return_value={"check-distribution": distribution}), \
+                    with patch.object(checker, "version_plan", return_value={}), \
+                            patch("check_constitution.check_constitution", return_value=self.constitution_result()), \
                             patch("release_site_readiness.verify_site", return_value=stdlib) as site, \
                             patch("release_site_readiness.verify_maintained_pair") as maintained, \
                             patch("stable_readiness.previous_next_pair") as retained:
+                        if event == "workflow_dispatch":
+                            proof_files = self.payloads["check-lean"]
+                            live = proof_files["constitution.json"]
+                            source_only = json.loads(live)
+                            source_only["result"]["mode"] = "source-identity-only"
+                            proof_files["constitution.json"] = encoded(source_only)
+                            self.refresh_job("check-lean")
+                            with self.assertRaisesRegex(PacketError, "source-only or mismatched guarantee replay"):
+                                checker.check(self.root, base_ref=base, evidence=self.evidence, env=dict(
+                                    env, RELEASE_NEEDS_JSON=json.dumps(self.needs | extra_jobs)))
+                            self.assertFalse(pre_tag.exists())
+                            site.assert_not_called()
+                            proof_files["constitution.json"] = live
+                            self.refresh_job("check-lean")
+                        env["RELEASE_NEEDS_JSON"] = json.dumps(self.needs | extra_jobs)
+                        if event == "workflow_dispatch":
+                            main["object"]["sha"] = base
+                            with self.assertRaisesRegex(PacketError, "no longer the tip of main"):
+                                checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                            self.assertFalse(pre_tag.exists())
+                            main["object"]["sha"] = self.head
+                            site.reset_mock()
+                            maintained.reset_mock()
                         with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
                             checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
                         site.assert_called_once()
@@ -218,6 +248,9 @@ class SyntheticRelease(unittest.TestCase):
                             self.assertEqual(record["artifacts_sha256"]["site_manifest"], "1" * 64)
                             self.assertEqual(record["artifacts_sha256"]["distribution"],
                                              checker.digest(distribution["distribution.json"]))
+                            for key in ("apple_silicon_checker", "linux_checker"):
+                                self.assertEqual(record["artifacts_sha256"][key],
+                                                 checker.digest(b"SYNTHETIC NOT EXECUTABLE"))
                             self.assertEqual(outputs.read_text(), "v031_pair_record=true\n")
                             pre_tag.unlink()
                         else:
@@ -342,7 +375,7 @@ class SyntheticRelease(unittest.TestCase):
     def directory(self, job):
         return self.evidence / f'release-receipt-{job}-{self.head}-2'
 
-    def refresh_receipts(self):
+    def refresh_receipts(self, *, version="0.3.0-alpha", protocol=checker.IDENTITIES["native_protocol"]):
         self.env['GITHUB_SHA'] = self.head
         self.context = checker.hosted_context(self.root, self.env)
         self.needs = {'changes': dict(result='success', outputs=dict(profile='full', proof_lane='full', head=self.head))}
@@ -362,24 +395,24 @@ class SyntheticRelease(unittest.TestCase):
                      ledger_sha256=self.ref(checker.LEDGER)['sha256'], result=dict(self.constitution_result(), mode='current-Lean-replay'))
         self.payloads['check-lean']['constitution.json'] = encoded(proof)
         crate = archive({'Cargo.toml': (self.root/'Cargo.toml').read_bytes(),
-                         '.cargo_vcs_info.json': encoded({'git': {'sha1': self.head}})}, 'qleisli-0.3.0-alpha/')
+                         '.cargo_vcs_info.json': encoded({'git': {'sha1': self.head}})}, f'qleisli-{version}/')
         report = dict(format='qleisli.distribution-validation', version=2, status='passed',
                       archive_rust=rust_artifacts.archive_evidence(self.rust_inputs['check-rust']),
-                      candidate=dict(commit=self.head, tree=self.context['tree'], clean=True), package=dict(version='0.3.0-alpha'),
-                      installed_quickstart=dict(package='qleisli', version='0.3.0-alpha', checks=['Bell check/run/sample in text and JSON', 'embedded qft2', 'reject measured-owner reuse']),
+                      candidate=dict(commit=self.head, tree=self.context['tree'], clean=True), package=dict(version=version),
+                      installed_quickstart=dict(package='qleisli', version=version, checks=['Bell check/run/sample in text and JSON', 'embedded qft2', 'reject measured-owner reuse']),
                       commands=[dict(exit_code=0)], crate=dict(sha256=checker.digest(crate)), source_archive=dict(sha256=checker.digest(source)))
         self.payloads['check-distribution'] = {'distribution.json': encoded(report), 'package.crate': crate, 'source.tar': source}
         for job, target in checker.NATIVE_JOBS.items():
             sources = {name: checker.digest(file.data) for name, file in tracked.items()
                        if name.startswith('lean-kernel/') or name in checker.NATIVE_BUILD_SUPPORT}
             payload = {'bin/qleisli-kernel': b'SYNTHETIC NOT EXECUTABLE', 'LICENSE': b'Apache-2.0', 'NOTICE': b'fixture', 'lean-runtime-licenses/LICENSE': b'fixture'}
-            manifest = dict(format='qleisli.native-bundle', version=1, package_version='0.3.0-alpha', protocol=checker.IDENTITIES['native_protocol'],
+            manifest = dict(format='qleisli.native-bundle', version=1, package_version=version, protocol=protocol,
                             validation=dict(lane='full', fresh_replay=True), sources=sources, files={name: checker.digest(raw) for name, raw in payload.items()})
             payload['manifest.json'] = encoded(manifest)
             payload['distribution.json'] = encoded(dict(format='qleisli.kernel-distribution', version=1, source_commit=self.head,
-                package_version='0.3.0-alpha', target=target, bundle_manifest_sha256=checker.digest(payload['manifest.json']),
+                package_version=version, target=target, bundle_manifest_sha256=checker.digest(payload['manifest.json']),
                 archive_script_sha256=self.ref('scripts/archive_lean_kernel.py')['sha256']))
-            name = f'qleisli-kernel-0.3.0-alpha-{target}.tar.gz'
+            name = f'qleisli-kernel-{version}-{target}.tar.gz'
             raw = archive(payload, name[:-7] + '/')
             self.payloads[job] = {name: raw, name+'.sha256': f'{checker.digest(raw)}  {name}\n'.encode()}
         for job in checker.SUITES:

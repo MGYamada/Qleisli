@@ -1087,14 +1087,17 @@ v0.3.1 candidate and companion qualification policy remains tracked in
 [#703](https://github.com/MGYamada/Qleisli/issues/703).
 
 Pre-tag and tagged v0.3.1 runs use the checked site from the same run and
-attempt. The readiness check compares the site's producer digest, both API
-receipts, the approved companion pin and the joined distribution receipt.
+attempt. The readiness check verifies live constitutional replay, both Rust
+profiles, native archives, and complete package and source evidence from the
+successful full producer jobs. It compares the site's producer digest, both
+API receipts, the approved companion pin and the joined distribution receipt.
 It checks the original crate digest and the bundled std manifest and
 module bytes against the stdlib API receipt. A mismatched package or site
 blocks readiness for the pair.
 
-On a pre-tag v0.3.1 run, the gate retains the checked package and site pair
-with the approval commit, requirements digest, companion lock, and producer
+On a pre-tag v0.3.1 run, the gate checks that the candidate is still the tip of
+`main` and retains the checked package and site pair with the approval commit,
+requirements digest, companion lock, native checker and other producer
 digests. A tag verifies the matching candidate and approval in the retained
 record from a successful pre-tag run before it can pass. The two runs retain
 their own artifact digests. The pair record can be retained while the larger

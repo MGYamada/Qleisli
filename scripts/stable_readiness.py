@@ -200,6 +200,18 @@ def github(path):
     return result.stdout
 
 
+def verify_next_main(context, *, api=None):
+    from check_release_ready import require
+
+    get = github if api is None else api
+    name = "refs/heads/main"
+    main = json_object(get(f"repos/{context['repository']}/git/ref/heads/main"), "current main")
+    tip = main.get("object")
+    require(main.get("ref") == name and type(tip) is dict and tip.get("type") == "commit"
+            and tip.get("sha") == context["commit"],
+            "v0.3.1 pre-tag candidate is no longer the tip of main")
+
+
 def positive_id(value):
     return type(value) is str and re.fullmatch(r"[1-9][0-9]*", value) is not None
 
