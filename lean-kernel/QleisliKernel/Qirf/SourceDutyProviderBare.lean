@@ -283,7 +283,7 @@ This bounded reader still refuses Basis/Nat/group forwarding edges. -/
 def readApplications {sources} (catalogue : GenericCatalogue.Checked sources)
     (applications : List (ApplicationSource sources)) : WorkM (Applications catalogue applications) :=
   let visit : Nat → (applications : List (ApplicationSource sources)) → WorkM (Applications catalogue applications) :=
-    Nat.rec (fun _ => throw .limit) (fun _ next applications => do
+    Nat.rec (fun _ => throw .limit) (fun _ next applications =>
       match applications with
       | [] => pure .nil
       | application :: rest => do

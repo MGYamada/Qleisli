@@ -1117,7 +1117,7 @@ theorem step_flow_mode (artifact : Artifact) (root : Validity.Root)
     | .pureBody => pureCheck
     | .runtimeBody => guard (SourceTypes.SourceEffect.permits (some program.effect) source.effect) .request)
       : WorkM Unit) >>= afterMode).run w₁ = (.ok result,left) := by
-    cases mode <;> simpa only [pureCheck,bind_assoc] using rest
+    cases mode <;> (simp only [pureCheck,bind_assoc,pure_bind]; exact rest)
   obtain ⟨allowed,w₂,_effect,rest⟩ := bind_success _ _ _ _ _ modeRead
   have pureBlock (isPure : mode = .pureBody) :
       ∃ operations : List Semantics.Raw.Op, block.operations = operations.map Semantics.Observation.Op.pure := by
@@ -1163,15 +1163,22 @@ theorem step_flow_mode (artifact : Artifact) (root : Validity.Root)
     dsimp only [finish] at read
     obtain ⟨_,a,_,h⟩ := bind_success _ _ _ _ _ read
     obtain ⟨native,b,nativeRead,h⟩ := bind_success _ _ _ _ _ h
-    cases mode
-    all_goals
+    cases mode with
+    | pureBody =>
       obtain ⟨_,c,_,h⟩ := bind_success _ _ _ _ _ h
       obtain ⟨owners,d,ownersRead,h⟩ := bind_success _ _ _ _ _ h
       obtain ⟨_,e,_,h⟩ := bind_success _ _ _ _ _ h
-      obtain ⟨_,f,_,h⟩ := bind_success _ _ _ _ _ h
+      obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
       have same := (pure_success _ _ _ _ h).1
       subst value
       exact ⟨rfl,rfl,rfl,native,⟨a,b,nativeRead⟩,owners,⟨c,d,ownersRead⟩,rfl⟩
+    | runtimeBody =>
+      obtain ⟨owners,d,ownersRead,h⟩ := bind_success _ _ _ _ _ h
+      obtain ⟨_,e,_,h⟩ := bind_success _ _ _ _ _ h
+      obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+      have same := (pure_success _ _ _ _ h).1
+      subst value
+      exact ⟨rfl,rfl,rfl,native,⟨a,b,nativeRead⟩,owners,⟨b,d,ownersRead⟩,rfl⟩
   suffices connected : ModeInvariant next mode (RuntimeBranchCondition.rootEntries path) historyStart initialOrdinary
       (history,retired,ordinaryAfter,actions,steps,obligationsAfter,cursor,sourceCursorAfter,receiptsAfter) by
     have chain := connected.1
@@ -1449,7 +1456,8 @@ theorem step_flow_mode (artifact : Artifact) (root : Validity.Root)
         have original : SelectionOrigin execution node :=
           ⟨_,_,source,_,_,_,_,_,selected.table,selected.original,
             exactActions.weaken (fun _ _ ⟨graph,_,_,_,_,_,produced⟩ => ⟨graph,produced⟩)⟩
-        exact ⟨chain.snoc (by simpa only [sameBindings] using aligned) (.of_operationOrigin (selection_origin original))
+        exact ⟨chain.snoc (by simpa only [sameBindings,RuntimeNamedSourceFlow.Aligned] using aligned)
+          (.of_operationOrigin (selection_origin original))
           (.of_operationOrigin (execution := execution) ordinary (selection_origin original))
           ⟨first.trans atStart.symm,last⟩ True.intro,
           entered.2.snocPure _ rfl (fun _ => .of_operationOrigin (execution := execution) (selection_origin original))
@@ -1533,7 +1541,8 @@ theorem step_flow_mode (artifact : Artifact) (root : Validity.Root)
           ⟨_,_,_,_,event,position,selected,childPath,parent,
             exactActions.weaken (fun _ _ ⟨slot,_,_,_,_,_,produced⟩ => ⟨slot,produced⟩)⟩
         obtain ⟨checked,pure,sameOrdinary,runtime⟩ := mixed_selection_step (inputs := RuntimeBranchCondition.rootEntries path) original
-        exact ⟨entered.1.snoc (by simpa only [sameBindings] using aligned) checked (sameOrdinary ordinary)
+        exact ⟨entered.1.snoc (by simpa only [sameBindings,RuntimeNamedSourceFlow.Aligned] using aligned)
+          checked (sameOrdinary ordinary)
           ⟨first.trans atStart.symm,last⟩ True.intro,
           entered.2.snocPure _ rfl (fun _ => pure _) (fun _ => runtime)⟩
     case basis =>
@@ -1684,7 +1693,7 @@ theorem step_flow_mode (artifact : Artifact) (root : Validity.Root)
       have enterInside {advanced work} (read : (advance startInside position.start).run e = (.ok advanced,work)) :
           ModeInvariant next .pureBody (RuntimeBranchCondition.rootEntries path) opening.initial ordinary advanced position.start ∧
             cursorOf advanced = position.start := by
-        simp only [advance,startInside,beq_self_eq_true,if_true] at read
+        simp only [advance,startInside,beq_self_eq_true,ite_true] at read
         obtain ⟨_,_,_,returned⟩ := bind_success _ _ _ _ _ read
         have same := (pure_success _ _ _ _ returned).1
         subst advanced

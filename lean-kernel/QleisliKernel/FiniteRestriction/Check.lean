@@ -174,7 +174,7 @@ theorem adaptiveWholeSpace_dense_remaining (matrix : Matrix) (work left : Nat)
       matrix.entries.all QleisliKernel.Exact.Scalar.valid) = false)
     (ok : (adaptiveWholeSpace matrix).run work = (.ok (),left)) :
     left = work - denseGramCost matrix := by
-  simp only [adaptiveWholeSpace,profile,if_true,dense,Bool.false_eq_true,if_false] at ok
+  simp only [adaptiveWholeSpace,profile,ite_true,dense,Bool.false_eq_true,ite_false] at ok
   obtain ⟨_,afterScan,inspection,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨_,afterReserve,reserve,done⟩ := bind_success _ _ _ _ _ h
   have inspectionLeft := charge_left _ _ _ inspection

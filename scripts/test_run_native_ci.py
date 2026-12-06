@@ -212,11 +212,11 @@ class NativeCI(unittest.TestCase):
                 select_tasks(tasks, requested, hosted)
 
     def test_native_cargo_uses_only_the_already_checked_toolchain_pin(self):
-        self.assertEqual(launch_command(["cargo", "+1.98.1", "test"]), ["cargo", "test"])
+        self.assertEqual(launch_command(["cargo", "+1.99.1", "test"]), ["cargo", "test"])
         for version in ["+1.85.0", "+stable", "+nightly"]:
             with self.assertRaises(ValueError):
                 launch_command(["cargo", version, "test"])
-        self.assertEqual(launch_command(["echo", "+1.98.1"]), ["echo", "+1.98.1"])
+        self.assertEqual(launch_command(["echo", "+1.99.1"]), ["echo", "+1.99.1"])
 
     def test_retains_every_pre_206_command_and_environment(self):
         tasks = load_tasks(MANIFEST)
@@ -230,21 +230,21 @@ class NativeCI(unittest.TestCase):
         ])
         carrier = next(task for task in tasks if task['id'] == 'finite-carrier-pure')
         self.assertEqual(carrier['commands'], [
-            ['cargo', '+1.98.1', 'test', '--lib', 'native::carrier', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--lib', 'native::qmatch', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'native::carrier', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'native::qmatch', '--', '--include-ignored'],
             ['python3', 'scripts/run_native_lean_test.py', 'tests/ordinary_inputs.lean'],
             ['python3', 'scripts/run_native_lean_test.py', 'tests/qmatch_transport.lean',
              'tests/fixtures/qmatch_v030/transport-cases.json',
              'tests/fixtures/qmatch_v030/execution-cases.json'],
             ['python3', 'scripts/run_native_lean_test.py', 'tests/runtime_static.lean'],
-            ['cargo', '+1.98.1', 'test', '--test', 'static_semantics', 'qmatch_qrom', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'static_semantics', 'qmatch_qrom', '--', '--include-ignored'],
         ])
         self.assertEqual(carrier['env'], {'QLEISLI_KERNEL': 'lean-kernel/.lake/build/bin/qleisli-kernel'})
         paths = next(task for task in tasks if task['id'] == 'native-paths')
         self.assertEqual(paths['commands'], [
-            ['cargo', '+1.98.1', 'build', '--locked', '--offline', '--bin', 'qleisli'],
+            ['cargo', '+1.99.1', 'build', '--locked', '--offline', '--bin', 'qleisli'],
             ['python3', 'scripts/test_native_verification.py', '--record', '{record}', '--workers', '2'],
-            ['cargo', '+1.98.1', 'test', '--test', 'native_paths', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'native_paths', '--', '--include-ignored'],
             ['python3', 'scripts/test_source_kernel.py'],
             ['python3', 'scripts/test_interop_native.py', '--record', '{record}/interop-native.json'],
         ])
@@ -272,11 +272,11 @@ class NativeCI(unittest.TestCase):
         # include-ignored preserves their execution and includes normal tests;
         # normalize only these exact reviewed commands for the historical hash.
         migrated = [
-            ["cargo", "+1.98.1", "test", "--test", target, "--", "--include-ignored"]
+            ["cargo", "+1.99.1", "test", "--test", target, "--", "--include-ignored"]
             for target in ("sized_source", "sized_cli", "native_paths")
         ] + [
-            ["cargo", "+1.98.1", "test", "--test", "sized_review_dialects", "native", "--", "--include-ignored"],
-            ["cargo", "+1.98.1", "test", "--lib", "native_named_qpe", "--", "--include-ignored"],
+            ["cargo", "+1.99.1", "test", "--test", "sized_review_dialects", "native", "--", "--include-ignored"],
+            ["cargo", "+1.99.1", "test", "--lib", "native_named_qpe", "--", "--include-ignored"],
         ]
         actual = [c for task in tasks if task['id'] not in {'engineering-pure', 'engineering-instrument', 'engineering-pure-tensor', 'engineering-openqasm', 'finite-carrier-pure'}
                   for c in task["commands"] if "--include-ignored" in c]
@@ -308,8 +308,10 @@ class NativeCI(unittest.TestCase):
             for command in task["commands"]:
                 if command in migrated:
                     command[command.index("--include-ignored")] = "--ignored"
+                if command[:2] == ["cargo", "+1.99.1"]:
+                    command[1] = "+1.98.1"
         digest = hashlib.sha256(json.dumps(inventory, sort_keys=True).encode()).hexdigest()
-        # v0.2.6 workflow commands, replacing only isolated --record paths.
+        # The v0.2.6 fingerprint keeps its original Rust pin.
         self.assertEqual(digest, "33f46d04c2071b73d673c1c509866d57b547b63fbf468a894e0b809a213f424e")
         for task in tasks:
             for command in task["commands"]:
@@ -343,9 +345,9 @@ class NativeCI(unittest.TestCase):
     def test_engineering_checks_and_no_promotion_doctests_have_required_native_commands(self):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'engineering-pure')
         self.assertEqual(task['commands'], [
-            ['cargo', '+1.98.1', 'test', '--lib', 'engineering_pure', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--test', 'engineering_pure_cli', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--doc', 'engineering_pure'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'engineering_pure', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'engineering_pure_cli', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--doc', 'engineering_pure'],
         ])
         self.assertEqual(task['env'], {
             'QLEISLI_KERNEL': 'lean-kernel/.lake/build/bin/qleisli-kernel',
@@ -354,9 +356,9 @@ class NativeCI(unittest.TestCase):
     def test_instrument_engineering_and_no_promotion_doctests_have_required_native_commands(self):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'engineering-instrument')
         self.assertEqual(task['commands'], [
-            ['cargo', '+1.98.1', 'test', '--lib', 'engineering_instrument', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--test', 'engineering_instrument_cli', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--doc', 'engineering_instrument'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'engineering_instrument', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'engineering_instrument_cli', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--doc', 'engineering_instrument'],
         ])
         self.assertEqual(task['env'], {
             'QLEISLI_KERNEL': 'lean-kernel/.lake/build/bin/qleisli-kernel',
@@ -365,9 +367,9 @@ class NativeCI(unittest.TestCase):
     def test_tensor_engineering_originals_addition_and_no_promotion_have_required_commands(self):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'engineering-pure-tensor')
         self.assertEqual(task['commands'], [
-            ['cargo', '+1.98.1', 'test', '--lib', 'engineering_pure_tensor', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--test', 'engineering_pure_tensor_cli', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--doc', 'engineering_pure_tensor'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'engineering_pure_tensor', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'engineering_pure_tensor_cli', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--doc', 'engineering_pure_tensor'],
             ['python3', 'scripts/test_engineering_pure_tensor_native.py', '--record', '{record}'],
         ])
         self.assertEqual(task['env'], {
@@ -377,9 +379,9 @@ class NativeCI(unittest.TestCase):
     def test_target_engineering_requires_actual_bytes_reference_scope_and_no_promotion_commands(self):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'engineering-openqasm')
         self.assertEqual(task['commands'], [
-            ['cargo', '+1.98.1', 'test', '--lib', 'engineering_openqasm', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--test', 'engineering_openqasm_cli', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--doc', 'engineering_openqasm'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'engineering_openqasm', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'engineering_openqasm_cli', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--doc', 'engineering_openqasm'],
             ['python3', 'scripts/test_engineering_openqasm_native.py', '--record', '{record}'],
             ['python3', 'scripts/test_engineering_openqasm_cli.py', '--cli', 'target/debug/qleisli',
              '--kernel', 'lean-kernel/.lake/build/bin/qleisli-kernel'],
@@ -400,20 +402,20 @@ class NativeCI(unittest.TestCase):
         task = next(t for t in load_tasks(MANIFEST) if t['id'] == 'native-acceptance')
         self.assertEqual(task['commands'], [
             ['python3', 'scripts/test_native_request_stream.py'],
-            ['cargo', '+1.98.1', 'test', '--test', 'native_acceptance', '--', '--include-ignored'],
-            ['cargo', '+1.98.1', 'test', '--test', 'native_roundtrip', '--', '--nocapture'],
-            ['cargo', '+1.98.1', 'test', '--test', 'predicate_domain'],
-            ['cargo', '+1.98.1', 'test', '--test', 'ordinary_types'],
-            ['cargo', '+1.98.1', 'test', '--test', 'unit_patterns'],
-            ['cargo', '+1.98.1', 'test', '--test', 'quantum_unit_source'],
-            ['cargo', '+1.98.1', 'test', '--test', 'quantum_unit_maps'],
-            ['cargo', '+1.98.1', 'test', '--test', 'quantum_tuple_unitors'],
-            ['cargo', '+1.98.1', 'test', '--test', 'runtime_parameter_patterns'],
-            ['cargo', '+1.98.1', 'test', '--test', 'ordinary_booleans'],
-            ['cargo', '+1.98.1', 'test', '--test', 'mixed_booleans'],
-            ['cargo', '+1.98.1', 'test', '--test', 'selected_source_cli'],
-            ['cargo', '+1.98.1', 'test', '--lib', 'raw_source_replay'],
-            ['cargo', '+1.98.1', 'build', '--locked', '--offline', '--bin', 'qleisli',
+            ['cargo', '+1.99.1', 'test', '--test', 'native_acceptance', '--', '--include-ignored'],
+            ['cargo', '+1.99.1', 'test', '--test', 'native_roundtrip', '--', '--nocapture'],
+            ['cargo', '+1.99.1', 'test', '--test', 'predicate_domain'],
+            ['cargo', '+1.99.1', 'test', '--test', 'ordinary_types'],
+            ['cargo', '+1.99.1', 'test', '--test', 'unit_patterns'],
+            ['cargo', '+1.99.1', 'test', '--test', 'quantum_unit_source'],
+            ['cargo', '+1.99.1', 'test', '--test', 'quantum_unit_maps'],
+            ['cargo', '+1.99.1', 'test', '--test', 'quantum_tuple_unitors'],
+            ['cargo', '+1.99.1', 'test', '--test', 'runtime_parameter_patterns'],
+            ['cargo', '+1.99.1', 'test', '--test', 'ordinary_booleans'],
+            ['cargo', '+1.99.1', 'test', '--test', 'mixed_booleans'],
+            ['cargo', '+1.99.1', 'test', '--test', 'selected_source_cli'],
+            ['cargo', '+1.99.1', 'test', '--lib', 'raw_source_replay'],
+            ['cargo', '+1.99.1', 'build', '--locked', '--offline', '--bin', 'qleisli',
              '--example', 'native_acceptance'],
             ['python3', 'scripts/test_native_acceptance_replay.py', '--record', '{record}'],
             ['python3', 'scripts/test_native_acceptance_replay.py', '--coefficient-paradigms',
@@ -634,14 +636,14 @@ class NativeCI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "lean-kernel").mkdir()
-            (root / "lean-kernel/lean-toolchain").write_text("leanprover/lean4:v4.30.0\n")
-            good = ["a" * 40, "", "Lean (version 4.30.0, test)", "rustc 1.98.1 (test)", "cargo 1.98.1 (test)"]
+            (root / "lean-kernel/lean-toolchain").write_text("leanprover/lean4:v4.35.0\n")
+            good = ["a" * 40, "", "Lean (version 4.35.0, test)", "rustc 1.99.1 (test)", "cargo 1.99.1 (test)"]
             with patch("run_native_ci.subprocess.check_output", side_effect=good):
                 binding = source_binding(root, "a" * 40)
                 self.assertEqual(binding["head"], "a" * 40)
-                self.assertEqual(binding["environment"]["RUSTUP_TOOLCHAIN"], "1.98.1")
+                self.assertEqual(binding["environment"]["RUSTUP_TOOLCHAIN"], "1.99.1")
             for outputs in (["b" * 40], [good[0], "?? lean-kernel/extra.lean"],
-                            good[:2] + ["Lean (version 4.29.0, test)"] + good[3:],
+                            good[:2] + ["Lean (version 4.30.0, test)"] + good[3:],
                             good[:3] + ["rustc 1.85.0 (test)", good[4]],
                             good[:4] + ["cargo 1.85.0 (test)"]):
                 with patch("run_native_ci.subprocess.check_output", side_effect=outputs):
@@ -664,16 +666,16 @@ class NativeCI(unittest.TestCase):
         poison["RUSTUP_TOOLCHAIN"] = "1.85.0"
         with patch.dict(os.environ, poison):
             env = execution_environment()
-            self.assertEqual(env["RUSTUP_TOOLCHAIN"], "1.98.1")
+            self.assertEqual(env["RUSTUP_TOOLCHAIN"], "1.99.1")
             self.assertEqual(env["CARGO_PROFILE_DEV_DEBUG"], "0")
             self.assertEqual(env["CARGO_PROFILE_TEST_DEBUG"], "0")
             self.assertEqual(env["CARGO_INCREMENTAL"], "0")
             for name in poison.keys() - {"RUSTUP_TOOLCHAIN"}:
                 self.assertNotIn(name, env)
             code = ("import os,subprocess,sys; "
-                    "assert os.environ['RUSTUP_TOOLCHAIN']=='1.98.1'; "
+                    "assert os.environ['RUSTUP_TOOLCHAIN']=='1.99.1'; "
                     "assert 'RUSTFLAGS' not in os.environ and 'PYTHONPATH' not in os.environ; "
-                    "subprocess.run([sys.executable,'-c',\"import os; assert os.environ['RUSTUP_TOOLCHAIN']=='1.98.1'\"],check=True)")
+                    "subprocess.run([sys.executable,'-c',\"import os; assert os.environ['RUSTUP_TOOLCHAIN']=='1.99.1'\"],check=True)")
             tasks, report = self.run_tasks([[[sys.executable, "-c", code]]])
             verify_coverage(report, tasks, {"head": "a"}, "hash")
 

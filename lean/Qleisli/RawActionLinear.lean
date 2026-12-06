@@ -17,8 +17,8 @@ theorem step_add (dependencies : List Dependency) (operation : Step)
   rcases operation with ⟨controls, action⟩
   simp only [step]
   by_cases disabled : (!enabled controls output) = true
-  · simp only [disabled, if_true]
-  · simp only [disabled, Bool.false_eq_true, if_false]
+  · simp only [disabled, ite_true]
+  · simp only [disabled, Bool.false_eq_true, ite_false]
     cases action with
     | hadamard axis =>
       by_cases high : bit output axis = 1 <;>
@@ -28,8 +28,8 @@ theorem step_add (dependencies : List Dependency) (operation : Step)
       apply Qleisli.Exact.sum_map_congr
       intro input _member
       by_cases selected : permutation[input]? == some (gather output axes)
-      · simp only [selected, if_true, add_mul]
-      · simp only [selected, Bool.false_eq_true, if_false, zero_add]
+      · simp only [selected, ite_true, add_mul]
+      · simp only [selected, Bool.false_eq_true, ite_false, zero_add]
     | contract axes index adjoint =>
       cases lookup : dependencies[index]? with
       | none => simp only [lookup, zero_add]
@@ -47,8 +47,8 @@ theorem step_scale (dependencies : List Dependency) (operation : Step)
   rcases operation with ⟨controls, action⟩
   simp only [step]
   by_cases disabled : (!enabled controls output) = true
-  · simp only [disabled, if_true]
-  · simp only [disabled, Bool.false_eq_true, if_false]
+  · simp only [disabled, ite_true]
+  · simp only [disabled, Bool.false_eq_true, ite_false]
     cases action with
     | hadamard axis =>
       by_cases high : bit output axis = 1 <;>
@@ -58,9 +58,9 @@ theorem step_scale (dependencies : List Dependency) (operation : Step)
       apply Qleisli.Exact.sum_map_congr
       intro input _member
       by_cases selected : permutation[input]? == some (gather output axes)
-      · simp only [selected, if_true]
+      · simp only [selected, ite_true]
         ring
-      · simp only [selected, Bool.false_eq_true, if_false, zero_mul]
+      · simp only [selected, Bool.false_eq_true, ite_false, zero_mul]
     | contract axes index adjoint =>
       cases lookup : dependencies[index]? with
       | none => simp only [lookup, zero_mul]

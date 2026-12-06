@@ -22,7 +22,7 @@ CATEGORIES = ['--lib', '--bins', '--examples', '--benches']
 EXAMPLES = ['interop', 'lean_kernel', 'native_acceptance', 'sampled_shor15', 'shor15']
 WRAPPER = ['python3', 'scripts/run_kernel_tests.py', '--']
 SCHEDULER = ['python3', 'scripts/run_rust_tests.py', '--workers', '2', '--record', '{record}', '--']
-LATEST = ['cargo', '+1.98.1']
+LATEST = ['cargo', '+1.99.1']
 MSRV = ['python3', 'scripts/run_msrv.py']
 NAME = re.compile(r'[a-zA-Z_][a-zA-Z_0-9-]*\Z')
 

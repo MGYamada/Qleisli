@@ -611,8 +611,11 @@ private def readRouting {tokens dependencies program block callee lookup names c
         | some restored =>
           if live : PureInterval.ports routing.after (restored.map (·.token)) = some restored then
             if complete : routing.after.quantum.live.length = restored.length then
-              return ⟨preamble,bounded,by simpa [ports,List.map_map] using entryLive,
-                entryComplete,routing,restored,replayed,live,complete⟩
+              have entryPorts : PureInterval.ports preamble.before (entry.map (·.port.token)) =
+                  some (entry.map (·.port)) := by
+                simp [ports, List.map_map, Function.comp_def] at entryLive
+                exact entryLive
+              return ⟨preamble,bounded,entryPorts,entryComplete,routing,restored,replayed,live,complete⟩
             else throw .request
           else throw .request
       else throw .request

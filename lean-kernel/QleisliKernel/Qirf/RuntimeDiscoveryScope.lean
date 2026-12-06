@@ -138,12 +138,12 @@ def Scope.BranchData {artifact owner name} (scope : Scope artifact owner name)
   | .original _ _ => BranchPlanned (name := name) event
 
 def Scope.readBranch {artifact owner name} (scope : Scope artifact owner name)
-    (event : SourceRuntimeContext.BranchEvent artifact.sources owner) : WorkM (scope.BranchData event) := do
+    (event : SourceRuntimeContext.BranchEvent artifact.sources owner) : WorkM (scope.BranchData event) :=
   match scope with
-  | .supplied .. =>
+  | .supplied .. => do
     let bodies ← NaturalAffine.witness (SourceRuntimeTrace.readBranchSource event)
     return ⟨bodies.val,by with_reducible exact bodies.property⟩
-  | .original _ _ =>
+  | .original _ _ => do
     if callerName : event.callerName = name then
       let source ← NaturalAffine.witness (RuntimeBranchAction.readSource event)
       return ⟨callerName,source.val,by with_reducible exact source.property⟩

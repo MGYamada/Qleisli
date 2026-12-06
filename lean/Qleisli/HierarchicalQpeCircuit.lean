@@ -33,7 +33,7 @@ theorem hadamards_zero (width : Nat) (output : CoordinateOperators.Bits width) :
     simp [hadamards,Matrix.one_apply,same]
   | succ width ih =>
     simp only [hadamards,CoordinateOperators.tensor,oneHadamard,Bool.and_false,
-      Bool.false_eq_true,if_false,mul_one,ih,pow_succ]
+      Bool.false_eq_true,ite_false,mul_one,ih,pow_succ]
 
 /-- One actual H event at each ordered phase coordinate composes to the tensor
 preparation above. The subsequent binder supplies these individual H equations. -/
@@ -71,7 +71,7 @@ theorem hadamard_schedule (width : Nat) :
     rfl
 
 /-- Apply a phase-register matrix while retaining the complete target. -/
-noncomputable def onPhase {P : Type} [DecidableEq T] (A : Matrix P P ℂ) :
+noncomputable def onPhase {P : Type} (A : Matrix P P ℂ) :
     Matrix (P × T) (P × T) ℂ :=
   fun output input => if output.2 = input.2 then A output.1 input.1 else 0
 

@@ -254,17 +254,15 @@ theorem compose_admitted (x y z : Matrix) (work left : Nat)
   split at ok
   · change (Except.error Error.shapeMismatch, work) = (.ok z, left) at ok
     cases ok
-  obtain ⟨_, firstWork, _, ok⟩ := work_bind_success _ _ _ _ _ ok
+  try rw [pure_bind] at ok
   obtain ⟨_, chargedWork, _, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨entries, finalWork, mapped, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨made, _⟩ := work_lift_success _ _ _ _ ok
   apply matrix_make_admitted x.rows y.cols entries z _ made
   have relation := work_map_relation _ (fun _ value => Scalar.valid value = true)
     (fun i value before after h => by
-      obtain ⟨sum, middle, folded, hp⟩ := work_bind_success _ _ _ _ _ h
-      obtain ⟨hv, _⟩ := work_pure_success sum value middle after hp
-      subst value
-      apply work_fold_invariant _ (fun s => Scalar.valid s = true) _ _ _ _ _ _ (by decide) folded
+      try rw [bind_pure] at h
+      apply work_fold_invariant _ (fun s => Scalar.valid s = true) _ _ _ _ _ _ (by decide) h
       intro accumulator k result before after va h
       obtain ⟨product, middle, multiplied, added⟩ := work_bind_success _ _ _ _ _ h
       obtain ⟨hm, _⟩ := work_lift_success _ _ _ _ multiplied
@@ -280,7 +278,7 @@ theorem tensor_admitted (x y z : Matrix) (work left : Nat)
   split at ok
   · change (Except.error Error.dimension, work) = (.ok z, left) at ok
     cases ok
-  obtain ⟨_, firstWork, _, ok⟩ := work_bind_success _ _ _ _ _ ok
+  try rw [pure_bind] at ok
   obtain ⟨_, chargedWork, _, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨entries, finalWork, mapped, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨made, _⟩ := work_lift_success _ _ _ _ ok
@@ -308,8 +306,10 @@ theorem adjoint_admitted (x z : Matrix) (hx : Matrix.Admitted x) (work left : Na
 theorem compose_shape_error (x y : Matrix) (work : Nat) (shape : x.cols ≠ y.rows) :
     (Matrix.composeWork x y).run work = (.error .shapeMismatch, work) := by
   unfold Matrix.composeWork
-  rw [if_pos shape]
-  rfl
+  split
+  · rfl
+  · rename_i aligned
+    exact False.elim (aligned shape)
 
 theorem tensor_dimension_error (x y : Matrix) (work : Nat)
     (dimensions : matrixValid (x.rows * y.rows) (x.cols * y.cols) = false) :
@@ -322,16 +322,18 @@ theorem compose_remaining (x y : Matrix) (work : Nat) (shape : x.cols = y.rows)
     (enough : 2 * x.rows * x.cols * y.cols ≤ work) :
     ((Matrix.composeWork x y).run work).2 = work - 2 * x.rows * x.cols * y.cols := by
   unfold Matrix.composeWork
-  rw [if_neg (fun h => h shape)]
+  have aligned : ¬ x.cols ≠ y.rows := fun h => h shape
+  simp only [aligned, ite_false]
   change ((charge (2 * x.rows * x.cols * y.cols) >>= _).run work).2 = _
   apply charged_exact_remaining _ _ _ enough
   intro _
-  apply keeps_bind _ _
-    (keeps_map _ (fun i => keeps_bind _ _
-      (keeps_fold _ (fun sum k => keeps_bind _ _ (keeps_lift _) (fun product => keeps_lift _)) _ _)
-      (fun sum => keeps_pure sum)) _)
-  intro entries
-  exact keeps_lift _
+  apply keeps_bind _ _ (keeps_map _ ?_ _)
+  · intro entries
+    exact keeps_lift _
+  · intro i
+    try dsimp only
+    try rw [bind_pure]
+    exact keeps_fold _ (fun sum k => keeps_bind _ _ (keeps_lift _) (fun product => keeps_lift _)) _ _
 
 theorem tensor_remaining (x y : Matrix) (work : Nat)
     (dimensions : matrixValid (x.rows * y.rows) (x.cols * y.cols) = true)
@@ -355,7 +357,8 @@ theorem compose_work_limit (x y : Matrix) (work : Nat) (shape : x.cols = y.rows)
     (short : work < 2 * x.rows * x.cols * y.cols) :
     (Matrix.composeWork x y).run work = (.error .workLimit, work) := by
   unfold Matrix.composeWork
-  rw [if_neg (fun h => h shape)]
+  have aligned : ¬ x.cols ≠ y.rows := fun h => h shape
+  simp only [aligned, ite_false]
   change ((charge (2 * x.rows * x.cols * y.cols) >>= _).run work) = _
   exact charged_failure _ _ _ short
 
@@ -473,8 +476,9 @@ theorem compose_shape (x y z : Matrix) (work left : Nat)
     z.rows = x.rows ∧ z.cols = y.cols := by
   have shape := (compose_success_cost x y z work left ok).1
   unfold Matrix.composeWork at ok
-  rw [if_neg (fun h => h shape)] at ok
-  obtain ⟨_, _, _, ok⟩ := work_bind_success _ _ _ _ _ ok
+  have aligned : ¬ x.cols ≠ y.rows := fun h => h shape
+  simp only [aligned, ite_false] at ok
+  try rw [pure_bind] at ok
   obtain ⟨_, _, _, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨entries, _, _, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨made, _⟩ := work_lift_success _ _ _ _ ok
@@ -488,7 +492,7 @@ theorem tensor_shape (x y z : Matrix) (work left : Nat)
   have dimensions := (tensor_success_cost x y z work left ok).1
   unfold Matrix.tensorWork at ok
   simp only [dimensions, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at ok
-  obtain ⟨_, _, _, ok⟩ := work_bind_success _ _ _ _ _ ok
+  try rw [pure_bind] at ok
   obtain ⟨_, _, _, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨entries, _, _, ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨made, _⟩ := work_lift_success _ _ _ _ ok
@@ -499,7 +503,7 @@ theorem tensor_shape (x y z : Matrix) (work left : Nat)
 theorem isometry_wide (x : Matrix) (work : Nat) (wide : x.rows < x.cols) :
     (Matrix.isometryWork x).run work = (.ok false, work) := by
   unfold Matrix.isometryWork
-  rw [if_pos wide]
+  simp only [wide, ite_true]
   rfl
 
 theorem isometry_success_cost (x : Matrix) (answer : Bool) (work left : Nat)
@@ -508,16 +512,14 @@ theorem isometry_success_cost (x : Matrix) (answer : Bool) (work left : Nat)
     else x.rows * x.cols + 2 * x.cols * x.rows * x.cols ≤ work ∧
       left = work - (x.rows * x.cols + 2 * x.cols * x.rows * x.cols) := by
   by_cases wide : x.rows < x.cols
-  · rw [if_pos wide]
+  · simp only [wide, ite_true]
     rw [isometry_wide x work wide] at ok
     cases ok
     exact ⟨rfl, rfl⟩
-  · rw [if_neg wide]
+  · simp only [wide, ite_false]
     unfold Matrix.isometryWork at ok
-    rw [if_neg wide] at ok
-    obtain ⟨_, firstWork, pureOk, ok⟩ := work_bind_success _ _ _ _ _ ok
-    obtain ⟨_, firstEq⟩ := work_pure_success _ _ _ _ pureOk
-    subst firstWork
+    simp only [wide, ite_false] at ok
+    try rw [pure_bind] at ok
     obtain ⟨adjoint, adjointWork, hadjoint, ok⟩ := work_bind_success _ _ _ _ _ ok
     obtain ⟨product, productWork, hproduct, ok⟩ := work_bind_success _ _ _ _ _ ok
     obtain ⟨_, finalWork, hidentity, ok⟩ := work_bind_success _ _ _ _ _ ok
@@ -592,12 +594,8 @@ theorem isometry_failure_stages (x : Matrix) (work left : Nat) (error : Error)
   · rw [isometry_wide x work wide] at failed
     cases failed
   · unfold Matrix.isometryWork at failed
-    rw [if_neg wide] at failed
-    rcases work_bind_error _ _ _ _ _ failed with impossible | ⟨_, firstWork, hp, failed⟩
-    · change (Except.ok PUnit.unit, work) = (.error error, left) at impossible
-      cases impossible
-    obtain ⟨_, hw⟩ := work_pure_success _ _ _ _ hp
-    subst firstWork
+    simp only [wide, ite_false] at failed
+    try rw [pure_bind] at failed
     rcases work_bind_error _ _ _ _ _ failed with adjFailed | ⟨adjoint, adjointWork, adjOk, failed⟩
     · have stages := adjoint_remaining_cases x work
       rw [adjFailed] at stages
@@ -643,12 +641,8 @@ theorem isometry_arithmetic_failure_stages (x : Matrix) (work left : Nat)
   · rw [isometry_wide x work wide] at failed
     cases failed
   · unfold Matrix.isometryWork at failed
-    rw [if_neg wide] at failed
-    rcases work_bind_error _ _ _ _ _ failed with impossible | ⟨_, firstWork, hp, failed⟩
-    · change (Except.ok PUnit.unit, work) = (Except.error Error.arithmeticCapacity, left) at impossible
-      cases impossible
-    obtain ⟨_, hw⟩ := work_pure_success _ _ _ _ hp
-    subst firstWork
+    simp only [wide, ite_false] at failed
+    try rw [pure_bind] at failed
     rcases work_bind_error _ _ _ _ _ failed with adjFailed | ⟨adjoint, adjointWork, adjOk, failed⟩
     · exact Or.inl (adjoint_arithmetic_failure_cost x work left adjFailed).2
     obtain ⟨hrows, hcols⟩ := adjoint_shape x adjoint work adjointWork adjOk

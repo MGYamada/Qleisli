@@ -67,19 +67,19 @@ private theorem add_preserves {base paths} (held output : Rows base paths) (path
   obtain ⟨first,last,read⟩ := anchor.property
   have anchorMember := contains_membership path.val.1 held.rows first last anchor.val read
   by_cases found : anchor.val = true
-  · simp only [dif_pos found] at tail
+  · simp only [found,dite_true] at tail
     obtain ⟨present,paid,test,rest⟩ := bind_success _ _ _ _ _ tail
     by_cases already : present = true
-    · simp only [already,if_true] at rest
+    · simp only [already,ite_true] at rest
       have same := (pure_success _ _ _ _ rest).1
       rw [same]
       exact ⟨List.Sublist.refl _,fun _ =>
         (contains_membership path.val.2 held.rows middle paid present test).mp already⟩
-    · simp only [if_neg already] at rest
+    · simp only [already] at rest
       have same := (pure_success _ _ _ _ rest).1
       rw [same]
       exact ⟨List.sublist_cons_self _ _,fun _ => List.mem_cons_self⟩
-  · simp only [dif_neg found] at tail
+  · simp only [found] at tail
     have same := (pure_success _ _ _ _ tail).1
     rw [same]
     exact ⟨List.Sublist.refl _,fun member => False.elim (found (anchorMember.mpr member))⟩
@@ -123,13 +123,13 @@ private theorem close_closed {base paths} (fuel : Nat) (held output : Rows base 
     obtain ⟨extended,paid,folded,finish⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨extension,targets⟩ := fold_preserves paths.attach held extended charged paid folded
     by_cases stopped : (extended.rows.length == held.rows.length) = true
-    · simp only [stopped,if_true] at finish
+    · simp only [stopped,ite_true] at finish
       have same := (pure_success extended output paid after finish).1
       subst output
       have unchanged := extension.eq_of_length (beq_iff_eq.mp stopped).symm
       refine ⟨extension,fun edge member anchor => ?_⟩
       exact targets ⟨edge,member⟩ (List.mem_attach _ _) (unchanged.symm ▸ anchor)
-    · simp only [if_neg stopped] at finish
+    · simp only [stopped] at finish
       obtain ⟨later,closed⟩ := ih extended paid finish
       exact ⟨extension.trans later,closed⟩
 
@@ -182,7 +182,7 @@ private theorem selectRows_fold (related original kept output : List Row) (befor
     cases included : includeRow with
     | false =>
       have absent : head ∉ related := fun member => Bool.false_ne_true (included.symm.trans (headMembership.mpr member))
-      simp only [included,Bool.false_eq_true,if_false] at rest
+      simp only [included,Bool.false_eq_true,ite_false] at rest
       rw [ih kept middle rest]
       simp only [List.mem_cons]
       constructor
@@ -195,7 +195,7 @@ private theorem selectRows_fold (related original kept output : List Row) (befor
         · exact Or.inr ⟨later,linked⟩
     | true =>
       have present := headMembership.mp included
-      simp only [included,if_true] at rest
+      simp only [included,ite_true] at rest
       rw [ih (head :: kept) middle rest]
       simp only [List.mem_cons]
       constructor

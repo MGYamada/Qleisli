@@ -5,7 +5,7 @@ import Protocol.ExecutionView.Hierarchy
 exact finite leaves. Production modes and the protocol cutover remain separate.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchy
-open Gate
+open _root_.QleisliKernel.Protocol.ExecutionView.Gate
 abbrev Error := Gate.Error
 
 structure Checked where
@@ -81,7 +81,7 @@ theorem checkInspect_binding (bytes supplied : ByteArray) (checked : Checked) (w
 end QleisliKernel.Protocol.ExecutionView.CheckedHierarchy
 
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchy.Modes
-open Gate
+open _root_.QleisliKernel.Protocol.ExecutionView.Gate
 open QleisliKernel.Hierarchical
 
 inductive Mode where
@@ -233,10 +233,11 @@ theorem checkCore_bound (mode : Mode) (bytes : ByteArray) (core : Core)
       next refused => contradiction
       next roles =>
         cases hc : Root.checkAll packet.artifact packet.order packet.request packet.pairs packet.pairOrder sparseCoefficients with
-        | error error => simp [hc,structural,Except.mapError,pure,Except.pure] at ok
+        | error error => simp [hc,structural,Except.mapError] at ok <;> cases ok
         | ok result =>
           have same : Core.request packet result = core := by
-            simpa [hc,structural,Except.mapError,pure,Except.pure] using ok
+            simp [hc,structural,Except.mapError] at ok
+            exact Except.ok.inj ok
           subst core
           exact ⟨by simp,by simpa using roles,hp,hc⟩
   | fourier =>

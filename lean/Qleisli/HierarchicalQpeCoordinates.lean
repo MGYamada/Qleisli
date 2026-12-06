@@ -97,15 +97,15 @@ theorem control_stage (m n : Nat) (U : Matrix (Bits n) (Bits n) ℂ) (axis : Fin
     HierarchicalQpeCircuit.blocks]
   by_cases labels : (fun i : Fin m => output (i.castAdd n)) = (fun i => input (i.castAdd n))
   · have compatible := (control_labels m n axis output input).mpr labels
-    rw [if_pos compatible.1,if_pos compatible.2,if_pos labels,compatible.2]
+    rw [ite_eq_left compatible.1,ite_eq_left compatible.2,ite_eq_left labels,compatible.2]
     by_cases bit : input (axis.castAdd n) = true
-    · simp only [if_pos bit]
-    · simp only [if_neg bit,pow_zero]
+    · simp only [ite_eq_left bit]
+    · simp only [ite_eq_right bit,pow_zero]
   · by_cases unchanged : outside (controlPositions m n axis) output input
     · have different : output (axis.castAdd n) ≠ input (axis.castAdd n) :=
         fun same => labels ((control_labels m n axis output input).mp ⟨unchanged,same⟩)
-      simp only [if_pos unchanged,if_neg different,if_neg labels]
-    · simp only [if_neg unchanged,if_neg labels]
+      simp only [ite_eq_left unchanged,ite_eq_right different,ite_eq_right labels]
+    · simp only [ite_eq_right unchanged,ite_eq_right labels]
 
 /-- A lifted phase-register operator retains all target coherences. -/
 theorem phase_onPhase (m n : Nat) (A : Matrix (Bits m) (Bits m) ℂ) :

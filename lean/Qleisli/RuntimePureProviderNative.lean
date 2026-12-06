@@ -44,7 +44,8 @@ private theorem pure_guard_shape (artifact : Artifact) (root : Validity.Root)
     let _ ← lift (readOption (Sector.pureOps block.operations))
     pure ()
   have modeRead : (guardPure >>= afterMode).run afterSignature = (.ok result,left) := by
-    simpa only [guardPure,bind_assoc] using rest
+    simp only [guardPure,bind_assoc,pure_bind]
+    exact rest
   obtain ⟨_,_,checkedMode,_⟩ := bind_success _ _ _ _ _ modeRead
   obtain ⟨_,_,checkedShape,parsed⟩ := bind_success _ _ _ _ _ checkedMode
   have shape := (guard_success _ _ _ _ checkedShape).1

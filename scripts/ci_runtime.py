@@ -12,8 +12,8 @@ import subprocess
 import tempfile
 import time
 
-RUST_TOOLCHAIN = "1.98.1"
-LEAN_TOOLCHAIN = "leanprover/lean4:v4.30.0"
+RUST_TOOLCHAIN = "1.99.1"
+LEAN_TOOLCHAIN = "leanprover/lean4:v4.35.0"
 
 
 def execution_environment() -> dict[str, str]:

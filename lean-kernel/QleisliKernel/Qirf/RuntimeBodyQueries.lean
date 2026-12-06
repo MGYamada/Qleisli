@@ -100,13 +100,13 @@ structure Opening {artifact : Artifact} (mode : Mode artifact) {owner name}
 
 def openBody {artifact : Artifact} (mode : Mode artifact) {owner name}
     (source : SourceRuntimeScope.Subject artifact.sources owner name) (request : Context)
-    (data : mode.BodyData source request) : WorkM (Opening mode source request) := do
+    (data : mode.BodyData source request) : WorkM (Opening mode source request) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let actuals ← if source.prefixRequired then
       RuntimeProviderHeaders.originalActuals source.signature.operations else pure []
     return ⟨actuals,(),(),Queues.ofContext request⟩
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | .mk _ _ actuals _ _ prefixes _ events _ =>
       return ⟨actuals.map Subtype.val,⟨_,_,prefixes⟩,⟨_,_,events⟩,()⟩
@@ -256,14 +256,14 @@ def readNamed {artifact : Artifact} (mode : Mode artifact) {owner name}
     (source : SourceRuntimeScope.Subject artifact.sources owner name)
     (event : SourceRuntimeContext.NamedEvent artifact.sources owner) (position : Position)
     (cursor : mode.Cursor) (data : mode.EventData source (.named event) position) :
-    WorkM (Named mode event source.requiresControl) := do
+    WorkM (Named mode event source.requiresControl) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let (callPosition,child) :: remaining := cursor.calls | throw .request
     guard (callPosition == position && position.offset == event.call.calleeOffset) .request
     let body ← NaturalAffine.witness (SourceRuntimeTrace.readNamedBody event)
     return ⟨child,body.val,.replayed (by with_reducible exact body.property),(),{cursor with calls := remaining}⟩
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.named _ child _ _ _ _ body original nested⟩ => return ⟨child,body,original,nested,()⟩
     | ⟨_,_,.unsupported _⟩ => throw .request
@@ -280,14 +280,14 @@ def readTransform {artifact : Artifact} (mode : Mode artifact) {owner name}
     (source : SourceRuntimeScope.Subject artifact.sources owner name)
     (event : SourceRuntimeContext.TransformEvent artifact.sources owner) (position : Position)
     (cursor : mode.Cursor) (data : mode.EventData source (.transform event) position) :
-    WorkM (Transform mode event position source.requiresControl) := do
+    WorkM (Transform mode event position source.requiresControl) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let (callPosition,child) :: remaining := cursor.calls | throw .request
     guard (callPosition == position) .request
     let request ← NaturalAffine.witness (RuntimeTransformRequest.read event position child)
     return ⟨child,request.val,.replayed (by with_reducible exact request.property),(),{cursor with calls := remaining}⟩
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.transform child _ _ request original nested⟩ => return ⟨child,request,original,nested,()⟩
     | ⟨_,_,.unsupported _⟩ => throw .request
@@ -308,9 +308,9 @@ def readBranch {artifact : Artifact} (mode : Mode artifact) {owner name}
     (event : SourceRuntimeContext.BranchEvent artifact.sources owner)
     (thenEvents elseEvents : List (SourceRuntimeContext.Event artifact.sources owner)) (position : Position)
     (cursor : mode.Cursor) (data : mode.EventData source (.conditional event thenEvents elseEvents) position) :
-    WorkM (Branch mode (name := name) event source.requiresControl) := do
+    WorkM (Branch mode (name := name) event source.requiresControl) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let (branchPosition,left,right) :: remaining := cursor.branches | throw .request
     guard (branchPosition == position && position.offset == event.written.parts.keyword.span.startByte) .request
     if sameName : event.callerName = name then
@@ -318,7 +318,7 @@ def readBranch {artifact : Artifact} (mode : Mode artifact) {owner name}
       return ⟨sameName,left,right,checked.val,by with_reducible exact checked.property,(),(),
         {cursor with branches := remaining}⟩
     else throw .request
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.conditional _ left right _ _ _ callerName branches original thenPlan elsePlan⟩ =>
       return ⟨callerName,left,right,branches,original,thenPlan,elsePlan,()⟩
@@ -350,16 +350,16 @@ def readSelection {artifact : Artifact} (mode : Mode artifact) {owner name}
     (position : Position) (cursor : mode.Cursor)
     (data : mode.EventData source (.selection event) position) :
     WorkM (Sum (Selection mode (offset := event.parsed.keyword.span.startByte) (selector := event.selector.basis)
-      (target := event.target.basis) source event.naturals event.scope) (MixedSelection (name := name) mode event position)) := do
+      (target := event.target.basis) source event.naturals event.scope) (MixedSelection (name := name) mode event position)) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let site :: rest := cursor.sites | throw .request
     guard (site.position == position && position.offset == event.parsed.keyword.span.startByte) .request
     let table ← NaturalAffine.witness (QuantumArms.readArmsWithInstantiation source.signature.original
       source.signature.instantiation source.signature.supply event.parsed.keyword.span.startByte event.selector.basis event.target.basis
       (some event.naturals) event.scope)
     return .inl ⟨site,table.val,by with_reducible exact table.property,(),{cursor with sites := rest}⟩
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.selection site _ _ _ table original _ _ arms⟩ => return .inl ⟨site,table,original,⟨_,_,arms⟩,()⟩
     | ⟨_,_,.inlineSelection site _ _ _ sameName table original _ arms⟩ =>
@@ -387,14 +387,14 @@ def readOperation {artifact : Artifact} (mode : Mode artifact) {owner name}
     (source : SourceRuntimeScope.Subject artifact.sources owner name)
     (event : SourceOperationApplication.Event artifact.sources owner) (position : Position)
     (cursor : mode.Cursor) (data : mode.EventData source (.operation event) position) :
-    WorkM (Operation mode event source.requiresControl) := do
+    WorkM (Operation mode event source.requiresControl) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let (callPosition,child) :: rest := cursor.calls | throw .request
     guard (callPosition == position && position.offset == event.call.calleeOffset && child.positions.isEmpty &&
       child.sites.isEmpty && child.calls.isEmpty && child.branches.isEmpty && child.inlineBodies.isEmpty) .request
     return ⟨child,(),{cursor with calls := rest}⟩
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.operation _ child _ _ _ _ references groups graph⟩ =>
       return ⟨child,⟨references,⟨⟨groups⟩,graph⟩⟩,()⟩
@@ -415,16 +415,16 @@ def readStatic {artifact : Artifact} (mode : Mode artifact) {owner name}
     (children : List (SourceRuntimeContext.Event artifact.sources owner)) (position : Position)
     (pureOnly : Bool) (cursor : mode.Cursor)
     (data : mode.EventData source (.staticConditional event children) position) :
-    WorkM (Static mode source event) := do
+    WorkM (Static mode source event) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let sequence ← RuntimeStaticPrimitive.readContinuation event pureOnly
     let (claimed,remaining) := cursor.takeStatic position
     let positions ← sequence.positions position (cursor.calls.map (·.1)) (cursor.sites.map (·.position)) claimed
     if count : positions.length = sequence.selected.result.events.length then
       return ⟨sequence,positions,count,(),remaining⟩
     else throw .request
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.staticConditional selected _ positions _ count events⟩ =>
       if pureOnly then
@@ -449,13 +449,13 @@ def readFold {artifact : Artifact} (mode : Mode artifact) {owner name}
     (event : SourceRuntimeContext.FoldEvent artifact.sources owner)
     (iterations : List (List (SourceRuntimeContext.Event artifact.sources owner))) (position : Position)
     (cursor : mode.Cursor) (data : mode.EventData source (.staticFold event iterations) position) :
-    WorkM (Fold mode source event iterations position) := do
+    WorkM (Fold mode source event iterations position) :=
   match mode with
-  | .fresh =>
+  | .fresh => do
     let (claimed,remaining) := cursor.takeStatic position
     let partition ← RuntimeStaticFold.readPartition event iterations position claimed
     return ⟨partition,(),remaining⟩
-  | .planned _ =>
+  | .planned _ => do
     match data with
     | ⟨_,_,.staticFold partition _ events⟩ =>
       return ⟨partition,⟨_,_,events⟩,()⟩
@@ -618,7 +618,9 @@ theorem foldEvents_trace {artifact : Artifact} (mode : Mode artifact) {owner nam
       funext event position entry actual
       cases actual
       rfl
-    simpa only [same] using checked
+    change EventRun pairs (fun _ _ => Unit) step 0 pairs initial final work left
+    rw [same] at checked
+    exact checked
   | planned preparation =>
     exact plannedVisit_trace preparation source pairs step
       pairs.length 0 pairs rfl data.2.2 initial final work left read

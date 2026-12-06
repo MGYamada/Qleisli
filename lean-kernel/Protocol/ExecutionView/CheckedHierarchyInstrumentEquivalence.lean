@@ -5,7 +5,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchyInstrumentEquivalence
 
 open QleisliKernel.Hierarchical
-open Gate CoefficientParadigm CheckedHierarchy.Modes
+open _root_.QleisliKernel.Protocol.ExecutionView.Gate CoefficientParadigm CheckedHierarchy.Modes
 open CheckedHierarchyEquivalence (Input SideInput chargeAdmission)
 
 structure Side where

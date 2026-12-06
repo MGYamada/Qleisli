@@ -675,7 +675,8 @@ private theorem preparedScan_conditions (artifact : Artifact) (headers : Headers
       by_cases exceeded : used + checked.visits > 2000000
       · simp [preparedScan,preparedStep,hc,exceeded,bind,Except.bind] at accepted
       · have tail : preparedScan artifact rest (used+checked.visits) requestBudget = .ok total := by
-          simpa [preparedScan,preparedStep,hc,exceeded] using accepted
+          simp [preparedScan,preparedStep,hc,exceeded] at accepted
+          exact accepted
         have all := ih _ (by omega) tail
         refine ⟨by omega,all.2.1,?_⟩
         intro entry member
@@ -724,7 +725,9 @@ theorem scan_conditions (artifact : Artifact) (indices : List Nat) (used total :
     | error failure => simp [scan, hs, bind, Except.bind] at accepted
     | ok next =>
       have one := step_conditions artifact used index next hs
-      have tail : scan artifact rest next = .ok total := by simpa [scan, hs] using accepted
+      have tail : scan artifact rest next = .ok total := by
+        simp [scan, hs] at accepted
+        exact accepted
       have all := ih next one.2.1 tail
       refine ⟨Nat.le_trans one.1 all.1, all.2.1, ?_⟩
       intro entry member

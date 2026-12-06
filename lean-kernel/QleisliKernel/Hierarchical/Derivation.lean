@@ -111,7 +111,9 @@ theorem scan_invariant (artifact : Artifact) (order : List Nat) (state final : S
     cases hs : step artifact state index with
     | error error => simp [scan,hs,bind,Except.bind] at accepted
     | ok next =>
-      have tail : scan artifact rest next = .ok final := by simpa [scan,hs] using accepted
+      have tail : scan artifact rest next = .ok final := by
+        simp [scan,hs] at accepted
+        exact accepted
       exact ih next (step_invariant artifact state next index previous hs) tail
 
 def proofOrder (artifact : Artifact) (order : Array Nat) : List Nat :=

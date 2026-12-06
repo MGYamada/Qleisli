@@ -539,7 +539,8 @@ private theorem projectRows_conditions
     | error failure => simp [projectRows, hs, bind, Except.bind] at accepted
     | ok middle =>
       have rest : projectRows step count (first + 1) middle = .ok next := by
-        simpa [projectRows, hs] using accepted
+        simp only [projectRows, hs, bind, Except.bind] at accepted
+        exact accepted
       intro i lower upper
       by_cases equal : i = first
       · subst i; exact sound state first middle hs
@@ -579,7 +580,8 @@ theorem project_headers (artifact : Artifact) (projected : Projection) {requestB
   split at accepted
   next invalid => simp [bind, Except.bind] at accepted
   next bounded =>
-    simp only [bind, Except.bind, pure, Except.pure] at accepted
+    simp only [bind, Except.bind] at accepted
+    try dsimp only [pure, Except.pure] at accepted
     cases hd : projectRows (projectDefinition artifact) artifact.definitions.size 0 {} with
     | error failure => simp [hd] at accepted
     | ok definitions =>
@@ -633,7 +635,8 @@ theorem project_proofEndpoints (artifact : Artifact) (projected : Projection) {r
   split at accepted
   next invalid => simp [bind, Except.bind] at accepted
   next bounded =>
-    simp only [bind, Except.bind, pure, Except.pure] at accepted
+    simp only [bind, Except.bind] at accepted
+    try dsimp only [pure, Except.pure] at accepted
     cases hd : projectRows (projectDefinition artifact) artifact.definitions.size 0 {} with
     | error failure => simp [hd] at accepted
     | ok definitions =>

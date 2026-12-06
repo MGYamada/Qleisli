@@ -70,9 +70,9 @@ private theorem scalarCoordinates_apply (scalar : Scalar)
     if term.val.phase = phase.val then coefficientValue term.val.coefficient else 0
   rw [Finsupp.single_apply]
   by_cases same : term.val.phase = phase.val
-  · rw [if_pos (Subtype.ext same : key = phase), if_pos same]
+  · rw [ite_eq_left (Subtype.ext same : key = phase), ite_eq_left same]
   · have different : key ≠ phase := fun equal => same (congrArg Subtype.val equal)
-    rw [if_neg different, if_neg same]
+    rw [ite_eq_right different, ite_eq_right same]
 
 private theorem valueAt_absent (phase : Phase) (terms : List Term)
     (absent : ∀ term ∈ terms, term.phase ≠ phase) : valueAt phase terms = 0 := by
@@ -82,7 +82,7 @@ private theorem valueAt_absent (phase : Phase) (terms : List Term)
   | cons head tail ih =>
     have different := absent head List.mem_cons_self
     have rest := ih fun term member => absent term (List.mem_cons_of_mem _ member)
-    simpa only [valueAt, List.map_cons, List.sum_cons, if_neg different, zero_add] using rest
+    simpa only [valueAt, List.map_cons, List.sum_cons, ite_eq_right different, zero_add] using rest
 
 private theorem valueAt_present (term : Term) (terms : List Term)
     (ordered : terms.Pairwise earlier) (member : term ∈ terms) :
@@ -98,9 +98,9 @@ private theorem valueAt_present (term : Term) (terms : List Term)
         (earlier_phase_ne (earlierThanTail other found)).symm
       change (if head.phase = head.phase then coefficientValue head.coefficient else 0) +
         valueAt head.phase tail = coefficientValue head.coefficient
-      rw [if_pos rfl, omitted, add_zero]
+      rw [ite_eq_left rfl, omitted, add_zero]
     · have different := earlier_phase_ne (earlierThanTail term inTail)
-      simpa only [valueAt, List.map_cons, List.sum_cons, if_neg different, zero_add] using ih tailOrder inTail
+      simpa only [valueAt, List.map_cons, List.sum_cons, ite_eq_right different, zero_add] using ih tailOrder inTail
 
 private theorem member_from_coordinates (left right : Scalar)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical)

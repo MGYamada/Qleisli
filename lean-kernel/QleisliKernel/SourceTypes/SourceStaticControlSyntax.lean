@@ -30,16 +30,18 @@ structure Checked (tokens : List LocatedToken) where
 def Checked.parts {tokens} (checked : Checked tokens) : SourceControlSyntax.Conditional :=
   checked.written.parts
 
-def read (tokens : List LocatedToken) : Except String (Checked tokens) := do
-  let keyword :: marker :: rest := tokens | throw "missing original if static prefix"
-  let parts ← SourceControlSyntax.conditionalParts keyword rest
-  let written : Conditional := ⟨marker,parts⟩
-  if original : written.render = keyword :: marker :: rest then
-    if spelling : written.spelling = true then
-      match predicateRead : NaturalHeaders.predicate (written.parts.condition.map (·.text)) with
-      | .ok predicate => return ⟨written,original,spelling,predicate,predicateRead⟩
-      | .error reason => throw reason
-    else throw "original static conditional spelling"
-  else throw "original static conditional token reconstruction"
+def read (tokens : List LocatedToken) : Except String (Checked tokens) :=
+  match tokens with
+  | keyword :: marker :: rest => do
+    let parts ← SourceControlSyntax.conditionalParts keyword rest
+    let written : Conditional := ⟨marker,parts⟩
+    if original : written.render = keyword :: marker :: rest then
+      if spelling : written.spelling = true then
+        match predicateRead : NaturalHeaders.predicate (written.parts.condition.map (·.text)) with
+        | .ok predicate => return ⟨written,original,spelling,predicate,predicateRead⟩
+        | .error reason => throw reason
+      else throw "original static conditional spelling"
+    else throw "original static conditional token reconstruction"
+  | _ => .error "missing original if static prefix"
 
 end QleisliKernel.SourceTypes.SourceStaticControlSyntax

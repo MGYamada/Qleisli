@@ -102,7 +102,7 @@ def readAction {sources owner} (event : Event sources owner)
     (dependencies : List Semantics.Finite.Dependency) (program : Semantics.Observation.Program)
     (prepared : Qirf.PureInterval.Many.Prepared dependencies program)
     (position : Position) (inputs outputs : List Nat) :
-    WorkM (Action event dependencies program position inputs outputs) := do
+    WorkM (Action event dependencies program position inputs outputs) :=
   match event with
   | .selection event .. =>
     Qirf.PureInterval.Many.checkPrepared 2 dependencies program prepared
@@ -120,7 +120,7 @@ def readAction {sources owner} (event : Event sources owner)
         position.start position.count input output event.operand
         (.phase event.application.coefficient.exponent)
     | _,_ => throw .request
-  | .named event =>
+  | .named event => do
     exactWork (Exact.charge (64*(Raw.OwnerFlow.fields event.inputOwners+
       Raw.OwnerFlow.fields event.outputOwners+inputs.length+outputs.length+1)^2))
     match originalOrder : reorderTokens event.outputOwners outputs event.inputOwners with
@@ -198,7 +198,7 @@ def readSites {sources owner name} (source : Source sources owner name)
       WorkM (Sites source dependencies program whole events positions) := fun events positions =>
   let traverse : Nat → (events : List (Event sources owner)) → (positions : List Position) →
       WorkM (Sites source dependencies program whole events positions) :=
-    Nat.rec (fun _ _ => throw .limit) (fun _ next events positions => do
+    Nat.rec (fun _ _ => throw .limit) (fun _ next events positions =>
       match events,positions with
       | [],[] => pure .nil
       | event::events,position::positions => do

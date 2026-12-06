@@ -86,8 +86,10 @@ theorem arm_bindings_perm {dependencies program block offset source spectators l
     unfold armBindings
     rw [List.length_map,size]
     cases choice
-    · exact elseSize.trans (by simpa only [List.length_map] using right.complete.length_eq.symm)
-    · exact thenSize.trans (by simpa only [List.length_map] using left.complete.length_eq.symm)
+    · simp only [Bool.false_eq_true,ite_false]
+      exact elseSize.trans (by simpa only [List.length_map] using right.complete.length_eq.symm)
+    · simp only [ite_true]
+      exact thenSize.trans (by simpa only [List.length_map] using left.complete.length_eq.symm)
 
 /-- The original source return ordering covers exactly the same bindings as
 the Raw phi output list, including each fresh source result and spectator. -/
@@ -104,8 +106,9 @@ theorem output_bindings_perm {dependencies program block offset source spectator
     rw [bindings]
     exact (RuntimeSelectionPartition.order_values _ _ _ ⟨work,middle,orderRead⟩).1
   have liveSize : actual.interval.after.quantum.live.length = actual.quantum.length := by
-    simpa only [Semantics.Observation.phiInterface,List.length_map] using
-      congrArg (fun state : Semantics.RawTrace.Interface => state.live.length) trace.joined
+    have length := congrArg (fun state : Semantics.RawTrace.Interface => state.live.length) trace.joined
+    simp only [Semantics.Observation.phiInterface,List.length_map] at length
+    exact length
   have checkedSize : bound.output.bindings.length = actual.interval.after.quantum.live.length := by
     simpa only [List.length_map] using bound.output.complete.length_eq
   have size : bound.output.bindings.length = (outputBindings bound).length := by
@@ -316,8 +319,9 @@ theorem original_quantum_phi_action {dependencies program block offset source sp
     rfl
   have afterWires : actual.interval.after.quantum.frame = (outputBindings bound).flatMap (·.port.wires) := by
     have frame := congrArg Semantics.RawTrace.Interface.frame trace.joined
-    simpa only [Semantics.Observation.phiInterface,outputBindings,← bound.everyRaw,List.flatMap_map,
-      RuntimeOwnerPhis.One.binding] using frame
+    simp only [Semantics.Observation.phiInterface,← bound.everyRaw,List.flatMap_map] at frame
+    simp only [outputBindings,List.flatMap_map,RuntimeOwnerPhis.One.binding]
+    exact frame
   obtain ⟨work,remaining,checked⟩ := actual.interval.intervalRead
   have afterValid := (Raw.Observation.checkOps_invariants _ _ _ _ _ work remaining checked).1
   have beforeOrder := final_axes_permutation beforeMap (arm_valid actual choice)
@@ -327,7 +331,9 @@ theorem original_quantum_phi_action {dependencies program block offset source sp
     rw [← afterWires]
     exact RuntimeNamedCallerAction.self_indices _ (Raw.Ownership.valid _ afterValid).frame
   have beforeWidth : ((armBindings bound choice).flatMap (·.port.wires)).length = state.quantum.frame.length := by
-    simpa only [forestAxes,List.length_map,List.length_range] using beforeOrder.length_eq
+    have length := beforeOrder.length_eq
+    simp only [forestAxes,List.length_map,List.length_range] at length
+    exact length
   have width : state.quantum.frame.length = actual.interval.after.quantum.frame.length :=
     beforeWidth.symm.trans ((wire_count paired).trans (congrArg List.length afterWires).symm)
   have sameLayout : layoutProduct beforeFrame.owners = layoutProduct afterFrame.owners := by

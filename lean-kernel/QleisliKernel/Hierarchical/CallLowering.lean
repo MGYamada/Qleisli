@@ -74,7 +74,8 @@ theorem install_other (artifact : Artifact) (index other : Nat) (expansion : Pla
   change (((artifact.definitions.setIfInBounds index expansion.replacement).push
     expansion.before).push expansion.after)[other]? = _
   simp only [Array.getElem?_push,Array.size_push,Array.size_setIfInBounds]
-  rw [if_neg (by omega),if_neg (Nat.ne_of_lt inside),Array.getElem?_setIfInBounds_ne different]
+  have notLast : other ≠ artifact.definitions.size + 1 := by omega
+  simp only [notLast, Nat.ne_of_lt inside, ite_false, Array.getElem?_setIfInBounds_ne different]
 
 /-- Complete input/output permutations and the cross-endpoint fresh renaming
 are obtained from actual call typing. Individually valid maps alone do not

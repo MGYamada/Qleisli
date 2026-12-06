@@ -23,13 +23,13 @@ private def graphRead {artifact context description} (mode : OperationMode artif
       WorkM (BodyResult mode scope request))
     (graph : StaticOperation.CheckedGraph artifact.sources context description) (demand : StaticOperation.Paths)
     (before : Queues) (explicit : Bool) (origin : RuntimeGraphOperation.Origin graph := .unlocated) :
-    WorkM (GraphResult mode graph demand before origin) := do
+    WorkM (GraphResult mode graph demand before origin) :=
   match mode with
-  | .extended preparation =>
+  | .extended preparation => do
     let read ← RuntimeBodyPlanReaders.readGraph preparation graph demand before origin
     return ⟨read.cut.after,⟨preparation.rows read.graphPlan.evidence,preparation.roots read.graphPlan.evidence⟩,
       [read.receipt],some ⟨read,⟨rfl⟩⟩⟩
-  | .strict =>
+  | .strict => do
     let occurrences ← StaticOperation.readOccurrences description
     let indices := RuntimeProviderHeaders.providerIndices description occurrences
     guard (indices.length ≤ before.bodies.length) .request
@@ -67,10 +67,10 @@ private def prefixRead {artifact owner name} (mode : OperationMode artifact)
     Nat.rec (fun remaining queues => match remaining with
       | [] => pure ⟨queues,{},[],some (.nil queues)⟩
       | _ :: _ => throw .limit)
-      (fun _ tail remaining queues => do
+      (fun _ tail remaining queues =>
         match remaining with
-        | [] => return ⟨queues,{},[],some (.nil queues)⟩
-        | actual :: rest =>
+        | [] => pure ⟨queues,{},[],some (.nil queues)⟩
+        | actual :: rest => do
           let origin ← match incoming with
             | none => pure .unlocated
             | some call => call.origin actual.val actual.property
@@ -104,10 +104,10 @@ private def armsRead {artifact owner name offset selector target} (mode : Operat
     Nat.rec (fun remaining queues => match remaining with
       | [] => pure ⟨queues,{},[],some (.nil queues)⟩
       | _ :: _ => throw .limit)
-      (fun _ tail remaining queues => do
+      (fun _ tail remaining queues =>
         match remaining with
-        | [] => return ⟨queues,{},[],some (.nil queues)⟩
-        | index :: rest =>
+        | [] => pure ⟨queues,{},[],some (.nil queues)⟩
+        | index :: rest => do
           let subject ← lift (readOption subjects[index.val]?)
           let _ ← lift (readOption artifact.programs[subject.implementation]?)
           let _ ← lift (readOption artifact.programs[subject.controlled]?)
@@ -148,10 +148,10 @@ private def mixedArmsRead {artifact owner} (mode : OperationMode artifact)
     Nat.rec (fun remaining queues => match remaining with
       | [] => pure ⟨queues,{},[],.nil queues⟩
       | _ :: _ => throw .limit)
-      (fun _ tail remaining queues => do
+      (fun _ tail remaining queues =>
         match remaining with
-        | [] => return ⟨queues,{},[],.nil queues⟩
-        | index :: rest =>
+        | [] => pure ⟨queues,{},[],.nil queues⟩
+        | index :: rest => do
           let subject ← lift (readOption subjects[index.val]?)
           let _ ← lift (readOption artifact.programs[subject.implementation]?)
           let _ ← lift (readOption artifact.programs[subject.controlled]?)
@@ -193,10 +193,10 @@ private def collectEvents {artifact owner name} (mode : OperationMode artifact) 
     Nat.rec (fun _ remaining _ queues => match remaining with
       | [] => pure ⟨queues,{},[],scope.emptyEvents mode.preparation queues⟩
       | _ :: _ => throw .limit)
-      (fun _ tail ordinal remaining same queues => do
+      (fun _ tail ordinal remaining same queues =>
         match remaining with
-        | [] => return ⟨queues,{},[],scope.emptyEvents mode.preparation queues⟩
-        | (event,position) :: rest =>
+        | [] => pure ⟨queues,{},[],scope.emptyEvents mode.preparation queues⟩
+        | (event,position) :: rest => do
           let entry : RuntimeSourceEvent.At pairs event position :=
             ⟨ordinal,RuntimeSourceEvent.headAt pairs ordinal (event,position) rest same⟩
           let first ← step event position entry queues
@@ -283,217 +283,221 @@ def traverse (artifact : Artifact) (mode : OperationMode artifact) : Nat → {ow
             Option (RuntimeCalleeTrace.Path scope.events event) →
             (before : Queues) → WorkM (EventResult mode scope event position before) := fun event position path before => do
           exactWork (Exact.charge (before.references.length+1))
-          match event with
-          | .primitive event =>
-            let data : scope.EventData mode.preparation (.primitive event) position before before := by
-              cases scope with
-              | supplied => exact ()
-              | original => exact some (.primitive event)
-            return ⟨before,⟨CallName.sourceRows event.candidate,[]⟩,[],data⟩
-          | .phase event =>
-            let data : scope.EventData mode.preparation (.phase event) position before before := by
-              cases scope with
-              | supplied => exact ()
-              | original => exact some (.phase event)
-            return ⟨before,⟨CallName.sourceRows event.application.candidate ++ event.naturals.sourceRows,[]⟩,[],data⟩
-          | .named event =>
-            match calls : before.calls with
-            | [] => throw .request
-            | (callPosition,child) :: remaining =>
-              if located : callPosition = position ∧ position.offset = event.call.calleeOffset then
-                let ⟨body,original⟩ ← readNamed scope event path
-                let nested ← next (scope.named body (some (.named event body.originalSignature))) child
-                let after := {before with calls := remaining}
-                let data : scope.EventData mode.preparation (.named event) position before after := by
-                  cases scope with
-                  | supplied => exact ()
-                  | original source =>
-                    if callerName : event.target.callerName = name then
-                      exact nested.data.map (fun childPlan => .named callPosition child remaining calls located callerName
-                        body original childPlan)
-                    else exact none
-                return ⟨after,⟨event.target.sourceRows ++ nested.discovery.rows,nested.discovery.roots⟩,nested.receipts,data⟩
-              else throw .request
-          | .selection event =>
-            let selector := event.selector
-            let target := event.target
-            match sites : before.sites with
-            | [] => throw .request
-            | site :: rest =>
-              if located : site.position = position ∧ position.offset = event.parsed.keyword.span.startByte then
-                guard (site.attached.inputs.map (·.basis) == [selector.basis,target.basis] &&
-                  site.attached.outputs.map (·.basis) == [selector.basis,target.basis] &&
-                  site.required.inputs.map (·.basis) == [selector.basis,target.basis] &&
-                  site.required.outputs.map (·.basis) == [selector.basis,target.basis] &&
-                  site.attached.publicEffect == .unitary && site.required.publicEffect == .unitary) .request
-                if event.parsed.arms.any (fun arm => arm.operation.head?.map (·.text) == some "{") then
-                  match scope with
-                  | .supplied .. => throw .request
-                  | .original source incoming =>
-                    if caller : event.callerName = name then
-                      let table ← NaturalAffine.witness (QuantumArms.readRuntimeArms event event.parsed.keyword.span.startByte
-                        event.selector.basis event.target.basis)
-                      if count : site.arms.length = table.val.arms.length then
-                        let arms ← mixedArmsRead mode next event position table.val site.arms
-                          (List.finRange table.val.arms.length) {before with sites := rest} (!request.references.isEmpty)
-                        return ⟨arms.after,⟨Carrier.sourceRows site.attached site.required ++ table.val.arms.flatMap (·.sourceRows) ++
-                          arms.discovery.rows,arms.discovery.roots⟩,arms.receipts,
-                          some (.inlineSelection site rest sites located caller table.val (by with_reducible exact table.property) count arms.planned)⟩
-                      else throw .request
+          let read : WorkM (EventResult mode scope event position before) :=
+            match event with
+            | .primitive event => do
+              let data : scope.EventData mode.preparation (.primitive event) position before before := by
+                cases scope with
+                | supplied => exact ()
+                | original => exact some (.primitive event)
+              return ⟨before,⟨CallName.sourceRows event.candidate,[]⟩,[],data⟩
+            | .phase event => do
+              let data : scope.EventData mode.preparation (.phase event) position before before := by
+                cases scope with
+                | supplied => exact ()
+                | original => exact some (.phase event)
+              return ⟨before,⟨CallName.sourceRows event.application.candidate ++ event.naturals.sourceRows,[]⟩,[],data⟩
+            | .named event => do
+              match calls : before.calls with
+              | [] => throw .request
+              | (callPosition,child) :: remaining =>
+                if located : callPosition = position ∧ position.offset = event.call.calleeOffset then
+                  let ⟨body,original⟩ ← readNamed scope event path
+                  let nested ← next (scope.named body (some (.named event body.originalSignature))) child
+                  let after := {before with calls := remaining}
+                  let data : scope.EventData mode.preparation (.named event) position before after := by
+                    cases scope with
+                    | supplied => exact ()
+                    | original source =>
+                      if callerName : event.target.callerName = name then
+                        exact nested.data.map (fun childPlan => .named callPosition child remaining calls located callerName
+                          body original childPlan)
+                      else exact none
+                  return ⟨after,⟨event.target.sourceRows ++ nested.discovery.rows,nested.discovery.roots⟩,nested.receipts,data⟩
+                else throw .request
+            | .selection event => do
+              let selector := event.selector
+              let target := event.target
+              match sites : before.sites with
+              | [] => throw .request
+              | site :: rest =>
+                if located : site.position = position ∧ position.offset = event.parsed.keyword.span.startByte then
+                  guard (site.attached.inputs.map (·.basis) == [selector.basis,target.basis] &&
+                    site.attached.outputs.map (·.basis) == [selector.basis,target.basis] &&
+                    site.required.inputs.map (·.basis) == [selector.basis,target.basis] &&
+                    site.required.outputs.map (·.basis) == [selector.basis,target.basis] &&
+                    site.attached.publicEffect == .unitary && site.required.publicEffect == .unitary) .request
+                  if event.parsed.arms.any (fun arm => arm.operation.head?.map (·.text) == some "{") then
+                    let inline : WorkM (EventResult mode scope (.selection event) position before) :=
+                      match scope with
+                      | .supplied .. => throw .request
+                      | .original _ _ => do
+                        if caller : event.callerName = name then
+                          let table ← NaturalAffine.witness (QuantumArms.readRuntimeArms event event.parsed.keyword.span.startByte
+                            event.selector.basis event.target.basis)
+                          if count : site.arms.length = table.val.arms.length then
+                            let arms ← mixedArmsRead mode next event position table.val site.arms
+                              (List.finRange table.val.arms.length) {before with sites := rest} (!request.references.isEmpty)
+                            return ⟨arms.after,⟨Carrier.sourceRows site.attached site.required ++ table.val.arms.flatMap (·.sourceRows) ++
+                              arms.discovery.rows,arms.discovery.roots⟩,arms.receipts,
+                              some (.inlineSelection site rest sites located caller table.val (by with_reducible exact table.property) count arms.planned)⟩
+                          else throw .request
+                        else throw .request
+                    inline
+                  else
+                    let table ← NaturalAffine.witness (QuantumArms.readArmsWithInstantiation signature.original signature.instantiation
+                      signature.supply event.parsed.keyword.span.startByte selector.basis target.basis (some event.naturals) event.scope)
+                    if count : site.arms.length = table.val.arms.length then
+                      let arms ← armsRead mode next table.val site.arms (List.finRange table.val.arms.length)
+                        {before with sites := rest} (!request.references.isEmpty)
+                      let data : scope.EventData mode.preparation
+                          (.selection event) position before arms.after := by
+                        cases scope with
+                        | supplied => exact ()
+                        | original source =>
+                          exact arms.planned.map (fun plans => .selection site rest sites located table.val
+                            (by with_reducible simpa only [signature,Scope.signature] using table.property) count arms.after plans)
+                      return ⟨arms.after,⟨Carrier.sourceRows site.attached site.required ++ table.val.arms.flatMap (·.sourceRows) ++
+                        arms.discovery.rows,arms.discovery.roots⟩,
+                        arms.receipts,data⟩
                     else throw .request
-                else
-                  let table ← NaturalAffine.witness (QuantumArms.readArmsWithInstantiation signature.original signature.instantiation
-                    signature.supply event.parsed.keyword.span.startByte selector.basis target.basis (some event.naturals) event.scope)
-                  if count : site.arms.length = table.val.arms.length then
-                    let arms ← armsRead mode next table.val site.arms (List.finRange table.val.arms.length)
-                      {before with sites := rest} (!request.references.isEmpty)
-                    let data : scope.EventData mode.preparation
-                        (.selection event) position before arms.after := by
-                      cases scope with
-                      | supplied => exact ()
-                      | original source =>
-                        exact arms.planned.map (fun plans => .selection site rest sites located table.val
-                          (by with_reducible simpa only [signature,Scope.signature] using table.property) count arms.after plans)
-                    return ⟨arms.after,⟨Carrier.sourceRows site.attached site.required ++ table.val.arms.flatMap (·.sourceRows) ++
-                      arms.discovery.rows,arms.discovery.roots⟩,
-                      arms.receipts,data⟩
-                  else throw .request
-              else throw .request
-          | .operation event =>
-            match calls : before.calls with
-            | [] => throw .request
-            | (callPosition,child) :: remaining =>
-              if located : callPosition = position ∧ position.offset = event.call.calleeOffset then
-                if childEmpty : child.positions.isEmpty = true ∧ child.sites.isEmpty = true ∧
-                    child.calls.isEmpty = true ∧ child.branches.isEmpty = true then
-                  guard child.inlineBodies.isEmpty .request
-                  let childQueues := Queues.ofContext child
-                  let graph ← graphRead mode next event.operation.graph scope.operationDemand childQueues
-                    (!child.references.isEmpty) (.application event)
-                  if consumed : graph.after.bodies.isEmpty = true ∧ graph.after.references.isEmpty = true then
-                    let after := {before with calls := remaining}
-                    let data : scope.EventData mode.preparation (.operation event) position before after := by
-                      cases scope with
-                      | supplied => exact ()
-                      | original source =>
-                        match graph.planned with
-                        | none => exact none
-                        | some ⟨planned,same⟩ =>
-                          have bodiesEmpty : planned.cut.remainingBodies = [] := by
-                            have empty := consumed.1
-                            rw [← same.down] at empty
-                            change planned.cut.remainingBodies.isEmpty = true at empty
-                            cases actual : planned.cut.remainingBodies with
-                            | nil => rfl
-                            | cons head tail => rw [actual] at empty; cases empty
-                          have refsEmpty : planned.cut.remainingReferences = [] := by
-                            have empty := consumed.2
-                            rw [← same.down] at empty
-                            change planned.cut.remainingReferences.isEmpty = true at empty
-                            cases actual : planned.cut.remainingReferences with
-                            | nil => rfl
-                            | cons head tail => rw [actual] at empty; cases empty
-                          have bodies : planned.cut.implementations = child.bodies := by
-                            have bound := planned.cut.bodies
-                            simpa only [childQueues,Queues.ofContext,bodiesEmpty,List.append_nil] using bound.symm
-                          have groups : child.references = [planned.cut.references] := by
-                            simpa only [childQueues,Queues.ofContext,refsEmpty] using planned.cut.groups
-                          have ownGraph : RuntimeBodyPlan.Graph mode.preparation event.operation.graph
-                              (SourceRuntimeScope.applicationDemand source.requiresControl)
-                              child.bodies planned.cut.references (.application event) := by
-                            rw [← bodies]
-                            exact planned.graphPlan
-                          exact some (.operation callPosition child remaining calls located childEmpty
-                            planned.cut.references groups ownGraph)
-                    return ⟨after,⟨event.operation.rows ++ event.naturals.sourceRows ++ graph.discovery.rows,
-                      graph.discovery.roots⟩,graph.receipts,data⟩
+                else throw .request
+            | .operation event => do
+              match calls : before.calls with
+              | [] => throw .request
+              | (callPosition,child) :: remaining =>
+                if located : callPosition = position ∧ position.offset = event.call.calleeOffset then
+                  if childEmpty : child.positions.isEmpty = true ∧ child.sites.isEmpty = true ∧
+                      child.calls.isEmpty = true ∧ child.branches.isEmpty = true then
+                    guard child.inlineBodies.isEmpty .request
+                    let childQueues := Queues.ofContext child
+                    let graph ← graphRead mode next event.operation.graph scope.operationDemand childQueues
+                      (!child.references.isEmpty) (.application event)
+                    if consumed : graph.after.bodies.isEmpty = true ∧ graph.after.references.isEmpty = true then
+                      let after := {before with calls := remaining}
+                      let data : scope.EventData mode.preparation (.operation event) position before after := by
+                        cases scope with
+                        | supplied => exact ()
+                        | original source =>
+                          match graph.planned with
+                          | none => exact none
+                          | some ⟨planned,same⟩ =>
+                            have bodiesEmpty : planned.cut.remainingBodies = [] := by
+                              have empty := consumed.1
+                              rw [← same.down] at empty
+                              change planned.cut.remainingBodies.isEmpty = true at empty
+                              cases actual : planned.cut.remainingBodies with
+                              | nil => rfl
+                              | cons head tail => rw [actual] at empty; cases empty
+                            have refsEmpty : planned.cut.remainingReferences = [] := by
+                              have empty := consumed.2
+                              rw [← same.down] at empty
+                              change planned.cut.remainingReferences.isEmpty = true at empty
+                              cases actual : planned.cut.remainingReferences with
+                              | nil => rfl
+                              | cons head tail => rw [actual] at empty; cases empty
+                            have bodies : planned.cut.implementations = child.bodies := by
+                              have bound := planned.cut.bodies
+                              simpa only [childQueues,Queues.ofContext,bodiesEmpty,List.append_nil] using bound.symm
+                            have groups : child.references = [planned.cut.references] := by
+                              simpa only [childQueues,Queues.ofContext,refsEmpty] using planned.cut.groups
+                            have ownGraph : RuntimeBodyPlan.Graph mode.preparation event.operation.graph
+                                (SourceRuntimeScope.applicationDemand source.requiresControl)
+                                child.bodies planned.cut.references (.application event) := by
+                              rw [← bodies]
+                              exact planned.graphPlan
+                            exact some (.operation callPosition child remaining calls located childEmpty
+                              planned.cut.references groups ownGraph)
+                      return ⟨after,⟨event.operation.rows ++ event.naturals.sourceRows ++ graph.discovery.rows,
+                        graph.discovery.roots⟩,graph.receipts,data⟩
+                    else throw .request
                   else throw .request
                 else throw .request
-              else throw .request
-          | .conditional event thenEvents elseEvents =>
-            match branches : before.branches with
-            | [] => throw .request
-            | (branchPosition,left,right) :: rest =>
-              if located : branchPosition = position ∧ position.offset = event.written.parts.keyword.span.startByte then
-                let source ← scope.readBranch event
-                let leftRead ← next (scope.branchLeft source) left
-                let rightRead ← next (scope.branchRight source) right
-                let after := {before with branches := rest}
-                let data : scope.EventData mode.preparation (.conditional event thenEvents elseEvents) position before after := by
-                  cases scope with
-                  | supplied => exact ()
-                  | original subject =>
-                    match leftRead.data,rightRead.data with
-                    | some lp,some rp => exact some (.conditional branchPosition left right rest branches located source.callerName
-                        source.source source.original lp rp)
-                    | _,_ => exact none
-                return ⟨after,⟨event.naturals.sourceRows ++ leftRead.discovery.rows ++ rightRead.discovery.rows,
-                  leftRead.discovery.roots ++ rightRead.discovery.roots⟩,leftRead.receipts ++ rightRead.receipts,data⟩
-              else throw .request
-          | .transform event =>
-            match calls : before.calls with
-            | [] => throw .request
-            | (callPosition,child) :: remaining =>
-              if located : callPosition = position then
-                let ⟨transform,original⟩ ← readTransform scope event path position child
-                let roots ← subjectRoots artifact transform.subject
-                let nested ← next (scope.named transform.source) transform.context
-                let after := {before with calls := remaining}
-                let data : scope.EventData mode.preparation (.transform event) position before after := by
-                  cases scope with
-                  | supplied => exact ()
-                  | original source =>
-                    exact nested.data.map (fun childPlan => .transform child remaining
-                      (located ▸ calls) transform original childPlan)
-                return ⟨after,⟨event.target.sourceRows ++ event.counts.flatMap (·.checked.rows) ++
-                  nested.discovery.rows,roots ++ nested.discovery.roots⟩,nested.receipts,data⟩
-              else throw .request
-          | .basis event =>
-            let checked ← RuntimeBasisAction.readSource event
-            let rows ← ordinaryRows artifact.sources 128 checked.body.events
-            let data : scope.EventData mode.preparation (.basis event) position before before := by
-              cases scope with
-              | supplied => exact ()
-              | original => exact some (.basis checked)
-            return ⟨before,⟨event.staticRows ++ checked.body.staticRows ++ rows,[]⟩,[],data⟩
-          | .computed event children =>
-            if protectedScope : event.written.parts.logical = none then
-              let prepared ← RuntimeComputedUse.prepareOriginal event
-              let rows ← ordinaryRows artifact.sources 128 prepared.predicate.checked.events
-              let data : scope.EventData mode.preparation (.computed event children) position before before := by
+            | .conditional event thenEvents elseEvents => do
+              match branches : before.branches with
+              | [] => throw .request
+              | (branchPosition,left,right) :: rest =>
+                if located : branchPosition = position ∧ position.offset = event.written.parts.keyword.span.startByte then
+                  let source ← scope.readBranch event
+                  let leftRead ← next (scope.branchLeft source) left
+                  let rightRead ← next (scope.branchRight source) right
+                  let after := {before with branches := rest}
+                  let data : scope.EventData mode.preparation (.conditional event thenEvents elseEvents) position before after := by
+                    cases scope with
+                    | supplied => exact ()
+                    | original subject =>
+                      match leftRead.data,rightRead.data with
+                      | some lp,some rp => exact some (.conditional branchPosition left right rest branches located source.callerName
+                          source.source source.original lp rp)
+                      | _,_ => exact none
+                  return ⟨after,⟨event.naturals.sourceRows ++ leftRead.discovery.rows ++ rightRead.discovery.rows,
+                    leftRead.discovery.roots ++ rightRead.discovery.roots⟩,leftRead.receipts ++ rightRead.receipts,data⟩
+                else throw .request
+            | .transform event => do
+              match calls : before.calls with
+              | [] => throw .request
+              | (callPosition,child) :: remaining =>
+                if located : callPosition = position then
+                  let ⟨transform,original⟩ ← readTransform scope event path position child
+                  let roots ← subjectRoots artifact transform.subject
+                  let nested ← next (scope.named transform.source) transform.context
+                  let after := {before with calls := remaining}
+                  let data : scope.EventData mode.preparation (.transform event) position before after := by
+                    cases scope with
+                    | supplied => exact ()
+                    | original source =>
+                      exact nested.data.map (fun childPlan => .transform child remaining
+                        (located ▸ calls) transform original childPlan)
+                  return ⟨after,⟨event.target.sourceRows ++ event.counts.flatMap (·.checked.rows) ++
+                    nested.discovery.rows,roots ++ nested.discovery.roots⟩,nested.receipts,data⟩
+                else throw .request
+            | .basis event => do
+              let checked ← RuntimeBasisAction.readSource event
+              let rows ← ordinaryRows artifact.sources 128 checked.body.events
+              let data : scope.EventData mode.preparation (.basis event) position before before := by
                 cases scope with
                 | supplied => exact ()
-                | original => exact some (.computed protectedScope prepared)
-              return ⟨before,⟨event.naturals.sourceRows ++ event.predicate.target.sourceRows ++
-                prepared.predicate.checked.summary.staticRows ++ prepared.action.rows ++ rows,[]⟩,[],data⟩
-            else
-              let prepared ← RuntimeCertifiedComputed.prepare event
-              let rows ← ordinaryRows artifact.sources 128 prepared.predicate.body.checked.events
-              let data : scope.EventData mode.preparation (.computed event children) position before before := by
+                | original => exact some (.basis checked)
+              return ⟨before,⟨event.staticRows ++ checked.body.staticRows ++ rows,[]⟩,[],data⟩
+            | .computed event children => do
+              if protectedScope : event.written.parts.logical = none then
+                let prepared ← RuntimeComputedUse.prepareOriginal event
+                let rows ← ordinaryRows artifact.sources 128 prepared.predicate.checked.events
+                let data : scope.EventData mode.preparation (.computed event children) position before before := by
+                  cases scope with
+                  | supplied => exact ()
+                  | original => exact some (.computed protectedScope prepared)
+                return ⟨before,⟨event.naturals.sourceRows ++ event.predicate.target.sourceRows ++
+                  prepared.predicate.checked.summary.staticRows ++ prepared.action.rows ++ rows,[]⟩,[],data⟩
+              else
+                let prepared ← RuntimeCertifiedComputed.prepare event
+                let rows ← ordinaryRows artifact.sources 128 prepared.predicate.body.checked.events
+                let data : scope.EventData mode.preparation (.computed event children) position before before := by
+                  cases scope with
+                  | supplied => exact ()
+                  | original => exact some (.certifiedComputed prepared)
+                return ⟨before,⟨prepared.rows ++ rows,[]⟩,[],data⟩
+            | .workspace event children => do
+              let prepared ← RuntimeWorkspace.readOriginal event children
+              let data : scope.EventData mode.preparation (.workspace event children) position before before := by
                 cases scope with
                 | supplied => exact ()
-                | original => exact some (.certifiedComputed prepared)
-              return ⟨before,⟨prepared.rows ++ rows,[]⟩,[],data⟩
-          | .workspace event children =>
-            let prepared ← RuntimeWorkspace.readOriginal event children
-            let data : scope.EventData mode.preparation (.workspace event children) position before before := by
-              cases scope with
-              | supplied => exact ()
-              | original => exact some (.workspace prepared)
-            return ⟨before,⟨prepared.rows,[]⟩,[],data⟩
-          | .registerPrimitive event =>
-            guard (event.kind == .takeBit || event.kind == .putBit) .request
-            let data : scope.EventData mode.preparation (.registerPrimitive event) position before before := by
-              cases scope with
-              | supplied => exact ()
-              | original => exact some (.register event)
-            return ⟨before,⟨(SourceRuntimeContext.Event.registerPrimitive event).staticRows,[]⟩,[],data⟩
-          | .matching .. | .staticConditional .. | .staticFold .. | .exclusive .. => throw .request
+                | original => exact some (.workspace prepared)
+              return ⟨before,⟨prepared.rows,[]⟩,[],data⟩
+            | .registerPrimitive event => do
+              guard (event.kind == .takeBit || event.kind == .putBit) .request
+              let data : scope.EventData mode.preparation (.registerPrimitive event) position before before := by
+                cases scope with
+                | supplied => exact ()
+                | original => exact some (.register event)
+              return ⟨before,⟨(SourceRuntimeContext.Event.registerPrimitive event).staticRows,[]⟩,[],data⟩
+            | .matching .. | .staticConditional .. | .staticFold .. | .exclusive .. => throw .request
+          read
         let eventStep : (event : SourceRuntimeContext.Event artifact.sources owner) → (position : SourceSequence.Position) →
             Option (RuntimeCalleeTrace.Path scope.events event) →
-            (before : Queues) → WorkM (EventResult mode scope event position before) := fun event position path before => do
+            (before : Queues) → WorkM (EventResult mode scope event position before) := fun event position path before =>
           match event with
-          | .exclusive access child =>
+          | .exclusive access child => do
             if binding : RuntimeBodyPlan.exclusiveBinding access child position = true then
               let childPath := path.map (fun parent => RuntimeCalleeTrace.Path.exclusive parent)
               let inner ← plainStep child position childPath before
@@ -508,9 +512,9 @@ def traverse (artifact : Artifact) (mode : OperationMode artifact) : Nat → {ow
           | other => plainStep other position path before
         let outerStep : (event : SourceRuntimeContext.Event artifact.sources owner) → (position : SourceSequence.Position) →
             RuntimeSourceEvent.At (events.zip request.positions) event position →
-            (before : Queues) → WorkM (EventResult mode scope event position before) := fun event position entry before => do
+            (before : Queues) → WorkM (EventResult mode scope event position before) := fun event position entry before =>
           match event with
-          | .staticConditional event children =>
+          | .staticConditional event children => do
             let source ← NaturalAffine.witness (RuntimeStaticPrimitive.readContinuation event)
             let partition := before.takeStatic position
             let positions ← NaturalAffine.witness
@@ -530,7 +534,7 @@ def traverse (artifact : Artifact) (mode : OperationMode artifact) : Nat → {ow
                 inner.discovery.roots.length+1)))
               return ⟨inner.after,⟨rows ++ inner.discovery.rows,inner.discovery.roots⟩,inner.receipts,data⟩
             else throw .request
-          | .staticFold event iterations =>
+          | .staticFold event iterations => do
             let slot := before.takeStatic position
             let partition ← NaturalAffine.witness (RuntimeStaticFold.readPartition event iterations position slot.1)
             let parent : RuntimeCalleeTrace.Path scope.events (.staticFold event iterations) :=

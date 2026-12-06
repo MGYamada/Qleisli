@@ -223,7 +223,7 @@ theorem accepted_outcome_trace_nonincreasing {Reference : Type} [Fintype Referen
   intro i _
   split
   · rfl
-  · simpa using Complex.re_le_re (positive.mul_mul_conjTranspose_same
+  · simpa only [Qleisli.Semantics.Instrument.density, Complex.zero_re] using Complex.re_le_re (positive.mul_mul_conjTranspose_same
       (Qleisli.Semantics.Instrument.withReference (family checked i))).trace_nonneg
 
 end Qleisli.Raw.Instrument

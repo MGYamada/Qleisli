@@ -137,22 +137,26 @@ private def forwardH {owner : String} {events : List (Event foldSource owner)}
   | _ => false
 
 private def foldedIteration {events : List (Event foldSource "main")}
-    (trace : Sequence foldSource "main" events) : Option (List Nat × List Nat × List Nat) := do
-  let .cons (.local (.registerPrimitive take))
+    (trace : Sequence foldSource "main" events) : Option (List Nat × List Nat × List Nat) :=
+  match trace with
+  | .cons (.local (.registerPrimitive take))
       (.cons (.named first _ _ firstChild)
         (.cons (.named second _ _ secondChild)
-          (.cons (.local (.registerPrimitive put)) (.nil _)))) := trace | none
-  if !(forwardH firstChild && forwardH secondChild) then none
-  else some (take.application.arguments.map (·.value), put.application.arguments.map (·.value),
-    [first.call.calleeOffset,second.call.calleeOffset])
+          (.cons (.local (.registerPrimitive put)) (.nil _)))) =>
+    if !(forwardH firstChild && forwardH secondChild) then none
+    else some (take.application.arguments.map (·.value), put.application.arguments.map (·.value),
+      [first.call.calleeOffset,second.call.calleeOffset])
+  | _ => none
 
 private def checkFold {events : List (Event foldSource "main")}
-    (trace : Sequence foldSource "main" events) : Option Bool := do
-  let .cons (.fold fold _ (.cons first (.cons second (.nil _)))) (.nil _) := trace | none
-  let (firstTake,firstPut,firstCalls) ← foldedIteration first
-  let (secondTake,secondPut,secondCalls) ← foldedIteration second
-  return fold.iterations.map (·.coordinate) == [0,1] && firstTake == [2,0] && firstPut == [2,0] &&
-    secondTake == [2,1] && secondPut == [2,1] && firstCalls == secondCalls && firstCalls[0]? != firstCalls[1]?
+    (trace : Sequence foldSource "main" events) : Option Bool :=
+  match trace with
+  | .cons (.fold fold _ (.cons first (.cons second (.nil _)))) (.nil _) => do
+    let (firstTake,firstPut,firstCalls) ← foldedIteration first
+    let (secondTake,secondPut,secondCalls) ← foldedIteration second
+    return fold.iterations.map (·.coordinate) == [0,1] && firstTake == [2,0] && firstPut == [2,0] &&
+      secondTake == [2,1] && secondPut == [2,1] && firstCalls == secondCalls && firstCalls[0]? != firstCalls[1]?
+  | _ => none
 
 private def checkFoldTrace : WorkM (Option Bool) := do
   let signature ← SourceRuntimeContext.readSignature foldSource "main" "route" {naturals := [("n",2)]}

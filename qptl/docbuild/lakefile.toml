@@ -8,5 +8,5 @@ path = ".."
 [[require]]
 name = "doc-gen4"
 scope = "leanprover"
-# doc-gen4 v4.30.0, matching QPTL's pinned Lean toolchain.
-rev = "689fdeecf45e08cc048214680d40cfe2491be78b"
+# doc-gen4 v4.35.0, matching QPTL's pinned Lean toolchain.
+rev = "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae"

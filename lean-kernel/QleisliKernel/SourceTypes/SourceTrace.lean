@@ -192,17 +192,17 @@ def evalWithReader (sources : Sources) (caller : String)
     SourceContext.Context sources caller →
     Finite.WorkM (Outcome sources caller environment × SourceContext.Context sources caller) :=
   Nat.rec (fun _ _ _ _ _ _ _ => throw .limit)
-    (fun _ next naturals held scope environment tokens tree context => do
+    (fun _ next naturals held scope environment tokens tree context =>
     match tree with
-    | .empty .. => return (← outcome environment [.tuple 0] environment [],context)
+    | .empty .. => do return (← outcome environment [.tuple 0] environment [],context)
     | .literal .. | .boolean .. | .conditional .. | .staticConditional .. | .staticFold .. | .basis .. |
         .variant .. | .record .. | .projection .. | .bitIndex .. | .matching .. | .computed .. |
         .workspace .. | .exclusive .. => throw .request
-    | .move tokens _ _ =>
+    | .move tokens _ _ => do
       Finite.exactWork (Exact.charge (Meter.moveWork tokens environment))
       let (value,remaining) ← adapt (QuantumMoves.eval (tokens.map (·.text)) environment)
       return (← outcome environment value remaining [],context)
-    | .selection tokens parsed _ =>
+    | .selection tokens parsed _ => do
       -- The structural selection reader reparses this actual site, checks its
       -- arm names against persistent scope and checks its own owner partition.
       Finite.exactWork (Exact.charge (Meter.syntaxWork tokens+
@@ -221,7 +221,7 @@ def evalWithReader (sources : Sources) (caller : String)
         return (← outcome environment selected.value selected.remaining
           [.selection event held scope frame naturals],context)
       else throw .request
-    | .selectionExpression tokens parsed _ selectorTree targetTree =>
+    | .selectionExpression tokens parsed _ selectorTree targetTree => do
       Finite.exactWork (Exact.charge (Meter.syntaxWork tokens+Meter.moveWork tokens environment+
         8*(Meter.nameFields scope+Meter.tokenFields tokens+1)*(parsed.arms.length+1)))
       let (selected,context) ← next naturals held scope environment selectorTree context
@@ -248,7 +248,7 @@ def evalWithReader (sources : Sources) (caller : String)
           else throw .request
         else throw .request
       else throw .request
-    | .binding statement expression rest =>
+    | .binding statement expression rest => do
       let (first,context) ← next naturals held scope environment expression context
       let pattern := statement.statement.pattern
       -- Bind may grow intermediate zero-owner cells before its final capacity
@@ -273,20 +273,20 @@ def evalWithReader (sources : Sources) (caller : String)
       Finite.exactWork (Exact.charge (first.events.length+1))
       return (← outcome environment last.value last.remaining (first.events ++ last.events)
         (first.staticRows ++ last.staticRows),context)
-    | .sequence _ expression rest =>
+    | .sequence _ expression rest => do
       let (first,context) ← next naturals held scope environment expression context
       Finite.guard (valueOwners first.value == []) .request
       let (last,context) ← next naturals held scope first.remaining rest context
       Finite.exactWork (Exact.charge (first.events.length+1))
       return (← outcome environment last.value last.remaining (first.events ++ last.events)
         (first.staticRows ++ last.staticRows),context)
-    | .staticBindings leading _ rest =>
+    | .staticBindings leading _ rest => do
       let some current := naturals | throw .request
       let (updated,scope) ← PhaseApplication.extend sources caller leading current scope
       let (result,context) ← next (some updated) held scope environment rest context
       let staticRows ← retainStaticRows (updated.sourceRows ++ result.staticRows)
       return ({result with staticRows := staticRows},context)
-    | .group group children =>
+    | .group group children => do
       let (values,remaining,events,context) ← (trees children).foldlM
           (fun (values,current,events,context) child => do
         Finite.exactWork (Exact.charge (8*(held.length+(values.map List.length).sum+
@@ -302,7 +302,7 @@ def evalWithReader (sources : Sources) (caller : String)
         else .tuple values.length :: values.flatten
       Finite.guard (value.length ≤ 128) .limit
       return (← outcome environment value remaining events,context)
-    | .call call children =>
+    | .call call children => do
       let operationNames := callerSignature.map (fun signature => signature.2.operationNames) |>.getD []
       if SourceOperationApplication.selected operationNames call.call.callee then
         let some callerInfo := callerSignature | throw .request

@@ -297,7 +297,7 @@ theorem run_binding (mode : Mode) (requestedProduct : String) (bytes : ByteArray
       decision.edition = input.edition ∧ decision.scope = input.scope ∧
       (check mode bytes).run work = (.ok decision.value,left) ∧
       scope mode decision.value = input.scope := by
-  simp only [run, dif_neg source, runSource] at ok
+  simp only [run, source, runSource] at ok
   obtain ⟨_,a,hv,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨input,b,hp,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨value,c,hc,h⟩ := bind_success _ _ _ _ _ h

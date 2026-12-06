@@ -116,7 +116,10 @@ theorem paired_phi_reorder {dependencies : List Semantics.Finite.Dependency}
         [.reorder parent.frame.length (axes parent.reference (phiWires parent.reference phis choice))] actual)
       (fun high => Qleisli.RuntimeNamedThreePackedInstrument.pureHistory dependencies
         [.reorder child.frame.length (axes child.reference (phiWires child.reference phis choice))] (localHistory high)) := by
-  have live : parent.live.Perm child.live := by simpa only [List.append_nil] using partition.live
+  have live : parent.live.Perm child.live := by
+    have perm := partition.live
+    simp only [List.append_nil] at perm
+    exact perm
   have same := RuntimeCallTraceFrames.branch_wires live pValid cValid phis choice
   have pGeometry : (phiWires parent.reference phis choice).Perm parent.frame ∧
       (phiWires parent.reference phis choice).length = (phiInterface phis).frame.length := by

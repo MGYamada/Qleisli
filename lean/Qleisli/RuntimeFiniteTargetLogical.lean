@@ -43,7 +43,7 @@ theorem swapDigit_eq_second (first second digit : Nat) :
     rwa [swapDigit_involution,reverse] at undone
   · intro equal
     subst digit
-    exact if_pos rfl
+    exact ite_eq_left rfl
 
 theorem swapDigit_bound (size first second digit : Nat)
     (firstBound : first < size) (secondBound : second < size) (digitBound : digit < size) :
@@ -85,7 +85,7 @@ theorem transpose_domain {roles state checked} (code : @Frame roles state checke
   have changed := RuntimeTargetDigit.update_digits code target logical swapped bound small
   have read : decode checked.bindings (dimensionAt code.owners)
       (transpose code target first second logical) target = swapped := by
-    exact (changed.2 target member).trans (if_pos rfl)
+    exact (changed.2 target member).trans (ite_eq_left rfl)
   have inverse : transpose code target first second (transpose code target first second logical) = logical := by
     calc
       _ = RuntimeTargetDigit.update code target (transpose code target first second logical) digit := by
@@ -124,7 +124,7 @@ theorem slice_reindex {roles state checked} (code : @Frame roles state checked)
       intro logical present
       have changed := domain logical firstBound secondBound (List.mem_range.mp present)
       have read : digit (swap logical) = swapDigit first second (digit logical) :=
-        (changed.2.2 target member).trans (if_pos rfl)
+        (changed.2.2 target member).trans (ite_eq_left rfl)
       by_cases selected : digit logical = first
       · have write : swap logical = RuntimeTargetDigit.update code target logical second := by
           change RuntimeTargetDigit.update code target logical (swapDigit first second (digit logical)) = _
@@ -132,14 +132,14 @@ theorem slice_reindex {roles state checked} (code : @Frame roles state checked)
           simp [swapDigit]
         have swapped : digit (swap logical) = second := by
           rw [read,selected]
-          exact if_pos rfl
+          exact ite_eq_left rfl
         change (if digit logical = first then _ else 0) = if digit (swap logical) = second then _ else 0
-        rw [if_pos selected,if_pos swapped,write]
+        rw [ite_eq_left selected,ite_eq_left swapped,write]
       · have absent : digit (swap logical) ≠ second := by
           rw [read]
           exact fun equal => selected ((swapDigit_eq_second first second (digit logical)).mp equal)
         change (if digit logical = first then _ else 0) = if digit (swap logical) = second then _ else 0
-        rw [if_neg selected,if_neg absent]
+        rw [ite_eq_right selected,ite_eq_right absent]
     _ = _ := by
       simpa only [List.map_map,Function.comp_def] using (permutation.map term).sum_eq
 
@@ -160,7 +160,7 @@ theorem spectator_update {roles state checked} (code : @Frame roles state checke
   apply List.map_congr_left
   intro binding present
   have retained := unique.mem_erase_iff.mp present
-  rw [(changed.2 binding retained.2).trans (if_neg retained.1)]
+  rw [(changed.2 binding retained.2).trans (ite_eq_right retained.1)]
 
 /-- Transport the complete target fibre to another valid original digit.
 Spectator coefficients are transported by the same actual update, not supplied
@@ -210,13 +210,13 @@ theorem fibre_action {Reference : Type} {roles state checked} (code : @Frame rol
           (if digit logical = row then spectatorCoefficient code target physical logical *
             joint (RuntimeTargetDigit.update code target logical col) reference else 0)).sum := by
     by_cases selected : digit logical = row
-    · rw [if_pos selected]
+    · rw [ite_eq_left selected]
       unfold targetAction
       change spectatorCoefficient code target physical logical *
         action matrix (fun col => joint (RuntimeTargetDigit.update code target logical col)) (digit logical) reference = _
       rw [selected]
       unfold action
-      simp only [if_true,← List.sum_map_mul_left]
+      simp only [ite_true,← List.sum_map_mul_left]
       apply Qleisli.Exact.sum_map_congr
       intro col _present
       ring

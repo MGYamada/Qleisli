@@ -114,7 +114,9 @@ theorem foldTerms_lift (selector low : Nat) (terms : List (Nat × Scalar))
     rw [addAt_lift selector low values term.1 term.2 bound]
     cases added : QleisliKernel.Finite.addAt values term with
     | error error => simp [Except.map, bind, Except.bind]
-    | ok result => simpa [added, Except.map, bind, Except.bind] using ih result
+    | ok result =>
+      simp [Except.map, bind, Except.bind]
+      exact ih result
 
 /-- Abbreviation of the actual `applyStep` fold function. -/
 def visit (dependencies : List Dependency) (step : Step)
@@ -229,9 +231,9 @@ theorem applyStep_lift (dependencies : List Dependency) (step : Step)
       (localApply dependencies restricted values).map (liftVector selector low) := by
   have actual := visitVector_lift dependencies step selector low values
     (List.replicate values.length Scalar.zero) 0 restricted bound ran
-  simpa only [Nat.mul_zero, liftVector_zeros selector low values.length bound,
-    localApply, QleisliKernel.Finite.applyStep, visit, liftVector_length selector low values bound]
-    using actual
+  simp only [Nat.mul_zero, liftVector_zeros selector low values.length bound,
+    localApply, QleisliKernel.Finite.applyStep, liftVector_length selector low values bound] at actual ⊢
+  exact actual
 
 theorem localVisit_none_end (dependencies : List Dependency) (leading tail : List Scalar)
     (value : Scalar) :

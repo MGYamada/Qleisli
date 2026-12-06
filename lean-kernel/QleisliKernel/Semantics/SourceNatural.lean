@@ -138,7 +138,7 @@ theorem evaluate_value (fuel : Nat) (names : Names) (calls : Calls) (expression 
           by_cases nonnegative : y ≤ x
           · simp only [evaluate_succ,evaluateStep,ha,hb] at ok
             change (if y ≤ x then some (x-y) else none) = some n at ok
-            rw [if_pos nonnegative] at ok
+            simp only [nonnegative, ite_true] at ok
             cases ok
             exact .sub a b x y (ih a x ha) (ih b y hb) nonnegative
           · simp [evaluate_succ,evaluateStep,ha,hb,nonnegative] at ok
@@ -171,7 +171,8 @@ theorem evaluate_call (fuel : Nat) (names : Names) (calls : Calls) (path : Path)
     induction args with
     | nil => rfl
     | cons head _ ih => simp only [mapValues_cons,head,ih,Option.pure_def]; rfl
-  simpa only [evaluate_succ,evaluateStep,all] using found
+  simp only [evaluate_succ,evaluateStep,all]
+  exact found
 
 structure Predicate where
   left : Expr
@@ -290,6 +291,6 @@ theorem Definition.execute_of_body (definition : Definition) (calls : Calls)
     intro p member
     rw [Predicate.check_of_truth _ _ _ _ (premises p member)]
     rfl
-  simpa only [execute,arity,bne_self_eq_false,Bool.false_eq_true,if_false,all,if_true] using body
+  simpa only [execute,arity,bne_self_eq_false,Bool.false_eq_true,ite_false,all,ite_true] using body
 
 end QleisliKernel.Semantics.SourceNatural

@@ -52,8 +52,9 @@ theorem spectator_scatter {roles state checked} (frame : @Frame roles state chec
   intro binding present
   have retained := unique.mem_erase_iff.mp present
   obtain ⟨actual,_read⟩ := lookup_exists frame.owners binding retained.2
-  have disjoint := List.Pairwise.forall (fun _ _ separate => separate.symm)
-    (List.nodup_flatMap.mp allAxes).2 retained.2 member retained.1
+  let axes (owner : Binding) := owner.port.wires.map state.quantum.frame.idxOf
+  let : Std.Symm (fun a b => (axes a).Disjoint (axes b)) := ⟨fun _ _ separate => separate.symm⟩
+  have disjoint := (List.nodup_flatMap.mp allAxes).2.forall retained.2 member retained.1
   rw [factorAt_eq _ _ _ _ retained.2 actual,factorAt_eq _ _ _ _ retained.2 actual,
     Qleisli.RuntimeTargetScatter.gather_disjoint physical replacement _ _ disjoint]
 

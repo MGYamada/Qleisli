@@ -29,7 +29,8 @@ private theorem writes_outside (pairs : List (Nat × Nat)) (label value query : 
       intro member
       exact outside (List.mem_cons_of_mem _ member)
     change bit (writes rest (write label first.1 (bit value first.2)) value) query = _
-    rw [ih _ notRest,bit_write label first.1 (bit value first.2) query (bit_lt _ _),if_neg notFirst]
+    rw [ih _ notRest,bit_write label first.1 (bit value first.2) query (bit_lt _ _)]
+    simp only [notFirst,ite_false]
 
 private theorem writes_at (pairs : List (Nat × Nat)) (label value query position : Nat)
     (unique : (pairs.map (·.1)).Nodup) (present : (query,position) ∈ pairs) :
@@ -41,7 +42,8 @@ private theorem writes_at (pairs : List (Nat × Nat)) (label value query positio
     rcases List.mem_cons.mp present with firstHere | later
     · cases firstHere
       change bit (writes rest (write label query (bit value position)) value) query = _
-      rw [writes_outside _ _ _ _ distinct.1,bit_write _ _ _ _ (bit_lt _ _),if_pos rfl]
+      rw [writes_outside _ _ _ _ distinct.1,bit_write _ _ _ _ (bit_lt _ _)]
+      simp only [eq_self,ite_true]
     · exact ih _ distinct.2 later
 
 theorem scatter_outside (label value query : Nat) (axes : List Nat) (outside : query ∉ axes) :
@@ -78,8 +80,9 @@ theorem scatter_write (base value : Nat) (axes : List Nat) (unique : axes.Nodup)
     have identities : (axes[position]'positionBound) = (axes[index]'bound) ↔ position = index := by
       constructor
       · intro equal
-        apply (List.getElem?_inj positionBound unique).mp
-        simp only [List.getElem?_eq_getElem positionBound,List.getElem?_eq_getElem bound,equal]
+        first
+        | exact (List.Nodup.getElem_inj unique).mp equal
+        | exact (List.getElem_inj unique).mp equal
       · intro equal
         subst position
         rfl
@@ -91,8 +94,8 @@ theorem scatter_write (base value : Nat) (axes : List Nat) (unique : axes.Nodup)
       apply selected
       rw [same]
       exact List.getElem_mem bound
-    rw [bit_write _ _ _ _ small,if_neg different,scatter_outside _ _ _ _ selected,
-      scatter_outside _ _ _ _ selected]
+    rw [bit_write _ _ _ _ small]
+    simp only [different,ite_false,scatter_outside _ _ _ _ selected]
 
 def mappedAxes (selected targets : List Nat) : List Nat :=
   targets.map fun index => (selected[index]?).getD 0
@@ -121,8 +124,8 @@ theorem scatter_mapped (base value input : Nat) (selected : List Nat) (unique : 
       have mapped : pair.1 ∈ targets.zipIdx.map (·.1) := List.mem_map.mpr ⟨pair,member,rfl⟩
       simpa only [List.zipIdx_map_fst] using mapped
     exact bounded pair.1 present
-  simpa only [scatter,mappedAxes,FiniteRestriction.zipIdx_map] using
-    scatter_writes base value input selected unique targets.zipIdx fields
+  simp only [scatter,mappedAxes,FiniteRestriction.zipIdx_map]
+  exact scatter_writes base value input selected unique targets.zipIdx fields
 
 theorem gather_mapped (base value : Nat) (selected : List Nat) (unique : selected.Nodup)
     (targets : List Nat) (bounded : ∀ index ∈ targets,index < selected.length) :
@@ -166,13 +169,14 @@ theorem gather_at (label : Nat) (axes : List Nat) (index : Nat) (bound : index <
     cases index with
     | zero =>
       rw [gather_cons]
-      simpa only [pack,Nat.pow_one,if_pos rfl] using
-        bit_pack_one (bit label first) (gather label rest) 0 (bit_lt _ _)
+      have head := bit_pack_one (bit label first) (gather label rest) 0 (bit_lt _ _)
+      simp only [pack,Nat.pow_one,eq_self,ite_true] at head
+      exact head
     | succ index =>
       have tailBound : index < rest.length := Nat.lt_of_succ_lt_succ bound
       rw [gather_cons]
       have head := bit_pack_one (bit label first) (gather label rest) (index+1) (bit_lt _ _)
-      simp only [pack,Nat.pow_one,Nat.add_one_ne_zero,if_false,Nat.add_sub_cancel] at head
+      simp only [pack,Nat.pow_one,Nat.add_one_ne_zero,ite_false,Nat.add_sub_cancel] at head
       rw [head]
       exact ih index tailBound
 

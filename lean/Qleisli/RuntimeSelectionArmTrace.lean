@@ -84,7 +84,9 @@ theorem foldArms_trace {artifact : Artifact} (mode : Mode artifact)
       funext index data
       cases data
       rfl
-    simpa only [same] using actual
+    change Trace (fun _ => Unit) step (List.finRange table.arms.length) initial final work left
+    rw [same] at actual
+    exact actual
   | planned preparation =>
     rcases data with ⟨before,after,plans⟩
     unfold RuntimeBodyQueries.foldArms at read
@@ -254,8 +256,9 @@ theorem arm_at_ordinal {sources owner name offset selector target}
   have otherInside : other.val < ordinals.length := by
     simpa only [ordinals,List.length_map] using other.isLt
   have equal : ordinals[other.val] = ordinals[index] := by
-    simpa only [ordinals,List.getElem_map] using same.trans selected.symm
-  exact Fin.ext ((List.getElem_inj distinct).mp equal)
+    simp only [ordinals,List.getElem_map]
+    exact same.trans selected.symm
+  exact Fin.ext ((List.Nodup.getElem_inj distinct).mp equal)
 
 /-- The exact value at each selector ordinal is backed by the original
 handler read at the corresponding written position. The final projection

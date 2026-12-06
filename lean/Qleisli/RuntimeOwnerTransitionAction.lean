@@ -59,7 +59,7 @@ theorem empty_bindings {dependencies program block start}
   subst final
   have subsetMoved := (RuntimeSelectionPartition.order_values _ _ _ reordered).1
   have liveTokens : (interval.before.quantum.live.map (·.token)).Nodup :=
-    (before.complete.map (·.token)).nodup (by simpa only [List.map_map] using before.tokensDistinct)
+    (before.complete.map (·.token)).nodup (by simpa only [List.map_map, Function.comp_def] using before.tokensDistinct)
   have subset : transport.after.bindings ⊆ before.bindings := by
     intro binding member
     obtain ⟨work,left,ran⟩ := resolved
@@ -236,7 +236,7 @@ theorem join_apply_split_origins (initial final : RawOwnerFlow.Frame)
     rw [flow_take_cons]
     simp
   have appliedPut : RawOwnerFlow.put applied pair remaining = some appliedFrame := by
-    simpa only [RawOwnerFlow.step,RawOwnerFlow.move,takeJoined,pure_bind] using applyRead
+    simpa only [RawOwnerFlow.step,RawOwnerFlow.move,takeJoined,bind,Option.bind_some] using applyRead
   have appliedEq := put_result applied pair remaining appliedFrame appliedPut
   subst appliedFrame
   have takeApplied : RawOwnerFlow.take applied ((applied,pair)::remaining) = some (pair,remaining) := by
@@ -245,7 +245,7 @@ theorem join_apply_split_origins (initial final : RawOwnerFlow.Frame)
   have separated : (if left.width != leftBits then none else do
       let next ← RawOwnerFlow.put aOut left remaining
       RawOwnerFlow.put bOut right next) = some final := by
-    simpa only [RawOwnerFlow.step,takeApplied,pure_bind,pair] using splitRead
+    simpa only [RawOwnerFlow.step,takeApplied,bind,Option.bind_some,pair] using splitRead
   split at separated
   · cases separated
   · obtain ⟨afterOutLeft,leftPut,rightPut⟩ := Option.bind_eq_some_iff.mp separated
@@ -292,7 +292,7 @@ private theorem pair_flow_spectators
   have movedSubset := (RuntimeSelectionPartition.order_values _ _ _ reordered).1
   have afterTokens : (frame.interval.after.quantum.live.map (·.token)).Nodup :=
     (source.transport.after.complete.map (·.token)).nodup
-      (by simpa only [List.map_map] using source.transport.after.tokensDistinct)
+      (by simpa only [List.map_map, Function.comp_def] using source.transport.after.tokensDistinct)
   intro binding member notFirst notSecond
   obtain ⟨work,leftWork,ran⟩ := resolved
   obtain ⟨cell,present,origin,newLive⟩ := resolved_origins _ _ moved work leftWork ran binding (movedSubset member)
@@ -543,7 +543,7 @@ private theorem quantumIf_frame {dependencies program block start count inputs o
       source.before source.transport.after) :
     frame.interval.after.quantum.frame = frame.interval.before.quantum.frame := by
   have ran : Semantics.RawTrace.advance
-      ⟨frame.interval.before.quantum.reference,[],frame.interval.before.quantum.frame.length⟩
+      ⟨frame.interval.before.quantum.reference,[],frame.interval.before.quantum.reference.frame.length⟩
       (.quantumIf source.selected.first.port.token source.selected.second.port.token
         source.returned.first.port.token source.returned.second.port.token zero one) = some literal.traceResult := by
     simpa only [RuntimeLocalEvents.trace,original,List.foldlM_cons,List.foldlM_nil,bind_pure] using literal.executed
@@ -615,7 +615,7 @@ theorem joinApplySplit_frame {dependencies program block start count inputs outp
       source.before source.transport.after) :
     frame.interval.after.quantum.frame = frame.interval.before.quantum.frame := by
   let initial : Semantics.RawTrace.Prepared :=
-    ⟨frame.interval.before.quantum.reference,[],frame.interval.before.quantum.frame.length⟩
+    ⟨frame.interval.before.quantum.reference,[],frame.interval.before.quantum.reference.frame.length⟩
   have traced : (do
       let next ← Semantics.RawTrace.advance initial
         (.join source.selected.first.port.token source.selected.second.port.token joined)

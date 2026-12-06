@@ -204,23 +204,25 @@ def readUses {sources caller callerName original}
       match lexical : candidate.val.decision with
       | .lexical name spelling bound =>
         if noArguments : written.arguments = [] then
-          match instantiation with
-          | .closed _ => throw .request
-          | .static _ staticEnvironment sameOriginal =>
-            let header := staticEnvironment.numeric.original
-            exactWork (Exact.charge (16*(header.header.formals.length+1)*(name.utf8ByteSize+1)))
-            match selected : header.header.formals.find? (·.name == name) with
-            | none => throw .request
-            | some headerFormal =>
-              match operation : headerFormal.kind with
-              | .basis | .natural => throw .request
-              | .operation kindTokens =>
-                if sameName : headerFormal.name = name then
-                  let formal : Formal (.static _ staticEnvironment sameOriginal) scope tokens :=
-                    ⟨written,candidate.val,by with_reducible exact candidate.property,name,spelling,bound,
-                      lexical,noArguments,header,sameOriginal,headerFormal,selected,sameName,kindTokens,operation⟩
-                  pure [⟨[],tokens,.here,formal⟩]
-                else throw .request
+          let readFormal : WorkM (List (Use instantiation entries environment scope genericState tokens)) :=
+            match instantiation with
+            | .closed _ => throw .request
+            | .static _ staticEnvironment sameOriginal => do
+              let header := staticEnvironment.numeric.original
+              exactWork (Exact.charge (16*(header.header.formals.length+1)*(name.utf8ByteSize+1)))
+              match selected : header.header.formals.find? (·.name == name) with
+              | none => throw .request
+              | some headerFormal =>
+                match operation : headerFormal.kind with
+                | .basis | .natural => throw .request
+                | .operation kindTokens =>
+                  if sameName : headerFormal.name = name then
+                    let formal : Formal (.static _ staticEnvironment sameOriginal) scope tokens :=
+                      ⟨written,candidate.val,by with_reducible exact candidate.property,name,spelling,bound,
+                        lexical,noArguments,header,sameOriginal,headerFormal,selected,sameName,kindTokens,operation⟩
+                    pure [⟨[],tokens,.here,formal⟩]
+                  else throw .request
+          readFormal
         else throw .request
       | _ =>
         match resolved : CallName.candidateResolution candidate.val with

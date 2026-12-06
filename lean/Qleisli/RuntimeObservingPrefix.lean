@@ -191,7 +191,8 @@ private theorem step_reference (dependencies : List Dependency)
     have folded : ((quantum.map fun phi => (⟨phi.output,phi.wires,phi.wires.length⟩ : Semantics.Raw.Port))).foldlM
         Raw.input {elseState.quantum with live := [],frame := [],iso := thenState.quantum.iso || elseState.quantum.iso} =
         .ok merged := by
-      simpa only [List.foldlM_map] using (lift_success _ _ _ _ hm).1
+      rw [List.foldlM_map]
+      exact (lift_success _ _ _ _ hm).1
     have mergedFrame : merged.reference = Semantics.Observation.phiInterface quantum := by
       simpa [Semantics.Observation.phiInterface,List.flatMap_map,Function.comp_def] using
         Raw.inputs_reference _ _ _ folded
@@ -266,7 +267,8 @@ theorem checkOps_reference_with_fresh_writes (dependencies : List Dependency) (f
       ops state result [] work b checked
     refine ⟨keeps,events,?_,writes⟩
     rw [Raw.ObservationAgreement.read_succ]
-    simpa only [List.nil_append] using read
+    simp only [List.nil_append] at read
+    exact read
 
 theorem checkOps_reference_with_writes (dependencies : List Dependency) (fuel : Nat)
     (state next : State) (ops : List Op) (work left : Nat)
@@ -336,7 +338,9 @@ theorem verify_reference_with_writes (dependencies : List Dependency) (program :
     program.operations _ _ walked
   have start : initial.quantum.reference = Semantics.RawTrace.initial program.inputs := by
     rw [initialQuantum]
-    simpa only [List.nil_append] using Raw.inputs_reference program.inputs {} quantum (lift_success _ _ _ _ opened).1
+    have reference := Raw.inputs_reference program.inputs {} quantum (lift_success _ _ _ _ opened).1
+    simp only [List.nil_append] at reference
+    exact reference
   rw [start] at original
   have literal : Semantics.Observation.read program = some prepared := by
     have read := (lift_success _ _ _ _ preparedRead).1

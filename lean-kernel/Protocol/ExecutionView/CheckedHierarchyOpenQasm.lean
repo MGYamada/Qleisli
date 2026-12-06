@@ -5,7 +5,7 @@ import QleisliKernel.Qirf.EngineeringOpenQasmGate
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchyOpenQasm
 
-open Gate CoefficientParadigm QleisliKernel.Hierarchical
+open QleisliKernel.Protocol.ExecutionView.Gate CoefficientParadigm QleisliKernel.Hierarchical
 open CheckedHierarchyEquivalence (SideInput Side SideBinding boundary checkSide checkSide_binding)
 open Target.CanonicalOpenQasm (GateCounts)
 open Qirf.EngineeringOpenQasmGate (Block Ports CheckedBlock checkBlock circuit)

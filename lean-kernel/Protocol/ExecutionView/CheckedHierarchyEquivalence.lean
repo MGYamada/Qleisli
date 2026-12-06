@@ -4,7 +4,7 @@ import Protocol.ExecutionView.CheckedHierarchyCoefficient
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.ExecutionView.CheckedHierarchyEquivalence
 
-open Gate CoefficientParadigm QleisliKernel.Hierarchical
+open _root_.QleisliKernel.Protocol.ExecutionView.Gate CoefficientParadigm QleisliKernel.Hierarchical
 open CheckedHierarchy.Modes (Core Inspected)
 
 structure SideInput where

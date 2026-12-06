@@ -45,9 +45,9 @@ def Origin.isSupplying {sources context description graph}
 /-- A declaration requirement belongs to this exact original supplying slot.
 The source header, rather than the encoded reference group, decides its presence. -/
 def Origin.formalRequirement {sources context description graph}
-    (origin : @Origin sources context description graph) : WorkM (Option (SourceMeaning.Request sources)) := do
+    (origin : @Origin sources context description graph) : WorkM (Option (SourceMeaning.Request sources)) :=
   match origin with
-  | .supplying event index =>
+  | .supplying event index => do
     let required := event.target.signature.operations.rootRequirements
     if required.isEmpty then return none
     let name := event.target.operationActuals.sourceActuals[index].name
@@ -57,7 +57,7 @@ def Origin.formalRequirement {sources context description graph}
     | [] => return none
     | [(_,request)] => return some request
     | _ => throw .request
-  | _ => return none
+  | _ => pure none
 
 inductive Incoming (sources : Sources) : {owner name : String} →
     SourceRuntimeContext.Signature sources owner name → Type where
@@ -163,13 +163,13 @@ is consumed in the child's prefix. Bind it to that original parent path. -/
 def prefixSite {sources rootOwner rootName owner name context description}
     {graph : StaticOperation.CheckedGraph sources context description} (origin : Origin graph)
     (path : RuntimeOrdinaryBody.CallPath sources rootOwner rootName owner name) :
-    WorkM (LocatedSite (rootOwner := rootOwner) (rootName := rootName) origin) := do
+    WorkM (LocatedSite (rootOwner := rootOwner) (rootName := rootName) origin) :=
   match origin with
-  | .unlocated => return ⟨owner,name,path,.unlocated⟩
+  | .unlocated => pure ⟨owner,name,path,.unlocated⟩
   | .supplying (caller := caller) event index =>
     match path with
     | .root _ => throw .request
-    | .named (caller := actualCaller) active _ _ parent =>
+    | .named (caller := actualCaller) active _ _ parent => do
       let callerArguments := active.target.callerSignature.arguments
       let writtenArguments := event.target.callerSignature.arguments
       let activeArguments := active.target.signature.arguments

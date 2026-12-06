@@ -35,9 +35,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/rust-toolchain
         with:
-          toolchain: '1.98.1'
+          toolchain: '1.99.1'
       - name: Fetch the pinned Cargo dependencies
-        run: cargo +1.98.1 fetch --locked
+        run: cargo +1.99.1 fetch --locked
       - uses: ./.github/actions/native-runtime
       - name: Compare eleven drivers on identical small-qubit inputs
         env:

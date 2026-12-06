@@ -110,7 +110,8 @@ theorem wireLookup (frame : List Nat) {wire : Nat} (member : wire ∈ frame) :
     by_cases same : first = wire
     · subst first; simp
     · have inRest : wire ∈ rest := (List.mem_cons.mp member).resolve_left (Ne.symm same)
-      simp only [List.idxOf_cons,cond_eq_ite,beq_iff_eq,if_neg same,List.getElem?_cons_succ,ih inRest]
+      have notEqual : (first == wire) = false := beq_eq_false_iff_ne.mpr same
+      simp [List.idxOf_cons,notEqual,ih inRest]
 
 /-- Every position of the local frame recovers the very same physical wire
 from the parent. A wire's numeric identifier need not equal its frame index. -/
@@ -217,7 +218,8 @@ theorem bound_ports {sources caller event callee position before}
   have unique := (Raw.Ownership.valid _ (before_valid frame.scope.interval)).owners
   have selected := lookupPorts _ _ unique subset
   have genuine := frame.scope.atEntry
-  exact Option.some.inj (genuine.symm.trans (by simpa only [List.map_map,Function.comp_def] using selected))
+  simp only [List.map_map,Function.comp_def] at selected
+  exact Option.some.inj (genuine.symm.trans selected)
 
 theorem mixedAxes_input {ordinary effect}
     (scope : RuntimeCallScope.Checked block start count inputs ordinary effect) :

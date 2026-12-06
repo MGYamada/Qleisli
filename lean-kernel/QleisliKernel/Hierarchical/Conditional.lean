@@ -317,7 +317,9 @@ private theorem fold_invariants (artifact : Artifact)
     cases hs : transition state index with
     | error error => simp [List.foldlM,hs,bind,Except.bind] at accepted
     | ok next =>
-      have tail : rest.foldlM transition next = .ok final := by simpa [List.foldlM,hs] using accepted
+      have tail : rest.foldlM transition next = .ok final := by
+        simp [List.foldlM,hs] at accepted
+        exact accepted
       exact ih next (preserveInvariant state next index previous hs)
         (preserveRequests state next index bound hs) tail
 

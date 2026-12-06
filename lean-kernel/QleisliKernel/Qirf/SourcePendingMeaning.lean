@@ -65,10 +65,10 @@ private def transferForm {sources} (frame : NaturalFrames.Frame)
     WorkM (TransferredForm applications original) :=
   let visit : Nat → NaturalFrames.Frame → (applications : List (ApplicationSource sources)) → (original : Form) →
       WorkM (TransferredForm applications original) :=
-    Nat.rec (fun _ _ _ => throw .limit) (fun _ next frame applications original => do
+    Nat.rec (fun _ _ _ => throw .limit) (fun _ next frame applications original =>
       match applications with
-      | [] => return ⟨original,by intro values; rfl⟩
-      | application :: rest =>
+      | [] => pure ⟨original,by intro values; rfl⟩
+      | application :: rest => do
         exactWork (Exact.charge (16*(Meter.frame frame+Meter.frame (calleeFrame application)+1)))
         guard (frame.binders == (calleeFrame application).binders) .request
         let _ ← GenericOperationSubstitute.readContext application
@@ -85,9 +85,9 @@ private def refute (alternatives : List (List Form)) :
     WorkM (Option (NaturalPredicates.Established (∀ values,¬Satisfies alternatives values))) :=
   let visit : Nat → (alternatives : List (List Form)) →
       WorkM (Option (NaturalPredicates.Established (∀ values,¬Satisfies alternatives values))) :=
-    Nat.rec (fun _ => throw .limit) (fun _ next alternatives => do
+    Nat.rec (fun _ => throw .limit) (fun _ next alternatives =>
       match alternatives with
-      | [] => return some ⟨by simp [Satisfies]⟩
+      | [] => pure (some ⟨by simp [Satisfies]⟩)
       | rows :: rest => do
         let some first ← NaturalConstraints.check rows | return none
         let some remaining ← next rest | return none
@@ -209,12 +209,12 @@ def Assessment {sources catalogue} : @Item sources catalogue → Type
   | .demand _ demand => DemandStatus demand
   | _ => Unit
 
-private def inspect {sources catalogue} (item : @Item sources catalogue) : WorkM (Assessment item) := do
+private def inspect {sources catalogue} (item : @Item sources catalogue) : WorkM (Assessment item) :=
   match item with
   | .demand _ demand => inspectDemand demand
-  | .header .. => return ()
-  | .call .. => return ()
-  | .pendingRecursion .. => return ()
+  | .header .. => pure ()
+  | .call .. => pure ()
+  | .pendingRecursion .. => pure ()
 
 def unconsumed {sources catalogue} (item : @Item sources catalogue) : Assessment item → Bool :=
   match item with

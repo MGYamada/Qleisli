@@ -34,8 +34,8 @@ theorem jointReturn_congr (spectators : Map) {first second : Nat → SourceHisto
     jointReturn spectators first = jointReturn spectators second := by
   funext digit index reference
   by_cases bounded : index < (product spectators).labels.length
-  · simp only [jointReturn,if_pos bounded,columns index bounded]
-  · simp only [jointReturn,if_neg bounded]
+  · simp only [jointReturn,ite_eq_left bounded,columns index bounded]
+  · simp only [jointReturn,ite_eq_right bounded]
 
 /-- The original child's checked source returns determine the caller's
 operator in its written owner order for every actual result. The result
@@ -94,7 +94,7 @@ theorem source_returns_in_caller_frame
       apply returned.flip.imp
       intro native logical represented index bounded
       obtain ⟨_,_,_,localFrame,encoded⟩ := (represented index).2.2.2.2
-      simpa only [jointReturn,if_pos bounded] using (same_frame localFrame frame ▸ encoded)
+      simpa only [jointReturn,ite_eq_left bounded] using (same_frame localFrame frame ▸ encoded)
     obtain ⟨output,operators⟩ :=
       original_weighted_call_returns boundary exit checked parent sameBindings frame paired weights encodes
     rw [List.forall₂_map_right_iff] at operators

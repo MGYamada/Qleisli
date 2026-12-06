@@ -127,13 +127,13 @@ private def readCover {dependencies program block}
     WorkM (PLift (Covers cursor nodes block.operations.length)) :=
   let visit : Nat → (nodes : List (Node dependencies program block)) → (cursor : Nat) →
       WorkM (PLift (Covers cursor nodes block.operations.length)) :=
-    Nat.rec (fun _ _ => throw .limit) (fun _ next nodes cursor => do
+    Nat.rec (fun _ _ => throw .limit) (fun _ next nodes cursor =>
       match nodes with
       | [] =>
         if finished : cursor = block.operations.length then
-          pure ⟨by simpa only [finished] using (Covers.nil (block := block) cursor)⟩
+          pure ⟨by rw [← finished]; exact Covers.nil cursor⟩
         else throw .request
-      | node :: nodes =>
+      | node :: nodes => do
         if atCursor : (region node).start = cursor then
           let rest ← next nodes (cursor+(region node).count)
           return ⟨.cons atCursor rest.down⟩
@@ -361,8 +361,11 @@ theorem Chain.commutes {Logical Physical input output actuals requirements}
     Commutes input output (runActions actuals) (runActions requirements) := by
   induction chain with
   | nil code => intro value; rfl
-  | cons action rest ih =>
-    simpa only [runActions,List.foldlM_cons] using commutes_compose action ih
+  | @cons input middle output first required actuals requirements action rest ih =>
+    intro value
+    change (first (input value)).bind (runActions actuals) =
+      ((required value).bind (runActions requirements)).map output
+    exact commutes_compose action ih value
 
 theorem Chain.references {Reference Logical Physical input output actuals requirements}
     (chain : Chain Logical Physical input actuals requirements output) (values : Reference → Logical) :

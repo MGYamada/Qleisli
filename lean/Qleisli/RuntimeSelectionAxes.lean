@@ -22,14 +22,14 @@ private theorem index_injective (frame : List Nat) (left right : Nat)
     · subst first
       by_cases leftRight : left = right
       · exact leftRight
-      · simp [List.idxOf_cons,cond_eq_ite,beq_iff_eq,leftRight] at same
+      · simp [List.idxOf_cons,beq_iff_eq,leftRight] at same
     · by_cases firstRight : first = right
       · subst first
-        simp [List.idxOf_cons,cond_eq_ite,beq_iff_eq,firstLeft] at same
+        simp [List.idxOf_cons,beq_iff_eq,firstLeft] at same
       · apply ih
           ((List.mem_cons.mp leftMem).resolve_left (Ne.symm firstLeft))
           ((List.mem_cons.mp rightMem).resolve_left (Ne.symm firstRight))
-        simpa [List.idxOf_cons,cond_eq_ite,beq_iff_eq,firstLeft,firstRight] using same
+        simpa [List.idxOf_cons,beq_iff_eq,firstLeft,firstRight] using same
 
 private theorem indices_nodup (frame wires : List Nat) (unique : wires.Nodup)
     (covered : ∀ wire ∈ wires,wire ∈ frame) : (wires.map frame.idxOf).Nodup := by

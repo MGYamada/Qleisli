@@ -39,11 +39,11 @@ private def readArguments {names calls meaning fuel}
   Nat.rec (fun arguments => match arguments with
       | [] => pure ⟨[],fun _ _ => ⟨[],.nil,.nil⟩⟩
       | _ :: _ => throw .limit)
-    (fun _ recurse arguments => do
-      Finite.exactWork (Exact.charge 1)
+    (fun _ recurse arguments =>
+      Finite.exactWork (Exact.charge 1) >>= fun _ =>
       match arguments with
-      | [] => return ⟨[],fun _ _ => ⟨[],.nil,.nil⟩⟩
-      | first :: rest =>
+      | [] => pure ⟨[],fun _ _ => ⟨[],.nil,.nil⟩⟩
+      | first :: rest => do
         let head ← read first
         let tail ← recurse rest
         return ⟨head.form :: tail.forms,by
@@ -55,10 +55,10 @@ private def readArguments {names calls meaning fuel}
 private def step {names calls meaning} (fuel variables : Nat) (context : Context meaning)
     (readers : Readers names calls meaning)
     (recurse : ∀ expression,WorkM (Result names calls meaning fuel expression))
-    (expression : Expr) : WorkM (Result names calls meaning (fuel+1) expression) := do
-  Finite.exactWork (Exact.charge 1)
+    (expression : Expr) : WorkM (Result names calls meaning (fuel+1) expression) :=
+  Finite.exactWork (Exact.charge 1) >>= fun _ =>
   match expression with
-  | .number n =>
+  | .number n => do
     let result ← witness (constant variables n)
     return ⟨result.val,by
       intro values _held
@@ -70,7 +70,7 @@ private def step {names calls meaning} (fuel variables : Nat) (context : Context
     Finite.exactWork (Exact.charge (arguments.length+1))
     let args ← readArguments recurse (arguments.length+1) arguments
     readers.call fuel path arguments args
-  | .add a b =>
+  | .add a b => do
     let first ← recurse a
     let second ← recurse b
     let result ← witness (add first.form second.form)
@@ -85,7 +85,7 @@ private def step {names calls meaning} (fuel variables : Nat) (context : Context
       · obtain ⟨work,left,ok⟩ := result.property
         rw [add_meaning _ _ _ _ _ ok,px,py]
         rfl⟩
-  | .sub a b =>
+  | .sub a b => do
     let first ← recurse a
     let second ← recurse b
     let nonnegative ← provesLe context second.form first.form
@@ -105,11 +105,11 @@ private def step {names calls meaning} (fuel variables : Nat) (context : Context
           if y ≤ x then some (x-y) else none) = some (x-y)
         simp only [hx,hy]
         change (if y ≤ x then some (x-y) else none) = some (x-y)
-        rw [if_pos le]
+        simp only [le,ite_true]
       · obtain ⟨work,left,ok⟩ := result.property
         rw [sub_meaning _ _ _ _ _ ok,px,py]
         omega⟩
-  | .mul a b =>
+  | .mul a b => do
     let first ← recurse a
     let second ← recurse b
     let result ← witness (multiply first.form second.form)

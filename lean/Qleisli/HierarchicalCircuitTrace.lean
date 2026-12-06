@@ -94,6 +94,7 @@ theorem permutation_val (n : Nat) (axes : List Nat) (permuted : axes.Perm (List.
     (permutation n axes permuted i).val = QleisliKernel.Layout.indexAt axes i.val := by
   have size : axes.length = n := by simpa using permuted.length_eq
   simp [permutation,QleisliKernel.Layout.indexAt,List.getElem?_eq_getElem (by omega : i.val < axes.length)]
+  rfl
 
 theorem selected_permutation (n : Nat) (axes : List Nat) (permuted : axes.Perm (List.range n))
     (bits : Fin n → Bool) :
@@ -109,6 +110,7 @@ theorem selected_permutation (n : Nat) (axes : List Nat) (permuted : axes.Perm (
       simpa using permuted.mem_iff.mp member
     simp [HierarchicalWiring.select,CoordinateOperators.basisEquiv,Function.comp_def,
       permutation,selected]
+    rfl
 
 theorem route_eq (n : Nat) (axes : List Nat) (permuted : axes.Perm (List.range n)) :
     routeMatrix n axes = CoordinateOperators.routeMatrix (permutation n axes permuted) := by
@@ -188,7 +190,6 @@ theorem event_transport (atoms : Nat → Operator) (n : Nat) (route : List Nat)
   have moved : CircuitTrace.transport route event =
       ⟨event.atom,List.ofFn (fun i => (perm (pos i)).val)⟩ := by
     apply congrArg (CircuitTrace.Event.mk event.atom)
-    change event.positions.map _ = _
     conv_lhs => rw [← positions_list n event.positions inside]
     rw [List.map_ofFn]
     apply congrArg List.ofFn
@@ -206,6 +207,7 @@ theorem permutation_list (n : Nat) (axes : List Nat) (permuted : axes.Perm (List
   · simp [size]
   · intro i left right
     simp [permutation]
+    rfl
 
 theorem route_ofFn (n : Nat) (perm : Equiv.Perm (Fin n)) :
     routeMatrix n (List.ofFn (fun i => (perm i).val)) = CoordinateOperators.routeMatrix perm := by
@@ -313,7 +315,6 @@ theorem event_right (atoms : Nat → Operator) (n m : Nat) (event : CircuitTrace
   have shifted : CircuitTrace.shift n event =
       ⟨event.atom,List.ofFn (fun i => ((pos i).natAdd n).val)⟩ := by
     apply congrArg (CircuitTrace.Event.mk event.atom)
-    change event.positions.map _ = _
     conv_lhs => rw [← positions_list m event.positions inside]
     simp only [List.map_ofFn,Fin.val_natAdd]
     rfl
@@ -504,8 +505,8 @@ theorem tensor_at (atoms : Nat → Operator) (interface : Interface)
   rw [HierarchicalTensorCoordinates.apply_tensor_matrix interface first.width second.width
     before after hi ho firstAt.1 firstAt.2.1 secondAt.1 secondAt.2.1,firstAt.2.2,secondAt.2.2]
   symm
-  simpa only [meaning,CircuitTrace.tensor,Array.toList_append,Array.toList_map] using
-    tensor_matrix atoms first.width second.width first.route second.route firstRouting.1 secondRouting.1
+  simp only [meaning,CircuitTrace.tensor,Array.toList_append,Array.toList_map]
+  exact tensor_matrix atoms first.width second.width first.route second.route firstRouting.1 secondRouting.1
       first.events.toList second.events.toList firstRouting.2 secondRouting.2
 
 /-- Exact normalization of each non-opaque actual operation. Routing, tensor

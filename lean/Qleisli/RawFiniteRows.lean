@@ -249,11 +249,11 @@ theorem read_step_bounded (dependencies : List Dependency) {state final : Interf
     change (if (port.bits == 0 && port.wires.isEmpty) = true then some (next,[]) else none) =
       some (final,events) at rest
     by_cases unit : (port.bits == 0 && port.wires.isEmpty) = true
-    · rw [if_pos unit] at rest
+    · rw [ite_eq_left unit] at rest
       rcases Prod.mk.inj (Option.some.inj rest) with ⟨rfl,rfl⟩
       rw [(take_facts taken).1]
       exact .nil state.frame.length
-    · rw [if_neg unit] at rest; cases rest
+    · rw [ite_eq_right unit] at rest; cases rest
   | gate gate input output =>
     obtain ⟨⟨port,next⟩,taken,rest⟩ := Option.bind_eq_some_iff.mp read
     rcases Prod.mk.inj (Option.some.inj rest) with ⟨rfl,rfl⟩

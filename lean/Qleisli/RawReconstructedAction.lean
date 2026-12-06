@@ -59,9 +59,9 @@ private theorem allocation_action {bits outputBits : Nat} {actual : Matrix}
       simp [colBound,eq_comm]
     _ = _ := by
       by_cases inside : row < 2^bits
-      · rw [if_pos inside]
+      · rw [ite_eq_left inside]
         exact Qleisli.Exact.range_delta_sum _ _ _ inside
-      · rw [if_neg inside]
+      · rw [ite_eq_right inside]
         have zero : (List.range (2^bits)).map (fun col => if row = col then joint col reference else 0) =
             (List.range (2^bits)).map (fun _ => (0 : ℂ)) := by
           apply List.map_congr_left
@@ -160,15 +160,14 @@ theorem promoted_action {bits : Nat} {axes : List Nat} {logical actual : Matrix}
         (fun k => if scatter row axes k = col then weight col else 0)
         (fun k => if mask col ∧ gather col axes = k then weight col else 0)
         (fun k member => by
-          dsimp only
           by_cases selected : scatter row axes k = col
           · have held := (digit col k (List.mem_range.mp member)).mp selected
             simp [selected,held]
           · have absent := fun held => selected ((digit col k (List.mem_range.mp member)).mpr held)
-            exact (if_neg selected).trans (if_neg absent).symm)
+            exact (ite_eq_right selected).trans (ite_eq_right absent).symm)
       rw [select]
       by_cases held : mask col
-      · simp only [held,true_and,if_true]
+      · simp only [held,true_and,ite_true]
         exact (Qleisli.Exact.range_delta_sum _ _ (fun _ => weight col)
           (Qleisli.RuntimeForestProduct.gather_bound col axes)).symm
       · simp [held]
@@ -216,7 +215,7 @@ theorem clean_action {dependencies : List Dependency} {sourceBits dataBits ancil
   let padded := fun col ref => if col < 2^dataBits then joint col ref else 0
   calc
     _ = action encoding.map (fun col ref => action logical joint col ref) row reference := by
-      rw [allocation_action meaning _ row reference codeBound,if_pos bounded]
+      rw [allocation_action meaning _ row reference codeBound,ite_eq_left bounded]
     _ = action physical (fun col ref => action encoding.map joint col ref) row reference :=
       (Qleisli.Finite.check_reference _ _ _ _ _ _ _ checked joint row reference physicalBound).symm
     _ = action physical padded row reference := by

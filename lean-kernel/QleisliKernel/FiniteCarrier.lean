@@ -163,16 +163,16 @@ private def usePlan {matrix : Matrix} : Option (CodePlan matrix) → WorkM (Code
 the literal operand used here. Compact support still comes from that matrix. -/
 def codeProductWithAdmission (side : CodeSide) (x y : Matrix)
     (plan : Option (CodePlan (side.operand x y)))
-    (admission : OperandAdmission (side.otherOperand x y)) : WorkM Matrix := do
+    (admission : OperandAdmission (side.otherOperand x y)) : WorkM Matrix :=
   if x.cols == y.rows && compactProductCost side x y < 2*x.rows*x.cols*y.cols then
     match side,plan,admission with
-    | .left,plan,admission =>
+    | .left,plan,admission => do
       let admitted ← readOperand y admission
       match ← usePlan plan with
       | .identity .. => pure admitted
       | .select support => exactWork (Exact.Matrix.composeSingleLeftWork x admitted support.rows)
       | .compact => exactWork (Exact.Matrix.composeSparseLeftWork x admitted)
-    | .right,plan,admission =>
+    | .right,plan,admission => do
       let admitted ← readOperand x admission
       match ← usePlan plan with
       | .identity .. => pure admitted
@@ -280,10 +280,10 @@ theorem code_conditions (basis : Basis) (matrix : Matrix) (work left : Nat)
   have checked : ∃ before after,
       Exact.Matrix.isometry (encoding result) before = (.ok true,after) := by
     by_cases sparse : preferSparseCodeGram (encoding result) = true
-    · rw [if_pos sparse] at hi
+    · simp only [sparse,ite_true] at hi
       exact Exact.Matrix.sparseIsometry_success _ (matrixRead_admitted _ _ _ _ hm) _ _
         (exactWork_success _ _ _ _ hi)
-    · rw [if_neg sparse] at hi
+    · simp only [sparse] at hi
       exact ⟨w₂,w₃,exactWork_success _ _ _ _ hi⟩
   obtain ⟨before,after,gram⟩ := checked
   exact ⟨result,before,after,read_reference _ _ _ _ hr,rfl,gram⟩

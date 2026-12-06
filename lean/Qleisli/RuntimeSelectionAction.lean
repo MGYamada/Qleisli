@@ -134,9 +134,9 @@ theorem caller_action {Reference : Type}
   have checked : QleisliKernel.Qirf.NominalSector.LogicalBinding inputCode outputCode retained.sectors
       (label,if label = 0 then zeroArm else oneArm) (if label = 0 then zeroLogical else oneLogical) := by
     by_cases low : label = 0
-    · simpa only [low,if_pos rfl] using zeroChecked
+    · simpa only [low,ite_true] using zeroChecked
     · have high : label = 1 := by omega
-      simpa only [high,Nat.one_ne_zero,if_false] using oneChecked
+      simpa only [high,Nat.one_ne_zero,ite_false] using oneChecked
   rw [sector_action frame codes selectorBasis targetBasis literal form checked joint physical row reference coordinate rowBound]
   unfold referenceAction
   apply Qleisli.Exact.sum_map_congr

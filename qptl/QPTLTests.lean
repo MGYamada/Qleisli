@@ -87,12 +87,15 @@ example : controlled (-(1 : Matrix Unit Unit ℂ)) ≠ controlled (1 : Matrix Un
 private noncomputable def prepare : basis Unit ⟶ basis Bool :=
   ofMatrix (fun b _ => if b then 0 else 1)
 
+private theorem prepare_entry (b : Bool) (u : Unit) :
+    matrix prepare b u = if b then 0 else 1 := rfl
+
 example : IsIsometry prepare := by
   apply (isometry_iff _).2
   ext i j
   cases i
   cases j
-  simp [prepare, Matrix.mul_apply, Matrix.conjTranspose_apply]
+  simp [prepare_entry, Matrix.mul_apply, Matrix.conjTranspose_apply]
   rw [Finset.sum_eq_single false]
   · simp
   · intro b _ hb
@@ -102,7 +105,7 @@ example : IsIsometry prepare := by
 example : ¬ IsUnitary prepare := by
   intro h
   have entry := congrArg (fun m : Matrix Bool Bool ℂ => m true true) ((unitary_iff _).mp h).2
-  simp [prepare, Matrix.mul_apply, Matrix.conjTranspose_apply] at entry
+  simp [prepare_entry, Matrix.mul_apply, Matrix.conjTranspose_apply] at entry
 
 private def signed : Bool → Matrix Unit Unit ℂ := fun b _ _ => if b then -1 else 1
 

@@ -211,7 +211,8 @@ theorem Target.originalOperationAt {sources caller scope tokens}
       (some (target.operationActuals.sourceActuals[index].native)) := by
   have type := congrArg (fun ctx => Sigma (StaticOperation.Actual sources ctx)) target.supplierContext
   have same := operationSlot type target.originalOperationActuals index.val
-  simpa only [List.getElem?_map,List.getElem?_eq_getElem index.isLt,Option.map_some] using same
+  simp only [List.getElem?_map,List.getElem?_eq_getElem index.isLt,Option.map_some] at same
+  exact same
 
 structure WithWritten {sources caller scope tokens} (written : StaticApplication.Syntax tokens) where
   target : Target sources caller scope tokens

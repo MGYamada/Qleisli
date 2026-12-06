@@ -232,10 +232,11 @@ private def checkWord (rootDependencies : List Semantics.Finite.Dependency) (cir
     WorkM (CheckedWord rootDependencies circuit start count layout scratch reserved steps) := do
   if empty : scratch.isEmpty then
     let checked ← checkDecomposition circuit start count layout steps rootDependencies
-    pure (by simpa only [CheckedWord,if_pos empty] using checked)
+    pure (by simpa only [CheckedWord,empty,ite_true] using checked)
   else
     let checked ← checkSynthesisWith rootDependencies circuit start count layout scratch reserved steps
-    pure (by simpa only [CheckedWord,if_neg empty] using checked)
+    have nonempty : scratch.isEmpty = false := Bool.eq_false_iff.mpr empty
+    pure (by simpa only [CheckedWord,nonempty,Bool.false_eq_true,ite_false] using checked)
 
 private theorem checkedWord_within {rootDependencies circuit start count layout scratch reserved steps}
     (checked : CheckedWord rootDependencies circuit start count layout scratch reserved steps) :
@@ -510,7 +511,7 @@ private theorem replay_optimized_synthesis {dependencies original circuit connec
   unfold followSpan at ok
   obtain ⟨originalResult,beforeSpan,read,checked⟩ := bind_success _ _ _ _ _ ok
   rcases originalResult with ⟨next,steps⟩
-  simp only [nonempty,Bool.false_eq_true,if_false] at checked
+  simp only [nonempty,Bool.false_eq_true,ite_false] at checked
   obtain ⟨_,_,_,ran⟩ := bind_success _ _ _ _ _ checked
   obtain ⟨synthesis,_,_,_⟩ := bind_success _ _ _ _ _ ran
   exact ⟨steps,.span ⟨work,beforeSpan,read⟩,⟨synthesis⟩⟩
@@ -1311,7 +1312,8 @@ private theorem gateWord_success {circuit : Circuit} {start : Nat} {locations : 
       refine ⟨by simpa using same,(Option.some.inj accepted).symm,?_⟩
       have valid : steps.all (fun operation => (operation.controls.all fun control => control.index < locations.length) &&
           (Finite.targets operation.action).all (· < locations.length)) = true := by
-        simpa only [Bool.not_eq_true, Bool.not_eq_false', Function.comp_apply] using bounds
+        simp only [Bool.not_eq_true, Bool.not_eq_false', Function.comp_def] at bounds
+        exact bounds
       intro operation member
       have checked := Bool.and_eq_true_iff.mp (List.all_eq_true.mp valid operation member)
       exact ⟨fun control held => of_decide_eq_true (List.all_eq_true.mp checked.1 control held),
@@ -2110,8 +2112,12 @@ theorem Readout.measurement_word {bytes capacity} {target : CanonicalOpenQasmRes
     exact Option.some.inj emitted
   have located := List.mem_of_getElem? lookup
   have locatedOnce := RuntimeNamedFrameAxes.wireLookup state.locations located
-  have recovered : state.locations.idxOf location = state.raw.frame.idxOf wire :=
-    (List.getElem?_inj (List.idxOf_lt_length_of_mem located) unique).mp (locatedOnce.trans lookup.symm)
+  have recovered : state.locations.idxOf location = state.raw.frame.idxOf wire := by
+    have opening := List.idxOf_lt_length_of_mem located
+    have same := locatedOnce.trans lookup.symm
+    first
+    | exact (List.Nodup.getElem?_inj opening unique).mp same
+    | exact (List.getElem?_inj opening unique).mp same
   rw [actual]
   change Semantics.Finite.bit row location =
     Semantics.Finite.bit (Semantics.Finite.gather row state.locations) (state.locations.idxOf location)
@@ -2411,11 +2417,11 @@ private theorem followSpan_frame {deps original circuit state rawCount gateCount
   obtain ⟨_,_,trace,_⟩ := readSpan_trace ⟨work,afterSpan,read⟩
   have frame := trace.preserves_frame rfl
   by_cases empty : scratch.isEmpty = true
-  · simp only [empty,if_true] at compared
+  · simp only [empty,ite_true] at compared
     obtain ⟨_,_,_,finished⟩ := bind_success _ _ _ _ _ compared
     obtain ⟨rfl,_⟩ := pure_success _ _ _ _ finished
     exact ⟨frame,rfl⟩
-  · simp only [if_neg empty] at compared
+  · simp only [empty] at compared
     obtain ⟨_,_,_,allowed⟩ := bind_success _ _ _ _ _ compared
     obtain ⟨_,_,_,finished⟩ := bind_success _ _ _ _ _ allowed
     obtain ⟨rfl,_⟩ := pure_success _ _ _ _ finished
@@ -2692,7 +2698,7 @@ theorem ReplayOccurrence.basis_layout
   case h_3 =>
     rename_i matched
     have coordinates := Semantics.Raw.Event.liftBasis.inj (List.cons.inj matched).1
-    simp only [← coordinates.1,← coordinates.2.1,noAllocation,Bool.false_and,Bool.false_eq_true,if_false] at run
+    simp only [← coordinates.1,← coordinates.2.1,noAllocation,Bool.false_and,Bool.false_eq_true,ite_false] at run
     cases run
   case h_4 =>
     rename_i matched
@@ -2821,7 +2827,7 @@ theorem ProtectedTablePlacement.decomposed_word {rootDependencies circuit state 
       (([Raw.computeStep sourceBits axes.length auxiliaryBits function] ++
         uses.map (Raw.physicalUse sourceBits axes.length) ++ [Raw.computeStep sourceBits axes.length auxiliaryBits function]).map
         (Semantics.RawTrace.localize (axes ++ (List.range auxiliaryBits).map (bits+·))))) := by
-  exact ⟨by simpa only [CheckedWord,protectedTableWord,empty,if_true] using checked.action⟩
+  exact ⟨by simpa only [CheckedWord,protectedTableWord,empty,ite_true] using checked.action⟩
 
 /-- Additional synthesis wires have their own zero-return check, on the
 same original protected operation and decoded gate interval. -/
@@ -2834,7 +2840,7 @@ theorem ProtectedTablePlacement.synthesized_word {rootDependencies circuit state
       (([Raw.computeStep sourceBits axes.length auxiliaryBits function] ++
         uses.map (Raw.physicalUse sourceBits axes.length) ++ [Raw.computeStep sourceBits axes.length auxiliaryBits function]).map
         (Semantics.RawTrace.localize (axes ++ (List.range auxiliaryBits).map (bits+·))))) := by
-  exact ⟨by simpa only [CheckedWord,protectedTableWord,nonempty,Bool.false_eq_true,if_false] using checked.action⟩
+  exact ⟨by simpa only [CheckedWord,protectedTableWord,nonempty,Bool.false_eq_true,ite_false] using checked.action⟩
 
 #print axioms ReplayOccurrence.protected_table
 #print axioms ReplayOccurrence.structural_computed
@@ -3031,7 +3037,7 @@ theorem StructuralPlacement.decomposed_word {deps circuit state count auxiliary 
     Nonempty (Decomposition deps circuit state.gateIndex count (state.locations ++ [auxiliary])
       ((forward ++ uses.map (Raw.physicalUse 0 axes.length) ++ inverse).map
         (Semantics.RawTrace.localize (axes ++ [bits])))) :=
-  ⟨by simpa only [CheckedWord,structuralWord,empty,if_true] using placed.action⟩
+  ⟨by simpa only [CheckedWord,structuralWord,empty,ite_true] using placed.action⟩
 
 /-- Unpack the exact comparison with synthesis scratch beyond the predicate. -/
 theorem StructuralPlacement.synthesized_word {deps circuit state count auxiliary scratch reserved bits axes forward inverse uses}
@@ -3040,7 +3046,7 @@ theorem StructuralPlacement.synthesized_word {deps circuit state count auxiliary
     Nonempty (Synthesis deps circuit state.gateIndex count (state.locations ++ [auxiliary]) scratch state.synthesis
       ((forward ++ uses.map (Raw.physicalUse 0 axes.length) ++ inverse).map
         (Semantics.RawTrace.localize (axes ++ [bits])))) :=
-  ⟨by simpa only [CheckedWord,structuralWord,nonempty,Bool.false_eq_true,if_false] using placed.action⟩
+  ⟨by simpa only [CheckedWord,structuralWord,nonempty,Bool.false_eq_true,ite_false] using placed.action⟩
 
 #print axioms ReplayOccurrence.structural_geometry
 #print axioms StructuralPlacement.decomposed_word

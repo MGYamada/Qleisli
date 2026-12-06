@@ -122,11 +122,15 @@ private theorem indicesOf_permutation (source destination : List Nat) (same : so
   rw [indexAt_indicesOf source destination _ inDest, indexAt_indicesOf destination source _ i.isLt]
   refine ⟨forwardBound, by simpa only [same.length_eq] using backwardBound, ?_, ?_⟩
   · rw [indexAt_indicesOf source destination _ backwardBound, backward]
-    exact (List.getElem_inj sourceUnique).mp
-      (findAxis source source[i.val] (List.getElem_mem i.isLt)).choose_spec
+    have equal := (findAxis source source[i.val] (List.getElem_mem i.isLt)).choose_spec
+    first
+    | exact (List.Nodup.getElem_inj sourceUnique).mp equal
+    | exact (List.getElem_inj sourceUnique).mp equal
   · rw [indexAt_indicesOf destination source _ forwardBound, forward]
-    exact (List.getElem_inj destinationUnique).mp
-      (findAxis destination destination[i.val] (List.getElem_mem inDest)).choose_spec
+    have equal := (findAxis destination destination[i.val] (List.getElem_mem inDest)).choose_spec
+    first
+    | exact (List.Nodup.getElem_inj destinationUnique).mp equal
+    | exact (List.getElem_inj destinationUnique).mp equal
 
 private theorem sizeOfEqualArrays {α : Type} [BEq α] {a b : Array α} (same : (a == b) = true) :
     a.size = b.size := by

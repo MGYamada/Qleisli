@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Pin Rust 1.99.1 for primary build and CI lanes. Keep Rust 1.85.0 as the
+  separately tested Cargo compatibility floor (#469).
 - Reuse a bounded Lean request stream during ordinary project compilation on
   Unix. Every native decision still binds its exact request, and the compiler
   checks the worker's exit before returning a result (#274).

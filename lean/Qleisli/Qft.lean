@@ -195,7 +195,7 @@ theorem matched_coefficient (width : Nat) (gates : List QleisliKernel.Interferen
     rw [QleisliKernel.Qft.matched_output width i i.isLt gates axes accepted]
     exact finiteBits_inside choices i
   simp only [coefficient, endpoints]
-  simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true]
+  simp only [Finset.sum_ite_eq', Finset.mem_univ, ite_true]
   have product := pathProduct_weight (finiteBits output) gates
     (realize width (initial width) (finiteBits input) (finiteBits output))
   have initialWeight : pathWeight
@@ -288,7 +288,7 @@ theorem compiled_matched_coefficient (width : Nat) (gates : List QleisliKernel.I
     rw [QleisliKernel.Qft.compiled_matched_output width i i.isLt gates axes accepted]
     exact finiteBits_inside choices i
   simp only [coefficient, endpoints]
-  simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true]
+  simp only [Finset.sum_ite_eq', Finset.mem_univ, ite_true]
   have product := pathProduct_weight (finiteBits output) gates
     (realize width (initial width) (finiteBits input) (finiteBits output))
   have initialWeight : pathWeight

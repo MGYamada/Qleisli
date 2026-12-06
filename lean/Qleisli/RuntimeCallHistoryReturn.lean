@@ -63,8 +63,9 @@ theorem original_call_return
   let high := project physical (WireOrder (spectators.map (·.port))) row
   let low := project physical localFrame.frame row
   have lowBound : low < 2^localAfter.quantum.frame.length := by
-    simpa only [low,project,Semantics.RawTrace.axes,List.length_map] using
-      gather_bound row (Semantics.RawTrace.axes physical localFrame.frame)
+    have bound := gather_bound row (Semantics.RawTrace.axes physical localFrame.frame)
+    simp only [Semantics.RawTrace.axes,List.length_map] at bound
+    exact bound
   have highEq : high = gather row (forestAxes physical.frame spectators) := by
     simp only [high,project,Semantics.RawTrace.axes,forestAxes,List.flatMap_map]
   have fibreEq : returnFibre spectators high joint =

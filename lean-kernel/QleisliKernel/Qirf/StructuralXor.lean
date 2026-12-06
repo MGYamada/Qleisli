@@ -48,7 +48,7 @@ theorem toggle_contribution (target : Nat) (controls : List Control) (label : Na
       rfl
   cases control : enabled controls label <;>
     simp only [Finite.contributions, zeroCheck, toggle, Semantics.RawTrace.gate, control,
-      Bool.not_true, Bool.not_false, Bool.false_eq_true, if_false, if_true, targetUpdate,
+      Bool.not_true, Bool.not_false, Bool.false_eq_true, ite_false, ite_true, targetUpdate,
       gather_single, permutation, phases, Finite.readOption, phaseZero 0 rfl, mulOne, Finite.arithmetic,
       bind, Except.bind, Except.mapError, pure, Except.pure, scatter_single _ _ _ newSmall]
 

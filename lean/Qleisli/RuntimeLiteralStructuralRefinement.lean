@@ -278,9 +278,10 @@ theorem sparse_return_refines {state roles before ordinary}
   have original := represented column row bound
   have order := RuntimeSemanticForest.regroup_action input output permutation.symm unique state.quantum.frame
     source.operator row column
-  simpa only [returnHistory,owners,RuntimeLiteralHistory.sourceReturn] using original.trans order
+  simp only [returnHistory,owners]
+  exact original.trans order
 
-def sparseArmEncodingLaws (inputs : List Nat) (inherited : Option (Nat → Prop) := none) :
+theorem sparseArmEncodingLaws (inputs : List Nat) (inherited : Option (Nat → Prop) := none) :
     ArmEncodingLaws SemanticHistoryEncoding inputs inherited :=
   ⟨sparse_history_at_arm_entry inputs (inherited := inherited),
     sparse_return_refines inputs (inherited := inherited)⟩

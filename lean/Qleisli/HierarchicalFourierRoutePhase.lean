@@ -188,7 +188,7 @@ private theorem event_factors (operations : Nat → Operator) (n : Nat) (event :
     · simp
     · intro i left right
       simp [readLabels,positions]
-  rw [eventValue,eventMatrix,if_pos (fun _ _ => rfl),selected]
+  rw [eventValue,eventMatrix,ite_eq_left (fun _ _ => rfl),selected]
   exact block.on bits
 
 private theorem trace_factors_aux (operations : Nat → Operator) (n : Nat) (frame : List Nat)

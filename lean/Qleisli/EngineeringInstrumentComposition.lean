@@ -34,7 +34,6 @@ theorem sum_norm_sq_of_gram {T I O : Type} [Fintype T] [Fintype I] [Fintype O]
   have h := congrArg (fun value : ℝ => value ^ 2)
     (Qleisli.EngineeringPureComposition.gram_isometry (stacked matrices)
       (by rw [stacked_gram,gram]) vector)
-  dsimp only at h
   rw [EuclideanSpace.norm_sq_eq,Fintype.sum_prod_type] at h
   simpa only [EuclideanSpace.norm_sq_eq,Qleisli.EngineeringPureComposition.operator_apply,
     stacked] using h
@@ -76,7 +75,7 @@ theorem adjoint_family_norm_le {T I O : Type} [Fintype T] [Fintype I] [Fintype O
       ‖inner ℂ u (combined v)‖ ≤ M * ‖u‖ * ‖v‖ := by
     calc
       _ = ‖∑ t, inner ℂ (operators t u) (observables t (operators t v))‖ := by
-        simp only [combined,ContinuousLinearMap.sum_apply,ContinuousLinearMap.comp_apply,
+        simp only [combined,sum_apply,ContinuousLinearMap.comp_apply,
           inner_sum,ContinuousLinearMap.adjoint_inner_right]
       _ ≤ ∑ t, ‖inner ℂ (operators t u) (observables t (operators t v))‖ := norm_sum_le _ _
       _ ≤ ∑ t, ‖operators t u‖ * (M * ‖operators t v‖) := by

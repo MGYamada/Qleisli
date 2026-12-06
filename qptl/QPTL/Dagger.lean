@@ -47,7 +47,7 @@ theorem IsUnitary.id (X : C) : IsUnitary (𝟙 X) := ⟨IsIsometry.id X, by simp
 
 theorem IsUnitary.dagger {f : X ⟶ Y} (hf : IsUnitary f) : IsUnitary f† := by
   exact ⟨by simpa only [IsIsometry, DaggerCategory.dagger_dagger] using hf.coisometry,
-    by simpa only [DaggerCategory.dagger_dagger] using hf.isometry⟩
+    by simpa only [IsIsometry, DaggerCategory.dagger_dagger] using hf.isometry⟩
 
 theorem IsUnitary.comp {f : X ⟶ Y} {g : Y ⟶ Z} (hf : IsUnitary f) (hg : IsUnitary g) :
     IsUnitary (f ≫ g) := by

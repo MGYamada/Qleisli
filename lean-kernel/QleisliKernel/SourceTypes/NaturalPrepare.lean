@@ -98,11 +98,11 @@ private def requirements {frame calls} (callReader : CallsReader frame calls) :
     Nat → (premises remaining : List Predicate) → Scope frame calls premises →
       WorkM (Scope frame calls (premises ++ remaining)) :=
   Nat.rec (fun _ _ _ => throw .limit)
-    (fun _ recurse premises remaining scope => do
-      Finite.exactWork (Exact.charge 1)
+    (fun _ recurse premises remaining scope =>
+      Finite.exactWork (Exact.charge 1) >>= fun _ =>
       match remaining with
-      | [] => return (by simpa only [List.append_nil] using scope)
-      | predicate :: rest =>
+      | [] => pure (by simpa only [List.append_nil] using scope)
+      | predicate :: rest => do
         let next ← extend scope callReader predicate
         let result ← recurse (premises ++ [predicate]) rest next
         return (by simpa only [List.append_assoc,List.singleton_append] using result))

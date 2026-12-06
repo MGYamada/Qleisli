@@ -155,7 +155,8 @@ theorem frame_head_encoding {Reference : Type} {roles state checked}
         (Semantics.Finite.gather physical (target.port.wires.map state.quantum.frame.idxOf)) reference := by
   have law := RuntimeNamedOutputOrder.regroup_dense_action frame (target::rest)
     ⟨.cons actual spectators,kept⟩ permutation joint physical reference
-  simpa only [headEncoding,sparseProduct,Sparse.tensor,Sparse.ofLayout,coefficients,mul_assoc] using law
+  have columns : (Semantics.FiniteCarrier.encoding actual.layout).cols = actual.layout.labels.length := rfl
+  simpa only [headEncoding,sparseProduct,Sparse.tensor,Sparse.ofLayout,coefficients,mul_assoc,columns] using law
 
 #print axioms frame_head_encoding
 
@@ -290,7 +291,7 @@ theorem spectator_recoded {roles state checked} (frame : @Frame roles state chec
   intro binding present
   have facts := (bindings_unique checked).mem_erase_iff.mp present
   rw [recoded_digit frame _ permutation logical logicalBound binding facts.2,
-    decode_cons,if_neg facts.1.symm,card]
+    decode_cons,ite_eq_right facts.1.symm,card]
 
 /-- The complete source-indexed target fibre is the canonical logical fibre
 of the same real frame, with every original spectator/reference coefficient. -/

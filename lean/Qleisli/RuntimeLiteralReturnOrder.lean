@@ -34,7 +34,8 @@ private theorem owner_lookups (bindings : Map) (roles : List RuntimeOwnerMap.Own
     cases source : RuntimeOwnerMap.byOwner bindings owner with
     | none =>
       have impossible : (Except.error Error.request : Except Error Binding) = .ok first := by
-        simpa only [source] using congrArg Prod.fst found
+        rw [source] at found
+        exact congrArg Prod.fst found
       cases impossible
     | some binding =>
       have readBinding : (pure binding : WorkM Binding).run work = (.ok first,middle) := by

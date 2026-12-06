@@ -2706,6 +2706,118 @@ impl Builder<'_> {
             )
         }
     }
+    // Keep contract-lowering temporaries out of the recursive expression frame.
+    #[inline(never)]
+    fn apply_contract(
+        &mut self,
+        implementation: &Reference,
+        specification: &Reference,
+        value: SourceValue,
+        frame: &mut Frame,
+        depth: usize,
+        span: Span,
+    ) -> Result<SourceValue> {
+        let resolve = |reference: &Reference| match reference.target(&frame.lexical) {
+            ResolvedUse::Global(Target::Declaration(id)) => Ok(id),
+            _ => Err(error(
+                "type",
+                span,
+                "apply_contract requires original global declarations",
+            )),
+        };
+        let implementation = resolve(implementation)?;
+        let specification = resolve(specification)?;
+        let source_effect = self.source_effect(implementation, frame, span)?;
+        self.require_effect(source_effect, frame, span)?;
+        let id = self.function(
+            implementation,
+            BTreeMap::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            depth + 1,
+        )?;
+        if source_effect == Effect::Observe {
+            if self.source_effect(specification, frame, span)? != Effect::Observe {
+                return Err(error(
+                    "effect",
+                    span,
+                    "observing contracts require two caller-visible Observe source effects",
+                ));
+            }
+            if self.definitions[id].effect != Effect::Observe {
+                return Err(error("unsupported", span, OBSERVING_CONTRACT_PROFILE));
+            }
+            let expected = self.function(
+                specification,
+                BTreeMap::new(),
+                BTreeMap::new(),
+                BTreeMap::new(),
+                depth + 1,
+            )?;
+            if self.definitions[expected].effect != Effect::Observe {
+                return Err(error("unsupported", span, OBSERVING_CONTRACT_PROFILE));
+            }
+            let definition = &self.definitions[id];
+            let types = definition.inputs.iter().map(|v| v.ty.clone()).collect();
+            let ty = definition.output.ty.clone();
+            let peak = definition.peak_quantum;
+            return self.step(
+                StepKind::Call {
+                    definition: id,
+                    operations: BTreeMap::new(),
+                    instrument: Some((implementation, specification)),
+                },
+                types,
+                ty,
+                Effect::Observe,
+                vec![value],
+                frame,
+                span,
+                peak,
+            );
+        }
+        if source_effect != Effect::Unitary {
+            return Err(error(
+                "unsupported",
+                span,
+                "selected pure function-contract lowering requires caller-visible Unitary; a sharper implementation effect cannot replace the public contract",
+            ));
+        }
+        if self.program.checked.interface(specification).kind
+            != crate::frontend::ast::FnKind::Meaning
+            && self.source_effect(specification, frame, span)? != Effect::Unitary
+        {
+            return Err(error(
+                "effect",
+                span,
+                "pure function contracts require two caller-visible Unitary source effects",
+            ));
+        }
+        let definition = &self.definitions[id];
+        if definition.effect != Effect::Unitary
+            || definition.inputs.len() != 1
+            || definition.inputs[0].ty != definition.output.ty
+            || definition.output.ty.quantum_basis().is_none()
+        {
+            return Err(error(
+                "type",
+                span,
+                "function contracts require a closed principal-Unitary exact quantum endomorphism",
+            ));
+        }
+        let ty = definition.output.ty.clone();
+        let peak = definition.peak_quantum;
+        self.step(
+            StepKind::Contract(implementation, specification),
+            vec![ty.clone()],
+            ty,
+            Effect::Unitary,
+            vec![value],
+            frame,
+            span,
+            peak,
+        )
+    }
     fn expr_inner(
         &mut self,
         expr: &Expr,
@@ -2889,106 +3001,7 @@ impl Builder<'_> {
             }
             ExprKind::ApplyContract(implementation, specification, input) => {
                 let value = self.expr(input, scope, frame, depth)?;
-                let resolve = |reference: &Reference| match reference.target(&frame.lexical) {
-                    ResolvedUse::Global(Target::Declaration(id)) => Ok(id),
-                    _ => Err(error(
-                        "type",
-                        span,
-                        "apply_contract requires original global declarations",
-                    )),
-                };
-                let implementation = resolve(implementation)?;
-                let specification = resolve(specification)?;
-                let source_effect = self.source_effect(implementation, frame, span)?;
-                self.require_effect(source_effect, frame, span)?;
-                let id = self.function(
-                    implementation,
-                    BTreeMap::new(),
-                    BTreeMap::new(),
-                    BTreeMap::new(),
-                    depth + 1,
-                )?;
-                if source_effect == Effect::Observe {
-                    if self.source_effect(specification, frame, span)? != Effect::Observe {
-                        return Err(error(
-                            "effect",
-                            span,
-                            "observing contracts require two caller-visible Observe source effects",
-                        ));
-                    }
-                    if self.definitions[id].effect != Effect::Observe {
-                        return Err(error("unsupported", span, OBSERVING_CONTRACT_PROFILE));
-                    }
-                    let expected = self.function(
-                        specification,
-                        BTreeMap::new(),
-                        BTreeMap::new(),
-                        BTreeMap::new(),
-                        depth + 1,
-                    )?;
-                    if self.definitions[expected].effect != Effect::Observe {
-                        return Err(error("unsupported", span, OBSERVING_CONTRACT_PROFILE));
-                    }
-                    let definition = &self.definitions[id];
-                    let types = definition.inputs.iter().map(|v| v.ty.clone()).collect();
-                    let ty = definition.output.ty.clone();
-                    let peak = definition.peak_quantum;
-                    return self.step(
-                        StepKind::Call {
-                            definition: id,
-                            operations: BTreeMap::new(),
-                            instrument: Some((implementation, specification)),
-                        },
-                        types,
-                        ty,
-                        Effect::Observe,
-                        vec![value],
-                        frame,
-                        span,
-                        peak,
-                    );
-                }
-                if source_effect != Effect::Unitary {
-                    return Err(error(
-                        "unsupported",
-                        span,
-                        "selected pure function-contract lowering requires caller-visible Unitary; a sharper implementation effect cannot replace the public contract",
-                    ));
-                }
-                if self.program.checked.interface(specification).kind
-                    != crate::frontend::ast::FnKind::Meaning
-                    && self.source_effect(specification, frame, span)? != Effect::Unitary
-                {
-                    return Err(error(
-                        "effect",
-                        span,
-                        "pure function contracts require two caller-visible Unitary source effects",
-                    ));
-                }
-                let definition = &self.definitions[id];
-                if definition.effect != Effect::Unitary
-                    || definition.inputs.len() != 1
-                    || definition.inputs[0].ty != definition.output.ty
-                    || definition.output.ty.quantum_basis().is_none()
-                {
-                    return Err(error(
-                        "type",
-                        span,
-                        "function contracts require a closed principal-Unitary exact quantum endomorphism",
-                    ));
-                }
-                let ty = definition.output.ty.clone();
-                let peak = definition.peak_quantum;
-                self.step(
-                    StepKind::Contract(implementation, specification),
-                    vec![ty.clone()],
-                    ty,
-                    Effect::Unitary,
-                    vec![value],
-                    frame,
-                    span,
-                    peak,
-                )
+                self.apply_contract(implementation, specification, value, frame, depth, span)
             }
             ExprKind::Adjoint(argument, input) => {
                 let op = self.operation(argument, scope, frame, depth, span)?;

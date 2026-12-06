@@ -127,7 +127,7 @@ theorem unitary_adjoint [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B]
     (U : Matrix B A ℂ) (hU : Unitary U) : Unitary Uᴴ := by
   constructor
   · simpa [Isometry] using hU.2
-  · simpa using hU.1
+  · simpa [Isometry] using hU.1
 
 /-- The physical left-inverse and logical right-inverse are the crucial premises.
 The stronger `Unitary` assumptions provide both; a logical isometry alone does not. -/

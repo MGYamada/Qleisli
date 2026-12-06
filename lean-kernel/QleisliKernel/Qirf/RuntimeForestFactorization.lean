@@ -40,7 +40,7 @@ private theorem layoutStep_suffix (atom : Atom) (before after suffix : List Layo
       have same : after = (before.take arity).foldl tensor singleton :: before.drop arity := by
         simpa [layoutStep,arities,tooMany] using read.symm
       subst after
-      simp only [layoutStep,arities,bind,Option.bind,if_neg stillBounded,List.take_append_of_le_length bounded,
+      simp only [layoutStep,arities,bind,Option.bind,stillBounded,ite_false,List.take_append_of_le_length bounded,
         List.drop_append_of_le_length bounded,List.cons_append]
 
 private theorem layoutFold_suffix (basis : Basis) (before after suffix : List Layout)

@@ -95,8 +95,8 @@ private theorem source_dimensions {first second : Map} (order : first.Perm secon
     sourceDimension first = sourceDimension second := by
   funext binding
   by_cases member : binding ∈ first
-  · simp only [sourceDimension,if_pos member,if_pos (order.mem_iff.mp member)]
-  · simp only [sourceDimension,if_neg member,if_neg (fun found => member (order.mem_iff.mpr found))]
+  · simp only [sourceDimension,ite_eq_left member,ite_eq_left (order.mem_iff.mp member)]
+  · simp only [sourceDimension,ite_eq_right member,ite_eq_right (fun found => member (order.mem_iff.mpr found))]
 
 /-- The same original local CodeSpace action determines the full caller
 action with sparse spectators. The input/output singleton code reads belong

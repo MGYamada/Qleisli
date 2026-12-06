@@ -515,7 +515,7 @@ def ItemPlan {sources catalogue} (queue : @GenericDutyQueue.Checked sources cata
   ItemExpectation queue (queue.items[index.val]'index.isLt)
 
 private def readExpectation {sources catalogue queue} (indexed : @Indexed sources catalogue queue)
-    (item : Item catalogue) : WorkM (ItemExpectation queue item) := do
+    (item : Item catalogue) : WorkM (ItemExpectation queue item) :=
   match item with
   | .demand _ demand => readDemand demand
   | .header _ reference => readHeader indexed reference

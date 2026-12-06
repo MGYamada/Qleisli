@@ -130,7 +130,8 @@ theorem evaluate_unitary (artifact : Artifact)
             (fun i member => by obtain ⟨v,h⟩ := each i member; simp [h])
           have values_eq : values = children.map environment := Option.some.inj (hv.symm.trans mapped)
           have result : HierarchicalOperators.apply parent.interface tag values = value := by
-            simpa only [hv,bind,Option.bind,pure,Option.some.injEq] using evaluated
+            simp only [hv,bind,Option.bind,pure,Option.some.injEq] at evaluated
+            exact evaluated
           refine ⟨parent,rfl,?_⟩
           rw [← result,values_eq]
           exact apply_unitary artifact parent tag children environment hc (allTyped index parent hd) ready

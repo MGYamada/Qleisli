@@ -47,7 +47,7 @@ theorem onFinite_ordinalAction {roles state checked labels arms inputCode output
   dsimp only [onFinite,sourceAction]
   rw [domain]
   by_cases inside : logical < frame.code.dimension
-  · rw [dif_pos inside,if_pos inside]
+  · rw [dite_eq_left inside,ite_eq_left inside]
     let ordinal := selectorIndex frame selector member card ⟨logical,inside⟩
     have index : decode checked.bindings (sourceDimension checked.bindings) logical selector = ordinal.val := by
       rw [← cards]
@@ -58,7 +58,7 @@ theorem onFinite_ordinalAction {roles state checked labels arms inputCode output
     unfold ordinalAction RuntimeTargetDigit.update
     simp only [cards]
     rfl
-  · rw [dif_neg inside,if_neg inside]
+  · rw [dite_eq_right inside,ite_eq_right inside]
 
 #print axioms onFinite_ordinalAction
 end Qleisli.RuntimeSourceOrdinalAction

@@ -147,7 +147,7 @@ private theorem contributions_entry (signature : Basis) (meaning : Matrix) (labe
       if meaning.entry output label = Scalar.zero then []
       else [(output, scalar value * entry meaning output label)])
     refine ⟨terms,?_,?_⟩
-    · simp only [Qleisli.Semantics.Finite.contributions, beq_iff_eq, zero, if_false,
+    · simp only [Qleisli.Semantics.Finite.contributions, beq_iff_eq, zero, ite_false,
         enabled, List.all_nil, Bool.not_true, Bool.false_eq_true,
         List.getElem?_cons_zero, bind, Option.bind, pure, gather_range_of_lt hl]
       rw [option_fold_pure]
@@ -239,7 +239,7 @@ private theorem call_basis_column (signature : Basis) (meaning : Matrix) (column
   subst actual
   rw [coeff]
   have bound : row < 2^width signature := by simpa [shape] using hr
-  simp only [List.getElem?_replicate, bound, if_true, Option.getD_some, zero_add,
+  simp only [List.getElem?_replicate, bound, ite_true, Option.getD_some, zero_add,
     List.map_map,Function.comp_def]
   have point : (fun label => scalar (if label == column then Scalar.one else Scalar.zero) *
       entry meaning row label) =
@@ -274,9 +274,10 @@ theorem circuitMatrix_entries (signature : Basis) (meaning actual : Matrix) (wor
   intro row col hr hc
   obtain ⟨columns,traces,actualEq⟩ := Qleisli.Finite.circuitMatrix_trace _ _ _ _ _ ok
   have bound : col < 2^width signature := by omega
-  have len : columns.length = 2^width signature := by simpa using traces.length_eq.symm
+  have len : columns.length = 2^width signature := by
+    simpa only [QleisliKernel.Qirf.contractCircuit, List.length_range] using traces.length_eq.symm
   have colBound : col < columns.length := by omega
-  have traced := traces.get (by simpa using bound) colBound
+  have traced := traces.get (by simpa only [QleisliKernel.Qirf.contractCircuit, List.length_range] using bound) colBound
   simp only [List.get_eq_getElem,List.getElem_range,QleisliKernel.Qirf.contractCircuit] at traced
   have single := trace_singleton _ _ _ _ traced
   obtain ⟨size,entries⟩ := call_basis_column signature meaning col
@@ -296,7 +297,7 @@ theorem circuitMatrix_entries (signature : Basis) (meaning actual : Matrix) (wor
     exact Nat.mod_lt _ dimensionPositive
   rw [actualEq]
   simpa only [QleisliKernel.Qirf.contractCircuit,entry,Matrix.entry,List.getElem?_map,List.getElem?_range,indexBound,
-    if_true,Option.map_some,Option.getD_some,indexMod,indexDiv,
+    ite_true,Option.map_some,Option.getD_some,indexMod,indexDiv,
     List.getElem?_eq_getElem colBound,List.getElem?_eq_getElem rowBound] using coeff
 
 

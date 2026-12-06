@@ -247,7 +247,6 @@ theorem ordinary_evaluate {S : Type} (algebra : Algebra S) (artifact : Artifact)
             algebra.apply m.interface mt (mc.map meanings) := by
           simpa [HierarchicalSemantics.physical,HierarchicalSemantics.logical,ph,mh] using same
         refine ⟨algebra.apply d.interface pt (pc.map operations),actual,?_⟩
-        change logical algebra artifact (fuel+1) proof.meaning = _
         rw [eq]
         exact expected
 
@@ -406,7 +405,8 @@ theorem checkAll_denotes {S : Type} (algebra : Algebra S) (artifact : Artifact) 
   have derived := (Derivation.checkAll_conditions artifact order checked accepted).2.2.2
   obtain ⟨proof,found,bound⟩ := HierarchicalSemantics.checkAll_entry artifact order checked accepted
   obtain ⟨fuel,value,hp,hm⟩ := derives_evaluate algebra artifact artifact.entry.proof derived proof found
-  exact ⟨proof,value,found,bound,⟨fuel,by simpa only [bound] using hp⟩,⟨fuel,hm⟩⟩
+  rw [bound] at hp
+  exact ⟨proof,value,found,bound,⟨fuel,hp⟩,⟨fuel,hm⟩⟩
 
 /-- Accepted bodies have equal unique complex operators, with no `Interprets`
 premise. This is equation soundness for the supported internal rules; unitarity

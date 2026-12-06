@@ -94,12 +94,12 @@ private theorem act_commute {width : Nat} (a b : Event) (separate : independent 
   · rename_i axis a b j k
     have different : axis ≠ a ∧ axis ≠ b := by simpa [independent] using separate
     by_cases work : axis < width
-    · simpa only [act,work,dif_pos] using (hOn_phase ⟨axis,work⟩ a b j k different.1 different.2 wave).symm
+    · simpa only [act,work,dite_eq_left] using (hOn_phase ⟨axis,work⟩ a b j k different.1 different.2 wave).symm
     · simp [act,work]
   · rename_i a b j k axis
     have different : axis ≠ a ∧ axis ≠ b := by simpa [independent] using separate
     by_cases work : axis < width
-    · simpa only [act,work,dif_pos] using hOn_phase ⟨axis,work⟩ a b j k different.1 different.2 wave
+    · simpa only [act,work,dite_eq_left] using hOn_phase ⟨axis,work⟩ a b j k different.1 different.2 wave
     · simp [act,work]
   · funext bits
     simp only [act,mul_left_comm]
@@ -115,7 +115,7 @@ private theorem bitAt_snoc {n : Nat} (bits : Fin n → Bool) (high : Bool) (i : 
     (within : i < n) : bitAt (Fin.snoc bits high) i = bitAt bits i := by
   have full : i < n+1 := by omega
   have cast : (⟨i,full⟩ : Fin (n+1)) = (⟨i,within⟩ : Fin n).castSucc := rfl
-  simp only [bitAt,full,within,dif_pos,cast,Fin.snoc_castSucc]
+  simp only [bitAt,full,within,dite_eq_left,cast,Fin.snoc_castSucc]
 
 private def phasePrefix (high count : Nat) : List Event :=
   (List.range count).map fun low => .controlledPhase low high 1 (high - low + 1)
@@ -149,7 +149,7 @@ private theorem prefixNumber_eq (n : Nat) (bits : Fin n → Bool) :
       exact prefixNumber_snoc n n (Nat.le_refl n) low high
     rw [prefixNumber,restrict,ih,number]
     have bound : n < n+1 := Nat.lt_succ_self n
-    simp only [bitAt,bound,dif_pos]
+    simp only [bitAt,bound,dite_eq_left]
     rfl
 
 private theorem phasePrefix_apply (n m : Nat) (hm : m ≤ n)
@@ -195,7 +195,7 @@ private theorem act_slice (n : Nat) (wave : Wave (n+1)) (high : Bool) (e : Event
     change axis < n at within
     have full : axis < n+1 := by omega
     have cast : (⟨axis,full⟩ : Fin (n+1)) = (⟨axis,within⟩ : Fin n).castSucc := rfl
-    simp only [act,within,full,dif_pos,lastSlice,hOn,cast,Fin.snoc_castSucc,Fin.snoc_update]
+    simp only [act,within,full,dite_eq_left,lastSlice,hOn,cast,Fin.snoc_castSucc,Fin.snoc_update]
   | controlledPhase a b j k =>
     rcases within with ⟨ha,hb⟩
     simp only [act,lastSlice,phaseOn,bitAt_snoc bits high a ha,bitAt_snoc bits high b hb]
@@ -216,7 +216,7 @@ private theorem act_last (n : Nat) (wave : Wave (n+1)) (high : Bool) (bits : Fin
         hadamard high true * wave (Fin.snoc bits true) := by
   have hn : n < n+1 := by omega
   have axis : (⟨n,hn⟩ : Fin (n+1)) = Fin.last n := rfl
-  simp only [act,hn,dif_pos,hOn,axis,Fin.snoc_last,Fin.update_snoc_last]
+  simp only [act,hn,dite_eq_left,hOn,axis,Fin.snoc_last,Fin.update_snoc_last]
 
 private theorem stage_slice (n : Nat) (wave : Wave (n+1)) (high : Bool)
     (bits : Fin n → Bool) :
@@ -228,7 +228,7 @@ private theorem stage_slice (n : Nat) (wave : Wave (n+1)) (high : Bool)
   have hi : (⟨n,h⟩ : Fin (n+1)) = Fin.last n := rfl
   simp only [lastSlice,phasePrefix_apply n n (Nat.le_refl n),
     prefixNumber_snoc n n (Nat.le_refl n),prefixNumber_eq,act_last]
-  simp only [bitAt,h,dif_pos,hi,Fin.snoc_last]
+  simp only [bitAt,h,dite_eq_left,hi,Fin.snoc_last]
 
 private theorem sum_last_low (n : Nat) (f : (Fin (n+1) → Bool) → ℂ) :
     (∑ bits, f bits) = ∑ high : Bool, ∑ low : Fin n → Bool, f (Fin.snoc low high) := by

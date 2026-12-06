@@ -127,7 +127,7 @@ private theorem checked_obligation (request : Request)
     | ok value =>
       by_cases refused : request.includesR3 ∧ value.scope = .inspection
       · simp [refused] at ok
-      · simp only [if_neg refused] at ok
+      · simp only [refused,ite_false] at ok
         cases ok
         exact ⟨rfl, fun included inspection => refused ⟨included, inspection⟩⟩
 

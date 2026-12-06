@@ -28,14 +28,14 @@ structure Parts {sources owner} (pairs : List (SourceRuntimeContext.Event source
 there is no new source-depth or iteration bound. -/
 def readParts {sources owner} : Nat →
     (pairs : List (SourceRuntimeContext.Event sources owner × Position)) → WorkM (Parts pairs) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next pairs => do
+  Nat.rec (fun _ => throw .limit) (fun _ next pairs =>
     match pairs with
     | [] => throw .request
     | (.named event,position) :: after =>
       if valid : after.all (fun pair => primitive pair.1) = true then
-        return ⟨[],event,position,after,rfl,rfl,valid⟩
+        pure ⟨[],event,position,after,rfl,rfl,valid⟩
       else throw .request
-    | first :: rest =>
+    | first :: rest => do
       if valid : primitive first.1 = true then
         let found ← next rest
         return ⟨first :: found.before,found.event,found.position,found.after,

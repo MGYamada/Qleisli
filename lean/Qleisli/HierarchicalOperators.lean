@@ -140,7 +140,10 @@ theorem matrix_power (child : Operator) (n count : Nat)
     (hi : child.inputWidth = n) (ho : child.outputWidth = n) :
     matrixAt n n (power child count) = (matrixAt n n child)^count := by
   induction count with
-  | zero => simpa only [power,hi,pow_zero] using matrix_identity n
+  | zero =>
+    change matrixAt n n (identity child.inputWidth) = (matrixAt n n child)^0
+    rw [hi, pow_zero]
+    exact matrix_identity n
   | succ count ih =>
     have composed := matrix_compose child (power child count)
     rw [power_input,hi,ho,ih] at composed
@@ -165,6 +168,7 @@ theorem three_axis_orientation :
     (apply (bitsInterface 3) (.rewire [2,0,1]) []).coefficient
       [false,false,true] [true,false,false] = 0 := by
   norm_num [apply,bounded,raw,bitsInterface,width,wires]
+  decide +kernel
 
 theorem selected_phase (j k : Nat) :
     (phaseBit j k).coefficient [true] [true] = phase j k ∧
@@ -200,6 +204,7 @@ theorem controlled_sign_visible :
     (apply (bitsInterface 2) (.control true) [minusIdentity]).coefficient
       [false,false] [false,false] = 1 ∧ (-1 : ℂ) ≠ 1 := by
   norm_num [apply,bounded,raw,bitsInterface,width,wires]
+  decide +kernel
 
 end Examples
 

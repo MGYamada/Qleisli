@@ -141,8 +141,7 @@ theorem input_agreement {artifact context description graph index request header
     rw [allWires]
     exact RuntimeNamedCallerAction.self_indices _ (Raw.Ownership.valid _ valid).frame
   refine ⟨rfl,?_,?_⟩
-  · change sourceInitial.owners = {source with bindings := input.bindings}
-    rw [same]
+  · rw [same]
   · change initial.hidden = sourceInitial.outcomes.map Prod.snd ∧
       Qleisli.RuntimeLiteralBranchChoice.measurementBits [] initial.values = some sourceInitial.measurements ∧ _
     refine ⟨rfl,rfl,⟨RuntimeOrdinarySSA.Agreement.empty _ _,fun id member => by cases member⟩,

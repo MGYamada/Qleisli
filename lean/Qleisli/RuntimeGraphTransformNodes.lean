@@ -74,14 +74,14 @@ private theorem controlled_entries {operand result : Matrix} {meaning : Coeffici
   unfold control
   simp only [bne_iff_ne,beq_iff_eq]
   by_cases different : row % 2 ≠ col % 2
-  · simp only [if_pos different,Qleisli.Exact.scalar_zero_meaning]
-  · simp only [if_neg different]
+  · simp only [ite_eq_left different,Qleisli.Exact.scalar_zero_meaning]
+  · simp only [ite_eq_right different]
     by_cases inactive : row % 2 = 0
-    · simp only [if_pos inactive]
+    · simp only [ite_eq_left inactive]
       by_cases same : row/2 = col/2
-      · simp only [if_pos same,Qleisli.Exact.scalar_one_meaning]
-      · simp only [if_neg same,Qleisli.Exact.scalar_zero_meaning]
-    · simp only [if_neg inactive]
+      · simp only [ite_eq_left same,Qleisli.Exact.scalar_one_meaning]
+      · simp only [ite_eq_right same,Qleisli.Exact.scalar_zero_meaning]
+    · simp only [ite_eq_right inactive]
       exact entries _ _ output input
 
 theorem controlled_step {artifact catalogue context description graph order occurrence root demand before}

@@ -14,6 +14,8 @@ import subprocess
 import sys
 import time
 
+from check_lean_kernel import TOOLCHAIN
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "lean/schema-registry.json"
 DECLARATIONS = {
@@ -124,7 +126,7 @@ def expected_manifest(export, revision):
             "theorem": theorem,
         })
     return {"format": "qleisli.schema-registry", "version": 1,
-            "profile": "qpe-dyadic8-v1", "lean_toolchain": "leanprover/lean4:v4.30.0",
+            "profile": "qpe-dyadic8-v1", "lean_toolchain": TOOLCHAIN,
             "source_revision": revision, "checker": checker, "entries": entries}
 
 

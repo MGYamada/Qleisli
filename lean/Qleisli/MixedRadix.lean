@@ -63,7 +63,7 @@ theorem encode_bound {α : Type} (order : List α) (cards digits : α → Nat) :
 
 theorem decode_head {α : Type} [DecidableEq α] (entry : α) (rest : List α) (cards : α → Nat) (logical : Nat) :
     decode (entry::rest) cards logical entry = logical % cards entry := by
-  rw [decode_cons,if_pos rfl]
+  rw [decode_cons,ite_eq_left rfl]
 
 theorem decode_bound {α : Type} [DecidableEq α] (order : List α) (cards : α → Nat) :
     ∀ logical, (∀ entry ∈ order,0 < cards entry) → logical < volume order cards →
@@ -81,7 +81,7 @@ theorem decode_bound {α : Type} [DecidableEq α] (order : List α) (cards : α 
         · exact False.elim (same equal.symm)
         · exact later
       have tailBound : logical / cards head < volume rest cards := Nat.div_lt_of_lt_mul bound
-      rw [decode_cons,if_neg same]
+      rw [decode_cons,ite_eq_right same]
       exact ih _ (fun value present => positive value (List.mem_cons_of_mem _ present)) tailBound entry later
 
 private theorem radix_mod (low high card : Nat) (bound : low < card) :
@@ -102,13 +102,13 @@ theorem decode_encode {α : Type} [DecidableEq α] (order : List α) (cards digi
     change (if head = wanted then (digits head+cards head*encode rest cards digits) % cards head else
       decode rest cards ((digits head+cards head*encode rest cards digits) / cards head) wanted) = digits wanted
     by_cases same : head = wanted
-    · rw [if_pos same,radix_mod _ _ _ (bounds head (List.mem_cons_self))]
+    · rw [ite_eq_left same,radix_mod _ _ _ (bounds head (List.mem_cons_self))]
       exact congrArg digits same
     · have later : wanted ∈ rest := by
         rcases List.mem_cons.mp member with equal | later
         · exact False.elim (same equal.symm)
         · exact later
-      rw [if_neg same,radix_div _ _ _ (bounds head (List.mem_cons_self))]
+      rw [ite_eq_right same,radix_div _ _ _ (bounds head (List.mem_cons_self))]
       exact ih (fun entry present => bounds entry (List.mem_cons_of_mem _ present)) wanted later
 
 theorem encode_decode {α : Type} [DecidableEq α] (order : List α) (cards : α → Nat) :
@@ -132,7 +132,7 @@ theorem encode_decode {α : Type} [DecidableEq α] (order : List α) (cards : α
       have different : head ≠ entry := by
         intro equal
         exact separate.1 (equal.symm ▸ member)
-      rw [decode_cons,if_neg different]
+      rw [decode_cons,ite_eq_right different]
     change decode (head::rest) cards logical head+cards head*encode rest cards (decode (head::rest) cards logical) = logical
     rw [decode_head,tailEqual,ih _ separate.2
       (fun entry member => positive entry (List.mem_cons_of_mem _ member)) tailBound]

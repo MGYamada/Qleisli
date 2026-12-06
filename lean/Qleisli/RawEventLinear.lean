@@ -87,9 +87,9 @@ private theorem protected_use_combination {Index Ref : Type} (indices : List Ind
           protected_gate_combination indices weight operation axis (fun index label => values index source label target ref) ancilla
   | targetGate controls axis operation =>
     by_cases enabled : QleisliKernel.Semantics.Protected.enabled source ancilla controls = true
-    · simpa only [Protected.physicalUse,enabled,if_true] using
+    · simpa only [Protected.physicalUse,enabled,ite_true] using
         protected_gate_combination indices weight operation axis (fun index label => values index source ancilla label ref) target
-    · simp only [Protected.physicalUse,enabled,Bool.false_eq_true,if_false]
+    · simp only [Protected.physicalUse,enabled,Bool.false_eq_true,ite_false]
   | phase controls phase =>
     exact combination_mul _ _ _ _
 

@@ -102,15 +102,15 @@ theorem logical_gram {R S : Type}
       logicalAction output first second zero one v (put i row) ref =
         action matrix (fun col => v (put i col)) row ref := by
     have changed := RuntimeTargetDigit.source_target_update frame codes selectorBasis targetBasis literal i row hi hr
-    have sel : digit (put i row) first = digit i first := (changed.2.1 first members.1).trans (if_neg different)
-    have tgt : digit (put i row) second = row := (changed.2.1 second members.2).trans (if_pos rfl)
+    have sel : digit (put i row) first = digit i first := (changed.2.1 first members.1).trans (ite_eq_right different)
+    have tgt : digit (put i row) second = row := (changed.2.1 second members.2).trans (ite_eq_left rfl)
     have twice (col : Nat) : put (put i row) col = put i col := by
       apply encode_congr
       intro owner member
       by_cases eq : owner = second
-      · rw [if_pos eq,if_pos eq]
-      · simp only [if_neg eq]
-        exact (changed.2.1 owner member).trans (if_neg eq)
+      · rw [ite_eq_left eq,ite_eq_left eq]
+      · simp only [ite_eq_right eq]
+        exact (changed.2.1 owner member).trans (ite_eq_right eq)
     change action (if digit (put i row) first = 0 then zero else one)
       (fun col => v (put (put i row) col)) (digit (put i row) second) ref = _
     simp only [sel,tgt,twice,matrix]
@@ -122,9 +122,9 @@ theorem logical_gram {R S : Type}
     rw [atRow joint r 0 (by decide),atRow other s 0 (by decide),
       atRow joint r 1 (by decide),atRow other s 1 (by decide)]
     by_cases low : digit i first = 0
-    · rw [show matrix = zero from if_pos low]
+    · rw [show matrix = zero from ite_eq_left low]
       exact arm_pair zeroChecked (Qleisli.RuntimeBitSectorAction.binding_bounds frame codes targetBasis literal zeroChecked).2 _ _ r s
-    · rw [show matrix = one from if_neg low]
+    · rw [show matrix = one from ite_eq_right low]
       exact arm_pair oneChecked (Qleisli.RuntimeBitSectorAction.binding_bounds frame codes targetBasis literal oneChecked).2 _ _ r s
   change f i + f (flip i) = g i + g (flip i)
   rcases (show b = 0 ∨ b = 1 by omega) with h | h

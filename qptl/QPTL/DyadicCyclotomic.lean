@@ -319,8 +319,13 @@ def rInfinityBasis : Module.Basis CanonicalPhase dyadicRationals rInfinity :=
 
 theorem rInfinityBasis_value (phase : CanonicalPhase) :
     (rInfinityBasis phase : ℂ) = phaseEvaluation phase.val := by
-  simp [rInfinityBasis]
-  rfl
+  let basis := Module.Basis.span phaseEvaluation_dyadic_linearIndependent
+  let transport := LinearEquiv.ofEq phaseSpan rInfinity.toSubmodule rInfinity_toSubmodule.symm
+  calc
+    (rInfinityBasis phase : ℂ) = (transport (basis phase) : ℂ) :=
+      congrArg (fun value : rInfinity.toSubmodule => (value : ℂ)) (Module.Basis.map_apply basis transport phase)
+    _ = (basis phase : ℂ) := LinearEquiv.coe_ofEq_apply rInfinity_toSubmodule.symm (basis phase)
+    _ = _ := Module.Basis.coe_span_apply phaseEvaluation_dyadic_linearIndependent phase
 
 /-- Direct evaluation of sparse terms lies in the unbounded dyadic cyclotomic subring. -/
 theorem scalarEvaluation_mem_rInfinity (scalar : RInfScalar.Scalar)
@@ -378,7 +383,6 @@ theorem complexEvaluation_basis (level : ℕ) (index : Fin (2 ^ level)) :
     complexEvaluation level (levelBasis level index) = complexRoot level ^ index.val := by
   rw [levelBasis, Module.Basis.reindex_apply, PowerBasis.basis_eq_pow, map_pow]
   simp [complexEvaluation, finCongr]
-  rfl
 
 /-- Interpret a sparse coefficient in the exact ring at a common level. -/
 def scalarAtLevel (scalar : RInfScalar.Scalar) (level : ℕ)

@@ -36,7 +36,8 @@ private theorem order_lookup (previous : Map) (roles : List Owner) (ordered : Ma
     cases found : byOwner previous role with
     | none =>
       have impossible : (Except.error Error.request : Except Error Binding) = .ok head := by
-        simpa only [found] using congrArg Prod.fst first
+        rw [found] at first
+        exact congrArg Prod.fst first
       cases impossible
     | some actual =>
       have performed : (pure actual : WorkM Binding).run work = (.ok head,middle) := by
@@ -243,7 +244,6 @@ theorem erasure_frame_geometry (frame wires : List Nat) (frameUnique : frame.Nod
   intro consumed surviving
   have kept := kept_indices frame wires frameUnique inside
   refine ⟨kept,?_⟩
-  change (consumed ++ surviving).Perm _
   rw [show surviving = _ from kept]
   apply axes_partition
   · exact List.Nodup.map_on (fun wire member _ _ equal => (List.idxOf_inj (inside member)).mp equal) wireUnique

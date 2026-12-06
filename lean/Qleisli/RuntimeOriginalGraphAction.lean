@@ -84,8 +84,11 @@ private theorem fragment_action {dependencies program block start count inputs o
   obtain ⟨_,permutation⟩ := Qleisli.RuntimeCallHistory.fragment_finish frame entryRef trace
   have width := permutation.length_eq.trans List.length_range
   have packedBound : project frame.pureBody.state.reference (WireOrder frame.returned) row < physical.rows := by
-    simpa only [project,width,rows] using Qleisli.RuntimeForestProduct.gather_bound row
+    have bound := Qleisli.RuntimeForestProduct.gather_bound row
       (Semantics.RawTrace.axes frame.pureBody.state.reference (WireOrder frame.returned))
+    rw [width] at bound
+    rw [rows]
+    exact bound
   obtain ⟨original,readTrace,evaluated⟩ := Qleisli.RuntimeCallHistory.fragment_prefix_action
     frame entryRef trace (fun col => joint col reference) row bound
   obtain ⟨work,left,reconstructed⟩ := read
@@ -417,7 +420,10 @@ private theorem primitive_owner_order {dependencies program block start count in
     OperationOwnerOrder primitive.interval original.history original.after := by
   refine ⟨rfl,⟨[original.inputPort.port],[original.outputPort.port],?_,original.outputPort.original,?_,?_⟩,
     original.interval,original.frame,original.owners,original.sameHistory,rfl,original.ownerRead⟩
-  · simpa only [← original.sameHistory] using original.inputPort.original
+  · have ports := congrArg (RuntimePureBody.rolePorts [role]) original.sameHistory
+    have read : RuntimeInterval.Computed (RuntimePureBody.rolePorts [role] original.frame.bindings)
+        [original.inputPort.port] := original.inputPort.original
+    exact ports ▸ read
   · exact congrArg List.singleton original.inputToken
   · exact congrArg List.singleton original.outputToken
 
@@ -458,11 +464,15 @@ theorem original_primitive_history {dependencies program block start count input
   have inputRead : RuntimeInterval.Computed (Carrier.ownerCode
       ((primitive.interval.selected.zip [role]).map fun (port,owner) => ⟨port,owner.basis⟩))
       primitive.inputCode := by
-    simpa only [entry] using primitive.inputRead
+    have read := primitive.inputRead
+    rw [entry] at read ⊢
+    exact read
   have outputRead : RuntimeInterval.Computed (Carrier.ownerCode
       ((primitive.interval.returned.zip [role]).map fun (port,owner) => ⟨port,owner.basis⟩))
       primitive.outputCode := by
-    simpa only [exit] using primitive.outputRead
+    have read := primitive.outputRead
+    rw [exit] at read ⊢
+    exact read
   obtain ⟨expected,sourceRead,paired⟩ := original_graph_history primitive.interval inputRead outputRead
     primitive.physicalRead primitive.action primitive.equation (primitive_owner_order original)
     rootInputs inherited agrees read executed

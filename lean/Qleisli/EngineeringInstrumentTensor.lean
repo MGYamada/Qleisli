@@ -30,7 +30,8 @@ theorem axisMap_norm_le {A B : Type} [Fintype A] [Fintype B] (e : A ≃ B) :
     ‖axisMap e‖ ≤ 1 := by
   apply ContinuousLinearMap.opNorm_le_bound _ (by norm_num)
   intro vector
-  simpa only [one_mul] using (axes e).norm_map vector |>.le
+  rw [one_mul]
+  exact (axes e).norm_map vector |>.le
 
 theorem axisMap_adjoint {A B : Type} [Fintype A] [Fintype B] (e : A ≃ B) :
     (axisMap e).adjoint = axisMap e.symm := by

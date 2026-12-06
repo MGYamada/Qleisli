@@ -103,7 +103,6 @@ theorem coefficient_meaning (histories : List History) (outcome : List Bool)
     · have same := (pure_success _ _ _ _ h).1
       simp_all [contribution]
     · rename_i equalLabel
-      simp only [pure_bind] at h
       obtain ⟨_,after,_,h⟩ := bind_success _ _ _ _ _ h
       obtain ⟨conjugate,last,hc,h⟩ := bind_success _ _ _ _ _ h
       obtain ⟨product,final,hp,ha⟩ := bind_success _ _ _ _ _ h

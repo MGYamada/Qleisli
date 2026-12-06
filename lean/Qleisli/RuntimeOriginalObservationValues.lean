@@ -378,7 +378,8 @@ theorem observation_step_values_with_inherited {sources rootOwner rootName calle
     rw [measured] at avoids
     exact avoids List.mem_cons_self (.measure _ _ id)
   have after := observation_agreement_with_inherited observation inputs history outcome inherited agrees supported fresh
-  cases measured : observation.checked.measured <;> simpa only [measured] using after
+  unfold Supports at after ⊢
+  cases measured : observation.checked.measured <;> simp only [measured] at after ⊢ <;> exact after
 
 /-- Each result of the actual erasure event has the checked ordinary state. -/
 theorem observation_step_values {sources rootOwner rootName caller functionName dependencies program

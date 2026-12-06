@@ -140,25 +140,27 @@ structure Checked (tokens : List LocatedToken) where
   pattern : statement.pattern.isEmpty = false
   expression : statement.expression.isEmpty = false
 
-def readPrepared {fuel : Nat} (prepared : Prepared fuel) (tokens : List LocatedToken) : Except String (Checked tokens) := do
-  let first :: rest := tokens | throw "missing source let"
-  if keyword : first.text = "let" then
-    let binding ← cutPrepared prepared "=" rest
-    let body ← cutPrepared prepared ";" binding.suffix
-    let statement : Let := ⟨first,binding.leading,binding.delimiter,body.leading,body.delimiter,body.suffix⟩
-    have original : statement.render = first :: rest := by
-      calc
-        statement.render = [first] ++ (binding.leading ++ [binding.delimiter] ++
-            (body.leading ++ [body.delimiter] ++ body.suffix)) := by
-          simp only [statement,Let.render,List.append_assoc]
-        _ = [first] ++ (binding.leading ++ [binding.delimiter] ++ binding.suffix) := by rw [body.original]
-        _ = first :: rest := by rw [binding.original]; rfl
-    if pattern : statement.pattern.isEmpty = false then
-      if expression : statement.expression.isEmpty = false then
-        return ⟨statement,original,keyword,binding.spelling,body.spelling,pattern,expression⟩
-      else throw "missing original let expression"
-    else throw "missing original let pattern"
-  else throw "source statement is not a let"
+def readPrepared {fuel : Nat} (prepared : Prepared fuel) (tokens : List LocatedToken) : Except String (Checked tokens) :=
+  match tokens with
+  | [] => .error "missing source let"
+  | first :: rest => do
+    if keyword : first.text = "let" then
+      let binding ← cutPrepared prepared "=" rest
+      let body ← cutPrepared prepared ";" binding.suffix
+      let statement : Let := ⟨first,binding.leading,binding.delimiter,body.leading,body.delimiter,body.suffix⟩
+      have original : statement.render = first :: rest := by
+        calc
+          statement.render = [first] ++ (binding.leading ++ [binding.delimiter] ++
+              (body.leading ++ [body.delimiter] ++ body.suffix)) := by
+            simp only [statement,Let.render,List.append_assoc]
+          _ = [first] ++ (binding.leading ++ [binding.delimiter] ++ binding.suffix) := by rw [body.original]
+          _ = first :: rest := by rw [binding.original]; rfl
+      if pattern : statement.pattern.isEmpty = false then
+        if expression : statement.expression.isEmpty = false then
+          return ⟨statement,original,keyword,binding.spelling,body.spelling,pattern,expression⟩
+        else throw "missing original let expression"
+      else throw "missing original let pattern"
+    else throw "source statement is not a let"
 
 def readWithFuel (fuel : Nat) (tokens : List LocatedToken) : Except String (Checked tokens) :=
   readPrepared (prepare fuel) tokens

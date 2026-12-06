@@ -52,7 +52,14 @@ theorem clean_denotes (dependencies : List Dependency) (sourceBits dataBits anci
   rcases physicalCircuit with ⟨_,_,_,_,_,_,cw,aw,_,_,_,_,hbody,_,_,_⟩
   refine ⟨circuit_denotes _ _ _ _ _ _ hl,encoding.map,physical,mapping_denotes _ _ _ _ _ _ hm,
     circuit_denotes _ _ _ _ _ _ hbody,?_⟩
-  simpa only [before,after] using checked.2
+  have shape : encoding = ⟨QleisliKernel.Semantics.Raw.registerBasis dataBits,
+      QleisliKernel.Semantics.Raw.registerBasis (dataBits + ancillaBits), encoding.map⟩ := by
+    cases encoding
+    cases before
+    cases after
+    rfl
+  rw [← shape]
+  exact checked.2
 
 theorem physicalUse_reference (sourceBits dataBits : Nat) (use : Use) :
     physicalUse sourceBits dataBits use = QleisliKernel.Semantics.Protected.physical sourceBits dataBits use := by
@@ -87,8 +94,10 @@ theorem event_denotes (dependencies : List Dependency) (event : Event) (actual :
     rcases bind_success _ _ _ _ _ h with ⟨_,w₂,_,h⟩
     rcases bind_success _ _ _ _ _ h with ⟨logical,w₃,hc,hp⟩
     refine ⟨logical,Or.inl ?_,promote_denotes _ _ _ _ _ _ hp⟩
-    simpa only [physicalUse_reference,logicalUse_reference] using
-      clean_denotes _ _ _ _ _ _ _ _ _ _ hc
+    have physicalUse_eq := funext (physicalUse_reference sourceBits axes.length)
+    have logicalUse_eq := funext (logicalUse_reference sourceBits function)
+    rw [← physicalUse_eq, ← logicalUse_eq]
+    exact clean_denotes _ _ _ _ _ _ _ _ _ _ hc
 
   | structuralComputed bits axes forward inverse uses =>
     change ((Except.error Error.request : Except Error Matrix), work) = (Except.ok actual, left) at ok

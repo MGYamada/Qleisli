@@ -266,7 +266,7 @@ theorem checkMatrices_squaredDistance (actual ideal : Matrix) (epsilon : Coeffic
   rw [embedding,negativeMeaning,sumMeaning] at marginMeaning
   have realMargin : realPair checked.margin.a checked.margin.b =
       (rational budget : ℝ) - squaredDistance actual ideal := by
-    simpa [scalar_re] using congrArg Complex.re marginMeaning
+    simpa [scalar_re, sub_eq_add_neg] using congrArg Complex.re marginMeaning
   have nonnegative := (realNonneg_correct _ _ true facts.nonnegative).mp rfl
   rw [realMargin,budgetReal] at nonnegative
   have distance : squaredDistance actual ideal ≤ (rational epsilon : ℝ) ^ 2 := by linarith

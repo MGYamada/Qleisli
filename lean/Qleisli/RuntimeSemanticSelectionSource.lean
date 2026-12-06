@@ -43,7 +43,7 @@ theorem target_update_at {owners : Map} (frame : Frame owners) (unique : owners.
   let position := recode owners ordered cards index
   have permutation : owners.Perm ordered := List.perm_cons_erase member
   have cardinal (b : Binding) (present : b ∈ owners) : cards b = (ownerLayout b).labels.length := by
-    simp only [cards,sourceDimension,if_pos present,Semantics.FiniteCarrier.dimension,
+    simp only [cards,sourceDimension,ite_eq_left present,Semantics.FiniteCarrier.dimension,
       (owner_layout (frame.available b present)).1,Option.map_some,Option.getD_some]
   have positive (b : Binding) (present : b ∈ owners) : 0 < cards b := by
     rw [cardinal b present]
@@ -72,19 +72,19 @@ theorem target_update_at {owners : Map} (frame : Frame owners) (unique : owners.
   have valid (b : Binding) (present : b ∈ owners) : replaced b < cards b := by
     by_cases same : b = target
     · subst b
-      simp only [replaced,if_pos rfl]
+      simp only [replaced,ite_eq_left rfl]
       exact column ▸ List.mem_range.mp ‹input ∈ List.range matrix.cols›
-    · simp only [replaced,if_neg same]
+    · simp only [replaced,ite_eq_right same]
       exact digitBound b present
   have replacement : encode ordered cards replaced = input+cards target*high := by
     change replaced target+cards target*encode rest cards replaced = _
-    simp only [replaced,if_pos rfl]
+    simp only [replaced,ite_eq_left rfl]
     apply congrArg (fun tail => input+cards target*tail)
     apply MixedRadix.encode_congr
     intro b present
     have absent := (List.nodup_cons.mp (permutation.nodup unique)).1
     have different : b ≠ target := fun same => absent (same ▸ present)
-    simp only [if_neg different]
+    simp only [ite_eq_right different]
   let changed := encode owners cards replaced
   have regrouped : recode owners ordered cards changed = input+matrix.cols*high := by
     unfold recode
@@ -127,11 +127,11 @@ theorem source_action_at_label {owners : Map} (frame : Frame owners) (unique : o
   · simp only [zero,zero_mul]
   · have support := owner_support frame unique selector selectorMember physicalFrame physical index bound zero
     have selected : decode owners (sourceDimension owners) index selector = ordinal :=
-      (List.getElem?_inj support.1 uniqueLabels).mp (support.2.trans label.symm)
+      (List.Nodup.getElem?_inj support.1 uniqueLabels).mp (support.2.trans label.symm)
     have inside := frame_dimension frame ▸ bound
     apply congrArg (fun value => scalar (embed physicalFrame owners frame.code physical index) * value)
     rw [target_update_at frame unique target targetMember matrix cols rows joint index reference bound]
-    simp only [RuntimeSourceOrdinalAction.sourceAction,if_pos inside,selected,found]
+    simp only [RuntimeSourceOrdinalAction.sourceAction,ite_eq_left inside,selected,found]
 
 /-- The original direct selection acts as the written source arm table
 on every physical row and arbitrary reference. The complete owner codes

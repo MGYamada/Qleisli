@@ -42,8 +42,12 @@ theorem select_cons (axis : Nat) (axes : List Nat) (outcome residual : Nat → B
   funext wire
   by_cases same : wire = axis
   · subst wire; simp [select]
-  · by_cases member : wire ∈ axes <;>
-      simp [select, same, Ne.symm same, member, List.idxOf_cons, cond_eq_ite, beq_iff_eq]
+  · have notAxis : (axis == wire) = false := beq_eq_false_iff_ne.mpr (Ne.symm same)
+    have index : (axis :: axes).idxOf wire = axes.idxOf wire + 1 := by
+      rw [List.idxOf_cons, notAxis] <;> rfl
+    by_cases member : wire ∈ axes
+    · simp [select, same, member, index]
+    · simp [select, same, member]
 
 /-- Sequential projective measurements implement the joint branch selector.
 The checker separately excludes repeated/aliased axes via exact interfaces. -/

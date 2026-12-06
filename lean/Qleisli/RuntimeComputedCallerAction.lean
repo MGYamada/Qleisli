@@ -80,7 +80,7 @@ theorem literal_phase {sources caller dependencies program block start count eve
       (code % 2^port.bits) 0 (code / 2^port.bits) () = _
   rw [Qleisli.Semantics.Protected.clean_factorization _ _ diagonal fibre,
     Nat.mod_eq_of_lt bounded,Nat.div_eq_of_lt bounded]
-  simp only [Qleisli.Semantics.Protected.zero,if_true]
+  simp only [Qleisli.Semantics.Protected.zero,ite_true]
   rw [applyPhase]
   simp only [fibre,Nat.zero_mul,Nat.add_zero,code,RuntimeScatterTransport.scatter_gather row axes axesUnique,
     phaseAt,predicateChoice,original,Option.getD_some]

@@ -73,14 +73,17 @@ structure Checked (sources : Sources) (caller : String) (scope : List String)
 
 def read (sources : Sources) (caller : String) (helpers : List NaturalHelpers.Entry)
     (scope : List String) {tokens} (written : SourceMatchSyntax.Checked tokens) (basis : Basis) :
-    WorkM (Checked sources caller scope written basis) := do
-  exactWork (Exact.charge (64*((tokens.map fun token => token.text.utf8ByteSize+4).sum+1)))
-  match basis with
-  | [.enumeration origin names] =>
-    let labels ← readLabels sources caller helpers scope [.enumeration origin names] written.parts.arms
-    if complete : labels.ordinals.Perm (List.range names.length) then
-      return ⟨origin,names,rfl,labels,complete⟩
-    else throw .request
-  | _ => throw .request
+    WorkM (Checked sources caller scope written basis) :=
+  let checked : WorkM (Checked sources caller scope written basis) :=
+    match basis with
+    | [.enumeration origin names] => do
+      let labels ← readLabels sources caller helpers scope [.enumeration origin names] written.parts.arms
+      if complete : labels.ordinals.Perm (List.range names.length) then
+        return ⟨origin,names,rfl,labels,complete⟩
+      else throw .request
+    | _ => throw .request
+  do
+    exactWork (Exact.charge (64*((tokens.map fun token => token.text.utf8ByteSize+4).sum+1)))
+    checked
 
 end QleisliKernel.SourceTypes.SourceMatchLabels

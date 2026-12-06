@@ -17,7 +17,7 @@ from check_docs import lean_imports
 
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOLCHAIN = "leanprover/lean4:v4.30.0"
+TOOLCHAIN = "leanprover/lean4:v4.35.0"
 FORBIDDEN = {
     "unsafe", "partial", "axiom", "sorry", "admit", "native_decide",
     "noncomputable", "implemented_by", "extern", "csimp", "run_cmd",
@@ -223,7 +223,7 @@ def check_kernel(root: Path) -> tuple[list[str], int]:
         if manifest.get("require"):
             errors.append("executable kernel must have no external Lake requirements")
         if (package / "lean-toolchain").read_text(encoding="utf-8").strip() != TOOLCHAIN:
-            errors.append("executable kernel must use Lean 4.30.0")
+            errors.append(f"executable kernel must use {TOOLCHAIN}")
         lock = json.loads((package / "lake-manifest.json").read_text(encoding="utf-8"))
         if lock.get("packages") != []:
             errors.append("executable kernel manifest must contain zero external packages")

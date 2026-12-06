@@ -75,10 +75,10 @@ structure InputsFor (values : Valuation) (bases : List Basis) (stores : List Sto
 
 private def inputReaders (values : Valuation) :
     Nat → ((bases : List Basis) → (stores : List Storage) → WorkM (InputsFor values bases stores)) :=
-  Nat.rec (fun _ _ => throw .limit) (fun _ next bases stores => do
+  Nat.rec (fun _ _ => throw .limit) (fun _ next bases stores =>
     match bases,stores with
-    | [],[] => return ⟨[],.nil⟩
-    | basis :: bases,store :: stores =>
+    | [],[] => pure ⟨[],.nil⟩
+    | basis :: bases,store :: stores => do
       let head ← OrdinaryStorage.read values basis store
       let tail ← next bases stores
       return ⟨head.value :: tail.items,.cons basis head.value store bases tail.items stores
@@ -91,10 +91,10 @@ structure OutputsFor (basis : Basis) (storage : Storage) (histories : List Raw.I
 
 private def outputReaders (basis : Basis) (storage : Storage) :
     Nat → ((histories : List Raw.Instrument.History) → WorkM (OutputsFor basis storage histories)) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next histories => do
+  Nat.rec (fun _ => throw .limit) (fun _ next histories =>
     match histories with
-    | [] => return ⟨[],.nil⟩
-    | first :: rest =>
+    | [] => pure ⟨[],.nil⟩
+    | first :: rest => do
       let head ← OrdinaryStorage.read first.values basis storage
       let tail ← next rest
       return ⟨head.value :: tail.items,.cons head.represented tail.represented⟩)
@@ -115,10 +115,10 @@ inductive Rows (root : Validity.Root) (request : Request) : List (List Bool) →
 
 private def rowReaders (root : Validity.Root) (request : Request) :
     Nat → ((assignments : List (List Bool)) → WorkM (Rows root request assignments)) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next assignments => do
+  Nat.rec (fun _ => throw .limit) (fun _ next assignments =>
     match assignments with
-    | [] => return .nil
-    | assignment :: rest =>
+    | [] => pure .nil
+    | assignment :: rest => do
       let inputs ← inputReaders (root.program.classicalInputs.zip assignment) 65
         request.inputs request.inputStorage
       let reconstructed ← perform (Raw.Instrument.reconstruct root.dependencies root.program assignment)
