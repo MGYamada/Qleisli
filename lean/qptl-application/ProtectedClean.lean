@@ -37,7 +37,7 @@ private theorem computed_intertwines {R : Type} (function : Nat → Nat) (uses :
       simpa only [Nat.xor_assoc,Nat.xor_self,Nat.xor_zero,Nat.zero_xor] using canceled
     subst ancilla
     simp [compute,zero,logical]
-  · simp only [compute,zero,if_neg clean,blocks_zero]
+  · simp only [compute,zero,ite_eq_right clean,blocks_zero]
 
 /-- The original supported use acts on the computed image with its full
 complex phase. The arbitrary reference coordinate is untouched. -/
