@@ -68,7 +68,9 @@ private theorem singletonStep (dependencies : List Semantics.Finite.Dependency)
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
   have same := (pure_success _ _ _ _ rest).1
   subst after
-  exact ⟨work,middle,by simpa only [List.foldlM_cons,List.foldlM_nil,bind_pure] using walked⟩
+  refine ⟨work,middle,?_⟩
+  delta checkOps
+  simpa only [List.foldlM_cons,List.foldlM_nil,bind_pure] using walked
 
 /-- Replace each inherited operator column by the already proved logical
 action, keeping all recorded and hidden outcomes. -/
@@ -211,6 +213,11 @@ decreasing_by
     simp_wf
     omega
 
+private theorem LogicalStep.original_retained {dependencies} (event : Observation.Event)
+    (administrative : RetainedEvent event) :
+    (LogicalStep.retained (dependencies := dependencies) event administrative).original = event := by
+  rw [LogicalStep.original]
+
 private theorem LogicalStep.original_branch {dependencies} (condition : Nat)
     (left right : List (LogicalStep dependencies)) (phis : List Observation.ClassicalPhi) :
     (LogicalStep.branch condition left right phis).original =
@@ -334,7 +341,8 @@ private theorem literalBranch {dependencies fuel before after work left}
     have actual : Raw.ObservationAgreement.readStep (Observation.readOps (depth+1)) before.quantum.reference
         (.branch condition thenOps elseOps quantum classical) =
       some (Observation.phiInterface quantum,steps.map LogicalStep.original) := by
-      simp [Raw.ObservationAgreement.readStep,firstRead,secondRead,steps,LogicalStep.original_branch,LogicalStep.original,finish]
+      simp [Raw.ObservationAgreement.readStep,firstRead,secondRead,steps,LogicalStep.original_branch,finish]
+      exact ⟨(LogicalStep.original_retained _ _).symm,(LogicalStep.original_retained _ _).symm⟩
     obtain ⟨_,events,read,_⟩ := Qleisli.RuntimeObservingPrefix.checkStep_reference_with_writes
       dependencies (depth+1) before after _ work left ok
     have same := (Prod.mk.inj (Option.some.inj (read.symm.trans actual))).1
@@ -454,8 +462,7 @@ theorem original_program {dependencies program} (root : RuntimeInterval.Prepared
   let complete := steps ++ [.retained (.pure finish) trivial]
   have same : root.whole.prepared.events = complete.map LogicalStep.original := by
     rw [← events,List.map_append]
-    simp only [List.map_cons,List.map_nil,LogicalStep.original]
-    rfl
+    simp only [List.map_cons,List.map_nil,LogicalStep.original_retained,finish,readerFinish]
   exact ⟨complete,same,fun initial => by rw [same]; exact literalRun 64 complete initial⟩
 
 #print axioms original_program

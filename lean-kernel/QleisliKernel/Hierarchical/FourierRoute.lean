@@ -334,7 +334,7 @@ private theorem runBody_traverses (artifact : Artifact) (work : Nat)
     | some anchor =>
       by_cases tooLarge : count > 4096
       · simp [tooLarge] at done
-      simp only [tooLarge,if_false] at done
+      simp only [tooLarge,ite_false] at done
       let start : Cursor := {before with gates := #[]}
       change (recurse child (some anchor) start >>= fun next =>
         let paid := next.visits + 24 + 16 * next.gates.size

@@ -14,7 +14,7 @@ theorem primitivePowerTwo_minpoly {K : Type*} [Field K] [Algebra ℚ K] {root : 
     {level : ℕ} (primitive : IsPrimitiveRoot root (2 ^ (level + 1))) :
     minpoly ℚ root = X ^ (2 ^ level) + 1 := by
   have positive : 0 < (2 : ℕ) ^ (level + 1) := pow_pos (by decide) _
-  haveI : NeZero ((2 : ℕ) ^ (level + 1)) := ⟨positive.ne'⟩
+  have : NeZero ((2 : ℕ) ^ (level + 1)) := ⟨positive.ne'⟩
   rw [← primitive.minpoly_eq_cyclotomic_of_irreducible (cyclotomic.irreducible_rat positive),
     cyclotomic_prime_pow_eq_geom_sum Nat.prime_two]
   simp [Finset.sum_range_succ, add_comm]
@@ -40,7 +40,7 @@ theorem primitiveSixteenth_not_in_eighth_field {K : Type*} [Field K] [Algebra �
   have sixteenthIntegral : IsIntegral ℚ sixteenth :=
     IsIntegral.of_pow (n := 16) (by decide) (sixteen.pow_eq_one.symm ▸ isIntegral_one)
   have included : ℚ⟮sixteenth⟯ ≤ ℚ⟮eighth⟯ := adjoin_simple_le_iff.mpr member
-  letI : FiniteDimensional ℚ ℚ⟮eighth⟯ := IntermediateField.adjoin.finiteDimensional eighthIntegral
+  let : FiniteDimensional ℚ ℚ⟮eighth⟯ := IntermediateField.adjoin.finiteDimensional eighthIntegral
   have eighthSize : Module.finrank ℚ ℚ⟮eighth⟯ = 4 := by
     rw [IntermediateField.adjoin.finrank eighthIntegral, primitivePowerTwo_minpoly (level := 2) eight]
     rw [← C_1, natDegree_X_pow_add_C]

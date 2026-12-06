@@ -164,7 +164,7 @@ diagnostics remain with [interference](../tests/fixtures/lean_interference/READM
 [QFT](../tests/fixtures/lean_qft/README.md) and
 [graph](../tests/fixtures/lean_qft_graph/README.md) fixtures.
 
-Lean 4.30.0 is pinned. With `elan` and that toolchain installed, from this
+Lean 4.35.0 is pinned. With `elan` and that toolchain installed, from this
 directory run:
 
 ```sh

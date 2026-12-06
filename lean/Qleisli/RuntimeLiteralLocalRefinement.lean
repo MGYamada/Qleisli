@@ -202,7 +202,7 @@ theorem observation_results_refine_with_inherited {sources rootOwner rootName ca
       | none =>
         rw [measured] at keys
         simpa only [keys,matched.1,measured,record,recordObservation,Option.isSome,
-          Bool.false_eq_true,if_false,List.append_nil] using bits
+          Bool.false_eq_true,ite_false,List.append_nil] using bits
       | some id =>
         rw [measured] at keys
         obtain ⟨key,outputId,keys⟩ := keys
@@ -212,7 +212,7 @@ theorem observation_results_refine_with_inherited {sources rootOwner rootName ca
         rw [keys,matched.1,measured]
         unfold measurementBits at oldBits ⊢
         simp only [List.mapM_append,oldBits,List.mapM_cons,List.mapM_nil,outputId,newBit,bind,Option.bind,pure,
-          record,recordObservation,measured,Option.isSome,if_true]
+          record,recordObservation,measured,Option.isSome,ite_true]
 
 theorem observation_results_refine {sources rootOwner rootName caller functionName dependencies program
     path event block position before ssa}
@@ -445,7 +445,8 @@ private theorem sourceReturn_refines {state roles before ordinary}
   rw [← bindings] at read
   obtain ⟨output,encoded⟩ := return_order input returned read history source.operator represented
   refine ⟨by simp [returnHistory,owners],hidden,bits,values,_,returned,rfl,output,?_⟩
-  simpa only [returnHistory,owners,← bindings] using encoded
+  simp only [returnHistory,owners,← bindings]
+  exact encoded
 
 private theorem history_at_arm_entry {parent child owners ordinary source history}
     (inputs : List Nat)
@@ -478,7 +479,7 @@ structure ArmEncodingLaws (encoding : HistoryEncoding) (inputs : List Nat)
       EncodedHistoryAgreesWithInherited encoding inherited inputs state {before with bindings := returned.bindings} ordinary
         (returnHistory returned.bindings source) history
 
-def nativeArmEncodingLaws (inputs : List Nat) : ArmEncodingLaws NativeHistoryEncoding inputs :=
+theorem nativeArmEncodingLaws (inputs : List Nat) : ArmEncodingLaws NativeHistoryEncoding inputs :=
   ⟨history_at_arm_entry inputs,sourceReturn_refines inputs⟩
 
 /-- Transport the same ordered checked child traversal through any encoding

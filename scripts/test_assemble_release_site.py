@@ -238,6 +238,24 @@ class VersionedSite(unittest.TestCase):
         record = json.loads((published / "v0.3.1" / RECEIPT).read_bytes())
         self.assertEqual(record["candidate"], self.identity)
 
+    def test_book_lists_qlidoc_verification_records_when_present(self):
+        for include_evidence in (False, True):
+            with self.subTest(include_evidence=include_evidence):
+                docs = self.root / f"docs-{include_evidence}"
+                self.write(docs, "src/SUMMARY.md", "# Summary\n\n# Language Reference\n")
+                self.write(docs, "src/reference/existing.md", "# Existing")
+                markdown = self.root / f"markdown-{include_evidence}"
+                self.write(markdown, "index.md", "# API")
+                self.write(markdown, "modules/example.md", "# Example")
+                self.write(markdown, "source/example.md", "# Example source")
+                if include_evidence:
+                    self.write(markdown, "evidence.md", "# Stdlib verification records")
+                with patch("assemble_release_site.subprocess.run",
+                           return_value=SimpleNamespace(returncode=0, stderr="")):
+                    build_book(docs, markdown, inventory(markdown), self.root / "output", "/Qleisli/v0.3.1/")
+                summary = (docs / "src/SUMMARY.md").read_text(encoding="utf-8")
+                self.assertEqual("api/stdlib/evidence.md" in summary, include_evidence)
+
     def test_book_include_error_refuses_even_when_mdbook_returns_success(self):
         docs = self.root / "docs"
         self.write(docs, "src/SUMMARY.md", "# Summary\n\n# Language Reference\n")

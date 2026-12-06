@@ -376,7 +376,9 @@ theorem scan_conditions (artifact : Artifact) (refs : List Ref) (used total : Na
     | error failure => simp [scan, hs, bind, Except.bind] at accepted
     | ok next =>
       have one := step_conditions artifact used next ref hs
-      have tail : scan artifact rest next = .ok total := by simpa [scan, hs] using accepted
+      have tail : scan artifact rest next = .ok total := by
+        simp [scan, hs] at accepted
+        exact accepted
       have all := ih next one.2.1 tail
       refine ⟨Nat.le_trans one.1 all.1, all.2.1, ?_⟩
       intro entry member
@@ -717,7 +719,8 @@ private theorem scanTyped_conditions (artifact : Artifact) (headers : Headers ar
       by_cases exceeded : used + checked.visits > 2000000
       · simp [scanTyped,stepTyped,hc,exceeded,bind,Except.bind] at accepted
       · have tail : scanTyped artifact rest (used+checked.visits) requestBudget = .ok total := by
-          simpa [scanTyped,stepTyped,hc,exceeded] using accepted
+          simp [scanTyped,stepTyped,hc,exceeded] at accepted
+          exact accepted
         have all := ih _ (by omega) tail
         refine ⟨by omega,all.2.1,?_⟩
         intro entry member

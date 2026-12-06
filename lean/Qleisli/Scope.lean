@@ -154,7 +154,7 @@ theorem exit_domain {Name : Type} (entry current : Env Name) (rebound : Set Name
     cases binding with
     | none => simp [domain, exit, exitBinding, he]
     | some v =>
-      simp only [domain, Set.mem_setOf_eq, exit, exitBinding, he]
+      simp only [domain, Set.mem_ofPred_eq, exit, exitBinding, he]
       split_ifs <;> simp
 
 theorem introduced_quantum_rejected {Name : Type} {entry current : Env Name}

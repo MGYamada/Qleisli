@@ -55,7 +55,7 @@ theorem mixed_complete {N : Nat} [NeZero N] (A : ZMod N → Matrix T T ℂ)
   unfold Kraus.Complete
   rw [mix_gram]
   simp only [weight_orthogonal, ite_smul, zero_smul, Finset.sum_ite_eq,
-    Finset.mem_univ, if_true, isometries]
+    Finset.mem_univ, ite_true, isometries]
   have nonzero : (N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne N)
   simp [← Nat.cast_smul_eq_nsmul ℂ, smul_smul, nonzero]
 

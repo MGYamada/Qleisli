@@ -78,7 +78,8 @@ def signature(markdown, declaration, expected):
             continue
         end = headings[number + 1].start() if number + 1 < len(headings) else len(markdown)
         block = re.search(r"^(`{3,})qli\n(.+?)\n\1$", markdown[heading.end():end], re.MULTILINE | re.DOTALL)
-        require(block and block[2] == expected, f"incomplete or body-bearing signature for {declaration}")
+        require(block and block[2].split() == expected.split(),
+                f"incomplete or body-bearing signature for {declaration}")
         return
     require(False, f"missing declaration {declaration}")
 

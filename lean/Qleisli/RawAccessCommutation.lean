@@ -221,8 +221,9 @@ theorem commonOrder_perm (width : Nat) (first second : List Nat) :
   have firstSplit := List.filter_append_perm (fun axis => second.contains axis) onFirst
   have secondSplit := List.filter_append_perm (fun axis => second.contains axis) offFirst
   have grouped := firstSplit.append secondSplit
-  simpa only [onFirst,offFirst,original,List.append_assoc] using
-    grouped.trans (List.filter_append_perm (fun axis => first.contains axis) original)
+  have perm := grouped.trans (List.filter_append_perm (fun axis => first.contains axis) original)
+  simp only [onFirst,offFirst,original,List.append_assoc] at perm
+  exact perm
 
 theorem commonOrder_bijective (width : Nat) (first second : List Nat) :
     ∃ route : Fin (2^width) ≃ Fin (2^width),
@@ -349,7 +350,6 @@ theorem checked_caller_control_bit
   obtain ⟨position,maskBound,maskEq⟩ := List.getElem_of_mem maskMember
   have preserves := (promoted_preserves_coordinates sectors _ _ actual work left read row col nonzero).2
   have bitEq := congrArg (fun label => Semantics.Finite.bit label position) preserves
-  dsimp only at bitEq
   rw [RuntimeScatterTransport.gather_at _ _ _ maskBound,
     RuntimeScatterTransport.gather_at _ _ _ maskBound,maskEq,
     RuntimeScatterTransport.gather_at _ _ _ axisBound,
@@ -422,8 +422,8 @@ theorem promotion_fibre_independence (bits : Nat) (axes : List Nat) (localMap ac
     (spectators : ∀ axis ∉ axes, bit row.val axis = bit col.val axis)
     (spectators' : ∀ axis ∉ axes, bit row'.val axis = bit col'.val axis) :
     entry actual row.val col.val = entry actual row'.val col'.val := by
-  rw [promotion_entry_on_fibre bits axes localMap actual work left read row col, if_pos spectators,
-    promotion_entry_on_fibre bits axes localMap actual work left read row' col', if_pos spectators',
+  rw [promotion_entry_on_fibre bits axes localMap actual work left read row col, ite_eq_left spectators,
+    promotion_entry_on_fibre bits axes localMap actual work left read row' col', ite_eq_left spectators',
     gather_same_on axes _ _ rowLocal,gather_same_on axes _ _ colLocal]
 
 #print axioms promotion_entry_on_fibre
@@ -496,7 +496,7 @@ theorem first_promotion_preserves_second_axes
     have indexed := RuntimeNamedFrameAxes.wireLookup _ wireIn
     have position : first.call.interval.frame.interval.before.quantum.frame.idxOf wire = axis := by
       have valid := (Raw.Ownership.valid _ first.call.interval.frame.interval.history.1).frame
-      exact (List.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) valid).mp (indexed.trans wireAt.symm)
+      exact (List.Nodup.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) valid).mp (indexed.trans wireAt.symm)
     rw [← position]
     exact checked_caller_control_bit sectors actual work left read row col nonzero place member control wire present
   · exact (promoted_preserves_coordinates sectors _ _ actual work left read row col nonzero).1 axis firstUses
@@ -930,7 +930,7 @@ theorem second_promotion_preserves_first_axes
     have indexed := RuntimeNamedFrameAxes.wireLookup _ wireIn
     have position : second.call.frame.interval.before.quantum.frame.idxOf wire = axis := by
       have valid := (Raw.Ownership.valid _ second.call.frame.interval.history.1).frame
-      exact (List.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) valid).mp (indexed.trans atSecond.symm)
+      exact (List.Nodup.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) valid).mp (indexed.trans atSecond.symm)
     rw [← position]
     exact checked_caller_control_bit sectors actual work left read row col nonzero place member control wire present
   · exact (promoted_preserves_coordinates sectors _ _ actual work left read row col nonzero).1 axis secondUses
@@ -1302,8 +1302,10 @@ private theorem promotion_exchange {bits : Nat} {firstAxes secondAxes : List Nat
   let secondOnly := offFirst.filter (fun axis => secondAxes.contains axis)
   let spectators := offFirst.filter (fun axis => !secondAxes.contains axis)
   have order : (shared ++ firstOnly ++ secondOnly ++ spectators).Perm (List.range bits) := by
-    simpa only [commonOrder,List.partition_eq_filter_filter,shared,firstOnly,secondOnly,spectators,onFirst,offFirst]
-      using commonOrder_perm bits firstAxes secondAxes
+    have perm := commonOrder_perm bits firstAxes secondAxes
+    simp only [commonOrder,List.partition_eq_filter_filter] at perm
+    simp only [shared,firstOnly,secondOnly,spectators,onFirst,offFirst]
+    exact perm
   let route := sectorRoute order
   have fShape := Qleisli.Raw.promote_denotes _ _ _ _ a b firstRead
   have sShape := Qleisli.Raw.promote_denotes _ _ _ _ c d secondRead
@@ -1351,7 +1353,7 @@ private theorem promotion_exchange {bits : Nat} {firstAxes secondAxes : List Nat
       have on := firstPreserves rx cy nonzero
       have off : ∀ axis ∉ firstAxes, bit x.val axis = bit y.val axis := by
         by_contra different
-        exact nonzero ((promotion_entry_on_fibre _ _ _ _ a b firstRead rx cy).trans (if_neg different))
+        exact nonzero ((promotion_entry_on_fibre _ _ _ _ a b firstRead rx cy).trans (ite_eq_right different))
       have xRead := routeRead (s,f,t,r)
       have yRead := routeRead (s',f',t',r')
       refine ⟨?_,?_,?_⟩
@@ -1370,7 +1372,7 @@ private theorem promotion_exchange {bits : Nat} {firstAxes secondAxes : List Nat
       have on := secondPreserves rx cy nonzero
       have off : ∀ axis ∉ secondAxes, bit x.val axis = bit y.val axis := by
         by_contra different
-        exact nonzero ((promotion_entry_on_fibre _ _ _ _ c d secondRead rx cy).trans (if_neg different))
+        exact nonzero ((promotion_entry_on_fibre _ _ _ _ c d secondRead rx cy).trans (ite_eq_right different))
       have xRead := routeRead (s,f,t,r)
       have yRead := routeRead (s',f',t',r')
       refine ⟨?_,?_,?_⟩
@@ -1682,7 +1684,8 @@ theorem checked_pair_root_exchange
   intro col member
   have bounded : col < secondMap.rows := width.symm ▸ List.mem_range.mp member
   have same := exchange Reference joint col reference bounded
-  simpa only [Qleisli.Semantics.RawAction.events,List.foldl_append] using congrArg
+  simp only [Qleisli.Semantics.RawAction.events,List.foldl_append] at same
+  exact congrArg
     (fun coefficient => if gather col (Semantics.RawTrace.axes exit returned) == row then coefficient else 0) same
 
 #print axioms checked_pair_root_exchange

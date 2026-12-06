@@ -34,9 +34,10 @@ def eventValid (bits : Nat) : Event → Bool
 
 /-- No producer steps are accepted. The existing independent extraction is
 called only for full-width circuits and the exact identity output permutation. -/
-def eventSteps (bits : Nat) (event : Event) : Except Error (List Step) := do
-  if !eventValid bits event then throw .request
-  readOption (QleisliKernel.Semantics.Function.extracted event)
+def eventSteps (bits : Nat) (event : Event) : Except Error (List Step) :=
+  if eventValid bits event then
+    readOption (QleisliKernel.Semantics.Function.extracted event)
+  else .error .request
 
 def EventPiece (bits : Nat) (event : Event) (steps : List Step) : Prop :=
   event = .circuit bits steps ∨
@@ -48,29 +49,27 @@ theorem eventSteps_bound (bits : Nat) (event : Event) (steps : List Step)
   | circuit width body =>
     by_cases same : width = bits
     · subst width
-      simp [eventSteps,eventValid,QleisliKernel.Semantics.Function.extracted,readOption,
-        bind,Except.bind,pure,Except.pure] at ok
+      simp [eventSteps,eventValid,QleisliKernel.Semantics.Function.extracted,readOption] at ok
       subst steps
       exact Or.inl rfl
-    · simp [eventSteps,eventValid,same,bind,Except.bind] at ok
+    · simp [eventSteps,eventValid,same] at ok
   | reorder width axes =>
     by_cases same : width = bits
     · subst width
       by_cases identity : axes = List.range bits
       · subst axes
-        simp [eventSteps,eventValid,QleisliKernel.Semantics.Function.extracted,readOption,
-          bind,Except.bind,pure,Except.pure] at ok
+        simp [eventSteps,eventValid,QleisliKernel.Semantics.Function.extracted,readOption] at ok
         subst steps
         exact Or.inr ⟨rfl,rfl⟩
-      · simp [eventSteps,eventValid,identity,bind,Except.bind] at ok
-    · simp [eventSteps,eventValid,same,bind,Except.bind] at ok
-  | init0 width => simp [eventSteps,eventValid,bind,Except.bind] at ok
-  | liftBasis before after inputAxes outputAxes table => simp [eventSteps,eventValid,bind,Except.bind] at ok
+      · simp [eventSteps,eventValid,identity] at ok
+    · simp [eventSteps,eventValid,same] at ok
+  | init0 width => simp [eventSteps,eventValid] at ok
+  | liftBasis before after inputAxes outputAxes table => simp [eventSteps,eventValid] at ok
   | computed width axes sourceBits ancillaBits function uses logical =>
-    simp [eventSteps,eventValid,bind,Except.bind] at ok
+    simp [eventSteps,eventValid] at ok
   | protectedComputed width axes sourceBits ancillaBits function uses =>
-    simp [eventSteps,eventValid,bind,Except.bind] at ok
-  | structuralComputed _ _ _ _ _ => simp [eventSteps,eventValid,bind,Except.bind] at ok
+    simp [eventSteps,eventValid] at ok
+  | structuralComputed _ _ _ _ _ => simp [eventSteps,eventValid] at ok
 
 def readEvents (bits : Nat) (events : List Event) : Except Error (List Step) := do
   let pieces ← events.mapM (eventSteps bits)

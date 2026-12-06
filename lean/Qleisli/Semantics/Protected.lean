@@ -120,7 +120,7 @@ theorem clean_factorization {R : Type} (function : Nat → Nat) (uses : List Use
   by_cases clean : ancilla = 0
   · subst ancilla
     simp [zero,logical]
-  · simp only [if_neg clean,blocks_zero,zero]
+  · simp only [clean,ite_false,blocks_zero,zero]
 
 theorem clean_dirty {R : Type} (function : Nat → Nat) (uses : List Use)
     (valid : ∀ use ∈ uses, DiagonalProtected use) (ψ : Logical R)

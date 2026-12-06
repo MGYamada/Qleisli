@@ -200,10 +200,10 @@ inductive Rows {sources catalogue reference original basis}
 def readRows {sources catalogue reference original basis}
     (inputs : @Inputs sources catalogue reference original basis) :
     Nat → (labels : List Nat) → WorkM (Rows inputs labels) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next labels => do
+  Nat.rec (fun _ => throw .limit) (fun _ next labels =>
     match labels with
     | [] => pure .nil
-    | label :: labels => return .cons (← readRow inputs label) (← next labels))
+    | label :: labels => do return .cons (← readRow inputs label) (← next labels))
 
 def Rows.targets {sources catalogue reference original basis inputs labels}
     (rows : @Rows sources catalogue reference original basis inputs labels) : List Nat :=
@@ -378,10 +378,10 @@ def readCorrespondence {sources catalogue reference kind basis}
       reference.resolution.result.declaration.name reference.caller) :
     Nat → {labels : List Nat} → (rows : Rows prepared.inputs labels) →
       WorkM (Correspondence prepared program rows) :=
-  Nat.rec (fun {_} _ => throw .limit) (fun _ next {_} rows => do
+  Nat.rec (fun {_} _ => throw .limit) (fun _ next {_} rows =>
     match rows with
     | .nil => pure .nil
-    | .cons head tail => return .cons (← readReferenceRow prepared program head) (← next tail))
+    | .cons head tail => do return .cons (← readReferenceRow prepared program head) (← next tail))
 
 structure Connected {sources catalogue reference kind basis}
     (prepared : @Prepared sources catalogue reference kind basis) where

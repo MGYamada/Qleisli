@@ -175,7 +175,8 @@ theorem literal_references {Reference : Type}
     (RuntimeForestCode.forestAxes frame.interval.before.quantum.frame checked.selection.selected)
     checked.selection.distinct checked.chunks (RuntimeLocalEvents.bounds_controls checked.bounded)
     (RuntimeLocalEvents.bounds_targets checked.bounded) (values reference) output
-  simpa only [checked.localSteps, pull] using localized
+  simp only [checked.localSteps] at localized
+  exact localized
 
 #print axioms step_selected
 #print axioms circuit_output

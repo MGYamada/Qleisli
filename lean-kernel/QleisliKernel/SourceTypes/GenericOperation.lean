@@ -235,12 +235,12 @@ structure BasisClosed (code : Code) where
   value : Semantics.FiniteCarrier.Basis
   correct : ∀ parameters values,Semantics.SymbolicBasis.evaluate parameters values code = some value
 
-private def readBasisAtom (atom : Atom) : WorkM (BasisClosed [atom]) := do
+private def readBasisAtom (atom : Atom) : WorkM (BasisClosed [atom]) :=
   match atom with
   | .fixed fixed =>
-    return ⟨[fixed],by intros; rfl⟩
+    pure ⟨[fixed],by intros; rfl⟩
   | .parameter _ => throw .request
-  | .bits width =>
+  | .bits width => do
     let constant ← readConstant width
     return ⟨[.bits constant.value],by
       intro parameters values

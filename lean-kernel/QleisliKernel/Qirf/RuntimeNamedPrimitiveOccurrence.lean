@@ -40,9 +40,9 @@ private def bind? {dependencies program block start count inputs ordinary effect
     (scope : @RuntimeCallScope.Checked dependencies program block start count inputs ordinary effect)
     (ordered : RuntimeOwnerMap.Map) {first size input output role kind}
     (action : RuntimePrimitiveAction.Checked scope.prepared.block first size input output role kind) :
-    Option (Bound scope ordered action) := do
+    Option (Bound scope ordered action) :=
   match ordered, child : action.interval.operations with
-  | [binding], [operation] =>
+  | [binding], [operation] => do
     let form ← literal? input output operation
     if aligned : first = 0 ∧ size = ((block.operations.drop start).take count).length ∧
         binding.port.token = input ∧ action.interval.selected = [binding.port] ∧

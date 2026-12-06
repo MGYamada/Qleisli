@@ -28,13 +28,13 @@ inductive Binding (artifact : Artifact)
 
 private def readBinding (artifact : Artifact) {caller}
     (event : SourceRuntimeContext.TransformEvent artifact.sources caller)
-    (subject : SourceProviderSubject.Subject) : WorkM (Σ index, Binding artifact event subject index) := do
+    (subject : SourceProviderSubject.Subject) : WorkM (Σ index, Binding artifact event subject index) :=
   match subject with
-  | .pure index => return ⟨index,.pure index⟩
+  | .pure index => pure ⟨index,.pure index⟩
   | .function index =>
     match found : artifact.entries[index]? with
     | none => throw .request
-    | some entry =>
+    | some entry => do
       let source := event.target.signature.original.source
       let name := event.target.resolution.moduleName ++ "::" ++ event.target.resolution.declaration.name
       let identity ← NaturalAffine.witness (Qirf.identity artifact entry)

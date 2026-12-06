@@ -156,7 +156,9 @@ theorem semantic_local_action
     (RuntimeLocalEvents.bounds_targets trace.bounded)
     (fun row => Qleisli.RuntimeSemanticForest.action after frame.interval.after.quantum.frame joint row reference)
     physical
-  simpa only [trace.localSteps, Qleisli.Semantics.RawAction.Locality.pull, pairAxes, axes] using action
+  rw [pairAxes]
+  simp only [trace.localSteps, pairAxes] at action
+  exact action
 
 /-- The original global events at a physical label equal its own retained
 sector, acting on the encoded fibre of the actual caller. This keeps the

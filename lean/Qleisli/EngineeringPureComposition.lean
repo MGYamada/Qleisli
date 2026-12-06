@@ -54,7 +54,7 @@ theorem sequential {I M O : Type} [Fintype I] [Fintype M] [Fintype O]
   have telescope : actual₂.comp actual₁ - ideal₂.comp ideal₁ =
       actual₂.comp (actual₁ - ideal₁) + (actual₂ - ideal₂).comp ideal₁ := by
     ext vector
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.add_apply,
+    simp only [sub_apply, add_apply,
       ContinuousLinearMap.comp_apply, map_sub]
     abel_nf
   rw [telescope]
@@ -325,9 +325,9 @@ theorem controlled_gap {I : Type} [Fintype I] [DecidableEq I]
   ext row col
   simp only [controlled, block, Matrix.sub_apply]
   by_cases same : row.1 = col.1
-  · simp only [if_pos same]
+  · simp only [ite_eq_left same]
     cases row.1 <;> simp
-  · simp only [if_neg same, sub_self]
+  · simp only [ite_eq_right same, sub_self]
 
 theorem controlled_bound {I : Type} [Fintype I] [DecidableEq I]
     (actual ideal : Matrix I I ℂ) (epsilon : ℝ) (nonnegative : 0 ≤ epsilon)
@@ -337,8 +337,8 @@ theorem controlled_bound {I : Type} [Fintype I] [DecidableEq I]
   apply block_bound _ _ nonnegative
   intro flag
   cases flag
-  · simpa only [Bool.false_eq_true, if_false, operator_zero, norm_zero] using nonnegative
-  · simpa only [if_true] using bound
+  · simpa only [Bool.false_eq_true, ite_false, operator_zero, norm_zero] using nonnegative
+  · simpa only [ite_true] using bound
 
 theorem controlled_reference_bound {I R : Type} [Fintype I] [Fintype R] [DecidableEq I]
     (actual ideal : Matrix I I ℂ) (epsilon : ℝ) (nonnegative : 0 ≤ epsilon)

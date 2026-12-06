@@ -113,9 +113,9 @@ theorem update_twice {roles state checked} (code : @Frame roles state checked)
   apply encode_congr
   intro binding member
   by_cases same : binding = target
-  · rw [if_pos same,if_pos same]
-  · rw [if_neg same,if_neg same]
-    exact (changed.2 binding member).trans (if_neg same)
+  · rw [ite_eq_left same,ite_eq_left same]
+  · rw [ite_eq_right same,ite_eq_right same]
+    exact (changed.2 binding member).trans (ite_eq_right same)
 
 /-- Flip the actual Bit target in any complete caller code. No property of
 the selector's type, padding, width or ordinal is needed for this bijection. -/
@@ -141,7 +141,7 @@ theorem bit_flip_domain {roles state checked} (code : @Frame roles state checked
     have value := changed.2 target member
     change decode checked.bindings (dimensionAt code.owners) flipped target =
       (if target = target then 1-digit else digit) at value
-    simpa only [if_pos rfl] using value
+    simpa only [ite_true] using value
   refine ⟨changed.1,?_⟩
   change RuntimeTargetDigit.update code target flipped
     (1-decode checked.bindings (dimensionAt code.owners) flipped target) = logical
@@ -232,9 +232,9 @@ theorem table_gram {roles state checked labels arms inputCode outputCode sectors
     have changed := RuntimeTargetDigit.update_digits code target index.val row index.isLt
       (by change row < cards target; rwa [targetCard])
     have sel : digit (put index.val row) selector = digit index.val selector :=
-      (changed.2 selector selectorMember).trans (if_neg different)
+      (changed.2 selector selectorMember).trans (ite_eq_right different)
     have tgt : digit (put index.val row) target = row :=
-      (changed.2 target targetMember).trans (if_pos rfl)
+      (changed.2 target targetMember).trans (ite_eq_left rfl)
     have sameOrdinal : selectorIndex code selector selectorMember card (atIndex row small) = ordinal := Fin.ext sel
     have twice (col : Nat) : put (put index.val row) col = put index.val col :=
       update_twice code target index.val row col index.isLt (by change row < cards target; rwa [targetCard])

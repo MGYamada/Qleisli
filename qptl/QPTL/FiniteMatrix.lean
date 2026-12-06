@@ -21,7 +21,8 @@ abbrev Space := (Mat ℂ)ᵒᵖ
 /-- An object with the given finite orthonormal basis. -/
 abbrev basis (A : Type) [Finite A] : Space := op (FintypeCat.of A : Mat ℂ)
 
-attribute [local instance] FintypeCat.fintype
+local instance (M : Mat ℂ) : Fintype M :=
+  FintypeCat.fintype (X := (show FintypeCat from M))
 
 instance : DaggerCategory Space where
   dagger f := Quiver.Hom.op f.unop.conjTranspose
@@ -57,7 +58,8 @@ theorem directSum_isometry {L : Type*} [Fintype L] [DecidableEq L] {A B : L → 
     (op : ∀ b, Matrix (B b) (A b) ℂ) (h : ∀ b, (op b)ᴴ * op b = 1) :
     (Matrix.blockDiagonal' op)ᴴ * Matrix.blockDiagonal' op = 1 := by
   rw [Matrix.blockDiagonal'_conjTranspose, ← Matrix.blockDiagonal'_mul]
-  simpa only [h] using (Matrix.blockDiagonal'_one (m' := A) (α := ℂ))
+  simp only [h]
+  exact Matrix.blockDiagonal'_one (m' := A) (α := ℂ)
 
 
 /-- The two unitary equations of a coherent sum follow from the equations
@@ -71,7 +73,8 @@ theorem directSum_unitary {L : Type*} [Fintype L] [DecidableEq L] {A B : L → T
       Matrix.blockDiagonal' op * (Matrix.blockDiagonal' op)ᴴ = 1 := by
   refine ⟨directSum_isometry op (fun b => (h b).1), ?_⟩
   rw [Matrix.blockDiagonal'_conjTranspose, ← Matrix.blockDiagonal'_mul]
-  simpa only [fun b => (h b).2] using (Matrix.blockDiagonal'_one (m' := B) (α := ℂ))
+  simp only [fun b => (h b).2]
+  exact Matrix.blockDiagonal'_one (m' := B) (α := ℂ)
 
 /-- Exact per-label equations compose into a single commuting square for
 a coherent selection. The source encodings can have different dimensions

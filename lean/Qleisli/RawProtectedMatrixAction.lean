@@ -56,9 +56,9 @@ private theorem blocks_on_rows (sourceBits ancillaBits bits source ancilla : Nat
       change (decide (axis < bits) && Raw.protectedControlsValid sourceBits ancillaBits controls) = true at headValid
       simp only [Bool.and_eq_true,decide_eq_true_eq] at headValid
       by_cases enabled : Semantics.Protected.enabled source ancilla controls = true
-      · simpa only [blockUse,enabled,if_true] using
+      · simpa only [blockUse,enabled,ite_true] using
           gate_on_rows bits axis headValid.1 operation _ _ (same reference) row inside
-      · simpa only [blockUse,enabled,if_false] using same reference row inside
+      · simpa only [blockUse,enabled,Bool.false_eq_true,ite_false] using same reference row inside
 
 #print axioms blocks_on_rows
 
@@ -194,7 +194,7 @@ theorem structural_event_action (dependencies : List Dependency) (bits : Nat) (a
   rw [clean_factorization _ _ (Qleisli.Raw.uses_valid_diagonal 0 1 0 uses facts.2.1)]
   change _ = Qleisli.StructuralComputedRestoration.logicalAction axes forward uses
     (fun col => joint col reference) row
-  simp only [Nat.mod_eq_of_lt inside,Nat.div_eq_of_lt inside,zero,if_true,
+  simp only [Nat.mod_eq_of_lt inside,Nat.div_eq_of_lt inside,zero,ite_true,
     Qleisli.Semantics.Protected.logical,
     List.getElem?_map,List.getElem?_range inside,Option.map_some,Option.getD_some,
     Qleisli.StructuralComputedRestoration.logicalAction,Qleisli.Semantics.RawAction.embed,choice]

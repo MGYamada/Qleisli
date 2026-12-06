@@ -130,7 +130,7 @@ theorem source_action_eq {Reference : Type} {order : Map} (frame : Frame order)
   let digit := decode order cards logical
   unfold sourceAction RuntimeSourceOrdinalAction.sourceAction
   by_cases inside : logical < volume order (sourceDimension order)
-  · simp only [if_pos inside]
+  · simp only [ite_eq_left inside]
     change (match sources[digit selector]? with
       | none => 0
       | some arm => ((List.range (cards target)).map fun col => arm (digit target) col *
@@ -148,7 +148,7 @@ theorem source_action_eq {Reference : Type} {order : Map} (frame : Frame order)
     change matrix.rows = cards target ∧ matrix.cols = cards target at dims
     have positive (binding : Binding) (present : binding ∈ order) : 0 < cards binding := by
       have available := (owner_layout (frame.available binding present)).1
-      simpa only [cards,sourceDimension,if_pos present,Semantics.FiniteCarrier.dimension,available,
+      simpa only [cards,sourceDimension,ite_eq_left present,Semantics.FiniteCarrier.dimension,available,
         Option.map_some,Option.getD_some] using (RuntimeForestProduct.layout_bounds _ _ available).1
     have rowBound : digit target < matrix.rows := by
       rw [dims.1]
@@ -158,7 +158,7 @@ theorem source_action_eq {Reference : Type} {order : Map} (frame : Frame order)
     apply Qleisli.Exact.sum_map_congr
     intro col present
     rw [each _ _ rowBound (List.mem_range.mp present)]
-  · simp only [if_neg inside]
+  · simp only [ite_eq_right inside]
 
 #print axioms table_coefficients
 #print axioms source_action_eq

@@ -204,7 +204,7 @@ theorem CallRunOn.caller_history_after_routed_return {dependencies program block
         apply returned.flip.imp
         intro native logical represented index bounded
         obtain ⟨_,_,_,localFrame,encoded⟩ := (represented index).2.2.2.2
-        simpa only [jointReturn,if_pos bounded] using (same_frame localFrame selected ▸ encoded)
+        simpa only [jointReturn,ite_eq_left bounded] using (same_frame localFrame selected ▸ encoded)
       have rebuilt := original_weighted_routed_returns access input selected checked same
         (by simpa only [List.map_map,Function.comp_def] using run.partition)
         (by simpa only [List.map_map,Function.comp_def] using paired) weights encodes
@@ -250,7 +250,8 @@ theorem CallRunOn.caller_history_after_routed_return {dependencies program block
         | some held => exact .inr wrote
     · exact cast_represents fullBindings output represented
   have final := routed_exit_history_agrees access.closed checked
-  simpa only [access.closed.route.literalAfter] using final
+  rw [access.closed.route.literalAfter]
+  exact final
 
 #print axioms original_routed_selected_return
 #print axioms CallRunOn.caller_history_after_routed_return

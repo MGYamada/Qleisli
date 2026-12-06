@@ -58,9 +58,9 @@ private theorem order_map_values (all : Map) (roles : List Owner) : ∀ (selecte
     have firstFacts : first ∈ all ∧ first.owner = owner := by
       cases found : RuntimeOwnerMap.byOwner all owner with
       | none =>
-        have impossible : (Except.error Error.request : Except Error Binding) = .ok first := by
-          simpa only [found] using congrArg Prod.fst firstRead
-        cases impossible
+        simp only [found] at firstRead
+        change (Except.error Error.request,work) = (.ok first,middle) at firstRead
+        cases firstRead
       | some original =>
         have performed : (pure original : WorkM Binding).run work = (.ok first,middle) := by
           simpa only [found] using firstRead

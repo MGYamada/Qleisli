@@ -68,7 +68,7 @@ theorem onFinite_reference {roles state checked} (frame : @Frame roles state che
   rw [← RuntimeMultiwayAction.finiteReferenceAction_of_nat]
   congr 1
   funext index ref
-  simp only [onFinite,dif_pos index.isLt,Fin.eta]
+  simp only [onFinite,dite_eq_left index.isLt,Fin.eta]
 
 noncomputable def blockJoint {roles state checked} (frame : @Frame roles state checked)
     (order : Map) (low : Nat) {Reference : Type} (joint : Nat → Nat → Reference → ℂ)
@@ -341,7 +341,8 @@ theorem actual_occurrence_whole_output {artifact root execution fuel program blo
     | @selection first size localInputs outputs selector target frame selectorBits targetBits retained restricted
         inputCode outputCode labels expected logical equations codes layouts literal nativeRead =>
       have bounds : first = 0 ∧ size = ((block.operations.drop start).take count).length := by
-        simpa only [stored] using coverage
+        simp only [stored] at coverage
+        exact coverage
       rw [stored] at input order
       intro roles checked parent sameBindings output
       exact call_whole_output scope boundary frame codes layouts equations literal events checked parent

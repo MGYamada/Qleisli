@@ -37,19 +37,21 @@ private def split : Nat → String → List String → List LocatedToken → Lis
       if token.text != close then none else recurse operator stack tail (token :: reversed)
     else recurse operator stack tail (token :: reversed))
 
-def read (tokens : List LocatedToken) : Option (Syntax tokens) := do
+def read (tokens : List LocatedToken) : Option (Syntax tokens) :=
   if let some (left,keyword,right) := split (tokens.length+1) "xor" [] tokens [] then
     if original : tokens = left ++ keyword :: right ∧ keyword.text = "xor" then
-      return ⟨.xor,keyword,[left,right],original⟩
+      some ⟨.xor,keyword,[left,right],original⟩
     else none
   else if let some (left,keyword,right) := split (tokens.length+1) "and" [] tokens [] then
     if original : tokens = left ++ keyword :: right ∧ keyword.text = "and" then
-      return ⟨.and,keyword,[left,right],original⟩
+      some ⟨.and,keyword,[left,right],original⟩
     else none
   else
-    let keyword :: rest := tokens | none
-    if original : tokens = keyword :: rest ∧ keyword.text = "not" then
-      return ⟨.not,keyword,[rest],⟨rfl,original.2⟩⟩
-    else none
+    match tokens with
+    | [] => none
+    | keyword :: rest =>
+      if spelling : keyword.text = "not" then
+        some ⟨.not,keyword,[rest],⟨rfl,spelling⟩⟩
+      else none
 
 end QleisliKernel.SourceTypes.SourceBoolean

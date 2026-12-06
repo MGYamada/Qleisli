@@ -329,12 +329,14 @@ theorem dyadicRead_valid (description : DyadicDescription) (value : Coefficient)
   split at ok
   · cases ok
   · rename_i canonical
-    simp only [pure_bind] at ok
+    try rw [pure_bind] at ok
     obtain ⟨numerator,hn,h⟩ := except_bind_success _ _ _ ok
+    try dsimp only at h
     split at h
     · cases h
     · rename_i reduced
-      simp only [pure,Except.pure,Except.ok.injEq] at h
+      change (Except.ok ⟨numerator, description.denominatorBits⟩ : Except Error Coefficient) = .ok value at h
+      have exactValue := Except.ok.inj h
       subst value
       have number : description.numerator.toInt? = some numerator := by
         cases he : description.numerator.toInt? <;> simp_all [readOption]

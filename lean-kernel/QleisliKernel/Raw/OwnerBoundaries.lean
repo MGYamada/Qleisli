@@ -38,7 +38,8 @@ theorem Trace.originalPrefix {initial operations frames} (trace : Trace initial 
     | zero => simpa using found
     | succ offset =>
       simp only [List.getElem?_cons_succ] at found
-      simpa only [List.take_succ_cons,List.foldlM_cons,original,Option.bind_some] using ih offset found
+      simp only [List.take_succ_cons,List.foldlM_cons,original]
+      exact ih offset found
 
 structure Checked (roles : List Semantics.SourceOwners.Owner)
     (inputs : List Semantics.Raw.Port) (operations : List Semantics.Raw.Op) where
@@ -57,7 +58,8 @@ theorem Checked.originalPrefix {roles inputs operations} (checked : Checked role
     (seed roles inputs >>= fun initial => (operations.take offset).foldlM step initial) =
       some frame := by
   obtain ⟨trace⟩ := checked.trace
-  simpa only [checked.seeded,Option.bind_some] using trace.originalPrefix offset found
+  rw [checked.seeded]
+  exact trace.originalPrefix offset found
 
 abbrev Boundary (roles : List Semantics.SourceOwners.Owner) (inputs : List Semantics.Raw.Port)
     (operations : List Semantics.Raw.Op) (offset : Nat) :=
@@ -91,10 +93,10 @@ def readTrace (initial : Frame) (operations : List Semantics.Raw.Op) :
     WorkM {frames : List Frame // Nonempty (Trace initial operations frames)} :=
   let traverse : Nat → (initial : Frame) → (operations : List Semantics.Raw.Op) →
       WorkM {frames : List Frame // Nonempty (Trace initial operations frames)} :=
-    Nat.rec (fun _ _ => throw .limit) (fun _ next initial operations => do
+    Nat.rec (fun _ _ => throw .limit) (fun _ next initial operations =>
       match operations with
-      | [] => return ⟨[initial],⟨.nil initial⟩⟩
-      | operation::operations =>
+      | [] => pure ⟨[initial],⟨.nil initial⟩⟩
+      | operation::operations => do
         exactWork (Exact.charge (8*payloadFields operation+
           128*(targetCount operation+1)*(initial.length+1)^2))
         match original : step initial operation with

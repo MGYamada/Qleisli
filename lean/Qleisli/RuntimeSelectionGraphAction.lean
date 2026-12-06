@@ -54,8 +54,10 @@ theorem written_arm_sector_action {sources owner name offset selectorBasis targe
   have literal := Raw.Sector.read_bound _ _ _ _ _ work left read
   refine ⟨index,matrix,written,fromArm,?_⟩
   intro Reference joint row ref bounded
-  simpa only [actionEq] using
-    Qleisli.NominalSector.read_logical_sector_action literal (table.arm_checked ordinal) joint row ref bounded
+  have equation := Qleisli.NominalSector.read_logical_sector_action literal
+    (table.arm_checked ordinal) joint row ref bounded
+  rw [actionEq] at equation
+  exact equation
 
 private theorem target_shapes
     {dependencies program block start count inputs outputs selector target}
@@ -81,7 +83,7 @@ private theorem target_shapes
   obtain ⟨layout,layoutRead,_,inputEq,outputEq,_,_⟩ := RuntimeFiniteTargetCode.target_codes frame codes layouts
   have equal := Option.some.inj (layoutRead.symm.trans targetRead)
   have cardinal : sourceDimension all returned = layout.labels.length := by
-    simp only [sourceDimension,if_pos present,Semantics.FiniteCarrier.dimension,original,Option.map_some,
+    simp only [sourceDimension,ite_eq_left present,Semantics.FiniteCarrier.dimension,original,Option.map_some,
       Option.getD_some,← equal]
   obtain ⟨index,inside,atIndex⟩ := List.getElem_of_mem member
   let ordinal : Fin labels.length := ⟨index,table.count ▸ inside⟩
@@ -458,8 +460,7 @@ theorem singleton_input_agreement {dependencies program inputCode}
     rw [allWires]
     exact RuntimeNamedCallerAction.self_indices _ (Raw.Ownership.valid _ valid).frame
   refine ⟨rfl,?_,?_⟩
-  · change sourceInitial.owners = {source with bindings := input.bindings}
-    rw [same]
+  · rw [same]
   · change initial.hidden = sourceInitial.outcomes.map Prod.snd ∧
       Qleisli.RuntimeLiteralBranchChoice.measurementBits [] initial.values = some sourceInitial.measurements ∧ _
     refine ⟨rfl,rfl,⟨RuntimeOrdinarySSA.Agreement.empty _ _,fun id member => by cases member⟩,
@@ -661,7 +662,8 @@ theorem original_inline_source_operator {artifact root execution rootOwner rootN
     obtain ⟨layout,layoutRead,codeEq,_,_,_⟩ :=
       RuntimeFiniteTargetCode.owner_code_reference arm.output.basis binding.port checked.action.outputCode singleRead
     have rows : checked.action.code.logical.rows = layout.labels.length := by
-      simpa only [codeEq] using checked.action.code.logicalShape.2
+      exact checked.action.code.logicalShape.2.trans
+        (congrArg (fun matrix : Semantics.Exact.Matrix => matrix.cols) codeEq)
     obtain ⟨_,productEq⟩ := RuntimeSparseOperationAction.original_block_code outputRead
     rw [bindings] at productEq
     obtain ⟨_,_,_,_,lastState⟩ := prepared_pure_trace prepared closed shape last

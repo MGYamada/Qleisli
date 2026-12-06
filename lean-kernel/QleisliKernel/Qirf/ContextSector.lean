@@ -212,17 +212,14 @@ def collect {sources owner name dependencies program whole events positions}
       WorkM (List (SelectionSite source dependencies program whole)) :=
     Nat.rec (fun {_} {_} _ => throw .limit) (fun _ next {_} {_} sites => do
       exactWork (Exact.charge 1)
-      match sites with
-      | .nil => return []
-      | .cons (event := event) (position := position) site rest =>
+      return ← (match sites with
+      | .nil => pure []
+      | .cons (event := event) (position := position) site rest => do
         let collected ← next rest
-        match event with
-        | .selection event held scope frame naturals =>
-          return ⟨event,held,scope,frame,naturals,position,site⟩ :: collected
-        | .primitive _ => return collected
-        | .phase _ => return collected
-        | .named _ => return collected
-        | .operation _ => return collected)
+        return (match event,site with
+          | .selection event held scope frame naturals,site =>
+            ⟨event,held,scope,frame,naturals,position,site⟩ :: collected
+          | _,_ => collected)))
   traverse (events.length+1) sites
 
 def interval {artifact owner name requests order positions}

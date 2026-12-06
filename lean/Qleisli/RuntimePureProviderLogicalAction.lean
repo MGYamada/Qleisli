@@ -35,7 +35,7 @@ theorem encoding_label {basis : Basis} {code : Layout} (read : layout basis = so
       have selected : code.labels[digit]? = some row ↔ ordinal.val = digit := by
         constructor
         · intro found
-          exact ((List.getElem?_inj bounded unique).mp (found.trans atOrdinal.symm)).symm
+          exact ((List.Nodup.getElem?_inj bounded unique).mp (found.trans atOrdinal.symm)).symm
         · rintro rfl
           exact atOrdinal
       change scalar (if code.labels[digit]? == some row then _ else _) * joint digit reference =

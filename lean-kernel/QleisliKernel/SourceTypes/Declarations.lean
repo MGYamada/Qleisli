@@ -161,18 +161,19 @@ private def resolveBinding : Nat → Sources → String → String → String �
     if decl.kind != "import" then
       Finite.guard (decl.isPublic || moduleName == caller) .request
       return ⟨moduleName,source,decl,[⟨moduleName,source,decl⟩]⟩
-    Finite.guard (decl.kind == "import" && (localImports || decl.isPublic)) .request
-    -- Import bodies retain reversed original paths, not foreign target IDs.
-    let target :: modules := decl.body | throw .request
-    Finite.guard (target == decl.name && !modules.isEmpty) .request
-    Finite.exactWork (Exact.charge ((decl.body.map String.utf8ByteSize).sum+decl.body.length+1))
-    let owner := String.intercalate "::" modules.reverse
-    let original ← recurse sources moduleName owner target false ((moduleName,name)::active)
-    -- A public export requires an original public declaration, even if the
-    -- importing module could otherwise see its own private declaration.
-    Finite.guard (!decl.isPublic || original.declaration.isPublic) .request
-    Finite.guard (original.declaration.isPublic || original.moduleName == caller) .request
-    return {original with visited := ⟨moduleName,source,decl⟩ :: original.visited})
+    else
+      Finite.guard (decl.kind == "import" && (localImports || decl.isPublic)) .request
+      -- Import bodies retain reversed original paths, not foreign target IDs.
+      let target :: modules := decl.body | throw .request
+      Finite.guard (target == decl.name && !modules.isEmpty) .request
+      Finite.exactWork (Exact.charge ((decl.body.map String.utf8ByteSize).sum+decl.body.length+1))
+      let owner := String.intercalate "::" modules.reverse
+      let original ← recurse sources moduleName owner target false ((moduleName,name)::active)
+      -- A public export requires an original public declaration even if the
+      -- importing module can see its own private declaration.
+      Finite.guard (!decl.isPublic || original.declaration.isPublic) .request
+      Finite.guard (original.declaration.isPublic || original.moduleName == caller) .request
+      return {original with visited := ⟨moduleName,source,decl⟩ :: original.visited})
 
 def resolveReference (sources : Sources) (caller : String) (tokens : List String) :
     Finite.WorkM Resolved := do
@@ -248,9 +249,8 @@ private theorem resolveBinding_facts (fuel : Nat) (sources : Sources)
     obtain ⟨entry,w₄,original,h⟩ := Finite.bind_success _ _ _ _ _ h
     rcases entry with ⟨source,decl⟩
     have originalRead := resolverAdapt_value _ _ _ _ original
-    -- Reduce the bound pair match and the early-return continuation before
-    -- splitting the actual import condition; no resolver step is replaced.
-    simp only [pure_bind] at h
+    -- Reduce the bound pair before splitting the import condition.
+    simp only at h
     split at h
     · obtain ⟨_,w₅,visible,h⟩ := Finite.bind_success _ _ _ _ _ h
       have sameResult := (Finite.pure_success _ _ _ _ h).1
@@ -354,7 +354,7 @@ private theorem resolveBinding_route (fuel : Nat) (sources : Sources)
     have seenLookup : originalBinding sources seen.moduleName seen.declaration.name =
         .ok (seen.source,seen.declaration) := by
       simpa only [seen,resolvedView,sameName] using originalRead
-    simp only [pure_bind] at h
+    simp only at h
     split at h
     · rename_i terminal
       obtain ⟨_,w₅,visibleRead,h⟩ := Finite.bind_success _ _ _ _ _ h
@@ -368,7 +368,9 @@ private theorem resolveBinding_route (fuel : Nat) (sources : Sources)
       refine ⟨?_,?_⟩
       · exact .direct caller moduleName name localImports active seen fresh data notImport permission
       · intro entry present
-        have same : entry = seen := by simpa only [List.mem_singleton] using present
+        have same : entry = seen := by
+          simp only [List.mem_singleton] at present
+          exact present
         subst entry
         exact seenLookup
     · obtain ⟨_,w₅,importRead,h⟩ := Finite.bind_success _ _ _ _ _ h
@@ -619,7 +621,7 @@ theorem resolveReference_retained_query (sources : Sources) (caller : String) (t
       omega
     have qualifiedRoute : Semantics.SourceResolution.Route sources caller
         (String.intercalate "::" (owner :: modules)) name false [] result.visited (resolvedView result) := by
-      simpa only [notSingle, Bool.false_eq_true, if_false, List.dropLast_concat] using route
+      simpa only [notSingle, Bool.false_eq_true, ite_false, List.dropLast_concat] using route
     exact .qualifiedName (owner :: modules) name result.visited (resolvedView result)
       (List.cons_ne_nil _ _) qualifiedRoute
 

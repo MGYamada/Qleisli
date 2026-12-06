@@ -609,6 +609,7 @@ class CheckedBasisTransportProfile(unittest.TestCase):
         self.current = json.loads((ROOT / checker.CURRENT_PATH).read_text())["continuity"]
         self.binding = copy.deepcopy(self.current)
         self.binding.pop("raw_transport", None)
+        self.binding.pop("dependency_basis", None)
         # Exercise the still-supported Basis profile against the immutable
         # historical expression bytes, independently of the active profile.
         self.compressed = (ROOT / c.REVIEWED_PATH).read_bytes()
@@ -744,6 +745,7 @@ class CheckedRawTransportProfile(unittest.TestCase):
         self.output = json.dumps(old).encode()
         self.compressed = gzip.compress(self.output, mtime=0)
         self.binding = copy.deepcopy(json.loads((ROOT / checker.CURRENT_PATH).read_text())["continuity"])
+        self.binding.pop("dependency_basis", None)
         self.binding.update(format=c.RAW_FORMAT,
             extractor=dict(path=c.RAW_EXTRACTOR, sha256=c.RAW_EXTRACTOR_SHA256),
             command=dict(argv=c.RAW_ARGV, cwd="lean", exit_code=0),
@@ -881,6 +883,33 @@ class CheckedRawTransportProfile(unittest.TestCase):
                 else:
                     with self.assertRaises(PacketError):
                         c.replay(ROOT, self.binding, self.revision, {})
+
+
+class ApprovedLean435Basis(unittest.TestCase):
+    def test_approval_only_accepts_fixed_inputs_and_extractor(self):
+        c = checker.continuity
+        approval = c.checked_lean435_basis(ROOT)
+        self.assertEqual(len(approval["allowed_origin_pairs"]), 5)
+        original = checker.read_file
+        for changed in (c.LEAN435_APPROVAL, c.LEAN435_EXTRACTOR, *approval["current_inputs"]):
+            def altered(root, name):
+                data = original(root, name)
+                return data + b"\n" if name == changed else data
+
+            with self.subTest(path=changed), \
+                 patch("check_ratification_packet.read_file", side_effect=altered), \
+                 self.assertRaisesRegex(PacketError, "SHA-256 mismatch"):
+                c.checked_lean435_basis(ROOT)
+
+    def test_raw_435_profile_requires_the_fixed_approval_reference(self):
+        c = checker.continuity
+        binding = json.loads((ROOT / checker.CURRENT_PATH).read_bytes())["continuity"]
+        extractor, argv = c.raw_extraction(c.LEAN435_FORMAT)
+        binding.update(format=c.LEAN435_FORMAT, extractor=extractor,
+                       command=dict(argv=argv, cwd="lean", exit_code=0),
+                       dependency_basis=dict(path=c.LEAN435_APPROVAL, sha256="0" * 64))
+        with self.assertRaisesRegex(PacketError, "approved Lean dependency basis"):
+            c.validate_raw(ROOT, binding, {}, {})
 
 
 class CurrentRawContainerTests(unittest.TestCase):

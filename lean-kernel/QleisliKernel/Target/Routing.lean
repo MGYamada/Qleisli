@@ -41,9 +41,9 @@ theorem Swap.label_bit (move : Swap) (input index : Nat) :
   by_cases hf : index = first <;> by_cases hs : index = second <;> simp only [hf,hs,ite_true,ite_false]
   · simp [hf.symm.trans hs]
   · have different : first ≠ second := fun equal => hs (hf.trans equal)
-    rw [if_neg different]
+    simp only [different,ite_false]
   · have different : second ≠ first := fun equal => hf (hs.trans equal)
-    rw [if_neg different]
+    simp only [different,ite_false]
 
 private theorem bit_ext (left right : Nat) (same : ∀ index,bit left index = bit right index) : left = right := by
   apply Nat.eq_of_testBit_eq

@@ -184,18 +184,18 @@ def read {sources catalogue} (queue : @GenericDutyQueue.Checked sources catalogu
     (C := fun packed => {record : RecordIndex catalogue} → (invocation : Invocation catalogue record) →
       WorkM (Binding queue packed.2.2 invocation))
     (fun packed => match packed with
-      | ⟨_,_,.root (signature := signature) body⟩ => fun _ {_} invocation => do
+      | ⟨_,_,.root (signature := signature) body⟩ => fun _ {_} invocation =>
         match invocation with
-        | .root record =>
+        | .root record => do
           let selected ← NaturalAffine.witness (GenericCatalogueIndex.read queue.prepared.index signature.original)
           if same : selected.val.entry.index = record then
             return .root body record selected.val (by with_reducible exact selected.property) same
           else throw .request
         | .call .. => throw .request
-      | ⟨_,_,.named event _ _ parent⟩ => fun visit {_} invocation => do
+      | ⟨_,_,.named event _ _ parent⟩ => fun visit {_} invocation =>
         match invocation with
         | .root _ => throw .request
-        | .call caller application _ =>
+        | .call caller application _ => do
           let edge ← readEdge event parent application
           let prior ← visit ⟨_,_,parent⟩ (by decreasing_tactic) caller
           return .named prior edge) ⟨owner,name,path⟩ invocation

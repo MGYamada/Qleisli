@@ -65,11 +65,11 @@ theorem selected_hadamard_action (n : Nat) (atoms : Nat → Operator) (index : N
         (if input = one then hadamard (output axis) true * wave one else 0) := by
     by_cases first : input = zero
     · subst input
-      rw [eventMatrix,if_pos (other zero (Or.inl rfl))]
+      rw [eventMatrix,ite_eq_left (other zero (Or.inl rfl))]
       simp [selectedBit,fixed,zero,separate]
     · by_cases second : input = one
       · subst input
-        rw [eventMatrix,if_pos (other one (Or.inr rfl))]
+        rw [eventMatrix,ite_eq_left (other one (Or.inr rfl))]
         simp [selectedBit,fixed,one,first]
       · have absent : ¬ ∀ i : Fin n, i.val ∉ [axis.val] → output i = input i := by
           intro agree
@@ -77,7 +77,7 @@ theorem selected_hadamard_action (n : Nat) (atoms : Nat → Operator) (index : N
           cases found : input axis with
           | false => exact first (by simpa [zero,found] using chosen)
           | true => exact second (by simpa [one,found] using chosen)
-        rw [eventMatrix,if_neg absent]
+        rw [eventMatrix,ite_eq_right absent]
         simp [first,second]
   change (∑ input, eventMatrix atoms n ⟨index,[axis.val]⟩ output input * wave input) = _
   simp_rw [point]

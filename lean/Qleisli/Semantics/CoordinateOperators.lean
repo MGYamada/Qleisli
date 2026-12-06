@@ -57,13 +57,13 @@ theorem local_reindex {n k : Nat} (positions : Fin k → Fin n)
     (lift positions operator).submatrix (basisEquiv route) (basisEquiv route) =
       lift (route ∘ positions) operator := by
   ext output input
-  simp only [lift,Matrix.submatrix,Matrix.of_apply,basisEquiv,Equiv.coe_fn_mk,outside_route,
-    Function.comp_assoc]
-  split_ifs with first second second
-  · rfl
-  · exact False.elim (second ((outside_route positions route output input).mp first))
-  · exact False.elim (first ((outside_route positions route output input).mpr second))
-  · rfl
+  simp only [lift,Matrix.submatrix,Matrix.of_apply,basisEquiv,Equiv.coe_fn_mk,Function.comp_assoc]
+  have same := outside_route positions route output input
+  by_cases held : outside positions (output ∘ route) (input ∘ route)
+  · have routed := same.mp held
+    simp only [held,routed,ite_true]
+  · have routed : ¬ outside (route ∘ positions) output input := fun current => held (same.mpr current)
+    simp only [held,routed,ite_false]
 
 theorem mul_route {n : Nat} (operator : Matrix (Bits n) (Bits n) ℂ)
     (route : Equiv.Perm (Fin n)) (output input : Bits n) :

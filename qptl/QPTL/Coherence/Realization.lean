@@ -55,9 +55,11 @@ private theorem remove_match {X Y : Word L} (e : Wiring X Y) {a : L} (p : X.Pos 
       (pull_selected Y (e a p))
   choose d hd using fun b => cancelLeft (c b) (fixed b)
   refine ⟨d, fun b x => ?_⟩
-  rw [← hd]
-  exact congrArg (fun y => (pull Y (e a p)).perm b (e b y))
-    (((pull X p).perm b).symm_apply_apply x).symm
+  calc
+    _ = c b ((pull X p).perm b x) :=
+      congrArg (fun y => (pull Y (e a p)).perm b (e b y))
+        (((pull X p).perm b).symm_apply_apply x).symm
+    _ = _ := hd b _
 
 /-- Every type-preserving occurrence permutation has a structural representative. -/
 theorem realize {X Y : Word L} (e : Wiring X Y) : ∃ f : Expr X Y, f.perm = e := by

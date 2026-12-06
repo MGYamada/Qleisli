@@ -71,8 +71,10 @@ theorem collapse_natural (f : Expr X Y) (h : Vacant X) (k : Vacant Y) :
     rw [eval, Iso.trans_hom, Category.assoc, hg (h.transport f.perm), hf]
   | tensor f g hf hg =>
     simp only [obj] at hf hg
-    simp only [collapse, eval, Iso.trans_hom, tensorIso_hom, obj, tensorHom_comp_tensorHom_assoc,
-      hf h.fst k.fst, hg h.snd k.snd]
+    simp only [collapse, eval, obj]
+    rw (config := { transparency := .default })
+      [Iso.trans_hom, Iso.trans_hom, tensorIso_hom, tensorIso_hom,
+        tensorHom_comp_tensorHom_assoc, hf h.fst k.fst, hg h.snd k.snd, tensorIso_hom]
   | assoc => exact join_assoc _ _ _
   | left => exact join_left _
   | right => exact join_right _

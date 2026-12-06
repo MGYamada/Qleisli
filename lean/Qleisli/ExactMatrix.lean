@@ -104,8 +104,7 @@ theorem compose_meaning (x y z : Matrix) (work left : Nat)
   · cases ok
   · rename_i shape
     obtain ⟨_, w₁, _, h⟩ := work_bind_success _ _ _ _ _ ok
-    obtain ⟨_, w₂, _, h⟩ := work_bind_success _ _ _ _ _ h
-    obtain ⟨values, w₃, hv, h⟩ := work_bind_success _ _ _ _ _ h
+    obtain ⟨values, _, hv, h⟩ := work_bind_success _ _ _ _ _ h
     have made := (work_lift_success _ _ _ _ h).1
     obtain ⟨hz, _, cols_positive, _⟩ := matrix_make_result _ _ _ _ made
     subst z
@@ -121,11 +120,8 @@ theorem compose_meaning (x y z : Matrix) (work left : Nat)
           Nat.div_eq_of_lt hc, Nat.zero_add]
       simpa only [div, Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hc] using actual
     · intro i value before after success
-      obtain ⟨sum, _, hs, h⟩ := work_bind_success _ _ _ _ _ success
-      have he : sum = value := Except.ok.inj (congrArg Prod.fst h)
-      subst value
       have folded := work_fold_sum _
-        (fun k => entry x (i / y.cols) k * entry y k (i % y.cols)) ?_ _ _ _ _ _ hs
+        (fun k => entry x (i / y.cols) k * entry y k (i % y.cols)) ?_ _ _ _ _ _ success
       · simpa only [scalar_zero_meaning, zero_add] using folded
       · intro acc k result w₀ w₁ step_ok
         obtain ⟨product, middle, hm, ha⟩ := work_bind_success _ _ _ _ _ step_ok
@@ -145,8 +141,7 @@ theorem tensor_meaning (x y z : Matrix) (work left : Nat)
   split at ok
   · cases ok
   · obtain ⟨_, w₁, _, h⟩ := work_bind_success _ _ _ _ _ ok
-    obtain ⟨_, w₂, _, h⟩ := work_bind_success _ _ _ _ _ h
-    obtain ⟨values, w₃, hv, h⟩ := work_bind_success _ _ _ _ _ h
+    obtain ⟨values, _, hv, h⟩ := work_bind_success _ _ _ _ _ h
     have made := (work_lift_success _ _ _ _ h).1
     obtain ⟨hz, _, cols_positive, _⟩ := matrix_make_result _ _ _ _ made
     subst z
@@ -304,8 +299,7 @@ theorem isometry_gram (x : Matrix) (work left : Nat)
   split at ok
   · have impossible : false = true := Except.ok.inj (congrArg Prod.fst ok)
     cases impossible
-  · obtain ⟨_, w₁, _, h⟩ := work_bind_success _ _ _ _ _ ok
-    obtain ⟨adjoint, w₂, ha, h⟩ := work_bind_success _ _ _ _ _ h
+  · obtain ⟨adjoint, w₂, ha, h⟩ := work_bind_success _ _ _ _ _ ok
     obtain ⟨product, w₃, hp, h⟩ := work_bind_success _ _ _ _ _ h
     obtain ⟨identity, w₄, hi, h⟩ := work_bind_success _ _ _ _ _ h
     have same : (product == identity) = true := Except.ok.inj (congrArg Prod.fst h)
@@ -313,7 +307,7 @@ theorem isometry_gram (x : Matrix) (work left : Nat)
     subst product
     obtain ⟨positive, _, _, identity_entries⟩ := identity_meaning x.cols identity
       (work_lift_success _ _ _ _ hi).1
-    obtain ⟨adj_rows, adj_cols, adj_entries⟩ := adjoint_meaning x adjoint w₁ w₂ ha
+    obtain ⟨adj_rows, adj_cols, adj_entries⟩ := adjoint_meaning x adjoint work w₂ ha
     obtain ⟨_, _, _, product_entries⟩ := compose_meaning adjoint x identity w₂ w₃ hp
     refine ⟨positive, ?_⟩
     intro row col hr hc

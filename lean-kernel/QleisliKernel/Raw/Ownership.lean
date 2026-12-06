@@ -338,7 +338,9 @@ theorem dispatch_histories (dependencies : List Basis) (state : Raw.State) (op :
     have length : targets.length ≤ ports.length := by simpa using Nat.le_of_eq targetStates.1.symm
     have targetsBound := List.map_fst_zip length
     have targetsOutput : (targets.zip ports).map (fun pair => pair.1.output) = targets.map (·.output) := by
-      simpa only [List.map_map] using congrArg (List.map (fun t : Target => t.output)) targetsBound
+      have mapped := congrArg (List.map (fun t : Target => t.output)) targetsBound
+      simp only [List.map_map] at mapped
+      exact mapped
     simp_all [Semantics.Ownership.outputs,Semantics.Ownership.allocated,List.append_assoc]
 
 private theorem take_access (state next : Raw.State) (token : Nat) (port : Port)
@@ -370,7 +372,9 @@ private theorem controls_access (source scratch : Nat) (controls : List Protecte
   have good := Bool.and_eq_true_iff.mp ok
   refine ⟨unique_nodup _ good.2,?_⟩
   intro control member
-  simpa only [Raw.protectedValid,Semantics.Ownership.Protected,decide_eq_true_eq] using ((List.all_eq_true.mp good.1) control member)
+  have bounded := (List.all_eq_true.mp good.1) control member
+  simp only [Raw.protectedValid,decide_eq_true_eq] at bounded
+  exact bounded
 
 private theorem uses_access (source scratch targets : Nat) (uses : List Use)
     (ok : Raw.usesValid source scratch targets uses = true) : Semantics.Ownership.Uses source scratch targets uses := by
@@ -378,7 +382,9 @@ private theorem uses_access (source scratch targets : Nat) (uses : List Use)
   have good := (List.all_eq_true.mp ok) use member
   cases use with
   | protectedGate bit gate =>
-    simpa only [Raw.protectedValid,Semantics.Ownership.Protected,decide_eq_true_eq] using (Bool.and_eq_true_iff.mp good).1
+    have bounded := (Bool.and_eq_true_iff.mp good).1
+    simp only [Raw.protectedValid,decide_eq_true_eq] at bounded
+    exact bounded
   | targetGate controls target gate =>
     exact ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp good).1,controls_access _ _ _ (Bool.and_eq_true_iff.mp good).2⟩
   | phase controls phase => exact controls_access _ _ _ good
@@ -462,8 +468,10 @@ theorem dispatch_access (dependencies : List Basis) (state : Raw.State) (op : Op
     have good := Bool.and_eq_true_iff.mp (Raw.require_success _ hg)
     refine ⟨⟨c,first.1,beq_iff_eq.mp (Raw.require_success _ hbc)⟩,
       t,portAt_mono _ _ _ _ first.2 (take_access _ _ _ _ ht).1,?_,?_⟩
-    · simpa only [Raw.unitary_reference] using circuit_access _ _ _ good.1
-    · simpa only [Raw.unitary_reference] using circuit_access _ _ _ good.2
+    · rw [← funext Raw.unitary_reference]
+      exact circuit_access _ _ _ good.1
+    · rw [← funext Raw.unitary_reference]
+      exact circuit_access _ _ _ good.2
   | split input left right leftBits =>
     obtain ⟨⟨port,next⟩,ht,h⟩ := except_bind_success _ _ _ ok
     obtain ⟨_,hg,_⟩ := except_bind_success _ _ _ h

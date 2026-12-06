@@ -30,17 +30,19 @@ def readAll {artifact : Artifact} {context description}
     (headers : RuntimeProviderHeaders.Reads artifact graph indices requests) → WorkM (Bound graph root demands headers) :=
   Nat.rec (fun _ {_ _} _ => throw .limit) (fun _ next demands {_ _} headers => do
     exactWork (Exact.charge 1)
-    match headers,demands with
-    | .nil,[] => return .nil
-    | .cons (index := index) header noPending rest,(expected,demand)::demands =>
-      if same : expected = index then
-        let head ← RuntimeProviderPaths.read header root demand
-        let tail ← next demands rest
-        let actual : Bound graph root ((index,demand)::demands) (.cons header noPending rest) := .cons head tail
-        pure (Eq.mp (congrArg (fun wanted =>
-          Bound graph root ((wanted,demand)::demands) (.cons header noPending rest)) same.symm) actual)
-      else throw .request
-    | _,_ => throw .request)
+    let read : WorkM (Bound graph root demands headers) :=
+      match headers,demands with
+      | .nil,[] => pure .nil
+      | .cons (index := index) header noPending rest,(expected,demand)::demands => do
+        if same : expected = index then
+          let head ← RuntimeProviderPaths.read header root demand
+          let tail ← next demands rest
+          let actual : Bound graph root ((index,demand)::demands) (.cons header noPending rest) := .cons head tail
+          pure (Eq.mp (congrArg (fun wanted =>
+            Bound graph root ((wanted,demand)::demands) (.cons header noPending rest)) same.symm) actual)
+        else throw .request
+      | _,_ => throw .request
+    read)
 
 def providerDemands {sources context description graph requested}
     (access : @OperationAccess.CheckedOccurrences sources context description graph requested) :
@@ -74,7 +76,7 @@ def Bound.mapM {artifact : Artifact} {context description graph root} {α : Type
   let collect : Nat → {demands : List (Nat × StaticOperation.Paths)} → {indices : List Nat} →
       {requests : List Request} → {headers : RuntimeProviderHeaders.Reads artifact graph indices requests} →
       Bound graph root demands headers → WorkM (List α) :=
-    Nat.rec (fun {_ _ _ _} _ => pure []) (fun _ next {_ _ _ _} bound => do
+    Nat.rec (fun {_ _ _ _} _ => pure []) (fun _ next {_ _ _ _} bound =>
       match bound with
       | .nil => pure []
       | .cons (header := header) (demand := demand) head rest => do

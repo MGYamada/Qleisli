@@ -32,7 +32,7 @@ theorem action_project (matrix : Matrix) (axes : List Nat)
       project axes sector (action matrix joint) row reference := by
   unfold action project
   by_cases hrow : gather row axes = sector
-  · simp only [hrow, if_pos]
+  · simp only [hrow, ite_eq_left]
     congr 1
     apply List.map_congr_left
     intro col hc

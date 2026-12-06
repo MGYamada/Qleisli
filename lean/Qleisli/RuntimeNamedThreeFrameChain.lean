@@ -345,7 +345,8 @@ theorem prefix_zero {dependencies program start count}
   have valid := (RuntimeNamedFrameAxes.initialized root.inputRead).2.1
   apply RuntimeIntervalStates.prefix_unique root.block start
     (Nat.le_trans (Nat.le_add_right start count) interval.range)
-  · simpa only [zero,List.take_zero] using RuntimeIntervalStates.empty_read dependencies 64 root.entry valid
+  · simp only [zero,List.take_zero,RuntimeInterval.Prepared.block]
+    exact RuntimeIntervalStates.empty_read dependencies 64 root.entry valid
   · exact interval.prefixRead
 
 theorem entry_frame {dependencies program} (root : RuntimeInterval.Prepared dependencies program)

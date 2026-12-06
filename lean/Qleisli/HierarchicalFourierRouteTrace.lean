@@ -70,7 +70,7 @@ theorem project_wiring (artifact : Artifact) (i : Nat) (d : Definition) {node : 
       some ⟨HierarchicalCircuitTrace.ofWiring node.operation,node.children⟩ := by
   have structural : atomicBody d.body = false := by
     cases body : d.body <;> simp [body,Wiring.project,atomicBody] at routed ⊢
-  simp only [CircuitTrace.project,find_original _ _ _ found,structural,Bool.false_eq_true,if_false,
+  simp only [CircuitTrace.project,find_original _ _ _ found,structural,Bool.false_eq_true,ite_false,
     routed,bind,Option.bind,pure]
   cases node.operation <;> rfl
 

@@ -161,7 +161,7 @@ theorem forest_from_layouts {bindings codes} (read : ownerLayouts bindings = som
         have root : layoutStep (.tuple (first::second::third::rest).length) (some codes) =
             some [codes.foldr tensor QleisliKernel.Semantics.FiniteCarrier.singleton] := by
           rw [← count]
-          simp only [layoutStep,children,bind,Option.bind,Nat.lt_irrefl,if_false,
+          simp only [layoutStep,children,bind,Option.bind,Nat.lt_irrefl,ite_false,
             List.take_length,List.drop_length,foldl_product]
         simp only [QleisliKernel.Semantics.FiniteCarrier.layout,shape,List.foldr_cons,stack,root,
           bind,Option.bind,pure]

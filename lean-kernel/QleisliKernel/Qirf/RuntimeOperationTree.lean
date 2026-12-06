@@ -143,11 +143,11 @@ inductive Requirements {artifact catalogue context description graph order}
 private def readRequirements {artifact catalogue context description graph order}
     (occurrence : @RuntimePreparedOperation.Occurrence artifact catalogue context description graph order)
     (node : Node) (children : List Value) (root : Validity.Root) :
-    WorkM (Requirements occurrence node children root) := do
+    WorkM (Requirements occurrence node children root) :=
   match node with
   | .requested childIndex owner name =>
     match children with
-    | [child] =>
+    | [child] => do
       match original : occurrence.requirements with
       | [requirement] =>
         if childIndexRead : child.index = childIndex then
@@ -160,7 +160,7 @@ private def readRequirements {artifact catalogue context description graph order
         else throw .request
       | _ => throw .request
     | _ => throw .request
-  | other =>
+  | other => do
     if plain : isRequested other = false then
       match empty : occurrence.requirements with
       | [] => return .none plain empty
@@ -382,7 +382,8 @@ private theorem walk_occurrences {artifact catalogue context description graph o
       obtain ⟨index,demand⟩ := pair
       dsimp only at ran
       by_cases same : index = occurrence.index
-      · rw [dif_pos same] at ran
+      · subst index
+        simp only [eq_self,dite_true] at ran
         obtain ⟨checked,middle,_stepRead,tail⟩ := bind_success _ _ _ _ _ ran
         obtain ⟨tailOutcome,last,tailRead,returned⟩ := bind_success _ _ _ _ _ tail
         change (walk root rest demands checked.val.after).run middle = (.ok tailOutcome,last) at tailRead
@@ -391,9 +392,9 @@ private theorem walk_occurrences {artifact catalogue context description graph o
         rw [sameOutcome]
         refine ⟨congrArg (List.cons occurrence) original.1,?_⟩
         let record : @Record artifact catalogue context description graph order root :=
-          ⟨occurrence,index,demand,same,before,checked.val,by with_reducible exact checked.property⟩
+          ⟨occurrence,occurrence.index,demand,rfl,before,checked.val,by with_reducible exact checked.property⟩
         exact .cons record original.2
-      · rw [dif_neg same] at ran
+      · simp only [same] at ran
         cases ran
 
 /-- The actual traversal retains the exact prepared occurrence at every record

@@ -65,9 +65,9 @@ private def prepareAction {artifact owner name arguments}
     (source : RuntimeBodyDiscovery.PreparedSource artifact owner name arguments) (request : Context)
     (pair : SourceRuntimeContext.Event artifact.sources owner × Position)
     (member : pair ∈ source.body.checked.events.zip request.positions)
-    (calls : List (Position × Context)) : WorkM (Action source pair × List (Position × Context)) := do
+    (calls : List (Position × Context)) : WorkM (Action source pair × List (Position × Context)) :=
   match pair with
-  | (.named event,position) =>
+  | (.named event,position) => do
     let (callPosition,child) :: rest := calls | throw .request
     exactWork (Exact.charge (32*(name.utf8ByteSize+event.target.callerName.utf8ByteSize+1)))
     if located : callPosition = position ∧ event.target.callerName = name ∧
@@ -93,7 +93,7 @@ private def prepareAction {artifact owner name arguments}
           else throw .request
         else throw .request
     else throw .request
-  | (event,_position) =>
+  | (event,_position) => do
     if eligible : RuntimeNamedSelectionOccurrence.primitive event = true then return (.primitive eligible,calls)
     else throw .request
 

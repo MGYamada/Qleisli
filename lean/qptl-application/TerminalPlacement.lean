@@ -236,15 +236,15 @@ theorem localized_circuit_frame (dependencies : List Dependency) (layout : List 
     have same : Qleisli.RawFiniteRows.OnRows layout.length
         (Semantics.RawAction.Locality.pull row layout (physicalColumn layout amplitude)) amplitude := by
       intro input inside
-      simp only [Semantics.RawAction.Locality.pull,physicalColumn,outside_scatter,zero,if_true]
+      simp only [Semantics.RawAction.Locality.pull,physicalColumn,outside_scatter,zero,ite_true]
       rw [Qleisli.RuntimeFiniteTargetScatter.gather_scatter row input layout unique inside]
-    simpa only [Semantics.RawAction.event,physicalColumn,zero,if_true] using
+    simpa only [Semantics.RawAction.event,physicalColumn,zero,ite_true] using
       bounded.congr dependencies _ _ same (gather row layout) (gather_bound row layout)
   · have empty : Semantics.RawAction.Locality.pull row layout (physicalColumn layout amplitude) = fun _ => 0 := by
       funext input
       simp [Semantics.RawAction.Locality.pull,physicalColumn,outside_scatter,zero]
     rw [empty]
-    simp only [physicalColumn,zero,if_false]
+    simp only [physicalColumn,zero,ite_false]
     simpa only [mul_zero] using Semantics.RawAction.circuit_scale dependencies steps amplitude 0 (gather row layout)
 
 open QleisliKernel.Target.CanonicalOpenQasmResources (Instruction)
@@ -440,12 +440,12 @@ theorem decomposed_preserves_frame {dependencies : List Dependency} {bytes : Byt
   have bounds := axis_bounds_of_matrix ran
   rw [target,project,actual,frame_slice locations checked.axes unique inFrame]
   by_cases reset : OutsideZero locations row
-  · simp only [physicalColumn,reset,if_true]
+  · simp only [physicalColumn,reset,ite_true]
     have source := Semantics.RawAction.Locality.circuit_output dependencies (gather row locations)
       checked.axes selected localRaw (fun op held => (bounds op held).1) (fun op held => (bounds op held).2) amplitudes
     rw [localized] at source
     exact source.symm
-  · simp only [physicalColumn,reset,if_false]
+  · simp only [physicalColumn,reset,ite_false]
     simpa only [mul_zero] using Semantics.RawAction.circuit_scale dependencies localRaw amplitudes 0
       (gather (gather row locations) checked.axes)
 
@@ -555,7 +555,7 @@ theorem extend_reset_frame (layout scratch : List Nat) (distinct : (layout ++ sc
       funext row
       by_cases data : row < 2^layout.length
       · have within := Nat.lt_of_lt_of_le data widthBound
-        simp only [zeroExtend,Semantics.RawAction.event,data,within,if_true]
+        simp only [zeroExtend,Semantics.RawAction.event,data,within,ite_true]
       · simp [zeroExtend,Semantics.RawAction.event,data]
     change physicalColumn ((layout ++ scratch) ++ [wire]) zeroExtend = _
     calc
@@ -717,16 +717,16 @@ theorem zero_encoding_action {bits scratch work left : Nat} {encoding : Encoding
       by_cases same : col = row <;> simp [same]
     _ = _ := by
       by_cases valid : row < 2^bits
-      · rw [if_pos valid]
+      · rw [ite_eq_left valid]
         simpa only [eq_comm] using Qleisli.Exact.range_delta_sum _ _ (fun col => joint col reference) valid
-      · rw [if_neg valid]
+      · rw [ite_eq_right valid]
         have zero : ((List.range (2^bits)).map (fun col => if col = row then joint col reference else 0)) =
             (List.range (2^bits)).map (fun _ => 0) := by
           apply List.map_congr_left
           intro col member
           have bound := List.mem_range.mp member
           have other : col ≠ row := by omega
-          rw [if_neg other]
+          rw [ite_eq_right other]
         rw [zero]
         simp
 
@@ -811,7 +811,7 @@ theorem synthesis_preserves_frame {dependencies : List Dependency} {bytes : Byte
         (Semantics.RawAction.Locality.pull row (checked.layout ++ scratch) (physicalColumn locations amplitudes))
         (fun input => Qleisli.Semantics.Exact.action zero.map joint input ()) := by
       intro input inRange
-      rw [shape input inRange,if_pos outside]
+      rw [shape input inRange,ite_eq_left outside]
       exact (zero_encoding_action mapped joint () input inRange).symm
     have congruent := bounded.congr [] _ _ same localRow within
     simp only [Semantics.RawAction.event] at congruent
@@ -834,17 +834,17 @@ theorem synthesis_preserves_frame {dependencies : List Dependency} {bytes : Byte
       have source := Semantics.RawAction.Locality.circuit_output dependencies (gather row locations)
         checked.axes unique localRaw (fun op member => (geometry op member).1) (fun op member => (geometry op member).2) amplitudes
       rw [restoredSource] at source
-      simp only [Semantics.RawAction.event,clean,if_true]
+      simp only [Semantics.RawAction.event,clean,ite_true]
       exact logical.trans (by rw [coordinate,lowCoordinate]; exact source.symm)
     · simp [Semantics.RawAction.event,clean]
   · have same : Qleisli.RawFiniteRows.OnRows (checked.axes.length+scratch.length)
         (Semantics.RawAction.Locality.pull row (checked.layout ++ scratch) (physicalColumn locations amplitudes))
         (fun _ => 0) := by
       intro input inRange
-      rw [shape input inRange,if_neg outside]
+      rw [shape input inRange,ite_eq_right outside]
     have zero := bounded.congr [] _ _ same localRow within
     have invalid : ¬OutsideZero locations row := fun base => outside ((outside_split fresh row).mp base).1
-    simp only [physicalColumn,invalid,if_false]
+    simp only [physicalColumn,invalid,ite_false]
     exact zero.trans (by simpa only [Semantics.RawAction.event,mul_zero] using
       Semantics.RawAction.circuit_scale [] checked.actual amplitudes 0 localRow)
 
@@ -984,9 +984,9 @@ theorem workspace_local_restoration {sources caller deps program block sourceSta
   have raw := Qleisli.RuntimeWorkspaceRestoration.literal_action literal joint row reference within
   dsimp only at raw ⊢
   cases fresh : event.fresh
-  · simp only [fresh,Bool.false_eq_true,if_false] at raw ⊢
+  · simp only [fresh,Bool.false_eq_true,ite_false] at raw ⊢
     exact (Qleisli.WorkspaceTargetAction.decoded_action checked joint row reference within).trans raw
-  · simp only [fresh,if_true] at raw ⊢
+  · simp only [fresh,ite_true] at raw ⊢
     exact (Qleisli.WorkspaceTargetAction.decoded_action checked
       (fun col ref => if col < 2^original.layout.bits then joint col ref else 0) row reference within).trans raw
 
@@ -1067,7 +1067,7 @@ theorem dirty_workspace_frame {sources caller deps program block sourceStart sou
   rw [exactSlice,localRow,full,frame_slice locations axes checked.declared.1 bounds]
   by_cases outside : OutsideZero locations row
   · simp [axes,physicalColumn,outside,Semantics.RawAction.embed,Semantics.RawAction.Locality.pull]
-  · simp only [physicalColumn,outside,if_false]
+  · simp only [physicalColumn,outside,ite_false]
     simpa only [mul_zero] using Semantics.RawAction.circuit_scale deps literal.emitted.steps amplitudes 0
       (gather (gather row locations) axes)
 
@@ -1154,11 +1154,11 @@ theorem clean_workspace_frame {sources caller deps program block sourceStart sou
         (Semantics.RawAction.Locality.pull row (checked.liveLayout ++ checked.freshScratch.toList) (physicalColumn locations amplitudes))
         (fun input => if input < 2^bits then joint input () else 0) := by
       intro input inside
-      rw [shape input inside,if_pos outside]
+      rw [shape input inside,ite_eq_left outside]
     have congruent := bounded.congr deps _ _ same localRow localBound
     have restored := workspace_local_restoration checked.body joint localRow () localBound
     simp only [Semantics.RawAction.event] at congruent
-    simp only [fresh,if_true] at restored
+    simp only [fresh,ite_true] at restored
     change Semantics.RawAction.circuit deps checked.body.gates
         (fun col => if col < 2^bits then joint col () else 0) localRow =
       (if localRow < 2^bits then Semantics.Exact.action original.logical.matrix joint localRow () else 0) at restored
@@ -1169,18 +1169,18 @@ theorem clean_workspace_frame {sources caller deps program block sourceStart sou
     by_cases zero : localRow < 2^bits
     · have coordinate : localRow = gather (gather row locations) axes := by
         rw [packed,cleanRow.mp zero,Nat.mul_zero,Nat.add_zero,logicalRow]
-      simp only [zero,if_true,Semantics.RawAction.embed]
+      simp only [zero,ite_true,Semantics.RawAction.embed]
       rw [coordinate]
       rfl
-    · simp only [zero,if_false]
+    · simp only [zero,ite_false]
   · have same : Qleisli.RawFiniteRows.OnRows (bits+1)
         (Semantics.RawAction.Locality.pull row (checked.liveLayout ++ checked.freshScratch.toList) (physicalColumn locations amplitudes))
         (fun _ => 0) := by
       intro input inside
-      rw [shape input inside,if_neg outside]
+      rw [shape input inside,ite_eq_right outside]
     have zero := bounded.congr deps _ _ same localRow localBound
     have invalid : ¬OutsideZero locations row := fun reset => outside ((outside_split apart row).mp reset).1
-    simp only [physicalColumn,invalid,if_false]
+    simp only [physicalColumn,invalid,ite_false]
     exact zero.trans (by simpa only [Semantics.RawAction.event,mul_zero] using
       Semantics.RawAction.circuit_scale deps checked.body.gates amplitudes 0 localRow)
 
@@ -1247,7 +1247,7 @@ theorem reference_marginal_on_placed_frame {R : Type} (layout : List Nat) (physi
     exact Qleisli.RuntimeFiniteTargetScatter.gather_scatter 0 logical layout unique (Finset.mem_range.mp member)
   · intro row member
     have reset := (Finset.mem_filter.mp member).2
-    simp only [term,physicalColumn,reset,if_true,sameOutcome row reset]
+    simp only [term,physicalColumn,reset,ite_true,sameOutcome row reset]
 
 #print axioms reference_marginal_on_placed_frame
 
@@ -1343,7 +1343,7 @@ private theorem wiring_label {locations inputAxes outputAxes table final : List 
         (layout.selected outputRead portRead inputRead).symm.trans read
       have wireIn : wire ∈ locations := List.mem_of_getElem? oldRead
       have originalIndex : locations.idxOf wire = original :=
-        (List.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) initialUnique).mp
+        (List.Nodup.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) initialUnique).mp
           ((wireLookup locations wireIn).trans oldRead.symm)
       rw [originalIndex]
       have changed := scatter_at input (table[label]?.getD 0) outputAxes layout.outputUnique slot slotBound
@@ -1352,7 +1352,7 @@ private theorem wiring_label {locations inputAxes outputAxes table final : List 
     · have oldRead := (layout.spectator changed).symm.trans read
       have wireIn : wire ∈ locations := List.mem_of_getElem? oldRead
       have originalIndex : locations.idxOf wire = axis :=
-        (List.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) initialUnique).mp
+        (List.Nodup.getElem?_inj (List.idxOf_lt_length_of_mem wireIn) initialUnique).mp
           ((wireLookup locations wireIn).trans oldRead.symm)
       rw [scatter_outside _ _ _ _ changed,originalIndex]
 
@@ -1383,7 +1383,7 @@ theorem placed_same_width_basis {locations inputAxes outputAxes table final : Li
   have sameReset : OutsideZero final row ↔ OutsideZero locations row := by
     simp only [OutsideZero,layout.permutation.mem_iff]
   by_cases reset : OutsideZero locations row
-  · simp only [physicalColumn,sameReset,reset,if_true,Semantics.RawAction.event,beq_iff_eq]
+  · simp only [physicalColumn,sameReset,reset,ite_true,Semantics.RawAction.event,beq_iff_eq]
     let original := gather row locations
     have key (input : Nat) (inside : input < 2^locations.length) :
         scatter input outputAxes (table[gather input inputAxes]?.getD 0) = gather row final ↔
@@ -1652,7 +1652,6 @@ private theorem dirty_packet_trace {before after : Ownership.State} {data auxili
       let events : List Event := [.circuit before.frame.length
         (steps.map (RawTrace.localize (RawTrace.axes before.interface wires)))]
       have readApply : RawTrace.step joinedState (.applyUnitary joined packed steps) = some (next,events) := by
-        change _ = some (next,events)
         have token : joinedPort.token = joined := rfl
         rw [token] at takeJoined
         simp only [RawTrace.step,takeJoined,bind,Option.bind]
@@ -1781,7 +1780,7 @@ private theorem zero_workspace_compute (dependencies : List Dependency)
     (terms.map fun label => label ^^^ (((List.replicate size (0 : Nat))[label % 2^sourceBits]?).getD 0 * 2^dataBits))
     (List.replicate (2^width) 0)⟩ ψ row = _
   rw [permutation]
-  simp only [RawAction.step,enabled,List.all_nil,Bool.not_true,Bool.false_eq_true,if_false]
+  simp only [RawAction.step,enabled,List.all_nil,Bool.not_true,Bool.false_eq_true,ite_false]
   have same : ((List.range terms.length).map fun input =>
       if terms[input]? == some (gather row axes) then
         ψ (scatter row axes input) * Qleisli.Semantics.Finite.phase
@@ -1797,10 +1796,10 @@ private theorem zero_workspace_compute (dependencies : List Dependency)
     have trivialPhase : Qleisli.Semantics.Finite.phase 0 = 1 := rfl
     by_cases hit : gather row axes = input
     · rw [hit]
-      simp only [beq_self_eq_true,if_true,trivialPhase,mul_one]
+      simp only [beq_self_eq_true,ite_true,trivialPhase,mul_one]
     · have different : (some input == some (gather row axes)) = false :=
         beq_false_of_ne (fun equal => hit (Option.some.inj equal).symm)
-      simp only [different,Bool.false_eq_true,if_false,hit]
+      simp only [different,Bool.false_eq_true,ite_false,hit]
   rw [same]
   have small : gather row axes < 2^width := by simpa [axes] using gather_bound row axes
   rw [Qleisli.Exact.range_delta_sum _ _ _ small,scatter_gather row axes List.nodup_range]
@@ -1836,7 +1835,7 @@ theorem clean_workspace_raw_event {sources caller deps program block sourceStart
   have full : gather row axes < 2^(original.layout.bits+1) :=
     Nat.lt_of_lt_of_le low (Nat.pow_le_pow_right (by decide) (by omega))
   have restored := Qleisli.RuntimeWorkspaceRestoration.literal_action literal input (gather row axes) () full
-  simpa only [fresh,if_true,low] using restored
+  simpa only [fresh,ite_true,low] using restored
 
 #print axioms clean_workspace_raw_event
 
@@ -2138,7 +2137,7 @@ theorem clean_mapped_word (dependencies : List Dependency) (layout axes scratch 
         (Semantics.RawAction.Locality.pull row (selected ++ scratch) (physicalColumn layout amplitudes))
         (Semantics.RawAction.event [] (.init0 axes.length) data) := by
       intro input inRange
-      exact (fibre input inRange).trans (if_pos outside)
+      exact (fibre input inRange).trans (ite_eq_left outside)
     have same := bounded.congr dependencies _ _ eqOn coordinate inside
     simp only [Semantics.RawAction.event] at same
     rw [same]
@@ -2150,18 +2149,18 @@ theorem clean_mapped_word (dependencies : List Dependency) (layout axes scratch 
     by_cases lowRow : coordinate < 2^axes.length
     · have chosen : coordinate = gather (gather row layout) axes := by
         rw [packed,reset.mp lowRow,Nat.mul_zero,Nat.add_zero,logicalRow]
-      simp only [physicalColumn,supported,lowRow,if_true,Semantics.RawAction.embed]
+      simp only [physicalColumn,supported,lowRow,ite_true,Semantics.RawAction.embed]
       rw [chosen]
       rfl
     · simp [physicalColumn,supported,lowRow]
   · have eqOn : Qleisli.RawFiniteRows.OnRows (axes.length+scratch.length)
         (Semantics.RawAction.Locality.pull row (selected ++ scratch) (physicalColumn layout amplitudes)) (fun _ => 0) := by
       intro input inRange
-      exact (fibre input inRange).trans (if_neg outside)
+      exact (fibre input inRange).trans (ite_eq_right outside)
     have same := bounded.congr dependencies _ _ eqOn coordinate inside
     simp only [Semantics.RawAction.event] at same
     have notSupported : ¬OutsideZero layout row := fun found => outside ((outside_split separate row).mp found).1
-    rw [same,physicalColumn,if_neg notSupported]
+    rw [same,physicalColumn,ite_eq_right notSupported]
     simpa only [mul_zero] using
       Semantics.RawAction.circuit_scale dependencies operations amplitudes 0 coordinate
 
@@ -2616,7 +2615,7 @@ private theorem map_positions_unique {locations axes : List Nat} (unique : locat
   intro first firstMember second secondMember same
   have left := bounded first firstMember
   have right := bounded second secondMember
-  apply (List.getElem?_inj left unique).mp
+  apply (List.Nodup.getElem?_inj left unique).mp
   rw [List.getElem?_eq_getElem left,List.getElem?_eq_getElem right]
   simpa only [List.getElem?_eq_getElem left,List.getElem?_eq_getElem right,Option.getD_some,Option.some.injEq] using same
 
@@ -2956,7 +2955,7 @@ theorem FinishedTrace.exact_terminal_output {bytes capacity}
       (fun row => target.circuit.measurements.map (fun axis => bit row axis == 1) = outcome)
       (fun row => target.circuit.measurements.map
         (fun axis => bit row (finished.final.locations.idxOf axis) == 1) = outcome)
-      (fun row _ => by dsimp only; rw [sameWord row]) amplitudes () ()
+      (fun row _ => by rw [sameWord row]) amplitudes () ()
     rw [← finished.readout.allGates,embedded]
     refine Eq.trans ?_ compare.symm
     apply Finset.sum_congr rfl

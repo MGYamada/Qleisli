@@ -54,10 +54,10 @@ private def readLayout (basis : Semantics.FiniteCarrier.Basis) : WorkM (ReadLayo
 private def allBases : Nat → (items : List Semantics.FiniteCarrier.Basis) →
     WorkM (PLift (∀ basis ∈ items, ∃ result before after,
       (FiniteCarrier.read basis).run before = (.ok result,after))) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse items => do
+  Nat.rec (fun _ => throw .limit) (fun _ recurse items =>
     match items with
-    | [] => return ⟨by simp⟩
-    | first :: rest =>
+    | [] => pure ⟨by simp⟩
+    | first :: rest => do
       let head ← readBasis first
       let tail ← recurse rest
       return ⟨by
@@ -70,10 +70,10 @@ private def widths : Nat → (items : List Semantics.CarrierInterface.Owner) →
     WorkM (PLift (∀ owner ∈ items, ∃ layout,
       Semantics.FiniteCarrier.layout owner.basis = some layout ∧
         owner.port.bits = layout.bits ∧ owner.port.wires.length = layout.bits)) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse items => do
+  Nat.rec (fun _ => throw .limit) (fun _ recurse items =>
     match items with
-    | [] => return ⟨by simp⟩
-    | first :: rest =>
+    | [] => pure ⟨by simp⟩
+    | first :: rest => do
       let layout ← readLayout first.basis
       if ports : first.port.bits = layout.layout.bits ∧ first.port.wires.length = layout.layout.bits then
         let tail ← recurse rest

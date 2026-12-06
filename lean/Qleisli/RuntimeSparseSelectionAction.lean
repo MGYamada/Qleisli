@@ -130,9 +130,11 @@ theorem actual_occurrence_source_action {artifact root execution fuel program bl
     | @selection first size localInputs outputs selector target frame selectorBits targetBits retained restricted
         inputCode outputCode labels expected logical equations codes layouts literal nativeRead =>
       have bounds : first = 0 ∧ size = ((block.operations.drop start).take count).length := by
-        simpa only [stored] using coverage
+        simp only [stored] at coverage
+        exact coverage
       have native : RuntimeNamedSelectionOn.SourceOn scope frame codes layouts equations literal events := by
-        simpa only [stored] using on
+        simp only [stored] at on
+        exact on
       intro roles checked parent sameBindings
       exact original_call_source_action scope boundary frame codes layouts equations literal bounds.1
         input.1 events native checked parent sameBindings

@@ -97,7 +97,7 @@ def check_source_report(root, raw, group, partition, binding, manifest_raw, kern
         require(type(observed) is dict and observed.get('command') == ci_runtime.launch_command(tool['command'])
                 and type(observed.get('exit_code')) is int and observed['exit_code'] == 0
                 and type(observed.get('version')) is str
-                and re.fullmatch(tool['pattern'], observed['version']), 'wrong Rust toolchain version')
+                and re.fullmatch(tool['pattern'], observed['version']), f'wrong toolchain version for {name}')
     environment = report.get('environment')
     require(type(environment) is dict, 'missing Rust execution environment')
     declared = {key: value.replace('{root}', str(root)) for key, value in spec['environment'].items()}

@@ -52,10 +52,10 @@ private theorem sparse_dot (indices : List Nat) (term : Nat → Scalar × Scalar
         unfold dotStep
         rw [mulZeroFast_equiv,drops index List.mem_cons_self kept]
         exact scalar_add_zero total valid
-      simp only [List.filter_cons,kept,Bool.false_eq_true,if_false,List.foldlM_cons,unchanged,bind,Except.bind]
+      simp only [List.filter_cons,kept,Bool.false_eq_true,ite_false,List.foldlM_cons,unchanged,bind,Except.bind]
       exact ih total valid tailDrops
     | true =>
-      simp only [List.filter_cons,kept,if_true,List.foldlM_cons,bind,Except.bind]
+      simp only [List.filter_cons,kept,ite_true,List.foldlM_cons,bind,Except.bind]
       cases stepped : dotStep total (term index) with
       | error error => rfl
       | ok next => exact ih next (dotStep_valid total (term index) next valid stepped) tailDrops
@@ -204,14 +204,16 @@ private theorem compose_from_dense_entries (x y : Matrix) :
       charge (2*x.rows*x.cols*y.cols)
       liftExact (denseComposition x y)) := by
   simp only [Matrix.composeWork_list,denseComposition,denseEntries,dotStep,mulZeroFast_equiv,
-    bind_pure,← lift_exact_bind,← lift_exact_fold,← lift_exact_map]
+    ← lift_exact_bind,← lift_exact_fold,← lift_exact_map] <;> simp only [bind_pure]
 
 theorem Matrix.composeWork_extend (x y value : Matrix) (work left extra : Nat)
     (ok : (composeWork x y).run work = (.ok value,left)) :
     (composeWork x y).run (work+extra) = (.ok value,left+extra) := by
   obtain ⟨shape,enough,remaining⟩ := compose_success_cost x y value work left ok
   let cost := 2*x.rows*x.cols*y.cols
-  simp only [compose_from_dense_entries,if_neg (not_not_intro shape),pure_bind] at ok ⊢
+  simp only [compose_from_dense_entries,not_not_intro shape,ite_false] at ok ⊢
+  try rw [pure_bind] at ok
+  try rw [pure_bind]
   rw [charged_run cost work _ enough] at ok
   have result := (work_lift_success _ _ _ _ ok).1
   rw [charged_run cost (work+extra) _ (by omega),result]
@@ -222,7 +224,8 @@ theorem Matrix.composeWork_extend (x y value : Matrix) (work left extra : Nat)
 private theorem compose_at_cost (x y result : Matrix) (same : x.cols = y.rows)
     (value : denseComposition x y = .ok result) :
     (Matrix.composeWork x y).run (2*x.rows*x.cols*y.cols) = (.ok result,0) := by
-  simp only [compose_from_dense_entries,if_neg (not_not_intro same),pure_bind]
+  simp only [compose_from_dense_entries,not_not_intro same,ite_false]
+  try rw [pure_bind]
   rw [charged_run _ _ _ (Nat.le_refl _),Nat.sub_self,value]
   rfl
 
@@ -253,10 +256,10 @@ private theorem dot_select (width pick : Nat) (bound : pick < width)
   have sparse := sparse_dot (List.range width) term (· == pick) Scalar.zero (by decide)
     (fun k member dropped => by
       have different : k ≠ pick := by simpa using dropped
-      simpa only [if_neg different] using product k (List.mem_range.mp member))
+      simpa only [different,ite_false] using product k (List.mem_range.mp member))
   rw [filter_single _ _ List.nodup_range (List.mem_range.mpr bound)] at sparse
   rw [← sparse]
-  simp only [List.foldlM_cons,dotStep,mulZeroFast_equiv,product pick bound,if_true,bind,Except.bind,
+  simp only [List.foldlM_cons,dotStep,mulZeroFast_equiv,product pick bound,ite_true,bind,Except.bind,
     scalar_zero_add,List.foldlM_nil,pure,Except.pure]
 
 private def diagonalCode (dim : Nat) : Matrix :=
@@ -394,7 +397,7 @@ private theorem dot_select_optional (width : Nat) (pick : Option Nat)
     intro k inside
     by_cases same : k = index
     · subst k
-      simpa using product index inside
+      simpa [selectedValue] using product index inside
     · simpa [same,Ne.symm same] using product k inside
 
 private def gatherLeft (code y : Matrix) (rows : Array (Option Nat)) : List Scalar :=
@@ -475,7 +478,8 @@ theorem Matrix.composeSingleLeft_success (code y result : Matrix) (admitted : Ma
     (work left : Nat) (ok : (Matrix.composeSingleLeftWork code y rows).run work = (.ok result,left)) :
     (Matrix.composeWork code y).run (2*code.rows*code.cols*y.cols) = (.ok result,0) := by
   by_cases shape : code.cols = y.rows
-  · simp only [Matrix.composeSingleLeftWork,if_neg (not_not_intro shape),pure_bind] at ok
+  · simp only [Matrix.composeSingleLeftWork,not_not_intro shape,ite_false] at ok
+    try rw [pure_bind] at ok
     obtain ⟨_,_,_,made⟩ := work_bind_success _ _ _ _ _ ok
     apply compose_at_cost _ _ _ shape
     simpa only [denseComposition,gather_left_entries _ _ admitted rows,bind,Except.bind]
@@ -488,7 +492,8 @@ theorem Matrix.composeSingleRight_success (x code result : Matrix) (admitted : M
     (work left : Nat) (ok : (Matrix.composeSingleRightWork x code columns).run work = (.ok result,left)) :
     (Matrix.composeWork x code).run (2*x.rows*x.cols*code.cols) = (.ok result,0) := by
   by_cases shape : x.cols = code.rows
-  · simp only [Matrix.composeSingleRightWork,if_neg (not_not_intro shape),pure_bind] at ok
+  · simp only [Matrix.composeSingleRightWork,not_not_intro shape,ite_false] at ok
+    try rw [pure_bind] at ok
     obtain ⟨_,_,_,made⟩ := work_bind_success _ _ _ _ _ ok
     apply compose_at_cost _ _ _ shape
     simpa only [denseComposition,gather_right_entries _ _ admitted columns shape,bind,Except.bind]
@@ -525,9 +530,9 @@ theorem Matrix.compose_identity_left (code y : Matrix) (admitted : Matrix.Admitt
   rw [diagonal_entry y.rows _ _ row inner]
   by_cases selected : k = i/y.cols
   · subst k
-    simp only [if_true]
+    simp only [ite_true]
     exact scalar_one_mul _ (matrix_entry_valid _ admitted _ _)
-  · simp only [if_neg selected,if_neg (Ne.symm selected)]
+  · simp only [selected,Ne.symm selected,ite_false]
     exact scalar_zero_mul _ (scalar_exponent_bound _ (matrix_entry_valid _ admitted _ _))
 
 /-- Right multiplication by a literal identity preserves every admitted coefficient. -/
@@ -548,9 +553,9 @@ theorem Matrix.compose_identity_right (x code : Matrix) (admitted : Matrix.Admit
   rw [diagonal_entry x.cols _ _ inner col]
   by_cases selected : k = i%x.cols
   · subst k
-    simp only [if_true]
+    simp only [ite_true]
     exact scalar_mul_one _ (matrix_entry_valid _ admitted _ _)
-  · simp only [if_neg selected]
+  · simp only [selected,ite_false]
     exact scalar_mul_zero _ (scalar_exponent_bound _ (matrix_entry_valid _ admitted _ _))
 
 theorem Matrix.composeSparseLeft_success (x y result : Matrix) (right : Matrix.Admitted y)
@@ -558,7 +563,8 @@ theorem Matrix.composeSparseLeft_success (x y result : Matrix) (right : Matrix.A
     (Matrix.composeWork x y).run (2*x.rows*x.cols*y.cols) = (.ok result,0) := by
   by_cases same : x.cols = y.rows
   · unfold Matrix.composeSparseLeftWork at ok
-    simp only [if_neg (not_not_intro same),pure_bind] at ok
+    simp only [not_not_intro same,ite_false] at ok
+    try rw [pure_bind] at ok
     obtain ⟨_,_,_,ok⟩ := work_bind_success _ _ _ _ _ ok
     obtain ⟨_,_,_,ok⟩ := work_bind_success _ _ _ _ _ ok
     apply compose_at_cost _ _ _ same
@@ -572,7 +578,8 @@ theorem Matrix.composeSparseRight_success (x y result : Matrix) (admitted : Matr
     (Matrix.composeWork x y).run (2*x.rows*x.cols*y.cols) = (.ok result,0) := by
   by_cases same : x.cols = y.rows
   · unfold Matrix.composeSparseRightWork at ok
-    simp only [if_neg (not_not_intro same),pure_bind] at ok
+    simp only [not_not_intro same,ite_false] at ok
+    try rw [pure_bind] at ok
     obtain ⟨_,_,_,ok⟩ := work_bind_success _ _ _ _ _ ok
     obtain ⟨_,_,_,ok⟩ := work_bind_success _ _ _ _ _ ok
     apply compose_at_cost _ _ _ same
@@ -612,7 +619,8 @@ theorem Matrix.sparseIsometry_success (x : Matrix) (admitted : Matrix.Admitted x
   · simp [Matrix.sparseIsometryWork,wide] at ok
     cases ok
   unfold Matrix.sparseIsometryWork at ok
-  simp only [if_neg wide,pure_bind,adjointArray_eq] at ok
+  simp only [wide,ite_false,adjointArray_eq] at ok
+  try rw [pure_bind] at ok
   obtain ⟨_,afterArray,_,ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨adjoint,middle,adjointOk,ok⟩ := work_bind_success _ _ _ _ _ ok
   obtain ⟨product,_,productOk,ok⟩ := work_bind_success _ _ _ _ _ ok
@@ -636,7 +644,9 @@ theorem Matrix.sparseIsometry_success (x : Matrix) (admitted : Matrix.Admitted x
     congr 1
     omega
   refine ⟨x.rows*x.cols + cost,0,?_⟩
-  simp only [Matrix.isometry,Matrix.isometryWork,if_neg wide,pure_bind,work_bind_run,adjointAtCost]
+  simp only [Matrix.isometry,Matrix.isometryWork,wide,ite_false]
+  try rw [pure_bind]
+  simp only [work_bind_run,adjointAtCost]
   have productAtCost : (Matrix.composeWork adjoint x).run cost = (.ok product,0) := dense
   rw [productAtCost,identityEq]
   change (Except.ok (product == identity),0) = _

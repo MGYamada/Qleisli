@@ -73,10 +73,10 @@ inductive Reads (artifact : Artifact) {context description}
 def readHeaders (artifact : Artifact) {context description}
     (graph : StaticOperation.CheckedGraph artifact.sources context description) :
     Nat → (indices : List Nat) → (requests : List Request) → WorkM (Reads artifact graph indices requests) :=
-  Nat.rec (fun _ _ => throw .limit) (fun _ next indices requests => do
+  Nat.rec (fun _ _ => throw .limit) (fun _ next indices requests =>
     match indices,requests with
-    | [],[] => return .nil
-    | index::indices,request::requests =>
+    | [],[] => pure .nil
+    | index::indices,request::requests => do
       let header ← RuntimeProviderHeader.read artifact graph index request
       if noPendingMeaning : header.original.supplied.arguments.hasMeaningRequirements = false then
         let rest ← next indices requests

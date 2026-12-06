@@ -160,15 +160,18 @@ private def selectProjection {sources caller basis tokens origin names tail}
 
 def readProjection (sources : Sources) (caller : String) (basis : Basis)
     {tokens : List LocatedToken} (written : SourceNominalSyntax.Projection tokens) :
-    WorkM (Projection sources caller basis written) := do
-  exactWork (Exact.charge (32*(typeFields basis+written.member.text.utf8ByteSize+1)))
-  match record : basis with
-  | .record origin names :: tail =>
-    let definition ← NaturalAffine.witness
-      (MemberFields.readOriginalFields sources origin.moduleName origin.declarationName)
-    selectProjection written (basis := .record origin names :: tail) rfl definition.val
-      (by with_reducible exact definition.property)
-  | _ => throw .request
+    WorkM (Projection sources caller basis written) :=
+  let selected : WorkM (Projection sources caller basis written) :=
+    match basis with
+    | .record origin names :: tail => do
+      let definition ← NaturalAffine.witness
+        (MemberFields.readOriginalFields sources origin.moduleName origin.declarationName)
+      selectProjection written (basis := .record origin names :: tail) rfl definition.val
+        (by with_reducible exact definition.property)
+    | _ => throw .request
+  do
+    exactWork (Exact.charge (32*(typeFields basis+written.member.text.utf8ByteSize+1)))
+    selected
 
 /-- Reuse the exact declaration scan that recovered a symbolic receiver's basis.
 Field selection and caller visibility are checked at this projection occurrence. -/

@@ -131,9 +131,10 @@ private theorem supply {sources caller dependencies program functionName event b
   refine ⟨visible,hidden,?_⟩
   intro col row rowBound
   dsimp only
-  rw [RuntimeNamedThreeFrameChain.frameAt_action]
   have bound := (congrArg (fun state => row < 2^state.quantum.frame.length) same).mpr rowBound
-  exact encoded row bound col
+  exact (encoded row bound col).trans
+    (RuntimeNamedThreeFrameChain.frameAt_action same output
+      (RuntimeOriginalObservation.outcomeJoint consumed outcome joint) row col).symm
 
 theorem original_supplies_histories {artifact owner name arguments request prepared order runtime}
     (body : @RuntimeBodyOperations.Checked artifact owner name arguments request prepared order runtime)

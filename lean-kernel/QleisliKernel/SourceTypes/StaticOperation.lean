@@ -786,7 +786,8 @@ def Supply.valid {sources owner name original instantiation}
   have bound : index.val < supply.arguments.actuals.length := by
     simpa only [Supply.data,List.length_map] using index.isLt
   let packed := supply.arguments.actuals[index.val]'bound
-  simpa only [Supply.data,List.getElem_map] using packed.2.graph.read
+  simp only [Supply.data,List.getElem_map]
+  exact packed.2.graph.read
 
 def checkWithSupply {sources owner name original instantiation}
     (supply : @Supply sources owner name original instantiation) (description : Description) :

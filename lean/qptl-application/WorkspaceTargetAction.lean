@@ -103,7 +103,7 @@ private theorem cleanEncoding {bits logical contract work left}
     ∃ encoding before after,
       (Raw.zeroEncoding bits 1).run before = (.ok encoding,after) ∧
       contract = ⟨encoding,encoding,logical⟩ := by
-  simp only [Raw.Workspace.required, Bool.false_eq_true, if_false] at ran
+  simp only [Raw.Workspace.required, Bool.false_eq_true, ite_false] at ran
   obtain ⟨_,before,_,ran⟩ := Finite.bind_success _ _ _ _ _ ran
   obtain ⟨encoding,after,read,ret⟩ := Finite.bind_success _ _ _ _ _ ran
   exact ⟨encoding,before,after,read,(Finite.pure_success _ _ _ _ ret).1⟩
@@ -216,7 +216,7 @@ theorem dirty_checked_promotion {dependencies bits steps logical body actual wor
     · by_cases same : r = c
       · subst r
         simp
-      · simp only [beq_iff_eq, Option.some.injEq, Ne.symm same, same, if_false]
+      · simp only [beq_iff_eq, Option.some.injEq, Ne.symm same, same, ite_false]
     · exact insideC
   obtain ⟨actualCols,_,_,lhsEntry⟩ := Qleisli.Exact.compose_meaning _ _ _ _ _ actualCompose
   obtain ⟨_,_,_,rhsEntry⟩ := Qleisli.Exact.compose_meaning _ _ _ _ _ requiredCompose
@@ -374,7 +374,7 @@ private theorem layout_facts {locations axes layout : List Nat}
           intro member
           obtain ⟨other,occurs,matched⟩ := origin wire member
           have bound := (List.getElem?_eq_some_iff.mp found).choose
-          have equal := (List.getElem?_inj bound locationsUnique).mp (found.trans matched.symm)
+          have equal := (List.Nodup.getElem?_inj bound locationsUnique).mp (found.trans matched.symm)
           exact firstFresh (equal.symm ▸ occurs)
         refine ⟨by simp [length],List.nodup_cons.mpr ⟨newWire,distinct⟩,?_⟩
         intro location member

@@ -58,10 +58,10 @@ inductive StorageReads : List Semantics.RuntimeType.Tree → List Semantics.Runt
 
 private def readInputs : Nat → (types : List Semantics.RuntimeType.Tree) →
     (stores : List Semantics.RuntimeStorage.Value) → WorkM (StorageReads types stores) :=
-  Nat.rec (fun _ _ => throw .limit) (fun _ recurse types stores => do
+  Nat.rec (fun _ _ => throw .limit) (fun _ recurse types stores =>
     match types,stores with
     | [],[] => pure .nil
-    | ty :: types,store :: stores =>
+    | ty :: types,store :: stores => do
       let head ← QleisliKernel.RuntimeStorage.read ty store
       let tail ← recurse types stores
       pure (.cons head tail)
@@ -119,10 +119,10 @@ inductive Outputs (bases : List Basis) (stores : List Storage) : List Raw.Instru
 
 private def readOutputs (bases : List Basis) (stores : List Storage) : Nat →
     (histories : List Raw.Instrument.History) → WorkM (Outputs bases stores histories) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse histories => do
+  Nat.rec (fun _ => throw .limit) (fun _ recurse histories =>
     match histories with
     | [] => pure .nil
-    | first :: rest =>
+    | first :: rest => do
       let head ← OrdinaryFamily.readStores first.values bases stores
       let tail ← recurse rest
       pure (.cons head tail))
@@ -145,10 +145,10 @@ inductive Rows (root : Validity.Root) (request : Request) (inputCode outputCode 
 
 private def readRows (root : Validity.Root) (request : Request) (inputCode outputCode : Semantics.Exact.Matrix) :
     Nat → (assignments : List (List Bool)) → WorkM (Rows root request inputCode outputCode assignments) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse assignments => do
+  Nat.rec (fun _ => throw .limit) (fun _ recurse assignments =>
     match assignments with
     | [] => pure .nil
-    | first :: rest =>
+    | first :: rest => do
       let inputs ← OrdinaryFamily.readStores (root.program.classicalInputs.zip first)
         ((inputValues request).map (·.1)) ((inputValues request).map (·.2))
       let instrument ← perform (Raw.Instrument.reconstruct root.dependencies root.program first)

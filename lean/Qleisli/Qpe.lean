@@ -67,7 +67,7 @@ theorem uniform_coefficient (width : Nat) (output : Fin width → Bool) :
     funext i
     simp [Uniform.prepared, finiteBits, i.isLt]
   simp only [preparationCoefficient, Uniform.run_word, endpoints, Finset.sum_ite_eq',
-    Finset.mem_univ, if_true]
+    Finset.mem_univ, ite_true]
   simp [pathWeight, Uniform.prepared]
 
 /-- Meaning of the hierarchical inverse constructor: conjugate transpose of

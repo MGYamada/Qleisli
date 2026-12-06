@@ -48,10 +48,10 @@ private def allChildren {names calls}
   Nat.rec (fun expressions => match expressions with
     | [] => pure ⟨by intro _ member; cases member⟩
     | _ :: _ => throw .limit)
-    (fun _ next expressions => do
+    (fun _ next expressions =>
       match expressions with
-      | [] => return ⟨by intro _ member; cases member⟩
-      | expression :: remaining =>
+      | [] => pure ⟨by intro _ member; cases member⟩
+      | expression :: remaining => do
         let first ← read expression
         let rest ← next remaining
         return ⟨by

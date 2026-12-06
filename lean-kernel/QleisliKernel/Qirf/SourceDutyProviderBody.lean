@@ -175,7 +175,7 @@ def Result {artifact} (root : Validity.Root) : Contribution artifact → Type
   | .provider source => Checked source root
 
 private def consumeContribution {artifact} (root : Validity.Root) (contribution : Contribution artifact) :
-    WorkM (Result root contribution) := do
+    WorkM (Result root contribution) :=
   match contribution with
   | .provider source => consume source root
 

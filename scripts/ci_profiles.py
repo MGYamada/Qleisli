@@ -106,6 +106,7 @@ def proof_lane(paths: list[str], policy: dict | None = None,
 
 def registry_binding_only(root: Path, base: str, head: str) -> bool:
     """Only source identity may change without rebuilding exported theorem types."""
+    from check_lean_kernel import TOOLCHAIN
     from check_schema_registry import RegistryError, read_json
     try:
         versions = [read_json(git(root, "show", f"{revision}:lean/schema-registry.json").encode())
@@ -116,7 +117,7 @@ def registry_binding_only(root: Path, base: str, head: str) -> bool:
             } or type(manifest["version"]) is not int or manifest["version"] != 1 or (
                 manifest["format"] != "qleisli.schema-registry"
                 or manifest["profile"] != "qpe-dyadic8-v1"
-                or manifest["lean_toolchain"] != "leanprover/lean4:v4.30.0"
+                or manifest["lean_toolchain"] != TOOLCHAIN
             ):
                 return False
         return ({key: value for key, value in versions[0].items() if key != "source_revision"}

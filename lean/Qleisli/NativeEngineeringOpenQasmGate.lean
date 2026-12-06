@@ -42,8 +42,9 @@ private theorem action_gram {ports instructions} (actual : CheckedAction (circui
   ext row col
   have checked := gram row col row.isLt col.isLt
   rw [range_sum] at checked
-  simpa only [portMatrix, matrixAt, Matrix.mul_apply, Matrix.conjTranspose_apply,
-    Matrix.one_apply, Fin.ext_iff] using checked
+  simp only [portMatrix, matrixAt, Matrix.mul_apply, Matrix.conjTranspose_apply,
+    Matrix.one_apply, Fin.ext_iff]
+  exact checked
 
 theorem slice_ideal {ports instructions ideal epsilon}
     (checked : CheckedSlice ports instructions ideal epsilon) :
@@ -137,7 +138,6 @@ theorem sequential_reference_bound {R : Type} [Fintype R] {request : SequentialR
       (rational request.firstBudget : ℝ) + (rational request.secondBudget : ℝ) := by
     exact_mod_cast sum
   refine ⟨checked.target.read,checked.target.within,?_⟩
-  dsimp only
   rw [realSum]
   exact Qleisli.EngineeringPureComposition.sequential_reference_bound _ _ _ _
     (slice_gram checked.first) (slice_gram checked.second) _ _ first.1 second.1 first.2 second.2

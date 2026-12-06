@@ -4,6 +4,7 @@ mod common;
 use common::SourceRoot;
 use qleisli::contract::{BasisType, ContractError, FunctionEvidence, FunctionIdentity};
 use qleisli::frontend::compile::{ErrorCode, check_project, compile_project};
+use qleisli::interchange::{Version, export, import};
 use qleisli::ir::{CircuitAction, RawOp};
 use qleisli::sim::{SimulationLimits, run_closed};
 use std::sync::Arc;
@@ -22,7 +23,7 @@ fn assert_one_bit_outcome(
     assert!((distribution.values().sum::<f64>() - 1.0).abs() < 1e-12);
 }
 
-fn providers(count: usize, calls: impl Fn(usize) -> String) -> String {
+fn providers(count: usize, source_bytes: usize, calls: impl Fn(usize) -> String) -> String {
     let mut source = String::from(
         "use std::state::init0; use std::gate::x;\x20
          unitary fn apply[const U:Op<Bit>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)}
@@ -36,8 +37,8 @@ fn providers(count: usize, calls: impl Fn(usize) -> String) -> String {
         source.push_str(&format!("let q={};\n", calls(index)));
     }
     source.push_str("measure_z(q)}\n//");
-    source.push_str(&"p".repeat(100_000 - source.len()));
-    assert_eq!(source.len(), 100_000);
+    source.push_str(&"p".repeat(source_bytes - source.len()));
+    assert_eq!(source.len(), source_bytes);
     source
 }
 
@@ -60,7 +61,7 @@ fn receipts(operations: &[RawOp]) -> Vec<&Arc<FunctionEvidence>> {
 #[test]
 #[ignore = "historical 256-specialization stress exceeds aggregate fresh-native work; batching is tracked in #274"]
 fn full_256_specializations_survive_a_100kb_project_and_unrelated_comments() {
-    let source = providers(256, |i| format!("apply[p{i}](q)"));
+    let source = providers(256, 100_000, |i| format!("apply[p{i}](q)"));
     let root = SourceRoot::new(&source);
     for comments in [None, Some(format!("//{}\n", "u".repeat(25_000)))] {
         if let Some(comments) = &comments {
@@ -86,7 +87,10 @@ fn full_256_specializations_survive_a_100kb_project_and_unrelated_comments() {
         assert!(!identity.sources.iter().any(|(name, _)| name == "unrelated"));
     }
     // Sharing source storage does not relax the separate specialization cap.
-    root.write("main.qli", &providers(257, |i| format!("apply[p{i}](q)")));
+    root.write(
+        "main.qli",
+        &providers(257, 100_000, |i| format!("apply[p{i}](q)")),
+    );
     let error = check_project(&root.0).unwrap_err();
     assert_eq!(error.code, ErrorCode::Limit);
     assert!(error.message.contains("256"), "{error}");
@@ -96,7 +100,7 @@ fn full_256_specializations_survive_a_100kb_project_and_unrelated_comments() {
 #[ignore = "historical 256-receipt stress exceeds aggregate fresh-native work; batching is tracked in #274"]
 fn distinct_contract_pairs_and_static_providers_share_original_source_rows() {
     for contracts_only in [true, false] {
-        let source = providers(256, |i| {
+        let source = providers(256, 100_000, |i| {
             if contracts_only || i % 2 == 0 {
                 format!("apply_contract(p{i},specified,q)")
             } else {
@@ -201,29 +205,54 @@ fn shared_receipts_keep_exact_bindings_and_outlive_source_changes() {
 )]
 #[test]
 fn small_native_specializations_retain_exact_shared_sources() {
-    for calls in [false, true] {
-        let source = providers(4, |i| {
-            if calls {
-                format!("apply_contract(p{i},specified,q)")
+    const COUNT: usize = 8;
+    const SOURCE_BYTES: usize = 32_000;
+    const UNRELATED_MARKER: &str = "unrelated_snapshot_capacity_case";
+    for contract_count in [0, COUNT / 2, COUNT] {
+        let source = providers(COUNT, SOURCE_BYTES, |index| {
+            if index < contract_count {
+                format!("apply_contract(p{index},specified,q)")
             } else {
-                format!("apply[p{i}](q)")
+                format!("apply[p{index}](q)")
             }
         });
         let root = SourceRoot::new(&source);
-        let program = compile_project(&root.0).unwrap();
-        let attached = receipts(&program.raw().operations);
-        assert_eq!(attached.len(), 4);
-        for receipt in attached {
-            assert!(
-                receipt
-                    .identity()
-                    .sources
-                    .iter()
-                    .any(|(name, text)| name == "main" && text == &source)
+        let original = compile_project(&root.0).unwrap();
+        root.write(
+            "unrelated.qli",
+            &format!("// {UNRELATED_MARKER}{}\n", "u".repeat(8_000)),
+        );
+        let with_unrelated = compile_project(&root.0).unwrap();
+        for version in [Version::V1, Version::V2] {
+            let bytes = export(&with_unrelated, None, version).unwrap();
+            assert_eq!(export(&original, None, version).unwrap(), bytes);
+            // The retained comment provides a witness for one physical copy of main.qli.
+            let artifact = std::str::from_utf8(&bytes).unwrap();
+            let comment_start = format!("//{}", "p".repeat(64));
+            assert_eq!(artifact.matches(&comment_start).count(), 1);
+            assert!(!artifact.contains(UNRELATED_MARKER));
+
+            let restored = import(qleisli::edition::Edition::E2026, &bytes, None).unwrap();
+            assert_eq!(export(&restored.program, None, version).unwrap(), bytes);
+            let attached = receipts(&restored.program.raw().operations);
+            assert_eq!(attached.len(), COUNT);
+            let mut provider_names = std::collections::BTreeSet::new();
+            for receipt in attached {
+                let identity = receipt.identity();
+                assert!(provider_names.insert(&identity.implementation));
+                assert!(
+                    identity
+                        .sources
+                        .iter()
+                        .any(|(name, text)| { name == "main" && text == &source })
+                );
+                assert!(identity.sources.iter().all(|(name, _)| name != "unrelated"));
+            }
+            assert_one_bit_outcome(
+                &run_closed(&restored.program, SimulationLimits::default()).unwrap(),
+                false,
             );
         }
-        let result = run_closed(&program, SimulationLimits::default()).unwrap();
-        assert_one_bit_outcome(&result, false);
     }
 }
 

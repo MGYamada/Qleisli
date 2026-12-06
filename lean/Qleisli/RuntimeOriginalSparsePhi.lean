@@ -102,8 +102,9 @@ theorem original_sparse_phi {dependencies program block offset source spectators
       (final_axes_permutation arm (arm_valid actual choice))
   have afterWires : actual.interval.after.quantum.frame = outgoing.flatMap (·.port.wires) := by
     have frame := congrArg Semantics.RawTrace.Interface.frame trace.joined
-    simpa only [Semantics.Observation.phiInterface,outputBindings,← bound.everyRaw,List.flatMap_map,
-      RuntimeOwnerPhis.One.binding,outgoing] using frame
+    simp only [Semantics.Observation.phiInterface,← bound.everyRaw,List.flatMap_map] at frame
+    simp only [outgoing,outputBindings,List.flatMap_map,RuntimeOwnerPhis.One.binding]
+    exact frame
   obtain ⟨work,remaining,checked⟩ := actual.interval.intervalRead
   have afterValid := (Raw.Observation.checkOps_invariants _ _ _ _ _ work remaining checked).1
   have afterAxes : forestAxes actual.interval.after.quantum.frame outgoing =

@@ -66,7 +66,8 @@ private theorem call_run_from_segments {dependencies program block start count c
     subst pEvents
     obtain ⟨children,results⟩ := segment.transport actual localHistory agrees parents executed
     refine ⟨cEvents,children,⟨segment.partition,cRead,?_,parentWrites,sameWrites,?_,?_⟩⟩
-    · simpa only [depth] using results
+    · simp only [depth,RuntimeInterval.Prepared.block]
+      exact results
     · exact run_values dependencies (fuel+1) parentEvents actual _
         (parentWrites.mono (fun _ written => Or.inr written.1)) (fun _ present => Or.inl present) executed
     · intro high result member

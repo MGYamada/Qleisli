@@ -174,7 +174,7 @@ private theorem step_agrees (atom : Atom) (left : Option (List Sparse)) (right :
         by_cases bounded : arity > left.length
         · simp [sparseStep,Semantics.FiniteCarrier.layoutStep,arities,bounded,lengths,StackAgrees]
         · simp only [sparseStep,Semantics.FiniteCarrier.layoutStep,arities,bind,Option.bind,lengths,bounded,
-            if_false,StackAgrees,Exact.ListRel]
+            ite_false,StackAgrees,Exact.ListRel]
           exact ⟨folded_agrees (related_take related arity) _ _ (ofLayout_agrees _),related_drop related arity⟩
 
 private theorem fold_agrees (basis : Basis) :
@@ -448,7 +448,8 @@ theorem Root.outputOrder {sources owner name signature body root prepared reques
     (boundary.owners.bindings.map fun binding => binding.port.token) = root.program.outputs := by
   have order := boundary.outputs.rawOutputs
   rw [boundary.outputs.originalOwners] at order
-  simpa only [RuntimeSourceBoundary.returnedOwners,List.map_map] using order
+  simp only [RuntimeSourceBoundary.returnedOwners,List.map_map,Function.comp_def] at order
+  exact order
 
 /-- Literal whole-program composition and sparse full-frame code are about the
 same original body/root. Local Raw/code commutation must still be established

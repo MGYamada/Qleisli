@@ -19,7 +19,7 @@ theorem contributions_disabled_selector (dependencies : List Dependency) (step :
       if value == Scalar.zero then .ok [] else .ok [(pack selector low high,value)] := by
   have control := enabled_pack selector low high bound step.controls
   rw [disabled, Bool.false_and] at control
-  simp [QleisliKernel.Finite.contributions, control, pure, Except.pure, bind, Except.bind]
+  simp [QleisliKernel.Finite.contributions, control, pure, Except.pure] <;> rfl
 
 /-- The actual executable monomial contribution keeps its exact phase and
 ordered target axes. Even malformed lookups or scalar errors agree exactly. -/
@@ -40,23 +40,23 @@ theorem contributions_monomial (dependencies : List Dependency) (controls : List
   | false =>
     cases localActive : enabled (targetControls selector controls) high with
     | false => simp [QleisliKernel.Finite.contributions, zero, control, localActive, packTerms,
-        pure, Except.pure, Except.map, bind, Except.bind]
+        pure, Except.pure, Except.map] <;> rfl
     | true =>
       cases output : permutation[gather high (axes.map (·-selector))]? with
       | none =>
         simp [QleisliKernel.Finite.contributions, zero, control, localActive, gathered,
-          QleisliKernel.Finite.readOption, output, bind, Except.bind, Except.map, pure, Except.pure]
+          QleisliKernel.Finite.readOption, output, bind, Except.bind, Except.map] <;> rfl
       | some outputLabel =>
         cases phase : phases[gather high (axes.map (·-selector))]? with
         | none =>
           simp [QleisliKernel.Finite.contributions, zero, control, localActive, gathered,
-            QleisliKernel.Finite.readOption, output, phase, bind, Except.bind, Except.map, pure, Except.pure]
+            QleisliKernel.Finite.readOption, output, phase, bind, Except.bind, Except.map] <;> rfl
         | some phaseLabel =>
           cases scaled : QleisliKernel.Exact.Scalar.mul value (QleisliKernel.Exact.Scalar.phase phaseLabel) with
           | error error =>
             simp [QleisliKernel.Finite.contributions, zero, control, localActive, gathered,
               QleisliKernel.Finite.readOption, output, phase, QleisliKernel.Finite.arithmetic, scaled,
-              bind, Except.bind, Except.mapError, Except.map, pure, Except.pure]
+              bind, Except.bind, Except.mapError, Except.map] <;> rfl
           | ok scaledValue =>
             simp [QleisliKernel.Finite.contributions, zero, control, localActive, gathered,
               QleisliKernel.Finite.readOption, output, phase, QleisliKernel.Finite.arithmetic,
@@ -108,13 +108,13 @@ theorem contributions_hadamard (dependencies : List Dependency) (controls : List
   | false =>
     cases localActive : enabled (targetControls selector controls) high with
     | false => simp [QleisliKernel.Finite.contributions, zero, control, localActive, packTerms,
-        pure, Except.pure, Except.map, bind, Except.bind]
+        pure, Except.pure, Except.map] <;> rfl
     | true =>
       cases scaled : QleisliKernel.Exact.Scalar.mul value QleisliKernel.Finite.halfRoot with
       | error error =>
         simp [QleisliKernel.Finite.contributions, zero, control, localActive,
-          QleisliKernel.Finite.arithmetic, scaled, pure, Except.pure, bind, Except.bind,
-          Except.mapError, Except.map]
+          QleisliKernel.Finite.arithmetic, scaled, bind, Except.bind,
+          Except.mapError, Except.map] <;> rfl
       | ok scaledValue =>
         cases sign : high == high - bit high axis * 2^axis + 2^axis with
         | false =>
@@ -126,7 +126,7 @@ theorem contributions_hadamard (dependencies : List Dependency) (controls : List
           | error error =>
             simp [QleisliKernel.Finite.contributions, zero, control, localActive,
               QleisliKernel.Finite.arithmetic, scaled, lowEq, highEq, signed, sign, negative,
-              pure, Except.pure, bind, Except.bind, Except.mapError, Except.map]
+              bind, Except.bind, Except.mapError, Except.map] <;> rfl
           | ok negativeValue =>
             simp [QleisliKernel.Finite.contributions, zero, control, localActive,
               QleisliKernel.Finite.arithmetic, scaled, lowEq, highEq, signed, sign, negative, packTerms,
@@ -156,8 +156,7 @@ theorem contractContribution_pack (meaning : Matrix) (axes : List Nat) (adjoint 
       cases scaled : QleisliKernel.Exact.Scalar.mul value coeff with
       | error error =>
         simp [QleisliKernel.Finite.contractContribution, gathered, coefficient, zero,
-          QleisliKernel.Finite.arithmetic, scaled, bind, Except.bind, Except.mapError, Except.map,
-          pure, Except.pure]
+          QleisliKernel.Finite.arithmetic, scaled, bind, Except.bind, Except.mapError, Except.map] <;> rfl
       | ok scaledValue =>
         simp [QleisliKernel.Finite.contractContribution, gathered, coefficient, zero,
           QleisliKernel.Finite.arithmetic, scaled, bind, Except.bind, pure, Except.pure,
@@ -198,12 +197,12 @@ theorem contributions_contract (dependencies : List Dependency) (controls : List
   | false =>
     cases localActive : enabled (targetControls selector controls) high with
     | false => simp [QleisliKernel.Finite.contributions, zero, control, localActive, packTerms,
-        pure, Except.pure, Except.map, bind, Except.bind]
+        pure, Except.pure, Except.map] <;> rfl
     | true =>
       cases dependency : dependencies[index]? with
       | none =>
         simp [QleisliKernel.Finite.contributions, zero, control, localActive,
-          QleisliKernel.Finite.readOption, dependency, pure, Except.pure, bind, Except.bind, Except.map]
+          QleisliKernel.Finite.readOption, dependency, bind, Except.bind, Except.map] <;> rfl
       | some actual =>
         have folded := contractFold_pack actual.meaning axes adjoint selector low high bound
           value [] (List.range actual.meaning.rows) after

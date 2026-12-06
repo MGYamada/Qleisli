@@ -109,7 +109,7 @@ def extend {sources owner name tokens prepared environment scope expression}
           obtain ⟨value,computed,meaning⟩ := checked.normalized.correct values held
           refine ⟨value,?_,meaning⟩
           change (if path = [aliasName] then _ else _) = some value
-          rw [if_pos same]
+          simp only [same,ite_true]
           exact computed⟩
       else
         let result ← environment.reader laterBindings _fuel path
@@ -118,7 +118,7 @@ def extend {sources owner name tokens prepared environment scope expression}
           obtain ⟨value,computed,meaning⟩ := result.correct values held
           refine ⟨value,?_,meaning⟩
           change (if path = [aliasName] then _ else _) = some value
-          rw [if_neg same]
+          simp only [same,ite_false]
           exact computed⟩),
     environment.variables,environment.foldIndices,aliasName :: environment.aliases,
     environment.guards,environment.guardsHeld⟩
@@ -227,7 +227,8 @@ def underFold {sources owner name tokens}
           obtain ⟨value,computed,meaning⟩ := previous.correct values held.1
           refine ⟨value,?_,?_⟩
           · change names values path = _
-            simpa only [names,if_neg same] using computed
+            simp only [names,same,ite_false]
+            exact computed
           · simpa only [widened,StaticFoldBounds.widen_evaluate] using meaning⟩),
     variables+1,index :: environment.foldIndices,environment.aliases,environment.guards,
     fun values held => environment.guardsHeld values held.1⟩

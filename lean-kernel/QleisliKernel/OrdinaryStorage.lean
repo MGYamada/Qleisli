@@ -15,10 +15,10 @@ structure BitsRead (values : Valuation) (ids : List Nat) where
 
 private def bitReaders (values : Valuation) :
     Nat → ((ids : List Nat) → WorkM (BitsRead values ids)) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next ids => do
+  Nat.rec (fun _ => throw .limit) (fun _ next ids =>
     match ids with
     | [] => pure ⟨[],.nil⟩
-    | id :: ids =>
+    | id :: ids => do
       exactWork (Exact.charge (values.length + 1))
       match found : lookup values id with
       | none => throw .request
@@ -62,22 +62,22 @@ private structure Readers (values : Valuation) where
 
 private def readers (values : Valuation) : Nat → Readers values :=
   Nat.rec ⟨fun _ _ => throw .limit,fun _ _ => throw .limit⟩ (fun _ next => ⟨
-    fun input storage => do
-      exactWork (Exact.charge (input.length + values.length + 1))
+    fun input storage =>
+      exactWork (Exact.charge (input.length + values.length + 1)) >>= fun _ =>
       match input,storage with
-      | .unit :: rest,.unit => return ⟨[.unit],rest,.unit,rfl,.unit⟩
+      | .unit :: rest,.unit => pure ⟨[.unit],rest,.unit,rfl,.unit⟩
       | .bit :: rest,.bit id =>
         match found : lookup values id with
         | none => throw .request
-        | some bit => return ⟨[.bit],rest,.bit bit,rfl,.bit id bit found⟩
-      | .bits width :: rest,.bits ids =>
+        | some bit => pure ⟨[.bit],rest,.bit bit,rfl,.bit id bit found⟩
+      | .bits width :: rest,.bits ids => do
         guard (ids.length ≤ 6) .limit
         if sized : width = ids.length then
           let result ← readBits values ids
           return ⟨[.bits ids.length],rest,.bits result.bits,by simp [sized],
             .bits ids result.bits result.represented⟩
         else throw .request
-      | .enumeration origin variants :: rest,.enumeration actual ids =>
+      | .enumeration origin variants :: rest,.enumeration actual ids => do
         guard (ids.length ≤ 6) .limit
         exactWork (Exact.charge (FiniteCarrier.originBytes origin + FiniteCarrier.originBytes actual + 1))
         if same : actual = origin then
@@ -91,13 +91,13 @@ private def readers (values : Valuation) : Nat → Readers values :=
             else throw .request
           else throw .request
         else throw .request
-      | .pair :: rest,.pair first second =>
+      | .pair :: rest,.pair first second => do
         let left ← next.one rest first
         let right ← next.one left.rest second
         return ⟨.pair :: (left.basis ++ right.basis),right.rest,.pair left.value right.value,by
           simp only [List.cons_append,List.append_assoc,right.partition,left.partition],
           .pair left.basis right.basis left.value right.value first second left.represented right.represented⟩
-      | .tuple arity :: rest,.tuple stores =>
+      | .tuple arity :: rest,.tuple stores => do
         guard (stores.length ≤ 128) .limit
         let result ← next.many rest stores
         if count : arity = result.bases.length then
@@ -105,7 +105,7 @@ private def readers (values : Valuation) : Nat → Readers values :=
             simp only [List.cons_append,result.partition,count],
             .tuple result.bases result.items stores result.represented⟩
         else throw .request
-      | .record origin names :: rest,.record actual fields =>
+      | .record origin names :: rest,.record actual fields => do
         guard (fields.length ≤ 128) .limit
         exactWork (Exact.charge (FiniteCarrier.originBytes origin + FiniteCarrier.originBytes actual +
           (fields.map fun field => field.1.utf8ByteSize).sum + (names.map String.utf8ByteSize).sum + 1))
@@ -127,11 +127,11 @@ private def readers (values : Valuation) : Nat → Readers values :=
           else throw .request
         else throw .request
       | _,_ => throw .request,
-    fun input stores => do
-      exactWork (Exact.charge (input.length + 1))
+    fun input stores =>
+      exactWork (Exact.charge (input.length + 1)) >>= fun _ =>
       match stores with
-      | [] => return ⟨[],input,[],rfl,.nil⟩
-      | first :: rest =>
+      | [] => pure ⟨[],input,[],rfl,.nil⟩
+      | first :: rest => do
         let head ← next.one input first
         let tail ← next.many head.rest rest
         return ⟨head.basis :: tail.bases,tail.rest,head.value :: tail.items,by

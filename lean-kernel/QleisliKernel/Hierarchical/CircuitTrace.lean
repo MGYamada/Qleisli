@@ -267,7 +267,8 @@ theorem fold_sound (artifact : Artifact) (atoms : Array Atom) (order : List Nat)
     | error e => simp [List.foldlM,checked,bind,Except.bind] at accepted
     | ok next =>
       have tail : rest.foldlM (step artifact atoms remaining) next = .ok result := by
-        simpa [List.foldlM,checked] using accepted
+        simp [List.foldlM,checked] at accepted
+        exact accepted
       have ready := step_sound artifact atoms remaining state next index sound checked
       exact ih next ready.1 ready.2 tail
 

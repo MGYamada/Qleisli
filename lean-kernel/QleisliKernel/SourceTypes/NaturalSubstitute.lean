@@ -27,17 +27,17 @@ private structure Accumulated (coefficients : List Int) (replacements : List For
 
 private def loop : Nat → (coefficients : List Int) → (replacements : List Form) → (prior : Form) →
     WorkM (Accumulated coefficients replacements prior) :=
-  Nat.rec (fun _ _ _ => throw .limit) (fun _ recurse coefficients replacements prior => do
-    Finite.exactWork (Exact.charge 1)
+  Nat.rec (fun _ _ _ => throw .limit) (fun _ recurse coefficients replacements prior =>
+    Finite.exactWork (Exact.charge 1) >>= fun _ =>
     match coefficients,replacements with
-    | [],[] => return ⟨prior,by intro values; simp only [dot_nil,Int.add_zero]⟩
+    | [],[] => pure ⟨prior,by intro values; simp only [dot_nil,Int.add_zero]⟩
     | coefficient :: rest,head :: tail =>
-      if zero : coefficient = 0 then
+      if zero : coefficient = 0 then do
         let result ← recurse rest tail prior
         return ⟨result.form,by
           intro values
           rw [result.correct,dot_cons,zero,Int.zero_mul,Int.zero_add,replacement_tail]⟩
-      else
+      else do
         let scaled ← witness (scale coefficient head)
         let next ← witness (add prior scaled.val)
         let result ← recurse rest tail next.val

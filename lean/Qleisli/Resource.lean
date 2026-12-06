@@ -142,7 +142,7 @@ theorem copy_classical {v : Value} {f : List Value} {s : Store}
 theorem Config.Valid.unique_holders {c : Config} (h : c.Valid) :
     ((own c.holders).map Port.slot).Nodup := by
   exact (h.coverage.map Port.slot).symm.nodup (by
-    simpa [ports, slots, List.map_map] using h.store_valid.slots_unique)
+    simpa [ports, slots, List.map_map, Function.comp_def] using h.store_valid.slots_unique)
 
 /-- No implicit discard, including an owned register with no physical wires. -/
 theorem closed_classical_no_resources {vs : List Value} {s : Store}

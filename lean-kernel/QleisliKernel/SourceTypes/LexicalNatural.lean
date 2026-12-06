@@ -61,7 +61,8 @@ def withCoordinate (entries : List NaturalHelpers.Entry) (previous : Environment
         obtain ⟨value,computed,meaning⟩ := earlier.correct values held
         refine ⟨value,?_,meaning⟩
         change names path = some value
-        simpa only [names,if_neg same] using computed⟩⟩
+        simp only [names,same,ite_false]
+        exact computed⟩⟩
 
 /-- `originalBindings` is captured at the original initializer, never replaced
 by the call table of a later use. Only name lookup is polymorphic in that table. -/
@@ -79,7 +80,7 @@ def extend (entries : List NaturalHelpers.Entry) (previous : Environment entries
           refine ⟨checked.value,?_,?_⟩
           · change NaturalClosed.extend previous.names
               (NaturalHelpers.interpretation entries originalBindings) name initializer path = some checked.value
-            simp only [NaturalClosed.extend,if_pos same]
+            simp only [NaturalClosed.extend,same,ite_true]
             exact checked.computed
           · simp only [Form.evaluate,dot_nil,Int.add_zero]⟩
       else
@@ -90,7 +91,7 @@ def extend (entries : List NaturalHelpers.Entry) (previous : Environment entries
           refine ⟨n,?_,meaning⟩
           change NaturalClosed.extend previous.names
             (NaturalHelpers.interpretation entries originalBindings) name initializer path = some n
-          simp only [NaturalClosed.extend,if_neg same]
+          simp only [NaturalClosed.extend,same,ite_false]
           exact computed⟩⟩
 
 abbrev Witness {α : Type} (action : WorkM α) :=

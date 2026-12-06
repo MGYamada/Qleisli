@@ -43,7 +43,7 @@ theorem coefficients_append {left right : Map} (first : OwnerCodes left) (second
   | nil =>
     change coefficients frame second physical logical =
       (if logical%1 = 0 then 1 else 0) * coefficients frame second physical (logical/1)
-    rw [Nat.mod_one,Nat.div_one,if_pos rfl,one_mul]
+    rw [Nat.mod_one,Nat.div_one,ite_eq_left rfl,one_mul]
   | cons head tail ih =>
     simp only [append,coefficients,sparseProduct,Sparse.tensor,Sparse.ofLayout]
     rw [ih,Nat.mod_mul_right_mod,Nat.mod_mul_right_div_self,Nat.div_div_eq_div_mul,mul_assoc]

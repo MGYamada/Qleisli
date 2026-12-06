@@ -7,7 +7,7 @@ import Protocol.ExecutionView.CheckedEngineeringInstrument
 never a caller-supplied success receipt.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.ExecutionView.Native
-open Gate
+open _root_.QleisliKernel.Protocol.ExecutionView.Gate
 
 /-- Engineering instrument requests require the outer execution scope and its
 compared view; inspection, caller requests and old outer packets are refused. -/

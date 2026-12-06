@@ -89,7 +89,7 @@ private theorem plannedBodyLeaf_refine {artifact : Artifact} (catalogue : Generi
         obtain ⟨expected,evaluated,paired⟩ := selection_history_with frame restricted equations codes layouts
           ordered.2.2.2.1 inputs inherited owners ordinary read agrees executed
         refine ⟨expected,?_,paired⟩
-        rw [plannedBodyLeaf, dif_pos original]
+        rw [plannedBodyLeaf, dite_eq_left original]
         exact evaluated
       · obtain ⟨rootOwner,rootName,owner,name,event,position,selection,path,parent,armRuns⟩ := original
         obtain ⟨authored,fromTable⟩ := original_mixed_table_coefficients catalogue root depth leaves atSelection inputs
@@ -107,11 +107,11 @@ private theorem plannedBodyLeaf_refine {artifact : Artifact} (catalogue : Generi
         by_cases named : SelectionOrigin (RuntimeSelectionGraphSource.execution artifact catalogue root) node
         · obtain ⟨_,_,_,_,_,_,_,_,_,_,ordered⟩ :=
             Classical.choose_spec (original_coefficients catalogue root atSelection named)
-          rw [plannedBodyLeaf, dif_pos named]
+          rw [plannedBodyLeaf, dite_eq_left named]
           exact agreesWithAuthored ordered.2.2.2.1
         · have available : ∃ coefficients, MixedOriginalCoefficients catalogue root depth leaves atSelection node coefficients :=
             ⟨authored,rootOwner,rootName,owner,name,event,position,selection,path,parent,fromTable⟩
-          rw [plannedBodyLeaf, dif_neg named, dif_pos available]
+          rw [plannedBodyLeaf, dite_eq_right named, dite_eq_left available]
           exact agreesWithAuthored (mixed_original_coefficients_agree (Classical.choose_spec available))
     all_goals
       exact ((recursiveLeafRefinement scope inputs inherited steps _ prior _ later position
@@ -137,7 +137,7 @@ theorem plannedBodyLeaves_refine {artifact : Artifact} (catalogue : GenericCatal
     rw [plannedBodyLeaves_unfold]
     refine plannedBodyLeaf_refine catalogue root depth _ origin scope inputs inherited steps ?_
     intro lower within childOrigin childProgram childBlock childScope childSteps _ childInherited
-    simp only [earlierBodyLeaves, dif_pos within]
+    simp only [earlierBodyLeaves, dite_eq_left within]
     apply pureLeafRefinement_of_semantic childSteps _ _ inputs childInherited
     refine (earlier lower within childOrigin childScope childInherited childSteps).of_certifies ?_
     intro step law

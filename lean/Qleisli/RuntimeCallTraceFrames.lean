@@ -257,12 +257,14 @@ theorem basis_lift_events {signatures : List Semantics.Finite.Basis}
   obtain ⟨parentTaken,parentTake,live,parentFrame,childFrame,_⟩ :=
     RuntimeTraceSpectators.take_spectators _ _ _ relation.live parentFacts.owners childTake
   let extra := wires.drop port.bits
+  have parentReference : parent.reference.frame = parent.frame := rfl
+  have childReference : child.reference.frame = child.frame := rfl
   let p : Interface := {insert parentTaken output wires with frame := parent.frame ++ extra}
   let c : Interface := {insert childTaken output wires with frame := child.frame ++ extra}
   have pResult : (p,[Semantics.Raw.Event.liftBasis parent.frame.length p.frame.length
       (axes parent.reference port.wires) (axes p wires) table]) = (parentAfter.state.reference,parentAfter.events) := by
     apply Option.some.inj
-    simpa only [Semantics.RawTrace.step,parentTake,bind,Option.bind,pure,p,extra,axes] using parentTrace
+    simpa only [Semantics.RawTrace.step,parentTake,bind,Option.bind,pure,p,extra,axes,parentReference] using parentTrace
   have cResult : (c,[Semantics.Raw.Event.liftBasis child.frame.length c.frame.length
       (axes child.reference port.wires) (axes c wires) table]) = (childAfter.state.reference,childAfter.events) :=
     Option.some.inj childResult
@@ -283,7 +285,7 @@ theorem basis_lift_events {signatures : List Semantics.Finite.Basis}
     localInput,localOutput,?_,?_,wire_positions parent.reference child.reference _ localInput,
     wire_positions parentAfter.state.reference childAfter.state.reference _ localOutput⟩
   · rw [← pState,← cState]
-    simpa only [p,c,parentFrame,childFrame] using taken.insert_append output wires extra
+    simpa only [p,c,parentFrame,childFrame,parentReference,childReference] using taken.insert_append output wires extra
   · change parentAfter.events = [.liftBasis parent.frame.length parentAfter.state.reference.frame.length
       (axes parent.reference port.wires) (axes parentAfter.state.reference wires) table]
     rw [← pState]
@@ -320,7 +322,7 @@ theorem unpack_unit_events {parent child : Interface} {spectators : List Port}
     have equal := Option.some.inj finished
     rcases Prod.mk.inj equal with ⟨rfl,rfl⟩
     refine ⟨parentTaken,?_,⟨live,?_⟩,parentFrame,childFrame,rfl⟩
-    · simp only [Semantics.RawTrace.step,parentTake,bind,Option.bind,if_pos zero,pure]
+    · simp only [Semantics.RawTrace.step,parentTake,bind,Option.bind,ite_eq_left zero,pure]
     · rw [parentFrame,childFrame]
       exact relation.frame
   next _ => cases finished

@@ -72,8 +72,7 @@ theorem liftLeft_apply {I O R : Type} [Fintype I] [Fintype O] [Fintype R]
     liftLeft operator R joint (o,r) = ∑ i, operator o i * joint (i,r) := by
   classical
   change EuclideanSpace.proj (o,r) (liftLeft operator R joint) = _
-  simp [liftLeft,projection,inclusion,ContinuousLinearMap.sum_apply,ContinuousLinearMap.smul_apply,
-    ContinuousLinearMap.comp_apply,map_sum,map_smul]
+  simp [liftLeft,projection,inclusion,ContinuousLinearMap.comp_apply,map_sum,map_smul]
 
 noncomputable def sandwich {I O R : Type} [Fintype I] [Fintype O] [Fintype R]
     (observable : Joint O R →L[ℂ] Joint O R) (o : O) (i : I) (p : O) (j : I) :
@@ -330,7 +329,7 @@ private theorem product_sum {A B : Type} (xs : List A) (ys : List B) (f : A × B
   | nil => rfl
   | cons x rest ih =>
     simpa only [List.product,List.flatMap_cons,List.map_append,List.sum_append,List.map_map,
-      List.map_cons,List.sum_cons] using
+      List.map_cons,List.sum_cons,Function.comp_def] using
       congrArg (fun z => (ys.map fun y => f (x,y)).sum + z) ih
 
 theorem cells_sum (rows cols : Nat) (labels : List (List Bool))

@@ -111,7 +111,7 @@ private theorem step_valid (atom : Atom) (pending : Option (List Layout)) (valid
           · subst code
             exact combined
           · exact valid code (List.mem_of_mem_drop later)
-        simpa only [layoutStep,arities,bind,Option.bind,tooMany,if_false,StackValid] using all
+        simpa only [layoutStep,arities,bind,Option.bind,tooMany,ite_false,StackValid] using all
 
 private theorem stack_valid (basis : Basis) : StackValid (basis.foldr layoutStep (some [])) := by
   induction basis with
@@ -130,7 +130,7 @@ theorem owner_labels {binding} (actual : OwnerCode binding) : actual.layout.labe
 theorem owner_label_injective {binding} (actual : OwnerCode binding) (first second : Nat)
     (inside : first < actual.layout.labels.length)
     (same : actual.layout.labels[first]? = actual.layout.labels[second]?) : first = second :=
-  (List.getElem?_inj inside (owner_labels actual)).mp same
+  (List.Nodup.getElem?_inj inside (owner_labels actual)).mp same
 
 #print axioms tensor_labels
 #print axioms layout_labels

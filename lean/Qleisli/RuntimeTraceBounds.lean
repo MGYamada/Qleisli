@@ -104,7 +104,8 @@ private theorem port_axis (before : Raw.State) (port : Semantics.Raw.Port)
   obtain ⟨wire,wires⟩ := List.length_eq_one_iff.mp ((valid.ports port present).1.symm.trans one)
   have covered := valid.covered wire
     (List.mem_flatMap.mpr ⟨port,present,by simp only [wires,List.mem_singleton]⟩)
-  simpa only [wires,List.getElem?_cons_zero,Option.getD_some] using List.idxOf_lt_length_of_mem covered
+  simp only [wires,List.getElem?_cons_zero,Option.getD_some]
+  exact List.idxOf_lt_length_of_mem covered
 
 /-- A checked original gate's actual emitted circuit is inside its own frame. -/
 theorem gate_bounds (dependencies : List Basis) (before : Raw.State) (value : Semantics.Raw.Gate)

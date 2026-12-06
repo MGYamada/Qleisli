@@ -265,7 +265,8 @@ theorem actual_occurrence_whole_output {artifact root execution fuel program blo
     | @selection first size localInputs outputs selector target frame selectorBits targetBits retained restricted
         inputCode outputCode labels expected logical equations codes layouts literal nativeRead =>
       have bounds : first = 0 ∧ size = ((block.operations.drop start).take count).length := by
-        simpa only [stored] using coverage
+        simp only [stored] at coverage
+        exact coverage
       rw [stored] at input order
       intro roles checked parent sameBindings
       exact call_whole_output scope boundary frame codes layouts equations literal events checked parent

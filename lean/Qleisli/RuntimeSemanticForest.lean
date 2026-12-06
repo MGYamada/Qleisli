@@ -86,7 +86,7 @@ theorem product_agrees {bindings : Map} (frame : Frame bindings) :
 private theorem card_eq (original : Map) (binding : Binding) (member : binding ∈ original)
     (available : Nonempty (SemanticOwnerLayout binding)) :
     sourceDimension original binding = (ownerLayout binding).labels.length := by
-  simp only [sourceDimension,if_pos member,Semantics.FiniteCarrier.dimension,
+  simp only [sourceDimension,ite_eq_left member,Semantics.FiniteCarrier.dimension,
     (owner_layout available).1,Option.map_some,Option.getD_some]
 
 private theorem cards_positive {original : Map} (available : Available original)
@@ -150,7 +150,7 @@ private theorem product_entry {original bindings : Map} (available : Available o
     apply List.map_congr_left
     intro other member
     have different : binding ≠ other := fun same => separate.1 (same.symm ▸ member)
-    rw [decode_cons,if_neg different]
+    rw [decode_cons,ite_eq_right different]
 
 theorem frame_dimension {bindings : Map} (frame : Frame bindings) :
     frame.code.dimension = volume bindings (sourceDimension bindings) :=

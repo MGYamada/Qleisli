@@ -87,7 +87,7 @@ private theorem caller_from_columns (dimension : Nat) (combine : (Nat → Source
   have shape : columns.all (fun column => column.length == (family.map (· 0)).length) = true := by
     simp [columns]
   change callerFromColumns combine columns = some _
-  simp only [callerFromColumns,zero,bind,Option.bind,shape,if_true,Option.some.injEq]
+  simp only [callerFromColumns,zero,bind,Option.bind,shape,ite_true,Option.some.injEq]
   apply List.ext_getElem
   · simp
   · intro ordinal left right
@@ -313,8 +313,10 @@ theorem pure_named_refines_of_flow {artifact : Artifact} {root : Validity.Root}
   obtain ⟨expected,evaluated,ordered⟩ := projection index
   simp only [bindings,inputShape] at evaluated
   rw [ordered]
-  simpa only [namedSourceEntry,Option.map_some] using
-    congrArg (Option.map (List.map (returnHistory child.bindings))) evaluated
+  have mapped := congrArg (Option.map (List.map (returnHistory child.bindings))) evaluated
+  simp only [Option.map_some] at mapped
+  simp only [namedSourceEntry]
+  exact mapped
 
 /-- The local named-call law uses the actual child receipt and the actual
 literal caller event, preserving the ordered result family. -/

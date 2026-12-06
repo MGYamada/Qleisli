@@ -127,7 +127,7 @@ private theorem checked_obligation (request : Request)
     | ok value =>
       by_cases refused : request.includesR3 ∧ value.scope = .inspection
       · simp [refused] at ok
-      · simp only [if_neg refused] at ok
+      · simp only [refused,ite_false] at ok
         cases ok
         exact ⟨rfl, fun included inspection => refused ⟨included, inspection⟩⟩
 
@@ -141,7 +141,9 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
   | .ok request =>
     let (result,left) := check request
     match result with
-    | .error (.native (.arithmetic .workLimit)) => ⟨false, resultLines bytes ["error", "limit"]⟩
+    | .error (.native (.arithmetic .workLimit))
+    | .error (.native (.arithmetic .arithmeticCapacity)) =>
+      ⟨false, resultLines bytes ["error", "limit"]⟩
     | .error error =>
       let inner := NativeContext.reply request.obligation request.work (.error error) left
       ⟨false, resultLines bytes inner.lines.tail⟩

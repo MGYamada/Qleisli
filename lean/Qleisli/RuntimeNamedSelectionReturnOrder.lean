@@ -143,7 +143,8 @@ theorem actual_occurrence_return_order {artifact root execution fuel program blo
     | @selection first size localInputs outputs selector target frame selectorBits targetBits retained restricted
         inputCode outputCode labels expected logical equations codes layouts literal nativeRead =>
       have bounds : first = 0 ∧ size = ((block.operations.drop start).take count).length := by
-        simpa only [stored] using coverage
+        simp only [stored] at coverage
+        exact coverage
       have endIndex : first+size = scope.prepared.block.operations.length := by
         rw [bounds.1,bounds.2,Nat.zero_add]
         rfl

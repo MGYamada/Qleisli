@@ -14,11 +14,11 @@ open RuntimeOwnerMap (Owner Map)
 abbrev SourceState := RuntimeStructuralAction.SourceState
 
 private def exactResult {α : Type} [DecidableEq α] (action : Except String α) (expected : α) :
-    WorkM (PLift (action = .ok expected)) := do
+    WorkM (PLift (action = .ok expected)) :=
   match action with
   | .error _ => throw .request
   | .ok actual =>
-    if same : actual = expected then return ⟨congrArg Except.ok same⟩
+    if same : actual = expected then pure ⟨congrArg Except.ok same⟩
     else throw .request
 
 structure Inputs {dependencies program sources caller block start count}

@@ -633,10 +633,9 @@ theorem check_acceptance (bytes : ByteArray) (answer : Bool) (work left : Nat)
           obtain ⟨matrix,h₂,hm,h⟩ := bind_success _ _ _ _ _ h
           obtain ⟨root,h₃,hroot,h⟩ := bind_success _ _ _ _ _ h
           obtain ⟨actual,h₄,hcheck,h⟩ := bind_success _ _ _ _ _ h
-          obtain ⟨_,h₅,hunit,hreturn⟩ := bind_success _ _ _ _ _ h
-          have final := pure_success _ _ _ _ hreturn
-          have unit := pure_success _ _ _ _ hunit
-          have last : h₄ = left := (final.2.trans unit.2).symm
+          change (pure true : WorkM Bool).run h₄ = (.ok answer,left) at h
+          have final := pure_success _ _ _ _ h
+          have last : h₄ = left := final.2.symm
           have kindBound : (value.getObjVal? "kind" >>= Json.getStr?) = .ok "leaf" := by
             simp only [beq_iff_eq] at isLeaf
             simp [kj,bind,Except.bind,k,isLeaf]
@@ -666,10 +665,9 @@ theorem check_acceptance (bytes : ByteArray) (answer : Bool) (work left : Nat)
             · split at h
               · rename_i isInstrument
                 obtain ⟨checked,middle,accepted,h⟩ := bind_success _ _ _ _ _ h
-                obtain ⟨_,after,unit,hreturn⟩ := bind_success _ _ _ _ _ h
-                have final := pure_success _ _ _ _ hreturn
-                have same := pure_success _ _ _ _ unit
-                have last : middle = left := (final.2.trans same.2).symm
+                change (pure true : WorkM Bool).run middle = (.ok answer,left) at h
+                have final := pure_success _ _ _ _ h
+                have last : middle = left := final.2.symm
                 have kindBound : (value.getObjVal? "kind" >>= Json.getStr?) = .ok "instrument" := by
                   simp only [beq_iff_eq] at isInstrument
                   simp [kj,bind,Except.bind,k,isInstrument]
@@ -679,10 +677,9 @@ theorem check_acceptance (bytes : ByteArray) (answer : Bool) (work left : Nat)
               · split at h
                 · rename_i isPureLeaf
                   obtain ⟨checked,middle,accepted,h⟩ := bind_success _ _ _ _ _ h
-                  obtain ⟨_,after,unit,hreturn⟩ := bind_success _ _ _ _ _ h
-                  have final := pure_success _ _ _ _ hreturn
-                  have same := pure_success _ _ _ _ unit
-                  have last : middle = left := (final.2.trans same.2).symm
+                  change (pure true : WorkM Bool).run middle = (.ok answer,left) at h
+                  have final := pure_success _ _ _ _ h
+                  have last : middle = left := final.2.symm
                   have kindBound : (value.getObjVal? "kind" >>= Json.getStr?) = .ok "pure-leaf" := by
                     simp only [beq_iff_eq] at isPureLeaf
                     simp [kj,bind,Except.bind,k,isPureLeaf]

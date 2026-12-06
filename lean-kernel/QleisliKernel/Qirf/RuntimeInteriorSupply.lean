@@ -37,10 +37,10 @@ private def pick {artifact catalogue context description graph implementations r
 
 private def selectChild {artifact catalogue context description graph implementations references prepared root requested checked native
     index cursor terminal} (paired : @Paired artifact catalogue context description graph implementations references prepared
-      root requested checked native index cursor terminal) (record : Nat) : WorkM (Nat × Native checked native) := do
+      root requested checked native index cursor terminal) (record : Nat) : WorkM (Nat × Native checked native) :=
   match paired with
   | .formal .. => throw .request
-  | .node node _ _ _ _ _ children =>
+  | .node node _ _ _ _ _ children => do
     let count := node.children.length
     exactWork (Exact.charge (16*(count+1)))
     let some found := pick record (count+1) children | throw .request

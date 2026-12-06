@@ -48,7 +48,10 @@ theorem power_output (child : Operator) (count : Nat)
 theorem power_unitary {n : Nat} {child : Operator}
     (h : UnitaryAt n child) (count : Nat) : UnitaryAt n (power child count) := by
   induction count with
-  | zero => simpa only [power,h.1] using identity_unitary n
+  | zero =>
+    change UnitaryAt n (identity child.inputWidth)
+    rw [h.1]
+    exact identity_unitary n
   | succ count ih => exact compose_unitary ih h
 
 theorem sequence_unitary {n : Nat} (children : List Operator)
@@ -129,7 +132,8 @@ theorem phase_unitary (interface : Interface) (n owner j k : Nat)
 theorem apply_identity_unitary (interface : Interface) (n : Nat)
     (hi : width interface.inputs = n) (ho : width interface.outputs = n) :
     UnitaryAt n (apply interface .identity []) := by
-  simpa only [apply,raw,hi,ho] using identity_unitary n
+  simp only [apply,raw,hi,ho]
+  exact identity_unitary n
 
 theorem apply_sequence_unitary (interface : Interface) (n : Nat) (children : List Operator)
     (hi : width interface.inputs = n) (ho : width interface.outputs = n)

@@ -127,20 +127,23 @@ structure Checked (tokens : List LocatedToken) where
   pattern : statement.pattern.isEmpty = false
   expression : statement.expression.isEmpty = false
 
-def read (tokens : List LocatedToken) : Except String (Checked tokens) := do
-  let first :: rest := tokens | throw "missing source let"
-  if keyword : first.text = "let" then
-    let binding ← cut "=" rest
-    let body ← cut ";" binding.suffix
-    let statement : Let := ⟨first,binding.leading,binding.delimiter,body.leading,body.delimiter,body.suffix⟩
-    if original : statement.render = first :: rest then
-      if pattern : statement.pattern.isEmpty = false then
-        if expression : statement.expression.isEmpty = false then
-          return ⟨statement,original,keyword,binding.spelling,body.spelling,pattern,expression⟩
-        else throw "missing original let expression"
-      else throw "missing original let pattern"
-    else throw "source let segmentation lost original tokens"
-  else throw "source statement is not a let"
+def read (tokens : List LocatedToken) : Except String (Checked tokens) :=
+  match tokens with
+  | first :: rest => do
+    if keyword : first.text = "let" then
+      let binding ← cut "=" rest
+      let body ← cut ";" binding.suffix
+      let statement : Let := ⟨first,binding.leading,binding.delimiter,body.leading,body.delimiter,body.suffix⟩
+      if original : statement.render = first :: rest then
+        if pattern : statement.pattern.isEmpty = false then
+          if expression : statement.expression.isEmpty = false then
+            return ⟨statement,original,keyword,binding.spelling,body.spelling,pattern,expression⟩
+          else throw "missing original let expression"
+        else throw "missing original let pattern"
+      else throw "source let segmentation lost original tokens"
+    else throw "source statement is not a let"
+  | [] => .error "missing source let"
+
 
 theorem Checked.originalTokens {tokens : List LocatedToken} (checked : Checked tokens) :
     checked.statement.render = tokens := checked.original

@@ -46,14 +46,14 @@ private def readLocal {artifact catalogue context description graph implementati
       match ← readIdentity site slot owner name with
       | .error reason => return ⟨false,.unidentified _ slot (some site) reason⟩
       | .ok identity =>
-        match need with
+        match demand : need with
         | none => return ⟨false,.partialSite _ owner name slot site identity.down .paths⟩
         | some required =>
           match ← readBare site slot owner name required identity.down with
           | .error reason => return ⟨false,.partialSite _ owner name slot site identity.down reason⟩
           | .ok binding =>
             have same := Option.some.inj (original.symm.trans binding.originalNode)
-            return ⟨true,same.symm ▸ Local.bare slot site required rfl binding⟩
+            return ⟨true,same.symm ▸ Local.bare slot site required (by first | exact demand | rfl) binding⟩
   | .requested .. => return ⟨false,.pending _ .meaning⟩
   | _ => return ⟨false,.pending _ .arguments⟩
 

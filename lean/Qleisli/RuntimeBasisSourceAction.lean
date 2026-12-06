@@ -52,7 +52,7 @@ theorem encode_row {input output rows table} (checked : rowsMatch input output r
         apply Qleisli.Exact.sum_map_congr
         intro code _
         by_cases target : table[code]?.getD 0 = physical
-        · simp only [target,if_true,encodeDigit,entries,and_true]
+        · simp only [target,ite_true,encodeDigit,entries,and_true]
         · simp [target,entries]
       _ = ((List.range input.labels.length).map fun column =>
           ((List.range (2^input.bits)).map fun code => entries code column).sum).sum :=

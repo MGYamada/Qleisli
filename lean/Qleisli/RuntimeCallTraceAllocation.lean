@@ -101,13 +101,13 @@ theorem allocation_correlated (parent child : Interface) (spectators : List Port
   have zero := high_bit row parent.frame.length rowBound
   simp only [Qleisli.Semantics.RawAction.event,localRow,sameSpectators]
   by_cases inside : row < 2^parent.frame.length
-  · simp only [if_pos inside,zero.mpr inside,Nat.mul_zero,Nat.add_zero,if_pos localBound]
+  · simp only [ite_eq_left inside,zero.mpr inside,Nat.mul_zero,Nat.add_zero,ite_eq_left localBound]
   · have nonzero : bit row parent.frame.length ≠ 0 := fun no => inside (zero.mp no)
     have outside : ¬ gather row (axes parent child.frame) +
         2^child.frame.length * bit row parent.frame.length < 2^child.frame.length := by
       have large := Nat.mul_le_mul_left (2^child.frame.length) (Nat.one_le_iff_ne_zero.mpr nonzero)
       omega
-    simp only [if_neg inside,if_neg outside]
+    simp only [ite_eq_right inside,ite_eq_right outside]
 
 #print axioms allocation_correlated
 end Qleisli.RuntimeCallTraceAllocation

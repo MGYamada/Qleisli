@@ -77,7 +77,8 @@ private theorem move_axis_slots (left right : Raw.State) (phis : List QuantumPhi
         rw [incoming]
         exact member)
     have suffix := ih (fun move member => occurs move (List.mem_cons_of_mem _ member))
-    simpa only [List.map_cons,List.flatMap_cons,axes,List.map_append] using List.rel_append firstSlots suffix
+    simp only [List.map_cons,List.flatMap_cons,axes,List.map_append]
+    exact List.rel_append firstSlots suffix
 
 /-- Witnessed spectator effects give the actual permutation slots in
 incoming owner order, even when the parked port has no physical axes. -/
@@ -128,7 +129,7 @@ theorem checked_spectator_wire_width {dependencies program block offset roles in
   have incoming : incomingWires branch.thenState.quantum.reference true move.1 = port.wires := by
     have located : branch.thenState.quantum.reference.live.find?
         (fun p => p.token == move.1.thenToken) = some port := found
-    simp only [incomingWires,if_true,located,Option.map_some,Option.getD_some]
+    simp only [incomingWires,ite_true,located,Option.map_some,Option.getD_some]
   exact (incoming_width branch.thenState.quantum branch.elseState.quantum branch.quantum true
     (RuntimeOriginalBranch.original_branch_phi_checks branch).1 valid move.1 actual).trans
       (congrArg List.length incoming)

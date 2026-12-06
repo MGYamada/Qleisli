@@ -201,10 +201,10 @@ def readMarkers {artifact catalogue owner description graph implementations refe
     (originals : Option (Σ scope, List (SourceOperation.Marker artifact.sources owner scope)))
     (prepared : @RuntimePreparedOperation.GraphPrepared artifact catalogue (.source owner) description graph implementations references)
     {root requested} (checked : RuntimeOperationTree.Checked prepared root requested) :
-    WorkM (Checked originals prepared checked) := do
+    WorkM (Checked originals prepared checked) :=
   match originals with
   | none => throw .request
-  | some ⟨scope,markers⟩ =>
+  | some ⟨scope,markers⟩ => do
     exactWork (Exact.charge (16*(markers.length+prepared.occurrences.length+description.nodes.length+1)^2))
     let tree ← NaturalAffine.witness (RuntimeOperationOccurrenceTree.read prepared)
     let entries ← (List.finRange markers.length).mapM (readEntry checked tree.val markers)

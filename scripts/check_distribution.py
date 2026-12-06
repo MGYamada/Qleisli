@@ -455,7 +455,7 @@ def validate(root, report_path, target_dir=None, *, keep_work=False, package_onl
                           sys.executable, source / "scripts/run_rust_tests.py", "--workers", "2",
                           "--offline", "--target-dir", target / "source-production",
                           "--record", artifacts / "logs/source-production/record.json", "--",
-                          "cargo", "+1.98.1", "test", "--all-targets"], source)
+                          "cargo", "+1.99.1", "test", "--all-targets"], source)
         commands.run(["cargo", "test", "--offline", "--all-targets", "--manifest-path",
                       "research/semantic-kernel/Cargo.toml", "--target-dir",
                       target / "source-research"], source)

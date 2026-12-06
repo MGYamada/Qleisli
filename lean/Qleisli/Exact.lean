@@ -191,7 +191,7 @@ theorem coefficient_add_preserves (x y z : Coefficient)
     subst z
     simp [rational, hx]
   · by_cases hy : y.numerator = 0
-    · simp [Coefficient.add, hx, hy, pure, Except.pure, bind, Except.bind] at ok
+    · simp [Coefficient.add, hx, hy, pure, Except.pure] at ok
       subst z
       simp [rational, hy]
     · simp [Coefficient.add, hx, hy] at ok
@@ -255,9 +255,10 @@ theorem basis_product (i j : Nat) (hi : i < 4) (hj : j < 4) :
   have hs : (Real.sqrt 2 : ℂ) * (Real.sqrt 2 : ℂ) = 2 := by
     norm_cast
     exact Real.mul_self_sqrt (by norm_num)
+  change basisWeight i * basisWeight j = _ * _ * basisWeight (i ^^^ j)
   interval_cases i <;> interval_cases j <;>
-    norm_num [basisWeight, Nat.xor, Complex.I_mul_I] <;>
-    ring_nf <;> simp [hs, pow_two, Complex.I_mul_I]; ring
+    norm_num [basisWeight, Complex.I_mul_I] <;>
+    ring_nf <;> (try simp [hs, pow_two, Complex.I_mul_I]); ring
 
 theorem multiplyTerm_preserves (x y acc z : Scalar) (i j : Nat) (hi : i < 4) (hj : j < 4)
     (ok : multiplyTerm x y acc (i,j) = .ok z) :

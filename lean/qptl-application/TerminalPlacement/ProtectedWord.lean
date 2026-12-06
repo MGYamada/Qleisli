@@ -355,7 +355,7 @@ theorem literal_compute (dependencies : List Dependency) {sourceBits dataBits au
   have project : gather output (List.range width) = output := by
     rw [Raw.Sector.gather_range,Nat.mod_eq_of_lt outputIn]
   simp only [Semantics.RawAction.step, Raw.computeStep, QleisliKernel.Semantics.Raw.computeStep,
-    enabled,List.all_nil,Bool.not_true,Bool.false_eq_true,if_false,List.length_map,List.length_range]
+    enabled,List.all_nil,Bool.not_true,Bool.false_eq_true,ite_false,List.length_map,List.length_range]
   change ((List.range (2^width)).map fun input =>
       if ((List.range (2^width)).map flip)[input]? == some (gather output (List.range width)) then
         amplitudes (scatter output (List.range width) input) *

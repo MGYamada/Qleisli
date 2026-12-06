@@ -122,8 +122,8 @@ theorem erase_reference (bits : Nat) (axes : List Nat) (outcome : Nat) (map : Ma
     intro index _
     simp only [Function.comp_apply,Bool.and_eq_true,beq_iff_eq]
     by_cases h : gather (index % 2^bits) axes = outcome ∧ gather (index % 2^bits) kept = index / 2^bits
-    · simp only [h,and_self,if_true,Exact.scalar_one_meaning]
-    · simp only [h,if_false,Exact.scalar_zero_meaning]
+    · simp only [h,and_self,ite_true,Exact.scalar_one_meaning]
+    · simp only [h,ite_false,Exact.scalar_zero_meaning]
   have entryEq := Exact.matrix_entry_of_meanings _ _ _ _ row col hr hc meaning
   have positive : 0 < 2^bits := by positivity
   have divided : (row*2^bits+col) / 2^bits = row := by

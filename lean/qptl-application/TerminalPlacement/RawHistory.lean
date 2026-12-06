@@ -201,7 +201,7 @@ theorem TerminalErasure.run_weighted {frame : List Nat} {events : List Event}
       rw [← runHistories_singleton,runHistories_append,runHistories_singleton,head]
       simp [runHistories,List.mapM_map,Function.comp_def,groupRun,bind,Option.bind]
     · rw [groupSum]
-      simpa only [expected,TerminalErasure.basisWrites,List.append_assoc] using
+      simpa only [expected,axes,kept,remaining,TerminalErasure.basisWrites,List.append_assoc] using
         sum_erasure frame wires frameUnique wireUnique inside
           (fun row => history.operator row columnLeft) (fun row => history.operator row columnRight)
           (fun outcome row => weight ((history.values ++ written output outcome) ++ rest.basisWrites row))
@@ -586,7 +586,7 @@ theorem readout_original_word {bytes capacity}
     | some recorded => simpa [lookup] using placed
   have lookback := Qirf.RuntimeNamedFrameAxes.wireLookup state.locations (List.mem_of_getElem? stored)
   have axis : state.locations.idxOf location = state.raw.frame.idxOf wire :=
-    (List.getElem?_inj (List.idxOf_lt_length_of_mem (List.mem_of_getElem? stored)) distinct).mp
+    (List.Nodup.getElem?_inj (List.idxOf_lt_length_of_mem (List.mem_of_getElem? stored)) distinct).mp
       (lookback.trans stored.symm)
   rw [axis]
   apply measured_lookup

@@ -461,8 +461,9 @@ theorem Original.action {sources caller} {event : SourceRuntimeContext.ComputedE
       .ok (StructuralXor.targetUpdate original.width label toggle, value) := by
   dsimp only
   rw [original.compiled.evaluates, Option.getD_some]
+  have action := checked.action label value valid nonzero
   cases originalValue : predicate original.compiled.clauses label <;>
-    simpa only [originalValue] using checked.action label value valid nonzero
+    simp only [originalValue] at action <;> exact action
 
 #print axioms compile_work
 #print axioms Compiled.evaluates

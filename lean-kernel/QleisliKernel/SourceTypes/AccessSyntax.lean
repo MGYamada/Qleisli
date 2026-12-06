@@ -134,13 +134,16 @@ structure Argument (tokens : List LocatedToken) where
   selection : Selection
   selectionRead : readSelection selector = .ok selection
 
-def readArgument (tokens : List LocatedToken) : Except String (Argument tokens) := do
-  let marker :: owner :: selector := tokens | throw "incomplete original access argument"
-  if ownerName : identifier owner.text = true then
-    match roleRead : readRole marker, selectionRead : readSelection selector with
-    | .ok role, .ok selection => return ⟨marker,owner,selector,rfl,role,roleRead,ownerName,selection,selectionRead⟩
-    | .error error, _ | _, .error error => throw error
-  else throw "original access requires a lexical owner name"
+def readArgument (tokens : List LocatedToken) : Except String (Argument tokens) :=
+  match tokens with
+  | marker :: owner :: selector => do
+    if ownerName : identifier owner.text = true then
+      match roleRead : readRole marker, selectionRead : readSelection selector with
+      | .ok role, .ok selection => return ⟨marker,owner,selector,rfl,role,roleRead,ownerName,selection,selectionRead⟩
+      | .error error, _ | _, .error error => throw error
+    else throw "original access requires a lexical owner name"
+  | _ => .error "incomplete original access argument"
+
 
 inductive Callee (tokens : List LocatedToken) where
   | named (name : CallName.Name tokens)
@@ -177,17 +180,17 @@ inductive UnitSyntax (tokens : List LocatedToken) where
   | bound (token : LocatedToken) (original : tokens = [token])
       (name : String) (parsed : QuantumMoves.parse 65 [token.text] = .ok [.name name])
 
-def readUnitSyntax (tokens : List LocatedToken) : Except String (UnitSyntax tokens) := do
+def readUnitSyntax (tokens : List LocatedToken) : Except String (UnitSyntax tokens) :=
   match tokens with
   | [token] =>
     match parsed : QuantumMoves.parse 65 [token.text] with
-    | .ok [.name name] => return .bound token rfl name parsed
-    | _ => throw "ordinary Unit argument requires a lexical name or ()"
-  | [opening,closing] =>
+    | .ok [.name name] => .ok (.bound token rfl name parsed)
+    | _ => .error "ordinary Unit argument requires a lexical name or ()"
+  | [opening,closing] => do
     let written ← CallSyntax.readGroup [opening,closing]
     if empty : written.group.arguments = [] then return .literal written empty
     else throw "ordinary Unit argument requires a lexical name or ()"
-  | _ => throw "ordinary Unit argument requires a lexical name or ()"
+  | _ => .error "ordinary Unit argument requires a lexical name or ()"
 
 /-- A marker is contextual and must be followed by a lexical owner name. -/
 def startsAccess : List LocatedToken → Bool

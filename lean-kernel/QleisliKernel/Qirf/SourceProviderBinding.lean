@@ -30,16 +30,16 @@ inductive Bound (artifact : Artifact) (provider : StaticOperation.Provider artif
       (original : artifact.programs[index]? = some program) : Bound artifact provider (.pure index)
 
 def read (artifact : Artifact) (provider : StaticOperation.Provider artifact.sources) (subject : Subject) :
-    WorkM (Bound artifact provider subject) := do
+    WorkM (Bound artifact provider subject) :=
   match subject with
   | .pure index =>
     match original : artifact.programs[index]? with
     | none => throw .request
-    | some program => return .pure program original
+    | some program => pure (.pure program original)
   | .function index =>
     match original : artifact.entries[index]? with
     | none => throw .request
-    | some entry =>
+    | some entry => do
       let bytes := (artifact.sources.toList.map fun row => row.1.utf8ByteSize+row.2.utf8ByteSize).sum
       guard (artifact.sources.size ≤ 128 && bytes ≤ 1048576 && entry.sources.length ≤ 128) .limit
       guard (entry.implementationName.utf8ByteSize ≤ 4096) .limit

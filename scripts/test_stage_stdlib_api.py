@@ -52,6 +52,12 @@ class StdlibReference(unittest.TestCase):
             with self.subTest(page=page), self.assertRaisesRegex(PacketError, "duplicate or private"):
                 public_declarations(page)
 
+    def test_module_inventory_accepts_rewrapped_constraints(self):
+        page = self.output / "modules/std/structure.md"
+        page.write_text(page.read_text(encoding="utf-8").replace(
+            "    requires i < j, j < n", "        requires i < j,\n        j < n"), encoding="utf-8")
+        self.assertEqual(self.verify()["std::structure"], ["transpose_axes"])
+
     def test_signature_rejects_an_incomplete_clause_or_a_printed_body(self):
         header = "pub static fn previous[const n: Nat]() -> Nat\n    requires n >= 1, n <= 8"
         template = "## previous (public)\n\n```qli\n{}\n```\n"

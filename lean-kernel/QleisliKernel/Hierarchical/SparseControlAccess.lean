@@ -189,11 +189,15 @@ private theorem support_fold_result (left right : Nat → Coefficient) (indices 
       have unchanged : referenceStep sum.val.val (left index) (right index) = .ok sum.val.val :=
         zeroOperand_value sum (left index) (right index) (by simp [hasZeroOperand,empty])
       simpa only [List.foldlM_cons, unchanged, bind, Except.bind] using ih sum work restOK
-    · have processed : (do
+    · have parts : support left (index :: rest) = (index,left index) :: support left rest := by
+        unfold support
+        rw [List.filterMap_cons]
+        simp [empty]
+      rw [parts] at ok
+      have processed : (do
           let next ← dotStep sum (left index) (right index)
           (support left rest).foldlM (fun sum (k, a) => dotStep sum a (right k)) next).run work =
-          (.ok output,leftWork) := by
-        simpa only [support,List.filterMap_cons,empty, ↓reduceIte,List.foldlM_cons] using ok
+          (.ok output,leftWork) := ok
       obtain ⟨next,middle,step,tail⟩ := bind_success _ _ _ _ _ processed
       have advanced := dotStep_result sum next (left index) (right index) _ _ step
       simpa only [List.foldlM_cons,advanced,bind,Except.bind] using ih next middle tail

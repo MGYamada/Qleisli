@@ -43,7 +43,7 @@ class CIActions(unittest.TestCase):
         block = producer.split('    - name: ' + name + '\n')[1].split('    - name: ')[0]
         script = textwrap.dedent(block.split('      run: |\n')[1])
         for profile, command in [
-            ('latest', 'cargo +1.98.1 clippy --locked --all-targets -- -D warnings'),
+            ('latest', 'cargo +1.99.1 clippy --locked --all-targets -- -D warnings'),
             ('msrv', 'python3 scripts/run_msrv.py clippy --locked --all-targets -- -D warnings'),
         ]:
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
@@ -183,11 +183,11 @@ class CIActions(unittest.TestCase):
 
     def test_rust_toolchain_adapter_preserves_arguments_and_default_scope(self):
         cases = [
-            ('1.98.1', 'rustfmt clippy', '', 'false'),
+            ('1.99.1', 'rustfmt clippy', '', 'false'),
             ('1.85.0', 'clippy', '', 'false'),
             ('1.85.0', '', 'x86_64-apple-darwin', 'false'),
-            ('1.98.1', '', '', 'false'),
-            ('1.98.1', '', '', 'true'),
+            ('1.99.1', '', '', 'false'),
+            ('1.99.1', '', '', 'true'),
             ("compiler path/$(touch injected); 'quoted'", 'rustfmt clippy',
              "target path/$(touch injected); 'quoted'", 'true'),
         ]
@@ -218,7 +218,7 @@ class CIActions(unittest.TestCase):
         self.assertNotIn('continue-on-error', shared)
 
     def test_rust_toolchain_adapter_rejects_bad_inputs_and_propagates_each_failure(self):
-        valid = dict(TOOLCHAIN='1.98.1', COMPONENTS='', TARGET='', SET_DEFAULT='true')
+        valid = dict(TOOLCHAIN='1.99.1', COMPONENTS='', TARGET='', SET_DEFAULT='true')
         for change in (dict(TOOLCHAIN=''), dict(SET_DEFAULT=''), dict(SET_DEFAULT='unknown')):
             with self.subTest(change=change):
                 result, rows, _ = self.traced_shell('rust-toolchain', 'rustup', valid | change)
@@ -230,18 +230,18 @@ class CIActions(unittest.TestCase):
                                                      fail_at=failed_call, code=31)
                 self.assertEqual(result.returncode, 31, result.stderr)
                 self.assertEqual(len(rows), failed_call)
-                self.assertEqual(rows[0]['argv'], ['toolchain', 'install', '1.98.1', '--profile', 'minimal'])
+                self.assertEqual(rows[0]['argv'], ['toolchain', 'install', '1.99.1', '--profile', 'minimal'])
                 if failed_call == 2:
-                    self.assertEqual(rows[1]['argv'], ['default', '1.98.1'])
+                    self.assertEqual(rows[1]['argv'], ['default', '1.99.1'])
 
     def test_rust_toolchain_callers_preserve_configuration_and_preparation_order(self):
         expected = {
             'check-macos-source': ('1.85.0', '', 'x86_64-apple-darwin', 'false'),
-            'check-interop': ('1.98.1', '', '', 'false'),
-            'check-lean-kernel': ('1.98.1', '', '', 'false'),
-            'check-distribution-package': ('1.98.1', '', '', 'true'),
-            'check-qleisli': ('1.98.1', '', '', 'true'),
-            'check-stdlib-api': ('1.98.1', '', '', 'true'),
+            'check-interop': ('1.99.1', '', '', 'false'),
+            'check-lean-kernel': ('1.99.1', '', '', 'false'),
+            'check-distribution-package': ('1.99.1', '', '', 'true'),
+            'check-qleisli': ('1.99.1', '', '', 'true'),
+            'check-stdlib-api': ('1.99.1', '', '', 'true'),
             'stable-companion-host': ('1.85.0', '', '', 'true'),
         }
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
@@ -277,20 +277,20 @@ class CIActions(unittest.TestCase):
                 self.assertNotIn('rustup default', block)
                 if name == 'check-lean-kernel':
                     self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
-                                    block.index('cargo +1.98.1 fetch'))
-                    self.assertLess(block.index('cargo +1.98.1 fetch'),
+                                    block.index('cargo +1.99.1 fetch'))
+                    self.assertLess(block.index('cargo +1.99.1 fetch'),
                                     block.index('uses: ./.github/actions/native-runtime'))
                 else:
                     self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
                                     block.index('uses: ./.github/actions/cargo-archives'))
                 if name == 'check-distribution-package':
                     self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
-                                    block.index('cargo +1.98.1 fetch'))
-                    self.assertLess(block.index('cargo +1.98.1 fetch'),
+                                    block.index('cargo +1.99.1 fetch'))
+                    self.assertLess(block.index('cargo +1.99.1 fetch'),
                                     block.index('scripts/check_distribution.py'))
                 if name in ('check-lean-kernel', 'check-distribution-package'):
                     fetch = [step for step in re.split(r'(?m)^      - ', block)
-                             if 'cargo +1.98.1 fetch' in step]
+                             if 'cargo +1.99.1 fetch' in step]
                     self.assertEqual(len(fetch), 1)
                     self.assertNotIn('        if:', fetch[0])
 
@@ -468,7 +468,7 @@ class CIActions(unittest.TestCase):
         self.assertIn('components: ${{ steps.profile.outputs.components }}', producer)
         self.assertIn('enabled: ${{ inputs.cache }}', producer)
         self.assertIn('value: ${{ steps.cargo-cache.outputs.status }}', producer)
-        for profile, version, components in [('latest', '1.98.1', 'rustfmt clippy'), ('msrv', '1.85.0', 'clippy')]:
+        for profile, version, components in [('latest', '1.99.1', 'rustfmt clippy'), ('msrv', '1.85.0', 'clippy')]:
             for partition in ('differential', 'remaining'):
                 with tempfile.TemporaryDirectory() as directory:
                     output = Path(directory) / 'outputs'
@@ -505,8 +505,8 @@ class CIActions(unittest.TestCase):
             self.assertFalse(output.exists())
 
     def test_cache_keys_and_status_preserve_all_six_callers(self):
-        versions = {'check-macos-source': '1.85.0', 'check-interop': '1.98.1',
-                    'check-lean-kernel': '1.98.1', 'check-distribution-package': '1.98.1'}
+        versions = {'check-macos-source': '1.85.0', 'check-interop': '1.99.1',
+                    'check-lean-kernel': '1.99.1', 'check-distribution-package': '1.99.1'}
         for name, version in versions.items():
             block = job(name)
             self.assertEqual(block.count('uses: ./.github/actions/cargo-archives'), 1)

@@ -358,20 +358,19 @@ theorem evaluate_pure_access_refines {dependencies program block}
         At start (start+count) (.pure inner) ∧ OrdinaryAligned callOrdinary callOrdinary (.pure inner) ∧ certifies inner)
     (leafLaw : ∀ scope node, AccessLeaf node → certifies node →
       PureStepLaw node (evaluate scope prior (.pure node)) inputs domain inherited)
-    (scope : List Edge) (node : Node dependencies program block) (checked : certifies node) :
-    PureStepLaw node (evaluatePureAccess evaluate prior scope node) inputs domain inherited := by
-  revert checked
-  cases node with
-  | @exclusive program block sources caller start count access sourceEvent suspended before activeAfter activeRetired
-      interval opening occurrence closing inner callOrdinary =>
-    intro checked
+    (scope : List Edge) (node : Node dependencies program block) :
+    certifies node → PureStepLaw node (evaluatePureAccess evaluate prior scope node) inputs domain inherited :=
+  match node with
+  | .exclusive occurrence closing inner callOrdinary => fun checked => by
     obtain ⟨aligned,location,ordinary,childChecked⟩ := innerReceipt occurrence closing inner callOrdinary checked
     exact exclusive_step_refines occurrence closing inner callOrdinary location aligned ordinary _ inputs domain inherited
-      (evaluate_pure_access_refines evaluate prior inputs domain inherited certifies innerReceipt leafLaw
+      (evaluate_pure_access_refines evaluate prior inputs domain inherited certifies @innerReceipt leafLaw
         (scope ++ [.exclusive prior.length]) inner childChecked)
-  | _ => exact leafLaw scope _ trivial
-termination_by sizeOf node
-decreasing_by decreasing_tactic
+  | .primitive .. | .structural .. | .register .. | .basis ..
+  | .computed .. | .certifiedComputed .. | .structuralComputed ..
+  | .workspace .. | .named .. | .operation .. | .rectangularOperation ..
+  | .transform .. | .selection .. => by exact leafLaw scope _ trivial
+termination_by structural node
 
 private theorem apply_selected_with_spectators {Reference : Type}
     {frame selected spectators : List Nat}

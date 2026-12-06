@@ -58,7 +58,7 @@ theorem owner_code_support {roles state checked} (output : @Frame roles state ch
   have different : ¬ (actual.layout.labels[digit]? == some coordinate) = true :=
     fun equal => missing (beq_iff_eq.mp equal)
   change scalar (if actual.layout.labels[digit]? == some coordinate then Scalar.one else Scalar.zero) = 0
-  rw [if_neg different]
+  rw [ite_eq_right different]
   exact Qleisli.Exact.scalar_zero_meaning
 
 /-- Physical padding for any one actual owner has zero support in the full
