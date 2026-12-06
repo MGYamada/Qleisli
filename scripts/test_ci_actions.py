@@ -137,6 +137,21 @@ class CIActions(unittest.TestCase):
                 self.assertIn('path: ${{ runner.temp }}/release-evidence/' + name, step)
         self.assertIn('audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}', job('check-qleisli'))
 
+    def test_v031_host_matrix_uses_approved_routes_and_same_run_inputs(self):
+        selection = job('v031-companion-routes')
+        for expected in ("needs.changes.outputs.product == '0.3.1'", "github.ref == 'refs/tags/v0.3.1'",
+                         "github.ref == 'refs/heads/main' && inputs.release_readiness",
+                         "scripts/qualify_v031_host.py --matrix"):
+            self.assertIn(expected, selection)
+        producer = job('v031-companion-host')
+        self.assertIn("matrix: ${{ fromJSON(needs.v031-companion-routes.outputs.matrix) }}", producer)
+        self.assertIn("distribution-package-${{ github.sha }}-${{ github.run_attempt }}", producer)
+        self.assertIn("release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}", producer)
+        self.assertIn("name: v031-companion-host-${{ matrix.route }}-${{ github.sha }}-${{ github.run_attempt }}", producer)
+        readiness = job('release-readiness')
+        self.assertIn("pattern: v031-companion-host-*-${{ github.sha }}-${{ github.run_attempt }}", readiness)
+        self.assertIn("check-qleisli, v031-companion-host]", readiness)
+
     def test_v031_release_producers_select_only_the_reviewed_pair(self):
         for name, script in (('check-qleisli', 'check_qleisli_sources.py'),
                              ('check-stdlib-api', 'stage_stdlib_api.py')):
@@ -278,6 +293,7 @@ class CIActions(unittest.TestCase):
             'check-qleisli': ('1.99.1', '', '', 'true'),
             'check-stdlib-api': ('1.99.1', '', '', 'true'),
             'stable-companion-host': ('1.85.0', '', '', 'true'),
+            'v031-companion-host': ('1.99.1', '', '', 'true'),
         }
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertEqual(workflow.count('uses: ./.github/actions/rust-toolchain'), len(expected))
@@ -296,6 +312,12 @@ class CIActions(unittest.TestCase):
                                     block.index('rustup target add --toolchain 1.85.0'))
                     self.assertLess(block.index('rustup target add --toolchain 1.85.0'),
                                     block.index('scripts/qualify_stable_companion.py'))
+                    continue
+                if name == 'v031-companion-host':
+                    self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
+                                    block.index('rustup target add --toolchain 1.99.1'))
+                    self.assertLess(block.index('rustup target add --toolchain 1.99.1'),
+                                    block.index('scripts/qualify_v031_host.py'))
                     continue
                 if name in ('check-qleisli', 'check-stdlib-api'):
                     driver = 'check_qleisli_sources' if name == 'check-qleisli' else 'stage_stdlib_api'

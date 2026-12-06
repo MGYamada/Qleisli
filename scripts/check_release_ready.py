@@ -572,6 +572,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     # a caller or the environment is validated before it reaches any receipt.
     base_ref = resolve_requirements_commit(root, base_ref)
     if version == "0.3.1":
+        from qualify_v031_host import JOB as HOST_JOB, verify_host_receipts
         from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
         from stable_readiness import approved_next_requirements, previous_next_pair, verify_next_main
 
@@ -589,12 +590,15 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
         needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
         site_job = needs.pop(SITE_JOB, {})
         maintained_job = needs.pop(MAINTAINED_JOB, {})
+        host_job = needs.pop(HOST_JOB, {})
         needs.pop("check-stable-companion", None)
         files = receipts(directory, needs, context, snapshot)
         _, _, kernels = verify_producer_artifacts(root, files, context, version, snapshot, constitution, V031_IDENTITIES)
         distribution = files["check-distribution"]
         stdlib = verify_site(root, directory, site_job, context, approved, distribution, snapshot)
         verify_maintained_pair(directory, maintained_job, context, stdlib, snapshot, kernels["x86_64-unknown-linux-gnu"])
+        hosts = verify_host_receipts(directory, host_job, context, approved, stdlib,
+                                    kernels["x86_64-unknown-linux-gnu"], snapshot)
         record = dict(format="qleisli.v031-pre-tag-pair", version=1, context=context, product_version=version,
                       requirements_base=base_ref, requirements_sha256=digest(approved), approval_commit=approval_commit,
                       companion_commit=stdlib["companion_commit"], companion_lock_sha256=stdlib["companion_lock_sha256"],
@@ -605,6 +609,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
                           "linux_checker": kernels["x86_64-unknown-linux-gnu"],
                           "apple_silicon_checker": kernels["aarch64-apple-darwin"],
                           "maintained_audit": maintained_job["outputs"]["audit_sha256"],
+                          "host_receipts": digest(json.dumps(hosts, sort_keys=True).encode()),
                           "site_manifest": site_job["outputs"]["site_manifest_sha256"],
                       })
         if context["event"] == "push":
@@ -644,6 +649,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     companion_job = needs.pop("check-stable-companion", {})
     needs.pop("check-versioned-site", None)
     needs.pop("check-qleisli", None)
+    needs.pop("v031-companion-host", None)
     files = receipts(directory, needs, context, snapshot)
     crate_bytes, crate, kernels = verify_producer_artifacts(root, files, context, version, snapshot, result, identities)
     pre_tag = None

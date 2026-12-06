@@ -301,7 +301,7 @@ def verify_crate(root, crate, compiler, candidate):
 
 
 @contextmanager
-def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, names):
+def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, names, *, rust_target=None):
     crate_sha, kernel_sha = file_digest(crate), file_digest(kernel)
     verify_crate(root, crate, compiler, candidate)
     require(clean_candidate(companion)["commit"] == pin["commit"],
@@ -323,8 +323,8 @@ def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, na
         materialize(archive, "", tools)
         lockfile = tools / "Cargo.lock"
         require(lockfile.read_bytes() == original_lock, "archived companion lock differs")
-        target = work / "target"
-        env = dict(os.environ, QLEISLI_KERNEL=str(kernel), CARGO_TARGET_DIR=str(target))
+        target_dir = work / "target"
+        env = dict(os.environ, QLEISLI_KERNEL=str(kernel), CARGO_TARGET_DIR=str(target_dir))
         env.pop("GH_TOKEN", None)
         env.pop("GITHUB_TOKEN", None)
         cargo = ["cargo", "--config", "patch.crates-io.qleisli.path=" + json.dumps(str(package))]
@@ -338,16 +338,17 @@ def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, na
         rustc = subprocess.check_output(["rustc", "-vV"], text=True, env=env).strip()
         host = rustc.split("host: ")[1].splitlines()[0]
         metadata = json_object(subprocess.check_output(
-            [*cargo, "metadata", "--locked", "--format-version=1", "--filter-platform", host],
+            [*cargo, "metadata", "--locked", "--format-version=1", "--filter-platform", rust_target or host],
             cwd=tools, env=env), "linked companion packages")
         linked = [item for item in metadata["packages"] if item["name"] == "qleisli"]
         require(len(linked) == 1 and linked[0]["version"] == compiler and linked[0]["source"] is None
                 and Path(linked[0]["manifest_path"]) == package / "Cargo.toml",
                 "companion did not resolve to the candidate crate")
-        subprocess.run([*cargo, "build", "--locked", *(arg for name in names for arg in ("--bin", name))],
+        target_args = ["--target", rust_target] if rust_target else []
+        subprocess.run([*cargo, "build", "--locked", *target_args, *(arg for name in names for arg in ("--bin", name))],
                        cwd=tools, env=env, check=True)
         require(file_digest(lockfile) == linked_lock_sha, "companion lock changed during the locked Cargo build")
-        binaries = target / "debug"
+        binaries = (target_dir / rust_target if rust_target else target_dir) / "debug"
         tool_shas = {name: file_digest(binaries / name) for name in names}
         identity = dict(candidate=candidate, crate_sha256=crate_sha, kernel_sha256=kernel_sha,
                         companion_commit=pin["commit"], companion_lock_sha256=pin["lock_sha256"],

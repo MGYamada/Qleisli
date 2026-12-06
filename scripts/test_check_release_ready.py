@@ -150,6 +150,59 @@ class MaintainedPair(unittest.TestCase):
                     verify(receipt(dict(audit, **changes)))
 
 
+class V031HostReceipts(unittest.TestCase):
+    def test_requires_every_approved_route_and_the_exact_checked_pair(self):
+        from check_v031_first_use import EXECUTION, PROJECT, SOURCE
+        from qualify_v031_host import approved_routes, verify_host_receipts
+
+        approved = encoded(dict(host_routes=["linux-x86_64"]))
+        for names in ([], ["linux-x86_64", "linux-x86_64"], ["macos-unqualified"]):
+            with self.subTest(names=names), self.assertRaisesRegex(PacketError, "approved v0.3.1 host routes"):
+                approved_routes(encoded(dict(host_routes=names)))
+        context = dict(commit="a" * 40, tree="b" * 40, attempt="2", run_id="9",
+                       event="workflow_dispatch", repository="MGYamada/Qleisli")
+        pair = dict(candidate=dict(commit=context["commit"], tree=context["tree"], clean=True),
+                    crate_sha256="1" * 64, companion_commit="c" * 40, companion_lock_sha256="2" * 64,
+                    linked_lock_sha256="3" * 64, tools=dict(qlirgo="4" * 64), kernel_sha256="5" * 64)
+        stdlib = dict(pair, effective_std=dict(version="0.3.1", manifest_sha256="sha256:" + "6" * 64))
+        observation = dict(executables_sha256={"qleisli": "7" * 64, "qlirgo": "4" * 64, "qleisli-kernel": "5" * 64},
+                           effective_std=stdlib["effective_std"], native_requests=2,
+                           sources={"Qlirgo.toml": checker.digest(PROJECT.encode()), "src/main.qli": checker.digest(SOURCE.encode())},
+                           missing_checker=["qleisli", "qlirgo"], execution=EXECUTION)
+        record = dict(format="qleisli.v031-host-first-use", version=1, product_version="0.3.1",
+                      status="passed", context=context, route="linux-x86_64", gatekeeper="not-applicable",
+                      pair=pair, first_use=observation)
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary)
+            host = evidence / f"v031-companion-host-linux-x86_64-{context['commit']}-{context['attempt']}"
+            host.mkdir()
+            receipt = host / "first-use.json"
+            receipt.write_bytes(encoded(record))
+
+            def verify(*, job="success", routes=approved, kernel="5" * 64):
+                return verify_host_receipts(evidence, dict(result=job), context, routes,
+                                            stdlib, kernel, checker.Snapshot())
+
+            self.assertEqual(verify(), {"linux-x86_64": checker.digest(encoded(record))})
+            for kwargs, diagnostic in (
+                (dict(job="skipped"), "missing successful same-run"),
+                (dict(routes=encoded(dict(host_routes=["linux-x86_64", "macos-arm64"]))), "approved routes"),
+                (dict(kernel="0" * 64), "different distribution checker"),
+            ):
+                with self.subTest(kwargs=kwargs), self.assertRaisesRegex(PacketError, diagnostic):
+                    verify(**kwargs)
+            for changes, diagnostic in (
+                (dict(context=dict(context, attempt="1")), "wrong qualification context"),
+                (dict(pair=dict(pair, companion_lock_sha256="0" * 64)), "wrong companion_lock_sha256"),
+                (dict(first_use=dict(observation, native_requests=0)), "incomplete first-use"),
+                (dict(first_use=dict(observation, missing_checker=["qleisli"])), "incomplete first-use"),
+            ):
+                with self.subTest(changes=changes):
+                    receipt.write_bytes(encoded(dict(record, **changes)))
+                    with self.assertRaisesRegex(PacketError, diagnostic):
+                        verify()
+
+
 class SyntheticRelease(unittest.TestCase):
     def test_stable_does_not_accept_a_beta_only_requirements_base(self):
         self.write('Cargo.toml', b'[package]\nname="qleisli"\nversion="0.3.0"\n')
@@ -196,12 +249,15 @@ class SyntheticRelease(unittest.TestCase):
                         checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=wrong_ref))
                     site_job = dict(result="success", outputs=dict(site_manifest_sha256="1" * 64))
                     maintained_job = dict(result="success", outputs=dict(audit_sha256="2" * 64))
+                    host_job = dict(result="success")
+                    host_receipts = {"macos-arm64": "8" * 64}
                     pre_tag = self.evidence / "v0.3.1-pre-tag-pair.json"
                     outputs = self.evidence / "step-output"
                     self.env.update(GITHUB_EVENT_NAME=event, GITHUB_REF=right_ref)
                     self.refresh_receipts(version="0.3.1", protocol="qleisli.native-result 4")
                     extra_jobs = {
                         "check-versioned-site": site_job, "check-qleisli": maintained_job,
+                        "v031-companion-host": host_job,
                     }
                     env = dict(env, GITHUB_REF=right_ref, RELEASE_V031_PAIR_OUTPUT=str(pre_tag),
                                GITHUB_OUTPUT=str(outputs))
@@ -213,6 +269,7 @@ class SyntheticRelease(unittest.TestCase):
                             patch("check_constitution.check_constitution", return_value=self.constitution_result()), \
                             patch("release_site_readiness.verify_site", return_value=stdlib) as site, \
                             patch("release_site_readiness.verify_maintained_pair") as maintained, \
+                            patch("qualify_v031_host.verify_host_receipts", return_value=host_receipts) as hosts, \
                             patch("stable_readiness.previous_next_pair") as retained:
                         if event == "workflow_dispatch":
                             proof_files = self.payloads["check-lean"]
@@ -237,6 +294,7 @@ class SyntheticRelease(unittest.TestCase):
                             main["object"]["sha"] = self.head
                             site.reset_mock()
                             maintained.reset_mock()
+                            hosts.reset_mock()
                         with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
                             checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
                         site.assert_called_once()
@@ -247,6 +305,10 @@ class SyntheticRelease(unittest.TestCase):
                             maintained_job, checker.hosted_context(self.root, env), stdlib,
                         ))
                         self.assertEqual(maintained.call_args.args[5], checker.digest(b"SYNTHETIC NOT EXECUTABLE"))
+                        hosts.assert_called_once()
+                        self.assertEqual(hosts.call_args.args[1:5], (
+                            host_job, checker.hosted_context(self.root, env), requirements, stdlib,
+                        ))
                         if event == "workflow_dispatch":
                             retained.assert_not_called()
                             record = json.loads(pre_tag.read_bytes())
@@ -254,6 +316,8 @@ class SyntheticRelease(unittest.TestCase):
                             self.assertEqual(record["approval_commit"], approved)
                             self.assertEqual(record["requirements_sha256"], checker.digest(requirements))
                             self.assertEqual(record["artifacts_sha256"]["site_manifest"], "1" * 64)
+                            self.assertEqual(record["artifacts_sha256"]["host_receipts"],
+                                             checker.digest(json.dumps(host_receipts, sort_keys=True).encode()))
                             self.assertEqual(record["artifacts_sha256"]["distribution"],
                                              checker.digest(distribution["distribution.json"]))
                             for key in ("apple_silicon_checker", "linux_checker"):

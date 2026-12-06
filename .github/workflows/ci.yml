@@ -1148,10 +1148,113 @@ jobs:
           path: ${{ runner.temp }}/companion.json
           if-no-files-found: error
 
+  v031-companion-routes:
+    needs: changes
+    if: needs.changes.outputs.product == '0.3.1' && (github.ref == 'refs/tags/v0.3.1' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_readiness))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      matrix: ${{ steps.routes.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the approved host routes
+        id: routes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
+        run: |
+          routes=$(python3 scripts/qualify_v031_host.py --matrix)
+          echo "matrix=$routes" >> "$GITHUB_OUTPUT"
+
+  v031-companion-host:
+    needs: [v031-companion-routes, check-distribution-package, check-lean-kernel]
+    if: needs.v031-companion-routes.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      issues: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.v031-companion-routes.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the tested Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+          set-default: 'true'
+      - name: Prepare the selected companion target
+        env:
+          RUST_TARGET: ${{ matrix.companion_target }}
+        run: |
+          rustup target add --toolchain 1.99.1 "$RUST_TARGET"
+          if [[ "$RUST_TARGET" == x86_64-unknown-linux-musl ]]; then
+            sudo apt-get update
+            sudo apt-get install -y musl-tools
+          fi
+      - name: Install the pinned Lean toolchain for the macOS source route
+        if: matrix.kernel == 'source'
+        uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v031-package
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: matrix.kernel == 'linux-gnu-archive'
+        with:
+          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v031-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Check first use of the approved candidate pair
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
+          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
+          PACKAGE_REPORT_SHA256: ${{ needs.check-distribution-package.outputs.package_sha256 }}
+          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
+          ROUTE: ${{ matrix.route }}
+          KERNEL_ROUTE: ${{ matrix.kernel }}
+        run: |
+          commit=$(python3 scripts/check_qleisli_sources.py --approved-release-pair --pin)
+          companion="$RUNNER_TEMP/first-use-qlirgo"
+          git init "$companion"
+          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
+          git -C "$companion" checkout --detach FETCH_HEAD
+          native=()
+          if [[ "$KERNEL_ROUTE" == linux-gnu-archive ]]; then
+            native=(--native-evidence "$RUNNER_TEMP/v031-native")
+          fi
+          python3 scripts/qualify_v031_host.py --route "$ROUTE" --companion "$companion" \
+            --package-report "$RUNNER_TEMP/v031-package/qleisli-distribution.json" "${native[@]}" \
+            --output "$RUNNER_TEMP/first-use.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v031-companion-host-${{ matrix.route }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/first-use.json
+          if-no-files-found: error
+
   release-readiness:
     # A later gate: never make a producer depend on its own aggregate result.
     if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
-    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site, check-qleisli]
+    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site, check-qleisli, v031-companion-host]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1184,6 +1287,12 @@ jobs:
         with:
           name: maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence/maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Download the same-run v0.3.1 host receipts
+        if: needs.changes.outputs.product == '0.3.1'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: v031-companion-host-*-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence
       - name: Require exact-commit scoped readiness
         id: readiness
         env:
