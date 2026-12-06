@@ -1,12 +1,14 @@
 # Installing Qleisli
 
-[Qleisli v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0) is
-the current stable release. To check or run a `.qli` program, install two
-matching executables. The `qleisli` CLI reads projects, includes the
+To check or run a `.qli` program, install two executables from the same
+version. The `qleisli` CLI reads projects, includes the
 standard library, and runs the reference simulator. The native
 `qleisli-kernel` verifies each program before execution.
 
-## Install the stable release
+See the [latest stable release](https://github.com/MGYamada/Qleisli/releases/latest)
+and select its version below.
+
+## Install v0.3.0
 
 1. With Cargo and Rust 1.85 or later, install the exact CLI version.
    Cargo installs the CLI into its binary directory, normally
@@ -80,7 +82,28 @@ cargo build --locked --bin qleisli &&
 
 Run [the first project](first-qubit.md#prepare-and-measure) in the same shell.
 
-## v0.3.1 candidate routes
+## Install v0.3.1
+
+On Linux x86_64 with glibc, install the CLI from crates.io.
+
+```sh
+cargo install qleisli --version '=0.3.1' --locked
+```
+
+Download the GNU/Linux checker and its SHA-256 file from
+[Qleisli v0.3.1](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.1).
+Verify the checksum before extracting it, then set `QLEISLI_KERNEL` to
+the absolute path of the extracted `bin/qleisli-kernel`.
+
+On Apple Silicon and Intel Mac, keep Gatekeeper enabled and use this checkout
+with the [source build instructions](#build-from-source).
+
+```sh
+git clone --branch v0.3.1 --single-branch https://github.com/MGYamada/Qleisli.git qleisli-0.3.1
+cd qleisli-0.3.1
+```
+
+## v0.3.1 companion routes
 
 The v0.3.1 release checks use the exact Qleisli package and the pinned qlirgo
 source and lockfile. The companion supplies four commands: `qlirgo`,
@@ -89,9 +112,9 @@ Qleisli. It is selected separately from the companion commands.
 
 | Host | Qleisli CLI and checker | Companion target in pre-publication checks |
 | --- | --- | --- |
-| Linux x86_64 with glibc | Install the CLI from the candidate crate. Verify the SHA-256 of the GNU/Linux checker archive before extracting it and selecting its checker. | `x86_64-unknown-linux-musl` |
-| macOS Apple Silicon | Build the CLI and the checker from the exact candidate checkout on arm64. Keep Gatekeeper enabled. | `aarch64-apple-darwin` |
-| macOS Intel | Build the CLI and the checker from the exact candidate checkout on x86_64. Keep Gatekeeper enabled. | `x86_64-apple-darwin` |
+| Linux x86_64 with glibc | Install the v0.3.1 CLI and GNU/Linux checker. | `x86_64-unknown-linux-musl` |
+| macOS Apple Silicon | Build both tools from the v0.3.1 tag with Gatekeeper enabled. | `aarch64-apple-darwin` |
+| macOS Intel | Build both tools from the v0.3.1 tag with Gatekeeper enabled. | `x86_64-apple-darwin` |
 
 The Linux companion target uses musl. The separately selected GNU checker
 requires a glibc host. The paired macOS installer is scheduled for v0.3.2.

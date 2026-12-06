@@ -12,7 +12,7 @@ contracts. Its Rust frontend produces IR checked independently by a native
 Lean verifier. Human-written and AI-generated programs use the same checks.
 Qleisli is [pronounced exactly like Kleisli](docs/src/reference/project-identity.md).
 
-**Current stable release: [v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0).**
+**[Latest stable release](https://github.com/MGYamada/Qleisli/releases/latest).**
 
 Follow the [installation guide](docs/src/learn/install.md) to install the
 versioned `qleisli` CLI and select its matching native checker. Then try

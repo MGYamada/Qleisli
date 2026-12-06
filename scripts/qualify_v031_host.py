@@ -3,6 +3,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import platform

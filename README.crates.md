@@ -13,10 +13,10 @@ frontend and independent native Lean verifier support small reference simulation
 Package version: **0.3.1**.
 Package, executable and Rust library name: **`qleisli`**.
 
-The [stable v0.3.0 release](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0)
-provides matching native verifier archives for Linux x86_64 and Apple Silicon.
-Install the CLI with Cargo, then set `QLEISLI_KERNEL` to the absolute path
-of the matching checker from the release archive.
+Follow the [v0.3.1 installation guide](https://mgyamada.github.io/Qleisli/v0.3.1/learn/install.html#install-v031).
+On Linux x86_64 with glibc, install `qleisli` with Cargo and select the
+matching v0.3.1 checker from the release archive. On Apple Silicon and
+Intel Mac, build both tools from the v0.3.1 source tag.
 
 ## Edition
 

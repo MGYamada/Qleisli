@@ -6,6 +6,7 @@ in disposable repositories. Actual constitutional proof verification has its own
 live tests; this suite neither fabricates human admission nor runs Lean builds.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+from contextlib import redirect_stdout
 import copy
 import io
 import json
@@ -169,6 +170,27 @@ class MaintainedPair(unittest.TestCase):
 
 
 class V031HostReceipts(unittest.TestCase):
+    def test_matrix_cli_emits_the_approved_ci_routes(self):
+        import qualify_v031_host as host
+
+        approved = encoded(dict(host_routes=["linux-x86_64", "macos-arm64", "macos-x86_64"]))
+        candidate = dict(commit="a" * 40, tree="b" * 40, clean=True)
+        output = io.StringIO()
+        with patch.object(sys, "argv", [host.__file__, "--matrix"]), \
+                patch.object(host, "approved_next_requirements", return_value=approved), \
+                patch.object(host, "clean_candidate", return_value=candidate), \
+                patch.object(host, "reviewed_next_scope"), patch.object(host, "approved_next_companion"), \
+                redirect_stdout(output):
+            self.assertEqual(host.main(), 0)
+
+        routes = json.loads(output.getvalue())["include"]
+        self.assertEqual(
+            [(row["route"], row["runner"], row["kernel"]) for row in routes],
+            [("linux-x86_64", "ubuntu-24.04", "linux-gnu-archive"),
+             ("macos-arm64", "macos-15", "source"),
+             ("macos-x86_64", "macos-15-intel", "source")],
+        )
+
     def test_requires_every_approved_route_and_the_exact_checked_pair(self):
         from check_v031_first_use import EXECUTION, PROJECT, SOURCE
         from qualify_v031_host import approved_routes, verify_host_receipts
