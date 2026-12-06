@@ -118,14 +118,24 @@ class CIActions(unittest.TestCase):
         self.assertNotIn('deploy-pages@', site)
         self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)
 
-    def test_v031_readiness_receives_the_exact_site_attempt(self):
+    def test_v031_readiness_receives_the_exact_site_and_audit_attempt(self):
         readiness = job('release-readiness')
-        self.assertIn('check-stable-companion, check-versioned-site]', readiness)
-        step = readiness.split('Download the same-run versioned site and its API receipts\n')[1]
-        step = step.split('      - name:', 1)[0]
-        self.assertIn("if: needs.changes.outputs.product == '0.3.1'", step)
-        self.assertIn('name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}', step)
-        self.assertIn('path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}', step)
+        needs = re.search(r'(?m)^    needs: \[([^\]]+)\]$', readiness)
+        self.assertIsNotNone(needs)
+        self.assertTrue({'check-stable-companion', 'check-versioned-site', 'check-qleisli'}.issubset(
+            item.strip() for item in needs[1].split(',')))
+        for label, artifact in (
+            ('versioned site and its API receipts', 'versioned-site'),
+            ('maintained source audit', 'maintained-qleisli'),
+        ):
+            with self.subTest(artifact=artifact):
+                step = readiness.split(f'Download the same-run {label}\n', 1)[1]
+                step = step.split('      - name:', 1)[0]
+                name = artifact + '-${{ github.sha }}-${{ github.run_attempt }}'
+                self.assertIn("if: needs.changes.outputs.product == '0.3.1'", step)
+                self.assertIn(f'name: {name}', step)
+                self.assertIn('path: ${{ runner.temp }}/release-evidence/' + name, step)
+        self.assertIn('audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}', job('check-qleisli'))
 
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.
