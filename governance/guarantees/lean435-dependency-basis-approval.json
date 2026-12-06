@@ -1,0 +1,52 @@
+{
+  "format": "qleisli.scoped-guarantee-dependency-basis-approval",
+  "version": 1,
+  "issue": "https://github.com/MGYamada/Qleisli/issues/469",
+  "approver": "Masahiko G. Yamada",
+  "basis": "The exact Lean revision and five additional declaration origins reviewed in the Codex chat.",
+  "human_transcript": "既存保証の本番検証基盤に含めてよいです",
+  "guarantees": [
+    "QS-QLV1-OWNERSHIP-2026-01",
+    "QS-QLV1-SCOPE-2026-01"
+  ],
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "lean_commit": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+  "allowed_origin_pairs": [
+    {
+      "declaration": "Int.instLinearOrderPackage",
+      "module": "Init.Data.Int.Package"
+    },
+    {
+      "declaration": "Std.LinearOrderPackage.toLinearPreorderPackage",
+      "module": "Init.Data.Order.PackageFactories"
+    },
+    {
+      "declaration": "Std.LinearPreorderPackage.toPreorderPackage",
+      "module": "Init.Data.Order.PackageFactories"
+    },
+    {
+      "declaration": "Std.PreorderPackage.toBEq",
+      "module": "Init.Data.Order.PackageFactories"
+    },
+    {
+      "declaration": "String.length",
+      "module": "Init.Data.String.Length"
+    }
+  ],
+  "current_inputs": {
+    "lean/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
+    "lean-kernel/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
+    "lean/lake-manifest.json": "48acce1c3eeb2ebbc55343d99c685f87c75c1c7aff0074233b976f9b248d503f",
+    "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28"
+  },
+  "extractor": {
+    "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtractLean435.lean",
+    "sha256": "4800a4c66ebd2050f8b126d6d1f3709656f925fa45bf6e36a1ffa8828d0e55ad"
+  },
+  "reviewed_observations": {
+    "technical_review_sha256": "bb57f9b2757b698c3c71559177ef0c374e1fbc914491d8d44a4a5ebec93f06a7",
+    "independent_meaning_declarations": 292,
+    "protected_bindings": 27,
+    "basis": "Boolean integer equality and character count preserve their checked meanings."
+  }
+}

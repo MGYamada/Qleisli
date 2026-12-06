@@ -200,7 +200,7 @@ def exact_records(planned, actual):
     require(set(planned) == ALLOWED and actual == planned, "planned five-record bytes changed after validation")
 
 
-def verify_extraction(root, data, stderr):
+def verify_extraction(root, data, stderr, *, profile=continuity.RAW_FORMAT):
     """Preserve fixed admitted meanings while refreshing the current closure.
 
     The current snapshot includes changing checker implementation dependencies;
@@ -212,8 +212,9 @@ def verify_extraction(root, data, stderr):
     proposal = guarantees.json_object(guarantees.checked_file(root,
         guarantees.PROPOSAL_PATH, guarantees.PROPOSAL_SHA256), "admitted guarantee proposal")
     archive = guarantees.historical_sources(root, proposal)
-    baseline = continuity.baseline(root, archive)
-    for path, digest in ((continuity.RAW_EXTRACTOR, continuity.RAW_EXTRACTOR_SHA256),
+    baseline = continuity.baseline(root, archive, lean435=profile == continuity.LEAN435_FORMAT)
+    extractor, _ = continuity.raw_extraction(profile)
+    for path, digest in ((extractor["path"], extractor["sha256"]),
                          (continuity.RAW_REVIEW, continuity.RAW_REVIEW_SHA256)):
         continuity.checked_file(root, path, digest)
     reviewed = continuity.decompressed(continuity.checked_file(root,
@@ -235,8 +236,13 @@ def complete_fixed_results(results):
     require(all(type(row.get("exit_code")) is int and row["exit_code"] == 0 for row in results.values()), "failed or skipped fixed proof stage")
 
 
-def lean_version(output):
-    require(re.fullmatch(rb"Lean \(version 4\.30\.0, [^\r\n]+\)\r?\n", output) is not None, "actual Lean toolchain differs from pinned version")
+def lean_version(output, *, profile=continuity.RAW_FORMAT):
+    if profile == continuity.LEAN435_FORMAT:
+        revision = continuity.LEAN435_COMMIT.encode()
+        pattern = rb"Lean \(version 4\.35\.0, [^\r\n]+, commit " + revision + rb", [^\r\n]+\)\r?\n"
+    else:
+        pattern = rb"Lean \(version 4\.30\.0, [^\r\n]+\)\r?\n"
+    require(re.fullmatch(pattern, output) is not None, "actual Lean toolchain differs from pinned version")
 
 
 def cumulative(head, *, ref=None):
@@ -274,10 +280,18 @@ def execute(argv, cwd, stdout, stderr, limit):
         return process.returncode, "timeout"
 
 
-def proposed(current, ledger, revision, audit_bytes, schema_bytes, results, extraction):
-    require(current["continuity"]["format"] == continuity.RAW_FORMAT, "unsupported current proof profile")
+def proposed(current, ledger, revision, audit_bytes, schema_bytes, results, extraction, *, profile=None):
+    current_profile = current["continuity"]["format"]
+    require(current_profile in continuity.RAW_FORMATS, "unsupported current proof profile")
+    profile = current_profile if profile is None else profile
+    extractor, argv = continuity.raw_extraction(profile)
     fresh = copy.deepcopy(current)
+    binding = fresh["continuity"]
+    binding["format"] = profile
     validation = fresh["validation"]
+    if profile == continuity.LEAN435_FORMAT:
+        binding["dependency_basis"] = continuity.lean435_approval_ref()
+        validation["lean_toolchain"] = continuity.LEAN435_TOOLCHAIN
     alpha = copy.deepcopy(validation["observed_native_build"])
     validation["source_revision"] = revision
     validation["files"][SCHEMA] = sha(schema_bytes)
@@ -286,7 +300,8 @@ def proposed(current, ledger, revision, audit_bytes, schema_bytes, results, extr
     validation["commands"][1]["seconds"] = results["main"]["seconds"]
     fresh["binding_review"]["command"]["seconds"] = results["binding"]["seconds"]
     fresh["continuity"]["source_revision_sha256"] = revision["sha256"]
-    fresh["continuity"]["extractor"] = dict(path=continuity.RAW_EXTRACTOR, sha256=continuity.RAW_EXTRACTOR_SHA256)
+    binding["extractor"] = extractor
+    binding["command"] = dict(argv=argv, cwd="lean", exit_code=0)
     fresh["continuity"]["raw_transport"] = continuity.raw_transport_record()
     snapshot = compress_extraction(extraction)
     require(fresh["continuity"]["stdout"]["path"] == SNAPSHOT and
@@ -346,7 +361,8 @@ def main():
             run(label, ".", [sys.executable, *argv])
         (output / "cumulative-preflight.json").write_bytes(encoded(cumulative(args.source_commit, ref=hosted["GITHUB_REF"])))
         run("lean-version", "lean-kernel", ["lake", "env", "lean", "--version"])
-        lean_version((output / "lean-version/stdout").read_bytes())
+        profile = current["continuity"]["format"]
+        lean_version((output / "lean-version/stdout").read_bytes(), profile=profile)
         run("registry", ".", [sys.executable, "scripts/check_schema_registry.py", "--write", "--report", str(output / "registry-report.json"), "--command-output-dir", str(output / "registry-commands")])
         audit_bytes = (output / "registry-report.json").read_bytes()
         audit = json.loads(audit_bytes)
@@ -361,10 +377,11 @@ def main():
         results = {}
         for label, cwd, argv, reference in FIXED:
             if label == "extract":
+                _, argv = continuity.raw_extraction(profile)
                 results[label] = run(label, cwd, argv, kernel=kernel)
                 extraction = (output / label / "stdout").read_bytes()
                 report["extraction_projection"] = verify_extraction(ROOT, extraction,
-                    (output / label / "stderr").read_bytes())
+                    (output / label / "stderr").read_bytes(), profile=profile)
             else:
                 results[label] = run(label, cwd, argv, (ROOT / reference).read_bytes(), kernel)
         complete_fixed_results(results)

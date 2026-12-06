@@ -145,6 +145,13 @@ reviews and fresh
 extraction. This profile does not itself enable a new opcode or establish
 source, decoder, native compiler or runtime preservation.
 
+The [Lean 4.35.0 dependency basis approval](guarantees/lean435-dependency-basis-approval.json)
+records the Guardian's decision in [#469](https://github.com/MGYamada/Qleisli/issues/469).
+The current Raw/Basis profile fixes the approved Lean revision, the dependency
+manifests and the five additional declaration origins. It checks fresh extraction
+against the original admitted baseline with the same protected meanings and
+original-subject bindings.
+
 Changes to the checker or workflow remain subject to review. This implementation
 does not complete constitutional CI, prove a Fundamental Theorem, or implement
 an automated Article IX correction path. A valid human rectification would need

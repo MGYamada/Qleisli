@@ -310,8 +310,9 @@ def validate_audit_record(data, revision, manifest_sha):
         require(type(command["diagnostics"]) is str, "invalid recorded audit diagnostics")
 
 
-def validate_evidence(root, proposal, *, record=None, archive=None):
+def validate_evidence(root, proposal, *, record=None, archive=None, toolchain=TOOLCHAIN):
     current_record = record is not None
+    require(current_record or toolchain == TOOLCHAIN, "historical evidence requires the admitted toolchain")
     if record is None:
         evidence = proposal["evidence"]["validation_record"]
         record = json_object(checked_file(root, VALIDATION_PATH, evidence["sha256"]), "guarantee evidence")
@@ -321,7 +322,7 @@ def validate_evidence(root, proposal, *, record=None, archive=None):
     require(audit_path in ({AUDIT_PATH, CURRENT_AUDIT_PATH} if current_record else {AUDIT_PATH}), "unexpected build/audit record path")
     fixed = dict(format="qleisli.initial-guarantee-evidence", version=1,
                  status="checked-current-evidence" if current_record else "checked-candidate-evidence", edition="2026",
-                 lean_toolchain=TOOLCHAIN, build_and_audit_record=audit_path, axioms=AXIOMS)
+                 lean_toolchain=toolchain, build_and_audit_record=audit_path, axioms=AXIOMS)
     require_fields({key: record[key] for key in fixed}, fixed, "guarantee evidence")
     for field in ("scope", "native_binary_note"):
         nonempty_text(record[field], field)
@@ -352,8 +353,7 @@ def validate_evidence(root, proposal, *, record=None, archive=None):
         require(archive["revision"] == revision, "historical source archive differs from the reviewed source revision")
         require(proposal["source_binding"]["sha256"] == revision["sha256"], "proposal source binding is stale")
     manifest = json_object(files[REGISTRY_PATH], "schema registry")
-    # Evidence in this profile uses the explicitly admitted Lean toolchain.
-    registry.verify_manifest(manifest, registry.manifest_export(manifest), revision, toolchain=TOOLCHAIN)
+    registry.verify_manifest(manifest, registry.manifest_export(manifest), revision, toolchain=toolchain)
     validate_audit_record(files[audit_path], revision, record["files"][REGISTRY_PATH])
     validate_review(root, read_file if archive is None else archive["reader"], check_sources=not current_record)
     return record
@@ -450,8 +450,12 @@ def validate_current(root, proposal, archive, *, data=None):
     # The original source manifest remains an immutable historical record.
     # Actual current meanings are bound by fixed identity or checked Basis transport;
     # source formatting and theorem proof-body changes need not repin history.
+    binding = current["continuity"]
+    toolchain = TOOLCHAIN
+    if type(binding) is dict and binding.get("format") == continuity.LEAN435_FORMAT:
+        toolchain = continuity.checked_lean435_basis(root)["toolchain"]
     for name in ("lean/lean-toolchain", "lean-kernel/lean-toolchain"):
-        require(read_file(root, name).decode("utf-8").strip() == TOOLCHAIN,
+        require(read_file(root, name).decode("utf-8").strip() == toolchain,
                 "the admitted semantic baseline requires the recorded Lean/Std toolchain; toolchain changes need reviewed transport support")
     binding_review = current["binding_review"]
     exact_keys(binding_review, {"source", "stdout", "stderr", "command"}, "elaborated binding review")
@@ -466,8 +470,8 @@ def validate_current(root, proposal, archive, *, data=None):
                    dict(argv=BINDING_ARGV, cwd="lean", exit_code=0, stdout=BINDING_STDOUT, stderr=BINDING_STDERR),
                    "binding review command")
     duration(command["seconds"], "binding review command")
-    record = validate_evidence(root, proposal, record=current["validation"])
-    continuity.validate(root, current["continuity"], record["source_revision"], archive)
+    record = validate_evidence(root, proposal, record=current["validation"], toolchain=toolchain)
+    continuity.validate(root, binding, record["source_revision"], archive)
     return record
 
 
