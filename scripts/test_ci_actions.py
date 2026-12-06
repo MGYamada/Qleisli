@@ -144,6 +144,10 @@ class CIActions(unittest.TestCase):
                 producer = job(name)
                 self.assertIn("needs.changes.outputs.product != '0.3.1'", producer)
                 self.assertIn("github.ref == 'refs/tags/v0.3.1'", producer)
+                self.assertIn("needs.check-lean-kernel.result == 'success'", producer)
+                self.assertIn("name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}", producer)
+                self.assertIn("RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}", producer)
+                self.assertIn("scripts/check_release_ready.py --select-release-linux-checker", producer)
                 self.assertIn('RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}', producer)
                 self.assertIn('pair_args=(--approved-release-pair)', producer)
                 self.assertIn('scripts/check_qleisli_sources.py --pin "${pair_args[@]}"', producer)
@@ -327,7 +331,7 @@ class CIActions(unittest.TestCase):
 
     def test_maintained_qleisli_audit_uses_the_same_run_package(self):
         block = job('check-qleisli')
-        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn('needs: [changes, check-distribution-package, check-lean-kernel]', block)
         self.assertIn("needs.changes.outputs.profile == 'full'", block)
         self.assertIn("github.event_name == 'pull_request'", block)
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", block)
@@ -338,7 +342,7 @@ class CIActions(unittest.TestCase):
 
     def test_stdlib_api_does_not_depend_on_lint_and_retains_the_bound_artifact(self):
         block = job('check-stdlib-api')
-        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn('needs: [changes, check-distribution-package, check-lean-kernel]', block)
         self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
         self.assertIn('distribution-package-${{ github.sha }}-${{ github.run_attempt }}', block)
         self.assertIn('scripts/check_qleisli_sources.py --pin', block)

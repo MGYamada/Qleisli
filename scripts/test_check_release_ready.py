@@ -25,6 +25,7 @@ import check_release_ready as checker
 import ci_rust_artifacts as rust_artifacts
 import ci_source_checks as source_checks
 import test_ci_rust_artifacts as rust_test
+from check_distribution import File
 from check_ratification_packet import PacketError, ROOT
 
 SCRIPT = ROOT / 'scripts/check_release_ready.py'
@@ -103,6 +104,7 @@ class MaintainedPair(unittest.TestCase):
         stdlib = dict(package_report_sha256="c" * 64, crate_sha256="d" * 64,
                       companion_commit="e" * 40, companion_version="0.3.1",
                       companion_lock_sha256="f" * 64, linked_lock_sha256="1" * 64,
+                      kernel_sha256="7" * 64,
                       effective_std=dict(version="0.3.1", manifest_sha256="2" * 64))
         audit = dict(format="qleisli.maintained-source-audit", version=1, status="passed",
                      product_version="0.3.1", context=context, **stdlib,
@@ -119,12 +121,17 @@ class MaintainedPair(unittest.TestCase):
                 return dict(result="success", outputs=dict(audit_sha256=checker.digest(raw)))
 
             job = receipt(audit)
-            verify_maintained_pair(evidence, job, context, stdlib, checker.Snapshot())
+            def verify(producer, reference=stdlib):
+                verify_maintained_pair(evidence, producer, context, reference, checker.Snapshot(), "7" * 64)
+
+            verify(job)
+            with self.assertRaisesRegex(PacketError, "same-run Linux distribution checker"):
+                verify(job, dict(stdlib, kernel_sha256="8" * 64))
             with self.assertRaisesRegex(PacketError, "missing checked same-run"):
-                verify_maintained_pair(evidence, {"result": "skipped"}, context, stdlib, checker.Snapshot())
+                verify({"result": "skipped"})
             receipt(dict(audit, status="failed"))
             with self.assertRaisesRegex(PacketError, "trusted producer digest"):
-                verify_maintained_pair(evidence, job, context, stdlib, checker.Snapshot())
+                verify(job)
             for changes, diagnostic in (
                 ({"version": True}, "unknown or failed"),
                 ({"product_version": "0.3.0"}, "unknown or failed"),
@@ -136,11 +143,11 @@ class MaintainedPair(unittest.TestCase):
                 ({"companion_version": "0.3.0"}, "different companion_version"),
                 ({"companion_lock_sha256": "3" * 64}, "different companion_lock_sha256"),
                 ({"linked_lock_sha256": "3" * 64}, "different linked_lock_sha256"),
+                ({"kernel_sha256": "3" * 64}, "same-run Linux distribution checker"),
                 ({"effective_std": dict(version="0.3.0")}, "different effective_std"),
             ):
                 with self.subTest(changes=changes), self.assertRaisesRegex(PacketError, diagnostic):
-                    verify_maintained_pair(evidence, receipt(dict(audit, **changes)), context, stdlib,
-                                           checker.Snapshot())
+                    verify(receipt(dict(audit, **changes)))
 
 
 class SyntheticRelease(unittest.TestCase):
@@ -239,6 +246,7 @@ class SyntheticRelease(unittest.TestCase):
                         self.assertEqual(maintained.call_args.args[1:4], (
                             maintained_job, checker.hosted_context(self.root, env), stdlib,
                         ))
+                        self.assertEqual(maintained.call_args.args[5], checker.digest(b"SYNTHETIC NOT EXECUTABLE"))
                         if event == "workflow_dispatch":
                             retained.assert_not_called()
                             record = json.loads(pre_tag.read_bytes())
@@ -375,6 +383,21 @@ class SyntheticRelease(unittest.TestCase):
     def directory(self, job):
         return self.evidence / f'release-receipt-{job}-{self.head}-2'
 
+    def test_select_v031_linux_checker_from_the_exact_attempt(self):
+        self.write("Cargo.toml", b'[package]\nname="qleisli"\nversion="0.3.1"\n')
+        self.head = self.commit()
+        self.refresh_receipts(version="0.3.1", protocol=checker.V031_IDENTITIES["native_protocol"])
+        receipt = self.needs["check-lean-kernel"]["outputs"]["release_receipt_sha256"]
+        output = self.evidence / "selected"
+        env = dict(self.env, RELEASE_KERNEL_RECEIPT_SHA256=receipt)
+        with self.assertRaisesRegex(PacketError, "differs from trusted producer digest"):
+            checker.select_release_linux_checker(self.root, self.evidence, output,
+                                                 dict(env, RELEASE_KERNEL_RECEIPT_SHA256="0" * 64))
+        self.assertFalse(output.exists())
+        checker.select_release_linux_checker(self.root, self.evidence, output, env)
+        self.assertEqual(output.read_bytes(), b"SYNTHETIC NOT EXECUTABLE")
+        self.assertEqual(output.stat().st_mode & 0o777, 0o755)
+
     def refresh_receipts(self, *, version="0.3.0-alpha", protocol=checker.IDENTITIES["native_protocol"]):
         self.env['GITHUB_SHA'] = self.head
         self.context = checker.hosted_context(self.root, self.env)
@@ -413,6 +436,7 @@ class SyntheticRelease(unittest.TestCase):
                 package_version=version, target=target, bundle_manifest_sha256=checker.digest(payload['manifest.json']),
                 archive_script_sha256=self.ref('scripts/archive_lean_kernel.py')['sha256']))
             name = f'qleisli-kernel-{version}-{target}.tar.gz'
+            payload['bin/qleisli-kernel'] = File(payload['bin/qleisli-kernel'], 0o755)
             raw = archive(payload, name[:-7] + '/')
             self.payloads[job] = {name: raw, name+'.sha256': f'{checker.digest(raw)}  {name}\n'.encode()}
         for job in checker.SUITES:

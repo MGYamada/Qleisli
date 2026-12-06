@@ -631,13 +631,16 @@ jobs:
         run: python3 scripts/ci_distribution.py --package "$RUNNER_TEMP/distribution-evidence/qleisli-distribution.json"
 
   check-qleisli:
-    needs: [changes, check-distribution-package]
+    needs: [changes, check-distribution-package, check-lean-kernel]
     if: >-
+      always() && !cancelled() && needs.changes.result == 'success' &&
+      needs.check-distribution-package.result == 'success' &&
       needs.changes.outputs.profile == 'full' &&
       ((needs.changes.outputs.product != '0.3.1' &&
       (github.event_name == 'pull_request' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main'))) ||
       (needs.changes.outputs.product == '0.3.1' &&
+      needs.check-lean-kernel.result == 'success' &&
       ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
       (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
     runs-on: ubuntu-latest
@@ -658,8 +661,25 @@ jobs:
         with:
           toolchain: '1.99.1'
           set-default: 'true'
-      - name: Prepare the audited checker from this checkout
+      - name: Prepare the runtime for the companion tools
         uses: ./.github/actions/native-runtime
+        with:
+          prepare: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && 'false' || 'true' }}
+      - name: Download the same-run Linux checker receipt
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pair-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Select the verified Linux distribution checker
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        env:
+          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
+          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
+        run: |
+          python3 -B scripts/check_release_ready.py --select-release-linux-checker \
+            --evidence "$RUNNER_TEMP/pair-native" --output "$RUNNER_TEMP/release-pair-kernel"
+          echo "QLEISLI_KERNEL=$RUNNER_TEMP/release-pair-kernel" >> "$GITHUB_ENV"
       - name: Download this run's checked candidate package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -696,14 +716,17 @@ jobs:
           if-no-files-found: warn
 
   check-stdlib-api:
-    needs: [changes, check-distribution-package]
+    needs: [changes, check-distribution-package, check-lean-kernel]
     if: >-
+      always() && !cancelled() && needs.changes.result == 'success' &&
+      needs.check-distribution-package.result == 'success' &&
       needs.changes.outputs.profile == 'full' &&
       ((needs.changes.outputs.product != '0.3.1' &&
       (github.event_name == 'pull_request' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) ||
       (github.event_name == 'workflow_dispatch' && inputs.release_readiness))) ||
       (needs.changes.outputs.product == '0.3.1' &&
+      needs.check-lean-kernel.result == 'success' &&
       ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
       (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
     runs-on: ubuntu-latest
@@ -724,8 +747,25 @@ jobs:
         with:
           toolchain: '1.99.1'
           set-default: 'true'
-      - name: Prepare the audited checker from this checkout
+      - name: Prepare the runtime for the companion tools
         uses: ./.github/actions/native-runtime
+        with:
+          prepare: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && 'false' || 'true' }}
+      - name: Download the same-run Linux checker receipt
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pair-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Select the verified Linux distribution checker
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        env:
+          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
+          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
+        run: |
+          python3 -B scripts/check_release_ready.py --select-release-linux-checker \
+            --evidence "$RUNNER_TEMP/pair-native" --output "$RUNNER_TEMP/release-pair-kernel"
+          echo "QLEISLI_KERNEL=$RUNNER_TEMP/release-pair-kernel" >> "$GITHUB_ENV"
       - name: Download this run's checked candidate package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

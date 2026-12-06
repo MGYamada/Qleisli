@@ -1092,7 +1092,9 @@ profiles, native archives, and complete package and source evidence from the
 successful full producer jobs. It compares the site's producer digest, both
 API receipts, the approved companion pin and the joined distribution receipt.
 It checks the original crate digest and the bundled std manifest and
-module bytes against the stdlib API receipt. A mismatched package or site
+module bytes against the stdlib API receipt. The maintained source audit and
+stdlib reference use the checker from the tested Linux distribution archive.
+Their receipts must identify that exact checker. A mismatched package or site
 blocks readiness for the pair.
 
 On a pre-tag v0.3.1 run, the gate checks that the candidate is still the tip of
