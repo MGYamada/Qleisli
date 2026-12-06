@@ -21,6 +21,7 @@ products used by the library and its tests before building.
 
 ```sh
 lake exe cache get Mathlib.CategoryTheory.CommSq Mathlib.CategoryTheory.Monoidal.Category \
+  Mathlib.CategoryTheory.Monoidal.Braided.Basic Mathlib.CategoryTheory.Monoidal.Types.Basic \
   Mathlib.CategoryTheory.Preadditive.Mat Mathlib.Data.Complex.Basic Mathlib.Data.Matrix.Block \
   Mathlib.LinearAlgebra.Matrix.Kronecker Mathlib.NumberTheory.Cyclotomic.PrimitiveRoots Mathlib.Tactic.NormNum
 ```
@@ -77,6 +78,61 @@ Here `f ≫ g` applies `f` first. In the column-matrix model its value is
 the Gram equation on the input. Unitarity also requires the equation on the
 output. The `qptl` tactic uses local hypotheses and structural rules for these
 properties. Lean checks the resulting proof.
+
+## Symmetric monoidal coherence
+
+Import `QPTL.Coherence` or the full `QPTL` umbrella. In `QPTL.Coherence`,
+`Word L` is a parenthesized tree of labels and units. An `Expr X Y` is a
+typed structural isomorphism built from `id`, `comp` (first argument first),
+`tensor`, `assoc`, `left`, `right`, `swap` and `inv`. For an assignment
+`F : L → C`, `f.eval F` uses the structural isomorphisms of the chosen
+Mathlib symmetric monoidal category.
+
+These recursive definitions are marked `noncomputable` to keep Lean's
+generated partial runtime helpers out of the audited library. The kernel
+still reduces the equations, as the `rfl` computations below illustrate.
+This API is intended for proofs and does not provide a native permutation
+evaluator.
+
+`X.Pos a` is the type of occurrences of label `a` in `X`. The wiring
+`f.perm a` maps input occurrences bijectively to output occurrences of the
+same label. Left and right injections track which copy is which, even if
+the two subtrees are identical. For example, `swap_ne_id a` distinguishes
+the swap of two copies of `a` from their identity.
+
+```lean
+import QPTL.Coherence
+
+open CategoryTheory QPTL.Coherence
+open QPTL.Coherence.Expr
+
+example {L C : Type*} [Category C] [MonoidalCategory C] [SymmetricCategory C]
+    (F : L → C) (X Y : Word L) :
+    (swap X Y).inv.eval F = (swap Y X).eval F := by
+  apply coherence
+  funext b
+  apply Equiv.ext
+  rintro (_ | _) <;> rfl
+```
+
+- [`coherence`](QPTL/Coherence/Soundness.lean) proves equality of evaluations
+  from equality of wirings for arbitrary target universes. The proof extracts
+  one occurrence, moves it to the front on both sides, and recurses on the
+  remaining wires. [The extraction square](QPTL/Coherence/Factor.lean) tracks
+  both the evaluated map and the residual permutation. Unit-only trees
+  contract canonically.
+- [`separates` and `universal_iff`](QPTL/Coherence/Separation.lean) give the
+  converse for universal equality. The cartesian category of small types
+  suffices, with each label interpreted by its source occurrences. A single
+  arbitrary target or assignment can identify different wirings.
+- [`realize`](QPTL/Coherence/Realization.lean) proves existence of an expression
+  for every `Wiring X Y`, without a decidable equality assumption on labels.
+  [`FreeHom.wiringEquiv`](QPTL/Coherence/Free.lean) identifies the quotient
+  by universal equality with these wirings. The inverse uses classical choice.
+
+The [examples](QPTLTests/Coherence.lean) include the triangle and the
+three-wire braid relation. The result concerns structural isomorphisms only.
+It makes no claim about arbitrary gates, source lowering or resource semantics.
 
 ## Working with encodings and coherent sums
 
