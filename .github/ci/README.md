@@ -1050,19 +1050,36 @@ fresh tag-run producers. An expired or mismatched record fails the gate.
 
 ### v0.3.1 requirements approval
 
-For v0.3.1 the gate requires two exact Git commits from trusted caller
-configuration, both distinct from the release candidate. The requirements
-base holds `release/v0.3.1-requirements.json`.
+The v0.3.1 gate accepts pre-tag requests from `main` and tag evidence for
+`v0.3.1`. Caller configuration selects two exact Git commits, each distinct
+from the release candidate. The requirements base holds
+`release/v0.3.1-requirements.json`.
 The separate `QLEISLI_RELEASE_APPROVAL_COMMIT` holds
 `release/v0.3.1-requirements-approval.json` with format
 `qleisli.stable-requirements-approval` and schema version 1. The record
 binds the product version, requirements base and SHA-256 to the
-`approved-before-release` decision, the maintainer and the attributable
-GitHub comment. The maintainer supplies that decision and configures the
-trusted inputs. The gate reads the two immutable blobs and checks the binding.
-Candidate working-tree copies and the historical v0.3.0 post-release decision
-cannot satisfy it. The v0.3.1 candidate and companion qualification policy
-remains tracked in [#703](https://github.com/MGYamada/Qleisli/issues/703).
+`approved-before-release` decision by the repository owner. The gate reads
+both immutable blobs and checks the linked comment through the GitHub API.
+The standalone owner comment uses the exact statement below with the selected
+commit and digest substituted.
+
+```text
+Approve Qleisli v0.3.1 release requirements `<commit>` with SHA-256 `<digest>`.
+```
+
+The reviewed criteria explicitly select `strict-ancestor` or
+`independent-review` for [#791](https://github.com/MGYamada/Qleisli/issues/791).
+The first requires the base in the candidate's history. The second allows a
+separate reviewed base with the same independent owner approval. The
+v0.3.1 candidate and companion qualification policy remains tracked in
+[#703](https://github.com/MGYamada/Qleisli/issues/703).
+
+Pre-tag and tagged v0.3.1 runs use the checked site from the same run and
+attempt. The readiness check compares the site's producer digest, both API
+receipts, the approved companion pin and the joined distribution receipt.
+It checks the original crate digest and the bundled std manifest and
+module bytes against the stdlib API receipt. A mismatched package or site
+blocks readiness for the pair.
 
 ### Alpha snapshot scope
 

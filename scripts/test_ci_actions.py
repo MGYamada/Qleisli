@@ -118,6 +118,15 @@ class CIActions(unittest.TestCase):
         self.assertNotIn('deploy-pages@', site)
         self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)
 
+    def test_v031_readiness_receives_the_exact_site_attempt(self):
+        readiness = job('release-readiness')
+        self.assertIn('check-stable-companion, check-versioned-site]', readiness)
+        step = readiness.split('Download the same-run versioned site and its API receipts\n')[1]
+        step = step.split('      - name:', 1)[0]
+        self.assertIn("if: needs.changes.outputs.product == '0.3.1'", step)
+        self.assertIn('name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}', step)
+        self.assertIn('path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}', step)
+
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.
         source = action(name)
