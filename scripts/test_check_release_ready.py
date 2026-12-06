@@ -25,6 +25,7 @@ import check_release_ready as checker
 import ci_rust_artifacts as rust_artifacts
 import ci_source_checks as source_checks
 import test_ci_rust_artifacts as rust_test
+from check_distribution import File
 from check_ratification_packet import PacketError, ROOT
 
 SCRIPT = ROOT / 'scripts/check_release_ready.py'
@@ -94,6 +95,132 @@ class MaintainerApproval(unittest.TestCase):
             verify_next_approval(dict(approval, record="https://example.com/approval"))
 
 
+class MaintainedPair(unittest.TestCase):
+    def test_release_requires_the_same_audited_candidate_and_companion(self):
+        from release_site_readiness import verify_maintained_pair
+
+        context = dict(commit="a" * 40, tree="b" * 40, attempt="2", run_id="9",
+                       event="workflow_dispatch", repository="MGYamada/Qleisli")
+        stdlib = dict(package_report_sha256="c" * 64, crate_sha256="d" * 64,
+                      companion_commit="e" * 40, companion_version="0.3.1",
+                      companion_lock_sha256="f" * 64, linked_lock_sha256="1" * 64,
+                      kernel_sha256="7" * 64,
+                      effective_std=dict(version="0.3.1", manifest_sha256="2" * 64))
+        probes = dict(descriptor_limit=256,
+                      grouped_import=dict(lint="unused_import", repair="passed",
+                                          range=dict(path="main.qli", start=19, end=20, line=1, column=20),
+                                          text="main.qli:1:20: warning[unused_import]: unused `z`"),
+                      formatting=dict(sources=280, direct_updates=280,
+                                      orchestrated_check_preserved_bytes=True, stale_identity_preserved_bytes=True,
+                                      invalid_source_preserved_bytes=True),
+                      build_reuse=dict(docs_siblings=280, inventory_files=284,
+                                       artifact_path=f"target/qlirgo/{'3' * 64}/{'4' * 64}",
+                                       reused_validated_artifact=True, rejected_extra_file=True))
+        audit = dict(format="qleisli.maintained-source-audit", version=1, status="passed",
+                     product_version="0.3.1", context=context, **stdlib,
+                     candidate=dict(commit=context["commit"], tree=context["tree"], clean=True),
+                     tools={"qlirgo": "4" * 64}, release_probes=probes)
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary)
+            directory = evidence / f"maintained-qleisli-{context['commit']}-{context['attempt']}"
+            directory.mkdir()
+            path = directory / "maintained-qleisli.json"
+
+            def receipt(value):
+                raw = encoded(value)
+                path.write_bytes(raw)
+                return dict(result="success", outputs=dict(audit_sha256=checker.digest(raw)))
+
+            job = receipt(audit)
+            def verify(producer, reference=stdlib):
+                verify_maintained_pair(evidence, producer, context, reference, checker.Snapshot(), "7" * 64)
+
+            verify(job)
+            with self.assertRaisesRegex(PacketError, "same-run Linux distribution checker"):
+                verify(job, dict(stdlib, kernel_sha256="8" * 64))
+            with self.assertRaisesRegex(PacketError, "missing checked same-run"):
+                verify({"result": "skipped"})
+            receipt(dict(audit, status="failed"))
+            with self.assertRaisesRegex(PacketError, "trusted producer digest"):
+                verify(job)
+            for changes, diagnostic in (
+                ({"version": True}, "unknown or failed"),
+                ({"product_version": "0.3.0"}, "unknown or failed"),
+                ({"context": dict(context, attempt="1")}, "different candidate or run"),
+                ({"candidate": dict(audit["candidate"], tree="3" * 40)}, "different candidate or run"),
+                ({"package_report_sha256": "3" * 64}, "different package_report_sha256"),
+                ({"crate_sha256": "3" * 64}, "different crate_sha256"),
+                ({"companion_commit": "3" * 40}, "different companion_commit"),
+                ({"companion_version": "0.3.0"}, "different companion_version"),
+                ({"companion_lock_sha256": "3" * 64}, "different companion_lock_sha256"),
+                ({"linked_lock_sha256": "3" * 64}, "different linked_lock_sha256"),
+                ({"kernel_sha256": "3" * 64}, "same-run Linux distribution checker"),
+                ({"effective_std": dict(version="0.3.0")}, "different effective_std"),
+                ({"release_probes": None}, "missing v0.3.1 companion release probes"),
+                ({"release_probes": dict(probes, formatting=dict(probes["formatting"], direct_updates=279))},
+                 "missing low-descriptor formatting"),
+                ({"release_probes": dict(probes, build_reuse=dict(probes["build_reuse"], rejected_extra_file=False))},
+                 "missing low-descriptor build reuse"),
+                ({"release_probes": dict(probes, grouped_import=dict(probes["grouped_import"], text="whole declaration"))},
+                 "missing exact grouped-import range"),
+            ):
+                with self.subTest(changes=changes), self.assertRaisesRegex(PacketError, diagnostic):
+                    verify(receipt(dict(audit, **changes)))
+
+
+class V031HostReceipts(unittest.TestCase):
+    def test_requires_every_approved_route_and_the_exact_checked_pair(self):
+        from check_v031_first_use import EXECUTION, PROJECT, SOURCE
+        from qualify_v031_host import approved_routes, verify_host_receipts
+
+        approved = encoded(dict(host_routes=["linux-x86_64"]))
+        for names in ([], ["linux-x86_64", "linux-x86_64"], ["macos-unqualified"]):
+            with self.subTest(names=names), self.assertRaisesRegex(PacketError, "approved v0.3.1 host routes"):
+                approved_routes(encoded(dict(host_routes=names)))
+        context = dict(commit="a" * 40, tree="b" * 40, attempt="2", run_id="9",
+                       event="workflow_dispatch", repository="MGYamada/Qleisli")
+        pair = dict(candidate=dict(commit=context["commit"], tree=context["tree"], clean=True),
+                    crate_sha256="1" * 64, companion_commit="c" * 40, companion_lock_sha256="2" * 64,
+                    linked_lock_sha256="3" * 64, tools=dict(qlirgo="4" * 64), kernel_sha256="5" * 64)
+        stdlib = dict(pair, effective_std=dict(version="0.3.1", manifest_sha256="sha256:" + "6" * 64))
+        observation = dict(executables_sha256={"qleisli": "7" * 64, "qlirgo": "4" * 64, "qleisli-kernel": "5" * 64},
+                           effective_std=stdlib["effective_std"], native_requests=2,
+                           sources={"Qlirgo.toml": checker.digest(PROJECT.encode()), "src/main.qli": checker.digest(SOURCE.encode())},
+                           missing_checker=["qleisli", "qlirgo"], execution=EXECUTION)
+        record = dict(format="qleisli.v031-host-first-use", version=1, product_version="0.3.1",
+                      status="passed", context=context, route="linux-x86_64", gatekeeper="not-applicable",
+                      pair=pair, first_use=observation)
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary)
+            host = evidence / f"v031-companion-host-linux-x86_64-{context['commit']}-{context['attempt']}"
+            host.mkdir()
+            receipt = host / "first-use.json"
+            receipt.write_bytes(encoded(record))
+
+            def verify(*, job="success", routes=approved, kernel="5" * 64):
+                return verify_host_receipts(evidence, dict(result=job), context, routes,
+                                            stdlib, kernel, checker.Snapshot())
+
+            self.assertEqual(verify(), {"linux-x86_64": checker.digest(encoded(record))})
+            for kwargs, diagnostic in (
+                (dict(job="skipped"), "missing successful same-run"),
+                (dict(routes=encoded(dict(host_routes=["linux-x86_64", "macos-arm64"]))), "approved routes"),
+                (dict(kernel="0" * 64), "different distribution checker"),
+            ):
+                with self.subTest(kwargs=kwargs), self.assertRaisesRegex(PacketError, diagnostic):
+                    verify(**kwargs)
+            for changes, diagnostic in (
+                (dict(context=dict(context, attempt="1")), "wrong qualification context"),
+                (dict(pair=dict(pair, companion_lock_sha256="0" * 64)), "wrong companion_lock_sha256"),
+                (dict(first_use=dict(observation, native_requests=0)), "incomplete first-use"),
+                (dict(first_use=dict(observation, missing_checker=["qleisli"])), "incomplete first-use"),
+            ):
+                with self.subTest(changes=changes):
+                    receipt.write_bytes(encoded(dict(record, **changes)))
+                    with self.assertRaisesRegex(PacketError, diagnostic):
+                        verify()
+
+
 class SyntheticRelease(unittest.TestCase):
     def test_stable_does_not_accept_a_beta_only_requirements_base(self):
         self.write('Cargo.toml', b'[package]\nname="qleisli"\nversion="0.3.0"\n')
@@ -102,10 +229,39 @@ class SyntheticRelease(unittest.TestCase):
         with self.assertRaisesRegex(checker.PacketError, 'stable release requires a supplement'):
             checker.check(self.root, base_ref=self.base, env=self.env, evidence=self.evidence)
 
+    def v031_scope(self):
+        ref = self.ref("release/evidence.txt")
+        return dict(format="qleisli.v031-reviewed-scope", version=1,
+                    mandatory_checks=["full-ci-and-msrv", "native-distribution", "candidate-companion",
+                                      "companion-tool-regressions", "package-and-versioned-site"],
+                    reviewed_issues=[dict(id=number, assessment="Synthetic scope observation.", evidence=[ref.copy()])
+                                     for number in (339, 309, 353, 619, 620)],
+                    deferred=[dict(id=number, target="0.3.2", reason="Synthetic deferral.", dependent_issues=[],
+                                   decision="https://github.com/MGYamada/Qleisli/issues/703")
+                              for number in (278, 497, 823, 824, 825)],
+                    after_publication=["public-artifact-first-use", "registry-backed-companion"])
+
+    def test_v031_scope_requires_exact_candidate_evidence_and_recorded_deferrals(self):
+        from stable_readiness import reviewed_next_scope
+
+        for change, diagnostic in (
+            (lambda data: data["mandatory_checks"].remove("package-and-versioned-site"), "omitted a mandatory"),
+            (lambda data: data["reviewed_issues"][0]["evidence"].clear(), "lacks reviewed evidence"),
+            (lambda data: data["reviewed_issues"][0]["evidence"][0].update(sha256="0" * 64), "stale evidence"),
+            (lambda data: data["deferred"].pop(), "lost a recorded deferral"),
+            (lambda data: data["deferred"][0].update(dependent_issues=[284]), "dependent work"),
+            (lambda data: data["after_publication"].clear(), "follow-up"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                scope = self.v031_scope()
+                change(scope)
+                with self.assertRaisesRegex(PacketError, diagnostic):
+                    reviewed_next_scope(self.root, self.head, encoded(dict(scope=scope)), checker.Snapshot())
+
     def test_next_stable_requires_separately_approved_exact_requirements(self):
         import stable_readiness as stable
 
-        requirements = encoded(dict(product_version="0.3.1", lineage="strict-ancestor", criteria=["synthetic"]))
+        requirements = encoded(dict(product_version="0.3.1", lineage="independent-review", scope=self.v031_scope()))
         self.write(stable.NEXT_REQUIREMENTS, requirements)
         base = self.commit()
         approval = next_approval(base, requirements)
@@ -117,7 +273,10 @@ class SyntheticRelease(unittest.TestCase):
         self.head = self.commit()
         self.env["GITHUB_REF"] = "refs/heads/main"
         self.env["GITHUB_SHA"] = self.head
-        with patch("stable_readiness.github", return_value=encoded(next_owner_comment(approval))) as api:
+        main = dict(ref="refs/heads/main", object=dict(type="commit", sha=self.head))
+        responses = {"repos/MGYamada/Qleisli/issues/comments/1": next_owner_comment(approval),
+                     "repos/MGYamada/Qleisli/git/ref/heads/main": main}
+        with patch("stable_readiness.github", side_effect=lambda path: encoded(responses[path])) as api:
             self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
             api.assert_called_once_with("repos/MGYamada/Qleisli/issues/comments/1")
             with self.assertRaisesRegex(PacketError, "exact trusted approval commit"):
@@ -135,16 +294,95 @@ class SyntheticRelease(unittest.TestCase):
                     env = dict(self.env, GITHUB_EVENT_NAME=event, RELEASE_APPROVAL_COMMIT=approved)
                     with self.assertRaisesRegex(PacketError, diagnostic):
                         checker.check(self.root, base_ref=base, env=dict(env, GITHUB_REF=wrong_ref))
-                    site_job = {"result": "success"}
-                    env = dict(env, GITHUB_REF=right_ref, RELEASE_NEEDS_JSON=json.dumps({"check-versioned-site": site_job}))
-                    distribution = {"package.crate": b"verified by producer"}
-                    with patch("check_release_ready.receipts", return_value={"check-distribution": distribution}), \
-                            patch("release_site_readiness.verify_site") as site:
-                        with self.assertRaisesRegex(PacketError, "qualification policy is pending"):
-                            checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                    site_job = dict(result="success", outputs=dict(site_manifest_sha256="1" * 64))
+                    maintained_job = dict(result="success", outputs=dict(audit_sha256="2" * 64))
+                    host_job = dict(result="success")
+                    host_receipts = {"macos-arm64": "8" * 64}
+                    pre_tag = self.evidence / "v0.3.1-pre-tag-pair.json"
+                    outputs = self.evidence / "step-output"
+                    self.env.update(GITHUB_EVENT_NAME=event, GITHUB_REF=right_ref)
+                    self.refresh_receipts(version="0.3.1", protocol="qleisli.native-result 4")
+                    extra_jobs = {
+                        "check-versioned-site": site_job, "check-qleisli": maintained_job,
+                        "v031-companion-host": host_job,
+                    }
+                    env = dict(env, GITHUB_REF=right_ref, RELEASE_V031_PAIR_OUTPUT=str(pre_tag),
+                               GITHUB_OUTPUT=str(outputs))
+                    distribution = self.payloads["check-distribution"]
+                    stdlib = dict(candidate=self.head, crate_sha256=checker.digest(distribution["package.crate"]),
+                                  companion_commit="3" * 40, companion_lock_sha256="4" * 64,
+                                  effective_std=dict(manifest_sha256="sha256:" + "5" * 64))
+                    with patch.object(checker, "version_plan", return_value={}), \
+                            patch("check_constitution.check_constitution", return_value=self.constitution_result()), \
+                            patch("release_site_readiness.verify_site", return_value=stdlib) as site, \
+                            patch("release_site_readiness.verify_maintained_pair") as maintained, \
+                            patch("qualify_v031_host.verify_host_receipts", return_value=host_receipts) as hosts, \
+                            patch("stable_readiness.previous_next_pair") as retained:
+                        if event == "workflow_dispatch":
+                            proof_files = self.payloads["check-lean"]
+                            live = proof_files["constitution.json"]
+                            source_only = json.loads(live)
+                            source_only["result"]["mode"] = "source-identity-only"
+                            proof_files["constitution.json"] = encoded(source_only)
+                            self.refresh_job("check-lean")
+                            with self.assertRaisesRegex(PacketError, "source-only or mismatched guarantee replay"):
+                                checker.check(self.root, base_ref=base, evidence=self.evidence, env=dict(
+                                    env, RELEASE_NEEDS_JSON=json.dumps(self.needs | extra_jobs)))
+                            self.assertFalse(pre_tag.exists())
+                            site.assert_not_called()
+                            proof_files["constitution.json"] = live
+                            self.refresh_job("check-lean")
+                        env["RELEASE_NEEDS_JSON"] = json.dumps(self.needs | extra_jobs)
+                        if event == "workflow_dispatch":
+                            main["object"]["sha"] = base
+                            with self.assertRaisesRegex(PacketError, "no longer the tip of main"):
+                                checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                            self.assertFalse(pre_tag.exists())
+                            main["object"]["sha"] = self.head
+                            site.reset_mock()
+                            maintained.reset_mock()
+                            hosts.reset_mock()
+                        readiness = checker.check(self.root, base_ref=base, env=env, evidence=self.evidence)
+                        self.assertEqual(readiness["status"], "ready-scoped-candidate")
+                        self.assertEqual(readiness["publication"], "not-authorized-or-performed")
+                        self.assertEqual(readiness["deferred_issues"], [278, 497, 823, 824, 825])
+                        self.assertEqual(readiness["after_publication"], ["public-artifact-first-use",
+                                                                         "registry-backed-companion"])
                         site.assert_called_once()
                         self.assertEqual(site.call_args.args[2:6], (site_job, checker.hosted_context(self.root, env),
                                                                     requirements, distribution))
+                        maintained.assert_called_once()
+                        self.assertEqual(maintained.call_args.args[1:4], (
+                            maintained_job, checker.hosted_context(self.root, env), stdlib,
+                        ))
+                        self.assertEqual(maintained.call_args.args[5], checker.digest(b"SYNTHETIC NOT EXECUTABLE"))
+                        hosts.assert_called_once()
+                        self.assertEqual(hosts.call_args.args[1:5], (
+                            host_job, checker.hosted_context(self.root, env), requirements, stdlib,
+                        ))
+                        if event == "workflow_dispatch":
+                            retained.assert_not_called()
+                            record = json.loads(pre_tag.read_bytes())
+                            self.assertEqual(record, readiness["verified_pair"])
+                            self.assertEqual(record["context"], checker.hosted_context(self.root, env))
+                            self.assertEqual(record["approval_commit"], approved)
+                            self.assertEqual(record["requirements_sha256"], checker.digest(requirements))
+                            self.assertEqual(record["artifacts_sha256"]["site_manifest"], "1" * 64)
+                            self.assertEqual(record["artifacts_sha256"]["host_receipts"],
+                                             checker.digest(json.dumps(host_receipts, sort_keys=True).encode()))
+                            self.assertEqual(record["artifacts_sha256"]["distribution"],
+                                             checker.digest(distribution["distribution.json"]))
+                            for key in ("apple_silicon_checker", "linux_checker"):
+                                self.assertEqual(record["artifacts_sha256"][key],
+                                                 checker.digest(b"SYNTHETIC NOT EXECUTABLE"))
+                            self.assertEqual(outputs.read_text(), "v031_pair_record=true\n")
+                            pre_tag.unlink()
+                        else:
+                            self.assertFalse(pre_tag.exists())
+                            retained.assert_called_once()
+                            actual = retained.call_args.args[2]
+                            self.assertEqual(actual["context"], checker.hosted_context(self.root, env))
+                            self.assertEqual(actual["companion_commit"], stdlib["companion_commit"])
 
         for change in (
             {"product_version": "0.3.0"},
@@ -166,9 +404,9 @@ class SyntheticRelease(unittest.TestCase):
         import stable_readiness as stable
 
         for lineage, refusal in (
-            ("strict-ancestor", "not a strict ancestor"),
+            ("strict-ancestor", "requires the adopted independent-review lineage"),
             ("independent-review", None),
-            ("pending", "missing reviewed v0.3.1 lineage decision"),
+            ("pending", "requires the adopted independent-review lineage"),
         ):
             with self.subTest(lineage=lineage):
                 requirements = encoded(dict(product_version="0.3.1", lineage=lineage))
@@ -261,7 +499,22 @@ class SyntheticRelease(unittest.TestCase):
     def directory(self, job):
         return self.evidence / f'release-receipt-{job}-{self.head}-2'
 
-    def refresh_receipts(self):
+    def test_select_v031_linux_checker_from_the_exact_attempt(self):
+        self.write("Cargo.toml", b'[package]\nname="qleisli"\nversion="0.3.1"\n')
+        self.head = self.commit()
+        self.refresh_receipts(version="0.3.1", protocol=checker.V031_IDENTITIES["native_protocol"])
+        receipt = self.needs["check-lean-kernel"]["outputs"]["release_receipt_sha256"]
+        output = self.evidence / "selected"
+        env = dict(self.env, RELEASE_KERNEL_RECEIPT_SHA256=receipt)
+        with self.assertRaisesRegex(PacketError, "differs from trusted producer digest"):
+            checker.select_release_linux_checker(self.root, self.evidence, output,
+                                                 dict(env, RELEASE_KERNEL_RECEIPT_SHA256="0" * 64))
+        self.assertFalse(output.exists())
+        checker.select_release_linux_checker(self.root, self.evidence, output, env)
+        self.assertEqual(output.read_bytes(), b"SYNTHETIC NOT EXECUTABLE")
+        self.assertEqual(output.stat().st_mode & 0o777, 0o755)
+
+    def refresh_receipts(self, *, version="0.3.0-alpha", protocol=checker.IDENTITIES["native_protocol"]):
         self.env['GITHUB_SHA'] = self.head
         self.context = checker.hosted_context(self.root, self.env)
         self.needs = {'changes': dict(result='success', outputs=dict(profile='full', proof_lane='full', head=self.head))}
@@ -281,24 +534,25 @@ class SyntheticRelease(unittest.TestCase):
                      ledger_sha256=self.ref(checker.LEDGER)['sha256'], result=dict(self.constitution_result(), mode='current-Lean-replay'))
         self.payloads['check-lean']['constitution.json'] = encoded(proof)
         crate = archive({'Cargo.toml': (self.root/'Cargo.toml').read_bytes(),
-                         '.cargo_vcs_info.json': encoded({'git': {'sha1': self.head}})}, 'qleisli-0.3.0-alpha/')
+                         '.cargo_vcs_info.json': encoded({'git': {'sha1': self.head}})}, f'qleisli-{version}/')
         report = dict(format='qleisli.distribution-validation', version=2, status='passed',
                       archive_rust=rust_artifacts.archive_evidence(self.rust_inputs['check-rust']),
-                      candidate=dict(commit=self.head, tree=self.context['tree'], clean=True), package=dict(version='0.3.0-alpha'),
-                      installed_quickstart=dict(package='qleisli', version='0.3.0-alpha', checks=['Bell check/run/sample in text and JSON', 'embedded qft2', 'reject measured-owner reuse']),
+                      candidate=dict(commit=self.head, tree=self.context['tree'], clean=True), package=dict(version=version),
+                      installed_quickstart=dict(package='qleisli', version=version, checks=['Bell check/run/sample in text and JSON', 'embedded qft2', 'reject measured-owner reuse']),
                       commands=[dict(exit_code=0)], crate=dict(sha256=checker.digest(crate)), source_archive=dict(sha256=checker.digest(source)))
         self.payloads['check-distribution'] = {'distribution.json': encoded(report), 'package.crate': crate, 'source.tar': source}
         for job, target in checker.NATIVE_JOBS.items():
             sources = {name: checker.digest(file.data) for name, file in tracked.items()
                        if name.startswith('lean-kernel/') or name in checker.NATIVE_BUILD_SUPPORT}
             payload = {'bin/qleisli-kernel': b'SYNTHETIC NOT EXECUTABLE', 'LICENSE': b'Apache-2.0', 'NOTICE': b'fixture', 'lean-runtime-licenses/LICENSE': b'fixture'}
-            manifest = dict(format='qleisli.native-bundle', version=1, package_version='0.3.0-alpha', protocol=checker.IDENTITIES['native_protocol'],
+            manifest = dict(format='qleisli.native-bundle', version=1, package_version=version, protocol=protocol,
                             validation=dict(lane='full', fresh_replay=True), sources=sources, files={name: checker.digest(raw) for name, raw in payload.items()})
             payload['manifest.json'] = encoded(manifest)
             payload['distribution.json'] = encoded(dict(format='qleisli.kernel-distribution', version=1, source_commit=self.head,
-                package_version='0.3.0-alpha', target=target, bundle_manifest_sha256=checker.digest(payload['manifest.json']),
+                package_version=version, target=target, bundle_manifest_sha256=checker.digest(payload['manifest.json']),
                 archive_script_sha256=self.ref('scripts/archive_lean_kernel.py')['sha256']))
-            name = f'qleisli-kernel-0.3.0-alpha-{target}.tar.gz'
+            name = f'qleisli-kernel-{version}-{target}.tar.gz'
+            payload['bin/qleisli-kernel'] = File(payload['bin/qleisli-kernel'], 0o755)
             raw = archive(payload, name[:-7] + '/')
             self.payloads[job] = {name: raw, name+'.sha256': f'{checker.digest(raw)}  {name}\n'.encode()}
         for job in checker.SUITES:
@@ -930,6 +1184,40 @@ class SyntheticRelease(unittest.TestCase):
 
 
 class StablePreTagRecord(unittest.TestCase):
+    def test_next_pair_rechecks_identity_with_fresh_tag_digests(self):
+        import stable_readiness as stable
+
+        context = dict(repository="MGYamada/Qleisli", commit="a" * 40, tree="b" * 40,
+                       run_id="17", attempt="1", event="push")
+        prior = dict(context, event="workflow_dispatch", run_id="16", attempt="2")
+        expected = dict(format="qleisli.v031-pre-tag-pair", version=1, context=context,
+                        product_version="0.3.1", requirements_base="1" * 40,
+                        requirements_sha256="2" * 64, approval_commit="3" * 40,
+                        companion_commit="4" * 40, companion_lock_sha256="5" * 64,
+                        std_manifest_sha256="sha256:" + "6" * 64,
+                        artifacts_sha256=dict(crate="7" * 64, site_manifest="8" * 64))
+        record = dict(expected, context=prior, artifacts_sha256=dict(crate="9" * 64, site_manifest="0" * 64))
+        with patch("stable_readiness._load_previous_record", return_value=(copy.deepcopy(record), prior)) as load:
+            env = dict(RELEASE_PRETAG_RUN_ID="16", RELEASE_PRETAG_ATTEMPT="2")
+            stable.previous_next_pair(env, context, expected)
+            load.assert_called_once_with(env, context, "v0.3.1-pre-tag-pair", None)
+            for updates, diagnostic in (
+                ({"context": dict(prior, tree="0" * 40)}, "does not match"),
+                ({"context": dict(prior, attempt="1")}, "does not match"),
+                ({"product_version": "0.3.0"}, "does not match"),
+                ({"requirements_base": "0" * 40}, "does not match"),
+                ({"requirements_sha256": "0" * 64}, "does not match"),
+                ({"approval_commit": "0" * 40}, "does not match"),
+                ({"companion_commit": "0" * 40}, "does not match"),
+                ({"companion_lock_sha256": "0" * 64}, "does not match"),
+                ({"artifacts_sha256": {"crate": "0" * 64}}, "missing or invalid artifact digests"),
+                ({"artifacts_sha256": {"crate": "invalid", "site_manifest": "0" * 64}},
+                 "missing or invalid artifact digests"),
+            ):
+                with self.subTest(changes=updates), self.assertRaisesRegex(PacketError, diagnostic):
+                    load.return_value = dict(record, **updates), prior
+                    stable.previous_next_pair(env, context, expected)
+
     def test_prior_attempt_and_artifact_must_match_even_for_a_successful_tag(self):
         import zipfile
         import stable_readiness as stable
@@ -965,6 +1253,7 @@ class StablePreTagRecord(unittest.TestCase):
             ("0.3.0", "pre-tag record does not match", {"supplement_sha256": "0" * 64}),
             ("0.3.0", "pre-tag record does not match", {"companion_commit": "0" * 40}),
             ("0.3.0", "missing or expired pre-tag", {"expired": True}),
+            ("0.3.0", "pre-tag release gate did not complete", {"gate_conclusion": "failure"}),
         ):
             with self.subTest(product=product, change=configure):
                 record = dict(tag, context=prior, product_version=product)
@@ -977,6 +1266,9 @@ class StablePreTagRecord(unittest.TestCase):
                                             size_in_bytes=len(blob), digest=f"sha256:{checker.digest(blob)}",
                                             workflow_run=dict(id=16, head_sha=commit))])
                 entries = dict(endpoints)
+                if "gate_conclusion" in configure:
+                    entries[f"{previous}/attempts/2/jobs?per_page=100"] = dict(jobs=[
+                        dict(name="release-readiness", conclusion=configure["gate_conclusion"], completed_at=done)])
                 entries[f"{previous}/artifacts?name={name}&per_page=100"] = rows
                 entries[f"{base}/artifacts/50/zip"] = blob
 

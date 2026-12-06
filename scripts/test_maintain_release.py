@@ -19,13 +19,29 @@ class ReleaseMaintenance(unittest.TestCase):
             self.write(name, header + 'name="qleisli"\nversion = "0.2.8"\n[dependencies.test]\nversion="9.8.7"\n')
         self.write('Cargo.lock', 'version=4\n\n[[package]]\nname="other"\nversion="0.2.8"\n\n[[package]]\nname="qleisli"\nversion="0.2.8"\n')
         self.write('python/qleisli/__init__.py', '__version__ = "0.2.8"\n')
-        self.write(release.INVENTORY, json.dumps(dict(sources=[dict(path='python/qleisli/__init__.py',
-                   sha256=release.digest((self.root/'python/qleisli/__init__.py').read_bytes()), surface=None)])))
+        inventory = dict(enums=[], boundaries=[], capacities=[], sources=[
+            dict(path='python/qleisli/__init__.py', group='python',
+                 sha256=release.digest((self.root/'python/qleisli/__init__.py').read_bytes()), surface=None),
+        ])
+        self.write(release.INVENTORY, json.dumps(inventory))
+        self.write_coverage(inventory)
+
+    def write_coverage(self, inventory):
+        self.write(release.COVERAGE, json.dumps({
+            'format': 'qleisli.vm29-coverage', 'version': 2,
+            'validation': {
+                'current_development': {'version': '0.2.8', 'status': 'unpublished'},
+                'published_baseline': {'version': '0.2.7', 'status': 'published and verified'},
+                'proof_status': 'open',
+            },
+            'surface_sha256': release.surface_identity(inventory),
+            'paths': [{'id': 'existing-path', 'status': 'open'}],
+        }))
 
     def write(self, name, text):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        if name == release.INVENTORY:
+        if name in current_metadata.CURRENT_PATHS:
             current_metadata.write_bytes(self.root, name, text.encode('utf-8'))
         else:
             path.write_text(text)
@@ -136,6 +152,45 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertTrue(data['changes'])
         self.assertEqual(data['error'], 'audit failed')
 
+    def test_cargo_selected_version_updates_only_current_coverage(self):
+        cargo = self.root / 'Cargo.toml'
+        self.write('Cargo.toml', cargo.read_text().replace('0.2.8', '0.2.9'))
+        original = current_metadata.read_bytes(self.root, release.COVERAGE)
+        report = self.root / 'report.json'
+        args = ['--root', str(self.root), '--report', str(report)]
+        self.assertEqual(release.main(args), 0)
+        first_plan = json.loads(report.read_text())['coverage_update']
+        self.assertEqual(first_plan['path'], release.COVERAGE)
+        self.assertEqual(first_plan['before_version'], '0.2.8')
+        self.assertEqual(first_plan['after_version'], '0.2.9')
+        self.assertEqual(current_metadata.read_bytes(self.root, release.COVERAGE), original)
+
+        with patch.object(release, 'command'):
+            self.assertEqual(release.main(args + ['--write']), 0)
+        self.assertEqual(json.loads(report.read_text())['coverage_update'], first_plan)
+        inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        expected = json.loads(original)
+        self.assertEqual(first_plan['before_surface_sha256'], expected['surface_sha256'])
+        expected['validation']['current_development']['version'] = '0.2.9'
+        expected['surface_sha256'] = release.surface_identity(inventory)
+        self.assertEqual(first_plan['after_surface_sha256'], expected['surface_sha256'])
+        self.assertEqual(current_metadata.read_json(self.root, release.COVERAGE), expected)
+        self.assertEqual(release.main(args), 0)
+        self.assertNotIn('coverage_update', json.loads(report.read_text()))
+
+    def test_version_update_cannot_rebind_unrelated_full_source_edits(self):
+        runtime = 'python/qleisli/__init__.py'
+        self.write(runtime, '__version__ = "0.2.8"\nraise RuntimeError("changed behavior")\n')
+        before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
+        report = self.root / 'report.json'
+        args = ['--root', str(self.root), '--report', str(report), '--version', '0.2.9',
+                '--review-source', runtime, '--write']
+        self.assertEqual(release.main(args), 1)
+        result = json.loads(report.read_text())
+        self.assertIn('review VM29 coverage', result['error'])
+        self.assertEqual(result['source_review'][0]['classification'], 'reviewed')
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+
 
     def test_write_compact_inventory_rows_keeps_data_order_and_report_format(self):
         runtime = 'python/qleisli/__init__.py'
@@ -146,6 +201,7 @@ class ReleaseMaintenance(unittest.TestCase):
         self.write(unchanged, 'LABEL = "unchanged"\n')
         inventory = {
             'format': 'serializer regression',
+            'enums': [], 'boundaries': [], 'capacities': [],
             'before': {'sources': [], 'note': 'ζ ≤ [brackets] "quoted"\n literal \\u03b6'},
             'sources': [
                 {'path': runtime, 'sha256': release.digest(old_runtime.encode()),
@@ -159,6 +215,7 @@ class ReleaseMaintenance(unittest.TestCase):
         # different key order. Nested sources and escaped text are not markers.
         original = json.dumps(inventory, indent=2, ensure_ascii=False) + '\n'
         self.write(release.INVENTORY, original)
+        self.write_coverage(inventory)
         expected = json.loads(original)
         expected['sources'][0]['sha256'] = release.digest(new_runtime.encode())
         report = self.root / 'report.json'
@@ -168,6 +225,7 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([call.args[0][1:] for call in command.call_args_list], [
             ['scripts/check_verification_inventory.py'],
+            ['scripts/check_production_coverage.py'],
             ['scripts/check_schema_registry.py', '--source-only'],
             ['scripts/check_docs.py'],
             ['scripts/check_editions.py'],

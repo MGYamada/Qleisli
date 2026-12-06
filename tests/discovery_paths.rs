@@ -19,7 +19,7 @@ fn standalone_help_discovers_native_tools_without_project_or_checker() {
         assert!(output.stderr.is_empty());
         let text = String::from_utf8(output.stdout).unwrap();
         assert!(text.contains("qleisli help ecosystem"));
-        assert!(text.contains("qlirgo/qlinties/qlifmt/qlidoc"));
+        assert!(text.contains("qlirgo/qlilint/qlifmt/qlidoc"));
         for role in [
             "QLT: mathematical tests",
             "QDB: failure/obligation navigation",
@@ -39,7 +39,7 @@ fn ecosystem_help_explains_independent_tools_and_unavailable_analysis() {
     let text = String::from_utf8(output.stdout).unwrap();
     for name in [
         "qlirgo",
-        "qlinties",
+        "qlilint",
         "qlifmt",
         "qlidoc",
         "qleisliup",
@@ -50,6 +50,7 @@ fn ecosystem_help_explains_independent_tools_and_unavailable_analysis() {
     ] {
         assert!(text.contains(name), "{name}: {text}");
     }
+    assert!(text.contains("Earlier companion releases use qlinties."));
     assert!(text.contains("independent projects"));
     assert!(text.contains("not affiliated with"));
     assert!(text.contains("These analysis commands are planned for future releases."));
@@ -64,6 +65,7 @@ fn unavailable_tools_and_invalid_help_keep_usage_failures_and_discovery() {
         vec!["qcp"],
         vec!["qlippy"],
         vec!["qlinties"],
+        vec!["qlilint"],
         vec!["help", "unknown"],
         vec!["--help", "--format=json"],
         vec!["help", "ecosystem", "--format=json"],

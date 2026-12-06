@@ -14,8 +14,9 @@ import subprocess
 import sys
 import tomllib
 
+from check_production_coverage import surface_identity
 from check_verification_inventory import INVENTORY, public_surface
-from current_metadata import read_json, write_bytes as write_metadata_bytes
+from current_metadata import COVERAGE, read_json, write_bytes as write_metadata_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = {'Cargo.toml': 'package', 'lean/lakefile.toml': '',
@@ -130,6 +131,38 @@ def inventory_plan(root, replacements, reviewed):
     return data, rows
 
 
+def coverage_plan(root, version, inventory, review):
+    coverage = read_json(root, COVERAGE)
+    if coverage['format'] != 'qleisli.vm29-coverage' or coverage['version'] != 2:
+        raise ValueError('unknown VM29 coverage format')
+    development = coverage['validation']['current_development']
+    old_version = development['version']
+    version_only = {row['path']: row['after_sha256'] for row in review
+                    if row['classification'] == 'version-only'}
+    if old_version == version and not version_only:
+        return None, None
+
+    bound_surface = coverage['surface_sha256']
+    new_surface = surface_identity(inventory)
+    if new_surface != bound_surface:
+        previous = read_json(root, INVENTORY)
+        old_surface = surface_identity(previous)
+        for source in previous['sources']:
+            if source['path'] in version_only:
+                source['sha256'] = version_only[source['path']]
+        if bound_surface != old_surface or new_surface != surface_identity(previous):
+            raise ValueError('review VM29 coverage before synchronizing the product version')
+    if old_version == version and bound_surface == new_surface:
+        return None, None
+    if development['status'] != 'unpublished' or not re.fullmatch(PRODUCT_VERSION, old_version):
+        raise ValueError('expected a valid unpublished product version in VM29 coverage')
+
+    development['version'] = version
+    coverage['surface_sha256'] = new_surface
+    return coverage, dict(path=COVERAGE, before_version=old_version, after_version=version,
+                          before_surface_sha256=bound_surface, after_surface_sha256=new_surface)
+
+
 def current_metadata_json(data):
     """Readable current inventory/coverage rows without changing data or order.
 
@@ -201,6 +234,9 @@ def main(argv=None):
                       before_sha256=digest((root/name).read_bytes()), after_sha256=digest(text.encode()),
                       diff=''.join(difflib.unified_diff((root/name).read_text().splitlines(True), text.splitlines(True), fromfile=name, tofile=name)))
                       for name, text in replacements.items()])
+        coverage, coverage_update = coverage_plan(root, version, inventory, review)
+        if coverage_update:
+            report['coverage_update'] = coverage_update
         if args.refresh_registry and not args.write:
             raise ValueError('--refresh-registry requires --write')
         if args.write:
@@ -210,9 +246,13 @@ def main(argv=None):
                 (root / name).write_text(text)
             if review:
                 write_metadata_bytes(root, INVENTORY, inventory_json(inventory).encode('utf-8'))
+            if coverage_update:
+                write_metadata_bytes(root, COVERAGE, current_metadata_json(coverage).encode('utf-8'))
             if args.refresh_registry:
                 command([sys.executable, 'scripts/check_schema_registry.py', '--write'], root, report)
             command([sys.executable, 'scripts/check_verification_inventory.py'], root, report)
+            if coverage_update:
+                command([sys.executable, 'scripts/check_production_coverage.py'], root, report)
             command([sys.executable, 'scripts/check_schema_registry.py', '--source-only'], root, report)
             command([sys.executable, 'scripts/check_docs.py'], root, report)
             command([sys.executable, 'scripts/check_editions.py'], root, report)

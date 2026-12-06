@@ -7,10 +7,12 @@ import tomllib
 
 from assemble_release_site import RECEIPT, check_retained_release, read_stdlib_reference, validate_qptl
 from check_ratification_packet import json_object
-from check_release_ready import COMMIT, SHA, archive_bytes, digest, require
+from check_release_ready import SHA, archive_bytes, digest, require
+from stable_readiness import approved_next_companion
 
 VERSION = "0.3.1"
 JOB = "check-versioned-site"
+MAINTAINED_JOB = "check-qleisli"
 
 
 def artifact_name(context):
@@ -82,13 +84,34 @@ def verify_site(root, evidence, job, context, approved, distribution, snapshot):
 
     stdlib = read_stdlib_reference(snapshot.read(directory, "stdlib-reference.json"),
                                    site["inputs"]["stdlib-markdown"], identity, context)
-    pin = json_object(approved, "approved release requirements").get("companion")
-    require(type(pin) is dict and pin.keys() == {"commit", "version", "lock_sha256"}
-            and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"])
-            and pin["version"] == VERSION
-            and type(pin["lock_sha256"]) is str and SHA.fullmatch(pin["lock_sha256"]),
-            "missing approved exact v0.3.1 companion")
+    pin = approved_next_companion(approved, identity)
     require((stdlib.get("companion_commit"), stdlib.get("companion_version"), stdlib.get("companion_lock_sha256"))
             == (pin["commit"], pin["version"], pin["lock_sha256"]),
             "stdlib API used a different approved companion")
     verify_package(root, distribution, identity, stdlib, snapshot)
+    return stdlib
+
+
+def verify_maintained_pair(evidence, job, context, stdlib, snapshot, checker_sha256):
+    from check_v031_companion import verify_release_probes
+
+    expected = job.get("outputs", {}).get("audit_sha256")
+    require(job.get("result") == "success" and type(expected) is str and SHA.fullmatch(expected),
+            "missing checked same-run maintained source audit")
+    directory = evidence / f"maintained-qleisli-{context['commit']}-{context['attempt']}"
+    raw = snapshot.read(directory, "maintained-qleisli.json")
+    require(digest(raw) == expected, "maintained source audit differs from the trusted producer digest")
+    audit = json_object(raw, "maintained source audit")
+    require(audit.get("format") == "qleisli.maintained-source-audit"
+            and type(audit.get("version")) is int and audit["version"] == 1
+            and audit.get("status") == "passed" and audit.get("product_version") == VERSION,
+            "unknown or failed maintained source audit")
+    require(audit.get("context") == context and audit.get("candidate") ==
+            dict(commit=context["commit"], tree=context["tree"], clean=True),
+            "maintained source audit is for a different candidate or run")
+    for name in ("package_report_sha256", "crate_sha256", "companion_commit", "companion_version",
+                 "companion_lock_sha256", "linked_lock_sha256", "effective_std"):
+        require(audit.get(name) == stdlib[name], f"maintained source audit used a different {name}")
+    require(audit.get("kernel_sha256") == stdlib.get("kernel_sha256") == checker_sha256,
+            "maintained sources and stdlib API must use the same-run Linux distribution checker")
+    verify_release_probes(audit.get("release_probes"), audit.get("tools", {}).get("qlirgo"))

@@ -12,7 +12,8 @@ pub unitary fn permute_axes(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
 /// Exchange the output positions i and j, leaving all other axes in place.
 /// The structural map has phase +1 and emits no gate instructions.
 pub unitary fn transpose_axes[const n: Nat, const i: Nat, const j: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
-    requires i < j, j < n {
+        requires i < j,
+        j < n {
     let (a, rest) = take_bit[n, i](q);
     let (b, rest) = take_bit[n - 1, j - 1](rest);
     put_bit[n, i](b, put_bit[n - 1, j - 1](a, rest))
@@ -28,6 +29,6 @@ pub unitary fn empty() -> Q<Bits<0>> {
 /// This is a structural owner transition, not observation, discard or reset.
 pub unitary fn consume_empty(q: Q<Bits<0>>) -> Unit {
     finish(basis q as _ {
-            ()
+        ()
     })
 }

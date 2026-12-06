@@ -30,6 +30,12 @@ TOOLS = {"qlirgo", "qlinties", "qlifmt", "qlidoc"}
 WORKFLOW_PATH = ".github/workflows/ci.yml"
 NEXT_REQUIREMENTS = "release/v0.3.1-requirements.json"
 NEXT_REQUIREMENTS_APPROVAL = "release/v0.3.1-requirements-approval.json"
+NEXT_PRE_TAG_PAIR = "v0.3.1-pre-tag-pair"
+NEXT_REVIEWED_ISSUES = {339, 309, 353, 619, 620}
+NEXT_MANDATORY_CHECKS = {"full-ci-and-msrv", "native-distribution", "candidate-companion",
+                         "companion-tool-regressions", "package-and-versioned-site"}
+NEXT_DEFERRED_ISSUES = {278, 497, 823, 824, 825}
+NEXT_PUBLICATION_CHECKS = ["public-artifact-first-use", "registry-backed-companion"]
 
 
 def approved_next_requirements(root, base, approval_commit, *, api=None):
@@ -61,15 +67,72 @@ def approved_next_requirements(root, base, approval_commit, *, api=None):
             and approval["requirements_base"] == base
             and approval["requirements_sha256"] == digest(raw),
             "v0.3.1 approval does not bind the exact requirements base and digest")
-    lineage = requirements.get("lineage")
-    require(lineage in ("strict-ancestor", "independent-review"),
-            "missing reviewed v0.3.1 lineage decision (#791)")
-    if lineage == "strict-ancestor":
-        check = subprocess.run(["git", "--no-replace-objects", "merge-base", "--is-ancestor", base, candidate],
-                               cwd=root, capture_output=True)
-        require(check.returncode == 0, "reviewed requirements base is not a strict ancestor")
+    require(requirements.get("lineage") == "independent-review",
+            "v0.3.1 requires the adopted independent-review lineage (#791, #703)")
     verify_next_approval(approval, api=api)
     return raw
+
+
+def approved_next_companion(raw, candidate):
+    from check_release_ready import COMMIT, SHA, require
+
+    requirements = json_object(raw, "approved release requirements")
+    require(requirements.get("candidate") == candidate,
+            "approved v0.3.1 companion is for a different Qleisli candidate")
+    pin = requirements.get("companion")
+    require(type(pin) is dict and pin.keys() == {"commit", "version", "lock_sha256"}
+            and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"])
+            and pin["version"] == "0.3.1"
+            and type(pin["lock_sha256"]) is str and SHA.fullmatch(pin["lock_sha256"]),
+            "missing approved exact v0.3.1 companion")
+    return pin
+
+
+def reviewed_next_scope(root, candidate, approved, snapshot):
+    from check_ratification_packet import exact_keys
+    from check_release_ready import envelope, git, indexed, nonempty, require
+    from ci_profiles import valid_path
+
+    scope = json_object(approved, "approved release requirements").get("scope")
+    require(type(scope) is dict, "missing reviewed v0.3.1 release scope")
+    envelope(scope, "v031-reviewed-scope", {"mandatory_checks", "reviewed_issues", "deferred", "after_publication"})
+    checks = scope["mandatory_checks"]
+    require(type(checks) is list and all(type(check) is str for check in checks)
+            and len(checks) == len(NEXT_MANDATORY_CHECKS) and set(checks) == NEXT_MANDATORY_CHECKS,
+            "reviewed scope omitted a mandatory v0.3.1 check")
+    require(scope["after_publication"] == NEXT_PUBLICATION_CHECKS,
+            "missing public artifact or registry-backed follow-up")
+
+    issues = indexed(scope["reviewed_issues"], "v0.3.1 issue evidence", NEXT_REVIEWED_ISSUES)
+    for number, row in issues.items():
+        exact_keys(row, {"id", "assessment", "evidence"}, f"Issue {number} reviewed scope")
+        nonempty(row["assessment"], f"Issue {number} assessment")
+        require(type(row["evidence"]) is list and bool(row["evidence"]), f"Issue {number} lacks reviewed evidence")
+        for ref in row["evidence"]:
+            exact_keys(ref, {"path", "sha256"}, f"Issue {number} evidence reference")
+            path = ref["path"]
+            require(type(path) is str and valid_path(path), f"Issue {number} has an invalid evidence path")
+            require(snapshot.ref(root, ref) == git(root, "--no-replace-objects", "show", f"{candidate}:{path}"),
+                    f"Issue {number} evidence differs from the exact candidate")
+
+    deferred = indexed(scope["deferred"], "v0.3.1 deferred issues")
+    require(NEXT_DEFERRED_ISSUES <= deferred.keys()
+            and not NEXT_REVIEWED_ISSUES.intersection(deferred), "reviewed scope lost a recorded deferral or displaced required evidence")
+    for number, row in deferred.items():
+        exact_keys(row, {"id", "target", "reason", "dependent_issues", "decision"}, f"Issue {number} deferral")
+        nonempty(row["reason"], f"Issue {number} deferral reason")
+        decision = row["decision"]
+        require(type(number) is int and number > 0 and row["target"] == "0.3.2"
+                and type(decision) is str
+                and re.fullmatch(r"https://github\.com/MGYamada/Qleisli/issues/[1-9][0-9]*(?:#issuecomment-[1-9][0-9]*)?",
+                                 decision),
+                f"Issue {number} lacks the reviewed next-version target and decision")
+        dependents = row["dependent_issues"]
+        require(type(dependents) is list
+                and all(type(issue) is int and issue != number and issue in deferred for issue in dependents)
+                and len(set(dependents)) == len(dependents),
+                f"Issue {number} has dependent work without an explicit disposition")
+    return sorted(deferred)
 
 
 def verify_next_approval(approval, *, api=None):
@@ -184,6 +247,18 @@ def github(path):
     return result.stdout
 
 
+def verify_next_main(context, *, api=None):
+    from check_release_ready import require
+
+    get = github if api is None else api
+    name = "refs/heads/main"
+    main = json_object(get(f"repos/{context['repository']}/git/ref/heads/main"), "current main")
+    tip = main.get("object")
+    require(main.get("ref") == name and type(tip) is dict and tip.get("type") == "commit"
+            and tip.get("sha") == context["commit"],
+            "v0.3.1 pre-tag candidate is no longer the tip of main")
+
+
 def positive_id(value):
     return type(value) is str and re.fullmatch(r"[1-9][0-9]*", value) is not None
 
@@ -192,11 +267,32 @@ def timestamp(value):
     return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def artifact_name(context):
-    return f"stable-pre-tag-{context['commit']}-{context['attempt']}"
+def artifact_name(context, name="stable-pre-tag"):
+    return f"{name}-{context['commit']}-{context['attempt']}"
 
 
 def previous_record(env, context, expected, api=None):
+    from check_release_ready import require
+
+    accepted, prior_context = _load_previous_record(env, context, "stable-pre-tag", api)
+    require(accepted == dict(expected, context=prior_context), "pre-tag record does not match this stable release")
+
+
+def previous_next_pair(env, context, expected, api=None):
+    """Tag producers have fresh evidence digests. The prior run has its own."""
+    from check_release_ready import SHA, require
+
+    accepted, prior_context = _load_previous_record(env, context, NEXT_PRE_TAG_PAIR, api)
+    artifacts = accepted.pop("artifacts_sha256", None)
+    require(type(artifacts) is dict and artifacts.keys() == expected["artifacts_sha256"].keys()
+            and all(type(sha) is str and SHA.fullmatch(sha) for sha in artifacts.values()),
+            "pre-tag pair has missing or invalid artifact digests")
+    identity = {key: value for key, value in expected.items() if key != "artifacts_sha256"}
+    require(accepted == dict(identity, context=prior_context),
+            "pre-tag pair does not match the v0.3.1 candidate and approval")
+
+
+def _load_previous_record(env, context, record_name, api):
     """Read trusted Actions metadata and artifact bytes for the configured run/attempt."""
     from check_release_ready import digest, require
 
@@ -227,7 +323,7 @@ def previous_record(env, context, expected, api=None):
             and timestamp(gates[0]["completed_at"]) < timestamp(current["created_at"]),
             "pre-tag release gate did not complete before the tag run")
     prior_context = dict(context, event="workflow_dispatch", run_id=run, attempt=attempt)
-    name = artifact_name(prior_context)
+    name = artifact_name(prior_context, record_name)
     rows = json_object(api(f"{prior}/artifacts?name={name}&per_page=100"), "pre-tag artifacts")
     items = [row for row in rows["artifacts"] if row["name"] == name]
     require(len(items) == 1 and items[0]["expired"] is False, "missing or expired pre-tag record")
@@ -239,7 +335,7 @@ def previous_record(env, context, expected, api=None):
     require(len(archive) == item["size_in_bytes"] and item["digest"] == f"sha256:{digest(archive)}",
             "pre-tag record differs from the Actions artifact")
     with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-        require(bundle.namelist() == ["stable-pre-tag.json"] and
-                bundle.getinfo("stable-pre-tag.json").file_size <= 16384, "invalid pre-tag artifact contents")
-        accepted = json_object(bundle.read("stable-pre-tag.json"), "pre-tag record")
-    require(accepted == dict(expected, context=prior_context), "pre-tag record does not match this stable release")
+        filename = record_name + ".json"
+        require(bundle.namelist() == [filename] and
+                bundle.getinfo(filename).file_size <= 16384, "invalid pre-tag artifact contents")
+        return json_object(bundle.read(filename), "pre-tag record"), prior_context

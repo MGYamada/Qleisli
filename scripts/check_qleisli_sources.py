@@ -227,8 +227,21 @@ def audit_maintained(root, binaries, kernel, companion, linter):
                 effective_std=effective_std)
 
 
-def selected_pair(root):
+def selected_pair(root, *, approved_release=False):
     compiler = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
+    if approved_release:
+        from check_release_ready import Snapshot
+        from stable_readiness import approved_next_companion, approved_next_requirements, reviewed_next_scope
+
+        require(compiler == "0.3.1", "the reviewed companion selector requires Qleisli v0.3.1")
+        candidate = clean_candidate(root)
+        identity = dict(product_version=compiler, commit=candidate["commit"], tree=candidate["tree"])
+        approved = approved_next_requirements(root, os.environ.get("RELEASE_TRUSTED_BASE"),
+                                              os.environ.get("RELEASE_APPROVAL_COMMIT"))
+        pin = approved_next_companion(approved, identity)
+        reviewed_next_scope(root, candidate["commit"], approved, Snapshot())
+        return compiler, dict(pin, linter="qlilint")
+
     config = tomllib.loads((root / PIN).read_text())
     pin = config["pair"].get(compiler)
     require(config["format"] == 1 and pin is not None,
@@ -238,7 +251,19 @@ def selected_pair(root):
     return compiler, pin
 
 
+def source_locked_compiler(lock, compiler):
+    if compiler != "0.3.1":
+        return False
+    matches = [row for row in tomllib.loads(lock)["package"]
+               if row["name"] == "qleisli" and row["version"] == compiler]
+    return len(matches) == 1 and "source" not in matches[0] and "checksum" not in matches[0]
+
+
 def validate_linked_lock(original, linked, compiler):
+    if source_locked_compiler(original, compiler):
+        require(original == linked, "candidate linking changed the pre-publication companion lock")
+        return
+
     def packages(lock):
         rows = tomllib.loads(lock)["package"]
         result = {(row["name"], row["version"], row.get("source")): row for row in rows}
@@ -246,14 +271,15 @@ def validate_linked_lock(original, linked, compiler):
         return result
 
     previous, resolved = packages(original), packages(linked)
+    local = ("qleisli", compiler, None)
     registry = [key for key in previous if key[:2] == ("qleisli", compiler)
                 and key[2] and key[2].startswith("registry+")]
-    require(len(registry) == 1, "companion lock lacks the exact registry dependency")
+    require(len(registry) == 1 and local not in previous, "companion lock lacks an unambiguous exact registry dependency")
     package = dict(previous.pop(registry[0]))
     require("checksum" in package, "unverified registry dependency")
     package.pop("source")
     package.pop("checksum")
-    previous[("qleisli", compiler, None)] = package
+    previous[local] = package
     require(previous == resolved, "candidate override changed unrelated companion dependencies")
 
 
@@ -278,14 +304,15 @@ def verify_crate(root, crate, compiler, candidate):
 
 
 @contextmanager
-def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, names):
+def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, names, *, rust_target=None):
     crate_sha, kernel_sha = file_digest(crate), file_digest(kernel)
     verify_crate(root, crate, compiler, candidate)
     require(clean_candidate(companion)["commit"] == pin["commit"],
             "wrong companion checkout")
-    lock = (companion / "Cargo.lock").read_text()
-    require(file_digest(companion / "Cargo.lock") == pin["lock_sha256"],
+    original_lock = (companion / "Cargo.lock").read_bytes()
+    require(hashlib.sha256(original_lock).hexdigest() == pin["lock_sha256"],
             "companion lock differs from the pinned source")
+    lock = original_lock.decode()
     manifest = tomllib.loads((companion / "Cargo.toml").read_text())
     require(manifest["package"]["version"] == pin["version"] and
             manifest["workspace"]["dependencies"]["qleisli"] == f"={compiler}",
@@ -297,32 +324,41 @@ def qualified_tools(root, companion, kernel, crate, candidate, compiler, pin, na
         archive = work / "companion.tar"
         archive.write_bytes(git(companion, "archive", pin["commit"]))
         materialize(archive, "", tools)
-        require((tools / "Cargo.lock").read_text() == lock, "archived companion lock differs")
-        target = work / "target"
-        env = dict(os.environ, QLEISLI_KERNEL=str(kernel), CARGO_TARGET_DIR=str(target))
+        lockfile = tools / "Cargo.lock"
+        require(lockfile.read_bytes() == original_lock, "archived companion lock differs")
+        target_dir = work / "target"
+        env = dict(os.environ, QLEISLI_KERNEL=str(kernel), CARGO_TARGET_DIR=str(target_dir))
+        env.pop("GH_TOKEN", None)
+        env.pop("GITHUB_TOKEN", None)
         cargo = ["cargo", "--config", "patch.crates-io.qleisli.path=" + json.dumps(str(package))]
-        subprocess.run([*cargo, "update", "-p", "qleisli"], cwd=tools, env=env, check=True)
-        validate_linked_lock(lock, (tools / "Cargo.lock").read_text(), compiler)
+        if source_locked_compiler(lock, compiler):
+            require(pin["version"] == compiler, "pre-publication companion and compiler versions must match")
+        else:
+            subprocess.run([*cargo, "update", "-p", "qleisli"], cwd=tools, env=env, check=True)
+        linked_lock = lockfile.read_bytes()
+        validate_linked_lock(lock, linked_lock.decode(), compiler)
+        linked_lock_sha = hashlib.sha256(linked_lock).hexdigest()
         rustc = subprocess.check_output(["rustc", "-vV"], text=True, env=env).strip()
         host = rustc.split("host: ")[1].splitlines()[0]
         metadata = json_object(subprocess.check_output(
-            [*cargo, "metadata", "--locked", "--format-version=1", "--filter-platform", host],
+            [*cargo, "metadata", "--locked", "--format-version=1", "--filter-platform", rust_target or host],
             cwd=tools, env=env), "linked companion packages")
         linked = [item for item in metadata["packages"] if item["name"] == "qleisli"]
         require(len(linked) == 1 and linked[0]["version"] == compiler and linked[0]["source"] is None
                 and Path(linked[0]["manifest_path"]) == package / "Cargo.toml",
                 "companion did not resolve to the candidate crate")
-        subprocess.run([*cargo, "build", "--locked", *(arg for name in names for arg in ("--bin", name))],
+        target_args = ["--target", rust_target] if rust_target else []
+        subprocess.run([*cargo, "build", "--locked", *target_args, *(arg for name in names for arg in ("--bin", name))],
                        cwd=tools, env=env, check=True)
-        binaries = target / "debug"
+        require(file_digest(lockfile) == linked_lock_sha, "companion lock changed during the locked Cargo build")
+        binaries = (target_dir / rust_target if rust_target else target_dir) / "debug"
         tool_shas = {name: file_digest(binaries / name) for name in names}
-        linked_lock_sha = file_digest(tools / "Cargo.lock")
         identity = dict(candidate=candidate, crate_sha256=crate_sha, kernel_sha256=kernel_sha,
                         companion_commit=pin["commit"], companion_lock_sha256=pin["lock_sha256"],
                         linked_lock_sha256=linked_lock_sha, tools=tool_shas, rustc=rustc)
         yield binaries, package, identity
         require(file_digest(crate) == crate_sha and file_digest(kernel) == kernel_sha and
-                file_digest(tools / "Cargo.lock") == linked_lock_sha and
+                file_digest(lockfile) == linked_lock_sha and
                 tool_shas == {name: file_digest(binaries / name) for name in names},
                 "paired inputs changed during qualification")
 
@@ -340,8 +376,13 @@ def qualify(root, companion, kernel, crate, candidate, compiler, pin):
         require(doc["source_count"] == len(std["files"]) and doc["source_id"] == std["lint"]["source_id"]
                 and doc["document_private_items"] is False,
                 "qlidoc checked a different source inventory")
-        return dict(result, **identity, stdlib_doc=dict(source_id=doc["source_id"],
-                    source_count=doc["source_count"], files=inventory(destination)))
+        report = dict(result, **identity, stdlib_doc=dict(source_id=doc["source_id"],
+                      source_count=doc["source_count"], files=inventory(destination)))
+        if compiler == "0.3.1":
+            from check_v031_companion import release_probes
+
+            report["release_probes"] = release_probes(binaries, kernel)
+        return report
 
 
 def qualification_inputs(root, crate, package_report):
@@ -365,6 +406,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--pin", action="store_true")
+    parser.add_argument("--approved-release-pair", action="store_true")
     parser.add_argument("--companion", type=Path)
     package = parser.add_mutually_exclusive_group()
     package.add_argument("--crate", type=Path)
@@ -374,7 +416,7 @@ def main():
     args = parser.parse_args()
     try:
         root = args.root.resolve()
-        compiler, pin = selected_pair(root)
+        compiler, pin = selected_pair(root, approved_release=args.approved_release_pair)
         if args.pin:
             print(pin["commit"])
             return 0
@@ -387,6 +429,10 @@ def main():
         require_same_candidate(root, identity, context)
         if context is not None:
             result["context"] = context
+        if args.package_report is not None:
+            digest = file_digest(args.package_report)
+            require(digest == os.environ.get("PACKAGE_REPORT_SHA256"), "package report changed during the audit")
+            result["package_report_sha256"] = digest
         write_json(args.output, result)
         return 0 if result["status"] == "passed" else 1
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as failure:

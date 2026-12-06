@@ -67,6 +67,7 @@ ROLES = {"implementation", "reference", "migration", "positive", "negative", "ju
 NATIVE_JOBS = {"check-macos-source": "aarch64-apple-darwin",
                "check-lean-kernel": "x86_64-unknown-linux-gnu"}
 IDENTITIES = {"edition": "2026", "qrate_schema": 2, "native_protocol": "qleisli.native-result 3"}
+V031_IDENTITIES = dict(IDENTITIES, native_protocol="qleisli.native-result 4")
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 
@@ -419,24 +420,24 @@ def record_job(root, output, job, env, *, distribution=None, native=None, consti
         out.write(f"release_receipt_sha256={digest((output / 'receipt.json').read_bytes())}\n")
 
 
+def receipt_files(evidence, job, expected, context, snapshot):
+    require(type(expected) is str and SHA.fullmatch(expected), f"{job}: missing trusted producer digest")
+    directory = evidence / f"release-receipt-{job}-{context['commit']}-{context['attempt']}"
+    raw = snapshot.read(directory, "receipt.json")
+    require(digest(raw) == expected, f"{job}: receipt differs from trusted producer digest")
+    receipt = json_object(raw, job)
+    envelope(receipt, "release-job", {"context", "job", "files"})
+    require(receipt["context"] == context and receipt["job"] == job, f"{job}: wrong commit/tree/run/attempt/job identity")
+    require(type(receipt["files"]) is dict, "receipt files must be an object")
+    return {name: snapshot.ref(directory, dict(path=name, sha256=sha)) for name, sha in receipt["files"].items()}
+
+
 def receipts(evidence, needs, context, snapshot):
     check_needs(needs, context["commit"])
     selection = needs["changes"]["outputs"]
     require(selection["profile"] == "full" and selection["proof_lane"] == "full", "release requires full suites and full proof lane")
-    result = {}
-    for job in SUITES:
-        expected = needs[job].get("outputs", {}).get("release_receipt_sha256")
-        require(type(expected) is str and SHA.fullmatch(expected), f"{job}: missing trusted producer digest")
-        directory = evidence / f"release-receipt-{job}-{context['commit']}-{context['attempt']}"
-        raw = snapshot.read(directory, "receipt.json")
-        require(digest(raw) == expected, f"{job}: receipt differs from trusted producer digest")
-        receipt = json_object(raw, job)
-        envelope(receipt, "release-job", {"context", "job", "files"})
-        require(receipt["context"] == context and receipt["job"] == job, f"{job}: wrong commit/tree/run/attempt/job identity")
-        require(type(receipt["files"]) is dict, "receipt files must be an object")
-        files = {name: snapshot.ref(directory, dict(path=name, sha256=sha)) for name, sha in receipt["files"].items()}
-        result[job] = files
-    return result
+    return {job: receipt_files(evidence, job, needs[job].get("outputs", {}).get("release_receipt_sha256"),
+                               context, snapshot) for job in SUITES}
 
 
 def archive_bytes(data, *, prefix="", expected=None):
@@ -445,6 +446,55 @@ def archive_bytes(data, *, prefix="", expected=None):
         path = Path(temporary) / "asset.tar"
         path.write_bytes(data)
         return read_archive(path, prefix=prefix, expected=expected)
+
+
+def checked_native_kernel(files, job, context, version, tracked, protocol):
+    target = NATIVE_JOBS[job]
+    name = f"qleisli-kernel-{version}-{target}.tar.gz"
+    require(files.keys() == {name, name + ".sha256"}, f"{job}: missing/unexpected native assets")
+    require(files[name + ".sha256"] == f"{digest(files[name])}  {name}\n".encode(), "native checksum mismatch")
+    payload = archive_bytes(files[name], prefix=name[:-7])
+    distribution = json_object(payload["distribution.json"].data, "native distribution")
+    envelope(distribution, "kernel-distribution", {"source_commit", "package_version", "target", "bundle_manifest_sha256", "archive_script_sha256"})
+    require((distribution["source_commit"], distribution["package_version"], distribution["target"]) == (context["commit"], version, target), "native source/version/target mismatch")
+    require(distribution["archive_script_sha256"] == digest(tracked["scripts/archive_lean_kernel.py"].data), "native archive script differs")
+    require(distribution["bundle_manifest_sha256"] == digest(payload["manifest.json"].data), "native manifest digest mismatch")
+    bundle = json_object(payload["manifest.json"].data, "native manifest")
+    require(bundle.get("format") == "qleisli.native-bundle" and type(bundle.get("version")) is int and bundle["version"] == 1,
+            "unknown native manifest")
+    require(bundle.get("package_version") == version and bundle.get("protocol") == protocol, "native release/protocol mismatch")
+    require(bundle.get("validation", {}).get("lane") == "full" and bundle["validation"].get("fresh_replay") is True, "native fresh full replay missing")
+    expected_sources = {path for path in tracked if path.startswith("lean-kernel/") and (path.endswith(".lean") or Path(path).name in {"lakefile.toml", "lake-manifest.json", "lean-toolchain"})}
+    expected_sources.update(NATIVE_BUILD_SUPPORT)
+    require(type(bundle.get("sources")) is dict and bundle["sources"].keys() == expected_sources, "native source inventory missing/incomplete")
+    for path, sha in bundle["sources"].items():
+        require(path in tracked and digest(tracked[path].data) == sha, "native source identity mismatch")
+    hashes = {path: digest(value.data) for path, value in payload.items() if path not in {"manifest.json", "distribution.json", "INSTALL.txt"}}
+    require(hashes == bundle.get("files") and {"bin/qleisli-kernel", "LICENSE", "NOTICE", "lean-runtime-licenses/LICENSE"} <= hashes.keys(), "native payload inventory mismatch")
+    return payload["bin/qleisli-kernel"]
+
+
+def select_release_linux_checker(root, evidence, output, env):
+    root = Path(root).resolve()
+    context = hosted_context(root, env)
+    evidence, output = evidence.resolve(), output.resolve()
+    require(not evidence.is_relative_to(root) and not output.is_relative_to(root),
+            "release checker inputs and output must be outside the candidate")
+    snapshot = Snapshot()
+    version = tomllib.loads(snapshot.read(root, "Cargo.toml").decode())["package"]["version"]
+    require(version == "0.3.1", "shared release checker selection requires v0.3.1")
+    job = "check-lean-kernel"
+    files = receipt_files(evidence, job, env.get("RELEASE_KERNEL_RECEIPT_SHA256"), context, snapshot)
+    tracked = tracked_files(root, context["commit"])
+    archive_script = "scripts/archive_lean_kernel.py"
+    require(snapshot.read(root, archive_script) == tracked[archive_script].data, "native archive script differs")
+    checker = checked_native_kernel(files, job, context, version, tracked, V031_IDENTITIES["native_protocol"])
+    require(checker.mode == 0o755, "release checker lacks the expected executable mode")
+    snapshot.unchanged()
+    require(hosted_context(root, env) == context, "candidate changed during release checker selection")
+    with output.open("xb") as handle:
+        handle.write(checker.data)
+    output.chmod(checker.mode)
 
 
 def artifacts(root, files, context, version, snapshot, identities=IDENTITIES):
@@ -480,31 +530,35 @@ def artifacts(root, files, context, version, snapshot, identities=IDENTITIES):
     require(vcs.get("git", {}).get("sha1") == context["commit"] and not vcs.get("git", {}).get("dirty", False), "crate source commit mismatch")
     manifest = tomllib.loads(crate["Cargo.toml"].data.decode())
     require(manifest["package"]["version"] == version, "crate version mismatch")
-    kernels = {}
-    for job, target in NATIVE_JOBS.items():
-        name = f"qleisli-kernel-{version}-{target}.tar.gz"
-        require(files[job].keys() == {name, name + ".sha256"}, f"{job}: missing/unexpected native assets")
-        require(files[job][name + ".sha256"] == f"{digest(files[job][name])}  {name}\n".encode(), "native checksum mismatch")
-        payload = archive_bytes(files[job][name], prefix=name[:-7])
-        distribution = json_object(payload["distribution.json"].data, "native distribution")
-        envelope(distribution, "kernel-distribution", {"source_commit", "package_version", "target", "bundle_manifest_sha256", "archive_script_sha256"})
-        require((distribution["source_commit"], distribution["package_version"], distribution["target"]) == (context["commit"], version, target), "native source/version/target mismatch")
-        require(distribution["archive_script_sha256"] == digest(snapshot.read(root, "scripts/archive_lean_kernel.py")), "native archive script differs")
-        require(distribution["bundle_manifest_sha256"] == digest(payload["manifest.json"].data), "native manifest digest mismatch")
-        bundle = json_object(payload["manifest.json"].data, "native manifest")
-        require(bundle.get("format") == "qleisli.native-bundle" and type(bundle.get("version")) is int and bundle["version"] == 1,
-                "unknown native manifest")
-        require(bundle.get("package_version") == version and bundle.get("protocol") == identities["native_protocol"], "native release/protocol mismatch")
-        require(bundle.get("validation", {}).get("lane") == "full" and bundle["validation"].get("fresh_replay") is True, "native fresh full replay missing")
-        expected_sources = {path for path in tracked if path.startswith("lean-kernel/") and (path.endswith(".lean") or Path(path).name in {"lakefile.toml", "lake-manifest.json", "lean-toolchain"})}
-        expected_sources.update(NATIVE_BUILD_SUPPORT)
-        require(type(bundle.get("sources")) is dict and bundle["sources"].keys() == expected_sources, "native source inventory missing/incomplete")
-        for path, sha in bundle["sources"].items():
-            require(path in tracked and digest(tracked[path].data) == sha, "native source identity mismatch")
-        hashes = {path: digest(value.data) for path, value in payload.items() if path not in {"manifest.json", "distribution.json", "INSTALL.txt"}}
-        require(hashes == bundle.get("files") and {"bin/qleisli-kernel", "LICENSE", "NOTICE", "lean-runtime-licenses/LICENSE"} <= hashes.keys(), "native payload inventory mismatch")
-        kernels[target] = hashes["bin/qleisli-kernel"]
+    archive_script = "scripts/archive_lean_kernel.py"
+    require(snapshot.read(root, archive_script) == tracked[archive_script].data, "native archive script differs")
+    kernels = {target: digest(checked_native_kernel(files[job], job, context, version, tracked,
+                                                    identities["native_protocol"]).data)
+               for job, target in NATIVE_JOBS.items()}
     return dist["package.crate"], crate, kernels
+
+
+def constitution_result(root, base_ref, snapshot):
+    from check_constitution import check_constitution
+
+    ledger = snapshot.read(root, LEDGER)
+    result = check_constitution(root, base_ref=base_ref)
+    require(type(result) is dict and result.get("ledger_sha256") == digest(ledger),
+            "constitutional verifier validated different ledger bytes")
+    return ledger, result
+
+
+def verify_producer_artifacts(root, files, context, version, snapshot, result, identities):
+    proof_files = files["check-lean"]
+    require(proof_files.keys() == {"constitution.json"}, "missing live constitutional proof receipt")
+    proof = json_object(proof_files["constitution.json"], "constitutional receipt")
+    envelope(proof, "release-constitution", {"context", "ledger_sha256", "result"})
+    require(proof["context"] == context and proof["ledger_sha256"] == digest(snapshot.read(root, LEDGER)),
+            "stale constitutional replay")
+    require(proof["result"] == dict(result, mode="current-Lean-replay"), "source-only or mismatched guarantee replay")
+    for job in set(SUITES) - {*NATIVE_JOBS, "check-lean", "check-distribution", "check-rust", "check-rust-msrv"}:
+        require(not files[job], f"{job}: unexpected evidence files")
+    return artifacts(root, files, context, version, snapshot, identities)
 
 
 def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
@@ -518,25 +572,68 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     # a caller or the environment is validated before it reaches any receipt.
     base_ref = resolve_requirements_commit(root, base_ref)
     if version == "0.3.1":
-        from release_site_readiness import JOB as SITE_JOB, verify_site
-        from stable_readiness import approved_next_requirements
+        from qualify_v031_host import JOB as HOST_JOB, verify_host_receipts
+        from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site
+        from stable_readiness import (NEXT_PUBLICATION_CHECKS, approved_next_requirements, previous_next_pair,
+                                      reviewed_next_scope, verify_next_main)
 
         if context["event"] == "push":
             require(env.get("GITHUB_REF") == "refs/tags/v0.3.1", "release tag and product version differ")
         else:
             require(env.get("GITHUB_REF") == "refs/heads/main", "pre-tag stable readiness requires main")
-        approved = approved_next_requirements(root, base_ref, env.get("RELEASE_APPROVAL_COMMIT"))
+        approval_commit = env.get("RELEASE_APPROVAL_COMMIT")
+        approved = approved_next_requirements(root, base_ref, approval_commit)
+        approval_identity = resolve_requirements_commit(root, approval_commit)
+        deferred_issues = reviewed_next_scope(root, context["commit"], approved, snapshot)
+        require(not version_plan(root, version), "product versions are not synchronized")
+        _, constitution = constitution_result(root, base_ref, snapshot)
         require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
         directory = Path(evidence or env["RELEASE_EVIDENCE"]).resolve()
         require(not directory.is_relative_to(root), "verification receipts must be outside candidate commit")
         needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
         site_job = needs.pop(SITE_JOB, {})
+        maintained_job = needs.pop(MAINTAINED_JOB, {})
+        host_job = needs.pop(HOST_JOB, {})
         needs.pop("check-stable-companion", None)
         files = receipts(directory, needs, context, snapshot)
-        verify_site(root, directory, site_job, context, approved, files["check-distribution"], snapshot)
+        _, _, kernels = verify_producer_artifacts(root, files, context, version, snapshot, constitution, V031_IDENTITIES)
+        distribution = files["check-distribution"]
+        stdlib = verify_site(root, directory, site_job, context, approved, distribution, snapshot)
+        verify_maintained_pair(directory, maintained_job, context, stdlib, snapshot, kernels["x86_64-unknown-linux-gnu"])
+        hosts = verify_host_receipts(directory, host_job, context, approved, stdlib,
+                                    kernels["x86_64-unknown-linux-gnu"], snapshot)
+        record = dict(format="qleisli.v031-pre-tag-pair", version=1, context=context, product_version=version,
+                      requirements_base=base_ref, requirements_sha256=digest(approved), approval_commit=approval_identity,
+                      companion_commit=stdlib["companion_commit"], companion_lock_sha256=stdlib["companion_lock_sha256"],
+                      std_manifest_sha256=stdlib["effective_std"]["manifest_sha256"], artifacts_sha256={
+                          "crate": stdlib["crate_sha256"],
+                          "source_archive": digest(distribution["source.tar"]),
+                          "distribution": digest(distribution["distribution.json"]),
+                          "linux_checker": kernels["x86_64-unknown-linux-gnu"],
+                          "apple_silicon_checker": kernels["aarch64-apple-darwin"],
+                          "maintained_audit": maintained_job["outputs"]["audit_sha256"],
+                          "host_receipts": digest(json.dumps(hosts, sort_keys=True).encode()),
+                          "site_manifest": site_job["outputs"]["site_manifest_sha256"],
+                      })
+        if context["event"] == "push":
+            previous_next_pair(env, context, record)
+        else:
+            verify_next_main(context)
         snapshot.unchanged()
         require(hosted_context(root, env) == context, "candidate changed during readiness verification")
-        raise PacketError("v0.3.1 candidate and companion qualification policy is pending (#703)")
+        if context["event"] == "workflow_dispatch" and env.get("RELEASE_V031_PAIR_OUTPUT"):
+            output = Path(env["RELEASE_V031_PAIR_OUTPUT"]).resolve()
+            require(not output.is_relative_to(root), "pre-tag pair record must be outside candidate commit")
+            write_json(output, record)
+            with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+                handle.write("v031_pair_record=true\n")
+        return dict(format="qleisli.release-readiness", version=1, context=context, product_version=version,
+                    identities=V031_IDENTITIES, status="ready-scoped-candidate",
+                    publication="not-authorized-or-performed", release_scope="reviewed-v0.3.1-requirements",
+                    admitted=constitution["admitted_guarantees"],
+                    pending=constitution["pending_obligations"] + constitution.get("supplemental_pending_obligations", 0),
+                    deferred_issues=deferred_issues, after_publication=NEXT_PUBLICATION_CHECKS,
+                    verified_pair=record)
     require(re.fullmatch(r"0\.3\.0(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", version), "gate supports only scoped 0.3.0 product releases")
     expected, raw = requirements(root, base_ref, snapshot, product_version=version)
     stable = version == "0.3.0"
@@ -551,11 +648,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     if context["event"] == "push":
         require(env["GITHUB_REF"] == f"refs/tags/v{version}", "release tag and product version differ")
     require(not version_plan(root, version), "product versions are not synchronized")
-    from check_constitution import check_constitution
-    ledger_bytes = snapshot.read(root, LEDGER)
-    result = check_constitution(root, base_ref=base_ref)
-    require(type(result) is dict and result.get("ledger_sha256") == digest(ledger_bytes),
-            "constitutional verifier validated different ledger bytes")
+    ledger_bytes, result = constitution_result(root, base_ref, snapshot)
     ledger = json_object(ledger_bytes, LEDGER)
     accepted = acceptance(root, expected, raw, snapshot, ledger, path=acceptance_path, identities=identities)
     require(evidence is not None or env.get("RELEASE_EVIDENCE"), "missing downloaded producer evidence directory")
@@ -564,16 +657,10 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     needs = json_object(env.get("RELEASE_NEEDS_JSON", "").encode(), "trusted workflow needs")
     companion_job = needs.pop("check-stable-companion", {})
     needs.pop("check-versioned-site", None)
+    needs.pop("check-qleisli", None)
+    needs.pop("v031-companion-host", None)
     files = receipts(directory, needs, context, snapshot)
-    proof_files = files["check-lean"]
-    require(proof_files.keys() == {"constitution.json"}, "missing live constitutional proof receipt")
-    proof = json_object(proof_files["constitution.json"], "constitutional receipt")
-    envelope(proof, "release-constitution", {"context", "ledger_sha256", "result"})
-    require(proof["context"] == context and proof["ledger_sha256"] == digest(snapshot.read(root, LEDGER)), "stale constitutional replay")
-    require(proof["result"] == dict(result, mode="current-Lean-replay"), "source-only or mismatched guarantee replay")
-    for job in set(SUITES) - {*NATIVE_JOBS, "check-lean", "check-distribution", "check-rust", "check-rust-msrv"}:
-        require(not files[job], f"{job}: unexpected evidence files")
-    crate_bytes, crate, kernels = artifacts(root, files, context, version, snapshot, identities)
+    crate_bytes, crate, kernels = verify_producer_artifacts(root, files, context, version, snapshot, result, identities)
     pre_tag = None
     if stable:
         companion_path = directory / f"stable-companion-{context['commit']}-{context['attempt']}"
@@ -622,8 +709,10 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--base-ref")
     parser.add_argument("--evidence", type=Path)
-    parser.add_argument("--record-job", choices=SUITES)
-    parser.add_argument("--record-constitution", action="store_true")
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument("--record-job", choices=SUITES)
+    operation.add_argument("--record-constitution", action="store_true")
+    operation.add_argument("--select-release-linux-checker", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--distribution", type=Path)
     parser.add_argument("--native", type=Path)
@@ -631,8 +720,10 @@ def main(argv=None):
     parser.add_argument("--rust", type=Path)
     args = parser.parse_args(argv)
     try:
-        require(not (args.record_job and args.record_constitution), "select only one producer")
-        if args.record_job or args.record_constitution:
+        if args.select_release_linux_checker:
+            require(args.evidence is not None and args.output is not None, "checker selection requires --evidence and --output")
+            select_release_linux_checker(args.root, args.evidence, args.output, os.environ)
+        elif args.record_job or args.record_constitution:
             require(args.output is not None, "producer requires --output")
             if args.record_constitution:
                 record_constitution(args.root, args.output, os.environ)
@@ -643,7 +734,7 @@ def main(argv=None):
             result = check(args.root, base_ref=args.base_ref or os.environ.get("RELEASE_TRUSTED_BASE"), evidence=args.evidence)
             print(json.dumps(result, sort_keys=True))
         return 0
-    except (PacketError, OSError, ValueError, KeyError, TypeError, UnicodeError) as error:
+    except (PacketError, OSError, ValueError, KeyError, TypeError, UnicodeError, tarfile.TarError) as error:
         print(f"release readiness: {error}", file=sys.stderr)
         return 1
 

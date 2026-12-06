@@ -2,14 +2,17 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from check_qleisli_sources import inventory
+from check_qleisli_sources import file_digest, inventory
 from check_ratification_packet import PacketError
-from stage_stdlib_api import document, public_declarations, signature, source_id, verify_stdlib_markdown
+from stage_stdlib_api import (
+    document, public_declarations, signature, source_id, verify_stdlib_markdown, verify_v031_docproof,
+)
 
 
 class StdlibReference(unittest.TestCase):
@@ -66,6 +69,44 @@ class StdlibReference(unittest.TestCase):
             with self.subTest(wrong=wrong), self.assertRaisesRegex(PacketError, "body-bearing signature"):
                 signature(template.format(wrong), "previous", header)
 
+    def test_v031_docproof_requires_the_candidate_and_fresh_lean_identity(self):
+        commit = "a" * 40
+        source_digest = "sha256:" + "b" * 64
+        manifest_digest = "sha256:" + "c" * 64
+        toolchain = "leanprover/lean4:v4.35.0"
+        self.write("lean/lean-toolchain", toolchain + "\n")
+        self.write("lean/lake-manifest.json", "{}\n")
+        lake_digest = "sha256:" + file_digest(self.output / "lean/lake-manifest.json")
+        facts = {
+            "Qleisli source commit": commit,
+            "Stdlib source ID": source_digest,
+            "Stdlib manifest digest": manifest_digest,
+            "Theorem": "Qleisli.QftGraph.check&#95;fourier",
+            "Lean replay": "Verified",
+            "Proof source commit": commit,
+            "Lean toolchain": toolchain,
+            "Lake manifest": lake_digest,
+        }
+
+        def verify(facts):
+            self.write("evidence.md", "".join(f"- **{key}** {value}\n" for key, value in facts.items()))
+            verify_v031_docproof(self.output, self.output, inventory(self.output),
+                                 commit, source_digest, manifest_digest)
+
+        with self.assertRaisesRegex(PacketError, "missing v0.3.1"):
+            verify_v031_docproof(self.output, self.output, inventory(self.output),
+                                 commit, source_digest, manifest_digest)
+        verify(facts)
+        for field, value in (
+            ("Qleisli source commit", "d" * 40),
+            ("Proof source commit", "d" * 40),
+            ("Lean replay", "Stale"),
+            ("Lean toolchain", "leanprover/lean4:v4.30.0"),
+            ("Lake manifest", "sha256:" + "e" * 64),
+        ):
+            with self.subTest(field=field), self.assertRaisesRegex(PacketError, field):
+                verify(facts | {field: value})
+
     def test_report_must_bind_the_actual_input_and_output_bytes(self):
         files = inventory(self.output)
         result = dict(output_format="markdown", document_private_items=False,
@@ -78,6 +119,12 @@ class StdlibReference(unittest.TestCase):
 
         with patch("stage_stdlib_api.tool_result", return_value=result):
             self.assertEqual(stage_document(), (result, files))
+            result["artifact_path"] = os.path.relpath(self.output)
+            self.assertEqual(stage_document(), (result, files))
+            result["artifact_path"] = os.path.relpath(self.output.with_name("other"))
+            with self.assertRaisesRegex(PacketError, "requested location"):
+                stage_document()
+            result["artifact_path"] = str(self.output)
             before = self.sources["std/state.qli"]
             self.sources["std/state.qli"] = b"wrong std"
             with self.assertRaisesRegex(PacketError, "different source bytes"):

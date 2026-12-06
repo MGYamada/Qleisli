@@ -79,10 +79,58 @@ cargo build --locked --bin qleisli &&
 ```
 
 Run [the first project](first-qubit.md#prepare-and-measure) in the same shell.
-For the v0.3.1 macOS candidate, use this source route from the exact candidate
-checkout and keep Gatekeeper enabled. The paired macOS installer is scheduled
-for v0.3.2. The release checks record each qualified host and its first-use
-results.
+
+## v0.3.1 candidate routes
+
+The v0.3.1 release checks use the exact Qleisli package and the pinned qlirgo
+source and lockfile. The companion supplies four commands: `qlirgo`,
+`qlilint`, `qlifmt` and `qlidoc`. The native `qleisli-kernel` is part of
+Qleisli. It is selected separately from the companion commands.
+
+| Host | Qleisli CLI and checker | Companion target in pre-publication checks |
+| --- | --- | --- |
+| Linux x86_64 with glibc | Install the CLI from the candidate crate. Verify the SHA-256 of the GNU/Linux checker archive before extracting it and selecting its checker. | `x86_64-unknown-linux-musl` |
+| macOS Apple Silicon | Build the CLI and the checker from the exact candidate checkout on arm64. Keep Gatekeeper enabled. | `aarch64-apple-darwin` |
+| macOS Intel | Build the CLI and the checker from the exact candidate checkout on x86_64. Keep Gatekeeper enabled. | `x86_64-apple-darwin` |
+
+The Linux companion target uses musl. The separately selected GNU checker
+requires a glibc host. The paired macOS installer is scheduled for v0.3.2.
+
+In a directory outside both source checkouts, save the
+[first-qubit program](first-qubit.md#prepare-and-measure) as `src/main.qli`.
+Create empty `tests` and `docs` directories and save this `Qlirgo.toml`
+at the project root.
+
+```toml
+schema-version = 2
+
+[qrate]
+name = "first-qubit"
+version = "0.1.0"
+edition = "2026"
+
+[source]
+root = "src"
+
+[tests]
+root = "tests"
+
+[docs]
+root = "docs"
+```
+
+With the matching CLI and checker selected, run these commands from
+the project root.
+
+```sh
+qleisli check src
+qlirgo check --manifest-path Qlirgo.toml
+```
+
+The release checks record the compiler, bundled std and checker identities.
+They also confirm that both tools refuse a nonempty project when the checker
+is unavailable. A version banner or successful formatting does not exercise
+the checker.
 
 ## Reproduce v0.3.0-beta
 

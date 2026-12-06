@@ -1,6 +1,6 @@
 [package]
 name = "qleisli"
-version = "0.3.0"
+version = "0.3.1"
 authors = ["Qleisli Project Contributors"]
 license = "Apache-2.0"
 repository = "https://github.com/MGYamada/Qleisli"
@@ -14,11 +14,13 @@ categories = ["compilers", "science", "command-line-utilities"]
 # Historical validation records and corpus migration studies remain in the
 # complete GitHub source archive.
 # Retain executable fixture sources, migration maps and frozen native inputs.
-# GitHub workflows, actions, and repository review automation are in the complete source archive.
+# GitHub workflows, actions, their adapter tests, and repository review automation are in the complete source archive.
 exclude = [
     "/.github/actions/**",
     "/.github/agents/**",
     "/.github/workflows/**",
+    "/scripts/test_ci_actions.py",
+    "/scripts/test_check_qleisli_sources.py",
     "/assets/logo-concepts/**",
     "/experimental/**",
     "/corpus/migrations/**",
@@ -30,6 +32,7 @@ exclude = [
     "/release/beta-companion-evidence.md",
     "/release/stable-*.json",
     "/release/stable-requirements-review.md",
+    "/release/v0.3.1-requirements-review.md",
     "/release/v0.3.0-evidence/**",
     "/tests/fixtures/authoring_sessions/qmatch-source-coupling-v030/catalog.json.xz",
     "/tests/fixtures/**/*.gz",

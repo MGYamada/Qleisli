@@ -8,8 +8,8 @@ pub observe fn real_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit, Q<Bit>) requir
     (measure_z(h(meter)), q)
 }
 /// E[(-1)^bit] = Im Tr(rho U), using S† before the final Hadamard.
-pub observe fn imaginary_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit, Q<Bit>) requires
-    Controllable(U) {
+pub observe fn imaginary_overlap[const U: Op<Bit>](q: Q<Bit>) -> (Bit, Q<Bit>)
+        requires Controllable(U) {
     let (meter, q) = controlled(U)(h(init0()), q);
     let meter = adjoint(t)(adjoint(t)(meter));
     (measure_z(h(meter)), q)

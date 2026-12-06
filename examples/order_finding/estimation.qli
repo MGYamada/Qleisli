@@ -2,8 +2,8 @@ use evolution::evolve;
 use std::state::init0;
 use std::transform::qft3;
 // Three phase bits, increasing bit weight. Consume them and retain the target.
-pub observe fn phase3(q: Q<((Bit, Bit), (Bit, Bit))>) -> (((Bit, Bit), Bit), Q<((Bit, Bit), (Bit,
-    Bit))>) {
+pub observe fn phase3(q: Q<((Bit, Bit), (Bit, Bit))>)
+        -> (((Bit, Bit), Bit), Q<((Bit, Bit), (Bit, Bit))>) {
     let (a, q) = controlled(evolve)(h(init0()), q);
     let (b, q) = controlled(power(evolve, 2))(h(init0()), q);
     let (c, q) = controlled(power(evolve, 4))(h(init0()), q);

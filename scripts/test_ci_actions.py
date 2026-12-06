@@ -85,22 +85,30 @@ class CIActions(unittest.TestCase):
         self.assertIn('--report "$RUNNER_TEMP/pr-size.json"', job('changes'))
         self.assertIn('--hosted --report "$RUNNER_TEMP/fixture-budget.json"', job('changes'))
 
-    def test_pages_permissions_and_artifact_are_limited_to_main_pushes(self):
+    def test_pages_permissions_and_artifact_are_limited_to_protected_main(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         build, deploy = job('check-docs'), job('deploy-pages')
-        trusted = ("if: github.event_name == 'push' && github.ref == 'refs/heads/main' "
-                   "&& github.repository == 'MGYamada/Qleisli'")
+        trusted = ("github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&")
         site = job('check-versioned-site')
         self.assertIn('name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}', build)
         self.assertIn('include-hidden-files: true', build)
         self.assertIn(trusted, deploy)
+        self.assertIn("(github.event_name == 'push' ||", deploy)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.pages_release != '' "
+                      "&& !inputs.release_readiness", deploy)
         self.assertIn('needs: check-docs', deploy)
         self.assertIn('name: github-pages\n', deploy)
         for permission in ('pages: write', 'id-token: write', 'contents: write'):
             self.assertIn(permission, deploy)
             self.assertNotIn(permission, workflow.replace(deploy, ''))
         self.assertIn('name: ${{ needs.check-docs.outputs.book_artifact }}', deploy)
-        self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site"', deploy)
+        self.assertIn('name: ${{ steps.release.outputs.site_name }}', deploy)
+        self.assertIn('name: ${{ steps.release.outputs.readiness_name }}', deploy)
+        self.assertEqual(deploy.count('run-id: ${{ steps.release.outputs.run_id }}'), 2)
+        compose = deploy.split('    - name: Compose the main Book with retained release sites', 1)[1]
+        self.assertLess(compose.index('scripts/pages_release_input.py'),
+                        compose.index('scripts/assemble_release_site.py compose'))
+        self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"', compose)
         self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
         self.assertIn('needs: [changes, check-docs, check-stdlib-api]', site)
         self.assertIn('STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}', site)
@@ -118,14 +126,68 @@ class CIActions(unittest.TestCase):
         self.assertNotIn('deploy-pages@', site)
         self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)
 
-    def test_v031_readiness_receives_the_exact_site_attempt(self):
+    def test_v031_readiness_receives_the_exact_site_and_audit_attempt(self):
         readiness = job('release-readiness')
-        self.assertIn('check-stable-companion, check-versioned-site]', readiness)
-        step = readiness.split('Download the same-run versioned site and its API receipts\n')[1]
-        step = step.split('      - name:', 1)[0]
-        self.assertIn("if: needs.changes.outputs.product == '0.3.1'", step)
-        self.assertIn('name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}', step)
-        self.assertIn('path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}', step)
+        needs = re.search(r'(?m)^    needs: \[([^\]]+)\]$', readiness)
+        self.assertIsNotNone(needs)
+        self.assertTrue({'check-stable-companion', 'check-versioned-site', 'check-qleisli'}.issubset(
+            item.strip() for item in needs[1].split(',')))
+        for label, artifact in (
+            ('versioned site and its API receipts', 'versioned-site'),
+            ('maintained source audit', 'maintained-qleisli'),
+        ):
+            with self.subTest(artifact=artifact):
+                step = readiness.split(f'Download the same-run {label}\n', 1)[1]
+                step = step.split('      - name:', 1)[0]
+                name = artifact + '-${{ github.sha }}-${{ github.run_attempt }}'
+                self.assertIn("if: needs.changes.outputs.product == '0.3.1'", step)
+                self.assertIn(f'name: {name}', step)
+                self.assertIn('path: ${{ runner.temp }}/release-evidence/' + name, step)
+        self.assertIn('audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}', job('check-qleisli'))
+        retained = readiness.split('Retain the successful v0.3.1 tag readiness for Pages promotion\n', 1)[1]
+        retained = retained.split('      - name:', 1)[0]
+        self.assertIn("github.ref == 'refs/tags/v0.3.1' && steps.readiness.outcome == 'success'", retained)
+        self.assertIn('name: v0.3.1-release-readiness-${{ github.sha }}-${{ github.run_attempt }}', retained)
+
+    def test_v031_host_matrix_uses_approved_routes_and_same_run_inputs(self):
+        selection = job('v031-companion-routes')
+        for expected in ("needs.changes.outputs.product == '0.3.1'", "github.ref == 'refs/tags/v0.3.1'",
+                         "github.ref == 'refs/heads/main' && inputs.release_readiness",
+                         "scripts/qualify_v031_host.py --matrix"):
+            self.assertIn(expected, selection)
+        producer = job('v031-companion-host')
+        self.assertIn("matrix: ${{ fromJSON(needs.v031-companion-routes.outputs.matrix) }}", producer)
+        self.assertIn("distribution-package-${{ github.sha }}-${{ github.run_attempt }}", producer)
+        self.assertIn("release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}", producer)
+        self.assertIn("name: v031-companion-host-${{ matrix.route }}-${{ github.sha }}-${{ github.run_attempt }}", producer)
+        readiness = job('release-readiness')
+        self.assertIn("pattern: v031-companion-host-*-${{ github.sha }}-${{ github.run_attempt }}", readiness)
+        self.assertIn("check-qleisli, v031-companion-host]", readiness)
+
+    def test_v031_release_producers_select_only_the_reviewed_pair(self):
+        for name, script in (('check-qleisli', 'check_qleisli_sources.py'),
+                             ('check-stdlib-api', 'stage_stdlib_api.py')):
+            with self.subTest(job=name):
+                producer = job(name)
+                self.assertIn("needs.changes.outputs.product != '0.3.1'", producer)
+                self.assertIn("github.ref == 'refs/tags/v0.3.1'", producer)
+                self.assertIn("needs.check-lean-kernel.result == 'success'", producer)
+                self.assertIn("name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}", producer)
+                self.assertIn("RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}", producer)
+                self.assertIn("scripts/check_release_ready.py --select-release-linux-checker", producer)
+                self.assertIn('RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}', producer)
+                self.assertIn('pair_args=(--approved-release-pair)', producer)
+                self.assertIn('scripts/check_qleisli_sources.py --pin "${pair_args[@]}"', producer)
+                self.assertIn(f'scripts/{script} --companion "$companion" "${{pair_args[@]}}"', producer)
+
+    def test_v031_pre_tag_pair_is_retained_only_after_pair_validation(self):
+        readiness = job('release-readiness')
+        self.assertIn('id: readiness', readiness)
+        self.assertIn('export RELEASE_V031_PAIR_OUTPUT="$RUNNER_TEMP/v0.3.1-pre-tag-pair.json"', readiness)
+        retain = readiness.split('Retain the checked v0.3.1 pre-tag pair\n', 1)[1]
+        self.assertIn("if: always() && steps.readiness.outputs.v031_pair_record == 'true'", retain)
+        self.assertIn('name: v0.3.1-pre-tag-pair-${{ github.sha }}-${{ github.run_attempt }}', retain)
+        self.assertIn('path: ${{ runner.temp }}/v0.3.1-pre-tag-pair.json', retain)
 
     def shell(self, name, environment, code=0, step=None):
         # Execute the literal run block; GitHub inputs reach it only as env data.
@@ -243,6 +305,7 @@ class CIActions(unittest.TestCase):
             'check-qleisli': ('1.99.1', '', '', 'true'),
             'check-stdlib-api': ('1.99.1', '', '', 'true'),
             'stable-companion-host': ('1.85.0', '', '', 'true'),
+            'v031-companion-host': ('1.99.1', '', '', 'true'),
         }
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertEqual(workflow.count('uses: ./.github/actions/rust-toolchain'), len(expected))
@@ -261,6 +324,12 @@ class CIActions(unittest.TestCase):
                                     block.index('rustup target add --toolchain 1.85.0'))
                     self.assertLess(block.index('rustup target add --toolchain 1.85.0'),
                                     block.index('scripts/qualify_stable_companion.py'))
+                    continue
+                if name == 'v031-companion-host':
+                    self.assertLess(block.index('uses: ./.github/actions/rust-toolchain'),
+                                    block.index('rustup target add --toolchain 1.99.1'))
+                    self.assertLess(block.index('rustup target add --toolchain 1.99.1'),
+                                    block.index('scripts/qualify_v031_host.py'))
                     continue
                 if name in ('check-qleisli', 'check-stdlib-api'):
                     driver = 'check_qleisli_sources' if name == 'check-qleisli' else 'stage_stdlib_api'
@@ -296,7 +365,7 @@ class CIActions(unittest.TestCase):
 
     def test_maintained_qleisli_audit_uses_the_same_run_package(self):
         block = job('check-qleisli')
-        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn('needs: [changes, check-distribution-package, check-lean-kernel]', block)
         self.assertIn("needs.changes.outputs.profile == 'full'", block)
         self.assertIn("github.event_name == 'pull_request'", block)
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", block)
@@ -307,7 +376,7 @@ class CIActions(unittest.TestCase):
 
     def test_stdlib_api_does_not_depend_on_lint_and_retains_the_bound_artifact(self):
         block = job('check-stdlib-api')
-        self.assertIn('needs: [changes, check-distribution-package]', block)
+        self.assertIn('needs: [changes, check-distribution-package, check-lean-kernel]', block)
         self.assertIn("needs['check-distribution-package'].outputs.package_sha256", block)
         self.assertIn('distribution-package-${{ github.sha }}-${{ github.run_attempt }}', block)
         self.assertIn('scripts/check_qleisli_sources.py --pin', block)

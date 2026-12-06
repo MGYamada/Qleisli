@@ -53,7 +53,7 @@ def document(tool, args, out, sources, identity, compiler, companion, env):
                          "qlidoc", 1, "doc", identity, compiler, companion, env)
     require(result["output_format"] == "markdown" and result["document_private_items"] is False
             and result["qleisli_check"] == {"status": "not_run", "reason": "syntax_only"}
-            and Path(result["artifact_path"]) == out and not out.is_symlink(),
+            and not out.is_symlink() and Path(result["artifact_path"]).resolve() == out.resolve(),
             "qlidoc did not stage public Markdown at the requested location")
     require(type(result["source_count"]) is int and result["source_count"] == len(sources)
             and result["source_id"] == source_id(sources), "qlidoc read different source bytes")
@@ -109,6 +109,25 @@ def verify_stdlib_markdown(out, files, sources):
     return declarations
 
 
+def verify_v031_docproof(root, markdown, files, commit, std_source_id, std_manifest_sha256):
+    require("evidence.md" in files, "missing v0.3.1 qlidoc verification records")
+    lines = (markdown / "evidence.md").read_text(encoding="utf-8").splitlines()
+    expected = {
+        "Qleisli source commit": commit,
+        "Stdlib source ID": std_source_id,
+        "Stdlib manifest digest": std_manifest_sha256,
+        "Theorem": "Qleisli.QftGraph.check_fourier",
+        "Lean replay": "Verified",
+        "Proof source commit": commit,
+        "Lean toolchain": (root / "lean/lean-toolchain").read_text(encoding="utf-8").strip(),
+        "Lake manifest": "sha256:" + file_digest(root / "lean/lake-manifest.json"),
+    }
+    for field, value in expected.items():
+        prefix = f"- **{field}** "
+        observed = [unescape(line.removeprefix(prefix)) for line in lines if line.startswith(prefix)]
+        require(observed == [value], f"v0.3.1 qlidoc evidence differs for {field}")
+
+
 def generate(root, binaries, kernel, companion, compiler, identity, stage):
     env = dict(PATH=str(binaries), QLEISLI_KERNEL=str(kernel))
     std_root = root / "stdlib"
@@ -125,6 +144,9 @@ def generate(root, binaries, kernel, companion, compiler, identity, stage):
     require(result["bundled_std"] == {key: std[key] for key in ("version", "edition", "manifest_sha256")},
             "qlidoc bundled std differs from the natively checked std")
     declarations = verify_stdlib_markdown(markdown, outputs, sources)
+    if compiler == "0.3.1":
+        verify_v031_docproof(root, markdown, outputs, identity["candidate"]["commit"],
+                             result["source_id"], std["manifest_sha256"])
 
     with tempfile.TemporaryDirectory(prefix="qlidoc-constraint-probe-") as temporary:
         workspace = Path(temporary).resolve()
@@ -149,8 +171,8 @@ def generate(root, binaries, kernel, companion, compiler, identity, stage):
                 public_declarations=declarations, signature_probes=probes)
 
 
-def stage(root, companion, kernel, crate, package_report, output):
-    compiler, pin = selected_pair(root)
+def stage(root, companion, kernel, crate, package_report, output, *, approved_release=False):
+    compiler, pin = selected_pair(root, approved_release=approved_release)
     base, context, crate = qualification_inputs(root, crate, package_report)
     output = output.parent.resolve() / output.name
     require(not output.resolve().is_relative_to(root) and not output.is_symlink() and not output.exists(),
@@ -180,6 +202,7 @@ def stage(root, companion, kernel, crate, package_report, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--approved-release-pair", action="store_true")
     parser.add_argument("--companion", required=True, type=Path)
     parser.add_argument("--kernel", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
@@ -189,7 +212,7 @@ def main():
     args = parser.parse_args()
     try:
         receipt = stage(args.root.resolve(), args.companion.resolve(), args.kernel.resolve(),
-                        args.crate, args.package_report, args.output)
+                        args.crate, args.package_report, args.output, approved_release=args.approved_release_pair)
         count = sum(map(len, receipt["public_declarations"].values()))
         print(f"Staged {count} public declarations in {receipt['source_count']} std modules")
         return 0

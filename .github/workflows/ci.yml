@@ -28,6 +28,10 @@ on:
         description: Exact reviewed requirements/guarantee base (also required for non-PR Issue completion)
         type: string
         default: ''
+      pages_release:
+        description: Promote a verified v0.3.1 site using the successful tag run ID and attempt (RUN_ID:ATTEMPT)
+        type: string
+        default: ''
       cache:
         description: Cargo dependency archives (all validation still runs)
         type: choice
@@ -631,23 +635,55 @@ jobs:
         run: python3 scripts/ci_distribution.py --package "$RUNNER_TEMP/distribution-evidence/qleisli-distribution.json"
 
   check-qleisli:
-    needs: [changes, check-distribution-package]
+    needs: [changes, check-distribution-package, check-lean-kernel]
     if: >-
+      always() && !cancelled() && needs.changes.result == 'success' &&
+      needs.check-distribution-package.result == 'success' &&
       needs.changes.outputs.profile == 'full' &&
+      ((needs.changes.outputs.product != '0.3.1' &&
       (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main'))) ||
+      (needs.changes.outputs.product == '0.3.1' &&
+      needs.check-lean-kernel.result == 'success' &&
+      ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    env:
+      QLEISLI_APPROVED_PAIR: ${{ needs.changes.outputs.product == '0.3.1' && 'true' || 'false' }}
+    outputs:
+      audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && '0' || '1' }}
       - name: Install the tested Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
           set-default: 'true'
-      - name: Prepare the audited checker from this checkout
+      - name: Prepare the runtime for the companion tools
         uses: ./.github/actions/native-runtime
+        with:
+          prepare: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && 'false' || 'true' }}
+      - name: Download the same-run Linux checker receipt
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pair-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Select the verified Linux distribution checker
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        env:
+          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
+          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
+        run: |
+          python3 -B scripts/check_release_ready.py --select-release-linux-checker \
+            --evidence "$RUNNER_TEMP/pair-native" --output "$RUNNER_TEMP/release-pair-kernel"
+          echo "QLEISLI_KERNEL=$RUNNER_TEMP/release-pair-kernel" >> "$GITHUB_ENV"
       - name: Download this run's checked candidate package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -657,15 +693,24 @@ jobs:
         id: maintained-audit
         env:
           PACKAGE_REPORT_SHA256: ${{ needs['check-distribution-package'].outputs.package_sha256 }}
+          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
+          GH_TOKEN: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && github.token || '' }}
         run: |
-          commit=$(python3 -B scripts/check_qleisli_sources.py --pin)
+          pair_args=()
+          if [[ "$QLEISLI_APPROVED_PAIR" == true ]]; then
+            pair_args=(--approved-release-pair)
+          fi
+          commit=$(python3 -B scripts/check_qleisli_sources.py --pin "${pair_args[@]}")
           companion="$RUNNER_TEMP/maintained-qlirgo"
           git init "$companion"
           git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
           git -C "$companion" checkout --detach FETCH_HEAD
-          python3 -B scripts/check_qleisli_sources.py --companion "$companion" \
+          python3 -B scripts/check_qleisli_sources.py --companion "$companion" "${pair_args[@]}" \
             --package-report "$RUNNER_TEMP/maintained-package/qleisli-distribution.json" \
             --kernel "$QLEISLI_KERNEL" --output "$RUNNER_TEMP/maintained-qleisli.json"
+          digest=$(sha256sum "$RUNNER_TEMP/maintained-qleisli.json" | cut -d' ' -f1)
+          echo "audit_sha256=$digest" >> "$GITHUB_OUTPUT"
       - name: Retain the checked source inventory and paired tool identities
         if: always() && (steps.maintained-audit.outcome == 'success' || steps.maintained-audit.outcome == 'failure')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -675,26 +720,56 @@ jobs:
           if-no-files-found: warn
 
   check-stdlib-api:
-    needs: [changes, check-distribution-package]
+    needs: [changes, check-distribution-package, check-lean-kernel]
     if: >-
+      always() && !cancelled() && needs.changes.result == 'success' &&
+      needs.check-distribution-package.result == 'success' &&
       needs.changes.outputs.profile == 'full' &&
+      ((needs.changes.outputs.product != '0.3.1' &&
       (github.event_name == 'pull_request' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) ||
-      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
+      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))) ||
+      (needs.changes.outputs.product == '0.3.1' &&
+      needs.check-lean-kernel.result == 'success' &&
+      ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    env:
+      QLEISLI_APPROVED_PAIR: ${{ needs.changes.outputs.product == '0.3.1' && 'true' || 'false' }}
     outputs:
       reference_sha256: ${{ steps.stdlib-api.outputs.reference_sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && '0' || '1' }}
       - name: Install the tested Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
           set-default: 'true'
-      - name: Prepare the audited checker from this checkout
+      - name: Prepare the runtime for the companion tools
         uses: ./.github/actions/native-runtime
+        with:
+          prepare: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && 'false' || 'true' }}
+      - name: Download the same-run Linux checker receipt
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pair-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Select the verified Linux distribution checker
+        if: env.QLEISLI_APPROVED_PAIR == 'true'
+        env:
+          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
+          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
+        run: |
+          python3 -B scripts/check_release_ready.py --select-release-linux-checker \
+            --evidence "$RUNNER_TEMP/pair-native" --output "$RUNNER_TEMP/release-pair-kernel"
+          echo "QLEISLI_KERNEL=$RUNNER_TEMP/release-pair-kernel" >> "$GITHUB_ENV"
       - name: Download this run's checked candidate package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -704,13 +779,20 @@ jobs:
         id: stdlib-api
         env:
           PACKAGE_REPORT_SHA256: ${{ needs['check-distribution-package'].outputs.package_sha256 }}
+          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
+          GH_TOKEN: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && github.token || '' }}
         run: |
-          commit=$(python3 -B scripts/check_qleisli_sources.py --pin)
+          pair_args=()
+          if [[ "$QLEISLI_APPROVED_PAIR" == true ]]; then
+            pair_args=(--approved-release-pair)
+          fi
+          commit=$(python3 -B scripts/check_qleisli_sources.py --pin "${pair_args[@]}")
           companion="$RUNNER_TEMP/stdlib-qlirgo"
           git init "$companion"
           git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
           git -C "$companion" checkout --detach FETCH_HEAD
-          python3 -B scripts/stage_stdlib_api.py --companion "$companion" \
+          python3 -B scripts/stage_stdlib_api.py --companion "$companion" "${pair_args[@]}" \
             --package-report "$RUNNER_TEMP/stdlib-package/qleisli-distribution.json" \
             --kernel "$QLEISLI_KERNEL" --output "$RUNNER_TEMP/stdlib-api"
           digest=$(sha256sum "$RUNNER_TEMP/stdlib-api/reference.json" | cut -d' ' -f1)
@@ -767,11 +849,15 @@ jobs:
           readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
 
   deploy-pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli'
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.pages_release != '' && !inputs.release_readiness))
     needs: check-docs
     runs-on: ubuntu-latest
     permissions:
       contents: write # Mirror the generated site to gh-pages.
+      actions: read # Read approved release artifacts from the selected tag run.
       pages: write
       id-token: write
     concurrency:
@@ -800,12 +886,43 @@ jobs:
         with:
           name: ${{ needs.check-docs.outputs.book_artifact }}
           path: ${{ runner.temp }}/main-book
+      - name: Select the qualified tag run and attempt
+        if: steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE: ${{ inputs.pages_release }}
+        run: python3 scripts/pages_release_input.py "$PAGES_RELEASE" --github-output "$GITHUB_OUTPUT"
+      - name: Download the qualified versioned site
+        if: steps.release.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ steps.release.outputs.site_name }}
+          run-id: ${{ steps.release.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/promotion-site
+      - name: Download the matching release gate report
+        if: steps.release.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ steps.release.outputs.readiness_name }}
+          run-id: ${{ steps.release.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/promotion-readiness
       - name: Compose the main Book with retained release sites
         if: steps.source.outputs.current == 'true'
         id: site
         env:
           GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE: ${{ inputs.pages_release }}
         run: |
+          release_args=()
+          if [[ -n "$PAGES_RELEASE" ]]; then
+            release="$RUNNER_TEMP/promotion-site/v0.3.1"
+            digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
+              --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
+            release_args=(--release "$release" --release-manifest-sha256 "$digest")
+          fi
           mirror="$RUNNER_TEMP/pages-mirror"
           git init --initial-branch=gh-pages "$mirror"
           git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
@@ -816,7 +933,7 @@ jobs:
             git -C "$mirror" switch --no-track -C gh-pages FETCH_HEAD
           fi
           python3 scripts/assemble_release_site.py compose \
-            --book "$RUNNER_TEMP/main-book" --retained "$mirror" --output "$RUNNER_TEMP/site"
+            --book "$RUNNER_TEMP/main-book" --retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"
           # Preserve hidden files such as the retained Book's .nojekyll.
           tar -cf "$RUNNER_TEMP/artifact.tar" -C "$RUNNER_TEMP/site" .
           head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
@@ -1070,10 +1187,113 @@ jobs:
           path: ${{ runner.temp }}/companion.json
           if-no-files-found: error
 
+  v031-companion-routes:
+    needs: changes
+    if: needs.changes.outputs.product == '0.3.1' && (github.ref == 'refs/tags/v0.3.1' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_readiness))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      matrix: ${{ steps.routes.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the approved host routes
+        id: routes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
+        run: |
+          routes=$(python3 scripts/qualify_v031_host.py --matrix)
+          echo "matrix=$routes" >> "$GITHUB_OUTPUT"
+
+  v031-companion-host:
+    needs: [v031-companion-routes, check-distribution-package, check-lean-kernel]
+    if: needs.v031-companion-routes.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      issues: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.v031-companion-routes.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the tested Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+          set-default: 'true'
+      - name: Prepare the selected companion target
+        env:
+          RUST_TARGET: ${{ matrix.companion_target }}
+        run: |
+          rustup target add --toolchain 1.99.1 "$RUST_TARGET"
+          if [[ "$RUST_TARGET" == x86_64-unknown-linux-musl ]]; then
+            sudo apt-get update
+            sudo apt-get install -y musl-tools
+          fi
+      - name: Install the pinned Lean toolchain for the macOS source route
+        if: matrix.kernel == 'source'
+        uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v031-package
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: matrix.kernel == 'linux-gnu-archive'
+        with:
+          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v031-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Check first use of the approved candidate pair
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
+          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
+          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
+          PACKAGE_REPORT_SHA256: ${{ needs.check-distribution-package.outputs.package_sha256 }}
+          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
+          ROUTE: ${{ matrix.route }}
+          KERNEL_ROUTE: ${{ matrix.kernel }}
+        run: |
+          commit=$(python3 scripts/check_qleisli_sources.py --approved-release-pair --pin)
+          companion="$RUNNER_TEMP/first-use-qlirgo"
+          git init "$companion"
+          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
+          git -C "$companion" checkout --detach FETCH_HEAD
+          native=()
+          if [[ "$KERNEL_ROUTE" == linux-gnu-archive ]]; then
+            native=(--native-evidence "$RUNNER_TEMP/v031-native")
+          fi
+          python3 scripts/qualify_v031_host.py --route "$ROUTE" --companion "$companion" \
+            --package-report "$RUNNER_TEMP/v031-package/qleisli-distribution.json" "${native[@]}" \
+            --output "$RUNNER_TEMP/first-use.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v031-companion-host-${{ matrix.route }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/first-use.json
+          if-no-files-found: error
+
   release-readiness:
     # A later gate: never make a producer depend on its own aggregate result.
     if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
-    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site]
+    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site, check-qleisli, v031-companion-host]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1100,7 +1320,20 @@ jobs:
         with:
           name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Download the same-run maintained source audit
+        if: needs.changes.outputs.product == '0.3.1'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence/maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Download the same-run v0.3.1 host receipts
+        if: needs.changes.outputs.product == '0.3.1'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: v031-companion-host-*-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence
       - name: Require exact-commit scoped readiness
+        id: readiness
         env:
           RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}
           RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
@@ -1112,15 +1345,32 @@ jobs:
           RELEASE_PRETAG_ATTEMPT: ${{ vars.QLEISLI_STABLE_PRETAG_ATTEMPT }}
           RELEASE_PRODUCT_VERSION: ${{ needs.changes.outputs.product }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.1 ]]; then
+            export RELEASE_V031_PAIR_OUTPUT="$RUNNER_TEMP/v0.3.1-pre-tag-pair.json"
+          fi
           python3 scripts/check_constitution.py --require-release-ready > "$RUNNER_TEMP/readiness.json"
           cat "$RUNNER_TEMP/readiness.json"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.0 ]]; then
             jq -e .stable_pre_tag "$RUNNER_TEMP/readiness.json" > "$RUNNER_TEMP/stable-pre-tag.json"
           fi
+      - name: Retain the successful v0.3.1 tag readiness for Pages promotion
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1' && steps.readiness.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v0.3.1-release-readiness-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/readiness.json
+          if-no-files-found: error
       - name: Retain the verified stable pre-tag record
         if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.product == '0.3.0'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stable-pre-tag-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/stable-pre-tag.json
+          if-no-files-found: error
+      - name: Retain the checked v0.3.1 pre-tag pair
+        if: always() && steps.readiness.outputs.v031_pair_record == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v0.3.1-pre-tag-pair-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v0.3.1-pre-tag-pair.json
           if-no-files-found: error

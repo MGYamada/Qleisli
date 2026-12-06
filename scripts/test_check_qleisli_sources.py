@@ -9,7 +9,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from check_qleisli_sources import audit_maintained, file_digest, inventory, maintained_projects, validate_linked_lock
+from check_qleisli_sources import (
+    audit_maintained, file_digest, inventory, maintained_projects, selected_pair, validate_linked_lock,
+)
 from check_ratification_packet import PacketError
 
 
@@ -119,6 +121,43 @@ class MaintainedAudit(unittest.TestCase):
         validate_linked_lock(original, linked, "0.3.1")
         with self.assertRaisesRegex(PacketError, "unrelated companion dependencies"):
             validate_linked_lock(original, linked.replace('version = "1.0.0"', 'version = "1.0.1"'), "0.3.1")
+
+    def test_pre_publication_lock_must_keep_exact_bytes_and_one_compiler_source(self):
+        local = '[[package]]\nname = "qleisli"\nversion = "0.3.1"\n'
+        other = '\n[[package]]\nname = "other"\nversion = "1.0.0"\n'
+        original = local + other
+        validate_linked_lock(original, original, "0.3.1")
+        with self.assertRaisesRegex(PacketError, "changed the pre-publication companion lock"):
+            validate_linked_lock(original, original + "\n", "0.3.1")
+        with self.assertRaisesRegex(PacketError, "changed the pre-publication companion lock"):
+            validate_linked_lock(original, original.replace('"1.0.0"', '"1.0.1"'), "0.3.1")
+        registry = local + 'source = "registry+https://example.com/index"\nchecksum = "a"\n'
+        with self.assertRaisesRegex(PacketError, "unambiguous exact registry dependency"):
+            validate_linked_lock(original + registry, original, "0.3.1")
+        historical = original.replace('"0.3.1"', '"0.3.0"')
+        with self.assertRaisesRegex(PacketError, "exact registry dependency"):
+            validate_linked_lock(historical, historical, "0.3.0")
+
+    def test_approved_pair_is_bound_to_the_current_candidate(self):
+        commit, tree = "b" * 40, "c" * 40
+        companion = dict(commit="d" * 40, lock_sha256="e" * 64, version="0.3.1")
+        identity = dict(commit=commit, tree=tree, product_version="0.3.1")
+        approval = json.dumps(dict(candidate=identity, companion=companion)).encode()
+        with patch("check_qleisli_sources.clean_candidate", return_value=dict(commit=commit, tree=tree, clean=True)), \
+                patch("stable_readiness.approved_next_requirements", return_value=approval) as read, \
+                patch("stable_readiness.reviewed_next_scope") as scope:
+            with patch.dict("os.environ", RELEASE_TRUSTED_BASE="f" * 40, RELEASE_APPROVAL_COMMIT="1" * 40):
+                self.assertEqual(selected_pair(self.root, approved_release=True),
+                                 ("0.3.1", dict(companion, linter="qlilint")))
+                read.assert_called_once_with(self.root, "f" * 40, "1" * 40)
+                self.assertEqual(scope.call_args.args[:3], (self.root, commit, approval))
+                read.return_value = json.dumps(dict(candidate=dict(identity, tree="2" * 40),
+                                                    companion=companion)).encode()
+                with self.assertRaisesRegex(PacketError, "different Qleisli candidate"):
+                    selected_pair(self.root, approved_release=True)
+                read.side_effect = PacketError("missing owner approval")
+                with self.assertRaisesRegex(PacketError, "missing owner approval"):
+                    selected_pair(self.root, approved_release=True)
 
 
 if __name__ == "__main__":

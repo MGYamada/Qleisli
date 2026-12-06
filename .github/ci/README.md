@@ -573,18 +573,27 @@ explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
 
-The `check-qleisli` job runs for full-profile pull requests and pushes to
-`main`. It uses the checked package from the same run and a native checker
-built and audited from the candidate checkout. The job links the pinned
-qlirgo source and lock in `qleisli-companion.toml` to the extracted package.
-Version changes require a compatible entry in that pin file. The existing
-entry qualifies development builds whose Cargo version is 0.3.0.
+The `check-qleisli` job uses the checked package from the same run and a
+native checker built and audited from the candidate checkout. Development
+builds whose Cargo version is 0.3.0 link the qlirgo source and lock pinned
+in `qleisli-companion.toml`. For v0.3.1, the maintained-source audit and
+stdlib API jobs run during pre-tag and tagged release checks with the
+independently approved companion. The reviewed criteria bind the product
+version, Qleisli commit and tree, and the exact qlirgo commit and lock
+digest. The core branch checks also run on v0.3.1 pull requests and main
+pushes while that release approval is being prepared.
+For the aligned v0.3.1 pre-publication pair, qlirgo can pin a lock with a local
+Qleisli dependency. Cargo resolves it through the checked crate override
+using `--locked`, and the qualification preserves the lock bytes exactly.
 
 The audit runs lint with denied warnings and formatting in check mode under
 each maintained manifest in `stdlib/` and `examples/`. Its report records
 every input path, excluded source trees, embedded std, tool hashes and the
 qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
+The v0.3.1 release gate compares the audit with the site input receipt from
+the same run and attempt. It checks the package producer digest, exact crate,
+original and linked companion locks, and the effective bundled std identity.
 
 The `check-stdlib-api` job independently uses that same pinned companion and
 candidate package. It checks the effective bundled `std` with the candidate's
@@ -1052,13 +1061,28 @@ fresh tag-run producers. An expired or mismatched record fails the gate.
 ### v0.3.1 requirements approval
 
 The v0.3.1 gate accepts pre-tag requests from `main` and tag evidence for
-`v0.3.1`. Caller configuration selects two exact Git commits, each distinct
-from the release candidate. The requirements base holds
-`release/v0.3.1-requirements.json`.
-The separate `QLEISLI_RELEASE_APPROVAL_COMMIT` holds
-`release/v0.3.1-requirements-approval.json` with format
-`qleisli.stable-requirements-approval` and schema version 1. The record
-binds the product version, requirements base and SHA-256 to the
+`v0.3.1`. The maintainer selected `independent-review` for this version.
+Keep the requirements and approval commits on a separate review branch after
+freezing the Qleisli candidate on `main`. Starting the review branch at the
+candidate retains the constitutional records needed for the continuity check.
+[Scope decision](https://github.com/MGYamada/Qleisli/issues/703)
+[Lineage issue](https://github.com/MGYamada/Qleisli/issues/791)
+
+The requirements commit holds `release/v0.3.1-requirements.json`.
+Set `product_version` to `0.3.1` and `lineage` to `independent-review`.
+The `candidate` object contains `product_version`, `commit`, and `tree`.
+The `companion` object contains `version`, `commit`, and `lock_sha256`.
+The `host_routes` array selects from `linux-x86_64`, `macos-arm64`, and
+`macos-x86_64`. The [reviewed scope](../../release/v0.3.1-requirements-review.md#reviewed-scope-fields)
+defines required checks, candidate evidence, deferrals and post-publication
+checks. Select the requirements commit with the dispatch input `release_base`
+or the repository variable `QLEISLI_RELEASE_BASE`. The tag run uses the
+repository variable.
+
+A separate approval commit holds `release/v0.3.1-requirements-approval.json`
+with format `qleisli.stable-requirements-approval` and schema version 1.
+Set `QLEISLI_RELEASE_APPROVAL_COMMIT` to that commit. The record binds the
+product version, requirements base and SHA-256 to the
 `approved-before-release` decision by the repository owner. The gate reads
 both immutable blobs and checks the linked comment through the GitHub API.
 The standalone owner comment uses the exact statement below with the selected
@@ -1068,19 +1092,28 @@ commit and digest substituted.
 Approve Qleisli v0.3.1 release requirements `<commit>` with SHA-256 `<digest>`.
 ```
 
-The reviewed criteria explicitly select `strict-ancestor` or
-`independent-review` for [#791](https://github.com/MGYamada/Qleisli/issues/791).
-The first requires the base in the candidate's history. The second allows a
-separate reviewed base with the same independent owner approval. The
-v0.3.1 candidate and companion qualification policy remains tracked in
-[#703](https://github.com/MGYamada/Qleisli/issues/703).
-
 Pre-tag and tagged v0.3.1 runs use the checked site from the same run and
-attempt. The readiness check compares the site's producer digest, both API
-receipts, the approved companion pin and the joined distribution receipt.
+attempt. The readiness check verifies live constitutional replay, both Rust
+profiles, native archives, and complete package and source evidence from the
+successful full producer jobs. It compares the site's producer digest, both
+API receipts, the approved companion pin and the joined distribution receipt.
 It checks the original crate digest and the bundled std manifest and
-module bytes against the stdlib API receipt. A mismatched package or site
+module bytes against the stdlib API receipt. The stdlib reference producer
+also checks that the published qlidoc record identifies the candidate source,
+the bundled std and the verified Fourier theorem replay under the pinned Lean
+toolchain and Lake manifest. The maintained source audit and stdlib reference
+use the checker from the tested Linux distribution archive.
+Their receipts must identify that exact checker. A mismatched package or site
 blocks readiness for the pair.
+
+Dispatch pre-tag readiness against `main` with `release_readiness` enabled.
+The gate checks that the candidate is still the tip of `main` and retains
+the checked package and site pair with the approval commit, requirements
+digest, companion lock, native checker and other producer digests. Record the
+successful run ID and attempt in `QLEISLI_STABLE_PRETAG_RUN_ID` and
+`QLEISLI_STABLE_PRETAG_ATTEMPT`. On the tag run, readiness verifies the
+candidate and approval against that retained record and checks fresh producer
+evidence. The two runs retain their own artifact digests.
 
 ### Alpha snapshot scope
 

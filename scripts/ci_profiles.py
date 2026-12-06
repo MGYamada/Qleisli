@@ -136,11 +136,18 @@ def plan(root: Path, event_name: str, event: dict, expected_sha: str, ref: str) 
                   dependency_cache=event.get("inputs", {}).get("cache", "enabled"),
                   project_build_cache="disabled")
     manual_base = None
+    inputs = event.get("inputs", {})
+    if event_name == "workflow_dispatch" and inputs.get("pages_release"):
+        from pages_release_input import parse_request
+        parse_request(inputs["pages_release"])
+        if (ref != "refs/heads/main" or inputs.get("release_readiness") in (True, "true")
+                or any(inputs.get(key) for key in ("completion_issues", "completion_pr", "release_base"))):
+            raise ValueError("Pages release promotion is a separate dispatch on main")
+        return dict(result, profile="docs", proof_lane="tests", reason="explicit qualified release Pages promotion")
     if ref.startswith(("refs/tags/", "refs/heads/codex/release-", "refs/heads/release/")):
         result["reason"] = "release ref; fresh full validation"
         return result
     if event_name == "workflow_dispatch":
-        inputs = event.get("inputs", {})
         requested = inputs.get("validation", "full")
         if requested not in {"tests", "full"}:
             raise ValueError("unknown manual validation lane")
