@@ -20,6 +20,7 @@ exclude = [
     "/.github/agents/**",
     "/.github/workflows/**",
     "/scripts/test_ci_actions.py",
+    "/scripts/test_check_qleisli_sources.py",
     "/assets/logo-concepts/**",
     "/experimental/**",
     "/corpus/migrations/**",
