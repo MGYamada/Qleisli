@@ -3,8 +3,8 @@
 The [Julia scalar reference](../julia/src/RInfScalar.jl) at commit
 `c94fbe9436a3c21a317c5df2dd03e48043c6f754` defines the `rinfty-sparse-v1` bytes.
 The wire fixtures are deterministic. The existing
-Julia suite retains seed `339`. CI pins Julia 1.13.1, Lean 4.30.0 and the pinned
-primary Rust toolchain, with an independent Rust MSRV lane.
+Julia suite retains seed `339`. CI pins Julia 1.13.1, Lean 4.35.0 and
+Rust 1.99.1, with an independent Rust 1.85.0 MSRV lane.
 
 Both compiled implementations decode [left.wire](../tests/fixtures/rinf_scalar/left.wire)
 and [right.wire](../tests/fixtures/rinf_scalar/right.wire), check the
@@ -190,8 +190,8 @@ The Rust extraction experiment uses the actual Cargo library with its locked
 default features and extracts its `exact_scalar` module. Aeneas
 `nightly-2026.11.08-c5eb4a2` pins Charon commit
 `8cae8fd1905946de61147a65ecdd7122cc6b491b`. Charon uses Rust
-`nightly-2026-09-17`. The Aeneas proof environment uses Lean 4.35.0, matching
-the version planned in #469. The production checker still uses Lean 4.30.0.
+`nightly-2026-09-17`. The Aeneas proof environment and the production
+checker use Lean 4.35.0.
 Explicit divisibility and narrowing checks keep the extracted arithmetic free
 of opaque declarations for integer conversion or trailing-zero counts.
 For every pair of machine coefficients, the extracted Rust coefficient adder

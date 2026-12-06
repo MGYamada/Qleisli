@@ -107,6 +107,12 @@ class MaintenanceRefusalTests(unittest.TestCase):
 
     def test_actual_lean_version_requires_exact_pinned_version_line(self):
         maintenance.lean_version(b"Lean (version 4.30.0, x86_64-unknown-linux-gnu, commit reviewed, Release)\n")
+        profile = maintenance.continuity.LEAN435_FORMAT
+        revision = maintenance.continuity.LEAN435_COMMIT.encode()
+        current = b"Lean (version 4.35.0, aarch64-apple-darwin, commit " + revision + b", Release)\n"
+        maintenance.lean_version(current, profile=profile)
+        with self.assertRaisesRegex(ValueError, "pinned version"):
+            maintenance.lean_version(current.replace(revision, b"a" * 40), profile=profile)
         for output in (b"Lean (version 4.30.01, x)\n", b"Lean (version 4.30.0-rc1, x)\n", b"prefix Lean (version 4.30.0, x)\n", b"Lean (version 4.30.0, x)\nextra\n"):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 maintenance.lean_version(output)
@@ -270,6 +276,7 @@ class MaintenanceRefusalTests(unittest.TestCase):
     def test_record_construction_keeps_historical_alpha_and_all_protected_fields(self):
         current = json.loads((maintenance.ROOT / maintenance.CURRENT).read_bytes())
         ledger = json.loads((maintenance.ROOT / maintenance.LEDGER).read_bytes())
+        expected_extractor = copy.deepcopy(current["continuity"]["extractor"])
         current["continuity"]["extractor"]["sha256"] = "0" * 64
         original_current, original_ledger = copy.deepcopy(current), copy.deepcopy(ledger)
         extraction = b"synthetic already-verified extraction\xff\n"
@@ -280,8 +287,7 @@ class MaintenanceRefusalTests(unittest.TestCase):
         self.assertEqual(maintenance.continuity.xz_decompressed(compressed), extraction)
         expected_continuity = copy.deepcopy(current["continuity"])
         expected_continuity["source_revision_sha256"] = "fresh"
-        expected_continuity["extractor"] = dict(path=maintenance.continuity.RAW_EXTRACTOR,
-                                              sha256=maintenance.continuity.RAW_EXTRACTOR_SHA256)
+        expected_continuity["extractor"] = expected_extractor
         expected_continuity["raw_transport"] = maintenance.continuity.raw_transport_record()
         expected_continuity["stdout"]["sha256"] = maintenance.sha(compressed)
         expected_continuity["stdout"]["uncompressed_sha256"] = maintenance.sha(extraction)
@@ -361,6 +367,7 @@ class ExtractionProjectionTests(unittest.TestCase):
         # this synthetic snapshot. Production only uses fresh Lean output.
         c = maintenance.continuity
         current = json.loads((maintenance.ROOT / maintenance.CURRENT).read_bytes())
+        cls.profile = current["continuity"]["format"]
         snapshot = json.loads(c.raw_snapshot(maintenance.ROOT, current["continuity"]["stdout"]))
         reviewed = json.loads(c.decompressed((maintenance.ROOT / c.REVIEWED_PATH).read_bytes()))
         rows = {c.expression_name(row["name"]): row for row in snapshot["declarations"]}
@@ -382,7 +389,7 @@ class ExtractionProjectionTests(unittest.TestCase):
         return json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
 
     def test_projection_uses_the_immutable_historical_meanings(self):
-        self.assertEqual(maintenance.verify_extraction(maintenance.ROOT, self.saved, b""), {
+        self.assertEqual(maintenance.verify_extraction(maintenance.ROOT, self.saved, b"", profile=self.profile), {
             "independent_meaning_declarations": 292,
             "protected_bindings": 27,
         })
@@ -404,7 +411,7 @@ class ExtractionProjectionTests(unittest.TestCase):
         self.assertTrue(rename_first_bound_display(row["declaration"]))
         changed = self.snapshot_bytes(snapshot)
         self.assertNotEqual(changed, self.saved)
-        self.assertEqual(maintenance.verify_extraction(maintenance.ROOT, changed, b""), {
+        self.assertEqual(maintenance.verify_extraction(maintenance.ROOT, changed, b"", profile=self.profile), {
             "independent_meaning_declarations": 292,
             "protected_bindings": 27,
         })
@@ -419,13 +426,13 @@ class ExtractionProjectionTests(unittest.TestCase):
                        maintenance.continuity.expression_name(row["name"]) == name)
             row["declaration"] = ["unreviewed replacement"]
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, message):
-                maintenance.verify_extraction(maintenance.ROOT, self.snapshot_bytes(snapshot), b"")
+                maintenance.verify_extraction(maintenance.ROOT, self.snapshot_bytes(snapshot), b"", profile=self.profile)
 
     def test_changed_fixed_root_selection_is_refused(self):
         snapshot = json.loads(self.saved)
         snapshot["roots"] = snapshot["roots"][1:]
         with self.assertRaisesRegex(ValueError, "changed raw continuity root selection"):
-            maintenance.verify_extraction(maintenance.ROOT, self.snapshot_bytes(snapshot), b"")
+            maintenance.verify_extraction(maintenance.ROOT, self.snapshot_bytes(snapshot), b"", profile=self.profile)
 
     def test_extraction_diagnostics_and_existing_snapshot_capacity_refuse(self):
         with self.assertRaises(ValueError):
@@ -554,8 +561,9 @@ class MaintenanceLifecycleTests(unittest.TestCase):
                     return 1, None
                 return 0, None
 
-            def fake_verify_extraction(actual_root, data, stderr):
+            def fake_verify_extraction(actual_root, data, stderr, *, profile):
                 self.assertEqual(actual_root, root)
+                self.assertEqual(profile, maintenance.continuity.RAW_FORMAT)
                 self.assertEqual(data, fixed_outputs[tuple(maintenance.continuity.RAW_ARGV)])
                 self.assertNotEqual(data, maintenance.continuity.xz_decompressed(original[maintenance.SNAPSHOT]))
                 self.assertEqual(seen[-1], tuple(maintenance.continuity.RAW_ARGV))
@@ -620,7 +628,9 @@ class MaintenanceLifecycleTests(unittest.TestCase):
                 self.assertNotIn("extraction_projection", report)
             else:
                 expected_stderr = b"unexpected extraction diagnostic\n" if fault == "extract-stderr" else b""
-                verified.assert_called_once_with(root, fixed_outputs[tuple(maintenance.continuity.RAW_ARGV)], expected_stderr)
+                verified.assert_called_once_with(
+                    root, fixed_outputs[tuple(maintenance.continuity.RAW_ARGV)], expected_stderr,
+                    profile=maintenance.continuity.RAW_FORMAT)
                 if fault not in {"extract-stderr", "extract-projection"}:
                     self.assertEqual(report["extraction_projection"], extraction_projection)
             self.assertEqual(seen.count(("lake", "env", "lean", "-DwarningAsError=true", "Tests.lean")), 1)
