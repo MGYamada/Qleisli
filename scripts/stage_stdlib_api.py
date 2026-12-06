@@ -53,7 +53,7 @@ def document(tool, args, out, sources, identity, compiler, companion, env):
                          "qlidoc", 1, "doc", identity, compiler, companion, env)
     require(result["output_format"] == "markdown" and result["document_private_items"] is False
             and result["qleisli_check"] == {"status": "not_run", "reason": "syntax_only"}
-            and Path(result["artifact_path"]) == out and not out.is_symlink(),
+            and not out.is_symlink() and Path(result["artifact_path"]).resolve() == out.resolve(),
             "qlidoc did not stage public Markdown at the requested location")
     require(type(result["source_count"]) is int and result["source_count"] == len(sources)
             and result["source_id"] == source_id(sources), "qlidoc read different source bytes")

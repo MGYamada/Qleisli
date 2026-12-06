@@ -2,6 +2,7 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -78,6 +79,12 @@ class StdlibReference(unittest.TestCase):
 
         with patch("stage_stdlib_api.tool_result", return_value=result):
             self.assertEqual(stage_document(), (result, files))
+            result["artifact_path"] = os.path.relpath(self.output)
+            self.assertEqual(stage_document(), (result, files))
+            result["artifact_path"] = os.path.relpath(self.output.with_name("other"))
+            with self.assertRaisesRegex(PacketError, "requested location"):
+                stage_document()
+            result["artifact_path"] = str(self.output)
             before = self.sources["std/state.qli"]
             self.sources["std/state.qli"] = b"wrong std"
             with self.assertRaisesRegex(PacketError, "different source bytes"):
