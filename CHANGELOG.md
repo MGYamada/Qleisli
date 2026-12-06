@@ -79,6 +79,8 @@ development milestones from the scope of their evidence.
   comparing the historical acceptance corpus (#275).
   Distinguish malformed QIRF from invalid dependency graphs and replay the
   native and CLI diagnostics for all 294 historical disagreements.
+- Report native exact-arithmetic capacity exhaustion as a localized source
+  limit for function contract applications (#278).
 
 - **Breaking, MINOR-classified for v0.3.1.** Retire public `std::basis` and
   replace `xor2` and `and2` with the ordinary `xor` and `and` Bit operators.

@@ -264,6 +264,29 @@ fn usage_in_both_formats_lists_every_command_and_option() {
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_arithmetic_capacity_is_a_limit_at_the_contract_application() {
+    let source = "use std::state::init0; use std::gate::t;
+        unitary fn ht(q:Q<Bit>)->Q<Bit>{t(h(q))}
+        unitary fn long(q:Q<Bit>)->Q<Bit>{power(ht,256)(q)}
+        observe fn main()->Bit{measure_z(apply_contract(long,long,init0()))}";
+    let root = SourceRoot::new(source);
+    let error = check_project(&root.0).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Limit, "{error}");
+    assert!(
+        error.message.contains("native function checking exceeded its bounded profile"),
+        "{error}"
+    );
+    assert_eq!(
+        &source[error.span.start..error.span.end],
+        "apply_contract(long,long,init0())"
+    );
+}
+
 #[test]
 #[ignore = "historical large expansion exceeds native time/work bounds before the former Rust diagnostic"]
 fn capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit() {

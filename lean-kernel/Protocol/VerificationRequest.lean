@@ -141,7 +141,9 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
   | .ok request =>
     let (result,left) := check request
     match result with
-    | .error (.native (.arithmetic .workLimit)) => ⟨false, resultLines bytes ["error", "limit"]⟩
+    | .error (.native (.arithmetic .workLimit))
+    | .error (.native (.arithmetic .arithmeticCapacity)) =>
+      ⟨false, resultLines bytes ["error", "limit"]⟩
     | .error error =>
       let inner := NativeContext.reply request.obligation request.work (.error error) left
       ⟨false, resultLines bytes inner.lines.tail⟩
