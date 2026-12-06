@@ -11,3 +11,4 @@ import QPTL.Determinant
 import QPTL.CoefficientDomain
 import QPTL.CleanMarginal
 import QPTL.Tactic
+import QPTL.Coherence
