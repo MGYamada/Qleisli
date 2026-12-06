@@ -88,6 +88,13 @@ development milestones from the scope of their evidence.
 
 - Format the bundled stdlib and maintained examples for the paired qlifmt
   check (#699).
+- Use `qlilint` for the v0.3.1 companion linter in command discovery and
+  qualification. Keep the original command names in historical releases
+  (#707).
+- Prepare release checks for the pinned compiler and companion pair, including
+  per-host first use, grouped lint diagnostics, low-limit formatting and doc
+  reuse, and site evidence bound to the candidate package
+  (#703, #709, #710, #711).
 - Keep the historical v0.2.9 debt-repayment source map in the full source
   archive and omit it from registry packaging to stay under 10 MB.
 
