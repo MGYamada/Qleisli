@@ -3,7 +3,7 @@
 //! This is the source-side check. The independent verifier rechecks emitted IR
 //! without calling these methods or trusting frontend ownership bookkeeping.
 
-use super::super::{CompileError, ErrorCode, MAX_BITS, PrimitiveId, Ty};
+use super::super::{CompileError, ErrorCode, PrimitiveId, Ty};
 use super::{Lowerer, Slot, Value};
 use crate::frontend::ast::{Expr, ExprKind, RuntimeArguments, Span};
 use crate::ir::{RawOp, SingleGate};
@@ -206,14 +206,12 @@ impl Lowerer<'_, '_> {
                 }
                 let a = self.raw.registers.remove(&a).expect("owned register");
                 let b = self.raw.registers.remove(&b).expect("owned register");
-                if a.wires.len() + b.wires.len() > MAX_BITS {
-                    return Err(self.error(
-                        module,
-                        span,
-                        ErrorCode::Limit,
-                        "joined register exceeds 12 bits",
-                    ));
-                }
+                self.compiler.narrow_u8(
+                    module,
+                    span,
+                    a.wires.len() + b.wires.len(),
+                    "Raw joined port width",
+                )?;
                 let mut wires = a.wires;
                 wires.extend(b.wires);
                 let value = self.register(Ty::pair(a.basis, b.basis), wires);

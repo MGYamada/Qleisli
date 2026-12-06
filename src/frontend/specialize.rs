@@ -39,6 +39,7 @@ pub use raw::{CheckedSourceCarrier, CheckedSourceMeanings, RawSourceProposal, So
 
 use super::error::Result;
 pub use qpe::QpeBindingProposal;
+const MAX_LIVE_QUBITS: usize = 16;
 const MAX_MODULES: usize = 64;
 const MAX_SOURCE_BYTES: usize = 65_536;
 const MAX_TOTAL_BYTES: usize = 1_048_576;
@@ -660,11 +661,11 @@ pub struct BasisBinding {
 }
 impl BasisBinding {
     fn checked(ty: SourceType, span: Span) -> Result<Self> {
-        if ty.storage_size(4096, 64).is_none() || ty.basis_width().is_none_or(|n| n > 8) {
+        if ty.storage_size(4096, 64).is_none() || ty.basis_width().is_none() {
             return Err(Error::new(
                 "limit",
                 span,
-                "closed Basis binding exceeds eight bits or type storage capacity",
+                "closed Basis width exceeds u32 or type storage capacity",
             ));
         }
         Ok(Self {
@@ -672,8 +673,9 @@ impl BasisBinding {
             selection: None,
         })
     }
-    /// The bounded selected-source profile permits at most eight total basis
-    /// bits and retains its 4096-node/depth-64 type-storage limits.
+    /// A closed basis may have any aggregate width that fits in `u32` and
+    /// within the 4096-node and depth-64 type-storage limits. Operations
+    /// using the binding apply their own capacity limits.
     pub fn parse(source: &str) -> Result<Self> {
         basis_binding::parse(source, None)
     }

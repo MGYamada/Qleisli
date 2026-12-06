@@ -1,0 +1,6 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+pub unitary fn rotate[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+    requires 1 <= n {
+    let (first, rest) = take_bit[n, 0](q);
+    put_bit[n, n - 1](first, rest)
+}

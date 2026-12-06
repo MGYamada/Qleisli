@@ -98,7 +98,13 @@ fn unused_basis_actuals_are_bounded_and_full_instances_remain_distinct() {
     let span = compiler.declarations[&key].span;
     let formal = compiler.source.interfaces[&key].statics[0].key.clone();
     let mut records = Vec::new();
-    for basis in [Ty::unit(), Ty::empty_bits(), Ty::bit(), Ty::bits(1)] {
+    for basis in [
+        Ty::unit(),
+        Ty::empty_bits(),
+        Ty::bit(),
+        Ty::bits(1),
+        Ty::bits(13),
+    ] {
         let closed = compiler
             .prepare_instance(
                 key,
@@ -117,7 +123,7 @@ fn unused_basis_actuals_are_bounded_and_full_instances_remain_distinct() {
     let error = compiler
         .prepare_instance(
             key,
-            BTreeMap::from([(formal.clone(), Ty::pair(Ty::bits(12), Ty::bit()))]),
+            BTreeMap::from([(formal.clone(), Ty::pair(Ty::bits(u32::MAX), Ty::bit()))]),
             BTreeMap::new(),
             BTreeMap::new(),
             "main",

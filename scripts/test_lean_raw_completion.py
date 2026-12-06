@@ -123,7 +123,11 @@ def cases():
     add('original_protected_x_rejected', [], False, mode='structured', program=dirty)
     # Metadata only: the checker constructs no vector/matrix for this frame.
     add('twelve_bit_metadata', [], mode='structured', program=raw.program(12))
-    add('thirteen_bit_metadata_rejected', [], False, mode='structured', program=raw.program(13))
+    add('thirteen_bit_metadata', [], mode='structured', program=raw.program(13))
+    add('maximum_raw_port_metadata', [], mode='structured', program=raw.program(255))
+    too_wide = raw.program(0, [raw.op('join', left=0, right=1, output=2)], 2)
+    too_wide['quantum_inputs'] = [raw.port(0, list(range(128))), raw.port(1, list(range(128, 256)))]
+    add('join_exceeding_raw_port_width_rejected', [], False, mode='structured', program=too_wide)
     for case in raw.cases():
         if case['name'].startswith(('producer_', 'unknown_')): continue
         functions = [attached(e, str(i)) for i, e in enumerate(case['artifact']['evidence'])]

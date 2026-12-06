@@ -404,14 +404,9 @@ impl Lowerer<'_, '_> {
                         "finite quantum input requires a closed ordinary basis tree",
                     )
                 })? as usize;
-                if width > MAX_BITS {
-                    return Err(self.error(
-                        module,
-                        span,
-                        ErrorCode::Limit,
-                        "basis type exceeds the initial 12-bit limit",
-                    ));
-                }
+                let bits = self
+                    .compiler
+                    .narrow_u8(module, span, width, "Raw input width")?;
                 // Both the register and the original Raw input retain their
                 // ordered physical axes, including the empty vector at zero.
                 self.compiler
@@ -425,14 +420,7 @@ impl Lowerer<'_, '_> {
                 quantum.push(QuantumPort {
                     token: reg.token,
                     wires: reg.wires.clone(),
-                    shape: BasisShape {
-                        bits: self.compiler.narrow_u8(
-                            module,
-                            span,
-                            reg.wires.len(),
-                            "input width",
-                        )?,
-                    },
+                    shape: BasisShape { bits },
                 });
                 value
             }
@@ -451,14 +439,6 @@ impl Lowerer<'_, '_> {
                         "finite word width exceeds usize",
                     )
                 })?;
-                if width > MAX_BITS {
-                    return Err(self.error(
-                        module,
-                        span,
-                        ErrorCode::Limit,
-                        "basis type exceeds the initial 12-bit limit",
-                    ));
-                }
                 let compiler = &mut *self.compiler;
                 let raw = &mut self.raw;
                 Value::input_word(

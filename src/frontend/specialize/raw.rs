@@ -3,7 +3,7 @@
 use super::ast::OperationConstructor;
 use super::elaborate::operation_signature;
 use super::primitive::Primitive;
-use super::{ElaboratedProgram, Error, Result, SourceType, SourceValue, Span};
+use super::{ElaboratedProgram, Error, MAX_LIVE_QUBITS, Result, SourceType, SourceValue, Span};
 use crate::contract::{BasisType, DEFAULT_EXACT_WORK, exact::Budget, meaning::FiniteMeaning};
 use crate::frontend::raw_state::{RawState, Slot};
 use crate::frontend::types::Kind;
@@ -26,7 +26,6 @@ const MAX_OPERATIONS: usize = 10_000;
 const MAX_CALLS: usize = 1_024;
 const MAX_DEPTH: usize = 16;
 const MAX_CELLS: usize = 100_000;
-const MAX_LIVE_QUBITS: usize = 16;
 
 pub(super) type CheckedMeaning = (
     super::elaborate::OperationKey,
@@ -1380,10 +1379,10 @@ impl Emitter<'_> {
                 "register repartition loses its exact Nat arguments",
             ));
         };
-        if *n > 8 || k >= n {
+        if *n > MAX_LIVE_QUBITS as u32 || k >= n {
             return Err(invalid(
                 step.span(),
-                "register repartition requires k < n <= 8",
+                "register repartition requires k < n within the selected live-wire capacity",
             ));
         }
         self.partition_register(
@@ -1405,7 +1404,11 @@ impl Emitter<'_> {
         inputs: &[Vec<Atom>],
     ) -> Result<Vec<Atom>> {
         let span = step.span();
-        if p.start > p.end || p.end > p.width || p.width > 8 || (p.bit && p.end - p.start != 1) {
+        if p.start > p.end
+            || p.end > p.width
+            || p.width > MAX_LIVE_QUBITS as u32
+            || (p.bit && p.end - p.start != 1)
+        {
             return Err(invalid(
                 span,
                 "place repartition loses its exact ordered bounds",

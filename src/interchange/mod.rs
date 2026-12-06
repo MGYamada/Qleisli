@@ -729,9 +729,9 @@ fn graph_from_roots(
     Ok(order)
 }
 
-fn type_bits(ty: &BasisType) -> Result<usize> {
+fn type_bits(ty: &BasisType) -> Result<u32> {
     let mut stack = vec![(ty, 1)];
-    let (mut bits, mut nodes) = (0usize, 0usize);
+    let (mut bits, mut nodes) = (0u32, 0usize);
     while let Some((ty, depth)) = stack.pop() {
         nodes += 1;
         if nodes > 4096 || depth > 64 {
@@ -742,12 +742,12 @@ fn type_bits(ty: &BasisType) -> Result<usize> {
             BasisType::Bit => {
                 bits = bits
                     .checked_add(1)
-                    .ok_or_else(|| Error::limit("root bit width overflows host capacity"))?;
+                    .ok_or_else(|| Error::limit("root basis width exceeds u32"))?;
             }
             BasisType::Bits(width) => {
                 bits = bits
-                    .checked_add(*width as usize)
-                    .ok_or_else(|| Error::limit("root bit width overflows host capacity"))?;
+                    .checked_add(*width)
+                    .ok_or_else(|| Error::limit("root basis width exceeds u32"))?;
             }
             BasisType::Pair(a, b) => {
                 stack.push((b, depth + 1));
@@ -763,9 +763,6 @@ fn type_bits(ty: &BasisType) -> Result<usize> {
                 stack.extend(fields.iter().map(|field| (field, depth + 1)));
             }
         }
-    }
-    if bits > 12 {
-        return Err(Error::limit("root type exceeds twelve bits"));
     }
     Ok(bits)
 }
@@ -789,8 +786,8 @@ fn check_interface(program: &AcceptedProgram, interface: &RootInterface) -> Resu
             "root interface requires exactly one live output owner",
         ));
     };
-    if type_bits(&interface.input)? != usize::from(raw.quantum_inputs[0].shape.bits)
-        || type_bits(&interface.output)? != usize::from(output.shape.bits)
+    if type_bits(&interface.input)? != u32::from(raw.quantum_inputs[0].shape.bits)
+        || type_bits(&interface.output)? != u32::from(output.shape.bits)
         || raw.quantum_outputs != [output.token]
     {
         return Err(Error::new(

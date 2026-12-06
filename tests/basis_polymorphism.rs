@@ -68,6 +68,10 @@ fn closed_bindings_preserve_tags_order_and_nesting_and_require_eof() {
         BasisBinding::parse("Bits<1+1>").unwrap(),
         BasisBinding::parse("Bits<2>").unwrap()
     );
+    assert_eq!(
+        BasisBinding::parse("Bits<12+1>").unwrap(),
+        BasisBinding::parse("Bits<13>").unwrap()
+    );
     for bad in [
         "Bit Bit",
         "Q<Bit>",
@@ -75,7 +79,7 @@ fn closed_bindings_preserve_tags_order_and_nesting_and_require_eof() {
         "Bits<n>",
         "Bits<1-2>",
         "Bits<4294967295+1>",
-        "Bits<9>",
+        "(Bits<4294967295>,Bit)",
         "()",
         "(Bit,Q<Unit>)",
     ] {
@@ -136,18 +140,40 @@ fn public_source_bound_host_types_and_provider_maps_keep_original_dependencies()
 
 #[test]
 fn unused_source_type_arguments_obey_the_same_closed_binding_capacity() {
-    // Nine one-bit fields are a small type description, not an emitted or
-    // executed maximum-size quantum case. An unused parameter cannot bypass
-    // the closed Basis limit by avoiding Q and concrete interface checks.
-    let p = parsed(
-        "pub unitary fn unused[const A:Basis]()->Unit{()} pub unitary fn f()->Unit{unused[type((Bit,Bit,Bit,Bit,Bit,Bit,Bit,Bit,Bit))]()}",
-    );
-    let instance = p
+    let elaborate = |basis: &str| {
+        parsed(&format!(
+            "pub unitary fn unused[const A:Basis]()->Unit{{()}} pub unitary fn f()->Unit{{unused[type({basis})]()}}"
+        ))
         .instantiate("main::f", BTreeMap::new(), BTreeMap::new())
+        .unwrap()
+        .elaborate()
+    };
+    let elaborated = elaborate("Bits<13>").unwrap();
+    let unused = elaborated
+        .definitions()
+        .iter()
+        .find(|definition| definition.path() == "main::unused")
         .unwrap();
-    let error = instance.elaborate().unwrap_err();
+    assert_eq!(
+        unused.types()["A"],
+        BasisBinding::parse("Bits<13>").unwrap()
+    );
+    let error =
+        elaborate("(Bits<4294967295>,Bit)").expect_err("unused aggregate width must fit in u32");
     assert_eq!(error.code(), "limit");
-    assert!(error.message().contains("closed Basis binding"));
+    assert!(error.message().contains("concrete basis width overflow"));
+
+    let runtime = parsed("pub classical fn word(a:Bits<9>)->Bits<9>{a}");
+    let error = runtime
+        .instantiate("main::word", BTreeMap::new(), BTreeMap::new())
+        .and_then(|instance| instance.elaborate())
+        .expect_err("selected ordinary words retain their own width limit");
+    assert_eq!(error.code(), "limit");
+    assert!(
+        error
+            .message()
+            .contains("selected ordinary word exceeds eight bits")
+    );
 }
 
 #[test]

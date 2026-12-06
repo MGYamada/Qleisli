@@ -66,7 +66,7 @@ def program (value : Json) : Except String Semantics.Observation.Program := do
     let shape ← field port "shape"
     fields shape ["bits"]
     let bits ← n shape "bits"
-    if bits > 255 then throw "basis shape exceeds u8"
+    if bits > QleisliKernel.Raw.maxPortBits then throw "basis shape exceeds u8"
     return Port.mk (← n port "token") (← ns port "wires") bits
   let effect ← match ← (← field value "declared_effect").getStr? with
     | "unitary" => pure Effect.unitary | "iso" => pure Effect.iso | "observe" => pure Effect.observe

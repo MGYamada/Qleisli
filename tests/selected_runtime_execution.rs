@@ -3871,7 +3871,7 @@ fn ordinary_generic_calls_check_unused_nominal_actuals_and_closed_partial_widths
         BTreeMap::from([(vec![], 1.0)])
     );
     let source = "unitary fn relay[const Unused:Basis](q:Q<Unit>)->Q<Unit>{q}
-        unitary fn unused[const A:Basis](q:Q<Unit>)->Q<Unit>{relay[type((A,Bits<13>))](q)}
+        unitary fn unused[const A:Basis](q:Q<Unit>)->Q<Unit>{relay[type((A,Bits<4294967295>,Bit))](q)}
         pub unitary fn keep()->Unit{()}";
     let parsed = ParsedProgram::parse(
         Edition::E2026,
@@ -3887,7 +3887,7 @@ fn ordinary_generic_calls_check_unused_nominal_actuals_and_closed_partial_widths
         )
         .unwrap();
     let error = instance.compile_runtime_with_kernel(&kernel()).unwrap_err();
-    assert!(error.message.contains("12-bit"), "{error:?}");
+    assert!(error.message.contains("u32"), "{error:?}");
 }
 
 #[test]

@@ -1,0 +1,16 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+use std::structure::transpose_axes;
+
+unitary fn keep[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> { q }
+
+pub unitary fn keep_thirteen(q: Q<Bits<13>>) -> Q<Bits<13>> { keep[13](q) }
+
+pub unitary fn swap_last_with_first(q: Q<Bits<64>>) -> Q<Bits<64>> {
+    transpose_axes[64, 0, 63](q)
+}
+
+pub unitary fn keep_hundred(q: Q<Bits<100>>) -> Q<Bits<100>> { keep[100](q) }
+
+pub unitary fn prepend(head: Bit, word: Bits<100>) -> Bits<101> {
+    prepend_bit[100](head, word)
+}

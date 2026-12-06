@@ -18,6 +18,10 @@ development milestones from the scope of their evidence.
   eight-bit pure leaf can use 40,000,000 shared work units for an original
   full-width circuit with unchanged output order, including its exact Gram
   check. Real dyadic products use a verified reduced computation (#620).
+- Check wider `Bits<N>` types and ordered quantum ports in ordinary projects
+  and structural QIRF. Keep ordered ports and views through 16 live wires in
+  the selected Raw and hierarchy routes. Apply the applicable exact-table
+  capacity at its own boundary (#619).
 - Add the sized positive Fourier transform `std::transform::qft`. The
   `qft2` and `qft3` wrappers preserve their existing tuple interfaces and
   exact phase (#353).

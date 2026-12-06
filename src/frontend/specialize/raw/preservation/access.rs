@@ -473,7 +473,7 @@ impl Trace<'_, '_, '_> {
                     self.site
                         .invalid("source place reverses its ordered interval")
                 })?;
-                if p.end > p.width || p.width > 8 || (p.bit && size != 1) {
+                if p.end > p.width || p.width > super::MAX_LIVE as u32 || (p.bit && size != 1) {
                     return Err(self.site.invalid("source place loses its static bounds"));
                 }
                 self.charge(4 + p.width as usize * 2)?;
@@ -698,7 +698,7 @@ impl Trace<'_, '_, '_> {
                                 .site
                                 .invalid("source register access loses static arguments"));
                         };
-                        if k >= n || *n > 8 {
+                        if k >= n || *n > super::MAX_LIVE as u32 {
                             return Err(self
                                 .site
                                 .invalid("source register access loses static bounds"));

@@ -202,7 +202,7 @@ impl Compiler<'_> {
         span: Span,
         depth: usize,
         nodes: &mut usize,
-        known_bits: &mut usize,
+        known_bits: &mut u32,
     ) -> Result<Option<Ty>, CompileError> {
         self.tick(module, span)?;
         if depth > MAX_TREE_DEPTH || *nodes >= MAX_TREE_NODES {
@@ -287,7 +287,7 @@ impl Compiler<'_> {
         basis: &Ty,
         module: &str,
         span: Span,
-        known_bits: &mut usize,
+        known_bits: &mut u32,
     ) -> Result<(), CompileError> {
         self.charge(module, span, basis.tree_size().nodes + 1)?;
         let width = basis.basis_width().ok_or_else(|| {
@@ -298,15 +298,14 @@ impl Compiler<'_> {
                 "runtime Basis must have finite ordinary storage",
             )
         })?;
-        *known_bits = known_bits.saturating_add(width as usize);
-        if *known_bits > MAX_BITS {
-            return Err(self.error(
+        *known_bits = known_bits.checked_add(width).ok_or_else(|| {
+            self.error(
                 module,
                 span,
                 ErrorCode::Limit,
-                "closed runtime Basis portions exceed the initial 12-bit limit",
-            ));
-        }
+                "closed runtime Basis width exceeds u32",
+            )
+        })?;
         Ok(())
     }
 }
