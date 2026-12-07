@@ -24,6 +24,8 @@ development milestones from the scope of their evidence.
   prebuilt Mathlib imports and keep doc-gen4 generation local.
 - Remove the 10 MB crate size check from distribution validation. Reports
   still record the compressed package size.
+- Retain four historical VM-25 validation records through pinned Git
+  references and recover space under the existing fixture budget (#879).
 
 - Pin Rust 1.99.1 for primary build and CI lanes. Keep Rust 1.85.0 as the
   separately tested Cargo compatibility floor (#469).

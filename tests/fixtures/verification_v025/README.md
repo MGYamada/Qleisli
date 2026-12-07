@@ -104,8 +104,8 @@ labels or superpositions while returning scratch exactly to zero.
 
 The six source cases compile the actual newly augmented corpus through the
 unchanged Rust CLI. Original complete QIRF files are retained in `trace/source-ir/`;
-source/compiler/artifact hashes and the derived pure prefixes are in
-[current inputs](trace/native-inputs.json). A small untrusted adapter selects the original
+source/compiler/artifact hashes and the derived pure prefixes are in the
+[VM-25 trace inputs]. A small untrusted adapter selects the original
 straight-line prefix immediately before terminal measurement and lists its
 residual owners. Lean then checks that prefix afresh. This is real producer
 output checking, not whole observing-root acceptance or source preservation.
@@ -129,5 +129,17 @@ field spellings but is not the complete QIRF decoder. VM-28/29 retain native
 packaging, byte-level refinement, fail-closed production dual checking and
 execution of the exact accepted artifact. VM-27 retains hierarchy/root closure;
 external schemas remain disabled. No version was tagged or published here.
+
+## Archived validation records
+
+Use commit `487a01be81718c02d068a1a411447393dfdec694` to replay the historical
+validation manifests against their original relative paths and digests.
+
+- [Finite input record](https://github.com/MGYamada/Qleisli/blob/487a01be81718c02d068a1a411447393dfdec694/tests/fixtures/verification_v025/finite/native-inputs.json)
+- [VM-25 trace inputs]
+- [Boundary transport comparison](https://github.com/MGYamada/Qleisli/blob/487a01be81718c02d068a1a411447393dfdec694/tests/fixtures/verification_v025/transport-compatibility.json)
+- [Trace transport comparison](https://github.com/MGYamada/Qleisli/blob/487a01be81718c02d068a1a411447393dfdec694/tests/fixtures/verification_v025/trace/transport-compatibility.json)
+
+[VM-25 trace inputs]: https://github.com/MGYamada/Qleisli/blob/487a01be81718c02d068a1a411447393dfdec694/tests/fixtures/verification_v025/trace/native-inputs.json
 
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0

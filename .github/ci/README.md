@@ -237,6 +237,12 @@ references and focused changed-file or command evidence over repeated complete
 inventories or source snapshots. Preserve required first-source, failure and
 counterexample records.
 
+On 2026-12-07, the maintainer approved retaining the 150 MiB limit and using
+the original v0.2.5 commit for four historical validation records outside
+current tests and guarantee checks. See the
+[archive references](../../tests/fixtures/verification_v025/README.md#archived-validation-records)
+for the exact files and replay commit.
+
 The maintainer authorized lossless consolidation of the historical common-AST
 implementation packet and, on 2026-10-10, seven historical frontend validation
 log groups after reference and budget preflight. Each
