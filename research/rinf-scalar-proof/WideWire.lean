@@ -308,6 +308,17 @@ theorem checkedTerms_terms (terms : List Term) (scalar : WideScalar)
     (accepted : checkedTerms terms = .ok scalar) : scalar.terms = terms :=
   (checkedTerms_coordinates terms scalar accepted).1
 
+private theorem canonical_iff (terms : List Term) : canonicalTerms terms = true ↔
+    (∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true) ∧
+      terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt) := by
+  simp [canonicalTerms, strictlyIncreasing_iff, Bool.and_eq_true, List.all_eq_true]
+
+theorem checkedTerms_canonical (terms : List Term) (scalar : WideScalar)
+    (accepted : checkedTerms terms = .ok scalar) :
+    (∀ term ∈ scalar.terms, term.phase.valid = true ∧ term.coefficient.valid = true) ∧
+      scalar.terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt) :=
+  (canonical_iff scalar.terms).mp (checkedTerms_coordinates terms scalar accepted).2
+
 private theorem accept_sound (wire : ByteArray) (terms : List Term) (scalar : WideScalar)
     (accepted : accept wire terms = .ok scalar) :
     encodeWideBytes scalar = wire ∧ canonicalTerms scalar.terms = true := by
@@ -338,10 +349,7 @@ theorem decodeWideBytes_sound (wire : ByteArray) (scalar : WideScalar)
       | ok terms =>
         simp only [read, Except.bind] at decoded
         obtain ⟨bytes, canonical⟩ := accept_sound wire terms scalar decoded
-        simp only [canonicalTerms, Bool.and_eq_true] at canonical
-        refine ⟨bytes, ?_, (strictlyIncreasing_iff scalar.terms).mp canonical.2⟩
-        intro term member
-        simpa [Bool.and_eq_true] using List.all_eq_true.mp canonical.1 term member
+        exact ⟨bytes, (canonical_iff scalar.terms).mp canonical⟩
     · cases decoded
 
 private theorem readNatural_rendered (limit : Option Nat) (n : Nat)

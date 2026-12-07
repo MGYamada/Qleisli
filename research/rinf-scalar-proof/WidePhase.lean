@@ -123,9 +123,37 @@ private def splitHalfTurn (n : Int) (exponent : Nat) : Phase × Bool :=
     let remainder := (n % (2 : Int) ^ bit).toNat
     (if remainder = 0 then zeroPhase else ⟨remainder, exponent⟩, decide ((n >>> bit) % 2 = 1))
 
+private def fastSplitHalfTurn (n : Int) (exponent : Nat) : Phase × Bool :=
+  if 0 < n ∧ n.natAbs.log2 < exponent - 1 then (⟨n.toNat, exponent⟩, false)
+  else splitHalfTurn n exponent
+
+private theorem fastSplitHalfTurn_eq (n : Int) (exponent : Nat) :
+    fastSplitHalfTurn n exponent = splitHalfTurn n exponent := by
+  unfold fastSplitHalfTurn
+  split
+  · rename_i within
+    have ep : exponent ≠ 0 := by omega
+    have magnitude : n.natAbs ≠ 0 := by omega
+    have upper := (Nat.log2_lt magnitude).mp within.2
+    have castAbs : (n.natAbs : Int) = n := Int.natAbs_of_nonneg (Int.le_of_lt within.1)
+    have bound : n < (2 : Int) ^ (exponent - 1) := by
+      exact castAbs ▸ (Int.natCast_pow 2 (exponent - 1)) ▸ (Int.ofNat_lt.mpr upper)
+    have nonzero : n.toNat ≠ 0 := by omega
+    have quotient : n / ((2 ^ (exponent - 1) : Nat) : Int) = 0 :=
+      Int.ediv_eq_zero_of_lt (Int.le_of_lt within.1) bound
+    simp only [splitHalfTurn, ep, ite_false, Int.emod_eq_of_lt (Int.le_of_lt within.1) bound,
+      Int.shiftRight_eq_div_pow, quotient, nonzero]
+    rfl
+  · rfl
+
 /-- Restore the whole-turn numerator from the half-turn key and its sign at the reduced exponent. -/
 def turnNumerator (result : Phase × Bool) (exponent : Nat) : Int :=
   (result.1.numerator : Int) + (if result.2 then (2 : Int) ^ (exponent - 1) else 0)
+
+/-- Express a phase key and its half-turn sign over the given dyadic denominator. -/
+def turnNumeratorAt (result : Phase × Bool) (exponent : Nat) : Int :=
+  (result.1.numerator : Int) * (2 : Int) ^ (exponent - result.1.exponent) +
+    (if result.2 then (2 : Int) ^ (exponent - 1) else 0)
 
 private theorem wholeTurn_eq (n half : Int) (positive : 0 < half) :
     n % (half * 2) = n % half + half * ((n / half) % 2) := by
@@ -201,7 +229,7 @@ def reduceSigned (numerator : Int) (exponent : Nat) : Except Error (Phase × Boo
   else
     let reduced := normalize numerator exponent
     if reduced.exponent > maxExponent then .error .capacity
-    else .ok (splitHalfTurn reduced.numerator reduced.exponent)
+    else .ok (fastSplitHalfTurn reduced.numerator reduced.exponent)
 
 /-- A successful construction returns a canonical key and the exact residue of the original dyadic. -/
 theorem reduceSigned_sound (n : Int) (e : Nat) (result : Phase × Bool)
@@ -217,9 +245,50 @@ theorem reduceSigned_sound (n : Int) (e : Nat) (result : Phase × Bool)
     · cases accepted
     · rename_i fits
       obtain ⟨shift, scale, exactValue, canonical⟩ := normalize_correct n e
+      rw [fastSplitHalfTurn_eq] at accepted
       rw [← Except.ok.inj accepted]
       exact ⟨splitHalfTurn_valid _ _ canonical, normalize n e, Nat.le_of_not_gt fits,
         ⟨shift, scale, exactValue⟩, splitHalfTurn_value _ _⟩
+
+private theorem splitHalfTurn_scaled (n : Int) (e extra : Nat) :
+    turnNumeratorAt (splitHalfTurn n e) (e + extra) =
+      turnNumerator (splitHalfTurn n e) e * (2 : Int) ^ extra := by
+  by_cases zero : e = 0
+  · simp [splitHalfTurn, zero, zeroPhase, turnNumeratorAt, turnNumerator]
+  · unfold splitHalfTurn
+    simp only [zero, ite_false]
+    have scale : (2 : Int) ^ (e + extra - 1) = (2 : Int) ^ (e - 1) * (2 : Int) ^ extra := by
+      rw [← Int.pow_add]
+      congr 1
+      omega
+    by_cases remainder : (n % (2 : Int) ^ (e - 1)).toNat = 0 <;>
+      simp [turnNumeratorAt, turnNumerator, remainder, zeroPhase, scale, Int.add_mul]
+    all_goals split <;> simp
+
+/-- The checked reduction represents the exact residue at the original exponent as well. -/
+theorem reduceSigned_at_input_exponent (n : Int) (e : Nat) (result : Phase × Bool)
+    (accepted : reduceSigned n e = .ok result) :
+    turnNumeratorAt result e = n % (2 : Int) ^ e := by
+  unfold reduceSigned at accepted
+  split at accepted
+  · cases accepted
+  · dsimp only at accepted
+    split at accepted
+    · cases accepted
+    · obtain ⟨shift, scale, value, _⟩ := normalize_correct n e
+      let reduced := normalize n e
+      rw [fastSplitHalfTurn_eq] at accepted
+      rw [← Except.ok.inj accepted]
+      calc
+        turnNumeratorAt (splitHalfTurn reduced.numerator reduced.exponent) e =
+            turnNumeratorAt (splitHalfTurn reduced.numerator reduced.exponent) (reduced.exponent + shift) :=
+          congrArg _ scale.symm
+        _ = (reduced.numerator % (2 : Int) ^ reduced.exponent) * (2 : Int) ^ shift := by
+          rw [splitHalfTurn_scaled, splitHalfTurn_value]
+        _ = (reduced.numerator * (2 : Int) ^ shift) % (2 : Int) ^ (reduced.exponent + shift) := by
+          rw [Int.pow_add, Int.mul_comm reduced.numerator, Int.mul_comm ((2 : Int) ^ reduced.exponent),
+            Int.mul_emod_mul_of_pos _ _ (Int.pow_pos (by decide)), Int.mul_comm]
+        _ = n % (2 : Int) ^ e := by rw [scale, value]
 
 private theorem wordRemainder (remainder exponent : Nat) (negative : Bool) (result : Phase × Bool)
     (accepted : phaseFromRemainder remainder exponent negative = .ok result) :
@@ -293,7 +362,37 @@ theorem reduceSigned_of_word (n : Int) (exponent : Nat) (result : Phase × Bool)
     have nz : n.natAbs ≠ 0 := by omega
     have bounded : ¬ maxNumeratorBits ≤ n.natAbs.log2 :=
       Nat.not_le_of_gt (Nat.lt_of_lt_of_le ((Nat.log2_lt nz).mpr width) (by decide))
-    simp only [reduceSigned, bounded, ite_false, Nat.not_lt_of_ge fits, splitHalfTurn_of_word _ _ result accepted]
+    simp only [reduceSigned, bounded, ite_false, Nat.not_lt_of_ge fits, fastSplitHalfTurn_eq,
+      splitHalfTurn_of_word _ _ result accepted]
+
+private def alignedSum (left right : Phase) (exponent : Nat) : Nat :=
+  (left.numerator <<< (exponent - left.exponent)) + (right.numerator <<< (exponent - right.exponent))
+
+/-- Multiply phase monomials by adding their arguments at a common exponent. -/
+def phaseProduct (left right : Phase) : Except Error (Phase × Bool) :=
+  let exponent := max left.exponent right.exponent
+  if exponent > maxExponent then .error .capacity
+  else reduceSigned (alignedSum left right exponent) exponent
+
+/-- Every accepted phase product is a valid key for the exact sum modulo one turn. -/
+theorem phaseProduct_sound (left right : Phase) (result : Phase × Bool)
+    (accepted : phaseProduct left right = .ok result) :
+    let exponent := max left.exponent right.exponent
+    result.1.valid = true ∧
+      turnNumeratorAt result exponent =
+        ((left.numerator : Int) * (2 : Int) ^ (exponent - left.exponent) +
+          (right.numerator : Int) * (2 : Int) ^ (exponent - right.exponent)) % (2 : Int) ^ exponent := by
+  unfold phaseProduct at accepted
+  dsimp only at accepted ⊢
+  split at accepted
+  · cases accepted
+  · exact ⟨(reduceSigned_sound _ _ _ accepted).1,
+      by simpa [alignedSum, Nat.shiftLeft_eq, Int.natCast_pow] using
+        reduceSigned_at_input_exponent _ _ _ accepted⟩
+
+theorem phaseProduct_comm (left right : Phase) : phaseProduct left right = phaseProduct right left := by
+  simp only [phaseProduct, Nat.max_comm right.exponent left.exponent, alignedSum]
+  rw [Nat.add_comm]
 
 /-- Reflect the phase key in the half turn. Nonzero keys acquire a coefficient sign change. -/
 def reflect (phase : Phase) : Phase :=
@@ -440,15 +539,15 @@ theorem conjugateTerms_involutive (terms : List Term)
       rw [conjugateTerms_nonzero _ nonzero, conjugateTerms_nonzero _ reflected]
       exact reverseConjugate_involutive _ valid
 
--- Use the isolated GMP pilot's provisional limit on the total reflected width.
-private def maxReflectionBits := (256 * 1024) * 128
+-- Use the isolated GMP pilot's provisional limit on total wide arithmetic work.
+private def maxWideWorkBits := (256 * 1024) * 128
 
 private def reflectionWork (terms : List Term) : Nat :=
   terms.foldl (fun used term => used + if term.phase.exponent > 65 then term.phase.exponent - 1 else 0) 0
 
 /-- Check the wide work bound before allocating any reflected phase keys. -/
 def checkedConj (scalar : WideScalar) : Except Error WideScalar :=
-  if reflectionWork scalar.terms > maxReflectionBits then .error .capacity
+  if reflectionWork scalar.terms > maxWideWorkBits then .error .capacity
   else checkedTerms (conjugateTerms scalar.terms)
 
 theorem checkedConj_terms (scalar result : WideScalar) (accepted : checkedConj scalar = .ok result) :
@@ -467,14 +566,98 @@ theorem checkedConj_involutive (input intermediate result : WideScalar)
   rw [checkedConj_terms _ _ second, checkedConj_terms _ _ first]
   exact conjugateTerms_involutive _ valid ordered
 
+private def phaseProductWork (left right : Phase) : Nat :=
+  let leftBits := left.numerator.log2 + 1
+  let rightBits := right.numerator.log2 + 1
+  if left.numerator = 0 then (if rightBits > 64 then rightBits else 0)
+  else if right.numerator = 0 then (if leftBits > 64 then leftBits else 0)
+  else
+    let exponent := max left.exponent right.exponent
+    let width := max (leftBits + (exponent - left.exponent)) (rightBits + (exponent - right.exponent))
+    if leftBits ≤ 64 ∧ rightBits ≤ 64 ∧ width ≤ 128 then
+      if alignedSum left right exponent < 2 ^ 128 then 0 else width + 1
+    else width + 1
+
+private def signedProduct (left right : Coefficient) (negative : Bool) : Int :=
+  let product := left.numerator * right.numerator
+  if negative then -product else product
+
+/-- Multiply a term pair and narrow the coefficient only after applying the half-turn sign. -/
+def termProduct (left right : Term) : Except Error (Option Term) := do
+  let (phase, negative) ← phaseProduct left.phase right.phase
+  let coefficient ← normalizedCoefficientReference (signedProduct left.coefficient right.coefficient negative)
+    (left.coefficient.exponent + right.coefficient.exponent)
+  termFromProductCoefficient phase coefficient
+
+theorem termProduct_coordinates (left right product : Term) (accepted : termProduct left right = .ok (some product)) :
+    ∃ negative, phaseProduct left.phase right.phase = .ok (product.phase, negative) ∧
+      ∃ shift, product.coefficient.exponent + shift = left.coefficient.exponent + right.coefficient.exponent ∧
+        product.coefficient.numerator * (2 : Int) ^ shift =
+          if negative then -(left.coefficient.numerator * right.coefficient.numerator)
+          else left.coefficient.numerator * right.coefficient.numerator := by
+  unfold termProduct at accepted
+  cases keys : phaseProduct left.phase right.phase with
+  | error error => simp [keys, bind, Except.bind] at accepted
+  | ok key =>
+    obtain ⟨phase, negative⟩ := key
+    simp only [keys, bind, Except.bind] at accepted
+    cases coefficient : normalizedCoefficientReference (signedProduct left.coefficient right.coefficient negative)
+        (left.coefficient.exponent + right.coefficient.exponent) with
+    | error error => simp [coefficient] at accepted
+    | ok value =>
+      have exactValue := normalizedCoefficientReference_value _ _ _ coefficient
+      cases value with
+      | none => simp [coefficient, termFromProductCoefficient] at accepted
+      | some canonical =>
+        simp only [coefficient, termFromProductCoefficient] at accepted
+        split at accepted
+        · cases accepted
+        · cases accepted
+          exact ⟨negative, rfl, exactValue⟩
+
+private def accumulatePair (left : Term) (state : Array Term × Nat) (right : Term) :
+    Except Error (Array Term × Nat) := do
+  let work := phaseProductWork left.phase right.phase
+  if work > state.2 then throw .capacity
+  let remaining := state.2 - work
+  match ← termProduct left right with
+  | none => return (state.1, remaining)
+  | some product => return (← accumulateProduct state.1 product, remaining)
+
+private def multiplySupports (left right : List Term) : Except Error (Array Term × Nat) :=
+  left.foldlM (fun state a => right.foldlM (accumulatePair a) state) (#[], maxWideWorkBits)
+
+/-- Multiply in canonical operand order within the existing pair and provisional wide work budgets. -/
+def checkedMul (left right : WideScalar) : Except Error WideScalar := do
+  if left.terms.length * right.terms.length > maxProductPairs then throw .capacity
+  let (terms, _) ← multiplySupports left.terms right.terms
+  checkedTerms terms.toList
+
+/-- Successful sparse products have valid coordinates and strictly increasing phase keys. -/
+theorem checkedMul_canonical (left right result : WideScalar) (accepted : checkedMul left right = .ok result) :
+    (∀ term ∈ result.terms, term.phase.valid = true ∧ term.coefficient.valid = true) ∧
+      result.terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt) := by
+  unfold checkedMul at accepted
+  simp only [bind, Except.bind] at accepted
+  split at accepted
+  · contradiction
+  · cases computed : multiplySupports left.terms right.terms with
+    | error error => simp [computed] at accepted
+    | ok state => exact checkedTerms_canonical state.1.toList result (by simpa [computed] using accepted)
+
 #print axioms cancelledBits_eq
 #print axioms reduceSigned_sound
+#print axioms reduceSigned_at_input_exponent
 #print axioms reduceSigned_of_word
+#print axioms phaseProduct_sound
+#print axioms phaseProduct_comm
+#print axioms termProduct_coordinates
 #print axioms reflect_coordinates
 #print axioms reflect_valid
 #print axioms reflect_involutive
 #print axioms reflect_negated_turn
 #print axioms checkedConj_terms
 #print axioms checkedConj_involutive
+#print axioms checkedMul_canonical
 
 end QleisliKernel.RInfScalar.WidePhase

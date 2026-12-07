@@ -55,6 +55,17 @@ against exact rational test coordinates. The replay includes the historical
 sparse fixtures and emits the tested binary hashes.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
+The wide product aligns the keys at their common exponent. Lean proves that
+each successful phase product represents the exact sum modulo one turn at
+that denominator. It proves that a successful term product preserves the
+exact signed coefficient after cancellation. Sparse multiplication checks the
+pair count and charges the provisional wide work budget before alignment. It
+reuses the ordinary sparse insertion and cancellation, then checks validity
+and order on the returned terms. The optional native replay compares both
+operand orders with independent rational arithmetic, including equal-key
+cancellation, half-turn sign changes and typed capacity refusals.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded

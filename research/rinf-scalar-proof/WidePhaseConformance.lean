@@ -45,10 +45,36 @@ private def exercise : IO Unit := do
   require (mixedConj.terms == [term 0 0 7, term (2 ^ 65 - 1) 67 3, term 7 4 (-5)]) "Wrong mixed conjugation"
   require ((← requireOk (WidePhase.checkedConj mixedConj)) == mixed) "Changed mixed terms after recovery"
 
+  let coarse ← requireOk (checkedTerms [term (2 ^ 64 - 1) 65 1])
+  let fine ← requireOk (checkedTerms [term (2 ^ 64 - 1) 128 1])
+  let crossed ← requireOk (WidePhase.checkedMul coarse fine)
+  require (crossed.terms == [term (2 ^ 63 - 1) 128 (-1)]) "Changed signed word carry across a half turn"
+  let wordCoordinates : List (Int × Nat) := [(0, 0), (1, 2), (3, 3), (-1, 5), (1, 64),
+    (2 ^ 64 - 1, 65), (1, 66), (2 ^ 64 - 1, 128), (1, maxExponent)]
+  for (leftNumerator, leftExponent) in wordCoordinates do
+    let left ← requireOk (checkedPhase leftNumerator leftExponent)
+    for (rightNumerator, rightExponent) in wordCoordinates do
+      let right ← requireOk (checkedPhase rightNumerator rightExponent)
+      if let .ok word := checkedMul left right then
+        let wide ← requireOk (WidePhase.checkedMul (ofWord left) (ofWord right))
+        require (wide.terms == word.terms)
+          s!"Changed the word product of {leftNumerator}/{leftExponent} and {rightNumerator}/{rightExponent}"
+  let plus ← requireOk (checkedTerms [term 0 0 1, term 1 66 1])
+  let minus ← requireOk (checkedTerms [term 0 0 (-1), term 1 66 1])
+  require ((← requireOk (WidePhase.checkedMul plus minus)).terms == [term 0 0 (-1), term 1 65 1])
+    "Failed to remove the cancelled equal-phase coefficient"
+  let almostHalf ← requireOk (checkedTerms [term 3 3 (-(2 ^ 62))])
+  let negative ← requireOk (checkedTerms [term 3 3 (-2)])
+  require ((← requireOk (WidePhase.checkedMul almostHalf negative)).terms == [term 1 2 (-(2 ^ 63))])
+    "Checked the coefficient before applying the half-turn sign"
+
   expectError (WidePhase.checkedPhase 1 (maxExponent + 1)) .capacity
   expectError (WidePhase.checkedPhase ((2 : Int) ^ (4 * (256 * 1024))) maxExponent) .capacity
   let heavy ← requireOk (checkedTerms ((List.range 40).map fun index => term (2 * index + 1) maxExponent 1))
   expectError (WidePhase.checkedConj heavy) .capacity
+  expectError (WidePhase.checkedMul (← requireOk (WidePhase.checkedPhase 1 2)) heavy) .capacity
+  let many ← requireOk (checkedTerms ((List.range 1001).map fun index => term (2 * index + 1) 13 1))
+  expectError (WidePhase.checkedMul many many) .capacity
   let minimum ← requireOk (checkedTerms [term 1 66 (-(2 ^ 63))])
   expectError (WidePhase.checkedConj minimum) .capacity
   let integer ← requireOk (checkedTerms [term 0 0 (-(2 ^ 63))])
@@ -63,15 +89,21 @@ private def construct (rawExponent digits : String) : Except Error WideScalar :=
   if exponent ≥ 2 ^ 32 || toString exponent != rawExponent then throw .invalidWire
   WidePhase.checkedPhase (← decodeSignedNumerator digits) exponent
 
+private def decodeFile (path : String) : IO (Except Error WideScalar) := do
+  let bytes ← IO.FS.withFile path .read fun handle => handle.read (256 * 1024 + 1)
+  return decodeWideBytes bytes
+
 def main (args : List String) : IO UInt32 := do
   if args.isEmpty then
     exercise
     return 0
   let result ← match args with
     | ["construct", exponent, digits] => pure (construct exponent digits)
-    | ["conjugate", path] => do
-      let bytes ← IO.FS.withFile path .read fun handle => handle.read (256 * 1024 + 1)
-      pure ((decodeWideBytes bytes).bind WidePhase.checkedConj)
+    | ["conjugate", path] => pure ((← decodeFile path).bind WidePhase.checkedConj)
+    | ["multiply", left, right] => do
+      let leftScalar ← decodeFile left
+      let rightScalar ← decodeFile right
+      pure (do WidePhase.checkedMul (← leftScalar) (← rightScalar))
     | _ => pure (.error .invalidWire)
   match result.bind encodeWideBytesChecked with
   | .ok bytes =>

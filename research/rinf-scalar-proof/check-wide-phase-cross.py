@@ -28,10 +28,11 @@ def exact_phase(numerator, exponent):
 
 
 def wire(terms):
+    ordered = sorted(terms)
     rows = (f"{phase.numerator} {phase.denominator.bit_length() - 1} "
             f"{coefficient.numerator} {coefficient.denominator.bit_length() - 1}\n"
-            for phase, coefficient in sorted(terms))
-    return (f"rinfty-sparse-v1\n{len(terms)}\n" + "".join(rows)).encode("ascii")
+            for phase, coefficient in ordered)
+    return (f"rinfty-sparse-v1\n{len(ordered)}\n" + "".join(rows)).encode("ascii")
 
 
 def reflected_wire(terms):
@@ -40,6 +41,16 @@ def reflected_wire(terms):
         key, sign = exact_phase(-phase.numerator, phase.denominator.bit_length() - 1)
         reflected.append((key, sign * coefficient))
     return wire(reflected)
+
+
+def product_wire(left, right):
+    terms = {}
+    for left_phase, left_coefficient in left:
+        for right_phase, right_coefficient in right:
+            combined = left_phase + right_phase
+            key, sign = exact_phase(combined.numerator, combined.denominator.bit_length() - 1)
+            terms[key] = terms.get(key, Fraction(0)) + left_coefficient * right_coefficient * sign
+    return wire((phase, coefficient) for phase, coefficient in terms.items() if coefficient)
 
 
 def invoke(binary, arguments, source=None):
@@ -61,6 +72,60 @@ def require_exact(actual, expected, label):
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def compare_products(lean, rust, work):
+    left_path = work / "left.wire"
+    right_path = work / "right.wire"
+    args = ["multiply", str(left_path), str(right_path)]
+
+    def prepare(left, right):
+        left_path.write_bytes(wire(left))
+        right_path.write_bytes(wire(right))
+
+    def mono(numerator, exponent, coefficient=1):
+        return [(Fraction(numerator, 1 << exponent), Fraction(coefficient))]
+
+    one = mono(0, 0)
+    small = mono(1, 4)
+    tiny = mono(1, 2048)
+    near_half = mono(2**2047 - 1, 2048)
+    wide = mono(2**66 + 3, 69)
+    cases = [([], wide), (one, wide), (small, tiny), (near_half, tiny), (near_half, wide),
+             (mono(2**64 - 1, 65), mono(2**64 - 1, 128)),
+             (mono(2**64 - 1, 66), mono(2**64 - 1, 130)),
+             (mono(3, 3, -(2**62)), mono(3, 3, -2)),
+             (one + tiny, mono(0, 0, -1) + tiny),
+             (small + wide, one + mono(2**66 + 7, 69, -3))]
+    rng = random.Random(339)
+
+    def random_terms(exponent):
+        width = (1 << (exponent - 1)) // 3
+        phases = [rng.randrange(i * width, (i + 1) * width) for i in range(3)]
+        return [(Fraction(phase, 1 << exponent), Fraction(rng.choice((-5, -3, 1, 7)), 1 << rng.randrange(5)))
+                for phase in phases]
+
+    for index in range(30):
+        exponent = (8, 65, 66, 129, 513)[index % 5]
+        cases.append((random_terms(exponent), random_terms(exponent)))
+
+    for index, (left, right) in enumerate(cases):
+        expected = product_wire(left, right)
+        for a, b in ((left, right), (right, left)):
+            prepare(a, b)
+            actual = (checked_call(lean, args), checked_call(rust, args))
+            require_exact(actual, (expected, expected), f"sparse product {index}")
+
+    heavy = [(Fraction(2 * i + 1, 1 << 1_000_000), Fraction(1)) for i in range(40)]
+    many = [(Fraction(2 * i + 1, 1 << 13), Fraction(1)) for i in range(1001)]
+    refusals = [(mono(1, 2), heavy), (many, many), (mono(3, 3, -(2**63)), mono(3, 3)),
+                (mono(1, 2), mono(1, 1_000_000))]
+    for index, (left, right) in enumerate(refusals):
+        prepare(left, right)
+        results = (invoke(lean, args), invoke(rust, args))
+        if not all(row.returncode == 1 and b"capacity" in row.stderr.lower() for row in results):
+            raise RuntimeError(f"Unexpected error for product refusal {index}")
+    return {"sparse_products_in_both_orders": len(cases), "typed_product_refusals": len(refusals)}
 
 
 def compare(lean, rust, input_path, fixtures):
@@ -138,7 +203,8 @@ def compare(lean, rust, input_path, fixtures):
             elapsed.append(time.monotonic() - start)
         measurements[name] = round(statistics.median(elapsed), 6)
 
-    return {"signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
+    products = compare_products(lean, rust, input_path.parent)
+    return {**products, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
             "elapsed_medians_seconds": measurements, "binaries_sha256": {"lean": digest(lean), "gmp_pilot": digest(rust)}}
 
