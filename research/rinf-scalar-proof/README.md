@@ -229,3 +229,50 @@ are outside the byte-transport proof scope. The pinned extraction and its
 Rust standard-library models define the scope of this correspondence.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
+
+## Wide scalar wire compatibility
+
+`WideWire.checkPeerProfile` checks a canonical R∞ scalar message against a
+selected peer profile before the caller sends it. The word profile refuses a
+canonical numerator of at least `2^64` with `unsupportedWideProfile`. Malformed
+bytes and resource limits retain the decoder's typed wire errors. The Lean
+proofs establish exact re-encoding on acceptance, compatibility for every
+message accepted by the existing word decoder, and rejection by that decoder
+of every message the profile check marks as unsupported.
+
+```sh
+bash research/rinf-scalar-proof/check-wide-wire.sh "$gmp_phase_pilot"
+```
+
+Use the executable GMP pilot built with the pinned GMP 6.3.0 source.
+The script builds separate native word and wide peer executables against the
+same kernel product version. The pilot derives the required profile from its
+canonical phase keys. The experiment reads each peer's profile before sending
+the wire, verifies that the binary identity stays stable, and records the
+profile alongside the observed binary hashes. A peer that offers only the word
+profile receives no wide bytes through that dispatch path. The replay also
+sends wide bytes directly to the existing word decoder to check its independent
+refusal. It includes the 65-bit reflected phase and a signed case wider than
+128 bits. Release qualification uses the reviewed profile of each exact pair
+and repeats these checks on the final binaries.
+[#700](https://github.com/MGYamada/Qleisli/issues/700)
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
+## Checked native arithmetic requests
+
+The pilot's `--checked` path takes the native wide verifier path, its trusted
+SHA-256, the expected product version and the arithmetic arguments. It holds
+the same operands for the GMP calculation and for the verification message.
+The verifier reads bounded fields, recomputes the selected operation from
+those operands and compares the canonical result with the proposed bytes.
+The Lean proofs connect its acknowledgement to the exact frame and the
+independently computed result. The Rust pilot requires a successful exact
+acknowledgement before writing the proposed scalar to standard output.
+
+The replay checks signed construction, conjugation, addition, subtraction
+and multiplication. It also checks mismatched operands and results, invalid
+framing, the wrong product or peer hash, and a different acknowledgement.
+These executables run the pilot's verification path. Production qualification
+requires independent approval of the Rust FFI boundary, linkage to the
+qualified checker and replay on the final distribution bytes.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
