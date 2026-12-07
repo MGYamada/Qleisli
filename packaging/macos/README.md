@@ -1,0 +1,65 @@
+# macOS native dependency audit
+
+The installed payload contains a native `bin/qleisli` and
+`bin/qleisli-kernel`. The static audit covers thin macOS Mach-O images for
+`aarch64-apple-darwin` and `x86_64-apple-darwin` separately. It hashes and
+inspects the exact installed files, follows the bundled GMP dependency when
+present, and records the SDK, minimum macOS version and dylib versions for
+each image. The dependency traversal ends at exact OS install names in the
+trusted host policy. Apple resolves these names through dyld, including
+libraries in the shared cache. [Dynamic Library Overview](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/OverviewOfDynamicLibraries.html)
+
+## Link and audit the payload
+
+Use the deployment target selected for the exact candidate and host. Pass it
+to both the Rust build and the fresh Lean build through
+`MACOSX_DEPLOYMENT_TARGET`. Lean 4.35.0 defaults to `99.0` when the variable
+is absent. The audit reads the actual Mach-O deployment command and rejects
+an image that advertises a minimum above the declared baseline.
+[Lean 4.35.0 compiler wrapper](https://github.com/leanprover/lean4/blob/v4.35.0/src/Leanc.lean)
+
+For a dynamic GMP build, use `lib/libgmp.10.dylib` in the installed payload
+with install name `@rpath/libgmp.10.dylib`. The executables may use
+`@loader_path/../lib/libgmp.10.dylib` directly, or the GMP install name with
+the single run path `@loader_path/../lib`. The audit checks the exact
+bundled-library hash, client ABI requirement and GMP's own dependencies. It
+refuses ambient search directories, unknown load commands and additional
+native images. [Run-Path Dependent Libraries](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/RunpathDependentLibraries.html)
+
+The caller supplies a reviewed JSON policy with these fields.
+
+| Field | Contents |
+| --- | --- |
+| `format` and `version` | `qleisli.macos-native-baseline` and integer `1` |
+| `target` | The exact architecture-specific Rust target triple |
+| `minimum_macos` | The declared baseline in dotted version form |
+| `os_libraries` | The exact allowed OS install names, including `/usr/lib/dyld`, for this baseline |
+| `gmp` | `path` and `sha256` for the installed dynamic library, or `null` for a payload with no bundled dylib |
+
+```bash
+python3 scripts/audit_macos_native.py --payload "$installed_payload" \
+  --policy "$reviewed_host_policy" --policy-sha256 "$reviewed_policy_digest" \
+  > "$static_native_receipt"
+```
+
+Generate the record from the installed bytes of the signed and stapled
+package during candidate and public qualification. Use the reviewed policy
+digest from outside the inspected payload. Record the final installer digest
+separately, and bind that digest and this inventory to the appropriate
+qualification record. Runtime-loaded images, the OS baseline inventory,
+static linkage provenance and licenses, native smoke runs, signatures and
+Gatekeeper evidence require their own checks. A `null` GMP policy records the
+absence of a bundled dylib. Static GMP qualification requires exact build
+inputs and linkage evidence for both executables, together with the final
+wide-phase smoke. [#497](https://github.com/MGYamada/Qleisli/issues/497)
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+[#858](https://github.com/MGYamada/Qleisli/issues/858)
+[#860](https://github.com/MGYamada/Qleisli/issues/860)
+
+Retain the linker map and the contributing archives' digests for the static
+linkage review. The stock Lean 4.35.0 toolchain's Apple Silicon checker build
+retains LibUV object code even when `otool -L` shows only OS dylibs. Bind the
+linker map to the exact linked executable and carry that identity into signing.
+[Lean 4.35.0 native build configuration](https://github.com/leanprover/lean4/blob/v4.35.0/src/CMakeLists.txt)
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

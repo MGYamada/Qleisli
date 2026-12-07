@@ -354,6 +354,109 @@ def fixture_files():
     return files
 
 
+class MacNativeAuditTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        from audit_macos_native import DYLD, EXECUTABLES, GMP, GMP_INSTALL_NAME, PACKAGE_RUNPATH
+
+        self.entries = (*EXECUTABLES, GMP)
+        self.libsystem = "/usr/lib/libSystem.B.dylib"
+        for name in self.entries:
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"\xcf\xfa\xed\xfe" + name.encode())
+            path.chmod(0o755)
+        self.policy = dict(format="qleisli.macos-native-baseline", version=1, target="aarch64-apple-darwin",
+                           minimum_macos="15.0", os_libraries=[DYLD, self.libsystem],
+                           gmp=dict(path=GMP, sha256=digest((self.root / GMP).read_bytes())))
+        self.gmp_edge = dict(command="LC_LOAD_DYLIB", install_name=GMP_INSTALL_NAME, compatibility_version="16.0.0")
+        self.system_edge = dict(command="LC_LOAD_DYLIB", install_name=self.libsystem)
+        self.runpath = PACKAGE_RUNPATH
+
+    def inspect_fixture(self, path, target, kind):
+        metadata = dict(deployment=dict(minimum="14.0", sdk="15.0"), rpaths=[], dependencies=[self.system_edge])
+        if kind == "EXECUTE":
+            metadata["rpaths"] = [self.runpath]
+            metadata["dependencies"].append(self.gmp_edge)
+        else:
+            metadata["dylib"] = dict(current_version="16.0.0")
+        return metadata
+
+    def inspect_payload(self, inspector=None):
+        from audit_macos_native import audit
+
+        policy = json.dumps(self.policy).encode()
+        return audit(self.root, policy, digest(policy), inspect_image=inspector or self.inspect_fixture)
+
+    def test_binds_the_package_and_checks_gmp_dependencies(self):
+        report = self.inspect_payload()
+        self.assertEqual(set(report["images"]), set(self.entries))
+        self.assertEqual(report["linked_bundled_gmp"], {name: True for name in self.entries[:2]})
+        self.assertEqual(report["images"][self.entries[-1]]["dependencies"],
+                         [dict(self.system_edge, location="os-baseline", resolved=self.libsystem)])
+
+        self.gmp_edge["compatibility_version"] = "17.0.0"
+        with self.assertRaisesRegex(DistributionError, "older than the required dylib ABI"):
+            self.inspect_payload()
+        self.gmp_edge["compatibility_version"] = "16.0.0"
+
+        def extra_dependency(path, target, kind):
+            image = self.inspect_fixture(path, target, kind)
+            if kind == "DYLIB":
+                image["dependencies"].append(dict(command="LC_LOAD_DYLIB", install_name="/usr/lib/extra.dylib"))
+            return image
+
+        with self.assertRaisesRegex(DistributionError, "libgmp.*unapproved or unresolved native dependency"):
+            self.inspect_payload(extra_dependency)
+        (self.root / self.entries[-1]).write_bytes(b"\xcf\xfa\xed\xfe" + b"different library")
+        with self.assertRaisesRegex(DistributionError, "GMP digest differs"):
+            self.inspect_payload()
+
+    def test_rejects_incompatible_deployment_runpaths_and_inventory(self):
+        self.policy["minimum_macos"] = "13.0"
+        with self.assertRaisesRegex(DistributionError, "newer than the declared baseline"):
+            self.inspect_payload()
+        self.policy["minimum_macos"] = "15.0"
+        self.runpath = "/opt/homebrew/lib"
+        with self.assertRaisesRegex(DistributionError, "run path is outside"):
+            self.inspect_payload()
+        (self.root / "extra.dylib").write_bytes(b"\xcf\xfa\xed\xfe")
+        with self.assertRaisesRegex(DistributionError, "native image inventory differs"):
+            self.inspect_payload()
+
+    def test_refuses_an_os_baseline_gmp_or_a_different_policy_digest(self):
+        from audit_macos_native import read_policy
+
+        raw = json.dumps(self.policy).encode()
+        with self.assertRaisesRegex(DistributionError, "policy digest differs"):
+            read_policy(raw, "0" * 64)
+        self.policy["os_libraries"].append("/usr/lib/libgmp.10.dylib")
+        raw = json.dumps(self.policy).encode()
+        with self.assertRaisesRegex(DistributionError, "exact canonical OS install names"):
+            read_policy(raw, digest(raw))
+
+    def test_parses_thin_intel_header_and_refuses_unhandled_loader_commands(self):
+        from audit_macos_native import parse_image
+
+        header = ("ql: \nMach header\nmagic cputype cpusubtype caps filetype ncmds sizeofcmds flags\n"
+                  "MH_MAGIC_64 X86_64 ALL 0x00 EXECUTE 3 120 NOUNDEFS DYLDLINK\n")
+        loads = ("ql:\nLoad command 0\n cmd LC_BUILD_VERSION\n platform 1\n minos 15.0\n sdk 15.2\n"
+                 "Load command 1\n cmd LC_LOAD_DYLINKER\n name /usr/lib/dyld (offset 12)\n"
+                 "Load command 2\n cmd LC_LOAD_DYLIB\n name /usr/lib/libSystem.B.dylib (offset 24)\n"
+                 " current version 1345.0.0\n compatibility version 1.0.0\n")
+        result = parse_image(header, loads, "x86_64-apple-darwin", "EXECUTE")
+        self.assertEqual(result["deployment"], dict(minimum="15.0", sdk="15.2"))
+        with self.assertRaisesRegex(DistributionError, "architecture or image type"):
+            parse_image(header, loads, "aarch64-apple-darwin", "EXECUTE")
+        with self.assertRaisesRegex(DistributionError, "expected one thin"):
+            parse_image(header + header, loads, "x86_64-apple-darwin", "EXECUTE")
+        with self.assertRaisesRegex(DistributionError, "unsupported Mach-O load command"):
+            parse_image(header, loads.replace("LC_LOAD_DYLIB", "LC_DYLD_ENVIRONMENT"),
+                        "x86_64-apple-darwin", "EXECUTE")
+
+
 class PackageTests(unittest.TestCase):
     def setUp(self):
         self.tracked = fixture_files()

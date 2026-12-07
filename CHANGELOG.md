@@ -36,6 +36,8 @@ development milestones from the scope of their evidence.
   target for pushes, PRs, manual runs and tags. Run full validation and
   release rehearsals locally with `scripts/validate_local.sh`. Use official
   prebuilt Mathlib imports and keep doc-gen4 generation local.
+- Audit the macOS paired payload's declared native dependencies, bundled
+  GMP ABI and deployment target against a pinned host policy (#497, #860).
 - Remove the 10 MB crate size check from distribution validation. Reports
   still record the compressed package size.
 - Retain four historical VM-25 validation records through pinned Git
