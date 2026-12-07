@@ -184,10 +184,8 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         *root = std::fs::canonicalize(&*root).unwrap_or_else(|_| root.clone());
     }
     let selected_kernel = |edition| -> Result<Kernel, Failure> {
-        let kernel = match &checker {
-            Some(path) => Kernel::new(path, edition),
-            None => Kernel::selected(edition).map_err(artifact)?,
-        };
+        let path = Kernel::select_executable(checker.as_deref()).map_err(artifact)?;
+        let kernel = Kernel::new(path, edition);
         Ok(kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM)))
     };
     let source_project;

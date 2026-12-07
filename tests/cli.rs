@@ -252,8 +252,7 @@ fn non_utf8_command_reports_usage_without_panicking() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
-    // Keep historical authoring-session output immutable. A malformed command
-    // must follow the current unknown-command route, including discovery help.
+    // Every usage error reports its cause before the shared discovery help.
     let unknown = Command::new(env!("CARGO_BIN_EXE_qleisli"))
         .arg("unknown-command")
         .arg(".")
@@ -261,11 +260,23 @@ fn non_utf8_command_reports_usage_without_panicking() {
         .unwrap();
     assert_eq!(unknown.status.code(), Some(2), "{unknown:?}");
     assert!(unknown.stdout.is_empty());
-    let usage = String::from_utf8(unknown.stderr).unwrap();
+    let stderr = String::from_utf8(unknown.stderr).unwrap();
+    let (reason, usage) = stderr.split_once('\n').unwrap();
+    assert_eq!(reason, "error: unknown source command \"unknown-command\"");
     assert!(usage.starts_with("usage:\n"));
     assert!(usage.contains("qleisli help ecosystem"));
     assert!(!usage.contains("panicked"));
-    for bytes in [b"check\xff".as_slice(), b"help\xff", b"--help\xff"] {
+    for (bytes, reason) in [
+        (
+            b"check\xff".as_slice(),
+            "error: the source command must be UTF-8",
+        ),
+        (b"help\xff", "error: the source command must be UTF-8"),
+        (
+            b"--help\xff",
+            r#"error: invalid or unsupported argument "--help\xFF""#,
+        ),
+    ] {
         let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
             .arg(OsStr::from_bytes(bytes))
             .arg(".")
@@ -273,7 +284,8 @@ fn non_utf8_command_reports_usage_without_panicking() {
             .unwrap();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         assert!(output.stdout.is_empty());
-        assert_eq!(String::from_utf8(output.stderr).unwrap(), usage);
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(stderr.split_once('\n'), Some((reason, usage)));
     }
 }
 

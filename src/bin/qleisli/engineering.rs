@@ -67,10 +67,10 @@ pub(super) fn error(code: &'static str, message: impl Into<String>) -> Error {
 pub(super) fn kernel(options: &Options) -> Result<Kernel, Error> {
     let edition = options.edition.ok_or_else(|| error("edition",
         "engineering comparison requires --edition=2026; edition selects the constitutional regime, independently of the compiler release"))?;
-    match &options.checker {
-        Some(path) => Ok(Kernel::new(path, edition)),
-        None => Kernel::selected(edition),
-    }
+    Ok(Kernel::new(
+        Kernel::select_executable(options.checker.as_deref())?,
+        edition,
+    ))
 }
 
 pub(super) fn read(path: &Path) -> Result<Vec<u8>, Error> {

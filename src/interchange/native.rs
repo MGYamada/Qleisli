@@ -249,18 +249,31 @@ impl Kernel {
         super::process::ProjectRequests::enter(&mut self.executable)
     }
 
-    /// Explicit environment selection for convenience APIs. No PATH search,
-    /// development-tree guess, automatic download or Rust fallback is used.
+    /// Select the bundled checker in a packaged build or the developer's
+    /// configured checker in a source build.
     pub fn selected(edition: Edition) -> Result<Self> {
-        let path = std::env::var_os("QLEISLI_KERNEL")
-            .filter(|p| !p.is_empty())
+        Ok(Self::new(Self::select_executable(None)?, edition))
+    }
+
+    /// Resolve the checker used by CLI entry points. An explicit path is
+    /// supported by source builds. Packaged builds require their bundled checker.
+    pub fn select_executable(explicit: Option<&Path>) -> Result<PathBuf> {
+        if let Some(path) = super::packaged::select(explicit)? {
+            return Ok(path);
+        }
+        explicit
+            .map(Path::to_owned)
+            .or_else(|| {
+                std::env::var_os("QLEISLI_KERNEL")
+                    .filter(|p| !p.is_empty())
+                    .map(PathBuf::from)
+            })
             .ok_or_else(|| {
                 Error::new(
                     "kernel",
                     "select the matching Lean checker with --lean-kernel=PATH or QLEISLI_KERNEL",
                 )
-            })?;
-        Ok(Self::new(path, edition))
+            })
     }
 
     pub fn new(executable: impl AsRef<Path>, edition: Edition) -> Self {

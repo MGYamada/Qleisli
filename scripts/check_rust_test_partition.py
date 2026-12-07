@@ -161,8 +161,11 @@ def validate(group, commands, metadata, root):
 def manifest_conventions(root, contents):
     """Metadata omits harness flags: refuse unreviewed manifest target overrides."""
     manifest = tomllib.loads(contents.decode())
+    # The paired CLI is opt-in. Every test partition uses default features.
+    features = manifest.pop('features', None)
     if (set(manifest) != {'package', 'lib', 'dependencies', 'target', 'lints'}
             or manifest['lib'] != {'name': 'qleisli', 'path': 'src/lib.rs'}
+            or (features is not None and features != {'packaged-kernel': []})
             or any(key in manifest['package'] for key in
                    ('autolib', 'autobins', 'autotests', 'autoexamples', 'autobenches', 'build', 'default-run'))):
         raise ValueError('changed Cargo target conventions; explicit review required')

@@ -1,9 +1,74 @@
-//! SHA-256 identities for display and request correlation. Acceptance is checked independently.
+//! SHA-256 identities for package pairing, display, and request correlation. Acceptance is checked independently.
 //! FIPS 180-4, sections 5.1.1, 5.3.3 and 6.2:
 //! <https://doi.org/10.6028/NIST.FIPS.180-4>
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
 pub(super) fn sha256(bytes: &[u8]) -> String {
+    let mut digest = Sha256::new();
+    digest.update(bytes);
+    digest.finish()
+}
+
+pub(super) struct Sha256 {
+    state: [u32; 8],
+    bytes: u64,
+    tail: [u8; 64],
+    tail_len: usize,
+}
+
+impl Sha256 {
+    pub(super) fn new() -> Self {
+        Self {
+            state: [
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
+            ],
+            bytes: 0,
+            tail: [0; 64],
+            tail_len: 0,
+        }
+    }
+
+    pub(super) fn update(&mut self, mut bytes: &[u8]) {
+        self.bytes += bytes.len() as u64;
+        if self.tail_len != 0 {
+            let count = (64 - self.tail_len).min(bytes.len());
+            self.tail[self.tail_len..self.tail_len + count].copy_from_slice(&bytes[..count]);
+            self.tail_len += count;
+            bytes = &bytes[count..];
+            if self.tail_len < 64 {
+                return;
+            }
+            compress(&mut self.state, &self.tail);
+        }
+        let mut blocks = bytes.chunks_exact(64);
+        for block in &mut blocks {
+            compress(&mut self.state, block);
+        }
+        let remainder = blocks.remainder();
+        self.tail[..remainder.len()].copy_from_slice(remainder);
+        self.tail_len = remainder.len();
+    }
+
+    pub(super) fn finish(mut self) -> String {
+        let mut tail = [0u8; 128];
+        tail[..self.tail_len].copy_from_slice(&self.tail[..self.tail_len]);
+        tail[self.tail_len] = 0x80;
+        let padded = if self.tail_len < 56 { 64 } else { 128 };
+        tail[padded - 8..padded].copy_from_slice(&(self.bytes * 8).to_be_bytes());
+        for block in tail[..padded].chunks_exact(64) {
+            compress(&mut self.state, block);
+        }
+        use std::fmt::Write as _;
+        let mut output = String::with_capacity(64);
+        for value in self.state {
+            write!(output, "{value:08x}").expect("writing to String");
+        }
+        output
+    }
+}
+
+fn compress(state: &mut [u32; 8], block: &[u8]) {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -16,74 +81,49 @@ pub(super) fn sha256(bytes: &[u8]) -> String {
         0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
         0xc67178f2,
     ];
-    let mut state: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ];
-    let compress = |state: &mut [u32; 8], block: &[u8]| {
-        let mut words = [0u32; 64];
-        for (word, chunk) in words.iter_mut().zip(block.chunks_exact(4)) {
-            *word = u32::from_be_bytes(chunk.try_into().expect("four-byte chunk"));
-        }
-        for i in 16..64 {
-            let x = words[i - 15];
-            let y = words[i - 2];
-            let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
-            let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-            words[i] = words[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(words[i - 7])
-                .wrapping_add(s1);
-        }
-        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
-        for i in 0..64 {
-            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-            let ch = (e & f) ^ (!e & g);
-            let t1 = h
-                .wrapping_add(s1)
-                .wrapping_add(ch)
-                .wrapping_add(K[i])
-                .wrapping_add(words[i]);
-            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-            let maj = (a & b) ^ (a & c) ^ (b & c);
-            let t2 = s0.wrapping_add(maj);
-            h = g;
-            g = f;
-            f = e;
-            e = d.wrapping_add(t1);
-            d = c;
-            c = b;
-            b = a;
-            a = t1.wrapping_add(t2);
-        }
-        for (value, addend) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
-            *value = value.wrapping_add(addend);
-        }
-    };
-    let mut blocks = bytes.chunks_exact(64);
-    for block in &mut blocks {
-        compress(&mut state, block);
+    let mut words = [0u32; 64];
+    for (word, chunk) in words.iter_mut().zip(block.chunks_exact(4)) {
+        *word = u32::from_be_bytes(chunk.try_into().expect("four-byte chunk"));
     }
-    let remainder = blocks.remainder();
-    let mut tail = [0u8; 128];
-    tail[..remainder.len()].copy_from_slice(remainder);
-    tail[remainder.len()] = 0x80;
-    let padded = if remainder.len() < 56 { 64 } else { 128 };
-    tail[padded - 8..padded].copy_from_slice(&(bytes.len() as u64 * 8).to_be_bytes());
-    for block in tail[..padded].chunks_exact(64) {
-        compress(&mut state, block);
+    for i in 16..64 {
+        let x = words[i - 15];
+        let y = words[i - 2];
+        let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
+        let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
+        words[i] = words[i - 16]
+            .wrapping_add(s0)
+            .wrapping_add(words[i - 7])
+            .wrapping_add(s1);
     }
-    use std::fmt::Write as _;
-    let mut output = String::with_capacity(64);
-    for value in state {
-        write!(output, "{value:08x}").expect("writing to String");
+    let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
+    for i in 0..64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let ch = (e & f) ^ (!e & g);
+        let t1 = h
+            .wrapping_add(s1)
+            .wrapping_add(ch)
+            .wrapping_add(K[i])
+            .wrapping_add(words[i]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let maj = (a & b) ^ (a & c) ^ (b & c);
+        let t2 = s0.wrapping_add(maj);
+        h = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(t1);
+        d = c;
+        c = b;
+        b = a;
+        a = t1.wrapping_add(t2);
     }
-    output
+    for (value, addend) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
+        *value = value.wrapping_add(addend);
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::sha256;
+    use super::{Sha256, sha256};
 
     #[test]
     fn standard_vectors_cover_empty_one_and_two_padded_blocks() {
@@ -107,5 +147,21 @@ mod tests {
             sha256(&vec![b'a'; 1_000_000]),
             "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
         );
+    }
+
+    #[test]
+    fn streaming_chunks_cover_partial_and_complete_blocks() {
+        let input = vec![b'a'; 1_000_000];
+        for size in [1, 55, 56, 63, 64, 65, 65_536] {
+            let mut digest = Sha256::new();
+            for chunk in input.chunks(size) {
+                digest.update(&[]);
+                digest.update(chunk);
+            }
+            assert_eq!(
+                digest.finish(),
+                "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+            );
+        }
     }
 }
