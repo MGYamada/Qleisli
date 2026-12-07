@@ -98,9 +98,10 @@ def clean_candidate(root):
     }
 
 
-def tracked_files(root, commit):
+def tracked_files(root, commit, *, paths=()):
     entries = []
-    for entry in git(root, "ls-tree", "-rz", "--full-tree", commit).split(b"\0"):
+    listing = git(root, "--no-replace-objects", "ls-tree", "-rz", "--full-tree", commit, "--", *paths)
+    for entry in listing.split(b"\0"):
         if not entry:
             continue
         header, name = entry.split(b"\t", 1)
@@ -108,7 +109,7 @@ def tracked_files(root, commit):
         require(kind == "blob" and mode in {"100644", "100755"},
                 "source archive does not support tracked symlinks/submodules")
         entries.append((name.decode("utf-8"), int(mode[-3:], 8), oid))
-    raw = git(root, "cat-file", "--batch",
+    raw = git(root, "--no-replace-objects", "cat-file", "--batch",
               input="".join(oid + "\n" for _, _, oid in entries).encode())
     stream = io.BytesIO(raw)
     result = {}
@@ -130,7 +131,8 @@ def source_archive_command(commit):
 def read_archive(path, prefix="", expected=None):
     """Read regular files only, rejecting aliases, duplicate entries and links."""
     files, seen = {}, set()
-    with tarfile.open(path, "r:*") as archive:
+    archive_input = {"fileobj": path} if isinstance(path, io.BytesIO) else {"name": path}
+    with tarfile.open(mode="r:*", **archive_input) as archive:
         for member in archive:
             raw = member.name.rstrip("/") if member.isdir() else member.name
             parts = raw.split("/")

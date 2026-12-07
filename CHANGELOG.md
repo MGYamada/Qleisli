@@ -27,6 +27,8 @@ development milestones from the scope of their evidence.
   phase, or report the selected specialization as diagnostic context (#875).
 - Give the QLT, QDB and QCP 0.3.2 development binaries separate locked
   Cargo workspaces and pinned toolchains.
+- Stage a standalone qlirgo support library from the exact Qleisli source,
+  and verify its Cargo package and locked shared dependencies (#858).
 - Prototype checked-subject identity, exact permutation assertions and
   straight-line logical counts for the analysis tools. Add QPTL's first
   ordered finite circuit equations and exact phase and axis counterexamples.
