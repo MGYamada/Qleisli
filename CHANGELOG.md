@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Replay the source-evidence diagnostic with the QLR1 request for the current
+  compiler version and retain the versioned diagnostic identities.
 - Refresh the current verification inventory after the CLI, frontend and
   analysis prototype changes. Preserve the original finite corpus order
   and report version-sync source diffs against their recorded Git bytes.
