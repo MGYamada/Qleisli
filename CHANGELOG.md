@@ -10,6 +10,11 @@ development milestones from the scope of their evidence.
   first-qubit and Bell execution directly from the extracted payload (#497).
 - Add a paired CLI build for distribution that selects the sibling Lean
   checker by its build-time size and SHA-256 (#497).
+- Replay the source-evidence diagnostic with the QLR1 request for the current
+  compiler version and retain the versioned diagnostic identities.
+- Refresh the current verification inventory after the CLI, frontend and
+  analysis prototype changes. Preserve the original finite corpus order
+  and report version-sync source diffs against their recorded Git bytes.
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,

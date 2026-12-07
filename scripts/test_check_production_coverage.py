@@ -18,7 +18,7 @@ class ProductionCoverage(unittest.TestCase):
     def test_current_review_accounts_for_all_groups_and_boundaries(self):
         result = coverage.check(coverage.ROOT, self.data, self.inventory)
         self.assertEqual(result['groups'], len(self.inventory['groups']))
-        self.assertEqual(result['groups'], 53)
+        self.assertEqual(result['groups'], 54)
         self.assertEqual(result['public_boundaries'], 31)
         self.assertEqual(result['authority'], 'Lean')
         self.assertEqual(result['target_authority'], 'Lean')
@@ -50,6 +50,16 @@ class ProductionCoverage(unittest.TestCase):
             change(data)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 coverage.check(coverage.ROOT, data, self.inventory)
+
+    def test_draft_analysis_must_remain_a_host_observation(self):
+        group = 'analysis-observation'
+        self.assertEqual({row['path'] for row in self.inventory['sources'] if row['group'] == group},
+                         {'src/analysis.rs', 'qcp/src/logical.rs', 'qlt/src/permutation.rs'})
+        row = next(row for row in self.data['groups'] if row['id'] == group)
+        self.assertEqual(row['status'], 'untrusted-host')
+        row['status'] = 'lean-component'
+        with self.assertRaisesRegex(ValueError, 'draft analyses'):
+            coverage.check(coverage.ROOT, self.data, self.inventory)
 
     def test_new_entrypoint_or_signature_requires_review(self):
         self.inventory['boundaries'][0]['entry_points'].append('new public entry')
