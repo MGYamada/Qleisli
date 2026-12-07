@@ -31,8 +31,8 @@ env:
   CARGO_PROFILE_TEST_DEBUG: '0'
   CARGO_INCREMENTAL: '0'
 
-# Eight existing check names, each backed by real work. All start in parallel.
-# The longest dependent path is 9 + 4 minutes. Full replay is local only.
+# The eight smoke checks and the maintained-source audit start in parallel.
+# The longest dependent smoke path is 9 + 4 minutes. Full replay stays local.
 jobs:
   changes:
     name: distribution
@@ -226,6 +226,36 @@ jobs:
           name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
           path: target/mdbook/
           include-hidden-files: true
+          if-no-files-found: error
+
+  check-qleisli:
+    name: check-qleisli
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - uses: ./.github/actions/native-runtime
+      - name: Audit maintained source with the verified support package
+        shell: bash
+        run: |
+          toolchain=$(dirname "$(rustup which --toolchain 1.99.1 rustc)")
+          export PATH="$toolchain:$PATH"
+          python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
+            --kernel "$QLEISLI_KERNEL" --work "$RUNNER_TEMP/maintained-support"
+      - name: Retain maintained source and pinned workspace evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/maintained-support/*.json
+            ${{ runner.temp }}/maintained-support/*.log
+            ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
           if-no-files-found: error
 
   deploy-pages:

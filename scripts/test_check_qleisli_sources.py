@@ -33,7 +33,7 @@ class MaintainedAudit(unittest.TestCase):
         (self.root / "Cargo.toml").write_text('[package]\nname = "qleisli"\nversion = "0.3.1"\n')
 
     def tool_run(self, args, cwd, env, *, capture_output, timeout, deny_lint=False, change_format=False,
-                 wrong_std=False):
+                 wrong_std=False, native_requests=2):
         tool = Path(args[0])
         identity = dict(name=tool.name, qleisli_version="0.3.1", version="0.3.1",
                         executable_sha256=f"sha256:{file_digest(tool)}")
@@ -45,8 +45,9 @@ class MaintainedAudit(unittest.TestCase):
             effective_std = dict(name="std", version="0.3.1", edition="2026",
                                  manifest_sha256="sha256:" + file_digest(std / "Qlirgo.toml"),
                                  modules=[dict(name="std::main", sha256="sha256:" + ("0" * 64 if wrong_std else source_sha))])
-            details = dict(tool=identity, qleisli_check=dict(status="passed"),
-                           native_decisions=dict(complete=True, checker_paths=[str(self.kernel)], concrete_ir_roots=dict(bundled=1)),
+            details = dict(tool=identity, source_count=1, qleisli_check=dict(status="passed"),
+                           native_decisions=dict(complete=True, checker_paths=[str(self.kernel)],
+                                                 requests_checked=native_requests, concrete_ir_roots=dict(bundled=1)),
                            effective_std=dict(qleisli_version="0.3.1", std=effective_std))
             report = dict(format="qlirgo.result", version=2, command="check", outcome="ok", result=details)
             return SimpleNamespace(returncode=0, stdout=json.dumps(report).encode())
@@ -80,6 +81,7 @@ class MaintainedAudit(unittest.TestCase):
                     result = audit_maintained(self.root, self.tools, self.kernel, "0.3.1", "qlilint")
                 self.assertEqual(result["status"], "failed" if deny_lint or change_format else "passed")
                 self.assertEqual(len(result["projects"]), 2)
+                self.assertEqual(result["std_probe_native_requests"], 2)
                 self.assertEqual([(probe["name"], probe["lint"]["status"], probe["format_check"]["status"])
                                   for probe in result["probes"]],
                                  [("clean", "passed", "passed"), ("denied-warning", "failed", "passed"),
@@ -94,6 +96,16 @@ class MaintainedAudit(unittest.TestCase):
         (self.root / "examples/orphan.qli").write_text("fn main() -> Bit { 0 }\n")
         with self.assertRaisesRegex(PacketError, "covered by exactly one manifest"):
             maintained_projects(self.root)
+
+    def test_bundled_probe_requires_a_positive_native_request_count(self):
+        for requests in (0, None, True):
+            with self.subTest(requests=requests):
+                def probe_tool(*args, **kwargs):
+                    return self.tool_run(*args, **kwargs, native_requests=requests)
+
+                with patch("check_qleisli_sources.subprocess.run", side_effect=probe_tool):
+                    with self.assertRaisesRegex(PacketError, "made no native request"):
+                        audit_maintained(self.root, self.tools, self.kernel, "0.3.1", "qlilint")
 
     def test_refuses_source_changes_by_a_tool(self):
         def rewriting_tool(*args, **kwargs):

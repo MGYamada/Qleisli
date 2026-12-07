@@ -29,6 +29,22 @@ from check_installation import (
 
 
 class SupportCrateTests(unittest.TestCase):
+    def test_ordinary_support_audit_requires_each_original_workspace_lock(self):
+        from check_maintained_support import selected_pin, verify_locks
+        from check_qlirgo_support import WORKSPACES
+
+        root = Path(__file__).resolve().parents[1]
+        pinned = selected_pin(root, "0.3.1")
+        self.assertEqual(set(pinned["locks"]), set(WORKSPACES))
+        original = {name: dict(original_lock_sha256=sha) for name, sha in pinned["locks"].items()}
+        verify_locks(original, pinned["locks"])
+        for workspace in WORKSPACES:
+            changed = original | {workspace: dict(original_lock_sha256="0" * 64)}
+            with self.subTest(workspace=workspace), self.assertRaisesRegex(DistributionError, "locks differ"):
+                verify_locks(changed, pinned["locks"])
+        with self.assertRaisesRegex(DistributionError, "pairing pin"):
+            verify_locks({".": original["."]}, pinned["locks"])
+
     def test_archive_retains_the_exact_library_and_has_no_binary(self):
         from stage_qlirgo_support import NAME, verify_package
 

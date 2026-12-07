@@ -65,7 +65,7 @@ class CIActions(unittest.TestCase):
         self.assertIn('--smoke', job('changes'))
         self.assertNotIn('continue-on-error:', workflow)
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
-        self.assertEqual(len(jobs), 9)
+        self.assertEqual(len(jobs), 10)
         paths = {}
         checks = set()
         for name in jobs:
@@ -79,11 +79,27 @@ class CIActions(unittest.TestCase):
             else:
                 self.assertNotIn('    needs:', block)
                 self.assertNotRegex(block, r'(?m)^    if:')
-                checks.add(re.search(r'(?m)^    name: (.+)$', block)[1])
+                display = re.search(r'(?m)^    name: (.+)$', block)[1]
+                if name == 'check-qleisli':
+                    self.assertEqual(display, name)
+                else:
+                    checks.add(display)
             self.assertLessEqual(timeout, 15, name)
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_ordinary_support_audit_binds_a_fresh_checker_and_keeps_evidence(self):
+        block = job('check-qleisli')
+        self.assertIn('persist-credentials: false', block)
+        self.assertIn("toolchain: '1.99.1'", block)
+        self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
+                        block.index('python3 scripts/check_maintained_support.py'))
+        self.assertIn('--commit "$GITHUB_SHA"', block)
+        self.assertIn('--kernel "$QLEISLI_KERNEL"', block)
+        self.assertIn('name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn('/maintained-support/*.json', block)
+        self.assertNotIn('--approved-release-pair', block)
 
     def test_prebuilt_mathlib_is_checked_before_compiling_project_code(self):
         from unittest.mock import patch
