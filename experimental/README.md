@@ -8,5 +8,10 @@ here. Each experiment states its scope, provenance, license and actual evidence.
   by the maintainer's explicit scope decision.
 - [Instrument contracts](instrument-meaning/README.md): a bounded #46 equality
   experiment and adopted observing `apply_contract` design awaiting implementation.
+- [Shor order finding](shor/README.md) proves probability bounds for one ideal
+  trial with a fixed base in a standalone Lean project. The [English proof](shor/Shor-Order-Proof.pdf)
+  accompanies the Lean source and retained [verification log](shor/results.txt).
+  [Source notes](shor/Discrete-notes.md) describe the relationship to the upstream
+  Shor project. The Qleisli [repository license](../LICENSE) is Apache-2.0.
 
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.

@@ -1,0 +1,101 @@
+Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
+Checking Shor.Postprocess
+'Shor.recoverFactor_sound' depends on axioms: [propext, Quot.sound]
+'Shor.factorFromMeasurement_sound' depends on axioms: [propext, Quot.sound]
+Checking Shor.Factorization
+'Shor.split_sound' depends on axioms: [propext, Quot.sound]
+'Shor.checkedSplit_erase' depends on axioms: [propext, Quot.sound]
+'Shor.checkPrime_iff' depends on axioms: [propext, Quot.sound]
+'Shor.Factorization.ofPrime' depends on axioms: [propext, Quot.sound]
+'Shor.Factorization.join' depends on axioms: [propext]
+'Shor.run_sound' depends on axioms: [propext, Quot.sound]
+'Shor.certified' depends on axioms: [propext, Quot.sound]
+'Shor.certified_erase' depends on axioms: [propext, Quot.sound]
+'Shor.certified_of_success' depends on axioms: [propext, Quot.sound]
+Checking Shor.FactorizationTests
+'Shor.Tests.factors105' depends on axioms: [propext, Quot.sound]
+Checking Shor.Peak15
+'Shor.Peak15.table' depends on axioms: [propext, Quot.sound]
+'Shor.Peak15.successful_peaks' depends on axioms: [propext, Quot.sound]
+Checking Shor.Order
+'Shor.yNear_error' depends on axioms: [propext, Quot.sound]
+'Shor.yNear_lt' depends on axioms: [propext, Quot.sound]
+'Shor.yNear_strictMono' depends on axioms: [propext, Quot.sound]
+'Shor.checkOrder_iff' depends on axioms: [propext, Quot.sound]
+'Shor.IsOrder.distinct' depends on axioms: [propext, Quot.sound]
+'Shor.pickPeriod_eq_order' depends on axioms: [propext, Quot.sound]
+Checking Shor.Reduction
+'Shor.nontrivial_factor_of_order' depends on axioms: [propext, Quot.sound]
+Checking Shor.Success
+'Shor.factorFromMeasurement_of_order' depends on axioms: [propext, Quot.sound]
+'Shor.certified_of_order_primes' depends on axioms: [propext, Quot.sound]
+'Shor.example15' depends on axioms: [propext, Quot.sound]
+Checking Shor.Legendre
+'Shor.legendre_nat' depends on axioms: [propext, Quot.sound]
+Checking Shor.Recovery
+'Shor.exists_convergent_eq' depends on axioms: [propext, Quot.sound]
+'Shor.isLeast_candidates' depends on axioms: [propext, Quot.sound]
+'Shor.postprocess_good' depends on axioms: [propext, Quot.sound]
+'Shor.factorFromMeasurement_near' depends on axioms: [propext, Quot.sound]
+Checking Shor.OrderBounds
+'Shor.exists_order_lt' depends on axioms: [propext, Quot.sound]
+'Shor.order_finding_near' depends on axioms: [propext, Quot.sound]
+Checking Shor.GoodBins
+'Shor.goodBins_unique' depends on axioms: [propext, Quot.sound]
+'Shor.order_finding_count' depends on axioms: [propext, Quot.sound]
+'Shor.goodBins_factor' depends on axioms: [propext, Quot.sound]
+Checking Shor.Center
+'Shor.sum_abs_sub_center' depends on axioms: [propext, Quot.sound]
+Checking Shor.GateArith
+'Shor.Gates.modAdd_apply' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.modAdd_flag_dirty' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.cmult_apply' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.inPlaceG_apply' depends on axioms: [propext, Quot.sound]
+Checking Shor.GatePowers
+'Shor.Gates.inPlaceG_dirty' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.modExpG_apply' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.fullExp' depends on axioms: [propext]
+'Shor.Gates.gate_orbit' depends on axioms: [propext, Quot.sound]
+Checking Shor.GateShor
+'Shor.Gates.push_inverse' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.gateFinal_eq' depends on axioms: [propext, Quot.sound]
+'Shor.Gates.gateFinal_clean' depends on axioms: [propext, Quot.sound]
+Checking Shor.Discrete
+'Shor.raw_factor_of_order' depends on axioms: [propext, Quot.sound]
+'Shor.discrete_shor' depends on axioms: [propext, Quot.sound]
+Checking Shor.Tests
+Checking Shor.PhaseOrder
+'Shor.Cyclo.Phase.chord' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.PhaseSum
+Checking Shor.BlockBound
+'Shor.Cyclo.block_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Mass
+'Shor.Cyclo.mass_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.success_sharp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.success_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Normalize
+'Shor.Cyclo.mass_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Dyadic
+'Shor.Cyclo.Step.lift' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Radicals
+'Shor.Cyclo.Tower.phase' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Compare
+'Shor.Cyclo.Coord.le_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Probability
+'Shor.Cyclo.fibre_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.sum_prob' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.successProb_ge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.successProb_ge_simple' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.shor_probability' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.FactorProbability
+'Shor.Cyclo.splitBins_sound' depends on axioms: [propext, Quot.sound]
+'Shor.Cyclo.shor_split_probability' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.RealOrder
+'Shor.Cyclo.RealWord.lessEq_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.fromRoots' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.Certificate
+'Shor.Cyclo.probabilityWord_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Shor.Cyclo.checkBound_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+Checking Shor.OrderTests
+N=3, a=2, r=2, Q=16: P=1/2 and 16*r*P >= phi(r)
+Passed all modules.
