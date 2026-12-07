@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-659c4fa4.js";
+            window.path_to_searchindex_js = "searchindex-e0334ad6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9254ce7e.js"></script>
@@ -4515,8 +4515,8 @@ select it separately.</p>
 <ul>
 <li>The official Qleisli product <code>X.Y.Z</code> selects and bundles the canonical std
 qrate <code>X.Y.Z</code>.</li>
-<li>The complete canonical prerelease identifier is equal as well:
-<code>Qleisli 0.3.0-beta</code> pairs with <code>std 0.3.0-beta</code>.</li>
+<li>The complete version string must match, including any prerelease and build
+suffixes. Qleisli <code>0.3.1</code> pairs with <code>std</code> <code>0.3.1</code>.</li>
 <li>An official mixed pair is not supported.</li>
 <li>To select an older or a newer canonical std, a user must select the
 matching Qleisli toolchain. Std is not a standard-library dependency that a
@@ -12263,7 +12263,7 @@ embedded manifest.</p>
 <p>Rules:</p>
 <ul>
 <li>An official Qleisli distribution must bundle exactly one canonical <code>std</code>
-qrate. Qleisli <code>0.3.0-beta</code> requires <code>std</code> <code>0.3.0-beta</code>.</li>
+qrate. For example, Qleisli <code>0.3.1</code> requires <code>std</code> <code>0.3.1</code>.</li>
 <li>The equality covers every prerelease and build suffix. A range, a string
 that needs whitespace trimming, or a different suffix cannot satisfy it.</li>
 <li>A manifest must write the canonical version string without the <code>v</code> prefix
@@ -12287,7 +12287,7 @@ compatibility. It gives <code>std</code> no semantic privilege: <code>std</code>
 checked source. The
 <a href="#canonical-std-and-the-selected-toolchain">qrate and artifact Reference</a>
 specifies the coupling between canonical <code>std</code> and the toolchain.</p>
-<p>For the product version <code>0.3.0-beta</code>, the embedded-manifest gate gives these
+<p>For the product version <code>0.3.1</code>, the embedded-manifest gate gives these
 results:</p>
 <div class="table-wrapper">
 <table>
@@ -12295,19 +12295,18 @@ results:</p>
 <tr><th>Embedded <code>[qrate].version</code></th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>"0.3.0-beta"</code></td><td>Accepted</td></tr>
-<tr><td><code>"0.2.9"</code> or <code>"0.3.1"</code></td><td>Rejected</td></tr>
-<tr><td><code>"0.3.0"</code></td><td>Rejected</td></tr>
-<tr><td><code>"0.3.0-other"</code></td><td>Rejected</td></tr>
-<tr><td><code>"v0.3.0-beta"</code></td><td>Rejected</td></tr>
-<tr><td><code>"0.3.0-beta "</code>, with a trailing space</td><td>Rejected</td></tr>
-<tr><td><code>"0.3.0-beta+different"</code></td><td>Rejected</td></tr>
+<tr><td><code>"0.3.1"</code></td><td>Accepted</td></tr>
+<tr><td><code>"0.3.0"</code> or <code>"0.3.2"</code></td><td>Rejected</td></tr>
+<tr><td><code>"0.3.1-beta"</code></td><td>Rejected</td></tr>
+<tr><td><code>"v0.3.1"</code></td><td>Rejected</td></tr>
+<tr><td><code>"0.3.1 "</code>, with a trailing space</td><td>Rejected</td></tr>
+<tr><td><code>"0.3.1+different"</code></td><td>Rejected</td></tr>
 <tr><td>A missing version, or the integer <code>17</code></td><td>Rejected</td></tr>
 </tbody>
 </table>
 </div>
-<p>A user manifest that carries any of these values is accepted, because a user
-qrate keeps its own version.</p>
+<p>User qrate versions follow the manifest schema independently of this
+embedded-version check.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> The private function <code>check_bundled</code> in
 <code>src/frontend/project/edition.rs</code> is the embedded-manifest gate. It compares
@@ -15262,9 +15261,9 @@ change that selection. Edition identity alone does not identify an executable
 checker version, a grammar, a complete acceptance predicate or a proof of all
 three obligations.</p>
 <p>Record the constitutional edition and complete product release as separate
-coordinates: for this development snapshot, <code>(2026, 0.3.0-beta)</code>. Qargo manifest
-schema 2, the QLV3 envelope and native-result schema 3 are distinct format
-revisions; none selects another constitutional edition. The
+coordinates. The v0.3.1 release uses <code>(2026, 0.3.1)</code>. The schema-2 source
+manifest, QLV3 execution envelope and <code>qleisli.native-result 4</code> reply carry
+separate format revisions. The
 <a href="#native-envelope-cutover">native decision</a> binds the requested
 edition, compiled product version, canonical mode and checked scope to the
 actual checked subject. Those fields do not authenticate the native executable
