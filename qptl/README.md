@@ -11,20 +11,15 @@ With elan installed, run these commands in `qptl/`. The toolchain and Lake
 manifest pin Lean and mathlib to 4.35.0.
 
 ```sh
+python3 ../scripts/fetch_mathlib.py QPTL QPTL.lean QPTLTests QPTLTests.lean
 lake build
 lake test
 lake env python3 test_audit.py
 ```
 
-On a fresh checkout, the following optional command retrieves the mathlib
-products used by the library and its tests before building.
-
-```sh
-lake exe cache get Mathlib.CategoryTheory.CommSq Mathlib.CategoryTheory.Monoidal.Category \
-  Mathlib.CategoryTheory.Monoidal.Braided.Basic Mathlib.CategoryTheory.Monoidal.Types.Basic \
-  Mathlib.CategoryTheory.Preadditive.Mat Mathlib.Data.Complex.Basic Mathlib.Data.Matrix.Block \
-  Mathlib.LinearAlgebra.Matrix.Kronecker Mathlib.NumberTheory.Cyclotomic.PrimitiveRoots Mathlib.Tactic.NormNum
-```
+The helper retrieves official prebuilt Mathlib artifacts for the imports
+of the library and tests. It checks their Lake targets without rebuilding
+them before compiling QPTL.
 
 ## API documentation
 
@@ -34,21 +29,18 @@ out of QPTL's library dependencies and the production verifier. Install elan
 and a C compiler, then run from `qptl/`:
 
 ```sh
+bash ../scripts/build_qptl_docs.sh
 cd docbuild
-LEAN_NUM_THREADS=2 lake build QPTL:docs
 python3 -m http.server 8000 --bind 127.0.0.1 --directory .lake/build/doc
 ```
 
 Open <http://127.0.0.1:8000/QPTL.html>. Serve the generated files over HTTP;
 opening them with `file://` prevents some browser features from working.
-The initial build downloads and compiles documentation dependencies. It also
-includes QPTL's imports and Lean's core library documentation. Later builds
-reuse the generated data. `LEAN_NUM_THREADS` reduces normal worker concurrency;
-it is not a strict process or memory limit.
-
-Only `docbuild/lakefile.toml`, `docbuild/lake-manifest.json`, and
-`docbuild/lean-toolchain` are tracked. Other `docbuild/` contents are ignored;
-generated pages and caches live in `docbuild/.lake/`.
+A fresh docbuild reuses the library's locked packages and prebuilt Mathlib
+artifacts. Existing package directories are left in place. The first HTML
+generation indexes transitive imports and Lean core. Retain `docbuild/.lake/`
+for incremental documentation builds. Set `LEAN_NUM_THREADS` to override the
+default of two workers.
 Source links preserve the repository's `qptl/` prefix and use the checkout's
 Git revision; commit and push source changes before sharing those links.
 This local documentation build does not publish a website or run in the
@@ -198,7 +190,5 @@ It makes no claim about arbitrary gates, source lowering or resource semantics.
 The tests include a rectangular state preparation, a coherent sign change
 through a rectangular encoding, and an arbitrary joint input with a reference. [Proof examples](QPTLTests.lean)
 
-The main GitHub CI `check-qptl` job now runs both `lake build` and `lake test`
-on every full-profile validation, including the 0.3.0 release-readiness gate.
-The separate `qptl.yml` workflow remains a focused path-filtered check;
-it does not replace the main workflow's same-run release evidence.
+The hosted `lean` check runs the build, tests and declaration audit once.
+Generating API HTML is a separate local operation.

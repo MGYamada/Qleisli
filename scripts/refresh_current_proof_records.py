@@ -245,11 +245,11 @@ def lean_version(output, *, profile=continuity.RAW_FORMAT):
     require(re.fullmatch(pattern, output) is not None, "actual Lean toolchain differs from pinned version")
 
 
-def cumulative(head, *, ref=None):
+def cumulative(head, *, ref=None, local_base=None):
     exact_head(head, git("rev-parse", "HEAD").decode().strip())
-    base = CHECKED_MAIN_BASES.get(ref, BASE)
+    base = local_base or CHECKED_MAIN_BASES.get(ref, BASE)
     diff = size_policy.count_diff(ROOT, base, head)
-    if ref in CHECKED_MAIN_BASES:
+    if local_base or ref in CHECKED_MAIN_BASES:
         require(diff["merge_base"] == base, "the head must include the checked main base")
     whole = size_policy.policy_result(diff)  # Additional fixed-base check; no PR exception.
     policy, digest = fixture_policy.load_policy(ROOT, head)
@@ -324,10 +324,17 @@ def proposed(current, ledger, revision, audit_bytes, schema_bytes, results, extr
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--local-base", help="exact comparison commit for a local clean checkout")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     exact_head(args.source_commit, git("rev-parse", "HEAD").decode().strip())
-    hosted = hosted_context(args.source_commit, os.environ)
+    if args.local_base is not None:
+        require(os.environ.get("GITHUB_ACTIONS") != "true", "local options cannot replace hosted checks")
+        require(re.fullmatch(r"[0-9a-f]{40}", args.local_base) and args.local_base != args.source_commit,
+                "local proof refresh requires a distinct exact base")
+        hosted = None
+    else:
+        hosted = hosted_context(args.source_commit, os.environ)
     require(git("status", "--porcelain=v1", "-z") == b"", "proof producer requires clean disposable checkout")
     output = registry.command_output_directory(ROOT, args.output)
     before = inventory()
@@ -357,9 +364,15 @@ def main():
         return row
 
     try:
-        for label, argv in (("size", ["scripts/check_pr_size.py"]), ("fixtures", ["scripts/check_fixture_budget.py", "--hosted"]), ("references", ["scripts/check_fixture_references.py", "--hosted"])):
-            run(label, ".", [sys.executable, *argv])
-        (output / "cumulative-preflight.json").write_bytes(encoded(cumulative(args.source_commit, ref=hosted["GITHUB_REF"])))
+        if hosted is None:
+            comparison = cumulative(args.source_commit, local_base=args.local_base)
+            run("references", ".", [sys.executable, "scripts/check_fixture_references.py",
+                                    "--head", args.source_commit, "--changed-since", args.local_base])
+        else:
+            for label, argv in (("size", ["scripts/check_pr_size.py"]), ("fixtures", ["scripts/check_fixture_budget.py", "--hosted"]), ("references", ["scripts/check_fixture_references.py", "--hosted"])):
+                run(label, ".", [sys.executable, *argv])
+            comparison = cumulative(args.source_commit, ref=hosted["GITHUB_REF"])
+        (output / "cumulative-preflight.json").write_bytes(encoded(comparison))
         run("lean-version", "lean-kernel", ["lake", "env", "lean", "--version"])
         profile = current["continuity"]["format"]
         lean_version((output / "lean-version/stdout").read_bytes(), profile=profile)

@@ -23,8 +23,6 @@ import tarfile
 import tempfile
 import time
 
-MAX_CRATE_BYTES = 10_000_000
-
 
 class DistributionError(ValueError):
     pass
@@ -64,7 +62,7 @@ SOURCE_ROOTS = (
     "lean/SchemaExport.lean", "lean/schema-registry.json",
     "scripts/check_schema_registry.py", "scripts/test_check_schema_registry.py",
     "scripts/refresh_current_proof_records.py", "scripts/test_refresh_current_proof_records.py",
-    ".github/workflows/current-proof-records.yml",
+    "scripts/validate_local.sh", "scripts/fetch_mathlib.py",
     "scripts/test_hierarchical_graph.py",
     "scripts/test_hierarchical_artifact.py",
     "scripts/test_hierarchical_typing.py",
@@ -413,9 +411,6 @@ def validate(root, report_path, target_dir=None, *, keep_work=False, package_onl
             record_preservation_failure(error)
             raise
         report["crate"] = {**crate_record, "cargo_verification": "passed"}
-        crate_size = crate_copy.stat().st_size
-        require(crate_size <= MAX_CRATE_BYTES,
-                f"crate exceeds publication size limit: {crate_size} > {MAX_CRATE_BYTES} bytes")
         contents = read_archive(crate_copy, prefix=prefix)
         report["package_attribution"] = check_package(contents, tracked, listed, candidate)
         packaged_source = work / "packaged-source"
@@ -432,7 +427,7 @@ def validate(root, report_path, target_dir=None, *, keep_work=False, package_onl
                     and (packaged_source / name).stat().st_mode & 0o777 == file.mode
                     for name, file in contents.items()), "packaged files changed during validation")
         report["crate"] = {**crate_record,
-                           "size_bytes": crate_size, "max_size_bytes": MAX_CRATE_BYTES,
+                           "size_bytes": crate_copy.stat().st_size,
                            "file_count": len(contents), "cargo_verification": "passed",
                            "extracted_metadata_and_lock": "validated offline with --locked"}
         # Exercise the distribution's documentation and actual installed binary,

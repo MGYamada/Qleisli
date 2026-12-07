@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+# Run expensive checks outside GitHub Actions. No hosted receipts or publication.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+mode=${1:-help}
+case "$mode" in
+  full|release|records|proofs|rust|native|interop|bundle|distribution|shadow|site|scalar) ;;
+  help|--help|-h)
+    echo 'Usage: bash scripts/validate_local.sh MODE [EXACT_BASE]'
+    echo 'Modes: full release records proofs rust native interop bundle distribution shadow site scalar'
+    echo 'full, release and records require an exact comparison commit.'
+    exit 0 ;;
+  *) echo "Unknown validation mode: $mode" >&2; exit 2 ;;
+esac
+[[ ${GITHUB_ACTIONS:-} != true ]] || { echo 'Use a local checkout' >&2; exit 2; }
+head=$(git rev-parse HEAD)
+base=${2:-}
+case "$mode" in
+  full|release|records)
+    [[ $base =~ ^[0-9a-f]{40}$ && $base != "$head" ]] || { echo 'Supply a distinct reviewed base commit' >&2; exit 2; }
+    git cat-file -e "$base^{commit}"
+    [[ -z $(git status --porcelain) ]] || { echo 'Use a clean checkout' >&2; exit 2; } ;;
+esac
+out=$(mktemp -d "${TMPDIR:-/tmp}/qleisli-validation.XXXXXXXX")
+echo "Local validation of $head in $out"
+unset QLEISLI_KERNEL
+kernel_path="$PWD/lean-kernel/.lake/build/bin/qleisli-kernel"
+# Homebrew Cargo lacks rustup's +toolchain selection used by the shared plans.
+if [[ -x /opt/homebrew/opt/rustup/bin/cargo ]]; then
+  export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+fi
+export RUSTUP_TOOLCHAIN=1.99.1
+group() {
+  local name=$1
+  shift
+  python3 scripts/ci_profiles.py --checks "$name" --output "$out/$name" "$@"
+  if [[ $name == native-runtime || $name == rust-latest ]]; then
+    export QLEISLI_KERNEL="$kernel_path"
+  fi
+}
+mathlib() {
+  (cd lean && python3 ../scripts/fetch_mathlib.py Qleisli Qleisli.lean ../qptl/QPTL qptl-application)
+}
+proofs() {
+  mathlib
+  python3 scripts/check_schema_registry.py --report "$out/schema.json"
+  (cd lean-kernel
+   lake env lean -DwarningAsError=true Tests.lean
+   lake env lean -DwarningAsError=true ../tests/fixtures/hierarchical_prepared_v030/Current.lean
+   lake env leanchecker --fresh Main)
+  python3 scripts/test_check_lean_kernel.py --compiled
+  local args=()
+  if [[ -n $base ]]; then args=(--base-ref "$base"); fi
+  python3 scripts/check_constitution.py --verify-lean ${args[@]+"${args[@]}"}
+  (cd qptl
+   python3 ../scripts/fetch_mathlib.py QPTL QPTL.lean QPTLTests QPTLTests.lean
+   lake build
+   lake test
+   lake env python3 test_audit.py)
+  (cd lean/qptl-application
+   python3 ../../scripts/fetch_mathlib.py ../Qleisli ../../qptl/QPTL ./*.lean
+   lake build)
+}
+rust() {
+  for profile in latest msrv; do
+    group "rust-$profile"
+    group "rust-$profile-lint-research"
+  done
+  cargo +1.99.1 build --locked --bin qleisli
+  group source-contracts --compiler target/debug/qleisli
+  group source-semantics --compiler target/debug/qleisli
+  python3 scripts/check_input_corpus.py target/debug/qleisli --quick --report "$out/corpus.json"
+}
+native() {
+  cargo fetch --locked
+  python3 scripts/run_native_ci.py --workers 4 --output "$out/native"
+}
+interop() {
+  cargo build --locked --example interop --bin qleisli
+  python3 scripts/test_interop_external.py target/debug/examples/interop --llvm-as llvm-as-18 --opt opt-18
+  python3 scripts/test_connections.py
+  python3 scripts/test_python_host.py
+  llvm-as-18 tests/fixtures/interop/independent.ll -o "$out/independent.bc"
+  opt-18 -passes=verify -disable-output "$out/independent.bc"
+}
+bundle() {
+  python3 scripts/package_lean_kernel.py --validation full --output "$out/bundle"
+  local kernel="$out/bundle/bin/qleisli-kernel"
+  cargo build --locked --bin qleisli
+  python3 scripts/test_native_verification.py --kernel "$kernel" --record "$out/relocation" --workers 2
+  QLEISLI_KERNEL="$kernel" python3 scripts/test_source_kernel.py
+  python3 scripts/test_interop_native.py --kernel "$kernel" --record "$out/interop-native.json"
+  python3 scripts/archive_lean_kernel.py --bundle "$out/bundle" --output "$out/native-distribution"
+}
+distribution() {
+  cargo fetch --locked
+  cargo fetch --locked --manifest-path research/semantic-kernel/Cargo.toml
+  python3 scripts/check_distribution.py --report "$out/distribution.json"
+  crate=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["crate"]["path"])' "$out/distribution.json")
+  local pair=()
+  if [[ $mode == release ]]; then
+    export RELEASE_TRUSTED_BASE="$base"
+    pair=(--approved-release-pair)
+  fi
+  local commit
+  commit=$(python3 scripts/check_qleisli_sources.py --pin ${pair[@]+"${pair[@]}"})
+  git init -q "$out/qlirgo"
+  git -C "$out/qlirgo" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
+  git -C "$out/qlirgo" checkout --detach FETCH_HEAD
+  pair+=(--companion "$out/qlirgo" --crate "$crate" --kernel "$QLEISLI_KERNEL")
+  python3 scripts/check_qleisli_sources.py "${pair[@]}" --output "$out/maintained.json"
+  if [[ $mode == release || $mode == site ]]; then
+    python3 scripts/stage_stdlib_api.py "${pair[@]}" --output "$out/stdlib"
+  fi
+}
+site() {
+  group book
+  bash scripts/build_qptl_docs.sh
+  local html="$PWD/qptl/docbuild/.lake/build/doc"
+  local version digest
+  version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+  digest=$(shasum -a 256 "$out/stdlib/reference.json" | cut -d' ' -f1)
+  python3 scripts/assemble_release_site.py record-qptl --input "$html" --output "$out/qptl.json"
+  python3 scripts/assemble_release_site.py assemble --stdlib "$out/stdlib/markdown" \
+    --stdlib-receipt "$out/stdlib/reference.json" --stdlib-sha256 "$digest" \
+    --qptl "$html" --qptl-record "$out/qptl.json" --theorem-page QPTL/RInfCanonical.html \
+    --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
+    --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$out/v$version"
+  digest=$(shasum -a 256 "$out/v$version/release-site.json" | cut -d' ' -f1)
+  python3 scripts/assemble_release_site.py rehearse --book target/mdbook --release "$out/v$version" \
+    --release-manifest-sha256 "$digest"
+}
+case "$mode" in
+  full|release)
+    python3 scripts/check_pr_size.py --base "$base" --head "$head"
+    python3 scripts/check_fixture_budget.py --base "$base" --head "$head"
+    python3 scripts/check_fixture_references.py --head "$head" --changed-since "$base"
+    group ci-preflight
+    python3 scripts/test_check_release_ready.py
+    group source-integrity
+    group repository-integrity
+    proofs
+    rust
+    native
+    interop
+    JULIA_LOAD_PATH='@:@stdlib' julia --startup-file=no --project=julia -e 'using Pkg; Pkg.instantiate(); include("julia/test/runtests.jl")'
+    bundle
+    distribution
+    if [[ $mode == release ]]; then site; else group book; fi
+    [[ $(git rev-parse HEAD) == "$head" && -z $(git status --porcelain) ]] ;;
+  records)
+    mathlib
+    (cd lean-kernel && lake build)
+    (cd lean && lake build)
+    python3 -B scripts/refresh_current_proof_records.py --source-commit "$head" --local-base "$base" --output "$out/records" ;;
+  shadow)
+    group native-runtime
+    cargo fetch --locked
+    python3 scripts/shadow_native_drivers.py --first shared --workers 4 --output "$out/shadow" ;;
+  scalar) bash research/rinf-scalar-proof/run-local.sh ;;
+  site) group native-runtime; distribution; site ;;
+  native|interop|distribution) group native-runtime; "$mode" ;;
+  proofs|rust|bundle) "$mode" ;;
+esac
+echo "Local $mode checks passed for $head. Results in $out. No release approval."

@@ -13,7 +13,7 @@ ledger, not in a second editable inventory here.
 
 This file is ordinary maintained documentation, not a protected constitutional
 artifact. It has no pinned content hash, ledger entry or dedicated approval
-gate. Changes to this file alone use docs-only validation. Correcting or updating
+gate. Hosted checks use the same smoke profile for all paths. Correcting or updating
 the document does not authorize a change to the Constitution, a protected record
 or the behavior of an enforcement check.
 
@@ -184,49 +184,30 @@ the checked artifact under those same premises.
 
 ## 6. Scheduling, lanes and required contexts
 
-Develop and validate locally. Hosted runs start on every branch push, on pull
-requests when opened, updated or reopened, and on `v*` tag pushes. Explicit
-manual Issue-completion checkpoints and release checks remain available.
-Several related Issues may share a checkpoint. Completion fields record intent
-and do not automatically close Issues. A later source change invalidates the
-applicability of earlier results. Each run retains its own concurrency group;
-later events do not automatically cancel existing runs.
+The [workflow](.github/workflows/ci.yml) runs parallel smoke checks on branch
+pushes except the generated Pages mirror, pull requests, manual dispatches and
+`v*` tags. A newer event may cancel a superseded branch or PR run. Each of
+`rust`, `rust-msrv`, `macos-source`, `interop`, `lean`, `lean-kernel`,
+`distribution` and `docs` reports its own work. All eight must pass for a
+successful smoke check. The [schedule](.github/ci/README.md) lists the
+commands, job budgets and evidence boundaries. Failures, cancellations,
+timeouts and missing checks provide no successful evidence.
 
-[ci_profiles.py](scripts/ci_profiles.py), the
-[source-check manifest](.github/ci/source-checks.json), the
-[native-comparison manifest](.github/ci/native-comparisons.json) and the
-[workflow](.github/workflows/ci.yml) retain one shared local/hosted procedure.
-Unknown or policy-sensitive inputs select conservative validation.
-Constitutional records, enforcement/workflow and Reference changes select the
-full policy-risk proof lane. This document alone is an explicit docs-only input;
-its ordinary documentation treatment does not extend to those other paths.
-The cumulative PR diff and its exact head remain bound to selection and size
-checks.
-
-The documentation producer checks record identities and rejection regressions
-and runs the separate event-base continuity invocation. `tests` retains native
-build/audit and native comparisons but is not live Mathlib guarantee replay.
-`model` and `full` additionally build/audit the mathematical environment and
-run the fixed live constitutional verifiers; `full` also rebuilds schema types
-and runs the retained fresh proof replays. Required contexts `rust`, `rust-msrv`,
-`macos-source`, `interop`, `lean`, `lean-kernel`, `distribution` and `docs`
-aggregate all selected producers against the exact checkout. A failed selector
-or missing/failed/skipped selected producer fails the gate. An intentionally
-unselected producer is not evidence that its work ran.
-The selected producers also include the Julia mathematical reference test
-(`julia/test/runtests.jl`) and independent QPTL proof/tactic build and test
-(`lake build` and `lake test` under `qptl/`). They join the existing eight
-stable required contexts; no new branch-protection context is needed.
-
-Corpus validation uses `--quick` / `quick-representative-v1` in every profile,
-including releases and manual full validation. Automatic exhaustive corpus
-execution is retired. Selected probes, omissions and failures stay visible;
-representative testing does not establish a universal proof. Full proof replay
-and exhaustive corpus enumeration are different operations. Fixture and PR
-[size budgets](.github/ci/README.md#size-budgets) remain unchanged; no maximum-size
-experiments or new fixture inventories are required by this specification.
+Hosted checks retain the cumulative PR diff and fixture budgets, current
+constitutional and guarantee identities, event-base comparison when available,
+native build and audit, QPTL proofs and representative implementation tests.
+Source identity does not establish live proof replay. Full validation, including
+policy-risk changes, release preparation, mathematical builds, schema binding,
+fixed live verifiers, fresh kernel replay, native comparisons, representative
+corpus checks and package validation, runs [locally](scripts/validate_local.sh).
+The [size budgets](.github/ci/README.md#size-budgets) are unchanged.
 
 ## 7. Scoped release readiness and evidence consumption
+
+The following describes the retained full-evidence verifier. Hosted smoke
+runs no longer produce the same-run release receipts it requires. A green
+tag check or local validation alone cannot satisfy that verifier. No local
+report may be relabeled as authenticated hosted evidence.
 
 Readiness requires a clean exact candidate, full selected suites and the full
 proof lane. The trusted caller supplies an exact reviewed base through

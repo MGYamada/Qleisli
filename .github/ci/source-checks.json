@@ -83,7 +83,8 @@
         ],
         [
           "python3",
-          "scripts/test_check_release_ready.py"
+          "scripts/test_check_release_ready.py",
+          "SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts"
         ],
         [
           "python3",

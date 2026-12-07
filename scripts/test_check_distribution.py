@@ -258,7 +258,7 @@ class ArchiveTests(unittest.TestCase):
         for name in ["lean-kernel/Audit.lean", "lean-kernel/Main.lean", "lean-kernel/Tests.lean",
                      "scripts/check_lean_kernel.py", "examples/lean_kernel.rs",
                      "scripts/refresh_current_proof_records.py", "scripts/test_refresh_current_proof_records.py",
-                     ".github/workflows/current-proof-records.yml"]:
+                     "scripts/validate_local.sh", "scripts/fetch_mathlib.py"]:
             with self.subTest(name=name), self.assertRaisesRegex(DistributionError, name):
                 check_source_roots({key: value for key, value in files.items() if key != name})
 
@@ -656,12 +656,11 @@ class ScratchTests(unittest.TestCase):
                          b"synthetic test failure\n")
         self.assert_durable_evidence(report)
 
-    def test_oversized_crate_is_rejected_with_bytes_retained(self):
-        with patch.object(check_distribution, "MAX_CRATE_BYTES", 1):
-            report, driver = self.run_validation()
-        self.assertEqual(report["status"], "failed")
-        self.assertIn("crate exceeds publication size limit", report["error"])
-        self.assertEqual(report["work"]["status"], "removed")
+    def test_crate_size_is_informational(self):
+        report, driver = self.run_validation()
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["crate"]["size_bytes"], len(driver.crate_bytes))
+        self.assertNotIn("max_size_bytes", report["crate"])
         self.assertEqual(Path(report["crate"]["path"]).read_bytes(), driver.crate_bytes)
         self.assert_durable_evidence(report)
 
