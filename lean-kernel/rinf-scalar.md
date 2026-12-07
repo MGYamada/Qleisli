@@ -22,6 +22,19 @@ accepts `&[u8]`. The Lean `encodeBytes` and `decodeBytes` functions use
 checks UTF-8 before applying the independent scalar parser. The Rust string
 methods remain convenience APIs.
 
+The candidate Lean `WideWire.decodeWideBytes` API for #823 reads the phase
+numerator directly as a `Nat` within the wire byte budget. It uses the existing
+wire version, phase and coefficient coordinate types and exact phase order.
+Lean proves both byte round trips within the wide bounds. Every accepted
+word-profile message produces the same ordered terms and bytes through this
+API. The native protocol and the Rust extraction proofs currently use the
+word-profile `decodeBytes` entry point. The release gate also covers wide
+arithmetic, native capability selection and checked correspondence to the
+executed GMP implementation.
+Run the candidate proof and conformance checks with
+`bash research/rinf-scalar-proof/check-wide-wire.sh`.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded
