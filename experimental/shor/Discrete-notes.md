@@ -1,63 +1,123 @@
-# Shor の離散部分の独立した Lean 実装
+# Standalone Lean development of the discrete part of Shor's algorithm
 
-対象は [MGYamada/Shor の f8be950](https://github.com/MGYamada/Shor/tree/f8be950fda55c47666432085967b95a02145c6e8)。元の13モジュールにある theorem / lemma 宣言を、private を含めてソース行ごとに [upstream.csv](upstream.csv) に列挙した。173 件という数は調査対象の規模を表す。今回の実装では定義や補題の分け方を変えているので、移植済み定理数には対応しない。
+This earlier development is based on
+[MGYamada/Shor at f8be950](https://github.com/MGYamada/Shor/tree/f8be950fda55c47666432085967b95a02145c6e8).
+[upstream.csv](upstream.csv) lists every theorem and lemma declaration in the
+13 upstream modules by source line, including private declarations. The 173
+entries measure the scope of the survey. This development reorganizes the
+definitions and lemmas, so the number of ported theorems is a separate count.
 
-前回の Shor-Factorization の後処理と証明付き結果を再利用し、独立して検証できるプロジェクトにした。Qleisli に依存していた振幅や Fourier のファイルはこのパッケージに含めていない。元リポジトリの全証明の移植は未完了である。
+The standalone project reuses postprocessing and certified results from the
+earlier Shor-Factorization project. The amplitude and Fourier files that
+depended on Qleisli were outside the scope of this package. A full port of the
+upstream proofs remains open. See the [project README](README.md) for the
+subsequent probability and normalization results.
 
-## 検証
+## Verification
 
-Lean 4.35.0 のみを使う。Lake の外部パッケージはゼロ。展開後に次のどちらかを実行する。
+The project uses Lean 4.35.0 with zero external Lake dependencies. From this
+directory, use either of the following commands.
 
 ```sh
 lake build
 bash replay.sh
 ```
 
-後者は毎回空の一時ディレクトリに全モジュールをコンパイルし、警告をエラーとして扱う。[results.txt](results.txt) に公理検査と再検証のログを収録した。中心定理の公理依存は propext と Quot.sound である。数値例は Lean のカーネルによる decide または証明済み定理の適用で確認する。
+The replay compiles all modules in a fresh temporary directory and treats
+warnings as errors. [results.txt](results.txt) contains the axiom check and
+replay log. The central theorem depends on `propext` and `Quot.sound`. The
+numerical examples are checked by kernel reduction with `decide` or by
+applying proved theorems.
 
-## 中心定理
+## Central theorem
 
-[Shor/Discrete.lean](Shor/Discrete.lean) の `discrete_shor` は、1 < N、gcd(a,N) = 1、N ≤ 2^n、N² ≤ Q = 2^m のもとで次を同時に与える。
+Under the assumptions `1 < N`, `gcd(a, N) = 1`, `N ≤ 2^n`, and
+`N² ≤ Q = 2^m`, `discrete_shor` in [Shor/Discrete.lean](Shor/Discrete.lean)
+proves the following jointly.
 
-1. 最小の正の位数 r < N と、法 N での a の逆元が存在する。
-2. すべての m ビット指数 k に対し、可逆な冪剰余回路が (k,1,0,false) を (k,a^k mod N,0,false) に写す。
-3. 0 ≤ d < r かつ gcd(d,r) = 1 の各 d に対し、y = floor(dQ/r + 1/2) は互いに異なる有効な測定語となる。これら φ(r) 個の語から、実行可能な連分数後処理が r を復元する。
-4. r が偶数で半乗の剰余が N−1 と異なれば、各良好語について既存の因子取得関数が成功する。二因子はいずれも非自明で、積は N となる。
+1. The least positive order `r < N` and an inverse of `a` modulo `N` exist.
+2. For every `m`-bit exponent `k`, the reversible modular exponentiation
+   circuit maps `(k, 1, 0, false)` to `(k, a^k mod N, 0, false)`.
+3. For each `d` with `0 ≤ d < r` and `gcd(d, r) = 1`,
+   `y = floor(dQ/r + 1/2)` is a valid measurement word. These words are
+   pairwise distinct, and the executable continued-fraction postprocessor
+   recovers `r` from each of the `φ(r)` words.
+4. When `r` is even and `a^(r/2) mod N ≠ N − 1`, the existing factor extraction
+   function succeeds on every good word. Both returned factors are nontrivial
+   and their product is `N`.
 
-3 は語の個数を数えている。測定分布は一般に一様ではないため、この個数から φ(r)/(16r) という確率下界は導けない。4 は因子対についての結果で、完全な素因数分解については [Factorization.lean](Shor/Factorization.lean) の `run_sound` を別に使う。
+Item 3 counts measurement words. The distribution can be nonuniform, so a
+probability lower bound of `φ(r)/(16r)` requires a separate argument about
+their weights. Item 4 concerns a pair of factors. Complete prime factorization
+uses the separate theorem `run_sound` in
+[Shor/Factorization.lean](Shor/Factorization.lean).
 
-### 連分数
+### Continued fractions
 
-[Legendre.lean](Shor/Legendre.lean) は既約分数 d/r に対し、|yr−Qd| ≤ E かつ 2Er < Q なら、Euclid の漸化式が (d,r) を出力することを自然数上で証明する。証明の要点は、連続する二つの収束分数の整数結合として目標を追跡すること。分母の組を s,q、Euclid の状態を n,b とすれば Q = bs+nq、r = us+vq と表せる。近似誤差の条件から E < b を得て、次の係数 v−⌊n/b⌋u が負にならないことを示す。これが 0 になると互いに素なことから u = 1 が従う。分母列を射影した結果が既存の cfDenominators と一致することも証明している。
+[Shor/Legendre.lean](Shor/Legendre.lean) works over the natural numbers. For a
+reduced fraction `d/r`, it proves that the Euclidean recurrence produces
+`(d, r)` if `|yr − Qd| ≤ E` and `2Er < Q`. The proof tracks the target as
+an integer combination of two successive convergents. Write `s, q` for their
+denominators and `n, b` for the Euclidean state. The identities are
+`Q = bs + nq` and `r = us + vq`. The error bound gives `E < b`, which is
+used to prove that the next coefficient `v − ⌊n/b⌋u` is nonnegative. When
+that coefficient reaches zero, coprimality gives `u = 1`. The sequence of
+denominators obtained by projection agrees with the existing `cfDenominators`
+function.
 
-[Recovery.lean](Shor/Recovery.lean) の postprocess は GitHub 版同様、0/1 も候補にできる。従来の因子用 measuredCandidates は y = 0 を棄却して上限を課す。r = 1 の挙動を分け、偶数位数で使う因子用の経路では 1 < r と r ≤ bound から必要な候補が入ることを証明した。
+The `postprocess` function in [Shor/Recovery.lean](Shor/Recovery.lean) can
+include `0/1` as a candidate, as in the upstream GitHub version. The earlier
+`measuredCandidates` used for factoring rejects `y = 0` and imposes an
+upper bound. The proof handles `r = 1` separately. On the even-order factoring
+path, `1 < r` and `r ≤ bound` suffice to include the required candidate.
 
-### ゲートと重ね合わせ
+### Gates and superpositions
 
-[GateArith.lean](Shor/GateArith.lean) と [GatePowers.lean](Shor/GatePowers.lean) の Rev は全域の順方向、逆方向と両方の逆写像則を持つ。各制御ビットはその段階で保存されるレジスタから読む。定数加算は元の D3 と同様、幅 n+1 ビットの可逆な演算として扱う。modAdd は9操作で構成した。範囲外の入力に対する modAdd_flag_dirty と inPlaceG_dirty も含む。
+`Rev` in [Shor/GateArith.lean](Shor/GateArith.lean) and
+[Shor/GatePowers.lean](Shor/GatePowers.lean) has total forward and inverse
+functions with both inverse laws. Each control bit is read from a register
+that the current step preserves. As in the original D3 construction,
+constant addition is reversible on an `n + 1`-bit register. `modAdd` uses
+nine operations. The development also contains `modAdd_flag_dirty` and
+`inPlaceG_dirty` for out-of-range inputs.
 
-[GateShor.lean](Shor/GateShor.lean) の gateProfile_eq は任意の係数と入力振幅について、初期作業状態 (1,0,false) 上の重ね合わせが厳密な冪剰余の仕様と一致することを示す。gateFinal_eq は両側で同じ指数レジスタ変換 F を行った後にも一致する。gateFinal_clean には F が零ベクトルを保存する仮定を明示した。この F が具体的な QFT であることや、そのユニタリ性、Born 則による分布の正規化はここでは証明していない。
+For arbitrary coefficients and input amplitudes, `gateProfile_eq` in
+[Shor/GateShor.lean](Shor/GateShor.lean) proves that the superposition starting
+with work-register state `(1, 0, false)` agrees with the exact modular
+exponentiation specification. `gateFinal_eq` preserves that equality after
+applying a common exponent-register transformation `F` to both sides.
+`gateFinal_clean` explicitly assumes that `F` preserves the zero vector.
+At this stage `F` is abstract. The concrete QFT, its unitarity, and
+normalization of the Born distribution are outside this result.
 
-## GitHub 版との対応
+## Correspondence with the upstream GitHub version
 
-| 元のモジュール | この独立版の範囲と残件 |
+| Upstream module | Scope of this earlier standalone development |
 |---|---|
-| Basic | Rev と push により置換の可逆性を扱う。一般の複素行列・テンソル積・ノルムの補題は未移植。 |
-| ModArith | D3 の有限レジスタを直接構成した。D1/D2 のガード付き準同型、反例を含む全 API は未移植。 |
-| ModExp | D3 の制御冪剰余と軌道の一致を証明。D1 の範囲外での恒等作用は別仕様。 |
-| QFT | 今回は指数レジスタの共通変換として抽象化。複素 QFT と Hadamard 行列に関する具体的な証明は未移植。 |
-| Circuit | 算術区間の入力台と出力台を証明。全回路のノルム保存、確率の総和は未移植。 |
-| Analysis | Center で中心からの距離の和の評価を整数化。実数全域での Jordan の不等式と複素指数和の評価は未移植。 |
-| Probability | 良好語の個数と実際の重みを分離。各語の下界 prob_ge は未移植。 |
-| Order | 自然数上で丸め、Legendre の条件、最小候補、復元を証明。実数型の API は使用しない。 |
-| Reduction | 剰余を取った底と元のべきで gcd が一致することを含め、raw_factor_of_order で元の結論を証明。 |
-| Main | 位数の存在・上界、良好語の単射性と個数、因子取得まで。成功確率と全回路の主定理は未完了。 |
-| RandomBase | 固定した底に対する還元まで。奇数かつ素数冪でない N に対し単元の少なくとも半数が有効という定理は未移植。 |
-| GateArith | 9操作の剰余加算、CMULT、in-place、冪剰余、範囲外の二反例を再構成。個々の補助定理や型は異なる。 |
-| GateShor | 共通の指数変換を介した詳細化と補助レジスタの返却。具体的な確率と gate_shor_order_finding は未移植。 |
+| Basic | Proves permutation reversibility using `Rev` and `push`. General lemmas about complex matrices, tensor products, and norms remain to be ported. |
+| ModArith | Constructs the D3 finite registers directly. The full D1/D2 API, including guarded homomorphisms and counterexamples, remains to be ported. |
+| ModExp | Proves that D3 controlled modular exponentiation agrees with the orbit. The D1 identity action on out-of-range inputs is a separate specification. |
+| QFT | Abstracts the QFT as a common transformation of the exponent register. Concrete proofs about the complex QFT and Hadamard matrices remain to be ported. |
+| Circuit | Proves the input and output supports of the arithmetic stage. Norm preservation and the sum of probabilities for the full circuit remain to be ported. |
+| Analysis | Uses `Center` to bound the sum of distances from the center over the integers. Jordan's inequality over the reals and bounds for complex exponential sums remain to be ported. |
+| Probability | Counts good words separately from their actual weights. The per-word lower bound `prob_ge` remains to be ported. |
+| Order | Proves rounding, Legendre's condition, least-candidate selection, and recovery over the natural numbers. |
+| Reduction | Uses `raw_factor_of_order` to prove the upstream conclusion, including equality of the gcds computed from the reduced base and from the original power. |
+| Main | Proves order existence and its upper bound, injectivity and cardinality of good words, and factor extraction. At this stage the success probability and the full-circuit main theorem remained open. |
+| RandomBase | Establishes the reduction for a fixed base. The result that at least half the units are suitable when `N` is odd and is not a prime power remains to be ported. |
+| GateArith | Reconstructs nine-operation modular addition, CMULT, in-place multiplication, modular exponentiation, and two out-of-range counterexamples. Some supporting lemmas and types differ from upstream. |
+| GateShor | Proves refinement through a common exponent-register transformation and restoration of ancillary registers. The concrete probabilities and `gate_shor_order_finding` remain to be ported. |
 
-## 全移植を目指す場合
+## Requirements for a full port
 
-- 同じ数学的主張を保つには、有限複素ベクトルの内積とユニタリ性、実数・複素指数関数と順序評価、有限群と数論の証明基盤が必要になる。Mathlib の各型を使う元の定理文はそのままでは利用できない。
-- Q = 2^m の主定理に限るなら、二冪位数の根とその実部分の順序評価に絞る余地がある。これだけでは元の Analysis の任意の実数角に対する定理を包含しない。
-- 確率下界の証明と、ランダムな底の成功割合の証明は独立した課題である。外部公理として扱っていない。
+- Preserving the same mathematical claims requires inner products and
+  unitarity over finite complex vectors, real and complex exponential
+  functions and order bounds, and a proof library for finite groups and
+  number theory. The upstream statements use Mathlib types and would need
+  adaptation.
+- For the main theorem with `Q = 2^m`, it is possible to focus on roots of
+  unity of power-of-two order and bounds on their real parts. The upstream
+  `Analysis` theorems for arbitrary real angles have a wider scope.
+- Proving a lower bound for a fixed base and establishing the fraction of
+  successful random bases are independent tasks. Both call for separate
+  proofs, without introducing external axioms.

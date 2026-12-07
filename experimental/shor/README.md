@@ -1,59 +1,94 @@
-# Shor の位数発見確率を順序円分環で評価する
+# Shor order-finding probabilities in an ordered cyclotomic ring
 
-このプロジェクトは Lean 4.35.0 で実行できる。外部パッケージの依存はゼロで、Mathlib を使わない。
-同梱の Shor-Order-Proof.pdf が数式による証明と、R∞ の実部分への適用を述べる。
+This project uses only Lean 4.35.0 and its bundled libraries. The algebraic
+argument and its application to the real part of `R∞` are given in the
+[accompanying proof](Shor-Order-Proof.pdf).
 
-## 検証方法
+## Verification
 
-展開したディレクトリで以下を実行する。
+Run the following from this directory.
 
 ```sh
 lake build
 bash replay.sh
 ```
 
-後者は空の一時ディレクトリで全ソースを再検査し、公理依存を表示してから、小さな数値例を実行する。
-検証ログは results.txt に収録。今回の主定理は propext、Classical.choice、Quot.sound に依存する。
-実解析、未証明の公理宣言、sorry、native_decide は使用しない。
+The replay checks all source modules in an empty temporary directory, prints
+their axiom dependencies, and runs a small numerical example.
+[results.txt](results.txt) contains the verification log. The main theorem uses
+`propext`, `Classical.choice`, and `Quot.sound`. The development uses elementary
+algebra and kernel-checked proofs throughout, without real analysis, additional
+axiom declarations, `sorry`, or `native_decide`.
 
-## 結果
+## Results
 
-主定理は [Shor/Probability.lean](Shor/Probability.lean) の `Shor.Cyclo.shor_probability`。
-論文表記の Q = 2^M に対し、Lean では M = m+1 として正の幅を表す。N > 1、gcd(a,N) = 1、
-N² ≤ Q のとき、最小位数 r と、位数 2Q の位相の実部・虚部を構成する。
-測定語ごとの Born 式が非負で、総和が 1 となり、連分数の後処理が最小位数 r を返す確率 P について
+The main theorem is `Shor.Cyclo.shor_probability` in
+[Shor/Probability.lean](Shor/Probability.lean). The paper writes `Q = 2^M`.
+Lean represents the positive width as `M = m + 1`. Given `N > 1`,
+`gcd(a, N) = 1`, and `N² ≤ Q`, the theorem constructs the least order `r` and
+the real and imaginary parts of a phase of order `2Q`. It proves that the Born
+probabilities of individual measurement words are nonnegative and sum to 1.
+For the probability `P` that continued-fraction postprocessing returns `r`, it
+proves
 
-- 4 r P ≥ φ(r) (1 − r/Q)²
-- 16 r P ≥ φ(r)
+- `4 r P ≥ φ(r) (1 − r/Q)²`
+- `16 r P ≥ φ(r)`
 
-を証明する。1/r は一般には二冪円分環に属さないため、分母を払った式にしている。
-さらに [Shor/FactorProbability.lean](Shor/FactorProbability.lean) の `shor_split_probability` では、r が偶数かつ a^(r/2) mod N ≠ N−1 なら、後処理 `factorFromMeasurement` が因子対を返す確率にも最初の下界が成り立つことを示す。`splitBins_sound` は返った二つの因子がともに非自明で積が N であることを保証する。成功事象の定義は未知の位数を参照しない。
+The inequalities clear the denominator since `1/r` need not belong to the
+dyadic cyclotomic ring.
 
-対象は固定した底での理想的な一回の試行である。ランダムな底の成功割合、再試行の停止、完全な素因数分解の成功率は異なる主張である。
+In [Shor/FactorProbability.lean](Shor/FactorProbability.lean),
+`shor_split_probability` proves that the first bound also applies to the
+probability that `factorFromMeasurement` returns a factor pair when `r` is even
+and `a^(r/2) mod N ≠ N − 1`. The theorem `splitBins_sound` ensures that both
+returned factors are nontrivial and have product `N`. The success event is
+defined solely in terms of the postprocessor's output.
 
-## どの構造を前提にしているか
+The result covers one ideal trial with a fixed base. The fraction of successful
+random bases, termination across repeated trials, and the probability of
+complete prime factorization are separate questions.
 
-- 型 R は Lean の線形順序可換環。Tower R は 2h = 1、t₀ = 0、tₙ₊₁² = 2+tₙ、tₙ₊₁ > 0 だけを持つ。三角関数の性質、弦評価、確率評価は仮定していない。
-- `fromRoots` は正の元の平方根を供給する周囲の環と 1/2 から Tower を作る。PDF 第 2 頁では実閉包の存在を用いて、R∞ の具体的な共役固定環との同一視を紙上で示した。Lean で実閉体の存在定理を構築してはいない。
-- `RealWord.lessEq` は整数の入れ子の組と二冪分母から比較する実行可能な関数。表現は非一意で、相互に ≤ となるものを同じ値とする。`lessEq_spec` はこの比較が任意の Tower の順序に一致することを証明する。
-- `probabilityWord_spec` はこの表現で計算される値が成功確率に一致することを保証する。`checkBound_ok` は下界を検査する整数比較が成功することを示す。参照実装は大きな幅では高コストになる。一般証明は個別の回路や測定語の数値的な列挙で得たものではない。
+## Assumptions and representation
 
-## ソース案内
+- `R` is a linearly ordered commutative ring in Lean. `Tower R` requires only
+  `2h = 1`, `t₀ = 0`, `tₙ₊₁² = 2 + tₙ`, and `tₙ₊₁ > 0`. The development
+  derives the chord and probability bounds algebraically, without trigonometric
+  assumptions.
+- `fromRoots` constructs a tower from an ambient ring that supplies square roots
+  of positive elements and from `1/2`. Page 2 of the proof uses the existence of
+  a real closure to identify the resulting ring with the concrete subring of
+  `R∞` fixed by conjugation. Existence of a real closed field is used only in
+  the paper argument.
+- `RealWord.lessEq` is an executable comparison on nested pairs of integers with
+  power-of-two denominators. Representations may differ for the same value.
+  Two words represent the same value when each is less than or equal to the
+  other. `lessEq_spec` proves that the comparison agrees with the order in any
+  tower.
+- `probabilityWord_spec` proves that the value computed in this representation
+  equals the success probability. `checkBound_ok` shows that the integer
+  comparison that checks the lower bound succeeds. The reference
+  implementation is expensive at large widths. The general proof proceeds
+  algebraically and does not enumerate individual circuits or measurement words.
 
-| ファイル | 検証内容 |
+## Source guide
+
+| Modules | What they verify |
 |---|---|
-| PhaseOrder, Dyadic, Radicals | 正の平方根列から位相を構成。中点恒等式による弦の下界。 |
-| Compare, RealOrder | 二次拡大上の積と符号の再帰、異なる精度・異なる二冪分母での比較。 |
-| PhaseSum, BlockBound | 位相回転と二乗ノルム、各等差数列についての評価。 |
-| Mass, Normalize | 良好語の和、半回転による指標直交性、総質量 Q²。 |
-| Probability | 作業出力の同値条件、Born 確率、二つの成功確率下界。 |
-| FactorProbability | 因子対を返す事象の定義、正しさと確率下界。 |
-| Certificate, OrderTests | 整数座標での Chebyshev 漸化式、比較関数との接続とテスト。 |
-| GoodBins, Legendre, Recovery, OrderBounds | 前回の離散部分。良好語からの厳密な位数復元。 |
+| PhaseOrder, Dyadic, Radicals | Construct phases from successive positive square roots and bound chords using a midpoint identity. |
+| Compare, RealOrder | Multiply recursively and determine signs in quadratic extensions. Compare values with different precisions and power-of-two denominators. |
+| PhaseSum, BlockBound | Bound phase rotations and squared norms for each arithmetic progression. |
+| Mass, Normalize | Sum good measurement words, establish character orthogonality by a half-turn, and prove that total mass is `Q²`. |
+| Probability | Characterize equal work-register outputs, derive Born probabilities, and prove two success probability bounds. |
+| FactorProbability | Define the event of returning a factor pair and prove its soundness and probability bound. |
+| Certificate, OrderTests | Implement the Chebyshev recurrence in integer coordinates, connect it to the comparison function, and test it. |
+| GoodBins, Legendre, Recovery, OrderBounds | Prove exact recovery of the order from good measurement words in the earlier discrete development. |
 
-CheckExample.lean は N=3、a=2、r=2、Q=16 で P=1/2 を実行検査する。
-これは一般定理と分離した回帰テストである。
+[CheckExample.lean](CheckExample.lean) runs a separate regression case and
+checks `P = 1/2` for `N = 3`, `a = 2`, `r = 2`, and `Q = 16`.
 
-元の GitHub 版への対応表 upstream.csv と前回の範囲を記した Discrete-notes.md は履歴資料。
-前回そこで未完了とした確率下界・分布の正規化については今回の主定理を参照。
-このプロジェクトは Qleisli のネイティブな RInfScalar や .qli の実装との対応を検証するものではない。
+[upstream.csv](upstream.csv) maps declarations in the original GitHub project.
+[Discrete-notes.md](Discrete-notes.md) records the scope of the earlier discrete
+development. The main theorem resolves the probability bound and normalization
+questions left open in those notes. Verification covers this standalone model.
+Correspondence with Qleisli's native `RInfScalar` and `.qli` implementations
+remains outside its scope.
