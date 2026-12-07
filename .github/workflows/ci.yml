@@ -199,6 +199,9 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
+      - name: Rehearse the actual Linux paired archive on the integration branch
+        if: github.ref == 'refs/heads/release/v032-linux-native-rehearsal' && github.repository == 'MGYamada/Qleisli'
+        uses: ./.github/actions/linux-paired-rehearsal
       - name: Compile and audit the Lean library and entry point without native linking
         working-directory: lean-kernel
         run: |
