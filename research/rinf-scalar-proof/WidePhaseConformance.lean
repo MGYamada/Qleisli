@@ -1,6 +1,7 @@
 import WideResult
 import WideMerge
 import PeerWire
+import WideRequest
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -144,6 +145,10 @@ def main : List String → IO UInt32
     exercise
     return 0
   | ["wire-profile"] => advertise "wide"
+  | ["verify-frame", product] => do
+    if product != QleisliKernel.Protocol.productVersion then
+      return ← writeResult (.error Error.invalidWire)
+    writeResult (WideRequest.acknowledge (← readStdin WideRequest.maxFrameBytes))
   | ["round-trip", path] => do
     writeResult ((checkPeerProfile .wide (← readBytes path)).map encodeWideBytes)
   | ["round-trip", peer, path] => do

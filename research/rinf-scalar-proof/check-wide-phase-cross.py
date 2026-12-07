@@ -12,6 +12,7 @@ from pathlib import Path
 import random
 import re
 import statistics
+import struct
 import subprocess
 import sys
 import time
@@ -307,6 +308,77 @@ def compare_peer_profiles(lean, legacy, rust, input_path, fixtures):
             "word_peer_sha256": word_peer.sha256, "wide_peer_sha256": wide_peer.sha256}
 
 
+def compare_checked_dispatch(lean, legacy, rust, work):
+    peer = Peer.probe(lean)
+    checked = ["--checked", str(lean), peer.sha256, peer.product]
+    z = [(Fraction(1, 2**66), Fraction(1))]
+    wide = [(Fraction(2**64 + 1, 2**66), Fraction(-2))]
+    left = work / "checked-left.wire"
+    right = work / "checked-right.wire"
+    left.write_bytes(wire(z))
+    right.write_bytes(wire(wide))
+    cases = [
+        (["construct", "66", "1"], None, wire(z)),
+        (["construct", "133", str(-(2**130 + 1))], None, wire([exact_phase(-(2**130 + 1), 133)])),
+        (["conjugate"], wire(z), reflected_wire(z)),
+        (["add", str(left), str(right)], None, merge_wire(z, wide, 1)),
+        (["subtract", str(left), str(right)], None, merge_wire(z, wide, -1)),
+        (["multiply", str(left), str(right)], None, product_wire(z, wide)),
+    ]
+    for arguments, payload, expected in cases:
+        require_exact(checked_call(rust, [*checked, *arguments], payload), expected,
+                      f"Rust checked {arguments[0]}")
+
+    def frame(operation, left_bytes, right_bytes, proposed):
+        return (struct.pack("<BIII", operation, len(left_bytes), len(right_bytes), len(proposed))
+                + left_bytes + right_bytes + proposed)
+
+    original = frame(0, b"1", struct.pack("<I", 66), wire(z))
+    valid_reply = checked_call(lean, ["verify-frame", peer.product], original)
+    require_exact(valid_reply, original, "verified frame acknowledgement")
+    refusals = (
+        frame(0, b"3", struct.pack("<I", 66), wire(z)),
+        frame(1, wire(z), b"", wire(z)),
+        frame(5, b"1", struct.pack("<I", 66), wire(z)),
+        original[:-1],
+        original + b"\0",
+        struct.pack("<BIII", 0, 256 * 1024 + 1, 0, 0),
+        b"x" * (3 * 256 * 1024 + 14),
+    )
+    for payload in refusals:
+        reply = invoke(lean, ["verify-frame", peer.product], payload)
+        if (reply.returncode, reply.stdout) != (1, b""):
+            raise RuntimeError("Native verifier acknowledged an invalid or incorrectly bound frame")
+    mismatch = invoke(lean, ["verify-frame", "0.0.0"], original)
+    if (mismatch.returncode, mismatch.stdout) != (1, b""):
+        raise RuntimeError("Native verifier acknowledged a frame for the wrong product")
+
+    changed_reply = work / "wrong-reply-peer"
+    changed_reply.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "if sys.argv[1] == 'wire-profile':\n"
+        f"    print({peer.product!r} + '\\nwide')\n"
+        "else:\n"
+        "    payload = sys.stdin.buffer.read()\n"
+        "    sys.stdout.buffer.write(payload[:-1] + bytes([payload[-1] ^ 1]))\n",
+        encoding="utf-8",
+    )
+    changed_reply.chmod(0o700)
+    rejected_peers = [
+        (legacy, digest(legacy), peer.product, b"UnsupportedNativeProfile"),
+        (lean, peer.sha256, "0.0.0", b"UnsupportedNativeProfile"),
+        (lean, "0" * 64, peer.product, b"NativeCheckerIdentityMismatch"),
+        (changed_reply, digest(changed_reply), peer.product, b"NativeVerificationRefused"),
+    ]
+    for binary, checksum, product, diagnostic in rejected_peers:
+        reply = invoke(rust, ["--checked", str(binary), checksum, product, "construct", "66", "1"])
+        require_exact((reply.returncode, reply.stdout, reply.stderr.strip()), (1, b"", diagnostic),
+                      "Rust checked refusal")
+    return {"checked_native_operations": len(cases), "rejected_native_frames": len(refusals) + 1,
+            "checked_rust_peer_refusals": len(rejected_peers)}
+
+
 def compare(lean, legacy, rust, input_path, fixtures):
     claim_path = input_path.with_name("phase-claim.wire")
 
@@ -411,7 +483,8 @@ def compare(lean, legacy, rust, input_path, fixtures):
     products = compare_products(lean, rust, input_path.parent)
     merges = compare_merges(lean, rust, input_path.parent)
     profiles = compare_peer_profiles(lean, legacy, rust, input_path, fixtures)
-    return {**products, **merges, **profiles, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
+    dispatch = compare_checked_dispatch(lean, legacy, rust, input_path.parent)
+    return {**products, **merges, **profiles, **dispatch, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
             "rejected_proposed_results": len(rejected_outputs),
             "elapsed_medians_seconds": measurements, "binaries_sha256": {"lean": digest(lean), "gmp_pilot": digest(rust)}}

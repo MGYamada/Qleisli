@@ -257,3 +257,22 @@ refusal. It includes the 65-bit reflected phase and a signed case wider than
 and repeats these checks on the final binaries.
 [#700](https://github.com/MGYamada/Qleisli/issues/700)
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
+
+## Checked native arithmetic requests
+
+The pilot's `--checked` path takes the native wide verifier path, its trusted
+SHA-256, the expected product version and the arithmetic arguments. It holds
+the same operands for the GMP calculation and for the verification message.
+The verifier reads bounded fields, recomputes the selected operation from
+those operands and compares the canonical result with the proposed bytes.
+The Lean proofs connect its acknowledgement to the exact frame and the
+independently computed result. The Rust pilot requires a successful exact
+acknowledgement before writing the proposed scalar to standard output.
+
+The replay checks signed construction, conjugation, addition, subtraction
+and multiplication. It also checks mismatched operands and results, invalid
+framing, the wrong product or peer hash, and a different acknowledgement.
+These executables run the pilot's verification path. Production qualification
+requires independent approval of the Rust FFI boundary, linkage to the
+qualified checker and replay on the final distribution bytes.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)

@@ -26,16 +26,17 @@ lake env bash -e -c '
   lean -DwarningAsError=true --root="$2" -o "$1/WideMerge.olean" "$2/WideMerge.lean"
   lean -DwarningAsError=true --run "$2/WideWireConformance.lean"
   lean -DwarningAsError=true --root="$2" -o "$1/PeerWire.olean" "$2/PeerWire.lean"
+  lean -DwarningAsError=true --root="$2" -o "$1/WideRequest.olean" "$2/WideRequest.lean"
   lean -DwarningAsError=true --run "$2/WidePhaseConformance.lean"
   if [[ -n "$3" ]]; then
     lake build QleisliKernel.RInfScalar:o +Protocol.Product:o
-    for module in PeerWire WordWirePeer WideWire WidePhase WideResult WideMerge WidePhaseConformance; do
+    for module in PeerWire WordWirePeer WideWire WidePhase WideResult WideMerge WideRequest WidePhaseConformance; do
       lean -DwarningAsError=true --root="$2" --c="$1/$module.c" "$2/$module.lean"
     done
     scalar_objects=(.lake/build/ir/QleisliKernel/RInfScalar.c.o.export .lake/build/ir/Protocol/Product.c.o.export)
     leanc -O2 -o "$1/lean-word-phase" "$1/WordWirePeer.c" "$1/PeerWire.c" "${scalar_objects[@]}"
     leanc -O2 -o "$1/lean-wide-phase" "$1/WidePhaseConformance.c" "$1/PeerWire.c" \
-      "$1/WidePhase.c" "$1/WideWire.c" "$1/WideResult.c" "$1/WideMerge.c" "${scalar_objects[@]}"
+      "$1/WidePhase.c" "$1/WideWire.c" "$1/WideResult.c" "$1/WideMerge.c" "$1/WideRequest.c" "${scalar_objects[@]}"
     python3 "$2/check-wide-phase-cross.py" "$1/lean-wide-phase" "$1/lean-word-phase" "$3" "$1"
   fi
 ' bash "$out" "$proof_dir" "$pilot"

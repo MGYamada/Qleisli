@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Require the independent Lean result and an exact request acknowledgement
+  before releasing checked GMP pilot arithmetic bytes (#823).
 - Exercise pre-dispatch phase compatibility with separate native word and
   wide peers that report the same product version (#700, #823).
 - Prove the wide phase peer profile check preserves exact bytes and separates
