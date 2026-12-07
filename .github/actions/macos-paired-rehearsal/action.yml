@@ -1,22 +1,32 @@
 name: macOS paired installer rehearsal
 description: Build a native Qleisli pair and exercise the unsigned installer payload
+inputs:
+  target:
+    description: Expected native Rust target triple of the rehearsal host
+    required: true
 runs:
   using: composite
   steps:
     - name: Prepare the native rehearsal
       shell: bash
+      env:
+        REHEARSAL_TARGET: ${{ inputs.target }}
       run: |
         case "$(uname -m)" in
-          arm64) target=aarch64-apple-darwin; expected_ref=refs/heads/release/v032-macos-rehearsal-arm64 ;;
-          x86_64) target=x86_64-apple-darwin; expected_ref=refs/heads/release/v032-macos-rehearsal-intel ;;
+          arm64) target=aarch64-apple-darwin ;;
+          x86_64) target=x86_64-apple-darwin ;;
           *) exit 1 ;;
         esac
-        test "$GITHUB_REF" = "$expected_ref"
+        test "$target" = "$REHEARSAL_TARGET"
         work="$RUNNER_TEMP/macos-paired-rehearsal"
         mkdir -p "$work"/{evidence,gmp,output,stage}
         deployment="$(sw_vers -productVersion)"
-        printf 'QLEISLI_MAC_REHEARSAL=%s\nQLEISLI_MAC_TARGET=%s\nMACOSX_DEPLOYMENT_TARGET=%s\n' \
-          "$work" "$target" "$deployment" >> "$GITHUB_ENV"
+        source_commit="$(git rev-parse HEAD)"
+        printf 'QLEISLI_MAC_REHEARSAL=%s\nQLEISLI_MAC_TARGET=%s\nMACOSX_DEPLOYMENT_TARGET=%s\nQLEISLI_MAC_SOURCE=%s\n' \
+          "$work" "$target" "$deployment" "$source_commit" >> "$GITHUB_ENV"
+        printf 'source_commit=%s\nworkflow_commit=%s\nrun_id=%s\nrun_attempt=%s\n' \
+          "$source_commit" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+          > "$work/evidence/run-context.txt"
     - uses: ./.github/actions/rust-toolchain
       with:
         toolchain: '1.99.1'
@@ -49,13 +59,16 @@ runs:
         work="$QLEISLI_MAC_REHEARSAL"
         (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$work/evidence/lean-build.log" 2>&1 \
           || { tail -80 "$work/evidence/lean-build.log"; exit 1; }
+        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) \
+          | tee "$work/evidence/lean-audit.log"
         install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$work/stage/"
         checker="$work/stage/qleisli-kernel"
         nm -U "$checker" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }' \
           > "$work/evidence/gmp-checker-symbols.txt"
         QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -f %z "$checker")" \
           QLEISLI_PACKAGED_KERNEL_SHA256="$(shasum -a 256 "$checker" | cut -d ' ' -f 1)" \
-          cargo +1.99.1 build --locked --release --bin qleisli --features packaged-kernel
+          cargo +1.99.1 build --locked --release --bin qleisli --features packaged-kernel \
+          2>&1 | tee "$work/evidence/rust-build.log"
         install -m 0755 target/release/qleisli "$work/stage/"
         {
           git rev-parse HEAD HEAD^{tree}
@@ -121,7 +134,7 @@ runs:
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
-        name: development-macos-pair-${{ env.QLEISLI_MAC_TARGET }}-${{ github.sha }}-${{ github.run_attempt }}
+        name: development-macos-pair-${{ env.QLEISLI_MAC_TARGET }}-${{ env.QLEISLI_MAC_SOURCE }}-${{ github.run_attempt }}
         path: |
           ${{ env.QLEISLI_MAC_REHEARSAL }}/evidence/
           ${{ env.QLEISLI_MAC_REHEARSAL }}/output/

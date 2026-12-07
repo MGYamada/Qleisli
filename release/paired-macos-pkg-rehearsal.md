@@ -43,21 +43,29 @@ Use the paired CLI procedure for checker refusal controls.
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 
-## Native CI rehearsals
+## Manual hosted rehearsal
 
-The v0.3.2 integration branches exercise the same source commit on
-`macos-15` (Apple Silicon) and `macos-15-intel` (Intel). The CI action verifies
-the GNU GMP 6.3.0 source digest, builds and tests GMP for the runner, and uses
-the resulting static archive for the pinned Lean checker. It binds the Rust
-CLI to the built checker and verifies the first-use operations from the
-expanded package. The retained evidence records the exact source identity,
-toolchain versions, Mach-O load commands, GMP input and checker symbols,
-and the package receipt. Each runner uses its installed macOS version as the
-deployment target for this build and verifies the images' recorded minimum
-versions. This evidence describes the runner used for the rehearsal. Each
-runner retains a versioned unsigned package when its own checks pass. Use
-the reviewed build and installer inputs
-separately for the manual signing and notarization rehearsal.
+The manual rehearsal driver runs on `macos-15` (Apple Silicon) and
+`macos-15-intel` (Intel). It selects the same immutable v0.3.2 source commit
+on both runners. Dispatch it with the full reviewed commit ID as `SOURCE_SHA`.
+The driver lives on the dedicated `release/v032-macos-rehearsal-driver` branch.
+The regular CI workflow continues to run its bounded smoke checks.
+
+```sh
+gh workflow run ci.yml --repo MGYamada/Qleisli \
+  --ref release/v032-macos-rehearsal-driver --field candidate="$SOURCE_SHA"
+```
+
+The action verifies the GNU GMP 6.3.0 source digest, builds and tests GMP for
+the runner, and uses the resulting static archive for the pinned Lean
+checker. It audits the Lean build, binds the Rust CLI to the checker, and
+verifies first use from the expanded package. Each runner builds for its
+installed macOS release and records the images' minimum OS versions. Each
+successful run retains a versioned unsigned package together with the source
+and workflow identities, toolchain versions, Mach-O load commands, GMP input
+and checker symbols, build logs, and package receipt. Use the reviewed build
+and installer inputs for the separate manual signing and notarization
+rehearsal.
 [GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 
