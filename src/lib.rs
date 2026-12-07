@@ -5,10 +5,11 @@
 //! is untrusted regardless of its producer. Lean is the only acceptance authority.
 //! Cargo builds and documents this library without Lean; checking requires a
 //! separately built, compatible native checker. Set `QLEISLI_KERNEL` to its
-//! executable or use the explicit `*_with_kernel` APIs. Missing, incompatible
-//! or failing checkers reject; no runtime download or Rust fallback exists.
+//! executable or use the explicit `*_with_kernel` APIs. The client requires
+//! the expected reply context and request digest. Select the executable from
+//! a trusted build or distribution. A failed exchange ends the check.
 //!
-//! # Start with a verified circuit
+//! # Inspect an OpenQASM reference distribution
 //!
 //! The package name is `qleisli`; Rust imports use `qleisli`.
 //! Import the supported OpenQASM 3 terminal subset and inspect its numerical

@@ -28,9 +28,14 @@ development milestones from the scope of their evidence.
   prebuilt Mathlib imports and keep doc-gen4 generation local.
 - Remove the 10 MB crate size check from distribution validation. Reports
   still record the compressed package size.
+- Retain four historical VM-25 validation records through pinned Git
+  references and recover space under the existing fixture budget (#879).
 
 - Pin Rust 1.99.1 for primary build and CI lanes. Keep Rust 1.85.0 as the
   separately tested Cargo compatibility floor (#469).
+- Correct stable release documentation and clarify the scope of native
+  reply checks. The v0.3.0 release notes' QS obligation is the Qleisli
+  Soundness Theorem defined in [Constitution Article I](CONSTITUTION.md#article-i--the-fundamental-theorems) (#773).
 - Reuse a bounded Lean request stream during ordinary project compilation on
   Unix. Every native decision still binds its exact request, and the compiler
   checks the worker's exit before returning a result (#274).
@@ -347,6 +352,7 @@ development milestones from the scope of their evidence.
   deliberation in Discussions under the ratified Constitution (#492, #493).
 - Specify shared exact coefficient semantics for human-facing and canonical
   generated source notation (#314).
+- Walk flat QDV1 arrays without recursive stack growth per element (#881).
 
 ## 0.3.0 — 2026-11-22
 

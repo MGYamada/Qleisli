@@ -5,8 +5,6 @@ Copyright 2026 Qleisli Project Contributors. Licensed under Apache-2.0.
 This development host package calls the separately installed Qleisli 0.3.1 Rust
 executable built from the same checkout. The version denotes this development
 checkout; Rust and Python registry publications are separate.
-For the beta prerelease, source metadata uses `0.3.0-beta`; Python packaging
-normalizes the wheel version to `0.3.0b0`.
 It does not embed Rust or require an LLVM installation. Install a local wheel,
 then select `Client(executable="/path/to/qleisli", edition="2026")`.
 The executable may also come from `QLEISLI_BIN` or PATH; the constitutional

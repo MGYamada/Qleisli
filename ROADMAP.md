@@ -8,12 +8,13 @@ This is the English development plan. Current targets and implementation boundar
 
 The [latest stable release](https://github.com/MGYamada/Qleisli/releases/latest)
 has its own installation and verification records.
+[v0.3.1](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.1) ships the
+compiler, bundled standard library and matching native checker. See the
+[installation guide](docs/src/learn/install.md#install-v031) for host-specific
+instructions.
 [v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0) included
 the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
 and followed the [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
-See the [installation guide](docs/src/learn/install.md) for the published
-compiler and checker. The [v0.3.0-beta prerelease](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta)
-was published on 2026-11-20.
 
 
 ## Selected v0.3.0-alpha: prerelease preparation and documentation cleanup

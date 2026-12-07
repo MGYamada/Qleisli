@@ -640,8 +640,8 @@ Rules:
 
 - The official Qleisli product `X.Y.Z` selects and bundles the canonical std
   qrate `X.Y.Z`.
-- The complete canonical prerelease identifier is equal as well:
-  `Qleisli 0.3.0-beta` pairs with `std 0.3.0-beta`.
+- The complete version string must match, including any prerelease and build
+  suffixes. Qleisli `0.3.1` pairs with `std` `0.3.1`.
 - An official mixed pair is not supported.
 - To select an older or a newer canonical std, a user must select the
   matching Qleisli toolchain. Std is not a standard-library dependency that a
