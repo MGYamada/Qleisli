@@ -1,4 +1,5 @@
 import WideResult
+import WideMerge
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -20,7 +21,33 @@ private def expectError {α : Type} (result : Except Error α) (expected : Error
 
 private def term (numerator exponent : Nat) (coefficient : Int) : Term := ⟨⟨numerator, exponent⟩, ⟨coefficient, 0⟩⟩
 
+private def exerciseMerge : IO Unit := do
+  let zero ← requireOk (checkedTerms [])
+  let tiny ← requireOk (checkedTerms [term 1 maxExponent 1])
+  let wide ← requireOk (checkedTerms [term (2 ^ 65 + 1) 67 1])
+  let left ← requireOk (checkedTerms [term 1 maxExponent 1, term (2 ^ 65 + 1) 67 1])
+  require ((← requireOk (WideMerge.checkedAdd wide tiny)) == left) "Wrong order across wide phase scales"
+  require ((← requireOk (WideMerge.checkedSub left wide)) == tiny) "Failed to cancel the shared wide phase"
+  require ((← requireOk (WideMerge.checkedSub left left)) == zero) "Failed to cancel all shared phases"
+  let minimum ← requireOk (checkedTerms [term 1 66 (-(2 ^ 63))])
+  require ((← requireOk (WideMerge.checkedSub minimum minimum)) == zero)
+    "Subtraction narrowed the minimum coefficient before cancellation"
+  expectError (WideMerge.checkedSub zero minimum) .capacity
+  expectError (WideMerge.checkedAdd minimum minimum) .capacity
+  let fine ← requireOk (checkedTerms [⟨⟨1, 66⟩, ⟨1, 64⟩⟩])
+  let integer ← requireOk (checkedTerms [term 1 66 1])
+  expectError (WideMerge.checkedAdd integer fine) .capacity
+  expectError (WideMerge.checkedSub integer fine) .capacity
+  let full ← requireOk (checkedTerms ((List.range maxTerms).map fun index => term (2 * index + 1) 14 1))
+  let newKey ← requireOk (checkedTerms [term 0 0 1])
+  let cancelOne ← requireOk (checkedTerms [term 0 0 1, term 1 14 (-1)])
+  expectError (WideMerge.checkedAdd full newKey) .capacity
+  expectError (WideMerge.checkedSub full newKey) .capacity
+  let replaced ← requireOk (WideMerge.checkedAdd full cancelOne)
+  require (replaced.terms == term 0 0 1 :: full.terms.drop 1) "Term limit was applied before cancellation"
+
 private def exercise : IO Unit := do
+  exerciseMerge
   let z ← requireOk (WidePhase.checkedPhase 1 66)
   let conjugated ← requireOk (WidePhase.checkedConj z)
   require (conjugated.terms == [term (2 ^ 65 - 1) 66 (-1)]) "Wrong 65-bit reflected phase"
@@ -101,10 +128,16 @@ private def runOperation : List String → IO (Except Error WideScalar)
   | ["conjugate", path] => do
     let bytes ← readWire path
     pure ((decodeWideBytes bytes).bind WidePhase.checkedConj)
-  | ["multiply", left, right] => do
+  | [operation, left, right] => do
+    let perform := match operation with
+      | "multiply" => some WidePhase.checkedMul
+      | "add" => some WideMerge.checkedAdd
+      | "subtract" => some WideMerge.checkedSub
+      | _ => none
+    let some combine := perform | return .error .invalidWire
     let leftScalar := decodeWideBytes (← readWire left)
     let rightScalar := decodeWideBytes (← readWire right)
-    pure (do WidePhase.checkedMul (← leftScalar) (← rightScalar))
+    pure (do combine (← leftScalar) (← rightScalar))
   | _ => pure (.error .invalidWire)
 
 def main (args : List String) : IO UInt32 := do

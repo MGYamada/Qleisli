@@ -66,9 +66,19 @@ operand orders with independent rational arithmetic, including equal-key
 cancellation, half-turn sign changes and typed capacity refusals.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
+Wide addition and subtraction merge ordered supports using `phaseOrder`.
+This comparison uses leading binary positions and avoids a cross-product
+whose size depends on both exponents. The merge combines coefficients at an
+equal phase before narrowing and checks the support limit after cancellation.
+Lean proves that each operation returns the same value or typed refusal as the
+corresponding exact reference followed by wide validation. The optional native
+replay uses independent rational arithmetic and the GMP pilot's addition,
+with negated right-hand coefficients for the difference comparisons.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 The [wide denotation proof](../research/rinf-scalar-denotation/WideRuntime.lean)
 connects the executable signed constructor, conjugation of valid phases and
-sparse multiplication to the same fixed complex field as the production
+sparse arithmetic to the same fixed complex field as the production
 proof. The multiplication theorem follows both accumulator loops through
 insertion, coefficient replacement and cancellation. Two accepted wide byte
 messages denote the same value exactly when their bytes match. The QPTL audit
@@ -76,8 +86,8 @@ compiles the new proofs and checks their transitive axiom dependencies.
 
 The candidate `WideResult.checkOutput` accepts a proposed native response only
 after decoding its canonical bytes and matching the independently computed
-Lean terms. The denotation proof connects any accepted phase, conjugation or
-product reply to the exact complex result. The optional GMP replay submits the
+Lean terms. The denotation proof connects every accepted phase or arithmetic
+reply to the exact complex result. The optional GMP replay submits the
 actual Rust replies to this comparison and exercises incorrect, malformed and
 over-budget cases. The comparison recomputes the operation and runs in the
 research harness.

@@ -161,7 +161,7 @@ private theorem evaluateTerms_coefficient (phase : Phase) (value : Option Coeffi
       value.elim 0 coefficientEvaluation * phaseEvaluation (asPhase phase) := by
   cases value <;> simp [evaluateTerms, termEvaluation]
 
-private theorem mergedTerms_evaluation (fuel : Nat) (left right result : List Term)
+theorem mergedTerms_evaluation (fuel : Nat) (left right result : List Term)
     (merged : mergeReference fuel left right = .ok result) :
     evaluateTerms result = evaluateTerms left + evaluateTerms right := by
   induction fuel generalizing left right result with
@@ -233,7 +233,7 @@ private theorem subtractedCoefficient_evaluation (left right : Coefficient) (res
   have evaluated := addedCoefficient_evaluation _ _ _ subtracted
   simpa [coefficientEvaluation_eq, neg_div, sub_eq_add_neg] using evaluated
 
-private theorem subtractedTerms_evaluation (fuel : Nat) (left right result : List Term)
+theorem subtractedTerms_evaluation (fuel : Nat) (left right result : List Term)
     (subtracted : subtractReference fuel left right = .ok result) :
     evaluateTerms result = evaluateTerms left - evaluateTerms right := by
   induction fuel generalizing left right result with

@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add and subtract wide sparse scalars in Lean, with exact phase ordering,
+  typed refusal equivalence and proofs of the complex results (#823).
 - Check proposed wide arithmetic responses against the executable Lean
   reference and prove the complex meaning of accepted replies (#823).
 - Prove complex denotation for wide signed phases, conjugation and sparse

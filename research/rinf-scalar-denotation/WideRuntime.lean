@@ -2,6 +2,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 -/
 import CanonicalRuntime
+import WideMerge
 import WideResult
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
@@ -236,6 +237,18 @@ theorem checkedMul_evaluation (left right result : WideWire.WideScalar)
       have value := multiplyFold_evaluation _ _ _ _ folded
       simpa [evaluation, terms, evaluateTerms, termEvaluation] using value
 
+/-- Successful wide addition denotes complex addition. -/
+theorem checkedAdd_evaluation (left right result : WideWire.WideScalar)
+    (computed : WideMerge.checkedAdd left right = .ok result) :
+    evaluation result = evaluation left + evaluation right :=
+  mergedTerms_evaluation _ _ _ _ (WideMerge.checkedAdd_terms _ _ _ computed)
+
+/-- Successful wide subtraction denotes complex subtraction. -/
+theorem checkedSub_evaluation (left right result : WideWire.WideScalar)
+    (computed : WideMerge.checkedSub left right = .ok result) :
+    evaluation result = evaluation left - evaluation right :=
+  subtractedTerms_evaluation _ _ _ _ (WideMerge.checkedSub_terms _ _ _ computed)
+
 /-- An accepted external phase reply reproduces the exact input root and canonical bytes. -/
 theorem verifiedPhase_evaluation (numerator : Int) (exponent : Nat) (proposed : ByteArray)
     (result : WideWire.WideScalar)
@@ -259,11 +272,26 @@ theorem verifiedMul_evaluation (left right result : WideWire.WideScalar) (propos
   obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
   exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedMul_evaluation _ _ _ computed⟩
 
+/-- An accepted external sum reproduces the exact complex sum and canonical bytes. -/
+theorem verifiedAdd_evaluation (left right result : WideWire.WideScalar) (proposed : ByteArray)
+    (verified : WideResult.checkOutput (WideMerge.checkedAdd left right) proposed = .ok result) :
+    WideWire.encodeWideBytes result = proposed ∧ evaluation result = evaluation left + evaluation right := by
+  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
+  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedAdd_evaluation _ _ _ computed⟩
+
+/-- An accepted external difference reproduces the exact complex difference and canonical bytes. -/
+theorem verifiedSub_evaluation (left right result : WideWire.WideScalar) (proposed : ByteArray)
+    (verified : WideResult.checkOutput (WideMerge.checkedSub left right) proposed = .ok result) :
+    WideWire.encodeWideBytes result = proposed ∧ evaluation result = evaluation left - evaluation right := by
+  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
+  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedSub_evaluation _ _ _ computed⟩
+
 open Lean Elab.Command in
 run_cmd do
   let theorems := #[``checkedPhase_evaluation, ``checkedConj_evaluation, ``decoded_checkedConj_evaluation,
     ``decoded_evaluation_eq_iff_bytes, ``checkedMul_evaluation, ``verifiedPhase_evaluation,
-    ``verifiedConj_evaluation, ``verifiedMul_evaluation]
+    ``verifiedConj_evaluation, ``verifiedMul_evaluation, ``checkedAdd_evaluation, ``checkedSub_evaluation,
+    ``verifiedAdd_evaluation, ``verifiedSub_evaluation]
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
   for theoremName in theorems do
     for axiomName in ← collectAxioms theoremName do

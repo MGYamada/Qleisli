@@ -53,6 +53,13 @@ def product_wire(left, right):
     return wire((phase, coefficient) for phase, coefficient in terms.items() if coefficient)
 
 
+def merge_wire(left, right, sign):
+    terms = dict(left)
+    for phase, coefficient in right:
+        terms[phase] = terms.get(phase, Fraction(0)) + sign * coefficient
+    return wire((phase, coefficient) for phase, coefficient in terms.items() if coefficient)
+
+
 def invoke(binary, arguments, source=None):
     return subprocess.run([binary, *arguments], input=source, capture_output=True, timeout=30)
 
@@ -136,6 +143,64 @@ def compare_products(lean, rust, work):
     return {"sparse_products_in_both_orders": len(cases), "typed_product_refusals": len(refusals)}
 
 
+def compare_merges(lean, rust, work):
+    left_path = work / "merge-left.wire"
+    right_path = work / "merge-right.wire"
+    negative_path = work / "merge-negative.wire"
+    claim_path = work / "merge-claim.wire"
+    operands = [str(left_path), str(right_path)]
+    add = ["add", *operands]
+    subtract = ["subtract", *operands]
+    tiny = Fraction(1, 1 << 1_000_000)
+    wide = Fraction(2**65 + 1, 2**67)
+    full = [(Fraction(2 * i + 1, 2**14), Fraction(1)) for i in range(4096)]
+    replacement = [(Fraction(0), Fraction(1)), (Fraction(1, 2**14), Fraction(-1))]
+    cases = [
+        ([], []),
+        ([], [(wide, Fraction(-7))]),
+        ([(tiny, Fraction(1)), (wide, Fraction(5, 2))], [(wide, Fraction(-5, 2))]),
+        ([(Fraction(1, 8), Fraction(7, 4)), (wide, Fraction(3))],
+         [(tiny, Fraction(-1)), (Fraction(1, 8), Fraction(7, 4))]),
+    ]
+    rng = random.Random(860)
+    for exponent in (8, 65, 66, 129, 513):
+        keys = [Fraction(0), Fraction(1, 4), Fraction(2**(exponent - 2) + 1, 2**exponent)]
+        for _ in range(4):
+            left, right = ([(key, Fraction(rng.randrange(1, 17), 2**rng.randrange(8)))
+                            for key in rng.sample(keys, 2)] for _ in range(2))
+            cases.append((left, right))
+
+    def compare(left, right, check_sum=True, check_difference=True):
+        left_path.write_bytes(wire(left))
+        right_path.write_bytes(wire(right))
+        if check_sum:
+            expected = merge_wire(left, right, 1)
+            actual = checked_call(rust, add)
+            require_exact((checked_call(lean, add), actual), (expected, expected), "sparse sum")
+            verify_claim(lean, add, claim_path, actual)
+        if check_difference:
+            expected = merge_wire(left, right, -1)
+            negative_path.write_bytes(wire((phase, -value) for phase, value in right))
+            actual = checked_call(rust, ["add", str(left_path), str(negative_path)])
+            require_exact((checked_call(lean, subtract), actual), (expected, expected), "sparse difference")
+            verify_claim(lean, subtract, claim_path, actual)
+
+    for left, right in cases:
+        compare(left, right)
+        compare(right, left)
+    compare(full, replacement, check_difference=False)
+    compare(full, [(phase, -value) for phase, value in replacement], check_sum=False)
+
+    minimum = [(wide, Fraction(-(2**63)))]
+    left_path.write_bytes(wire(minimum))
+    right_path.write_bytes(wire(minimum))
+    expected = merge_wire(minimum, minimum, -1)
+    require_exact(checked_call(lean, subtract), expected, "minimum coefficient cancellation")
+    verify_claim(lean, subtract, claim_path, expected)
+    return {"sparse_sums": 2 * len(cases) + 1, "sparse_differences_via_gmp_add": 2 * len(cases) + 1,
+            "lean_minimum_coefficient_cancellations": 1}
+
+
 def compare(lean, rust, input_path, fixtures):
     claim_path = input_path.with_name("phase-claim.wire")
 
@@ -214,6 +279,8 @@ def compare(lean, rust, input_path, fixtures):
         (["construct", "66", "1"], wrong_sign, b"invalidwire"),
         (["conjugate", str(input_path)], exact_claim, b"invalidwire"),
         (["multiply", str(input_path), str(input_path)], exact_claim, b"invalidwire"),
+        (["add", str(input_path), str(input_path)], exact_claim, b"invalidwire"),
+        (["subtract", str(input_path), str(input_path)], exact_claim, b"invalidwire"),
         (["construct", "66", "1"], b"not a scalar wire\n", b"invalidwire"),
         (["construct", "1000001", "1"], exact_claim, b"capacity"),
     ]
@@ -236,7 +303,8 @@ def compare(lean, rust, input_path, fixtures):
         measurements[name] = round(statistics.median(elapsed), 6)
 
     products = compare_products(lean, rust, input_path.parent)
-    return {**products, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
+    merges = compare_merges(lean, rust, input_path.parent)
+    return {**products, **merges, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
             "rejected_proposed_results": len(rejected_outputs),
             "elapsed_medians_seconds": measurements, "binaries_sha256": {"lean": digest(lean), "gmp_pilot": digest(rust)}}
