@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Rehearse a v0.3.2 Linux archive built from the paired Rust CLI and Lean
+  kernel on Ubuntu 24.04, including a pinned GMP 6.3.0 build (#858, #860).
 - Add a standalone Lean experiment for Shor order-finding probabilities and
   its English proof under `experimental/shor/`.
 - Propose the v0.3.2 package, public pair and Pages criteria, and verify that
