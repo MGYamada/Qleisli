@@ -19,6 +19,8 @@ development milestones from the scope of their evidence.
   first-qubit and Bell execution directly from the extracted payload (#497).
 - Add a paired CLI build for distribution that selects the sibling Lean
   checker by its build-time size and SHA-256 (#497).
+- Record the exact final v0.3.1 crates.io payload and disable publication of
+  the Qleisli CLI crate on subsequent revisions (#300, #858).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
