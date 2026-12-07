@@ -21,19 +21,24 @@ from threading import Thread
 import tomllib
 from urllib.parse import quote, unquote, urlsplit
 
-from check_book import BookHTMLParser, URLBase, check_book, resolve_local
+from check_book import URLBase, check_book, resolve_local
 from check_distribution import clean_candidate
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, capture_context, envelope, require, write_json
+from stdlib_site import (
+    API_CHAPTER, NATIVE_PATHS, NATIVE_ROOT, TRANSFORM, parse, reference_format, verify_book_link,
+    verify_native_anchors,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 MOUNT = "/Qleisli/"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 RELEASE_DIR = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 RECEIPT = "release-site.json"
-API_CHAPTER = "reference/api-reference.html"
 STDLIB_ENTRY = "api/stdlib/index.html"
 QPTL_ENTRY = "api/qptl/index.html"
+V031_PAGES_COMMIT = "37f3cb7b62d62f92e3fa26517819357fb719cc37"
+V031_MANIFEST_SHA256 = "6cef6dd1055aa39d8b345a4bccddc806a1d94bd8f7b039b6a97a04208b867bb1"
 
 
 def file_digest(path):
@@ -132,8 +137,10 @@ def read_stdlib_reference(raw, expected_digest, identity, context):
             and hashlib.sha256(raw).hexdigest() == expected_digest,
             "stdlib API qualification differs from the producer digest")
     report = json_object(raw, "stdlib API qualification")
+    layout = reference_format(identity["product_version"])
     require(report.get("format") == "qleisli.stdlib-api-reference"
-            and type(report.get("version")) is int and report["version"] == 1
+            and type(report.get("version")) is int and report["version"] == (2 if layout == "html" else 1)
+            and ("markdown" not in report if layout == "html" else "html" not in report)
             and report.get("status") == "passed" and report.get("qualification") == "non-registry",
             "unknown or failed stdlib API qualification")
     require(report.get("product_version") == identity["product_version"]
@@ -142,41 +149,54 @@ def read_stdlib_reference(raw, expected_digest, identity, context):
     require(context is None or isinstance(report.get("package_report_sha256"), str)
             and SHA.fullmatch(report["package_report_sha256"]),
             "hosted stdlib API must identify its checked package report")
+    if layout == "html":
+        require(isinstance(report.get("qlidoc_index_sha256"), str) and SHA.fullmatch(report["qlidoc_index_sha256"])
+                and isinstance(report.get("tools"), dict)
+                and isinstance(report["tools"].get("qlidoc"), str) and SHA.fullmatch(report["tools"]["qlidoc"])
+                and isinstance(report.get("source_id"), str) and report["source_id"].startswith("sha256:")
+                and SHA.fullmatch(report["source_id"].removeprefix("sha256:")),
+                "native stdlib receipt must identify the qlidoc build, raw index and source bytes")
     return report
 
 
 def check_stdlib_qualification(qualification, expected_digest, files, identity, context):
     report = read_stdlib_reference(qualification.read_bytes(), expected_digest, identity, context)
-    require(files and report.get("markdown") == files, "stdlib API qualification has a different document inventory")
+    require(files and report.get(reference_format(identity["product_version"])) == files,
+            "stdlib API qualification has a different document inventory")
+    return report
 
 
-def build_book(source, markdown, stdlib, destination, site_path):
-    require("index.md" in stdlib and any(path.startswith("modules/") and path.endswith(".md") for path in stdlib),
-            "qlidoc Markdown needs an index and public module pages")
-    stdlib_source = source / "src/api/stdlib"
-    shutil.copytree(markdown, stdlib_source)
-    require(inventory(stdlib_source) == stdlib, "staged qlidoc Markdown differs from its input receipt")
+def build_book(source, stdlib_input, stdlib, destination, site_path, *, layout="markdown"):
+    native = layout == "html"
+    if not native:
+        require("index.md" in stdlib and any(path.startswith("modules/") and path.endswith(".md") for path in stdlib),
+                "qlidoc Markdown needs an index and public module pages")
+        stdlib_source = source / "src/api/stdlib"
+        shutil.copytree(stdlib_input, stdlib_source)
+        require(inventory(stdlib_source) == stdlib, "staged qlidoc Markdown differs from its input receipt")
     chapter = source / "src/reference/api-reference.md"
+    extension = "html" if native else "md"
     with chapter.open("x", encoding="utf-8") as output:
         output.write("# API Reference\n\n"
-                     "- [Qleisli standard library API](../api/stdlib/index.md)\n"
+                     f"- [Qleisli standard library API](../api/stdlib/index.{extension})\n"
                      "- [QPTL Lean API](../api/qptl/index.html)\n")
     summary_path = source / "src/SUMMARY.md"
     summary = summary_path.read_text(encoding="utf-8")
     heading = "\n# Language Reference\n"
     require(heading in summary, "Book summary has no Reference section")
-    chapters = ["", "- [API Reference](reference/api-reference.md)",
-                "  - [Qleisli standard library API](api/stdlib/index.md)"]
-    if "evidence.md" in stdlib:
-        chapters.append("    - [Verification records](api/stdlib/evidence.md)")
-    for name in stdlib:
-        if name.startswith("modules/") and name.endswith(".md"):
-            module = name.removeprefix("modules/")
-            source_page = f"source/{module}"
-            require(source_page in stdlib, f"missing qlidoc source listing: {source_page}")
-            title = module.removesuffix(".md").replace("/", "::")
-            chapters.extend((f"    - [{title}](api/stdlib/{quote(name)})",
-                             f"      - [Source](api/stdlib/{quote(source_page)})"))
+    chapters = ["", "- [API Reference](reference/api-reference.md)"]
+    if not native:
+        chapters.append("  - [Qleisli standard library API](api/stdlib/index.md)")
+        if "evidence.md" in stdlib:
+            chapters.append("    - [Verification records](api/stdlib/evidence.md)")
+        for name in stdlib:
+            if name.startswith("modules/") and name.endswith(".md"):
+                module = name.removeprefix("modules/")
+                source_page = f"source/{module}"
+                require(source_page in stdlib, f"missing qlidoc source listing: {source_page}")
+                title = module.removesuffix(".md").replace("/", "::")
+                chapters.extend((f"    - [{title}](api/stdlib/{quote(name)})",
+                                 f"      - [Source](api/stdlib/{quote(source_page)})"))
     summary_path.write_text(summary.replace(heading, heading + "\n".join(chapters) + "\n", 1), encoding="utf-8")
     settings = dict(os.environ, MDBOOK_OUTPUT__HTML__SITE_URL=site_path)
     build = subprocess.run(["mdbook", "build", str(source), "--dest-dir", str(destination)],
@@ -248,11 +268,8 @@ def check_release_payload(site, identity, witness):
     require(not errors, "\n".join(errors))
     chapter = site / API_CHAPTER
     require(chapter.is_file(), "missing API Reference chapter")
-    parsed = BookHTMLParser()
-    parsed.feed(chapter.read_text(encoding="utf-8"))
-    parsed.close()
     destinations = set()
-    for link in parsed.page.references:
+    for link in parse(chapter).references:
         if link.attribute != "href" or link.is_base:
             continue
         local = resolve_local(site, URLBase(chapter), link.target, prefix)
@@ -263,6 +280,8 @@ def check_release_payload(site, identity, witness):
             destinations.add(target)
     require({site / STDLIB_ENTRY, site / QPTL_ENTRY} <= destinations,
             "API Reference must link to both APIs in the same release")
+    if reference_format(identity["product_version"]) == "html":
+        verify_native_anchors(site, prefix)
     theorem_source(site, identity, witness)
     asset = (site / "api/qptl" / witness["asset"]).resolve()
     require(asset.is_relative_to(site / "api/qptl") and asset.is_file() and asset.stat().st_size > 0,
@@ -274,26 +293,35 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def check_release_mount(site, identity, witness, staging):
+def check_release_mount(site, identity, witness, staging, *, retained_v031=None):
     # Use a separate HTTP document root to reproduce the project Pages mount.
     http_root = staging / "http"
     mount = http_root / MOUNT.strip("/")
     mount.mkdir(parents=True)
     (mount / site.name).symlink_to(site, target_is_directory=True)
     handler = partial(QuietHandler, directory=str(http_root))
-    paths = ("index.html", API_CHAPTER, STDLIB_ENTRY, QPTL_ENTRY,
-             "api/qptl/" + witness["page"], "api/qptl/" + witness["asset"])
+    files = {"index.html", API_CHAPTER, STDLIB_ENTRY, QPTL_ENTRY,
+             "api/qptl/" + witness["page"], "api/qptl/" + witness["asset"]}
+    if reference_format(identity["product_version"]) == "html":
+        files.update(f"{NATIVE_ROOT}/{path}" for path in NATIVE_PATHS)
+    paths = {f"{site.name}/{path}": site / path for path in files}
+    if retained_v031 is not None:
+        (mount / retained_v031.name).symlink_to(retained_v031, target_is_directory=True)
+        deep_link = f"{NATIVE_ROOT}/{TRANSFORM}"
+        require("qft-public" in parse(retained_v031 / deep_link).anchors,
+                "missing retained v0.3.1 QFT declaration link")
+        paths[f"{retained_v031.name}/{deep_link}"] = retained_v031 / deep_link
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         thread = Thread(target=server.serve_forever)
         thread.start()
         try:
-            for path in paths:
+            for path, expected in sorted(paths.items()):
                 connection = HTTPConnection(*server.server_address, timeout=10)
                 try:
-                    url = f"{MOUNT}v{identity['product_version']}/{quote(path)}"
+                    url = f"{MOUNT}{quote(path)}"
                     connection.request("GET", url)
                     response = connection.getresponse()
-                    require(response.status == 200 and response.read() == (site / path).read_bytes(),
+                    require(response.status == 200 and response.read() == expected.read_bytes(),
                             f"wrong response at the project Pages mount: {url}")
                 finally:
                     connection.close()
@@ -310,7 +338,8 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
     require(output.name == f"v{identity['product_version']}", "release site output directory must match the version")
     require(not output.exists(), f"release Pages output already exists: {output}")
     stdlib_files = inventory(stdlib)
-    check_stdlib_qualification(stdlib_receipt, stdlib_sha256, stdlib_files, identity, context)
+    report = check_stdlib_qualification(stdlib_receipt, stdlib_sha256, stdlib_files, identity, context)
+    layout = reference_format(identity["product_version"])
     qptl_files, qptl_sha256 = read_qptl(root, qptl, qptl_record, identity, context)
     with tempfile.TemporaryDirectory(prefix="qleisli-release-site-", dir=output.parent) as temporary:
         staging = Path(temporary).resolve()
@@ -319,7 +348,12 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
         source = staging / "docs"
         shutil.copytree(root / "docs", source)
         shutil.copytree(root / "governance", staging / "governance")
-        build_book(source, stdlib, stdlib_files, site, prefix)
+        build_book(source, stdlib, stdlib_files, site, prefix, layout=layout)
+        if layout == "html":
+            native = site / NATIVE_ROOT
+            shutil.copytree(stdlib, native)
+            require(inventory(native) == stdlib_files, "staged native HTML differs from its input receipt")
+            verify_book_link(site / STDLIB_ENTRY, report["qlidoc_index_sha256"])
         shutil.copytree(qptl, site / "api/qptl")
         require(inventory(stdlib) == stdlib_files and inventory(site / "api/qptl") == qptl_files,
                 "release API inputs changed during assembly")
@@ -331,8 +365,8 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
                 "candidate changed during Pages assembly")
         require(file_digest(stdlib_receipt) == stdlib_sha256 and file_digest(qptl_record) == qptl_sha256,
                 "API receipts changed during Pages assembly")
-        inputs = {"stdlib-markdown": stdlib_sha256, "qptl-html": qptl_sha256}
-        write_json(site / RECEIPT, dict(format="qleisli.release-site", version=1, candidate=identity,
+        inputs = {f"stdlib-{layout}": stdlib_sha256, "qptl-html": qptl_sha256}
+        write_json(site / RECEIPT, dict(format="qleisli.release-site", version=2 if layout == "html" else 1, candidate=identity,
                                         inputs=inputs, witness=witness, files=inventory(site)))
         require(not output.exists(), f"release Pages output already exists: {output}")
         site.rename(output)
@@ -344,14 +378,23 @@ def check_retained_release(root, manifest_sha256=None):
     require(manifest_sha256 is None or hashlib.sha256(raw).hexdigest() == manifest_sha256,
             "release manifest differs from the approved input")
     receipt = json_object(raw, "retained release site")
-    envelope(receipt, "release-site", {"candidate", "inputs", "witness", "files"})
+    release_version = root.name.removeprefix("v")
+    require(RELEASE_DIR.fullmatch(root.name), f"wrong retained release identity: {root}")
+    layout = reference_format(release_version)
+    fields = {"candidate", "inputs", "witness", "files"}
+    if layout == "markdown":
+        envelope(receipt, "release-site", fields)
+    else:
+        require(receipt.keys() == {"format", "version", *fields}
+                and receipt["format"] == "qleisli.release-site" and type(receipt["version"]) is int
+                and receipt["version"] == 2, "release-site: unknown native HTML format/version")
     inputs = receipt["inputs"]
-    require(isinstance(inputs, dict) and inputs.keys() == {"stdlib-markdown", "qptl-html"}
+    require(isinstance(inputs, dict) and inputs.keys() == {f"stdlib-{layout}", "qptl-html"}
             and all(isinstance(value, str) and SHA.fullmatch(value) for value in inputs.values()),
             "invalid API input identities in release manifest")
     identity = receipt["candidate"]
     require(type(identity) is dict and identity.keys() == {"product_version", "commit", "tree"}
-            and root.name == f"v{identity['product_version']}" and RELEASE_DIR.fullmatch(root.name)
+            and release_version == identity["product_version"]
             and all(type(identity[key]) is str and COMMIT.fullmatch(identity[key]) for key in ("commit", "tree")),
             f"wrong retained release identity: {root}")
     require(files == receipt["files"] and {API_CHAPTER, STDLIB_ENTRY, QPTL_ENTRY} <= files.keys(),
@@ -373,16 +416,25 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
     require({"index.html", "404.html"} <= root_files.keys(), "missing main Book entry pages")
     require(not any(RELEASE_DIR.fullmatch(path.name) for path in book.iterdir()),
             "main Book may not supply versioned directories")
+    retained_releases = [] if retained is None else [
+        folder for folder in sorted(retained.iterdir()) if RELEASE_DIR.fullmatch(folder.name)
+    ]
+    require(release is None or RELEASE_DIR.fullmatch(release.name), "expected a versioned Pages release directory")
+    new_native = release is not None and reference_format(release.name[1:]) == "html"
+    needs_baseline = new_native or any(reference_format(folder.name[1:]) == "html" for folder in retained_releases)
+    if needs_baseline:
+        require(any(folder.name == "v0.3.1" for folder in retained_releases),
+                "native Pages release requires the published v0.3.1 baseline")
     with tempfile.TemporaryDirectory(prefix="qleisli-pages-", dir=output.parent) as temporary:
-        staged = Path(temporary) / "full-site"
+        staging = Path(temporary).resolve()
+        staged = staging / "full-site"
         shutil.copytree(book, staged)
         require(inventory(staged) == root_files, "main Book changed during staging")
-        if retained is not None:
-            for folder in sorted(retained.iterdir()):
-                if RELEASE_DIR.fullmatch(folder.name):
-                    record = check_retained_release(folder)
-                    shutil.copytree(folder, staged / folder.name)
-                    require(check_retained_release(staged / folder.name) == record, "release changed during retention")
+        for folder in retained_releases:
+            expected = V031_MANIFEST_SHA256 if needs_baseline and folder.name == "v0.3.1" else None
+            record = check_retained_release(folder, expected)
+            shutil.copytree(folder, staged / folder.name)
+            require(check_retained_release(staged / folder.name, expected) == record, "release changed during retention")
         if release is not None:
             record = check_retained_release(release, release_manifest_sha256)
             target = staged / release.name
@@ -391,15 +443,18 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
             else:
                 shutil.copytree(release, target)
                 require(check_retained_release(target) == record, "release changed during staging")
+            if new_native:
+                check_release_mount(target, record["candidate"], record["witness"], staging,
+                                    retained_v031=staged / "v0.3.1")
         require(not output.exists(), f"Pages output already exists: {output}")
         staged.rename(output)
 
 
-def rehearse(book, release, manifest_sha256):
+def rehearse(book, release, manifest_sha256, *, baseline=None):
     with tempfile.TemporaryDirectory(prefix="qleisli-pages-rehearsal-") as temporary:
         work = Path(temporary).resolve()
         published = work / "published"
-        compose(book, None, release, published, release_manifest_sha256=manifest_sha256)
+        compose(book, baseline, release, published, release_manifest_sha256=manifest_sha256)
         next_book = work / "next-book"
         shutil.copytree(book, next_book)
         index = next_book / "index.html"
@@ -412,7 +467,8 @@ def rehearse(book, release, manifest_sha256):
         require((refreshed / "index.html").read_bytes() == index.read_bytes()
                 and (published / "index.html").read_bytes() == first_index,
                 "next main Book did not replace the root independently of the release")
-        check_release_mount(retained, receipt["candidate"], receipt["witness"], work)
+        previous = refreshed / "v0.3.1" if reference_format(receipt["candidate"]["product_version"]) == "html" else None
+        check_release_mount(retained, receipt["candidate"], receipt["witness"], work, retained_v031=previous)
 
 
 def main():
@@ -440,6 +496,7 @@ def main():
     trial.add_argument("--book", type=Path, required=True)
     trial.add_argument("--release", type=Path, required=True)
     trial.add_argument("--release-manifest-sha256", required=True)
+    trial.add_argument("--retained", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "record-qptl":
@@ -448,7 +505,7 @@ def main():
             assemble(args.root, args.stdlib, args.stdlib_receipt, args.stdlib_sha256, args.qptl, args.qptl_record,
                      dict(page=args.theorem_page, theorem=args.theorem, asset=args.qptl_asset), args.output)
         elif args.command == "rehearse":
-            rehearse(args.book, args.release, args.release_manifest_sha256)
+            rehearse(args.book, args.release, args.release_manifest_sha256, baseline=args.retained)
         else:
             compose(args.book, args.retained, args.release, args.output,
                     release_manifest_sha256=args.release_manifest_sha256)

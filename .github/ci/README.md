@@ -498,6 +498,21 @@ the current Pages mirror. The release-site artifact supplies the verified
 input for the separately qualified release promotion. Ordinary main pushes
 carry forward the retained releases alongside the moving root Book.
 
+Starting with 0.3.2, the stdlib reference producer stages the native qlidoc
+HTML with the search, source and verification pages. The producer binds the
+rendered inventory to the candidate, checked std and exact qlidoc executable.
+Its receipt records the original qlidoc index hash and the published index
+with the link back to the version's Book. The versioned Book links to the
+native reference and the existing QPTL API through its API Reference chapter.
+The version 2 site receipt uses the `stdlib-html` input. The published
+0.3.1 receipt continues to use version 1 and `stdlib-markdown`.
+
+The mixed-site rehearsal reads the published 0.3.1 baseline from the fixed
+Pages commit and verifies its manifest and every retained file. It serves
+the assembled versions together under `/Qleisli/` and checks the native
+search assets, declaration links and source and proof targets, along with
+the existing 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+
 ## Native comparisons (#206)
 
 The native-acceptance task also replays the frozen 799 artifact/request pairs

@@ -13,6 +13,7 @@ from check_ratification_packet import PacketError
 from stage_stdlib_api import (
     document, public_declarations, signature, source_id, verify_stdlib_markdown, verify_v031_docproof,
 )
+from stdlib_site import BOOK_LINK, add_book_link, verify_book_link
 
 
 class StdlibReference(unittest.TestCase):
@@ -133,6 +134,18 @@ class StdlibReference(unittest.TestCase):
             self.write("index.md", "rendered bytes changed\n")
             with self.assertRaisesRegex(PacketError, "mismatched qlidoc output inventory"):
                 stage_document()
+
+    def test_html_index_preserves_the_qualified_qlidoc_bytes(self):
+        self.write("index.html", "<h1>Standard library</h1>\n<main>Native reference</main>\n")
+        index = self.output / "index.html"
+        raw = file_digest(index)
+        self.assertEqual(add_book_link(index), raw)
+        verify_book_link(index, raw)
+        with self.assertRaisesRegex(PacketError, "unexpected qlidoc stdlib index"):
+            add_book_link(index)
+        index.write_bytes(index.read_bytes().replace(BOOK_LINK, BOOK_LINK + b"<p>Unexpected change</p>"))
+        with self.assertRaisesRegex(PacketError, "differs from the qlidoc index"):
+            verify_book_link(index, raw)
 
 
 if __name__ == "__main__":
