@@ -40,4 +40,35 @@ startup record.
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 [#860](https://github.com/MGYamada/Qleisli/issues/860)
 
+## Assemble and rehearse the paired archive
+
+Stage the compiler built with the packaged checker feature and its matching
+native kernel under `bin/`. Measure both executable digests from the trusted
+build record. Include Qleisli `LICENSE` and `NOTICE` under
+`share/licenses/Qleisli/`, Lean's runtime `LICENSE` under `share/licenses/Lean/`,
+and GMP `COPYINGv2`, `COPYINGv3` and `COPYING.LESSERv3` under
+`share/licenses/GMP/`. Include any additional notices required by the build.
+Keep the full clean source checkout used by the build and the approved host
+policy available.
+
+```sh
+python3 scripts/rehearse_linux_package.py --source-root "$checked_source" \
+  --payload "$staged_prefix" --output-directory "$output_directory" \
+  --policy "$reviewed_baseline" --policy-sha256 "$trusted_baseline_digest" \
+  --cli-sha256 "$checked_cli_digest" --checker-sha256 "$checked_kernel_digest" \
+  > "$rehearsal_record"
+```
+
+The tool writes a versioned `.tar.gz` after reading back its inventory,
+checking the extracted GNU ELF startup closure and exercising the extracted
+executables. It checks the kernel's product identity with a retained caller
+request, runs the first-qubit source with an empty home, and verifies that a
+missing packaged checker cannot be replaced through the environment. The
+receipt records the archive hash and size, source commit and tree, std source
+manifest hash, installed files and observations. Keep build provenance,
+GMP link inputs and the independent runtime and offline observations with that
+receipt for release qualification. [#497](https://github.com/MGYamada/Qleisli/issues/497)
+[#700](https://github.com/MGYamada/Qleisli/issues/700)
+[#858](https://github.com/MGYamada/Qleisli/issues/858)
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

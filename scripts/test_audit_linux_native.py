@@ -10,12 +10,14 @@ import platform
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from audit_linux_native import (
     EXECUTABLES, GMP_NAME, GMP_PATH, LOADER_NAME, RUNPATH, TARGET, audit,
     file_record, parse_elf, parse_startup, read_policy, run,
 )
-from check_distribution import DistributionError, digest
+from check_distribution import DistributionError, File, digest, extract_checked, read_archive
+from rehearse_linux_package import LICENSES, REQUEST, capture_payload, rehearse, write_archive
 
 
 class LinuxAuditParsingTests(unittest.TestCase):
@@ -71,6 +73,48 @@ class LinuxAuditParsingTests(unittest.TestCase):
         raw = json.dumps(policy).encode()
         with self.assertRaisesRegex(DistributionError, "invalid OS library identity"):
             read_policy(raw, digest(raw))
+
+
+class LinuxPackageTests(unittest.TestCase):
+    def test_requires_pinned_executables_and_the_actual_qleisli_notice(self):
+        with tempfile.TemporaryDirectory(prefix="qleisli-payload-input-") as temporary:
+            root = Path(temporary)
+            staging = root / "stage"
+            files = {name: b"license text" for name in LICENSES}
+            files.update({EXECUTABLES[0]: b"compiler", EXECUTABLES[1]: b"checker"})
+            for name in ("LICENSE", "NOTICE"):
+                (root / name).write_bytes(name.encode())
+                files[f"share/licenses/Qleisli/{name}"] = name.encode()
+            for name, data in files.items():
+                path = staging / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            cli_hash, kernel_hash = (digest(files[name]) for name in EXECUTABLES)
+            captured = capture_payload(root, staging, cli_hash, kernel_hash)
+            self.assertEqual({name: item.data for name, item in captured.items()}, files)
+            with self.assertRaisesRegex(DistributionError, "executable bytes differ"):
+                capture_payload(root, staging, kernel_hash, cli_hash)
+            (staging / "share/licenses/Qleisli/NOTICE").write_bytes(b"different")
+            with self.assertRaisesRegex(DistributionError, "NOTICE differs"):
+                capture_payload(root, staging, cli_hash, kernel_hash)
+
+    def test_archive_is_deterministic_and_retains_modes(self):
+        with tempfile.TemporaryDirectory(prefix="qleisli-paired-archive-") as temporary:
+            root = Path(temporary)
+            prefix = "qleisli-0.3.2-x86_64-unknown-linux-gnu"
+            files = {EXECUTABLES[0]: File(b"compiler", 0o755), EXECUTABLES[1]: File(b"checker", 0o755),
+                     "share/licenses/Qleisli/LICENSE": File(b"license", 0o644)}
+            left, right = root / "first.tar.gz", root / "second.tar.gz"
+            write_archive(left, prefix, files)
+            write_archive(right, prefix, dict(reversed(list(files.items()))))
+            self.assertEqual(left.read_bytes(), right.read_bytes())
+            expanded = root / "expanded"
+            extract_checked(read_archive(left, prefix, expected=files), expanded)
+            self.assertEqual({name: file_record(expanded / name)[0]["mode"] for name in files},
+                             {name: item.mode for name, item in files.items()})
+            changed = dict(files, **{EXECUTABLES[1]: File(b"changed", 0o755)})
+            with self.assertRaisesRegex(DistributionError, "tracked bytes changed"):
+                read_archive(left, prefix, expected=changed)
 
 
 @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64", "native x86_64 Linux only")
@@ -129,6 +173,43 @@ class NativeStartupAuditTests(unittest.TestCase):
             self.assertEqual(report["startup"][executable]["libm.so.6"]["path"], self.libraries["libm.so.6"]["path"])
             self.assertNotIn("libm.so.6", report["declared_images"][executable]["needed"])
         self.assertIn("libm.so.6", report["declared_images"][GMP_PATH]["needed"])
+
+    def test_audits_the_pair_and_gmp_from_the_extracted_archive(self):
+        names = (*EXECUTABLES, GMP_PATH)
+        files = {name: File((self.payload / name).read_bytes(), file_record(self.payload / name)[0]["mode"])
+                 for name in names}
+        prefix = "qleisli-0.3.2-x86_64-unknown-linux-gnu"
+        archive = self.payload.parent / f"{prefix}.tar.gz"
+        write_archive(archive, prefix, files)
+        extracted = self.payload.parent / prefix
+        extract_checked(read_archive(archive, prefix, expected=files), extracted)
+        raw = json.dumps(self.policy).encode()
+        report = audit(extracted, raw, digest(raw), readelf=self.readelf)
+        self.assertEqual(set(report["startup"]), set(EXECUTABLES))
+        self.assertTrue(all(report["startup"][name][GMP_NAME]["location"] == "payload" for name in EXECUTABLES))
+
+    def test_failed_first_use_leaves_no_archive_in_output_directory(self):
+        source = self.payload.parent / "source"
+        output = self.payload.parent / "output"
+        (source / "stdlib").mkdir(parents=True)
+        (source / REQUEST).parent.mkdir(parents=True)
+        output.mkdir()
+        (source / "Cargo.toml").write_text('[package]\nversion = "0.3.2"\n', encoding="utf-8")
+        (source / "stdlib/Qlirgo.toml").write_text('[qrate]\nversion = "0.3.2"\n', encoding="utf-8")
+        checkout = Path(__file__).resolve().parents[1]
+        (source / REQUEST).write_bytes((checkout / REQUEST).read_bytes())
+        for name in ("LICENSE", "NOTICE"):
+            (source / name).write_bytes(name.encode())
+        for name in (*LICENSES, "share/licenses/Qleisli/LICENSE", "share/licenses/Qleisli/NOTICE"):
+            path = self.payload / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(path.name.encode())
+        raw = json.dumps(self.policy).encode()
+        cli_hash, kernel_hash = (file_record(self.payload / name)[0]["sha256"] for name in EXECUTABLES)
+        with patch("rehearse_linux_package.clean_candidate", return_value={"commit": "a" * 40}):
+            with self.assertRaisesRegex(ValueError, "native response protocol"):
+                rehearse(source, self.payload, output, raw, digest(raw), cli_hash, kernel_hash)
+        self.assertEqual(list(output.iterdir()), [])
 
     def test_audits_the_startup_closure_for_a_payload_without_a_shared_gmp(self):
         self.policy["gmp"] = None
