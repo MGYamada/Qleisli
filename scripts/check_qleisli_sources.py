@@ -181,7 +181,7 @@ def audit_behavior(check):
     return outcomes
 
 
-def audit_embedded_std(binary, sha, kernel, compiler, companion, env, std):
+def _probe_embedded_std(binary, sha, kernel, compiler, companion, env, std):
     with tempfile.TemporaryDirectory(prefix="qleisli-audit-embedded-std-") as temporary:
         project = Path(temporary)
         for name in ("src", "tests", "docs"):
@@ -191,7 +191,18 @@ def audit_embedded_std(binary, sha, kernel, compiler, companion, env, std):
         (project / "src/main.qli").write_text(CONSUMER, encoding="utf-8")
         checked = tool_result(binary, ["check", "--manifest-path", str(manifest)],
                               "qlirgo", 2, "check", sha, compiler, companion, env)
-        return check_bundled_std(checked, compiler, std["files"], std["manifest_sha256"], kernel)
+        effective_std = check_bundled_std(checked, compiler, std["files"], std["manifest_sha256"], kernel)
+        requests = checked["native_decisions"].get("requests_checked")
+        require(type(checked.get("source_count")) is int and checked["source_count"] == 1
+                and type(requests) is int and requests > 0,
+                "the nonempty bundled std consumer made no native request")
+        return effective_std, requests
+
+
+def audit_embedded_std(binary, sha, kernel, compiler, companion, env, std):
+    """Return the bundled std identity for the reference producer."""
+    effective_std, _ = _probe_embedded_std(binary, sha, kernel, compiler, companion, env, std)
+    return effective_std
 
 
 def audit_maintained(root, binaries, kernel, companion, linter):
@@ -213,8 +224,8 @@ def audit_maintained(root, binaries, kernel, companion, linter):
     outcomes = [dict(project, **check((root / project["manifest"]).parent,
                                       root / project["source_root"], project["files"])) for project in projects]
     probes = audit_behavior(check)
-    effective_std = audit_embedded_std(binaries / "qlirgo", tool_shas["qlirgo"], kernel,
-                                       compiler, companion, environment, projects[0])
+    effective_std, native_requests = _probe_embedded_std(
+        binaries / "qlirgo", tool_shas["qlirgo"], kernel, compiler, companion, environment, projects[0])
     require(projects == maintained_projects(root), "maintained Qleisli files changed during lint and format checks")
     require(file_digest(kernel) == kernel_sha and all(file_digest(binaries / name) == sha for name, sha in tool_shas.items()),
             "paired tools or checker changed during the audit")
@@ -224,7 +235,7 @@ def audit_maintained(root, binaries, kernel, companion, linter):
                 std_manifest_sha256=file_digest(root / "stdlib/Qlirgo.toml"),
                 scope=["stdlib", "examples"], excluded=["corpus", "tests/fixtures", "generated sources outside the maintained projects"],
                 status="passed" if success else "failed", projects=outcomes, probes=probes,
-                effective_std=effective_std)
+                effective_std=effective_std, std_probe_native_requests=native_requests)
 
 
 def selected_pair(root, *, approved_release=False):
