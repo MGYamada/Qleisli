@@ -178,19 +178,18 @@ struct PatternBinding<'a, 'c, 'p> {
 }
 impl BindingContext<Pattern> for PatternBinding<'_, '_, '_> {
     type Value = Value;
-    type Size = u32;
     type Error = CompileError;
 
     fn linear(&self, value: &Value) -> bool {
         value.owns_quantum()
     }
 
-    fn pattern_type<'v>(&self, value: &'v Value) -> Cow<'v, Ty> {
+    fn matches_shape(&self, value: &Value, arity: usize) -> bool {
         match value {
-            Value::Quantum(_, ty) | Value::Enumeration(ty, _) | Value::Record(ty, _) => {
-                Cow::Borrowed(ty)
-            }
-            _ => Cow::Owned(value.ty()),
+            Value::Unit => arity == 0,
+            Value::Pair(..) => arity == 2,
+            Value::Tuple(fields) => arity != 0 && fields.len() == arity,
+            _ => false,
         }
     }
 
@@ -251,7 +250,13 @@ impl BindingContext<Pattern> for PatternBinding<'_, '_, '_> {
         )
     }
 
-    fn shape_error(&self, span: Span, arity: usize, value: &Value, actual: &Ty) -> CompileError {
+    fn shape_error(&self, span: Span, arity: usize, value: &Value) -> CompileError {
+        let actual = match value {
+            Value::Quantum(_, ty) | Value::Enumeration(ty, _) | Value::Record(ty, _) => {
+                Cow::Borrowed(ty)
+            }
+            _ => Cow::Owned(value.ty()),
+        };
         let help = if matches!(value, Value::Quantum(..)) {
             "; help: a quantum register is one owner; call `split` to obtain its immediate product fields, then split any nested register separately"
         } else {

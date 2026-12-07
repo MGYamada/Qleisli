@@ -4,8 +4,6 @@
 //! neither creates a second pattern tree nor changes lexical binder identities.
 
 use super::ast::{Ident, Pattern, PatternKind, Span};
-use super::types::Type;
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 /// Claim one unchanged spelling using the caller's existing key representation
@@ -72,11 +70,10 @@ impl PatternView for Pattern {
 /// consumer. The shared traversal selects the wildcard/name/shape judgments.
 pub(super) trait BindingContext<P: PatternView> {
     type Value;
-    type Size: Clone;
     type Error;
 
     fn linear(&self, value: &Self::Value) -> bool;
-    fn pattern_type<'v>(&self, value: &'v Self::Value) -> Cow<'v, Type<Self::Size>>;
+    fn matches_shape(&self, value: &Self::Value, arity: usize) -> bool;
     fn consume_fields(&mut self, value: Self::Value) -> Vec<Self::Value>;
     fn bind_name(
         &mut self,
@@ -86,17 +83,11 @@ pub(super) trait BindingContext<P: PatternView> {
     ) -> Result<(), Self::Error>;
     fn wildcard_error(&self, span: Span) -> Self::Error;
     fn duplicate_error(&self, span: Span) -> Self::Error;
-    fn shape_error(
-        &self,
-        span: Span,
-        arity: usize,
-        value: &Self::Value,
-        actual: &Type<Self::Size>,
-    ) -> Self::Error;
+    fn shape_error(&self, span: Span, arity: usize, value: &Self::Value) -> Self::Error;
 }
 
 /// Bind one already typed value in source order using the caller's existing
-/// duplicate-name scope. No payload type is rebuilt for a wildcard or name.
+/// duplicate-name scope. Payload types are only needed for shape diagnostics.
 pub(super) fn bind<P, C>(
     pattern: &P,
     value: C::Value,
@@ -120,16 +111,14 @@ where
             context.bind_name(name, span, value)?;
         }
         Node::Tuple(patterns, span) => {
-            let actual = context.pattern_type(&value);
-            if actual.pattern_fields(patterns.len()).is_none() {
-                return Err(context.shape_error(span, patterns.len(), &value, &actual));
+            if !context.matches_shape(&value, patterns.len()) {
+                return Err(context.shape_error(span, patterns.len(), &value));
             }
             if patterns.is_empty() {
                 // The shared shape check established ordinary Unit, never Q
                 // or an empty tuple. Earlier expression effects stay intact.
                 return Ok(());
             }
-            drop(actual);
             let fields = context.consume_fields(value);
             for (pattern, field) in patterns.iter().zip(fields) {
                 bind(pattern, field, names, context)?;
