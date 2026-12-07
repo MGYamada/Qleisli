@@ -40,6 +40,36 @@ class CIProfiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown profile"):
             check_needs(self.needs("smoke"), head)
 
+    def test_source_push_followed_by_changelog_push_keeps_executable_checks(self):
+        from ci_profiles import smoke_plan
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+            git("init", "--quiet")
+            git("config", "user.email", "ci-fixture@example.invalid")
+            git("config", "user.name", "CI fixture")
+            git("config", "commit.gpgsign", "false")
+            git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+            base = git("rev-parse", "HEAD")
+            for path, content in [("src/lib.rs", "pub const READY: bool = true;\n"),
+                                  ("CHANGELOG.md", "# Changelog\n\n- Record the change.\n")]:
+                with self.subTest(path=path):
+                    target = root / path
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(content)
+                    git("add", "--", path)
+                    git("commit", "--quiet", "-m", path)
+                    head = git("rev-parse", "HEAD")
+                    event = {"repository": {"full_name": "MGYamada/Qleisli"}, "before": base}
+                    report = smoke_plan(root, "push", event, head, "refs/heads/work")
+                    self.assertEqual((report["base"], report["head"]), (base, head))
+                    self.assertEqual((report["profile"], report["proof_lane"]), ("smoke", "source-and-qptl"))
+                    base = head
+
     def test_only_explicit_descriptive_documents_and_publication_records_are_light(self):
         for path in self.policy["documentation_only"] + [
             "tests/fixtures/releases/v0.2.5/publication.json",
