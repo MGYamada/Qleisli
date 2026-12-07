@@ -52,8 +52,11 @@ the resulting static archive for the pinned Lean checker. It binds the Rust
 CLI to the built checker and verifies the first-use operations from the
 expanded package. The retained evidence records the exact source identity,
 toolchain versions, Mach-O load commands, GMP input and checker symbols,
-and the package receipt. Each runner retains a versioned unsigned rehearsal
-package when its own checks pass. Use the reviewed build and installer inputs
+and the package receipt. Each runner uses its installed macOS version as the
+deployment target for this build and verifies the images' recorded minimum
+versions. This evidence describes the runner used for the rehearsal. Each
+runner retains a versioned unsigned package when its own checks pass. Use
+the reviewed build and installer inputs
 separately for the manual signing and notarization rehearsal.
 [GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 [#497](https://github.com/MGYamada/Qleisli/issues/497)

@@ -14,7 +14,9 @@ runs:
         test "$GITHUB_REF" = "$expected_ref"
         work="$RUNNER_TEMP/macos-paired-rehearsal"
         mkdir -p "$work"/{evidence,gmp,output,stage}
-        printf 'QLEISLI_MAC_REHEARSAL=%s\nQLEISLI_MAC_TARGET=%s\n' "$work" "$target" >> "$GITHUB_ENV"
+        deployment="$(sw_vers -productVersion)"
+        printf 'QLEISLI_MAC_REHEARSAL=%s\nQLEISLI_MAC_TARGET=%s\nMACOSX_DEPLOYMENT_TARGET=%s\n' \
+          "$work" "$target" "$deployment" >> "$GITHUB_ENV"
     - uses: ./.github/actions/rust-toolchain
       with:
         toolchain: '1.99.1'
@@ -66,6 +68,31 @@ runs:
           otool -L "$work/stage/"*
           otool -l "$work/stage/"*
         } > "$work/evidence/build-and-macho.txt"
+        python3 - "$work/stage/qleisli" "$checker" <<'PYLINK' > "$work/evidence/deployment.json"
+        import json
+        import os
+        from pathlib import Path
+        import re
+        import subprocess
+        import sys
+
+        def version(value):
+            fields = tuple(map(int, value.split(".")))
+            return fields + (0,) * (3 - len(fields))
+
+        deployment = os.environ["MACOSX_DEPLOYMENT_TARGET"]
+        images = {}
+        for name in sys.argv[1:]:
+            source = Path(name)
+            commands = subprocess.check_output(["otool", "-l", source], text=True)
+            values = re.findall(r"(?m)^\s*minos ([0-9]+(?:\.[0-9]+){1,2})\s*$", commands)
+            if len(values) != 1 or version(values[0]) > version(deployment):
+                raise SystemExit(f"{source.name}: invalid minimum macOS version for rehearsal {deployment}: {values}")
+            images[source.name] = values[0]
+        if version(images["qleisli-kernel"]) != version(deployment):
+            raise SystemExit("Lean checker did not use the declared rehearsal deployment target")
+        print(json.dumps({"runner_deployment_target": deployment, "image_minimum_macos": images}, indent=2))
+        PYLINK
         if otool -L "$checker" | grep -E 'libgmp.*\.dylib'; then
           echo 'The checker must use the staged static GMP input in this rehearsal.' >&2
           exit 1
