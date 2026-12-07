@@ -78,8 +78,10 @@ class SourceChecksTests(unittest.TestCase):
             'test_refresh_current_proof_records', 'test_check_release_ready',
             'test_measure_ci', 'test_run_native_ci', 'test_native_driver_bundle', 'test_package_lean_kernel',
             'test_archive_lean_kernel', 'test_run_kernel_tests')]
-        expected[expected.index(['python3', 'scripts/test_check_release_ready.py'])].append(
-            'SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts')
+        expected[expected.index(['python3', 'scripts/test_check_release_ready.py'])].extend((
+            'SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts',
+            'SyntheticRelease.test_v032_approval_binds_the_exact_candidate_and_review',
+        ))
         self.assertEqual(commands, expected)
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
         changes = workflow.split('  changes:\n')[1].split('  check-rust:\n')[0]
