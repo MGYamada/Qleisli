@@ -2,7 +2,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 -/
 import CanonicalRuntime
-import WidePhase
+import WideResult
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 
@@ -236,10 +236,34 @@ theorem checkedMul_evaluation (left right result : WideWire.WideScalar)
       have value := multiplyFold_evaluation _ _ _ _ folded
       simpa [evaluation, terms, evaluateTerms, termEvaluation] using value
 
+/-- An accepted external phase reply reproduces the exact input root and canonical bytes. -/
+theorem verifiedPhase_evaluation (numerator : Int) (exponent : Nat) (proposed : ByteArray)
+    (result : WideWire.WideScalar)
+    (verified : WideResult.checkOutput (WidePhase.checkedPhase numerator exponent) proposed = .ok result) :
+    WideWire.encodeWideBytes result = proposed ∧ evaluation result = dyadicPhase numerator exponent := by
+  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
+  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedPhase_evaluation _ _ _ computed⟩
+
+/-- An accepted external conjugation of a wire input reproduces complex conjugation and canonical bytes. -/
+theorem verifiedConj_evaluation (input proposed : ByteArray) (scalar result : WideWire.WideScalar)
+    (decoded : WideWire.decodeWideBytes input = .ok scalar)
+    (verified : WideResult.checkOutput (WidePhase.checkedConj scalar) proposed = .ok result) :
+    WideWire.encodeWideBytes result = proposed ∧ evaluation result = (starRingEnd ℂ) (evaluation scalar) := by
+  obtain ⟨computed, decodedOutput⟩ := WideResult.checkOutput_sound _ _ _ verified
+  exact ⟨(WideWire.decodeWideBytes_sound _ _ decodedOutput).1, decoded_checkedConj_evaluation _ _ _ decoded computed⟩
+
+/-- An accepted external product reproduces the exact complex product and canonical bytes. -/
+theorem verifiedMul_evaluation (left right result : WideWire.WideScalar) (proposed : ByteArray)
+    (verified : WideResult.checkOutput (WidePhase.checkedMul left right) proposed = .ok result) :
+    WideWire.encodeWideBytes result = proposed ∧ evaluation result = evaluation left * evaluation right := by
+  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
+  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedMul_evaluation _ _ _ computed⟩
+
 open Lean Elab.Command in
 run_cmd do
   let theorems := #[``checkedPhase_evaluation, ``checkedConj_evaluation, ``decoded_checkedConj_evaluation,
-    ``decoded_evaluation_eq_iff_bytes, ``checkedMul_evaluation]
+    ``decoded_evaluation_eq_iff_bytes, ``checkedMul_evaluation, ``verifiedPhase_evaluation,
+    ``verifiedConj_evaluation, ``verifiedMul_evaluation]
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
   for theoremName in theorems do
     for axiomName in ← collectAxioms theoremName do

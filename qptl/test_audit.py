@@ -44,7 +44,7 @@ def check_runtime_scalar_denotation(kernel: Path):
             search.append(existing)
         environment = os.environ | {"LEAN_PATH": os.pathsep.join(search)}
         model_dir = Path("research/rinf-scalar-proof")
-        for module in ("ScalarModel", "WideWire", "WidePhase"):
+        for module in ("ScalarModel", "WideWire", "WidePhase", "WideResult"):
             subprocess.run(
                 [*LEAN, "-R", str(model_dir), "-o", str(scratch / f"{module}.olean"),
                  str(model_dir / f"{module}.lean")],

@@ -74,6 +74,14 @@ insertion, coefficient replacement and cancellation. Two accepted wide byte
 messages denote the same value exactly when their bytes match. The QPTL audit
 compiles the new proofs and checks their transitive axiom dependencies.
 
+The candidate `WideResult.checkOutput` accepts a proposed native response only
+after decoding its canonical bytes and matching the independently computed
+Lean terms. The denotation proof connects any accepted phase, conjugation or
+product reply to the exact complex result. The optional GMP replay submits the
+actual Rust replies to this comparison and exercises incorrect, malformed and
+over-budget cases. The comparison recomputes the operation and runs in the
+research harness.
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded

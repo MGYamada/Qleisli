@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check proposed wide arithmetic responses against the executable Lean
+  reference and prove the complex meaning of accepted replies (#823).
 - Prove complex denotation for wide signed phases, conjugation and sparse
   products, and prove byte equality for equal decoded values (#823).
 - Multiply wide sparse scalars in the Lean candidate, with proofs for the

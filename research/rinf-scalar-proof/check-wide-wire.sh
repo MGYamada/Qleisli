@@ -22,14 +22,16 @@ lake env lean -DwarningAsError=true --root="$proof_dir" -o "$out/WideWire.olean"
 lake env bash -e -c '
   export LEAN_PATH="$1${LEAN_PATH:+:$LEAN_PATH}"
   lean -DwarningAsError=true --root="$2" -o "$1/WidePhase.olean" "$2/WidePhase.lean"
+  lean -DwarningAsError=true --root="$2" -o "$1/WideResult.olean" "$2/WideResult.lean"
   lean -DwarningAsError=true --run "$2/WideWireConformance.lean"
   lean -DwarningAsError=true --run "$2/WidePhaseConformance.lean"
   if [[ -n "$3" ]]; then
     lake build QleisliKernel.RInfScalar:o
-    for module in WideWire WidePhase WidePhaseConformance; do
+    for module in WideWire WidePhase WideResult WidePhaseConformance; do
       lean -DwarningAsError=true --root="$2" --c="$1/$module.c" "$2/$module.lean"
     done
     leanc -O2 -o "$1/lean-wide-phase" "$1/WidePhaseConformance.c" "$1/WidePhase.c" "$1/WideWire.c" \
+      "$1/WideResult.c" \
       .lake/build/ir/QleisliKernel/RInfScalar.c.o.export
     python3 "$2/check-wide-phase-cross.py" "$1/lean-wide-phase" "$3" "$1"
   fi

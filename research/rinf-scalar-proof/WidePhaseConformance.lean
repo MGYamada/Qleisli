@@ -1,4 +1,4 @@
-import WidePhase
+import WideResult
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -25,6 +25,10 @@ private def exercise : IO Unit := do
   let conjugated ← requireOk (WidePhase.checkedConj z)
   require (conjugated.terms == [term (2 ^ 65 - 1) 66 (-1)]) "Wrong 65-bit reflected phase"
   require ((← requireOk (WidePhase.checkedConj conjugated)) == z) "Double reflection changed the word key"
+  let verified ← requireOk (WideResult.checkOutput (WidePhase.checkedConj z) (encodeWideBytes conjugated))
+  require (verified == conjugated) "Rejected the exact proposed reflection"
+  expectError (WideResult.checkOutput (.ok conjugated) (encodeWideBytes z)) .invalidWire
+  expectError (WideResult.checkOutput (.error .capacity) (encodeWideBytes conjugated)) .capacity
   let huge ← requireOk (WidePhase.checkedPhase (-(2 ^ 130 + 1)) 133)
   require (huge.terms == [term (2 ^ 132 - 2 ^ 130 - 1) 133 (-1)]) "Wrong signed wide residue"
   let reducible ← requireOk (WidePhase.checkedPhase (3 <<< 65536) (maxExponent + 65536))
@@ -89,22 +93,30 @@ private def construct (rawExponent digits : String) : Except Error WideScalar :=
   if exponent ≥ 2 ^ 32 || toString exponent != rawExponent then throw .invalidWire
   WidePhase.checkedPhase (← decodeSignedNumerator digits) exponent
 
-private def decodeFile (path : String) : IO (Except Error WideScalar) := do
-  let bytes ← IO.FS.withFile path .read fun handle => handle.read (256 * 1024 + 1)
-  return decodeWideBytes bytes
+private def readWire (path : String) : IO ByteArray :=
+  IO.FS.withFile path .read fun handle => handle.read (256 * 1024 + 1)
+
+private def runOperation : List String → IO (Except Error WideScalar)
+  | ["construct", exponent, digits] => pure (construct exponent digits)
+  | ["conjugate", path] => do
+    let bytes ← readWire path
+    pure ((decodeWideBytes bytes).bind WidePhase.checkedConj)
+  | ["multiply", left, right] => do
+    let leftScalar := decodeWideBytes (← readWire left)
+    let rightScalar := decodeWideBytes (← readWire right)
+    pure (do WidePhase.checkedMul (← leftScalar) (← rightScalar))
+  | _ => pure (.error .invalidWire)
 
 def main (args : List String) : IO UInt32 := do
   if args.isEmpty then
     exercise
     return 0
   let result ← match args with
-    | ["construct", exponent, digits] => pure (construct exponent digits)
-    | ["conjugate", path] => pure ((← decodeFile path).bind WidePhase.checkedConj)
-    | ["multiply", left, right] => do
-      let leftScalar ← decodeFile left
-      let rightScalar ← decodeFile right
-      pure (do WidePhase.checkedMul (← leftScalar) (← rightScalar))
-    | _ => pure (.error .invalidWire)
+    | "verify" :: proposed :: operation => do
+      let bytes ← readWire proposed
+      let expected ← runOperation operation
+      pure (WideResult.checkOutput expected bytes)
+    | operation => runOperation operation
   match result.bind encodeWideBytesChecked with
   | .ok bytes =>
     (← IO.getStdout).write bytes

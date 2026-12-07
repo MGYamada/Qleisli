@@ -74,9 +74,16 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def verify_claim(lean, arguments, path, claim):
+    path.write_bytes(claim)
+    verified = checked_call(lean, ["verify", str(path), *arguments])
+    require_exact(verified, claim, f"verified {arguments[0]} bytes")
+
+
 def compare_products(lean, rust, work):
     left_path = work / "left.wire"
     right_path = work / "right.wire"
+    claim_path = work / "product-claim.wire"
     args = ["multiply", str(left_path), str(right_path)]
 
     def prepare(left, right):
@@ -115,6 +122,7 @@ def compare_products(lean, rust, work):
             prepare(a, b)
             actual = (checked_call(lean, args), checked_call(rust, args))
             require_exact(actual, (expected, expected), f"sparse product {index}")
+            verify_claim(lean, args, claim_path, actual[1])
 
     heavy = [(Fraction(2 * i + 1, 1 << 1_000_000), Fraction(1)) for i in range(40)]
     many = [(Fraction(2 * i + 1, 1 << 13), Fraction(1)) for i in range(1001)]
@@ -129,9 +137,15 @@ def compare_products(lean, rust, work):
 
 
 def compare(lean, rust, input_path, fixtures):
+    claim_path = input_path.with_name("phase-claim.wire")
+
     def conjugate(lean_source, rust_source):
         input_path.write_bytes(lean_source)
-        return (checked_call(lean, ["conjugate", str(input_path)]), checked_call(rust, ["conjugate"], rust_source))
+        lean_args = ["conjugate", str(input_path)]
+        lean_result = checked_call(lean, lean_args)
+        rust_result = checked_call(rust, ["conjugate"], rust_source)
+        verify_claim(lean, lean_args, claim_path, rust_result)
+        return lean_result, rust_result
 
     cancellation_bits = 200_000
     cancellation_case = (-(3 << cancellation_bits), cancellation_bits + 131)
@@ -153,6 +167,7 @@ def compare(lean, rust, input_path, fixtures):
         terms = [exact_phase(numerator, exponent)]
         expected = wire(terms)
         require_exact((lean_source, rust_source), (expected, expected), f"construction {index}")
+        verify_claim(lean, args, claim_path, rust_source)
         lean_out, rust_out = conjugate(rust_source, lean_source)
         reflected = reflected_wire(terms)
         require_exact((lean_out, rust_out), (reflected, reflected), f"conjugation {index}")
@@ -191,6 +206,23 @@ def compare(lean, rust, input_path, fixtures):
         if not all(row.returncode == 1 and kind in row.stderr.lower() for row in results):
             raise RuntimeError(f"Unexpected error from comparison tools for refusal {index}")
 
+    unit_phase = Fraction(1, 2**66)
+    exact_claim = wire([(unit_phase, Fraction(1))])
+    wrong_sign = wire([(unit_phase, Fraction(-1))])
+    input_path.write_bytes(exact_claim)
+    rejected_outputs = [
+        (["construct", "66", "1"], wrong_sign, b"invalidwire"),
+        (["conjugate", str(input_path)], exact_claim, b"invalidwire"),
+        (["multiply", str(input_path), str(input_path)], exact_claim, b"invalidwire"),
+        (["construct", "66", "1"], b"not a scalar wire\n", b"invalidwire"),
+        (["construct", "1000001", "1"], exact_claim, b"capacity"),
+    ]
+    for args, claim, kind in rejected_outputs:
+        claim_path.write_bytes(claim)
+        reply = invoke(lean, ["verify", str(claim_path), *args])
+        if reply.returncode != 1 or kind not in reply.stderr.lower() or reply.stdout:
+            raise RuntimeError(f"Unexpected output when validating a bad {args[0]} claim")
+
     numerator, exponent = cancellation_case
     expected = wire([exact_phase(numerator, exponent)])
     benchmark = ["construct", str(exponent), str(numerator)]
@@ -206,6 +238,7 @@ def compare(lean, rust, input_path, fixtures):
     products = compare_products(lean, rust, input_path.parent)
     return {**products, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
+            "rejected_proposed_results": len(rejected_outputs),
             "elapsed_medians_seconds": measurements, "binaries_sha256": {"lean": digest(lean), "gmp_pilot": digest(rust)}}
 
 
