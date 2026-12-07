@@ -38,6 +38,23 @@ Run the candidate proof and conformance checks with
 `bash research/rinf-scalar-proof/check-wide-wire.sh`.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
+The candidate `WidePhase` module constructs a unit scalar from an exact signed
+dyadic coordinate. Its binary search bounds divisibility probes by the input
+magnitude and cancels exactly the available powers of two. The reduced
+exponent is checked before forming a half turn. Lean proves the exact
+whole-turn residue, validity of the returned key, and agreement with every
+successful word reduction for signed 128-bit inputs. Reflection of a nonzero
+key represents the negated turn and is involutive. Two successful sparse
+conjugations restore the entire canonical term list. The operation keeps the
+zero-phase coefficient and checks the provisional wide work budget before
+reflecting any keys. The checked wire writer enforces the byte budget on the
+result and has the same canonical output as the wide writer.
+Pass the locally built `phase_pilot` executable from the GMP pilot as the
+optional argument to `check-wide-wire.sh` to replay both native executables
+against exact rational test coordinates. The replay includes the historical
+sparse fixtures and emits the tested binary hashes.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded

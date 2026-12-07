@@ -88,6 +88,77 @@ private def encodeText (scalar : WideScalar) : String :=
 
 def encodeWideBytes (scalar : WideScalar) : ByteArray := (encodeText scalar).toUTF8
 
+private def rowLine (term : Term) : String := renderRow term ++ "\n"
+
+private def boundedRows (remaining : Nat) : List Term → Except Error (List String)
+  | [] => .ok []
+  | term :: rest =>
+    let line := rowLine term
+    if line.utf8ByteSize > remaining then .error .capacity
+    else (boundedRows (remaining - line.utf8ByteSize) rest).map (line :: ·)
+
+private def header (scalar : WideScalar) : String := (version ++ "\n") ++ (toString scalar.terms.length ++ "\n")
+
+/-- Encode an arithmetic result, checking the byte budget before joining the rendered lines. -/
+def encodeWideBytesChecked (scalar : WideScalar) : Except Error ByteArray :=
+  let start := header scalar
+  if start.utf8ByteSize > maxBytes then .error .capacity
+  else (boundedRows (maxBytes - start.utf8ByteSize) scalar.terms).map fun rows =>
+    (start ++ String.join rows).toUTF8
+
+private theorem boundedRows_spec (remaining : Nat) (terms : List Term) :
+    boundedRows remaining terms =
+      if (String.join (terms.map rowLine)).utf8ByteSize > remaining then .error .capacity
+      else .ok (terms.map rowLine) := by
+  induction terms generalizing remaining with
+  | nil => simp [boundedRows]
+  | cons term rest ih =>
+    simp only [boundedRows, List.map_cons, String.join_cons, String.utf8ByteSize_append]
+    by_cases head : (rowLine term).utf8ByteSize > remaining
+    · have over : (rowLine term).utf8ByteSize + (String.join (rest.map rowLine)).utf8ByteSize > remaining := by omega
+      simp only [head, over, ite_true]
+    · simp only [head, ite_false, ih]
+      by_cases tail : (String.join (rest.map rowLine)).utf8ByteSize > remaining - (rowLine term).utf8ByteSize
+      · have over : (rowLine term).utf8ByteSize + (String.join (rest.map rowLine)).utf8ByteSize > remaining := by omega
+        simp only [tail, over, ite_true, Except.map]
+      · have fits : ¬ (rowLine term).utf8ByteSize + (String.join (rest.map rowLine)).utf8ByteSize > remaining := by omega
+        simp only [tail, fits, ite_false, Except.map]
+
+/-- The checked writer returns the ordinary canonical bytes exactly within the byte budget. -/
+theorem encodeWideBytesChecked_spec (scalar : WideScalar) :
+    encodeWideBytesChecked scalar = if (encodeWideBytes scalar).size > 256 * 1024 then .error .capacity
+      else .ok (encodeWideBytes scalar) := by
+  have framed : encodeText scalar = header scalar ++ String.join (scalar.terms.map rowLine) := by
+    simp only [encodeText, header, List.map_cons, String.join_cons, String.append_assoc, List.map_map,
+      Function.comp_def]
+    rfl
+  let start := header scalar
+  let body := String.join (scalar.terms.map rowLine)
+  have size : (encodeWideBytes scalar).size = start.utf8ByteSize + body.utf8ByteSize := by
+    rw [encodeWideBytes, framed]
+    exact String.utf8ByteSize_append
+  unfold encodeWideBytesChecked
+  change (if start.utf8ByteSize > maxBytes then .error .capacity else
+    (boundedRows (maxBytes - start.utf8ByteSize) scalar.terms).map fun rows =>
+      (start ++ String.join rows).toUTF8) = _
+  rw [size]
+  by_cases head : start.utf8ByteSize > maxBytes
+  · have over : start.utf8ByteSize + body.utf8ByteSize > 256 * 1024 := by unfold maxBytes at head; omega
+    simp only [head, over, ite_true]
+  · simp only [head, ite_false, boundedRows_spec]
+    by_cases tail : (String.join (scalar.terms.map rowLine)).utf8ByteSize > maxBytes - start.utf8ByteSize
+    · have over : start.utf8ByteSize + body.utf8ByteSize > 256 * 1024 := by
+        have bounded : body.utf8ByteSize > maxBytes - start.utf8ByteSize := tail
+        unfold maxBytes at head bounded
+        omega
+      simp only [tail, over, ite_true, Except.map]
+    · have fits : ¬ start.utf8ByteSize + body.utf8ByteSize > 256 * 1024 := by
+        have bounded : ¬ body.utf8ByteSize > maxBytes - start.utf8ByteSize := tail
+        unfold maxBytes at head bounded
+        omega
+      simp only [tail, fits, ite_false, Except.map, encodeWideBytes, framed]
+      rfl
+
 /-- Widening storage preserves the exact canonical writer output for every word value. -/
 theorem encodeWideBytes_of_word (scalar : Scalar) : encodeWideBytes (ofWord scalar) = encodeBytes scalar := by
   have printed : renderRow = fun term => String.intercalate " "
@@ -133,12 +204,18 @@ private def readNatural (limit : Option Nat) (field : String) : Except Error Nat
   else if limit.any (· < field.utf8ByteSize) then .error .capacity
   else .ok (readDigits field.utf8ByteSize digits)
 
-private def readSigned (field : String) : Except Error Int := do
+private def readSignedWith (limit : Option Nat) (field : String) : Except Error Int := do
   if field.startsWith "-" then
-    let magnitude ← readNatural (some 20) (field.drop 1).toString
+    let magnitude ← readNatural limit (field.drop 1).toString
     if magnitude = 0 then throw .invalidWire
     return -Int.ofNat magnitude
-  return Int.ofNat (← readNatural (some 20) field)
+  return Int.ofNat (← readNatural limit field)
+
+private def readSigned := readSignedWith (some 20)
+
+/-- Read the signed decimal construction input, bounding bytes before allocating the numerator. -/
+def decodeSignedNumerator (text : String) : Except Error Int :=
+  if text.utf8ByteSize > maxBytes then .error .capacity else readSignedWith none text
 
 private def readRow (line : String) : Except Error Term := do
   let [phaseNum, phaseExp, coeffNum, coeffExp] := fields line ' ' | throw .invalidWire
@@ -166,11 +243,14 @@ private def strictlyIncreasing : List Term → Bool
 private def canonicalTerms (terms : List Term) : Bool :=
   terms.all (fun term => term.phase.valid && term.coefficient.valid) && strictlyIncreasing terms
 
-private def accept (wire : ByteArray) (terms : List Term) : Except Error WideScalar :=
-  if terms.any exceedsCapacity then .error .capacity
+/-- Admit an ordered canonical term list constructed by wide scalar arithmetic. -/
+def checkedTerms (terms : List Term) : Except Error WideScalar :=
+  if terms.length > maxTerms ∨ terms.any exceedsCapacity = true then .error .capacity
   else if !canonicalTerms terms then .error .invalidWire
-  else
-    let scalar : WideScalar := ⟨terms⟩
+  else .ok ⟨terms⟩
+
+private def accept (wire : ByteArray) (terms : List Term) : Except Error WideScalar :=
+  (checkedTerms terms).bind fun scalar =>
     if encodeWideBytes scalar = wire then .ok scalar else .error .invalidWire
 
 /-- Read candidate wide phase bytes within the existing byte, term, exponent and coefficient bounds. -/
@@ -213,21 +293,35 @@ private theorem strictlyIncreasing_iff (terms : List Term) :
         obtain ⟨before, tail⟩ := List.pairwise_cons.mp ordered
         exact ⟨before second (by simp), tail⟩
 
-private theorem accept_sound (wire : ByteArray) (terms : List Term) (scalar : WideScalar)
-    (accepted : accept wire terms = .ok scalar) :
-    encodeWideBytes scalar = wire ∧ canonicalTerms scalar.terms = true := by
-  unfold accept at accepted
+private theorem checkedTerms_coordinates (terms : List Term) (scalar : WideScalar)
+    (accepted : checkedTerms terms = .ok scalar) : scalar.terms = terms ∧ canonicalTerms scalar.terms = true := by
+  unfold checkedTerms at accepted
   split at accepted
   · cases accepted
   · split at accepted
     · cases accepted
     · rename_i canonical
-      dsimp only at accepted
-      split at accepted
-      · rename_i same
-        cases accepted
-        exact ⟨same, by simpa using canonical⟩
-      · cases accepted
+      cases accepted
+      exact ⟨rfl, by simpa using canonical⟩
+
+theorem checkedTerms_terms (terms : List Term) (scalar : WideScalar)
+    (accepted : checkedTerms terms = .ok scalar) : scalar.terms = terms :=
+  (checkedTerms_coordinates terms scalar accepted).1
+
+private theorem accept_sound (wire : ByteArray) (terms : List Term) (scalar : WideScalar)
+    (accepted : accept wire terms = .ok scalar) :
+    encodeWideBytes scalar = wire ∧ canonicalTerms scalar.terms = true := by
+  unfold accept at accepted
+  cases built : checkedTerms terms with
+  | error failure => simp [built, Except.bind] at accepted
+  | ok result =>
+    simp only [built, Except.bind] at accepted
+    split at accepted
+    · rename_i same
+      have canonical := (checkedTerms_coordinates terms result built).2
+      cases accepted
+      exact ⟨same, canonical⟩
+    · cases accepted
 
 /-- An accepted wide message is the exact byte rendering of a canonical sparse value. -/
 theorem decodeWideBytes_sound (wire : ByteArray) (scalar : WideScalar)
@@ -292,7 +386,8 @@ private theorem signed_rendered (n : Int) (fits : n.natAbs < 2 ^ 64) : readSigne
       exact unsigned_excludes magnitude '-' (by decide) (by rw [shape]; simp)
     change readSigned (toString magnitude) = .ok (Int.ofNat magnitude)
     have read := readWord_rendered magnitude fits
-    simp only [readSigned, noSign, Bool.false_eq_true, ite_false, read, bind, pure, Except.bind, Except.pure]
+    simp only [readSigned, readSignedWith, noSign, Bool.false_eq_true, ite_false,
+      read, bind, pure, Except.bind, Except.pure]
   | negSucc smaller =>
     let magnitude := smaller + 1
     let text := String.singleton '-' ++ toString magnitude
@@ -308,7 +403,8 @@ private theorem signed_rendered (n : Int) (fits : n.natAbs < 2 ^ 64) : readSigne
     have read := readWord_rendered magnitude fits
     have nz : magnitude ≠ 0 := by simp [magnitude]
     change readSigned text = .ok (Int.negSucc smaller)
-    simp only [readSigned, sign, ite_true, suffix, read, bind, Except.bind, nz, ite_false, pure, Except.pure] <;> rfl
+    simp only [readSigned, readSignedWith, sign, ite_true, suffix, read, bind, Except.bind, nz, ite_false,
+      pure, Except.pure] <;> rfl
 
 private theorem split_joined (parts : List String) (separator : Char) (nonempty : parts ≠ [])
     (safe : ∀ part ∈ parts, separator ∉ part.toList) :
@@ -412,6 +508,8 @@ theorem decodeWideBytes_encodeWideBytes (scalar : WideScalar) (bytes : (encodeWi
     exact ⟨⟨Nat.not_lt_of_ge exp, Int.not_lt_of_ge lower⟩, Int.not_le_of_gt upper⟩
   have within : scalar.terms.any exceedsCapacity = false :=
     List.any_eq_false.mpr (fun term member => by simp [fits term member])
+  have capacity : ¬ (scalar.terms.length > maxTerms ∨ scalar.terms.any exceedsCapacity = true) := by
+    simp [Nat.not_lt_of_ge count, within]
   have canonical : canonicalTerms scalar.terms = true := by
     rw [canonicalTerms, Bool.and_eq_true, strictlyIncreasing_iff]
     exact ⟨List.all_eq_true.mpr (fun term member => by simpa [Bool.and_eq_true] using valid term member), order⟩
@@ -425,8 +523,8 @@ theorem decodeWideBytes_encodeWideBytes (scalar : WideScalar) (bytes : (encodeWi
   have lim : ¬ (encodeWideBytes scalar).size > maxBytes := Nat.not_lt_of_ge bytes
   have rows := readRows_rendered scalar count fits
   cases scalar
-  simp only [decodeWideBytes, lim, ite_false, utf8, rows, Except.bind, accept, within, canonical,
-    Bool.not_true, Bool.false_eq_true, ite_true]
+  simp only [decodeWideBytes, lim, ite_false, utf8, rows, Except.bind, accept, checkedTerms,
+    capacity, canonical, Bool.not_true, Bool.false_eq_true, ite_true]
 
 /-- Every word-profile byte message that decoded successfully preserves all terms in the wide profile. -/
 theorem decodeWideBytes_of_decodeBytes (wire : ByteArray) (scalar : Scalar) (decoded : decodeBytes wire = .ok scalar) :
@@ -459,6 +557,7 @@ theorem decodeWideBytes_of_decodeBytes (wire : ByteArray) (scalar : Scalar) (dec
 #print axioms fastDecimal_eq
 #print axioms readDigits_eq
 #print axioms encodeWideBytes_of_word
+#print axioms encodeWideBytesChecked_spec
 #print axioms decodeWideBytes_sound
 #print axioms decodeWideBytes_encodeWideBytes
 #print axioms decodeWideBytes_of_decodeBytes

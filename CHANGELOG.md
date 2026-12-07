@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Construct and conjugate wide phases in the Lean candidate, with proofs of
+  exact signed reduction, word compatibility and reflection (#823).
 - Add a candidate Lean wide-phase codec with checked byte round trips and
   compatibility for accepted word-profile messages (#823).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
