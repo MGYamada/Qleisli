@@ -184,7 +184,7 @@ jobs:
 
   check-lean-kernel:
     name: lean-kernel
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.ref == 'refs/heads/release/v032-linux-native-rehearsal' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 13
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

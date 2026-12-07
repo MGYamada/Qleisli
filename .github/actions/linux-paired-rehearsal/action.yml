@@ -13,7 +13,11 @@ runs:
       shell: bash
       run: |
         . /etc/os-release
-        test "$ID:$VERSION_ID:$(uname -m)" = ubuntu:24.04:x86_64
+        baseline="$ID:$VERSION_ID:$(uname -m)"
+        if [[ "$baseline" != ubuntu:24.04:x86_64 ]]; then
+          printf "Expected the Ubuntu 24.04 x86_64 rehearsal baseline; got %s.\n" "$baseline" >&2
+          exit 1
+        fi
         mkdir -p "$QLEISLI_LINUX_REHEARSAL"/{evidence,gmp,output,stage/bin}
         curl --disable --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
           --output "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz

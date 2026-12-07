@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Rehearse a v0.3.2 Linux archive built from the paired Rust CLI and Lean
+  kernel on Ubuntu 24.04, including a pinned GMP 6.3.0 build (#858, #860).
 - Verify downloaded GitHub Releases Linux archives against the exact
   candidate and repeat offline first use on the acquired bytes (#858).
 - Observe subprocesses and late-loaded native libraries during Linux
