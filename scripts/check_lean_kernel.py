@@ -18,6 +18,14 @@ from check_docs import lean_imports
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLCHAIN = "leanprover/lean4:v4.35.0"
+LAKE_BUILD = {
+    "name": "qleisli_kernel",
+    "defaultTargets": ["QleisliKernel", "qleisli-kernel"],
+    "lean_lib": [{"name": "QleisliKernel", "roots": ["QleisliKernel", "Protocol"],
+                  "globs": ["QleisliKernel.*", "Protocol.*", "Cli.+"]}],
+    "lean_exe": [{"name": "qleisli-kernel", "root": "Main"}],
+    "leanOptions": {"autoImplicit": False, "warningAsError": True},
+}
 FORBIDDEN = {
     "unsafe", "partial", "axiom", "sorry", "admit", "native_decide",
     "noncomputable", "implemented_by", "extern", "csimp", "run_cmd",
@@ -25,6 +33,31 @@ FORBIDDEN = {
     "builtin_initialize", "run_elab", "run_meta",
 }
 TOKEN = re.compile(r"[^\W\d][\w'.]*", re.UNICODE)
+
+
+def lake_config_errors(package: Path) -> list[str]:
+    alternate = package / "lakefile.lean"
+    errors = []
+    if alternate.exists() or alternate.is_symlink():
+        errors.append("executable kernel must use only lakefile.toml")
+    manifest = tomllib.loads((package / "lakefile.toml").read_text(encoding="utf-8"))
+    version = manifest.pop("version", None)
+    if not isinstance(version, str) or not version:
+        errors.append("kernel lakefile.toml must specify a package version")
+    if "require" in manifest:
+        errors.append("executable kernel must have no external Lake requirements")
+        del manifest["require"]
+    options = manifest.get("leanOptions")
+    if isinstance(options, dict):
+        # TOML integers and booleans compare equal in Python. Check the pinned
+        # option values by identity before comparing the manifest structure.
+        for key, expected in LAKE_BUILD["leanOptions"].items():
+            if options.get(key) is not expected:
+                errors.append(f"kernel lakefile.toml must pin leanOptions.{key} to {str(expected).lower()}")
+    for key in sorted(manifest.keys() | LAKE_BUILD.keys()):
+        if key not in manifest or key not in LAKE_BUILD or manifest[key] != LAKE_BUILD[key]:
+            errors.append(f"kernel lakefile.toml does not match the approved {key} configuration")
+    return errors
 
 
 def lean_code(text: str) -> str:
@@ -219,9 +252,7 @@ def check_kernel(root: Path) -> tuple[list[str], int]:
     for name in sorted(test_sources - test_reachable):
         errors.append(f"test-only module absent from test/audit roots: {name}")
     try:
-        manifest = tomllib.loads((package / "lakefile.toml").read_text(encoding="utf-8"))
-        if manifest.get("require"):
-            errors.append("executable kernel must have no external Lake requirements")
+        errors.extend(lake_config_errors(package))
         if (package / "lean-toolchain").read_text(encoding="utf-8").strip() != TOOLCHAIN:
             errors.append(f"executable kernel must use {TOOLCHAIN}")
         lock = json.loads((package / "lake-manifest.json").read_text(encoding="utf-8"))
