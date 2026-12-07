@@ -98,10 +98,9 @@ obligations and public migrations before implementation; the
 current finite contract remains in force. This target
 builds on the migrated checker and requires corresponding rule/proof updates
 before adoption.
-QLT implementation moves to **v0.4.0 or later**, after the type-system work.
-Current development version is `0.3.0-beta`; selecting it and completing the
-documentation cleanup do not complete the type-system specification or its
-implementation/proof gates.
+At that decision, QLT implementation was scheduled for v0.4.0 or later,
+after the type-system work. The analysis suite now follows the later release
+sequence below.
 
 ## v0.3.1: corpus expansion with bit registers
 
@@ -112,6 +111,16 @@ contract applies. Compare small systems with independent semantic oracles and
 build larger instances structurally within the supported profiles. The
 [Bernstein–Vazirani family](corpus/sized/katas_bernstein_vazirani/README.md)
 adds an interval parity oracle, a coherent query and measured readout.
+
+## v0.3.2–v0.4.0: analysis suite and proof library
+
+The [shared plan](qdb/PLAN.md) starts with an artifact identity and report
+draft, a finite exact [QLT](qlt/PLAN.md) assertion, and a structural
+[QCP](qcp/PLAN.md) profile in v0.3.2. The bounded CLI work begins in v0.3.3.
+[QPTL](qdb/QPTL-PLAN.md) develops its finite circuit proofs and tactics in
+v0.3.2–v0.3.4. [QDB](qdb/PLAN.md) connects its first Lean obligation in v0.3.5
+and reaches an integrated candidate in v0.3.9. The v0.4.0 review checks the
+integrated Core and the public workflow contracts.
 
 ## v0.5.0: Qleisli Soundness Theorem and community foundation
 

@@ -71,6 +71,18 @@ the Gram equation on the input. Unitarity also requires the equation on the
 output. The `qptl` tactic uses local hypotheses and structural rules for these
 properties. Lean checks the resulting proof.
 
+## Ordered finite circuit equations
+
+The [initial circuit model](QPTL/OrderedCircuit.lean) denotes identity, H, X and
+Z, sequential composition, and tensor as exact complex matrices. Rows are
+outputs and columns are inputs. A tensor coordinate is the pair of written
+low and high coordinates. Its proof model retains Unit and both axes.
+Composition is associative, and tensor respects componentwise composition.
+The theorem `hadamard_squared` proves exact equality with identity.
+The [regressions](QPTLTests/OrderedCircuit.lean) also prove that X; Z; X; Z
+differs from identity and that applying X on different axes gives different
+operators.
+
 ## Symmetric monoidal coherence
 
 Import `QPTL.Coherence` or the full `QPTL` umbrella. In `QPTL.Coherence`,

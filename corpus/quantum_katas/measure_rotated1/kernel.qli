@@ -1,0 +1,12 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Measurements/ReferenceImplementation.qs
+// Selected symbol: IsQubitA_Reference
+
+use std::gate::{s, sdg, tdg, x};
+
+pub observe fn is_rotated_a(q: Q<Bit>) -> Bit {
+    let rotated = s(h(tdg(h(sdg(q)))));
+    measure_z(x(rotated))
+}

@@ -18,10 +18,11 @@ v0.4.0.
 - Keep diagnostics attached to their actual artifact and evidence. Report a
   source span only when the source map is valid. The Mathlib-free Core verifier
   makes production acceptance decisions.
-- This plan advances implementation relative to the current
-  [roadmap](../ROADMAP.md), which puts QLT in v0.4.0 or later. Use this
-  schedule to reconcile the roadmap and issue milestones, including shared prerequisites
-  and the [closed-program bridge](https://github.com/MGYamada/Qleisli/issues/442).
+- The [roadmap](../ROADMAP.md) follows this implementation sequence. The
+  [v0.3.2 report draft](../docs/src/reference/packages-and-artifacts.md#v032-analysis-prototypes)
+  records the shared prerequisites. The
+  [closed-program bridge](https://github.com/MGYamada/Qleisli/issues/442)
+  remains the shared dependency for distribution tests.
   The [v0.4.0 umbrella #61](https://github.com/MGYamada/Qleisli/issues/61) owns
   revalidation against the new Core in [#382](https://github.com/MGYamada/Qleisli/issues/382).
   [#232](https://github.com/MGYamada/Qleisli/issues/232) owns the public CLI freeze.
@@ -29,6 +30,29 @@ v0.4.0.
   compiler, verifier, assembled artifacts and documented interfaces together.
   The optional proof environment uses release-bound dependencies.
   [Release train #230](https://github.com/MGYamada/Qleisli/issues/230)
+
+## Development Cargo environments
+
+[QLT](../qlt/cli/Cargo.toml), [QDB](cli/Cargo.toml), and
+[QCP](../qcp/cli/Cargo.toml) each have a separate Cargo workspace, lockfile,
+toolchain pin and default `target/` directory. The development executables
+are all version `0.3.2` and provide help and version output. Each workspace
+can be copied and built independently with the pinned Rust toolchain.
+
+Build from the repository root:
+
+```sh
+(cd qlt/cli && cargo build --locked)
+(cd qdb/cli && cargo build --locked)
+(cd qcp/cli && cargo build --locked)
+```
+
+The binaries are `qlt/cli/target/debug/qlt`, `qdb/cli/target/debug/qdb`, and
+`qcp/cli/target/debug/qcp`. The exact [QLT evaluator](../qlt/src/permutation.rs)
+and [QCP profiler](../qcp/src/logical.rs) build with the Qleisli library.
+Keeping the development manifests in `cli/` lets Cargo include those sources
+in the parent Qleisli package. Each workspace has `publish = false` while
+its public interface is being developed.
 
 ## QDB workflow
 

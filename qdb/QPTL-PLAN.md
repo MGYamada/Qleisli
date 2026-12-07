@@ -10,7 +10,7 @@ uses that foundation from v0.3.5.
 QPTL is a standalone Lean 4 library with mathlib as its direct dependency.
 Start from the existing dagger, tensor and finite matrix laws. Reuse those
 laws to prove the circuit identities and compositional rules that the tactic
-needs. Pin Lean and mathlib to the repository's current 4.30.0 toolchains.
+needs. Use the repository's pinned Lean and mathlib 4.35.0 toolchain.
 Use the exact coefficient representations and equality laws justified for
 the selected profile. Track broader R∞ bindings with the scalar work.
 
@@ -23,6 +23,9 @@ Lean induction and the inductive hypothesis. QDB owns the later mapping from
 source `const N: Nat` to the Lean parameter.
 
 ## Release sequence
+
+The [ordered finite circuit model](../qptl/README.md#ordered-finite-circuit-equations)
+supplies the v0.3.2 equality and counterexample proofs.
 
 | Release | Deliverable | Evidence to record |
 | --- | --- | --- |

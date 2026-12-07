@@ -1,0 +1,15 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Measurements/ReferenceImplementation.qs
+// Selected symbol: IsQubitPlusZeroOrInconclusiveSimpleUSD_Reference
+
+pub observe fn identify(q: Q<Bit>) -> (Bit, Bit) {
+    let use_x_basis = measure_z(h(init0()));
+    if use_x_basis {
+        (measure_z(h(q)), 0)
+    } else {
+        let result = measure_z(q);
+        (result, result)
+    }
+}

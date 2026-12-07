@@ -67,6 +67,8 @@
 //! [trust boundary](https://github.com/MGYamada/Qleisli/blob/v0.3.1/TRUSTBOUNDARY.md)
 //! and versioning policy.
 
+#[doc(hidden)]
+pub mod analysis;
 pub mod contract;
 pub mod edition;
 #[doc(hidden)]
