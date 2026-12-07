@@ -210,6 +210,49 @@ def compare_merges(lean, rust, work):
             "typed_merge_refusals": len(refusals)}
 
 
+def compare_peer_profiles(lean, rust, input_path, fixtures):
+    def arguments(peer, payload):
+        input_path.write_bytes(payload)
+        return ["round-trip", peer, str(input_path)]
+
+    word_inputs = [fixture.read_bytes() for fixture in fixtures]
+    for numerator in (1, 2**64 - 1):
+        word_inputs.append(checked_call(rust, ["construct", "66", str(numerator)]))
+    for index, source in enumerate(word_inputs):
+        for peer in ("word", "wide", "legacy"):
+            native = checked_call(lean, arguments(peer, source))
+            require_exact(native, source, f"{peer} profile word round trip {index}")
+            require_exact(checked_call(rust, ["round-trip"], native), source, f"Rust word round trip {index}")
+
+    z = checked_call(rust, ["construct", "66", "1"])
+    reflected = checked_call(rust, ["conjugate"], z)
+    require_exact(reflected, wire([(Fraction(2**65 - 1, 2**66), Fraction(-1))]), "65-bit reflection")
+    wide_inputs = [reflected, checked_call(rust, ["construct", "66", str(2**64 + 1)]),
+                   checked_call(rust, ["construct", "133", str(-(2**130 + 1))])]
+    for index, source in enumerate(wide_inputs):
+        encoded = checked_call(lean, arguments("wide", source))
+        require_exact(encoded, source, f"Lean wide round trip {index}")
+        require_exact(checked_call(rust, ["round-trip"], encoded), source, f"Rust wide round trip {index}")
+        for peer, diagnostic in (
+            ("word", b"ProfileError.unsupportedWideProfile"),
+            ("legacy", b"RInfScalar.Error.capacity"),
+        ):
+            result = invoke(lean, arguments(peer, source))
+            if result.returncode != 1 or result.stdout or not result.stderr.strip().endswith(diagnostic):
+                raise RuntimeError(f"Unexpected {peer} refusal for wide phase {index}: {result.stderr!r}")
+
+    refusals = [(b"rinfty-sparse-v1\n1\n01 66 1 0\n", b"Error.invalidWire"),
+                (b"x" * (256 * 1024 + 1), b"Error.capacity")]
+    for peer in ("word", "wide"):
+        for source, diagnostic in refusals:
+            result = invoke(lean, arguments(peer, source))
+            if (result.returncode != 1 or result.stdout or diagnostic not in result.stderr
+                    or b"ProfileError.wire" not in result.stderr):
+                raise RuntimeError(f"Unexpected {peer} wire refusal: {result.stderr!r}")
+    return {"word_profile_byte_round_trips": len(word_inputs), "wide_profile_byte_round_trips": len(wide_inputs),
+            "unsupported_word_profile_refusals": len(wide_inputs), "legacy_reader_wide_refusals": len(wide_inputs)}
+
+
 def compare(lean, rust, input_path, fixtures):
     claim_path = input_path.with_name("phase-claim.wire")
 
@@ -313,7 +356,8 @@ def compare(lean, rust, input_path, fixtures):
 
     products = compare_products(lean, rust, input_path.parent)
     merges = compare_merges(lean, rust, input_path.parent)
-    return {**products, **merges, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
+    profiles = compare_peer_profiles(lean, rust, input_path, fixtures)
+    return {**products, **merges, **profiles, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
             "rejected_proposed_results": len(rejected_outputs),
             "elapsed_medians_seconds": measurements, "binaries_sha256": {"lean": digest(lean), "gmp_pilot": digest(rust)}}

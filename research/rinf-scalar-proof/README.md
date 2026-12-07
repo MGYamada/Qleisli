@@ -229,3 +229,26 @@ are outside the byte-transport proof scope. The pinned extraction and its
 Rust standard-library models define the scope of this correspondence.
 
 [Aeneas source-to-Lean walkthrough](https://github.com/AeneasVerif/aeneas/blob/main/documentation/getting-started.md)
+
+## Wide scalar wire compatibility
+
+`WideWire.checkPeerProfile` checks a canonical R∞ scalar message against a
+selected peer profile before the caller sends it. The word profile refuses a
+canonical numerator of at least `2^64` with `unsupportedWideProfile`. Malformed
+bytes and resource limits retain the decoder's typed wire errors. The Lean
+proofs establish exact re-encoding on acceptance, compatibility for every
+message accepted by the existing word decoder, and rejection by that decoder
+of every message the profile check marks as unsupported.
+
+```sh
+bash research/rinf-scalar-proof/check-wide-wire.sh "$gmp_phase_pilot"
+```
+
+Use the executable GMP pilot built with the pinned GMP 6.3.0 source.
+The native replay crosses the word cutoff in both directions, compares the
+65-bit reflected phase and a signed case wider than 128 bits, and runs the
+existing word decoder directly on the wide bytes. The production pair must
+establish its peer profile during compatibility negotiation and exercise the
+same boundary with the exact release artifacts.
+[#700](https://github.com/MGYamada/Qleisli/issues/700)
+[#823](https://github.com/MGYamada/Qleisli/issues/823)

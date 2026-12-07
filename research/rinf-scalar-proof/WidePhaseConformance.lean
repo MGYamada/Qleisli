@@ -140,20 +140,30 @@ private def runOperation : List String → IO (Except Error WideScalar)
     pure (do combine (← leftScalar) (← rightScalar))
   | _ => pure (.error .invalidWire)
 
-def main (args : List String) : IO UInt32 := do
-  if args.isEmpty then
-    exercise
-    return 0
-  let result ← match args with
-    | "verify" :: proposed :: operation => do
-      let bytes ← readWire proposed
-      let expected ← runOperation operation
-      pure (WideResult.checkOutput expected bytes)
-    | operation => runOperation operation
-  match result.bind encodeWideBytesChecked with
-  | .ok bytes =>
+private def writeResult {ε : Type} [Repr ε] : Except ε ByteArray → IO UInt32
+  | .ok bytes => do
     (← IO.getStdout).write bytes
     return 0
-  | .error failure =>
+  | .error failure => do
     IO.eprintln (repr failure)
     return 1
+
+def main : List String → IO UInt32
+  | [] => do
+    exercise
+    return 0
+  | ["round-trip", "legacy", path] => do
+    writeResult ((decodeBytes (← readWire path)).map encodeBytes)
+  | ["round-trip", peer, path] => do
+    let profile := match peer with
+      | "word" => some PeerProfile.word
+      | "wide" => some PeerProfile.wide
+      | _ => none
+    let some selected := profile | writeResult (.error (ProfileError.wire .invalidWire))
+    writeResult ((checkPeerProfile selected (← readWire path)).map encodeWideBytes)
+  | "verify" :: proposed :: operation => do
+    let bytes ← readWire proposed
+    let expected ← runOperation operation
+    writeResult ((WideResult.checkOutput expected bytes).bind encodeWideBytesChecked)
+  | operation => do
+    writeResult ((← runOperation operation).bind encodeWideBytesChecked)

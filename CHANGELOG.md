@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove the wide phase peer profile check preserves exact bytes and separates
+  unsupported word peers from malformed inputs and capacity refusals (#700, #823).
 - Add and subtract wide sparse scalars in Lean, with exact phase ordering,
   typed refusal equivalence and proofs of the complex results (#823).
 - Check proposed wide arithmetic responses against the executable Lean

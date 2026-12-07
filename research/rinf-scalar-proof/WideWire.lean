@@ -569,6 +569,92 @@ theorem decodeWideBytes_of_decodeBytes (wire : ByteArray) (scalar : Scalar) (dec
       exact ⟨row.exponents, row.coefficient⟩
     · cases decoded
 
+private def needsWide (scalar : WideScalar) : Bool :=
+  scalar.terms.any fun term => decide (2 ^ 64 ≤ term.phase.numerator)
+
+inductive PeerProfile where
+  | word
+  | wide
+
+inductive ProfileError where
+  | unsupportedWideProfile
+  | wire (error : Error)
+  deriving Repr
+
+/-- Check the selected peer profile before sending a canonical scalar message. -/
+def checkPeerProfile (peer : PeerProfile) (wire : ByteArray) : Except ProfileError WideScalar := do
+  let scalar ← (decodeWideBytes wire).mapError .wire
+  match peer with
+  | .wide => .ok scalar
+  | .word => if needsWide scalar then .error .unsupportedWideProfile else .ok scalar
+
+private theorem wordDecode_numerator (wire : ByteArray) (scalar : Scalar) (decoded : decodeBytes wire = .ok scalar)
+    (term : Term) (member : term ∈ scalar.terms) : term.phase.numerator < 2 ^ 64 := by
+  unfold decodeBytes at decoded
+  split at decoded
+  · cases decoded
+  · split at decoded
+    · exact ((decode_eq_ok_iff _ _).mp decoded).2.2.2 term member |>.phaseNumerator
+    · cases decoded
+
+/-- Every admitted message re-encodes to the exact bytes checked before dispatch. -/
+theorem checkPeerProfile_bytes (peer : PeerProfile) (wire : ByteArray) (result : WideScalar)
+    (accepted : checkPeerProfile peer wire = .ok result) : encodeWideBytes result = wire := by
+  cases decoded : decodeWideBytes wire with
+  | error error => simp [checkPeerProfile, decoded, Except.mapError, bind, Except.bind] at accepted
+  | ok scalar =>
+    have same : scalar = result := by
+      cases peer with
+      | wide =>
+        simpa [checkPeerProfile, decoded, Except.mapError, bind, Except.bind] using accepted
+      | word =>
+        simp only [checkPeerProfile, decoded, Except.mapError, bind, Except.bind] at accepted
+        split at accepted
+        · cases accepted
+        · exact Except.ok.inj accepted
+    subst result
+    exact (decodeWideBytes_sound wire scalar decoded).1
+
+/-- A message admitted by the word decoder passes either peer profile and retains its exact terms. -/
+theorem checkPeerProfile_of_wordDecode (peer : PeerProfile) (wire : ByteArray) (scalar : Scalar)
+    (decoded : decodeBytes wire = .ok scalar) : checkPeerProfile peer wire = .ok (ofWord scalar) := by
+  have noWide : needsWide (ofWord scalar) = false := by
+    unfold needsWide
+    apply List.any_eq_false.mpr
+    intro term member found
+    exact Nat.not_le_of_gt (wordDecode_numerator wire scalar decoded term member) (of_decide_eq_true found)
+  cases peer <;>
+    simp [checkPeerProfile, decodeWideBytes_of_decodeBytes _ _ decoded, noWide, Except.mapError, bind, Except.bind]
+
+/-- A well-formed word-incompatible message is refused before dispatch, while a wide peer accepts the same bytes. -/
+theorem checkPeerProfile_wide (wire : ByteArray) (scalar : WideScalar)
+    (decoded : decodeWideBytes wire = .ok scalar) (term : Term) (member : term ∈ scalar.terms)
+    (wide : 2 ^ 64 ≤ term.phase.numerator) :
+    checkPeerProfile .word wire = .error .unsupportedWideProfile ∧
+    checkPeerProfile .wide wire = .ok scalar := by
+  have required : needsWide scalar = true :=
+    List.any_eq_true.mpr ⟨term, member, decide_eq_true wide⟩
+  simp [checkPeerProfile, decoded, required, Except.mapError, bind, Except.bind]
+
+/-- The existing word decoder cannot accept any message the profile check rejected as wide. -/
+theorem checkPeerProfile_rejected_by_wordDecoder (wire : ByteArray)
+    (rejected : checkPeerProfile .word wire = .error .unsupportedWideProfile) :
+    ∀ scalar, decodeBytes wire ≠ .ok scalar := by
+  intro scalar decoded
+  rw [checkPeerProfile_of_wordDecode _ _ _ decoded] at rejected
+  cases rejected
+
+/-- Invalid data and resource refusals have their original meaning on both peers. -/
+theorem checkPeerProfile_of_wireError (peer : PeerProfile) (wire : ByteArray) (error : Error)
+    (rejected : decodeWideBytes wire = .error error) : checkPeerProfile peer wire = .error (.wire error) := by
+  simp [checkPeerProfile, rejected, Except.mapError, bind, Except.bind]
+
+#print axioms checkPeerProfile_bytes
+#print axioms checkPeerProfile_of_wordDecode
+#print axioms checkPeerProfile_wide
+#print axioms checkPeerProfile_rejected_by_wordDecoder
+#print axioms checkPeerProfile_of_wireError
+
 #print axioms fastDecimal_eq
 #print axioms readDigits_eq
 #print axioms encodeWideBytes_of_word
