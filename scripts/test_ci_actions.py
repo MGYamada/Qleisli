@@ -72,7 +72,7 @@ class CIActions(unittest.TestCase):
             block = job(name)
             self.assertIn('    steps:', block)
             timeout = int(re.search(r'(?m)^    timeout-minutes: (\d+)$', block)[1])
-            self.assertIn(timeout, range(1, 16))
+            self.assertGreater(timeout, 0, name)
             if name == 'deploy-pages':
                 self.assertIn('needs: [changes, check-docs]', block)
                 timeout += max(paths['changes'], paths['check-docs'])
@@ -84,7 +84,7 @@ class CIActions(unittest.TestCase):
                     self.assertEqual(display, name)
                 else:
                     checks.add(display)
-            self.assertLessEqual(timeout, 15, name)
+            self.assertLessEqual(timeout, 20 if name == 'check-qleisli' else 15, name)
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})

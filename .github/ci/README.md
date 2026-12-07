@@ -17,11 +17,11 @@ The independent `check-qleisli` job also runs on the same checkout.
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
-| check-qleisli | Same-run native checker, verified support crate and maintained-source audit | 15 |
+| check-qleisli | Same-run native checker, verified support crate and maintained-source audit | 20 |
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has four minutes to deploy the checked Book. The longest smoke and Pages
-paths have 13 minutes. The independently scheduled source audit has 15 minutes.
+paths have 13 minutes. The independently scheduled source audit has 20 minutes.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 

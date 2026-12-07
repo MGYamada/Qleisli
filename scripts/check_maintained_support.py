@@ -125,6 +125,7 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
     require(not (offline and companion_root is None), "offline audit requires a local companion Git repository")
     work.mkdir()
     if companion_root is None:
+        print(f"Fetching pinned companion {pin['commit']}", flush=True)
         companion_root = fetch_companion(work, pin["commit"])
 
     env = dict(os.environ, QLEISLI_KERNEL=str(kernel))
@@ -135,6 +136,7 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
     # The frozen workspace builds below compile the extracted, verified archive.
     # Archive staging itself does not need a duplicate verification build.
     flag = ["--offline"] if offline else []
+    print(f"Packaging {NAME} {version} from {commit}", flush=True)
     run_logged(["cargo", "package", "--locked", "--no-verify", *flag], staged,
                env | {"CARGO_TARGET_DIR": str(package_dir)}, work / "support-package.log")
     archive = package_dir / "package" / f"{NAME}-{version}.crate"
