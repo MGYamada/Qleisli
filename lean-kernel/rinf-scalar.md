@@ -22,6 +22,78 @@ accepts `&[u8]`. The Lean `encodeBytes` and `decodeBytes` functions use
 checks UTF-8 before applying the independent scalar parser. The Rust string
 methods remain convenience APIs.
 
+The candidate Lean `WideWire.decodeWideBytes` API for #823 reads the phase
+numerator directly as a `Nat` within the wire byte budget. It uses the existing
+wire version, phase and coefficient coordinate types and exact phase order.
+Lean proves both byte round trips within the wide bounds. Every accepted
+word-profile message produces the same ordered terms and bytes through this
+API. Wide decimal conversion processes blocks of up to 18 digits. The
+conversion proofs relate those operations to Lean's ordinary decimal fold and
+printer, including zero padding inside a wide numeral. The native protocol and
+the Rust extraction proofs currently use the
+word-profile `decodeBytes` entry point. The release gate also covers wide
+arithmetic, native capability selection and checked correspondence to the
+executed GMP implementation.
+Run the candidate proof and conformance checks with
+`bash research/rinf-scalar-proof/check-wide-wire.sh`.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
+The candidate `WidePhase` module constructs a unit scalar from an exact signed
+dyadic coordinate. Its binary search bounds divisibility probes by the input
+magnitude and cancels exactly the available powers of two. The reduced
+exponent is checked before forming a half turn. Lean proves the exact
+whole-turn residue, validity of the returned key, and agreement with every
+successful word reduction for signed 128-bit inputs. Reflection of a nonzero
+key represents the negated turn and is involutive. Two successful sparse
+conjugations restore the entire canonical term list. The operation keeps the
+zero-phase coefficient and checks the provisional wide work budget before
+reflecting any keys. The checked wire writer enforces the byte budget on the
+result and has the same canonical output as the wide writer.
+Pass the locally built `phase_pilot` executable from the GMP pilot as the
+optional argument to `check-wide-wire.sh` to replay both native executables
+against exact rational test coordinates. The replay includes the historical
+sparse fixtures and emits the tested binary hashes.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
+The wide product aligns the keys at their common exponent. Lean proves that
+each successful phase product represents the exact sum modulo one turn at
+that denominator. It proves that a successful term product preserves the
+exact signed coefficient after cancellation. Sparse multiplication checks the
+pair count and charges the provisional wide work budget before alignment. It
+reuses the ordinary sparse insertion and cancellation, then checks validity
+and order on the returned terms. The optional native replay compares both
+operand orders with independent rational arithmetic, including equal-key
+cancellation, half-turn sign changes and typed capacity refusals.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
+Wide addition and subtraction merge ordered supports using `phaseOrder`.
+This comparison uses leading binary positions and avoids a cross-product
+whose size depends on both exponents. The merge combines coefficients at an
+equal phase before narrowing and checks the support limit after cancellation.
+Lean proves that each operation returns the same value or typed refusal as the
+corresponding exact reference followed by wide validation. The optional native
+replay compares the GMP pilot's direct additions and subtractions with
+independent rational arithmetic and verifies their proposed bytes in Lean.
+Minimum signed coefficients can cancel at an equal phase. An unmatched minimum
+right coefficient overflows on negation and both implementations refuse it.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
+The [wide denotation proof](../research/rinf-scalar-denotation/WideRuntime.lean)
+connects the executable signed constructor, conjugation of valid phases and
+sparse arithmetic to the same fixed complex field as the production
+proof. The multiplication theorem follows both accumulator loops through
+insertion, coefficient replacement and cancellation. Two accepted wide byte
+messages denote the same value exactly when their bytes match. The QPTL audit
+compiles the new proofs and checks their transitive axiom dependencies.
+
+The candidate `WideResult.checkOutput` accepts a proposed native response only
+after decoding its canonical bytes and matching the independently computed
+Lean terms. The denotation proof connects every accepted phase or arithmetic
+reply to the exact complex result. The optional GMP replay submits the
+actual Rust replies to this comparison and exercises incorrect, malformed and
+over-budget cases. The comparison recomputes the operation and runs in the
+research harness.
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded

@@ -24,6 +24,18 @@ development milestones from the scope of their evidence.
 - Assemble the versioned stdlib reference from native qlidoc HTML starting
   with 0.3.2. Verify its links and assets alongside the immutable 0.3.1
   Pages payload (#882).
+- Add and subtract wide sparse scalars in Lean, with exact phase ordering,
+  typed refusal equivalence and proofs of the complex results (#823).
+- Check proposed wide arithmetic responses against the executable Lean
+  reference and prove the complex meaning of accepted replies (#823).
+- Prove complex denotation for wide signed phases, conjugation and sparse
+  products, and prove byte equality for equal decoded values (#823).
+- Multiply wide sparse scalars in the Lean candidate, with proofs for the
+  modular phase sum, signed pair coefficients and canonical output (#823).
+- Construct and conjugate wide phases in the Lean candidate, with proofs of
+  exact signed reduction, word compatibility and reflection (#823).
+- Add a candidate Lean wide-phase codec with checked byte round trips and
+  compatibility for accepted word-profile messages (#823).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
