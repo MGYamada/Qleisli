@@ -127,4 +127,11 @@ the authenticated snapshot used for official offline qualification.
 [curl manual](https://curl.se/docs/manpage.html)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 
+## Manual hosted rehearsal
+
+Use the [paired-package workflow dispatch](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
+to build and exercise the Linux archive on Ubuntu 24.04 x86_64 at the reviewed
+commit. The job retains the archive, ELF metadata, GMP build records, and
+the result of running the extracted pair inside a separate network namespace.
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

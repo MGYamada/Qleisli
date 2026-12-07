@@ -19,6 +19,9 @@ runs:
           exit 1
         fi
         mkdir -p "$QLEISLI_LINUX_REHEARSAL"/{evidence,gmp,output,stage/bin}
+        printf 'source_commit=%s\nworkflow_commit=%s\nrun_id=%s\nrun_attempt=%s\n' \
+          "$(git rev-parse HEAD)" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/run-context.txt"
         curl --disable --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
           --output "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
         printf '%s  %s\n' a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 \

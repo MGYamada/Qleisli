@@ -65,6 +65,7 @@ class CIActions(unittest.TestCase):
         self.assertIn('--smoke', job('changes'))
         self.assertNotIn('continue-on-error:', workflow)
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
+        jobs.remove('paired-package-rehearsal')
         self.assertEqual(len(jobs), 10)
         paths = {}
         checks = set()
@@ -88,6 +89,20 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_paired_packages_rehearse_only_on_the_requested_commit(self):
+        block = job('paired-package-rehearsal')
+        self.assertIn(
+            "    if: >-\n"
+            "      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&\n"
+            "      inputs.paired_rehearsal_commit != ''\n",
+            block,
+        )
+        self.assertIn('run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"', block)
+        self.assertEqual(re.findall(r'(?m)^          - os: (.+)$', block),
+                         ['ubuntu-24.04', 'macos-15', 'macos-15-intel'])
+        for name in ('linux', 'macos'):
+            self.assertLess(block.index('run: test'), block.index(f'uses: ./.github/actions/{name}-paired-rehearsal'))
 
     def test_ordinary_support_audit_binds_a_fresh_checker_and_keeps_evidence(self):
         block = job('check-qleisli')
