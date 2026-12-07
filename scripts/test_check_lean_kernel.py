@@ -19,6 +19,8 @@ COMPILED = "--compiled" in sys.argv
 if COMPILED:
     sys.argv.remove("--compiled")
 
+LAKEFILE = (ROOT / "lean-kernel/lakefile.toml").read_text(encoding="utf-8")
+
 
 class RuntimeSourcePolicy(unittest.TestCase):
     def setUp(self):
@@ -30,7 +32,7 @@ class RuntimeSourcePolicy(unittest.TestCase):
         self.write("Main.lean", "import QleisliKernel\nimport Protocol\n")
         self.write("Protocol.lean", "import Lean.Data.Json\n")
         self.write("Audit.lean", "import QleisliKernel\nimport Main\n")
-        self.write("lakefile.toml", 'name = "qleisli_kernel"\nversion = "0.2.0"\n')
+        self.write("lakefile.toml", LAKEFILE)
         self.write("lake-manifest.json", json.dumps({"packages": []}))
         self.write("lean-toolchain", TOOLCHAIN + "\n")
 
@@ -315,10 +317,43 @@ def eval := 1
         self.assertTrue(any("sorry" in error for error in self.errors()))
 
     def test_dependencies_and_toolchain_are_pinned(self):
-        self.write("lakefile.toml", '[[require]]\nname = "mathlib"\n')
+        self.write("lakefile.toml", LAKEFILE + '\n[[require]]\nname = "mathlib"\n')
         self.write("lake-manifest.json", json.dumps({"packages": [{"name": "mathlib"}]}))
         self.write("lean-toolchain", "leanprover/lean4:v4.31.0\n")
         self.assertEqual(len(self.errors()), 3)
+
+    def test_lake_build_options_are_checked_in_each_scope(self):
+        for key in ("moreLeanArgs", "moreServerArgs", "moreLinkArgs", "weakLeanArgs",
+                    "moreLeanOptions", "moreLeancArgs"):
+            for section in (None, "[[lean_lib]]", "[[lean_exe]]"):
+                with self.subTest(key=key, section=section):
+                    if section is None:
+                        manifest = f"{key} = []\n" + LAKEFILE
+                    else:
+                        manifest = LAKEFILE.replace(section, f"{section}\n{key} = []")
+                    self.write("lakefile.toml", manifest)
+                    self.assertTrue(any("lakefile.toml" in error for error in self.errors()))
+
+    def test_lake_build_names_roots_and_pinned_options_are_checked(self):
+        for original, changed in [
+            ('name = "qleisli_kernel"', 'name = "other"'),
+            ('defaultTargets = ["QleisliKernel", "qleisli-kernel"]', 'defaultTargets = []'),
+            ('name = "QleisliKernel"', 'name = "Other"'),
+            ('roots = ["QleisliKernel", "Protocol"]', 'roots = ["Protocol"]'),
+            ('globs = ["QleisliKernel.*", "Protocol.*", "Cli.+"]', 'globs = ["Protocol.*"]'),
+            ('name = "qleisli-kernel"', 'name = "other"'),
+            ('root = "Main"', 'root = "Tests"'),
+            ('warningAsError = true', 'warningAsError = false'),
+            ('autoImplicit = false', 'autoImplicit = 0'),
+        ]:
+            with self.subTest(changed=changed):
+                self.assertIn(original, LAKEFILE)
+                self.write("lakefile.toml", LAKEFILE.replace(original, changed))
+                self.assertTrue(any("lakefile.toml" in error for error in self.errors()))
+
+    def test_alternate_lakefile_is_refused(self):
+        self.write("lakefile.lean", "-- The package uses TOML.\n")
+        self.assertIn("executable kernel must use only lakefile.toml", self.errors())
 
 
 @unittest.skipUnless(COMPILED, "pass --compiled to test actual Lean declaration metadata")
