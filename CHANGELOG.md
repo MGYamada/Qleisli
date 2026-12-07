@@ -8,6 +8,22 @@ development milestones from the scope of their evidence.
 
 - Add a standalone Lean experiment for Shor order-finding probabilities and
   its English proof under `experimental/shor/`.
+- Propose the v0.3.2 package, public pair and Pages criteria, and verify that
+  the owner approved the exact criteria for the specific candidate (#858).
+- Run the maintained-source lint and format check on ordinary CI using an
+  exact support-linked companion and the same-run native checker (#699).
+- Bind macOS linker maps and exact native build inputs to the pre-sign
+  executable, and audit reported static archive contributions, including
+  Rust maps with raw literal bytes in symbol labels (#860).
+- Rehearse assembling and expanding the paired macOS installer, then check
+  first-qubit and Bell execution directly from the extracted payload (#497).
+- Add a paired CLI build for distribution that selects the sibling Lean
+  checker by its build-time size and SHA-256 (#497).
+- Record the exact final v0.3.1 crates.io payload and disable publication of
+  the Qleisli CLI crate on subsequent revisions (#300, #858).
+- Assemble the versioned stdlib reference from native qlidoc HTML starting
+  with 0.3.2. Verify its links and assets alongside the immutable 0.3.1
+  Pages payload (#882).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
@@ -29,6 +45,8 @@ development milestones from the scope of their evidence.
   phase, or report the selected specialization as diagnostic context (#875).
 - Give the QLT, QDB and QCP 0.3.2 development binaries separate locked
   Cargo workspaces and pinned toolchains.
+- Stage a standalone qlirgo support library from the exact Qleisli source,
+  and verify its Cargo package and locked shared dependencies (#858).
 - Prototype checked-subject identity, exact permutation assertions and
   straight-line logical counts for the analysis tools. Add QPTL's first
   ordered finite circuit equations and exact phase and axis counterexamples.
@@ -38,6 +56,8 @@ development milestones from the scope of their evidence.
   target for pushes, PRs, manual runs and tags. Run full validation and
   release rehearsals locally with `scripts/validate_local.sh`. Use official
   prebuilt Mathlib imports and keep doc-gen4 generation local.
+- Audit the macOS paired payload's declared native dependencies, bundled
+  GMP ABI and deployment target against a pinned host policy (#497, #860).
 - Remove the 10 MB crate size check from distribution validation. Reports
   still record the compressed package size.
 - Retain four historical VM-25 validation records through pinned Git

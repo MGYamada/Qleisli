@@ -40,37 +40,47 @@ NEXT_PUBLICATION_CHECKS = ["public-artifact-first-use", "registry-backed-compani
 
 def approved_next_requirements(root, base, approval_commit, *, api=None):
     """Read the exact v0.3.1 criteria and independently verify their approval."""
+    _, raw = approved_release_requirements(
+        root, base, approval_commit, product_version="0.3.1", requirements_path=NEXT_REQUIREMENTS,
+        approval_path=NEXT_REQUIREMENTS_APPROVAL, api=api,
+    )
+    return raw
+
+
+def approved_release_requirements(root, base, approval_commit, *, product_version,
+                                  requirements_path, approval_path, api=None):
+    """Authenticate a caller-selected criteria blob against the owner's exact decision."""
     from check_release_ready import COMMIT, digest, envelope, git, require
 
+    release = f"v{product_version}"
     candidate = git(root, "--no-replace-objects", "rev-parse", "HEAD").decode().strip()
     require(candidate not in (base, approval_commit),
-            "v0.3.1 requirements and approval commits must differ from the candidate")
+            f"{release} requirements and approval commits must differ from the candidate")
     for commit, label in ((base, "requirements base"), (approval_commit, "approval commit")):
         require(type(commit) is str and COMMIT.fullmatch(commit),
-                f"v0.3.1 requires an exact trusted {label}")
+                f"{release} requires an exact trusted {label}")
         require(git(root, "--no-replace-objects", "rev-parse",
                     commit + "^{commit}").decode().strip() == commit,
-                f"v0.3.1 {label} is not a commit")
-    require(base != approval_commit, "v0.3.1 requires a separate requirements approval commit")
-    raw = git(root, "--no-replace-objects", "show", f"{base}:{NEXT_REQUIREMENTS}")
-    requirements = json_object(raw, NEXT_REQUIREMENTS)
-    require(requirements.get("product_version") == "0.3.1", "reviewed criteria are for another release")
+                f"{release} {label} is not a commit")
+    require(base != approval_commit, f"{release} requires a separate requirements approval commit")
+    raw = git(root, "--no-replace-objects", "show", f"{base}:{requirements_path}")
+    requirements = json_object(raw, requirements_path)
+    require(requirements.get("product_version") == product_version, "reviewed criteria are for another release")
     approval = json_object(git(root, "--no-replace-objects", "show",
-                               f"{approval_commit}:{NEXT_REQUIREMENTS_APPROVAL}"),
-                           NEXT_REQUIREMENTS_APPROVAL)
+                               f"{approval_commit}:{approval_path}"), approval_path)
     envelope(approval, "stable-requirements-approval", {
         "product_version", "requirements_base", "requirements_sha256",
         "decision", "approver", "record",
     })
-    require(approval["product_version"] == "0.3.1"
+    require(approval["product_version"] == product_version
             and approval["decision"] == "approved-before-release"
             and approval["requirements_base"] == base
             and approval["requirements_sha256"] == digest(raw),
-            "v0.3.1 approval does not bind the exact requirements base and digest")
+            f"{release} approval does not bind the exact requirements base and digest")
     require(requirements.get("lineage") == "independent-review",
-            "v0.3.1 requires the adopted independent-review lineage (#791, #703)")
-    verify_next_approval(approval, api=api)
-    return raw
+            f"{release} requires the adopted independent-review lineage (#791)")
+    verify_next_approval(approval, product_version=product_version, api=api)
+    return candidate, raw
 
 
 def approved_next_companion(raw, candidate):
@@ -135,14 +145,14 @@ def reviewed_next_scope(root, candidate, approved, snapshot):
     return sorted(deferred)
 
 
-def verify_next_approval(approval, *, api=None):
+def verify_next_approval(approval, *, product_version="0.3.1", api=None):
     from check_release_ready import require
 
     url = approval["record"]
     match = re.fullmatch(r"https://github\.com/MGYamada/Qleisli/(?:issues|pull)/([1-9][0-9]*)"
                          r"#issuecomment-([1-9][0-9]*)", url) if type(url) is str else None
     require(approval["approver"] == "MGYamada" and match is not None,
-            "v0.3.1 approval requires an attributable maintainer decision record")
+            f"v{product_version} approval requires an attributable maintainer decision record")
     issue, comment_id = match.groups()
     get = github if api is None else api
     comment = json_object(get(f"repos/MGYamada/Qleisli/issues/comments/{comment_id}"),
@@ -153,12 +163,12 @@ def verify_next_approval(approval, *, api=None):
             and comment.get("issue_url") == f"https://api.github.com/repos/MGYamada/Qleisli/issues/{issue}"
             and type(user) is dict and user.get("login") == "MGYamada" and user.get("type") == "User"
             and comment.get("author_association") == "OWNER",
-            "v0.3.1 decision is not the repository owner's comment")
-    expected = (f"Approve Qleisli v0.3.1 release requirements `{approval['requirements_base']}` "
+            f"v{product_version} decision is not the repository owner's comment")
+    expected = (f"Approve Qleisli v{product_version} release requirements `{approval['requirements_base']}` "
                 f"with SHA-256 `{approval['requirements_sha256']}`.")
     body = comment.get("body")
     require(type(body) is str and body.strip() == expected,
-            "maintainer decision does not approve the exact v0.3.1 criteria")
+            f"maintainer decision does not approve the exact v{product_version} criteria")
 
 
 def requirements(root, base, baseline, snapshot):

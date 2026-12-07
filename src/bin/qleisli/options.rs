@@ -49,8 +49,8 @@ pub(super) const USAGE: &str = "usage:
   Raw qirf/qasm interop requires --edition=2026; source projects select it in Qlirgo.toml.
   Edition selects the constitutional regime, independently of the compiler release.
 source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; --qrate
-  --lean-kernel=PATH selects the required native Lean verifier (or set QLEISLI_KERNEL).
-  Use an explicitly built/audited native kernel. No automatic download or fallback.
+  Packaged builds select their bundled native Lean verifier automatically.
+  Source builds select an audited verifier with --lean-kernel=PATH or QLEISLI_KERNEL.
   --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).
   --qrate selects the explicit [source].root in the selected directory's Qlirgo.toml.
   Byte limits are positive decimal integers; defaults: 1048576/file, 16777216/project.
@@ -61,7 +61,7 @@ selected-source-options: --type=NAME=TYPE --nat=NAME=N --operation=NAME=MODULE::
   --paradigm=R_3|R_infty selects exact coefficients; the default is R_infty.
   --operation-type=NAME.PARAMETER=TYPE binds a provider's own Basis parameters.
   --type binds exact ordinary Basis types; it is distinct from runtime --basis.
-  --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL
+  Source builds accept --lean-kernel=PATH (alias --kernel=PATH) or QLEISLI_KERNEL.
   --request=PATH or --qpe-provider=PATH lock the hierarchy route.
   --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.
   --basis=N is hierarchy run/sample quantum input; Raw requires a closed source entry.
@@ -118,10 +118,11 @@ impl Options {
         &self,
         edition: qleisli::edition::Edition,
     ) -> Result<qleisli::interchange::native::Kernel, qleisli::interchange::Error> {
-        let kernel = match &self.lean_kernel {
-            Some(path) => qleisli::interchange::native::Kernel::new(path, edition),
-            None => qleisli::interchange::native::Kernel::selected(edition)?,
-        };
+        use qleisli::interchange::native::Kernel;
+        let kernel = Kernel::new(
+            Kernel::select_executable(self.lean_kernel.as_deref())?,
+            edition,
+        );
         Ok(kernel.with_coefficient_paradigm(self.paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM)))
     }
 

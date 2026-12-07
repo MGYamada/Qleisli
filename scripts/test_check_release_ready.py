@@ -48,7 +48,7 @@ def next_owner_comment(approval):
     return dict(id=1, html_url=approval["record"],
                 issue_url="https://api.github.com/repos/MGYamada/Qleisli/issues/703",
                 user=dict(login="MGYamada", type="User"), author_association="OWNER",
-                body=f"Approve Qleisli v0.3.1 release requirements `{approval['requirements_base']}` "
+                body=f"Approve Qleisli v{approval['product_version']} release requirements `{approval['requirements_base']}` "
                      f"with SHA-256 `{approval['requirements_sha256']}`.")
 
 
@@ -453,6 +453,51 @@ class SyntheticRelease(unittest.TestCase):
                         api.assert_not_called()
                     else:
                         self.assertEqual(stable.approved_next_requirements(self.root, base, approved), requirements)
+
+    def test_v032_approval_binds_the_exact_candidate_and_review(self):
+        import check_v032_requirements as v032
+
+        self.write("Cargo.toml", b'[package]\nname="qleisli"\nversion="0.3.2"\n')
+        candidate = self.commit()
+        scope = dict(format="qleisli.v032-release-requirements", version=1, product_version="0.3.2",
+                     candidate=candidate, lineage="independent-review", scope={"test-only": True})
+
+        def review(criteria, **changes):
+            raw = encoded(criteria)
+            self.write(v032.REQUIREMENTS, raw)
+            base = self.commit()
+            approval = dict(next_approval(base, raw), product_version="0.3.2")
+            approval.update(changes)
+            self.write(v032.APPROVAL, encoded(approval))
+            decision = self.commit()
+            self.git("checkout", "--quiet", "--detach", candidate)
+            return base, decision, next_owner_comment(approval)
+
+        base, decision, comment = review(scope)
+        self.write(v032.REQUIREMENTS, b"local unreviewed criteria\n")
+        result = v032.check(self.root, base, decision, api=lambda _: encoded(comment))
+        self.assertEqual(result["status"], "requirements-approved")
+        self.assertEqual(result["candidate"], candidate)
+        self.assertEqual(result["requirements_sha256"], checker.digest(encoded(scope)))
+
+        for trusted_base, approval in ((candidate, decision), (base, candidate), (base, base), ("main", decision)):
+            with self.subTest(base=trusted_base, approval=approval), self.assertRaises(PacketError):
+                v032.check(self.root, trusted_base, approval, api=lambda _: encoded(comment))
+        for changed in (dict(comment, author_association="MEMBER"),
+                        dict(comment, body=comment["body"].replace("v0.3.2", "v0.3.1"))):
+            with self.subTest(comment=changed), self.assertRaises(PacketError):
+                v032.check(self.root, base, decision, api=lambda _: encoded(changed))
+        (self.root / v032.REQUIREMENTS).unlink()
+
+        for criteria, changes, diagnostic in (
+            (dict(scope, candidate=self.base), {}, "different candidate"),
+            (dict(scope, scope={}), {}, "lack a reviewed scope"),
+            (scope, {"requirements_sha256": "0" * 64}, "does not bind the exact"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                base, decision, comment = review(criteria, **changes)
+                with self.assertRaisesRegex(PacketError, diagnostic):
+                    v032.check(self.root, base, decision, api=lambda _: encoded(comment))
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='qleisli-release-test-')

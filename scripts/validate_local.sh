@@ -118,18 +118,29 @@ site() {
   group book
   bash scripts/build_qptl_docs.sh
   local html="$PWD/qptl/docbuild/.lake/build/doc"
-  local version digest
+  local version digest layout=markdown previous
+  local retained=()
   version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
   digest=$(shasum -a 256 "$out/stdlib/reference.json" | cut -d' ' -f1)
+  if [[ -d "$out/stdlib/html" ]]; then
+    layout=html
+    previous=$(PYTHONPATH=scripts python3 -c 'from assemble_release_site import V031_PAGES_COMMIT; print(V031_PAGES_COMMIT)')
+    if ! git cat-file -e "$previous^{commit}"; then
+      git fetch --no-tags --depth=1 origin "$previous"
+    fi
+    mkdir "$out/published-pages"
+    git --no-replace-objects archive "$previous" v0.3.1 | tar -x -C "$out/published-pages"
+    retained=(--retained "$out/published-pages")
+  fi
   python3 scripts/assemble_release_site.py record-qptl --input "$html" --output "$out/qptl.json"
-  python3 scripts/assemble_release_site.py assemble --stdlib "$out/stdlib/markdown" \
+  python3 scripts/assemble_release_site.py assemble --stdlib "$out/stdlib/$layout" \
     --stdlib-receipt "$out/stdlib/reference.json" --stdlib-sha256 "$digest" \
     --qptl "$html" --qptl-record "$out/qptl.json" --theorem-page QPTL/RInfCanonical.html \
     --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
     --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$out/v$version"
   digest=$(shasum -a 256 "$out/v$version/release-site.json" | cut -d' ' -f1)
   python3 scripts/assemble_release_site.py rehearse --book target/mdbook --release "$out/v$version" \
-    --release-manifest-sha256 "$digest"
+    --release-manifest-sha256 "$digest" ${retained[@]+"${retained[@]}"}
 }
 case "$mode" in
   full|release)

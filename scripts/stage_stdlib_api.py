@@ -1,4 +1,4 @@
-"""Stage the pinned companion's public Markdown for a checked Qleisli candidate.
+"""Stage the pinned companion's public API reference for a checked candidate.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -18,6 +18,7 @@ from check_qleisli_sources import (
     qualified_tools, require_same_candidate, selected_pair, tool_result,
 )
 from check_release_ready import require, write_json
+from stdlib_site import NATIVE_PATHS, add_book_link, reference_format
 
 # Probe both grammar forms even when the bundled library has neither kind of
 # declaration. These sources are kept out of the staged public reference.
@@ -48,18 +49,18 @@ def source_id(sources):
     return "sha256:" + digest.hexdigest()
 
 
-def document(tool, args, out, sources, identity, compiler, companion, env):
-    result = tool_result(tool, [*args, "--output-format=markdown", "--output", str(out)],
+def document(tool, args, out, sources, identity, compiler, companion, env, *, output_format="markdown"):
+    result = tool_result(tool, [*args, f"--output-format={output_format}", "--output", str(out)],
                          "qlidoc", 1, "doc", identity, compiler, companion, env)
-    require(result["output_format"] == "markdown" and result["document_private_items"] is False
+    require(result["output_format"] == output_format and result["document_private_items"] is False
             and result["qleisli_check"] == {"status": "not_run", "reason": "syntax_only"}
             and not out.is_symlink() and Path(result["artifact_path"]).resolve() == out.resolve(),
-            "qlidoc did not stage public Markdown at the requested location")
+            f"qlidoc did not stage public {output_format} at the requested location")
     require(type(result["source_count"]) is int and result["source_count"] == len(sources)
             and result["source_id"] == source_id(sources), "qlidoc read different source bytes")
     files = inventory(out)
     rows = [{"path": name, "sha256": "sha256:" + digest} for name, digest in sorted(files.items())]
-    require(bool(rows) and result["files"] == rows, "missing Markdown or mismatched qlidoc output inventory")
+    require(bool(rows) and result["files"] == rows, "missing reference or mismatched qlidoc output inventory")
     return result, files
 
 
@@ -165,10 +166,25 @@ def generate(root, binaries, kernel, companion, compiler, identity, stage):
         probes = dict(source_id=probe_result["source_id"], markdown_sha256=probe_files[page_path],
                       signatures={name: contract for name, (contract, _) in CONSTRAINT_PROBES.items()})
 
-    return dict(format="qleisli.stdlib-api-reference", version=1, status="passed", qualification="non-registry",
-                product_version=compiler, companion_version=companion, **identity, effective_std=std,
-                source_id=result["source_id"], source_count=len(sources), markdown=outputs,
-                public_declarations=declarations, signature_probes=probes)
+    receipt = dict(format="qleisli.stdlib-api-reference", version=1, status="passed", qualification="non-registry",
+                   product_version=compiler, companion_version=companion, **identity, effective_std=std,
+                   source_id=result["source_id"], source_count=len(sources),
+                   public_declarations=declarations, signature_probes=probes)
+    if reference_format(compiler) == "markdown":
+        return receipt | {"markdown": outputs}
+
+    html = stage / "html"
+    native, files = document(tool, ["--stdlib"], html, sources, digest, compiler, companion, env,
+                             output_format="html")
+    require(native["bundled_std"] == result["bundled_std"], "native HTML used a different bundled std")
+    stems = {name.removesuffix(".qli") for name in sources}
+    required = {*NATIVE_PATHS, *(f"modules/{stem}.html" for stem in stems), *(f"source/{stem}.html" for stem in stems)}
+    require(required <= files.keys(), "native stdlib reference is missing modules, source listings or assets")
+    raw_index_digest = add_book_link(html / "index.html")
+    require(raw_index_digest == files["index.html"], "qlidoc index changed before adding the Book link")
+    published = files | {"index.html": file_digest(html / "index.html")}
+    require(inventory(html) == published, "native reference changed outside the Book link")
+    return receipt | dict(version=2, html=published, qlidoc_index_sha256=raw_index_digest)
 
 
 def stage(root, companion, kernel, crate, package_report, output, *, approved_release=False):
@@ -191,7 +207,8 @@ def stage(root, companion, kernel, crate, package_report, output, *, approved_re
         write_json(staging / "reference.json", receipt)
         output.mkdir()
         try:
-            (staging / "markdown").rename(output / "markdown")
+            layout = reference_format(compiler)
+            (staging / layout).rename(output / layout)
             (staging / "reference.json").rename(output / "reference.json")
         except OSError:
             shutil.rmtree(output)

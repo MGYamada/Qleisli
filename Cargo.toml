@@ -1,6 +1,7 @@
 [package]
 name = "qleisli"
 version = "0.3.1"
+publish = false
 authors = ["Qleisli Project Contributors"]
 license = "Apache-2.0"
 repository = "https://github.com/MGYamada/Qleisli"
@@ -33,6 +34,7 @@ exclude = [
     "/release/stable-*.json",
     "/release/stable-requirements-review.md",
     "/release/v0.3.1-requirements-review.md",
+    "/release/v0.3.1-cargo-audit/**",
     "/release/v0.3.0-evidence/**",
     "/tests/fixtures/authoring_sessions/qmatch-source-coupling-v030/catalog.json.xz",
     "/tests/fixtures/**/*.gz",
@@ -52,6 +54,9 @@ exclude = [
 [lib]
 name = "qleisli"
 path = "src/lib.rs"
+
+[features]
+packaged-kernel = []
 
 [dependencies]
 toml = { version = "=0.8.23", default-features = false, features = ["parse"] }

@@ -5,6 +5,7 @@ pushes except the generated `gh-pages` mirror, pull requests, manual runs
 and `v*` tags. A newer push or PR update cancels obsolete work on that ref.
 Tags and manual runs are independent. The eight public check names now report
 their own results. Require all eight when configuring branch protection.
+The independent `check-qleisli` job also runs on the same checkout.
 
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
@@ -16,10 +17,11 @@ their own results. Require all eight when configuring branch protection.
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
+| check-qleisli | Same-run native checker, verified support crate and maintained-source audit | 20 |
 
 The checks start in parallel. Pages on main requires distribution and docs,
-then has four minutes to deploy the checked Book. The longest configured path
-is 13 minutes, allowing two minutes of margin toward the 15-minute target.
+then has four minutes to deploy the checked Book. The longest smoke and Pages
+paths have 13 minutes. The independently scheduled source audit has 20 minutes.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
@@ -32,6 +34,32 @@ including a documentation-only push on top of source changes. Each run tests
 its own event checkout. A tag must match Cargo.toml. The separate
 `pages_release` input on main takes an already qualified tag run and attempt.
 It cannot qualify new release evidence.
+
+### Maintained Qleisli source
+
+`check-qleisli` builds and audits a native Lean checker from the event's
+checkout. The audit checks the saved native build report against the exact
+checkout, reviewed commands and selected checker bytes. It packages
+`qleisli-tooling` from the same Git tree and verifies
+the Cargo archive against the captured source, manifests and locks. The
+ordinary `support-pair` pin records the exact companion revision and original
+locks for its root and all three independent engine workspaces. The job builds
+all four frozen workspaces against the verified support package. Each
+workspace retains Cargo's actual resolution, the original and linked lock
+digests, and the resulting executable digests.
+
+The job runs `qlilint --deny-warnings` and `qlifmt --check` over every
+nonempty maintained manifest under `stdlib/` and `examples/`. A nonempty
+consumer check records native requests to the same-run checker and verifies
+the embedded standard library. Disposable probes check a clean pass, a denied
+warning on compiler-valid input and a format-only failure. Input digests are
+checked after execution. The report includes the source inventory, observed
+identities, and intentional exclusions.
+
+The `maintained-support` artifact is named for the event checkout and run
+attempt. It is ordinary pre-publication evidence. Public registry builds,
+signed installers, release approval and Pages promotion retain their own
+requirements.
 
 GitHub evaluates required checks on the test merge commit when it has statuses,
 or on the latest PR head when the test merge commit has none. Results from an
@@ -497,6 +525,21 @@ The main Pages publisher composes its archive with each checked release in
 the current Pages mirror. The release-site artifact supplies the verified
 input for the separately qualified release promotion. Ordinary main pushes
 carry forward the retained releases alongside the moving root Book.
+
+Starting with 0.3.2, the stdlib reference producer stages the native qlidoc
+HTML with the search, source and verification pages. The producer binds the
+rendered inventory to the candidate, checked std and exact qlidoc executable.
+Its receipt records the original qlidoc index hash and the published index
+with the link back to the version's Book. The versioned Book links to the
+native reference and the existing QPTL API through its API Reference chapter.
+The version 2 site receipt uses the `stdlib-html` input. The published
+0.3.1 receipt continues to use version 1 and `stdlib-markdown`.
+
+The mixed-site rehearsal reads the published 0.3.1 baseline from the fixed
+Pages commit and verifies its manifest and every retained file. It serves
+the assembled versions together under `/Qleisli/` and checks the native
+search assets, declaration links and source and proof targets, along with
+the existing 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
 ## Native comparisons (#206)
 

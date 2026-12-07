@@ -12,12 +12,13 @@ import unittest
 from unittest.mock import patch
 
 from assemble_release_site import (
-    API_CHAPTER, QPTL_ENTRY, RECEIPT, STDLIB_ENTRY, build_book, check_release_payload, compose,
+    API_CHAPTER, QPTL_ENTRY, RECEIPT, STDLIB_ENTRY, build_book, check_release_payload, check_retained_release, compose,
     check_stdlib_qualification, file_digest, inventory, read_qptl, rehearse, write_json,
 )
 from check_ratification_packet import PacketError
 from check_release_ready import Snapshot, digest
 from release_site_readiness import artifact_name, verify_site
+from stdlib_site import ASSETS, BOOK_LINK, EVIDENCE, HEADING, NATIVE_ROOT, SEARCH, TRANSFORM, TRANSFORM_SOURCE
 from test_check_release_ready import archive
 
 
@@ -39,6 +40,7 @@ class VersionedSite(unittest.TestCase):
                    '<a href="../api/stdlib/index.html">Stdlib</a>'
                    '<a href="/Qleisli/v0.3.1/api/qptl/">QPTL</a>')
         self.write(self.release, STDLIB_ENTRY, "<h1>Generated std API</h1>")
+        self.write(self.release, f"{NATIVE_ROOT}/{TRANSFORM}", '<h2 id="qft-public">qft</h2>')
         self.write(self.release, QPTL_ENTRY,
                    '<a href="QPTL/Example.html#QPTL.example">Example theorem</a>'
                    '<script src="search/index.js"></script>')
@@ -69,6 +71,76 @@ class VersionedSite(unittest.TestCase):
     def promote(self, book, retained, output):
         compose(book, retained, self.release, output,
                 release_manifest_sha256=file_digest(self.release / RECEIPT))
+
+    def native_release(self):
+        site = self.root / "v0.3.2"
+        identity = self.identity | {"product_version": "0.3.2"}
+        shutil.copytree(self.release, site)
+        for name in ("404.html", API_CHAPTER):
+            path = site / name
+            path.write_text(path.read_text(encoding="utf-8").replace("v0.3.1", "v0.3.2"), encoding="utf-8")
+        api = site / NATIVE_ROOT
+        self.write(site, STDLIB_ENTRY, (HEADING + BOOK_LINK).decode()
+                   + f'<a href="{SEARCH}">Search</a><a href="{TRANSFORM}">Transform</a>')
+        self.write(api, SEARCH, f'<input id="query"><a href="{TRANSFORM}#decl-qft">std::transform::qft</a>'
+                   f'<link rel="stylesheet" href="{ASSETS[0]}"><script src="{ASSETS[1]}"></script>')
+        self.write(api, TRANSFORM, '<h2 id="decl-qft">qft</h2><h2 id="decl-qft2">qft2</h2>'
+                   f'<a href="../../{TRANSFORM_SOURCE}#L24">Source</a>'
+                   f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a>')
+        self.write(api, TRANSFORM_SOURCE, '<span id="L24">pub unitary fn qft</span>')
+        self.write(api, EVIDENCE, '<h2 id="lean-proof">Lean theorem</h2>')
+        for asset in ASSETS:
+            self.write(api, asset, "/* qlidoc asset */")
+        (site / RECEIPT).unlink()
+        write_json(site / RECEIPT, dict(format="qleisli.release-site", version=2, candidate=identity,
+                                       inputs={"stdlib-html": "3" * 64, "qptl-html": "2" * 64},
+                                       witness=self.witness, files=inventory(site, omit=RECEIPT)))
+        return site
+
+    def test_mixed_site_requires_the_original_legacy_baseline(self):
+        native = self.native_release()
+        current_mirror = self.root / "mirror"
+        shutil.copytree(self.release, current_mirror / self.release.name)
+        final = self.root / "mixed"
+        old_digest = file_digest(self.release / RECEIPT)
+        new_digest = file_digest(native / RECEIPT)
+        with self.assertRaisesRegex(PacketError, "published v0.3.1 baseline"):
+            compose(self.first_book, None, native, final, release_manifest_sha256=new_digest)
+        with patch("assemble_release_site.V031_MANIFEST_SHA256", old_digest):
+            compose(self.first_book, current_mirror, native, final, release_manifest_sha256=new_digest)
+            self.assertEqual(inventory(final / self.release.name), inventory(self.release))
+            self.assertEqual(inventory(final / native.name), inventory(native))
+            # Even a consistent replacement receipt cannot replace the fixed baseline.
+            changed = current_mirror / self.release.name / RECEIPT
+            receipt = json.loads(changed.read_bytes())
+            receipt["inputs"]["stdlib-markdown"] = "4" * 64
+            changed.unlink()
+            write_json(changed, receipt)
+            with self.assertRaisesRegex(PacketError, "manifest differs from the approved input"):
+                compose(self.first_book, current_mirror, native, self.root / "changed",
+                        release_manifest_sha256=new_digest)
+
+    def test_native_site_requires_native_receipt_search_assets_and_version_links(self):
+        native = self.native_release()
+        original = json.loads((native / RECEIPT).read_bytes())
+
+        def check(values, diagnostic):
+            (native / RECEIPT).unlink()
+            write_json(native / RECEIPT, values)
+            with self.assertRaisesRegex(PacketError, diagnostic):
+                check_retained_release(native)
+
+        check(original | {"version": 1}, "unknown native HTML format")
+        check(original | {"inputs": {"stdlib-markdown": "3" * 64, "qptl-html": "2" * 64}},
+              "invalid API input identities")
+        native_dirs = native / NATIVE_ROOT
+        index = native / STDLIB_ENTRY
+        initial = index.read_text()
+        index.write_text(initial.replace("../../reference/", "/Qleisli/v0.3.1/reference/"))
+        check(original | {"files": inventory(native, omit=RECEIPT)}, "outside the published path")
+        index.write_text(initial)
+        self.write(native_dirs, SEARCH, '<input id="query">')
+        check(original | {"files": inventory(native, omit=RECEIPT)}, "search is missing")
 
     def test_main_changes_retain_the_checked_release_bytes(self):
         old_site = self.root / "old-site"
@@ -259,6 +331,37 @@ class VersionedSite(unittest.TestCase):
                     build_book(docs, markdown, inventory(markdown), self.root / "output", "/Qleisli/v0.3.1/")
                 summary = (docs / "src/SUMMARY.md").read_text(encoding="utf-8")
                 self.assertEqual("api/stdlib/evidence.md" in summary, include_evidence)
+
+    def test_native_reference_has_one_book_entry(self):
+        docs = self.root / "docs"
+        self.write(docs, "src/SUMMARY.md", "# Summary\n\n# Language Reference\n")
+        self.write(docs, "src/reference/existing.md", "# Existing")
+        with patch("assemble_release_site.subprocess.run",
+                   return_value=SimpleNamespace(returncode=0, stderr="")):
+            build_book(docs, self.release, {}, self.root / "output", "/Qleisli/v0.3.2/", layout="html")
+        summary = (docs / "src/SUMMARY.md").read_text(encoding="utf-8")
+        self.assertIn("reference/api-reference.md", summary)
+        self.assertNotIn("api/stdlib", summary)
+        chapter = (docs / "src/reference/api-reference.md").read_text(encoding="utf-8")
+        self.assertIn("../api/stdlib/index.html", chapter)
+        self.assertIn("../api/qptl/index.html", chapter)
+        self.assertFalse((docs / "src/api").exists())
+
+    def test_native_producer_receipt_binds_tool_source_and_published_bytes(self):
+        qualification = self.root / "qualification.json"
+        identity = self.identity | {"product_version": "0.3.2"}
+        files = {"index.html": "9" * 64}
+        report = dict(format="qleisli.stdlib-api-reference", version=2, status="passed",
+                      qualification="non-registry", product_version="0.3.2",
+                      candidate=dict(commit=identity["commit"], tree=identity["tree"], clean=True),
+                      html=files, qlidoc_index_sha256="8" * 64, tools={"qlidoc": "7" * 64}, source_id="sha256:" + "6" * 64)
+        write_json(qualification, report)
+        check_stdlib_qualification(qualification, file_digest(qualification), files, identity, None)
+        for key in ("qlidoc_index_sha256", "tools", "source_id"):
+            with self.subTest(key=key), self.assertRaisesRegex(PacketError, "must identify the qlidoc build"):
+                qualification.unlink()
+                write_json(qualification, report | {key: None})
+                check_stdlib_qualification(qualification, file_digest(qualification), files, identity, None)
 
     def test_book_include_error_refuses_even_when_mdbook_returns_success(self):
         docs = self.root / "docs"
