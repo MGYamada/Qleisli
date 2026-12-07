@@ -12,6 +12,9 @@ development milestones from the scope of their evidence.
   the owner approved the exact criteria for the specific candidate (#858).
 - Run the maintained-source lint and format check on ordinary CI using an
   exact support-linked companion and the same-run native checker (#699).
+- Bind macOS linker maps and exact native build inputs to the pre-sign
+  executable, and audit reported static archive contributions, including
+  Rust maps with raw literal bytes in symbol labels (#860).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
@@ -44,6 +47,8 @@ development milestones from the scope of their evidence.
   target for pushes, PRs, manual runs and tags. Run full validation and
   release rehearsals locally with `scripts/validate_local.sh`. Use official
   prebuilt Mathlib imports and keep doc-gen4 generation local.
+- Audit the macOS paired payload's declared native dependencies, bundled
+  GMP ABI and deployment target against a pinned host policy (#497, #860).
 - Remove the 10 MB crate size check from distribution validation. Reports
   still record the compressed package size.
 - Retain four historical VM-25 validation records through pinned Git
