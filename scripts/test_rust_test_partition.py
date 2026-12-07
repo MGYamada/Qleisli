@@ -167,7 +167,7 @@ class PartitionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             guard.manifest_conventions(root, baseline)
-            for suffix in (b'\n[[test]]\nname="alpha"\nharness=false\n', b'\n[features]\noptional=[]\n',
+            for suffix in (b'\n[[test]]\nname="alpha"\nharness=false\n',
                            b'\n[workspace]\nmembers=[]\n'):
                 with self.assertRaises(ValueError): guard.manifest_conventions(root, baseline + suffix)
             for setting in ('autotests=false', 'autobins=false', 'autoexamples=false', 'autobenches=false'):
@@ -177,6 +177,22 @@ class PartitionTests(unittest.TestCase):
             with self.assertRaises(ValueError): guard.manifest_conventions(root, altered)
             (root / '.cargo').mkdir(); (root / '.cargo/config.toml').write_text('[build]\ntarget="other"\n')
             with self.assertRaises(ValueError): guard.manifest_conventions(root, baseline)
+
+    def test_only_the_reviewed_opt_in_feature_is_allowed(self):
+        feature = b'[features]\npackaged-kernel = []\n'
+        baseline = (guard.ROOT / 'Cargo.toml').read_bytes().replace(feature, b'')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            guard.manifest_conventions(root, baseline)
+            guard.manifest_conventions(root, baseline + b'\n' + feature)
+            for features in (
+                b'[features]\noptional = []\n',
+                feature + b'optional = []\n',
+                feature + b'default = ["packaged-kernel"]\n',
+                b'[features]\npackaged-kernel = ["some-dependency/feature"]\n',
+            ):
+                with self.assertRaisesRegex(ValueError, 'changed Cargo target conventions'):
+                    guard.manifest_conventions(root, baseline + b'\n' + features)
 
     def test_metadata_is_not_started_for_invalid_selection(self):
         spec = guard.ci_source_checks.definition('rust-latest')
