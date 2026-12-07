@@ -210,6 +210,18 @@ jobs:
           scalar="tests/fixtures/rinf_scalar/Conformance.lean"
           producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
           fixture="../tests/fixtures/source_evidence_v031"
+          product_version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
+          case "$product_version" in
+            0.3.1) ;;
+            0.3.2)
+              replay=$(mktemp -d)
+              trap 'rm -r -- "$replay"' EXIT
+              cp "$fixture"/{Qlirgo.toml,main.qli,bridge.qli,leaf.qli,main.qirf} "$replay/"
+              cp ../tests/fixtures/source_evidence_v032/{main.qlr,refusal.txt} "$replay/"
+              fixture="$replay"
+              ;;
+            *) printf 'Missing source-evidence diagnostic fixture for Qleisli %s\n' "$product_version" >&2; exit 1 ;;
+          esac
           lake env lean -DwarningAsError=true --run "../$scalar"
           lake env lean -DwarningAsError=true --run "../$producer" "$fixture" | cmp - "$fixture/refusal.txt"
         shell: bash

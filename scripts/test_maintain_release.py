@@ -1,6 +1,7 @@
 """Version synchronization cannot edit dependencies or silently refresh evidence."""
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -66,6 +67,68 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual(rows[0]['classification'], 'review-required')
         _, rows = release.inventory_plan(self.root, changes, ['python/qleisli/__init__.py'])
         self.assertEqual(rows[0]['classification'], 'reviewed')
+
+    def git(self, *args):
+        return subprocess.check_output(['git', '-C', str(self.root), *args]).decode().strip()
+
+    def test_blocked_plan_records_each_source_against_bound_git_bytes(self):
+        cli = 'src/cli.rs'
+        removed = 'src/removed.rs'
+        added = 'src/analysis.rs'
+        body = 'python/qleisli/__init__.py'
+        original = 'pub fn parse() -> Option<bool> { None }\n'
+        self.write(cli, original)
+        self.write(removed, 'pub fn old() {}\n')
+        inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        for name in (cli, removed):
+            raw = (self.root / name).read_bytes()
+            inventory['sources'].append(dict(path=name, group='source', sha256=release.digest(raw),
+                                             surface=release.public_surface(raw.decode())))
+        self.write(release.INVENTORY, json.dumps(inventory))
+        self.write_coverage(inventory)
+        self.git('init', '--quiet')
+        self.git('add', '--all')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                 'commit', '--quiet', '-m', 'Capture recorded source bytes')
+        base = self.git('rev-parse', 'HEAD')
+
+        self.write(cli, 'pub fn parse() -> Result<bool, String> { Ok(true) }\n')
+        (self.root / removed).unlink()
+        self.write(added, 'pub fn measure() {}\n')
+        self.write(body, '__version__ = "0.2.8"\nCHECK = True\n')
+        report = self.root / 'report.json'
+        args = ['--root', str(self.root), '--version', '0.2.9', '--inventory-base', base,
+                '--report', str(report), '--review-source', cli]
+        before = self.git('diff', 'HEAD')
+        self.assertEqual(release.main(args + ['--write']), 1)
+        self.assertEqual(self.git('diff', 'HEAD'), before)
+        result = json.loads(report.read_text())
+        self.assertEqual(result['inventory_base'], base)
+        self.assertTrue(result['changes'])
+        rows = {row['path']: row for row in result['source_review']}
+        self.assertEqual({name: row['classification'] for name, row in rows.items()}, {
+            cli: 'surface-review-required', body: 'review-required', removed: 'source-removal-review-required',
+            added: 'unlisted-source-review-required',
+        })
+        for name in (cli, body, removed):
+            self.assertTrue(rows[name]['diff_base_matches_binding'])
+            self.assertIn(f'{base}:{name}', rows[name]['diff'])
+        self.assertIn('-' + original, rows[cli]['diff'])
+        surface = rows[cli]['surface_change']
+        self.assertIn('pub fn parse() -> Option<bool>', surface['recorded']['functions'])
+        self.assertIn('pub fn parse() -> Result<bool, String>', surface['proposed']['functions'])
+
+        self.git('add', '--', cli)
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                 'commit', '--quiet', '-m', 'Change the current CLI')
+        unbound = args.copy()
+        unbound[unbound.index(base)] = self.git('rev-parse', 'HEAD')
+        self.assertEqual(release.main(unbound), 1)
+        result = json.loads(report.read_text())
+        self.assertIn('inventory base does not contain recorded source bytes', result['error'])
+        cli_row = next(row for row in result['source_review'] if row['path'] == cli)
+        self.assertFalse(cli_row['diff_base_matches_binding'])
+        self.assertNotIn('diff', cli_row)
 
     def test_prerelease_updates_exact_product_slots_and_is_repeatable(self):
         self.write('lean-kernel/Protocol/Product.lean', 'def productVersion : String := "0.2.8"\n')

@@ -15,7 +15,7 @@ import sys
 import tomllib
 
 from check_production_coverage import surface_identity
-from check_verification_inventory import INVENTORY, public_surface
+from check_verification_inventory import INVENTORY, checking_source_paths, public_surface
 from current_metadata import COVERAGE, read_json, write_bytes as write_metadata_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,33 +101,82 @@ def version_plan(root, version):
     return {name: text for name, text in changes.items() if text != (root / name).read_text()}
 
 
-def inventory_plan(root, replacements, reviewed):
+def source_base(root, commit):
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('--inventory-base requires an exact Git commit')
+    result = subprocess.run(['git', '--no-replace-objects', 'rev-parse', '--verify',
+                             '--end-of-options', commit + '^{commit}'], cwd=root, capture_output=True)
+    if result.returncode or result.stdout.strip() != commit.encode():
+        raise ValueError('--inventory-base does not identify a commit in the source repository')
+    return commit
+
+
+def record_surface(row, name, proposed, expected):
+    if not name.endswith('.rs'):
+        return
+    try:
+        actual = public_surface(proposed.decode('utf-8'))
+    except ValueError as error:
+        row.update(classification='surface-review-required', surface_error=str(error))
+        return
+    if actual != expected:
+        row.update(classification='surface-review-required',
+                   surface_change=dict(recorded=expected, proposed=actual))
+
+
+def record_bound_diff(root, row, name, proposed, base):
+    reference = base or 'HEAD'
+    result = subprocess.run(['git', '--no-replace-objects', 'show', f'{reference}:{name}'],
+                            cwd=root, capture_output=True)
+    if result.returncode and base is None:
+        return
+    baseline = digest(result.stdout) if result.returncode == 0 else None
+    bound = baseline == row['before_sha256']
+    row.update(diff_base=base or 'git HEAD', diff_base_sha256=baseline, diff_base_matches_binding=bound)
+    if bound:
+        try:
+            before, after = (data.decode('utf-8').splitlines(True) for data in (result.stdout, proposed))
+        except UnicodeError:
+            row['diff_error'] = 'source bytes are not valid UTF-8'
+        else:
+            row['diff'] = ''.join(difflib.unified_diff(before, after, fromfile=f'{reference}:{name}', tofile=name))
+
+
+def inventory_plan(root, replacements, reviewed, *, base=None):
     data = read_json(root, INVENTORY)
     sources = {row['path']: row for row in data['sources']}
     if set(reviewed) - sources.keys():
         raise ValueError('review names a file outside the existing inventory')
     rows = []
     for name, source in sources.items():
-        current = (root / name).read_bytes()
+        path = root / name
+        if not path.is_file():
+            row = dict(path=name, group=source['group'], before_sha256=source['sha256'],
+                       current_sha256=None, after_sha256=None,
+                       classification='source-removal-review-required')
+            record_bound_diff(root, row, name, b'', base)
+            rows.append(row)
+            continue
+        current = path.read_bytes()
         proposed = replacements[name].encode() if name in replacements else current
         new = digest(proposed)
         if source['sha256'] == new:
             continue
         # Version-only is an exact transformation of a still-bound current file.
-        version_only = name in replacements and digest(current) == source['sha256']
+        current_sha256 = digest(current)
+        version_only = name in replacements and current_sha256 == source['sha256']
         approval = 'version-only' if version_only else 'reviewed' if name in reviewed else 'review-required'
-        if name.endswith('.rs') and public_surface(proposed.decode()) != source['surface']:
-            raise ValueError('public surface changed; edit/review the inventory explicitly: ' + name)
-        row = dict(path=name, before_sha256=source['sha256'], after_sha256=new, classification=approval)
-        baseline = subprocess.run(['git', 'show', 'HEAD:' + name], cwd=root, capture_output=True)
-        if baseline.returncode == 0:
-            row.update(diff_base='git HEAD', diff_base_sha256=digest(baseline.stdout),
-                       diff_base_matches_binding=digest(baseline.stdout) == source['sha256'],
-                       diff=''.join(difflib.unified_diff(baseline.stdout.decode().splitlines(True),
-                                   proposed.decode().splitlines(True), fromfile='HEAD:' + name, tofile=name)))
+        row = dict(path=name, group=source['group'], before_sha256=source['sha256'], current_sha256=current_sha256,
+                   after_sha256=new, classification=approval)
+        record_surface(row, name, proposed, source['surface'])
+        record_bound_diff(root, row, name, proposed, base)
         rows.append(row)
-        if approval != 'review-required':
+        if row['classification'] in {'version-only', 'reviewed'}:
             source['sha256'] = new
+    for name in sorted(checking_source_paths(root) - sources.keys()):
+        actual = digest((root / name).read_bytes())
+        rows.append(dict(path=name, before_sha256=None, current_sha256=actual, after_sha256=actual,
+                         classification='unlisted-source-review-required'))
     return data, rows
 
 
@@ -221,6 +270,7 @@ def main(argv=None):
     parser.add_argument('--version', help='defaults to the authoritative Cargo product version')
     parser.add_argument('--write', action='store_true', help='apply the displayed synchronization plan')
     parser.add_argument('--review-source', action='append', default=[], metavar='PATH', help='acknowledge a reviewed existing source change; never inferred from surface equality')
+    parser.add_argument('--inventory-base', metavar='COMMIT', help='exact Git commit supplying recorded source bytes for review diffs')
     parser.add_argument('--refresh-registry', action='store_true', help='rebuild, audit, replay and regenerate the theorem registry after synchronization')
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args(argv)
@@ -229,11 +279,23 @@ def main(argv=None):
         root = args.root.resolve()
         version = args.version or tomllib.loads((root / 'Cargo.toml').read_text())['package']['version']
         replacements = version_plan(root, version)
-        inventory, review = inventory_plan(root, replacements, args.review_source)
+        base = source_base(root, args.inventory_base) if args.inventory_base is not None else None
+        if base is not None:
+            report['inventory_base'] = base
+        inventory, review = inventory_plan(root, replacements, args.review_source, base=base)
         report.update(version=version, source_review=review, changes=[dict(path=name,
                       before_sha256=digest((root/name).read_bytes()), after_sha256=digest(text.encode()),
                       diff=''.join(difflib.unified_diff((root/name).read_text().splitlines(True), text.splitlines(True), fromfile=name, tofile=name)))
                       for name, text in replacements.items()])
+        if base is not None:
+            unbound = [row['path'] for row in review if row.get('diff_base_matches_binding') is False]
+            if unbound:
+                raise ValueError('inventory base does not contain recorded source bytes: ' + ', '.join(unbound))
+        structural = [row['path'] for row in review if row['classification'] in {
+            'surface-review-required', 'source-removal-review-required', 'unlisted-source-review-required',
+        }]
+        if structural:
+            raise ValueError('edit/review the source inventory explicitly: ' + ', '.join(structural))
         coverage, coverage_update = coverage_plan(root, version, inventory, review)
         if coverage_update:
             report['coverage_update'] = coverage_update
