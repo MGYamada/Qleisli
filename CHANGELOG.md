@@ -21,6 +21,9 @@ development milestones from the scope of their evidence.
   checker by its build-time size and SHA-256 (#497).
 - Record the exact final v0.3.1 crates.io payload and disable publication of
   the Qleisli CLI crate on subsequent revisions (#300, #858).
+- Assemble the versioned stdlib reference from native qlidoc HTML starting
+  with 0.3.2. Verify its links and assets alongside the immutable 0.3.1
+  Pages payload (#882).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
