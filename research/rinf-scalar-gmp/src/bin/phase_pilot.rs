@@ -1,25 +1,40 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
-use qleisli_rinf_gmp_pilot::{Error, MAX_WIRE_BYTES, PhaseScalar};
+use qleisli_rinf_gmp_pilot::{Error, MAX_WIRE_BYTES, PhaseScalar, SparseScalar};
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
-fn phase(args: &[String]) -> Result<PhaseScalar, Error> {
+fn decode(input: impl Read) -> Result<SparseScalar, Error> {
+    let mut bytes = Vec::new();
+    input
+        .take((MAX_WIRE_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| Error::InvalidWire)?;
+    SparseScalar::decode_bytes(&bytes)
+}
+
+fn phase(args: &[String]) -> Result<Vec<u8>, Error> {
     match args {
         [op, exponent, digits] if op == "construct" => PhaseScalar::from_signed_decimal(
             digits,
             exponent.parse().map_err(|_| Error::InvalidWire)?,
-        ),
+        )?
+        .encode_bytes(),
         [op] if matches!(op.as_str(), "round-trip" | "conjugate") => {
-            let mut bytes = Vec::new();
-            io::stdin()
-                .take((MAX_WIRE_BYTES + 1) as u64)
-                .read_to_end(&mut bytes)
-                .map_err(|_| Error::InvalidWire)?;
-            let phase = PhaseScalar::decode_bytes(&bytes)?;
+            let phase = decode(io::stdin())?;
             if op == "conjugate" {
-                phase.conjugate()
+                phase.checked_conj()?.encode_bytes()
             } else {
-                Ok(phase)
+                phase.encode_bytes()
+            }
+        }
+        [op, left, right] if matches!(op.as_str(), "add" | "multiply") => {
+            let left = decode(File::open(left).map_err(|_| Error::InvalidWire)?)?;
+            let right = decode(File::open(right).map_err(|_| Error::InvalidWire)?)?;
+            if op == "add" {
+                left.checked_add(&right)?.encode_bytes()
+            } else {
+                left.checked_mul(&right)?.encode_bytes()
             }
         }
         _ => Err(Error::InvalidWire),
@@ -28,7 +43,7 @@ fn phase(args: &[String]) -> Result<PhaseScalar, Error> {
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    match phase(&args).and_then(|value| value.encode_bytes()) {
+    match phase(&args) {
         Ok(bytes) if io::stdout().write_all(&bytes).is_ok() => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {

@@ -1,15 +1,19 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
-//! Hybrid phase-construction and conjugation pilot for the R∞ scalar.
+//! Isolated hybrid phase keys and sparse R∞ arithmetic for the GMP pilot.
 
 #[allow(unsafe_code)]
 mod gmp;
+mod sparse;
 
 use gmp::Integer;
-use std::str;
+pub use sparse::SparseScalar;
+use std::cmp::Ordering;
+use std::io::Write;
 
 const MAX_EXPONENT: u32 = 1_000_000;
 pub const MAX_WIRE_BYTES: usize = 256 * 1024;
-const SINGLE_TERM_HEADER: &[u8] = b"rinfty-sparse-v1\n1\n";
+// Provisional bound on wide arithmetic work in the independent pilot.
+const MAX_WIDE_BITS: usize = MAX_WIRE_BYTES * 128;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Error {
@@ -17,6 +21,18 @@ pub enum Error {
     Capacity,
 }
 
+/// Reset the calling thread's explicit GMP object counters for a measurement.
+pub fn reset_gmp_counts() {
+    gmp::reset_counts();
+}
+
+/// Count fresh owned integers and separate comparison temporaries on this thread.
+/// These counts do not measure GMP's internal limb allocations.
+pub fn gmp_counts() -> (usize, usize) {
+    gmp::counts()
+}
+
+#[derive(Clone)]
 enum Numerator {
     Small(u64),
     Wide(Integer),
@@ -27,6 +43,13 @@ impl Numerator {
         match integer.word() {
             Some(word) => Self::Small(word),
             None => Self::Wide(integer),
+        }
+    }
+
+    fn from_word(value: u128) -> Result<Self, Error> {
+        match u64::try_from(value) {
+            Ok(word) => Ok(Self::Small(word)),
+            Err(_) => Ok(Self::from_gmp(gmp_decimal(&value.to_string())?)),
         }
     }
 
@@ -44,28 +67,39 @@ impl Numerator {
         }
     }
 
-    fn decimal(&self, limit: usize) -> Result<Vec<u8>, Error> {
+    fn with_gmp<T>(&self, use_integer: impl FnOnce(&Integer) -> T) -> T {
+        match self {
+            Self::Small(word) => use_integer(&Integer::from_word(*word)),
+            Self::Wide(integer) => use_integer(integer),
+        }
+    }
+
+    fn append_decimal(&self, wire: &mut Vec<u8>, limit: usize) -> Result<(), Error> {
         match self {
             Self::Small(word) => {
-                let digits = word.to_string().into_bytes();
-                (digits.len() <= limit)
-                    .then_some(digits)
-                    .ok_or(Error::Capacity)
+                let digits = word.checked_ilog10().unwrap_or(0) + 1;
+                if digits as usize > limit {
+                    return Err(Error::Capacity);
+                }
+                write!(wire, "{word}").expect("append to Vec");
+                Ok(())
             }
-            Self::Wide(integer) => integer.decimal(limit).ok_or(Error::Capacity),
+            Self::Wide(integer) => {
+                wire.extend_from_slice(&integer.decimal(limit).ok_or(Error::Capacity)?);
+                Ok(())
+            }
         }
     }
 }
 
-/// An exact, reduced dyadic phase with unit coefficient 1 or -1.
-pub struct PhaseScalar {
+#[derive(Clone)]
+struct Phase {
     numerator: Numerator,
     exponent: u32,
-    negative: bool,
 }
 
-impl PhaseScalar {
-    fn new(numerator: Numerator, exponent: u32, negative: bool) -> Self {
+impl Phase {
+    fn new(numerator: Numerator, exponent: u32) -> Self {
         let exponent = if matches!(numerator, Numerator::Small(0)) {
             0
         } else {
@@ -74,128 +108,243 @@ impl PhaseScalar {
         Self {
             numerator,
             exponent,
-            negative,
         }
     }
 
-    fn reduce_word(numerator: i128, exponent: u32, negative: bool) -> Result<Self, Error> {
+    fn is_zero(&self) -> bool {
+        matches!(self.numerator, Numerator::Small(0))
+    }
+
+    fn reduce_word(numerator: i128, exponent: u32) -> Result<(Self, bool), Error> {
         if numerator == 0 {
-            return Ok(Self::new(Numerator::Small(0), 0, negative));
+            return Ok((Self::new(Numerator::Small(0), 0), false));
         }
         let cancelled = numerator.trailing_zeros().min(exponent);
         let numerator = numerator >> cancelled;
         let exponent = exponent - cancelled;
         if exponent == 0 {
-            return Ok(Self::new(Numerator::Small(0), 0, negative));
+            return Ok((Self::new(Numerator::Small(0), 0), false));
         }
         check_exponent(exponent)?;
-        let (remainder, reflect) = if exponent <= 128 {
-            let bit = exponent - 1;
-            let mask = (1_u128 << bit) - 1;
-            let bits = numerator as u128;
-            (bits & mask, (bits >> bit) & 1 == 1)
-        } else if numerator >= 0 {
-            (numerator as u128, false)
-        } else {
-            return Self::reduce_wide(gmp_decimal(&numerator.to_string())?, exponent, negative);
-        };
-        let key = match u64::try_from(remainder) {
-            Ok(word) => Numerator::Small(word),
-            Err(_) => Numerator::from_gmp(gmp_decimal(&remainder.to_string())?),
-        };
-        Ok(Self::new(key, exponent, negative ^ reflect))
+        if exponent > 128 && numerator < 0 {
+            return Self::reduce_wide(gmp_decimal(&numerator.to_string())?, exponent);
+        }
+        Self::reduced_word(numerator as u128, exponent)
     }
 
-    fn reduce_wide(mut integer: Integer, exponent: u32, negative: bool) -> Result<Self, Error> {
-        let exponent = integer.cancel_twos(exponent);
-        if exponent == 0 {
-            return Ok(Self::new(Numerator::Small(0), 0, negative));
+    fn reduce_unsigned_word(numerator: u128, exponent: u32) -> Result<(Self, bool), Error> {
+        let cancelled = numerator.trailing_zeros().min(exponent);
+        // Both callers can provide a full 128-bit value. The only shift of
+        // 128 would affect zero, which has no nonzero phase.
+        let exponent = exponent - cancelled;
+        if numerator == 0 || exponent == 0 {
+            return Ok((Self::new(Numerator::Small(0), 0), false));
         }
         check_exponent(exponent)?;
-        let reflect = integer.reduce_half_turn(exponent - 1);
-        Ok(Self::new(
-            Numerator::from_gmp(integer),
-            exponent,
-            negative ^ reflect,
+        Self::reduced_word(numerator >> cancelled, exponent)
+    }
+
+    fn reduced_word(reduced: u128, exponent: u32) -> Result<(Self, bool), Error> {
+        let (remainder, reflect) = if exponent <= 128 {
+            let bit = exponent - 1;
+            (reduced & ((1_u128 << bit) - 1), (reduced >> bit) & 1 == 1)
+        } else {
+            (reduced, false)
+        };
+        Ok((
+            Self::new(Numerator::from_word(remainder)?, exponent),
+            reflect,
         ))
     }
 
+    fn reduce_wide(mut integer: Integer, exponent: u32) -> Result<(Self, bool), Error> {
+        let exponent = integer.cancel_twos(exponent);
+        if exponent == 0 {
+            return Ok((Self::new(Numerator::Small(0), 0), false));
+        }
+        check_exponent(exponent)?;
+        let reflect = integer.reduce_half_turn(exponent - 1);
+        Ok((Self::new(Numerator::from_gmp(integer), exponent), reflect))
+    }
+
+    fn from_fields(digits: &str, exponent: u32) -> Result<Self, Error> {
+        if digits == "0" {
+            return if exponent == 0 {
+                Ok(Self::new(Numerator::Small(0), 0))
+            } else {
+                Err(Error::InvalidWire)
+            };
+        }
+        if !canonical_unsigned(digits)
+            || digits.as_bytes().last().is_none_or(|d| (d - b'0') % 2 == 0)
+        {
+            return Err(Error::InvalidWire);
+        }
+        // A D-digit positive decimal is at least 10^(D-1) and therefore
+        // at least 2^(3*(D-1)). Reject impossible keys before GMP parsing.
+        if 3 * (digits.len() - 1) >= exponent.saturating_sub(1) as usize {
+            return Err(Error::InvalidWire);
+        }
+        let numerator = Numerator::from_unsigned_decimal(digits)?;
+        if numerator.bit_length() >= exponent as usize {
+            return Err(Error::InvalidWire);
+        }
+        Ok(Self::new(numerator, exponent))
+    }
+
+    fn conjugate(&self, wide_bits: &mut usize) -> Result<(Self, bool), Error> {
+        if self.exponent > 65 {
+            charge_width(wide_bits, (self.exponent - 1) as usize)?;
+        }
+        match &self.numerator {
+            Numerator::Small(word) => Self::reduce_word(-i128::from(*word), self.exponent),
+            Numerator::Wide(integer) => Self::reduce_wide(integer.negated(), self.exponent),
+        }
+    }
+
+    fn leading_position(&self) -> i64 {
+        self.numerator.bit_length() as i64 - i64::from(self.exponent)
+    }
+
+    fn compare(&self, other: &Self) -> Ordering {
+        if let (Numerator::Small(left), Numerator::Small(right)) =
+            (&self.numerator, &other.numerator)
+        {
+            return compare_words(*left, self.exponent, *right, other.exponent);
+        }
+        if self.is_zero() || other.is_zero() {
+            return self
+                .numerator
+                .bit_length()
+                .cmp(&other.numerator.bit_length());
+        }
+        let order = self.leading_position().cmp(&other.leading_position());
+        if order != Ordering::Equal {
+            return order;
+        }
+        if self.exponent > other.exponent {
+            return other.compare_aligned(self).reverse();
+        }
+        self.compare_aligned(other)
+    }
+
+    fn compare_aligned(&self, other: &Self) -> Ordering {
+        let shift = other.exponent - self.exponent;
+        self.numerator.with_gmp(|left| {
+            other
+                .numerator
+                .with_gmp(|right| left.compare_shifted(shift, right))
+        })
+    }
+
+    fn multiply(&self, other: &Self, wide_bits: &mut usize) -> Result<(Self, bool), Error> {
+        if self.is_zero() {
+            other.charge_copy(wide_bits)?;
+            return Ok((other.clone(), false));
+        }
+        if other.is_zero() {
+            self.charge_copy(wide_bits)?;
+            return Ok((self.clone(), false));
+        }
+        let (coarse, fine) = if self.exponent <= other.exponent {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        let shift = fine.exponent - coarse.exponent;
+        if let (Numerator::Small(left), Numerator::Small(right)) =
+            (&coarse.numerator, &fine.numerator)
+        {
+            if shift <= 63 {
+                let sum = (u128::from(*left) << shift) + u128::from(*right);
+                return Self::reduce_unsigned_word(sum, fine.exponent);
+            }
+            let sum = 1_u128
+                .checked_shl(shift)
+                .and_then(|scale| u128::from(*left).checked_mul(scale))
+                .and_then(|left| left.checked_add(u128::from(*right)));
+            if let Some(sum) = sum {
+                return Self::reduce_unsigned_word(sum, fine.exponent);
+            }
+        }
+        let aligned_bits =
+            (coarse.numerator.bit_length() + shift as usize).max(fine.numerator.bit_length()) + 1;
+        charge_width(wide_bits, aligned_bits)?;
+        let sum = coarse.numerator.with_gmp(|coarse| {
+            fine.numerator
+                .with_gmp(|fine| coarse.add_shifted(shift, fine))
+        });
+        Self::reduce_wide(sum, fine.exponent)
+    }
+
+    fn charge_copy(&self, wide_bits: &mut usize) -> Result<(), Error> {
+        if let Numerator::Wide(integer) = &self.numerator {
+            charge_width(wide_bits, integer.bit_length())?;
+        }
+        Ok(())
+    }
+}
+
+fn compare_words(left: u64, left_exponent: u32, right: u64, right_exponent: u32) -> Ordering {
+    if left == 0 || right == 0 {
+        return left.cmp(&right);
+    }
+    let left_position = i64::from(u64::BITS - left.leading_zeros()) - i64::from(left_exponent);
+    let right_position = i64::from(u64::BITS - right.leading_zeros()) - i64::from(right_exponent);
+    match left_position.cmp(&right_position) {
+        Ordering::Equal => {
+            // Equal leading positions bound the aligned word to 64 bits.
+            let exponent = left_exponent.max(right_exponent);
+            (left << (exponent - left_exponent)).cmp(&(right << (exponent - right_exponent)))
+        }
+        different => different,
+    }
+}
+
+fn charge_width(remaining: &mut usize, width: usize) -> Result<(), Error> {
+    *remaining = remaining.checked_sub(width).ok_or(Error::Capacity)?;
+    Ok(())
+}
+
+/// An exact, reduced dyadic phase with unit coefficient 1 or -1.
+pub struct PhaseScalar {
+    key: Phase,
+    negative: bool,
+}
+
+impl PhaseScalar {
     /// Build a phase from a canonical signed decimal numerator and a power-of-two denominator.
     pub fn from_signed_decimal(digits: &str, exponent: u32) -> Result<Self, Error> {
         if digits.len() > MAX_WIRE_BYTES {
             return Err(Error::Capacity);
         }
-        if !canonical_unsigned(digits)
-            && !digits
-                .strip_prefix('-')
-                .is_some_and(|magnitude| magnitude != "0" && canonical_unsigned(magnitude))
-        {
+        if !canonical_signed(digits) {
             return Err(Error::InvalidWire);
         }
-        match digits.parse::<i128>() {
-            Ok(word) => Self::reduce_word(word, exponent, false),
-            Err(_) => Self::reduce_wide(gmp_decimal(digits)?, exponent, false),
-        }
+        let (key, negative) = match digits.parse::<i128>() {
+            Ok(word) => Phase::reduce_word(word, exponent)?,
+            Err(_) => Phase::reduce_wide(gmp_decimal(digits)?, exponent)?,
+        };
+        Ok(Self { key, negative })
     }
 
     pub fn conjugate(&self) -> Result<Self, Error> {
-        match &self.numerator {
-            Numerator::Small(word) => {
-                Self::reduce_word(-i128::from(*word), self.exponent, self.negative)
-            }
-            Numerator::Wide(integer) => {
-                Self::reduce_wide(integer.negated(), self.exponent, self.negative)
-            }
-        }
+        let mut wide_bits = MAX_WIDE_BITS;
+        let (key, reflect) = self.key.conjugate(&mut wide_bits)?;
+        Ok(Self {
+            key,
+            negative: self.negative ^ reflect,
+        })
     }
 
-    /// Write the existing `rinfty-sparse-v1` format for this one-term scalar.
+    /// Write the existing wire format for this one-term scalar.
     pub fn encode_bytes(&self) -> Result<Vec<u8>, Error> {
-        let coefficient = if self.negative { "-1" } else { "1" };
-        let fields = format!(" {} {} 0\n", self.exponent, coefficient);
-        let limit = MAX_WIRE_BYTES - SINGLE_TERM_HEADER.len() - fields.len();
-        let digits = self.numerator.decimal(limit)?;
-        let mut wire = Vec::with_capacity(SINGLE_TERM_HEADER.len() + digits.len() + fields.len());
-        wire.extend_from_slice(SINGLE_TERM_HEADER);
-        wire.extend_from_slice(&digits);
-        wire.extend_from_slice(fields.as_bytes());
-        Ok(wire)
+        sparse::encode_single(self)
     }
 
-    /// Read a canonical one-term unit phase with the same wire and exponent limits.
+    /// Read only a single term of coefficient 1 or -1.
     pub fn decode_bytes(wire: &[u8]) -> Result<Self, Error> {
-        if wire.len() > MAX_WIRE_BYTES {
-            return Err(Error::Capacity);
-        }
-        let line = wire
-            .strip_prefix(SINGLE_TERM_HEADER)
-            .and_then(|line| line.strip_suffix(b"\n"))
-            .ok_or(Error::InvalidWire)?;
-        let line = str::from_utf8(line).map_err(|_| Error::InvalidWire)?;
-        let (digits, rest) = line.split_once(' ').ok_or(Error::InvalidWire)?;
-        let (exponent, coefficient) = rest.split_once(' ').ok_or(Error::InvalidWire)?;
-        if !canonical_unsigned(digits) || !canonical_unsigned(exponent) {
-            return Err(Error::InvalidWire);
-        }
-        let negative = match coefficient {
-            "1 0" => false,
-            "-1 0" => true,
-            _ => return Err(Error::InvalidWire),
-        };
-        let exponent: u32 = exponent.parse().map_err(|_| Error::Capacity)?;
-        check_exponent(exponent)?;
-        let odd = digits
-            .as_bytes()
-            .last()
-            .is_some_and(|byte| (byte - b'0') % 2 == 1);
-        if (digits == "0" && exponent != 0) || (digits != "0" && !odd) {
-            return Err(Error::InvalidWire);
-        }
-        let numerator = Numerator::from_unsigned_decimal(digits)?;
-        if digits != "0" && numerator.bit_length() >= exponent as usize {
-            return Err(Error::InvalidWire);
-        }
-        Ok(Self::new(numerator, exponent, negative))
+        SparseScalar::decode_bytes(wire)?.into_phase()
     }
 }
 
@@ -206,6 +355,13 @@ fn canonical_unsigned(digits: &str) -> bool {
             .first()
             .is_some_and(|digit| (b'1'..=b'9').contains(digit))
             && digits.bytes().all(|digit| digit.is_ascii_digit())
+}
+
+fn canonical_signed(digits: &str) -> bool {
+    canonical_unsigned(digits)
+        || digits
+            .strip_prefix('-')
+            .is_some_and(|magnitude| magnitude != "0" && canonical_unsigned(magnitude))
 }
 
 fn check_exponent(exponent: u32) -> Result<(), Error> {
@@ -226,19 +382,48 @@ mod tests {
     #[test]
     fn conjugation_crosses_the_word_boundary_in_both_directions() {
         let original = PhaseScalar::from_signed_decimal("1", 66).unwrap();
-        assert!(matches!(original.numerator, Numerator::Small(1)));
+        assert!(matches!(original.key.numerator, Numerator::Small(1)));
         let reflected = original.conjugate().unwrap();
-        assert!(matches!(reflected.numerator, Numerator::Wide(_)));
+        assert!(matches!(reflected.key.numerator, Numerator::Wide(_)));
         assert_eq!(
             reflected.encode_bytes().unwrap(),
             b"rinfty-sparse-v1\n1\n36893488147419103231 66 -1 0\n"
         );
         let round_trip = reflected.conjugate().unwrap();
-        assert!(matches!(round_trip.numerator, Numerator::Small(1)));
+        assert!(matches!(round_trip.key.numerator, Numerator::Small(1)));
         assert_eq!(
             round_trip.encode_bytes().unwrap(),
             original.encode_bytes().unwrap()
         );
+    }
+
+    #[test]
+    fn sparse_phase_work_refuses_before_wide_construction() {
+        let key = PhaseScalar::from_signed_decimal("1", 2048).unwrap().key;
+        let coarse = PhaseScalar::from_signed_decimal("1", 3).unwrap().key;
+        let mut insufficient = 64;
+        reset_gmp_counts();
+        assert_eq!(
+            key.conjugate(&mut insufficient).err(),
+            Some(Error::Capacity)
+        );
+        assert_eq!(
+            coarse.multiply(&key, &mut insufficient).err(),
+            Some(Error::Capacity)
+        );
+        assert_eq!(gmp_counts(), (0, 0));
+    }
+
+    #[test]
+    fn representable_sparse_word_path_never_calls_gmp() {
+        const SHORT: &[u8] = b"rinfty-sparse-v1\n3\n0 0 -2 0\n1 7 1 1\n3 4 1 0\n";
+        reset_gmp_counts();
+        let scalar = SparseScalar::decode_bytes(SHORT).unwrap();
+        assert_eq!(scalar.encode_bytes().unwrap(), SHORT);
+        scalar.checked_add(&scalar).unwrap().encode_bytes().unwrap();
+        scalar.checked_conj().unwrap().encode_bytes().unwrap();
+        scalar.checked_mul(&scalar).unwrap().encode_bytes().unwrap();
+        assert_eq!(gmp_counts(), (0, 0));
     }
 
     #[test]
@@ -248,7 +433,7 @@ mod tests {
             ("18446744073709551617", true),
         ] {
             let scalar = PhaseScalar::from_signed_decimal(digits, 66).unwrap();
-            assert_eq!(matches!(scalar.numerator, Numerator::Wide(_)), wide);
+            assert_eq!(matches!(scalar.key.numerator, Numerator::Wide(_)), wide);
             let wire = scalar.encode_bytes().unwrap();
             assert_eq!(
                 PhaseScalar::decode_bytes(&wire)

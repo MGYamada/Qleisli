@@ -6,5 +6,8 @@ rust-version = "1.85"
 license = "Apache-2.0"
 publish = false
 
+[dev-dependencies]
+qleisli = { path = "../.." }
+
 [lints.rust]
 unsafe_code = "deny"
