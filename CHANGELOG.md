@@ -11,6 +11,10 @@ development milestones from the scope of their evidence.
   #876, #878). Use the language guide in the crate README (#874).
 - Count the reference semantics and kernel source lines in the native bundle
   audit (#880).
+- Reject a release candidate specified as its own reviewed requirements base
+  (#791).
+- Locate a selected hierarchy coefficient refusal at its uniquely attributable
+  phase, or report the selected specialization as diagnostic context (#875).
 - Give the QLT, QDB and QCP 0.3.2 development binaries separate locked
   Cargo workspaces and pinned toolchains.
 - Prototype checked-subject identity, exact permutation assertions and

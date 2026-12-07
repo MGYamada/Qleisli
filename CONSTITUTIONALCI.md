@@ -212,7 +212,10 @@ report may be relabeled as authenticated hosted evidence.
 Readiness requires a clean exact candidate, full selected suites and the full
 proof lane. The trusted caller supplies an exact reviewed base through
 `release_base` / `RELEASE_TRUSTED_BASE`; a tag workflow may use the repository's
-`QLEISLI_RELEASE_BASE`. There is no candidate-HEAD fallback.
+`QLEISLI_RELEASE_BASE`. The verifier rejects the candidate commit as its own
+reviewed base, including when supplied explicitly. A distinct reviewed commit
+may come from an independent branch. The caller still establishes its authority
+as the reviewed source of requirements.
 
 The gate reads `release/requirements.json` and its review/Issue snapshots from
 immutable Git blobs at that base. Candidate `release/acceptance.json` must bind

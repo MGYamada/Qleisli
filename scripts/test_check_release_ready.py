@@ -244,6 +244,12 @@ class V031HostReceipts(unittest.TestCase):
 
 
 class SyntheticRelease(unittest.TestCase):
+    def test_candidate_cannot_be_its_own_reviewed_requirements_base(self):
+        # This fixture already contains valid reviewed requirements and a
+        # candidate acceptance record. Reject the identity collision first.
+        with self.assertRaisesRegex(PacketError, "reviewed requirements base must differ from the candidate"):
+            checker.check(self.root, base_ref=self.head, env=self.env, evidence=self.evidence)
+
     def test_stable_does_not_accept_a_beta_only_requirements_base(self):
         self.write('Cargo.toml', b'[package]\nname="qleisli"\nversion="0.3.0"\n')
         self.head = self.commit()
@@ -1053,8 +1059,14 @@ class SyntheticRelease(unittest.TestCase):
         with patch.dict(os.environ,ambient):
             result=self.cli('--base-ref',self.base,env={})
         self.assertNotEqual(result.returncode,0); self.assertIn('trusted same-run',result.stderr)
-        self.git('rm',checker.REQUIREMENTS); empty=self.commit(); self.head=empty; self.env['GITHUB_SHA']=empty
-        result=self.cli('--base-ref',empty); self.assertNotEqual(result.returncode,0); self.assertIn('missing reviewed release/requirements.json',result.stderr)
+        self.git('rm', checker.REQUIREMENTS)
+        empty = self.commit()
+        self.write('release/candidate-note.txt', b'Synthetic candidate after the requirements base.\n')
+        self.head = self.commit()
+        self.env['GITHUB_SHA'] = self.head
+        result = self.cli('--base-ref', empty)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('missing reviewed release/requirements.json', result.stderr)
 
     def test_release_entry_points_do_not_log_an_unresolved_requirements_selector(self):
         self.assertEqual(checker.resolve_requirements_commit(self.root, self.base), self.base)

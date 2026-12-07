@@ -9,6 +9,7 @@ use qleisli::{
             OperationBinding, ParsedProgram, QpeBindingProposal, RawSourceProposal,
             SelectedRuntimeProgram, SourceType,
         },
+        core::PrimitiveId,
         diagnostic::{Diagnostic, DiagnosticBoundary},
     },
     interchange::{self, hierarchical, native},
@@ -33,7 +34,31 @@ struct SourceSite {
     span: Span,
     path: Option<PathBuf>,
     coordinates: Option<(usize, usize)>,
+    context: bool,
 }
+impl SourceSite {
+    fn in_module(module: &str, span: Span) -> Self {
+        Self {
+            module: Some(module.into()),
+            span,
+            path: None,
+            coordinates: None,
+            context: false,
+        }
+    }
+
+    fn root(source: &ElaboratedProgram) -> Self {
+        let root = &source.definitions()[source.root()];
+        let module = root
+            .path()
+            .rsplit_once("::")
+            .map_or(root.path(), |(module, _)| module);
+        Self::in_module(module, root.span())
+    }
+}
+
+const SPECIALIZATION_CONTEXT: &str = "selected specialization declared here";
+
 struct Failure {
     code: String,
     message: String,
@@ -55,19 +80,8 @@ impl Failure {
         }
     }
     fn at_root(source: &ElaboratedProgram, message: &str) -> Self {
-        let root = &source.definitions()[source.root()];
         let mut failure = Self::new("unsupported", message);
-        failure.site = Some(Box::new(SourceSite {
-            module: Some(
-                root.path()
-                    .rsplit_once("::")
-                    .map_or(root.path(), |(module, _)| module)
-                    .into(),
-            ),
-            span: root.span(),
-            path: None,
-            coordinates: None,
-        }));
+        failure.site = Some(Box::new(SourceSite::root(source)));
         failure
     }
     fn hierarchy(error: interchange::Error, profile: &str, scope: RequestScope) -> Self {
@@ -80,6 +94,31 @@ impl Failure {
         );
         failure.message = failure.text.clone();
         failure
+    }
+    fn with_coefficient_site(mut self, proposal: &HierarchyProposal, scope: RequestScope) -> Self {
+        if self.code != "coefficient_domain" {
+            return self;
+        }
+        let source = proposal.source();
+        let mut site = SourceSite::root(source);
+        site.context = true;
+        if !proposal.is_instrument() && matches!(scope, RequestScope::ProducerConsistency) {
+            let root = &source.definitions()[source.root()];
+            let mut actions = root
+                .steps()
+                .iter()
+                .filter(|step| step.kind() != "partition");
+            // The unchanged producer comparison for this shape contains only
+            // this one structural phase. Partitions change owners and axes.
+            // Other actions or an independent request can introduce coefficients.
+            if let Some(phase) = actions.next().filter(|step| {
+                step.primitive_identity() == Some(PrimitiveId::Phase) && actions.next().is_none()
+            }) {
+                site = SourceSite::in_module(phase.module(), phase.span());
+            }
+        }
+        self.site = Some(Box::new(site));
+        self
     }
     fn locate(&mut self, program: &ParsedProgram) {
         let Some(site) = self.site.as_mut() else {
@@ -102,6 +141,13 @@ impl Failure {
         let site = self.site.as_ref()?;
         let (line, column) = site.coordinates?;
         let path = site.path.as_deref()?;
+        if site.context {
+            return Some(format!(
+                "{}\n{}:{line}:{column}: note: {SPECIALIZATION_CONTEXT}",
+                self.text,
+                path.display()
+            ));
+        }
         Some(format!(
             "{}:{line}:{column}: {}: {}",
             path.display(),
@@ -111,7 +157,7 @@ impl Failure {
     }
 
     fn diagnostic(&self, options: Option<&Options>) -> String {
-        let primary = self.site.as_ref().map(|site| {
+        let location = self.site.as_ref().map(|site| {
             let path = site.path.as_deref().and_then(Path::to_str).or_else(|| {
                 options
                     .and_then(|o| {
@@ -138,18 +184,34 @@ impl Failure {
                 None => primary,
             }
         });
-        let related = self.pointer.as_ref().map(|pointer| {
-            format!(
-                "{{\"message\":{},\"location\":null}}",
-                quoted(&format!("json_pointer: {pointer}"))
-            )
-        });
+        let mut related = self
+            .pointer
+            .as_ref()
+            .map(|pointer| {
+                format!(
+                    "{{\"message\":{},\"location\":null}}",
+                    quoted(&format!("json_pointer: {pointer}"))
+                )
+            })
+            .into_iter()
+            .collect::<Vec<_>>();
+        let mut primary = "null";
+        if let Some(location) = location.as_deref() {
+            if self.site.as_ref().is_some_and(|site| site.context) {
+                related.push(format!(
+                    "{{\"message\":{},\"location\":{location}}}",
+                    quoted(SPECIALIZATION_CONTEXT)
+                ));
+            } else {
+                primary = location;
+            }
+        }
         format!(
             "{{\"code\":{},\"severity\":\"error\",\"message\":{},\"primary\":{},\"related\":[{}]{}}}",
             quoted(&self.code),
             quoted(&self.message),
-            primary.as_deref().unwrap_or("null"),
-            related.as_deref().unwrap_or(""),
+            primary,
+            related.join(","),
             boundary_json(self.boundary),
         )
     }
@@ -168,6 +230,7 @@ impl From<compile::Error> for Failure {
                     coordinates: error
                         .location()
                         .map(|location| (location.line, location.column)),
+                    context: false,
                 })
             }),
             pointer: None,
@@ -198,6 +261,7 @@ impl From<Diagnostic> for Failure {
                 span: location.span,
                 path: Some(location.path),
                 coordinates: Some((location.line, location.column)),
+                context: false,
             })
         });
         failure
@@ -658,7 +722,8 @@ fn hierarchy_execute(
     } else {
         "unitary"
     };
-    let checking_error = |error| Failure::hierarchy(error, profile, scope);
+    let checking_error =
+        |error| Failure::hierarchy(error, profile, scope).with_coefficient_site(proposal, scope);
     let coefficient_field = |checked: &hierarchical::NativeChecked| {
         checked
             .coefficient_paradigm()
@@ -747,7 +812,9 @@ fn hierarchy_execute(
         };
         let paradigm = options.coefficient_paradigm();
         let checked = if proposal.source().has_control_obligations() {
-            proposal.check_pure_in_paradigm_with_native(&kernel, bytes, paradigm)?
+            proposal
+                .check_pure_in_paradigm_with_native(&kernel, bytes, paradigm)
+                .map_err(|error| Failure::from(error).with_coefficient_site(proposal, scope))?
         } else {
             let checked = kernel
                 .check_against_native_in_paradigm(proposal.payload(), bytes, paradigm)
