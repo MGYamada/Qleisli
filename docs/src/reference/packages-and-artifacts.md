@@ -114,7 +114,7 @@ evidence for the reported artifact and profile.
 
 #### v0.3.2 analysis prototypes
 
-The [suite release plan](../../../qdb/PLAN.md) starts with the selected-source
+The [suite release plan](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md) starts with the selected-source
 finite Raw route. QLT and QCP use an immutable subject made by the ordinary
 source compiler, fresh native acceptance of the produced bytes, and replay of
 the retained source steps. The prototype selects an exported function with
@@ -145,10 +145,9 @@ An analysis request must identify the current subject. Changed source,
 arguments, dependencies, artifact or native request make the prior identity
 stale even when the entry spelling is identical. Changing only a comment can
 change the source identity while retaining the same artifact. The transport
-currently supplies the compiler release and checker compatibility decision.
-Binding both actual executable images, persistent replay and standardized
-wire encoding remain work under [#105](https://github.com/MGYamada/Qleisli/issues/105)
-and [#106](https://github.com/MGYamada/Qleisli/issues/106).
+supplies the compiler release and checker compatibility decision. Portable
+replay and wire encoding require a versioned protocol that binds both actual
+executable images.
 
 ##### QLT discovery and first assertion
 
@@ -198,7 +197,7 @@ QLT `cost(f)` uses these logical metric names, identity and units.
 The QLT mismatch supplies exact row and column coordinates, basis labels, and
 coefficients for the checked artifact. QDB can later start from that observation
 and its assertion identity. A source location requires a map tied to the
-same captured bytes and IR node. The [QPTL finite circuit model](../../../qptl/README.md#ordered-finite-circuit-equations)
+same captured bytes and IR node. The [QPTL finite circuit model](https://github.com/MGYamada/Qleisli/blob/main/qptl/README.md#ordered-finite-circuit-equations)
 has separate kernel-checked examples with exact phase and tensor axis order.
 Linking an obligation from an actual artifact to a Lean proposition is part
 of the planned QDB integration.
