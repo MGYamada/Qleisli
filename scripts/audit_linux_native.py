@@ -147,11 +147,15 @@ def declared_image(readelf, root, name, policy):
 
 def parse_startup(text):
     paths = {}
+    seen_vdso = False
     for row in text.splitlines():
-        match = re.fullmatch(r"\s*(.+?)\s+\(0x[0-9a-fA-F]+\)\s*", row)
+        match = re.fullmatch(r"\s*(?:(\S.*?)\s+)?\(0x[0-9a-fA-F]+\)\s*", row)
         require(match is not None, f"cannot read dynamic loader entry: {row!r}")
         value = match[1]
-        if value == "linux-vdso.so.1":
+        # glibc can list the kernel-supplied virtual object without a name.
+        if value in (None, "linux-vdso.so.1"):
+            require(not seen_vdso, "multiple virtual dynamic loader entries")
+            seen_vdso = True
             continue
         name, separator, path = value.partition(" => ")
         if not separator:

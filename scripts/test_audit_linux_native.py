@@ -46,10 +46,14 @@ class LinuxAuditParsingTests(unittest.TestCase):
 \tlibgmp.so.10 => /tmp/test prefix/bin/../lib/libgmp.so.10 (0x7f001000)
 \t/lib64/ld-linux-x86-64.so.2 (0x7f000000)
 """
-        self.assertEqual(parse_startup(output), {
+        paths = {
             GMP_NAME: Path("/tmp/test prefix/bin/../lib/libgmp.so.10"),
             LOADER_NAME: Path("/lib64/ld-linux-x86-64.so.2"),
-        })
+        }
+        self.assertEqual(parse_startup(output), paths)
+        self.assertEqual(parse_startup(output.replace("linux-vdso.so.1", "")), paths)
+        with self.assertRaisesRegex(DistributionError, "multiple virtual"):
+            parse_startup("\t (0x7fff8000)\n" + output)
         with self.assertRaisesRegex(DistributionError, "cannot read dynamic loader entry"):
             parse_startup("libgmp.so.10 => not found\n")
 
