@@ -1,7 +1,7 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use super::{
-    Error, MAX_WIDE_BITS, MAX_WIRE_BYTES, Phase, PhaseScalar, canonical_signed, canonical_unsigned,
-    check_exponent,
+    Error, MAX_WIDE_BITS, MAX_WIRE_BYTES, Numerator, Phase, PhaseScalar, canonical_signed,
+    canonical_unsigned, check_exponent,
 };
 use std::cmp::Ordering;
 use std::io::Write;
@@ -80,6 +80,13 @@ impl Term {
 pub struct SparseScalar(Vec<Term>);
 
 impl SparseScalar {
+    /// Report the smallest phase reader profile that can preserve these terms.
+    pub fn requires_wide_phase(&self) -> bool {
+        self.0
+            .iter()
+            .any(|term| matches!(term.phase.numerator, Numerator::Wide(_)))
+    }
+
     pub fn decode_bytes(wire: &[u8]) -> Result<Self, Error> {
         if wire.len() > MAX_WIRE_BYTES {
             return Err(Error::Capacity);

@@ -24,6 +24,12 @@ development milestones from the scope of their evidence.
 - Assemble the versioned stdlib reference from native qlidoc HTML starting
   with 0.3.2. Verify its links and assets alongside the immutable 0.3.1
   Pages payload (#882).
+- Require the independent Lean result and an exact request acknowledgement
+  before releasing checked GMP pilot arithmetic bytes (#823).
+- Exercise pre-dispatch phase compatibility with separate native word and
+  wide peers that report the same product version (#700, #823).
+- Prove the wide phase peer profile check preserves exact bytes and separates
+  unsupported word peers from malformed inputs and capacity refusals (#700, #823).
 - Add and subtract wide sparse scalars in Lean, with exact phase ordering,
   typed refusal equivalence and proofs of the complex results (#823).
 - Check proposed wide arithmetic responses against the executable Lean

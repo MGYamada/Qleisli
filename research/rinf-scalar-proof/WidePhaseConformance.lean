@@ -1,10 +1,13 @@
 import WideResult
 import WideMerge
+import PeerWire
+import WideRequest
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
 open QleisliKernel.RInfScalar
 open QleisliKernel.RInfScalar.WideWire
+open PeerWire
 
 private def require (ok : Bool) (message : String) : IO Unit :=
   unless ok do throw (IO.userError message)
@@ -120,13 +123,10 @@ private def construct (rawExponent digits : String) : Except Error WideScalar :=
   if exponent ≥ 2 ^ 32 || toString exponent != rawExponent then throw .invalidWire
   WidePhase.checkedPhase (← decodeSignedNumerator digits) exponent
 
-private def readWire (path : String) : IO ByteArray :=
-  IO.FS.withFile path .read fun handle => handle.read (256 * 1024 + 1)
-
 private def runOperation : List String → IO (Except Error WideScalar)
   | ["construct", exponent, digits] => pure (construct exponent digits)
   | ["conjugate", path] => do
-    let bytes ← readWire path
+    let bytes ← readBytes path
     pure ((decodeWideBytes bytes).bind WidePhase.checkedConj)
   | [operation, left, right] => do
     let perform := match operation with
@@ -135,25 +135,32 @@ private def runOperation : List String → IO (Except Error WideScalar)
       | "subtract" => some WideMerge.checkedSub
       | _ => none
     let some combine := perform | return .error .invalidWire
-    let leftScalar := decodeWideBytes (← readWire left)
-    let rightScalar := decodeWideBytes (← readWire right)
+    let leftScalar := decodeWideBytes (← readBytes left)
+    let rightScalar := decodeWideBytes (← readBytes right)
     pure (do combine (← leftScalar) (← rightScalar))
   | _ => pure (.error .invalidWire)
 
-def main (args : List String) : IO UInt32 := do
-  if args.isEmpty then
+def main : List String → IO UInt32
+  | [] => do
     exercise
     return 0
-  let result ← match args with
-    | "verify" :: proposed :: operation => do
-      let bytes ← readWire proposed
-      let expected ← runOperation operation
-      pure (WideResult.checkOutput expected bytes)
-    | operation => runOperation operation
-  match result.bind encodeWideBytesChecked with
-  | .ok bytes =>
-    (← IO.getStdout).write bytes
-    return 0
-  | .error failure =>
-    IO.eprintln (repr failure)
-    return 1
+  | ["wire-profile"] => advertise "wide"
+  | ["verify-frame", product] => do
+    if product != QleisliKernel.Protocol.productVersion then
+      return ← writeResult (.error Error.invalidWire)
+    writeResult (WideRequest.acknowledge (← readStdin WideRequest.maxFrameBytes))
+  | ["round-trip", path] => do
+    writeResult ((checkPeerProfile .wide (← readBytes path)).map encodeWideBytes)
+  | ["round-trip", peer, path] => do
+    let profile := match peer with
+      | "word" => some PeerProfile.word
+      | "wide" => some PeerProfile.wide
+      | _ => none
+    let some selected := profile | writeResult (.error (ProfileError.wire .invalidWire))
+    writeResult ((checkPeerProfile selected (← readBytes path)).map encodeWideBytes)
+  | "verify" :: proposed :: operation => do
+    let bytes ← readBytes proposed
+    let expected ← runOperation operation
+    writeResult ((WideResult.checkOutput expected bytes).bind encodeWideBytesChecked)
+  | operation => do
+    writeResult ((← runOperation operation).bind encodeWideBytesChecked)
