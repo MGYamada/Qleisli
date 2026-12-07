@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Add a standalone Lean experiment for Shor order-finding probabilities and
   its English proof under `experimental/shor/`.
+- Propose the v0.3.2 package, public pair and Pages criteria, and verify that
+  the owner approved the exact criteria for the specific candidate (#858).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
