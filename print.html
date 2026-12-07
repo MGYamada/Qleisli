@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-19157191.js";
+            window.path_to_searchindex_js = "searchindex-659c4fa4.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9254ce7e.js"></script>
@@ -4015,6 +4015,86 @@ distinguish <code>passed</code>, <code>failed</code>,
 <code>resource budget exceeded</code>. The independent checker decides source acceptance.
 A guarantee about realization or resources requires independently validated
 evidence for the reported artifact and profile.</p>
+<h4 id="v032-analysis-prototypes"><a class="header" href="#v032-analysis-prototypes">v0.3.2 analysis prototypes</a></h4>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md">suite release plan</a> starts with the selected-source
+finite Raw route. QLT and QCP use an immutable subject made by the ordinary
+source compiler, fresh native acceptance of the produced bytes, and replay of
+the retained source steps. The prototype selects an exported function with
+closed Nat arguments. A diagnostic from any of those stages prevents analysis.</p>
+<p>The draft in-process report (version 1) has a tool ID, analysis profile, subject,
+assurance, reference digest where applicable, work budget, charged work, and
+tool-specific result. The subject records separate SHA-256 digests for exact
+local source, embedded std, the selected instance, actual Raw artifact, and the
+native request when present. It also records the edition, canonical entry,
+compiler release and accepted coefficient paradigm. The encodings are:</p>
+<ul>
+<li>Source identity hashes the edition followed by each canonical local module
+name, its exact bytes and its captured manifest bytes or explicit-edition
+marker. Modules are sorted by canonical name. File paths are diagnostic
+coordinates for the explicit module mapping.</li>
+<li>Embedded std identity hashes its actual manifest and each module name and
+source, sorted by name. Instance identity hashes both source identities,
+the canonical entry and sorted Nat bindings encoded as unsigned 32-bit
+big-endian integers.</li>
+<li>These three hashes begin with distinct versioned domains. Each field,
+including the domain, has an unsigned 64-bit big-endian length prefix. The
+artifact and native request hashes each cover the complete accepted bytes.
+The independent QLT permutation table has its own domain and digest. Its
+ordered basis is checked against the artifact’s retained interface.</li>
+</ul>
+<p>An analysis request must identify the current subject. Changed source,
+arguments, dependencies, artifact or native request make the prior identity
+stale even when the entry spelling is identical. Changing only a comment can
+change the source identity while retaining the same artifact. The transport
+supplies the compiler release and checker compatibility decision. Portable
+replay and wire encoding require a versioned protocol that binds both actual
+executable images.</p>
+<h5 id="qlt-discovery-and-first-assertion"><a class="header" href="#qlt-discovery-and-first-assertion">QLT discovery and first assertion</a></h5>
+<p>The draft suite syntax is a separate UTF-8 <code>.qlt</code> language. A file starts
+with <code>use qli::module::function;</code> and <code>use qlt::math::permutation;</code> imports,
+followed by zero or more <code>#[test] fn name() { ... }</code> declarations. A body
+contains any number of immutable <code>let name = permutation([row, ...]);</code>
+bindings and at least one <code>assert_eq!(denote(function), reference);</code>
+assertion. A reference is a literal permutation expression or an earlier
+binding. Each row and each Nat argument is a decimal integer. A selection
+such as <code>denote(function[2])</code> supplies arguments in the order of the ordinary
+function’s Nat parameters, using its declared types. Test bindings are local
+to one test and have no effect on source resolution. Other reference
+constructors and parameter cases enter in their planned increments.</p>
+<p>The planned runner discovers regular files in <code>tests/**/*.qlt</code> beneath the
+explicit source tree in ascending UTF-8 relative-path order, then runs tests
+in declaration order. Moving a project preserves the relative coordinates.
+Discovery excludes symlinks and generated output. The proposed initial suite
+limits are 256 files, 64 KiB per file, 1 MiB of test sources, and 256
+assertions. Ordinary source discovery follows its existing edition and module
+rules. The prototype invokes the assertion from a native-gated Rust test.</p>
+<p>The profile <code>exact-permutation-r3-v1</code> checks a unary unitary with one matching
+ordered input/output basis of at most six bits. It evaluates the actual
+accepted Raw body using exact R₃ arithmetic. The independent reference maps
+input column <code>c</code> to row <code>table[c]</code> with coefficient one. Each row must occur
+exactly once. The basis type must match, including products and Unit nodes.
+There is no numerical tolerance. Each assertion has at most 1,000,000 charged
+work units. The report distinguishes a pass, a mismatch with the first exact
+differing entry in column-then-row order, an invalid reference, an unsupported
+profile or exhausted budget, and ordinary compiler/checker failure.</p>
+<h5 id="qcp-metrics-and-qdb-handoff"><a class="header" href="#qcp-metrics-and-qdb-handoff">QCP metrics and QDB handoff</a></h5>
+<p>The <code>straight-line-logical-v1</code> profile counts direct H, X, Z, T, CNOT and
+Toffoli nodes in a checked Raw unitary with constant live width and at most
+16 logical wires. Split, join and zero-width ownership transitions update
+owner-to-wire associations at zero gate cost. A gate’s layer is one plus the
+latest layer on any participating wire. Width counts the input wires and
+depth is the maximum layer, or zero for an empty circuit. Analysis charges
+one unit per input owner, input wire and Raw operation, with a ceiling of
+8,192 units. Other Raw operations receive an explicit unsupported outcome.
+The target T count is unavailable without a target decomposition. The future
+QLT <code>cost(f)</code> uses these logical metric names, identity and units.</p>
+<p>The QLT mismatch supplies exact row and column coordinates, basis labels, and
+coefficients for the checked artifact. QDB can later start from that observation
+and its assertion identity. A source location requires a map tied to the
+same captured bytes and IR node. The <a href="https://github.com/MGYamada/Qleisli/blob/main/qptl/README.md#ordered-finite-circuit-equations">QPTL finite circuit model</a>
+has separate kernel-checked examples with exact phase and tensor axis order.
+Linking an obligation from an actual artifact to a Lean proposition is part
+of the planned QDB integration.</p>
 <h3 id="generated-source"><a class="header" href="#generated-source">Generated source</a></h3>
 <p>Some source is written by a program and not by a person. A generator may
 produce <code>.qli</code> source or typed program structure.</p>
