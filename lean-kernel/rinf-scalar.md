@@ -72,8 +72,10 @@ whose size depends on both exponents. The merge combines coefficients at an
 equal phase before narrowing and checks the support limit after cancellation.
 Lean proves that each operation returns the same value or typed refusal as the
 corresponding exact reference followed by wide validation. The optional native
-replay uses independent rational arithmetic and the GMP pilot's addition,
-with negated right-hand coefficients for the difference comparisons.
+replay compares the GMP pilot's direct additions and subtractions with
+independent rational arithmetic and verifies their proposed bytes in Lean.
+Minimum signed coefficients can cancel at an equal phase. An unmatched minimum
+right coefficient overflows on negation and both implementations refuse it.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
 The [wide denotation proof](../research/rinf-scalar-denotation/WideRuntime.lean)

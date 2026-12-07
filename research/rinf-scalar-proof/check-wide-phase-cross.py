@@ -146,7 +146,6 @@ def compare_products(lean, rust, work):
 def compare_merges(lean, rust, work):
     left_path = work / "merge-left.wire"
     right_path = work / "merge-right.wire"
-    negative_path = work / "merge-negative.wire"
     claim_path = work / "merge-claim.wire"
     operands = [str(left_path), str(right_path)]
     add = ["add", *operands]
@@ -180,8 +179,7 @@ def compare_merges(lean, rust, work):
             verify_claim(lean, add, claim_path, actual)
         if check_difference:
             expected = merge_wire(left, right, -1)
-            negative_path.write_bytes(wire((phase, -value) for phase, value in right))
-            actual = checked_call(rust, ["add", str(left_path), str(negative_path)])
+            actual = checked_call(rust, subtract)
             require_exact((checked_call(lean, subtract), actual), (expected, expected), "sparse difference")
             verify_claim(lean, subtract, claim_path, actual)
 
@@ -192,13 +190,24 @@ def compare_merges(lean, rust, work):
     compare(full, [(phase, -value) for phase, value in replacement], check_sum=False)
 
     minimum = [(wide, Fraction(-(2**63)))]
-    left_path.write_bytes(wire(minimum))
-    right_path.write_bytes(wire(minimum))
-    expected = merge_wire(minimum, minimum, -1)
-    require_exact(checked_call(lean, subtract), expected, "minimum coefficient cancellation")
-    verify_claim(lean, subtract, claim_path, expected)
-    return {"sparse_sums": 2 * len(cases) + 1, "sparse_differences_via_gmp_add": 2 * len(cases) + 1,
-            "lean_minimum_coefficient_cancellations": 1}
+    compare(minimum, minimum, check_sum=False)
+    compare([(wide, Fraction(-(2**63) + 1))], minimum, check_sum=False)
+
+    refusals = [
+        (subtract, [], minimum),
+        (subtract, [(wide, Fraction(1))], minimum),
+        (subtract, full, [(Fraction(0), Fraction(1))]),
+        (add, full, [(Fraction(0), Fraction(1))]),
+    ]
+    for index, (operation, left, right) in enumerate(refusals):
+        left_path.write_bytes(wire(left))
+        right_path.write_bytes(wire(right))
+        for binary, diagnostic in ((lean, b"QleisliKernel.RInfScalar.Error.capacity"), (rust, b"Capacity")):
+            result = invoke(binary, operation)
+            if (result.returncode, result.stdout, result.stderr.strip()) != (1, b"", diagnostic):
+                raise RuntimeError(f"Unexpected {binary.name} outcome for sparse merge refusal {index}")
+    return {"sparse_sums": 2 * len(cases) + 1, "sparse_differences": 2 * len(cases) + 3,
+            "typed_merge_refusals": len(refusals)}
 
 
 def compare(lean, rust, input_path, fixtures):
