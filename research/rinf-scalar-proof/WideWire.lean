@@ -16,8 +16,69 @@ structure WideScalar where
 
 def ofWord (scalar : Scalar) : WideScalar := ⟨scalar.terms⟩
 
+-- Divide large numerators by 10^18 per step and retain the zeroes in each low block.
+private def appendPadded : Nat → Nat → List Char → List Char
+  | 0, _, tail => tail
+  | width + 1, value, tail =>
+    appendPadded width (value / 10) ((value % 10).digitChar :: tail)
+
+private theorem appendPadded_eq (width front value : Nat) (tail : List Char)
+    (positive : 0 < front) (within : value < 10 ^ width) :
+    Nat.toDigits 10 (10 ^ width * front + value) ++ tail =
+      Nat.toDigits 10 front ++ appendPadded width value tail := by
+  induction width generalizing value tail with
+  | zero =>
+    have empty : value = 0 := by simpa using within
+    simp [empty, appendPadded]
+  | succ width ih =>
+    let next := 10 ^ width * front + value / 10
+    have euclidean : 10 * next + value % 10 = 10 ^ (width + 1) * front + value := by
+      simp only [next, Nat.mul_add, Nat.pow_succ, Nat.add_assoc]
+      rw [Nat.div_add_mod value 10]
+      congr 1
+      ac_rfl
+    have np : 0 < next := Nat.add_pos_left (Nat.mul_pos (Nat.pow_pos (by decide)) positive) _
+    have digit : value % 10 < 10 := Nat.mod_lt _ (by decide)
+    have quotient : value / 10 < 10 ^ width :=
+      (Nat.div_lt_iff_lt_mul (by decide)).mpr (by simpa [Nat.pow_succ] using within)
+    rw [← euclidean, ← Nat.toDigits_append_toDigits (by decide) np digit,
+      Nat.toDigits_of_lt_base digit, List.append_assoc]
+    exact ih _ _ quotient
+
+private def chunkBase := 10 ^ 18
+
+private def chunkDigits : Nat → Nat → List Char → List Char
+  | 0, n, tail => Nat.toDigits 10 n ++ tail
+  | fuel + 1, n, tail =>
+    if n < chunkBase then Nat.toDigits 10 n ++ tail
+    else chunkDigits fuel (n / chunkBase) (appendPadded 18 (n % chunkBase) tail)
+
+private theorem chunkDigits_eq (fuel n : Nat) (tail : List Char) :
+    chunkDigits fuel n tail = Nat.toDigits 10 n ++ tail := by
+  induction fuel generalizing n tail with
+  | zero => rfl
+  | succ fuel ih =>
+    unfold chunkDigits
+    split
+    · rfl
+    · rename_i large
+      have qpos : 0 < n / chunkBase := Nat.div_pos (Nat.le_of_not_gt large) (by decide)
+      have rbound : n % chunkBase < chunkBase := Nat.mod_lt _ (by decide)
+      rw [ih, ← appendPadded_eq 18 (n / chunkBase) (n % chunkBase) tail qpos rbound]
+      change Nat.toDigits 10 (chunkBase * (n / chunkBase) + n % chunkBase) ++ tail = _
+      rw [Nat.div_add_mod]
+
+private def fastDecimal (n : Nat) : String :=
+  if n < 2 ^ 64 then toString n else String.ofList (chunkDigits (n.log2 + 1) n [])
+
+private theorem fastDecimal_eq (n : Nat) : fastDecimal n = toString n := by
+  unfold fastDecimal
+  split
+  · rfl
+  · rw [chunkDigits_eq, List.append_nil, Nat.toString_eq_ofList_toDigits]
+
 private def rowFields (term : Term) : List String :=
-  [toString term.phase.numerator, toString term.phase.exponent,
+  [fastDecimal term.phase.numerator, toString term.phase.exponent,
     toString term.coefficient.numerator, toString term.coefficient.exponent]
 
 private def renderRow (term : Term) : String := String.intercalate " " (rowFields term)
@@ -28,17 +89,49 @@ private def encodeText (scalar : WideScalar) : String :=
 def encodeWideBytes (scalar : WideScalar) : ByteArray := (encodeText scalar).toUTF8
 
 /-- Widening storage preserves the exact canonical writer output for every word value. -/
-theorem encodeWideBytes_of_word (scalar : Scalar) : encodeWideBytes (ofWord scalar) = encodeBytes scalar := rfl
+theorem encodeWideBytes_of_word (scalar : Scalar) : encodeWideBytes (ofWord scalar) = encodeBytes scalar := by
+  have printed : renderRow = fun term => String.intercalate " "
+      [toString term.phase.numerator, toString term.phase.exponent,
+        toString term.coefficient.numerator, toString term.coefficient.exponent] := by
+    funext term
+    simp only [renderRow, rowFields, fastDecimal_eq]
+  rw [encodeWideBytes, encodeText, printed]
+  rfl
 
 private def fields (text : String) (separator : Char) : List String :=
   (text.split separator).toList.map String.Slice.copy
 
+-- Fold each small block before multiplying the accumulated wide integer.
+private def accumulateDigits : Nat → List Char → Nat → Nat
+  | 0, digits, value => Nat.ofDigitChars 10 digits value
+  | _ + 1, [], value => value
+  | fuel + 1, first :: rest, value =>
+    let digits := first :: rest
+    let block := digits.take 18
+    accumulateDigits fuel (digits.drop 18) (10 ^ block.length * value + Nat.ofDigitChars 10 block 0)
+
+private theorem accumulateDigits_eq (fuel : Nat) (digits : List Char) (value : Nat) :
+    accumulateDigits fuel digits value = Nat.ofDigitChars 10 digits value := by
+  induction fuel generalizing digits value with
+  | zero => rfl
+  | succ fuel ih =>
+    cases digits with
+    | nil => rfl
+    | cons first rest =>
+      simp only [accumulateDigits, ih]
+      rw [← Nat.ofDigitChars_eq_ofDigitChars_zero, ← Nat.ofDigitChars_append, List.take_append_drop]
+
+private def readDigits (size : Nat) (digits : List Char) : Nat :=
+  if size ≤ 20 then Nat.ofDigitChars 10 digits 0 else accumulateDigits ((size + 17) / 18) digits 0
+
+private theorem readDigits_eq (size : Nat) (digits : List Char) : readDigits size digits = Nat.ofDigitChars 10 digits 0 := by
+  simp [readDigits, accumulateDigits_eq]
+
 private def readNatural (limit : Option Nat) (field : String) : Except Error Nat :=
-  if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then .error .invalidWire
+  let digits := field.toList
+  if field.isEmpty || !digits.all Char.isDigit || (field.startsWith "0" && field != "0") then .error .invalidWire
   else if limit.any (· < field.utf8ByteSize) then .error .capacity
-  else match field.toNat? with
-    | some value => .ok value
-    | none => .error .invalidWire
+  else .ok (readDigits field.utf8ByteSize digits)
 
 private def readSigned (field : String) : Except Error Int := do
   if field.startsWith "-" then
@@ -163,8 +256,7 @@ private theorem readNatural_rendered (limit : Option Nat) (n : Nat)
   have validDigits := (WireDecimal.field_is_canonical_decimal (toString n)).mpr canonical
   have digits : Nat.ofDigitChars 10 (toString n).toList 0 = n := by
     rw [Nat.toString_eq_ofList_toDigits, String.toList_ofList, Nat.ofDigitChars_ten_toDigits]
-  simp only [readNatural, validDigits, fits, Bool.false_eq_true, ite_false,
-    WireDecimal.toNat_of_canonical _ canonical, digits]
+  simp only [readNatural, validDigits, fits, Bool.false_eq_true, ite_false, readDigits_eq, digits]
 
 private theorem readWord_rendered (n : Nat) (fits : n < 2 ^ 64) :
     readNatural (some 20) (toString n) = .ok n := by
@@ -226,7 +318,7 @@ private theorem split_joined (parts : List String) (separator : Char) (nonempty 
 private theorem rowFields_exclude (term : Term) (c : Char) (notDigit : c.isDigit = false) (notSign : c ≠ '-') :
     ∀ field ∈ rowFields term, c ∉ field.toList := by
   intro field member
-  simp only [rowFields, List.mem_cons, List.not_mem_nil, or_false] at member
+  simp only [rowFields, fastDecimal_eq, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl
   · exact unsigned_excludes _ c notDigit
   · exact unsigned_excludes _ c notDigit
@@ -246,11 +338,11 @@ private theorem readRow_rendered (term : Term) (fits : exceedsCapacity term = fa
   have coeffExp := readWord_rendered term.coefficient.exponent (by omega)
   have coeffNum := signed_rendered term.coefficient.numerator (by omega)
   cases term
-  simp only [readRow, splitRow, rowFields, phaseNum, phaseExp, coeffExp, coeffNum, bind, Except.bind,
+  simp only [readRow, splitRow, rowFields, fastDecimal_eq, phaseNum, phaseExp, coeffExp, coeffNum, bind, Except.bind,
     pure, Except.pure]
 
 private theorem row_excludes_newline (term : Term) : '\n' ∉ (renderRow term).toList := by
-  simp only [renderRow, rowFields, String.intercalate_cons_cons, String.intercalate_singleton,
+  simp only [renderRow, rowFields, fastDecimal_eq, String.intercalate_cons_cons, String.intercalate_singleton,
     String.toList_append, List.mem_append, not_or]
   have natural (n : Nat) := unsigned_excludes n '\n' (by decide)
   have signed := signed_excludes term.coefficient.numerator '\n' (by decide) (by decide)
@@ -364,6 +456,8 @@ theorem decodeWideBytes_of_decodeBytes (wire : ByteArray) (scalar : Scalar) (dec
       exact ⟨row.exponents, row.coefficient⟩
     · cases decoded
 
+#print axioms fastDecimal_eq
+#print axioms readDigits_eq
 #print axioms encodeWideBytes_of_word
 #print axioms decodeWideBytes_sound
 #print axioms decodeWideBytes_encodeWideBytes

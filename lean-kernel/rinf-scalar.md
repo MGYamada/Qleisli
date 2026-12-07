@@ -27,7 +27,10 @@ numerator directly as a `Nat` within the wire byte budget. It uses the existing
 wire version, phase and coefficient coordinate types and exact phase order.
 Lean proves both byte round trips within the wide bounds. Every accepted
 word-profile message produces the same ordered terms and bytes through this
-API. The native protocol and the Rust extraction proofs currently use the
+API. Wide decimal conversion processes blocks of up to 18 digits. The
+conversion proofs relate those operations to Lean's ordinary decimal fold and
+printer, including zero padding inside a wide numeral. The native protocol and
+the Rust extraction proofs currently use the
 word-profile `decodeBytes` entry point. The release gate also covers wide
 arithmetic, native capability selection and checked correspondence to the
 executed GMP implementation.

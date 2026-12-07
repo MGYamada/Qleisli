@@ -30,7 +30,7 @@ private def checkWideByteTransport (fixtures : System.FilePath) : IO Unit := do
   let row (numerator exponent : Nat) (coefficient : Int) := s!"{numerator} {exponent} {coefficient} 0\n"
   let oneRow (line : String) := ("rinfty-sparse-v1\n1\n" ++ line).toUTF8
   let wideTerms : List (Nat × Nat × Int) :=
-    [(2 ^ 65 - 1, 66, -1), (2 ^ 129 + 1, 131, 1), (2 ^ 2047 - 1, 2048, -1)]
+    [(2 ^ 65 - 1, 66, -1), (10 ^ 36 + 1, 123, 1), (2 ^ 129 + 1, 131, 1), (2 ^ 2047 - 1, 2048, -1)]
   for (numerator, exponent, coefficient) in wideTerms do
     let wire := oneRow (row numerator exponent coefficient)
     let scalar ← requireOk (decodeWideBytes wire)
