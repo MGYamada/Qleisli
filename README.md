@@ -18,7 +18,7 @@ Follow the [installation guide](docs/src/learn/install.md) to install the
 versioned `qleisli` CLI and select its matching native checker. Then try
 the Bell-pair example below or [measure your first qubit](docs/src/learn/first-qubit.md).
 
-**Development version: 0.3.1**.
+**Development version: 0.3.2**.
 
 ## Reporting issues
 
