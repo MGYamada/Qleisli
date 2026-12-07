@@ -16,7 +16,9 @@ from check_distribution import (
 )
 from check_qleisli_sources import PIN, audit_maintained, file_digest
 from check_qlirgo_support import TOOLS, WORKSPACES, capture_companion, verify_resolution
+from check_ratification_packet import json_object
 from check_release_ready import COMMIT, SHA
+from ci_source_checks import describe, snapshot
 from stage_qlirgo_support import NAME, ROOT, support_files, verify_package
 
 COMPANION = "https://github.com/MGYamada/qlirgo.git"
@@ -51,6 +53,28 @@ def fetch_companion(work, commit):
     require(git(root, "rev-parse", "--verify", "FETCH_HEAD").decode().strip() == commit,
             "companion fetch did not return the pinned commit")
     return root
+
+
+def verify_native_runtime(root, kernel, kernel_sha, report_path):
+    raw = report_path.read_bytes()
+    record = json_object(raw, "native runtime build report")
+    require(type(record.get("format")) is int and record["format"] == 1
+            and record.get("group") == "native-runtime" and record.get("status") == "passed"
+            and record.get("binding") == snapshot(root)
+            and record.get("manifest_sha256") == file_digest(root / ".github/ci/source-checks.json"),
+            "native runtime build report does not bind the candidate inputs")
+    expected = describe("native-runtime", root=root)["commands"]
+    commands = record.get("commands")
+    require(type(commands) is list and len(commands) == len(expected)
+            and all(type(row) is dict and row.get("argv") == command and row.get("status") == "passed"
+                    for row, command in zip(commands, expected, strict=True)),
+            "native runtime build and audit did not complete the reviewed command set")
+    recorded_kernel = record.get("kernel")
+    require(type(recorded_kernel) is dict and type(recorded_kernel.get("path")) is str
+            and Path(recorded_kernel["path"]).resolve() == kernel
+            and recorded_kernel.get("sha256") == kernel_sha,
+            "selected checker differs from the audited native build")
+    return digest(raw)
 
 
 def run_logged(args, cwd, env, log):
@@ -88,11 +112,12 @@ def build_workspace(cwd, label, package, version, host, work, env, *, offline):
     return dict(metadata_sha256=file_digest(manifest), build_log_sha256=file_digest(log))
 
 
-def check(root, commit, kernel, work, *, companion_root=None, offline=False):
+def check(root, commit, kernel, kernel_report, work, *, companion_root=None, offline=False):
     candidate = clean_candidate(root)
     require(commit == candidate["commit"], "maintained source audit must use the exact checkout commit")
     require(kernel.is_file(), "same-source native checker is missing")
     kernel_sha = file_digest(kernel)
+    native_report_sha = verify_native_runtime(root, kernel, kernel_sha, kernel_report)
     archive_files, source = support_files(root, commit)
     require(source["source_tree"] == candidate["tree"], "support archive is for a different tree")
     version = source["product_version"]
@@ -146,10 +171,12 @@ def check(root, commit, kernel, work, *, companion_root=None, offline=False):
     verify_extracted_source(packaged, package)
     verify_extracted_source(sources, companion)
     require(file_digest(archive) == archive_sha, "support archive changed during the audit")
+    require(file_digest(kernel_report) == native_report_sha, "native build report changed during the audit")
     require(clean_candidate(root) == candidate, "candidate changed during the audit")
     report = dict(format="qleisli.maintained-support-source-check", version=1,
                   candidate=candidate, product_version=version, companion_commit=pin["commit"],
                   support_package_sha256=archive_sha, kernel_sha256=kernel_sha,
+                  native_runtime_report_sha256=native_report_sha,
                   toolchains=versions, workspaces=workspaces, audit=audit)
     (work / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     require(audit["status"] == "passed", "maintained Qleisli source did not pass both checks")
@@ -161,13 +188,14 @@ def main():
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--kernel", type=Path, required=True)
+    parser.add_argument("--kernel-report", type=Path, required=True, help="same-run native-runtime results.json")
     parser.add_argument("--work", type=Path, required=True, help="new directory for logs and report")
     parser.add_argument("--companion-root", type=Path, help="local exact companion Git repository")
     parser.add_argument("--offline", action="store_true", help="use only cached dependencies and local Git")
     args = parser.parse_args()
     try:
-        report = check(args.root.resolve(), args.commit, args.kernel.resolve(), args.work.resolve(),
-                       companion_root=args.companion_root, offline=args.offline)
+        report = check(args.root.resolve(), args.commit, args.kernel.resolve(), args.kernel_report.resolve(),
+                       args.work.resolve(), companion_root=args.companion_root, offline=args.offline)
     except (DistributionError, OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"maintained support-linked source check failed: {error}\n")
     print(report)

@@ -38,7 +38,9 @@ It cannot qualify new release evidence.
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's
-checkout. It packages `qleisli-tooling` from the same Git tree and verifies
+checkout. The audit checks the saved native build report against the exact
+checkout, reviewed commands and selected checker bytes. It packages
+`qleisli-tooling` from the same Git tree and verifies
 the Cargo archive against the captured source, manifests and locks. The
 ordinary `support-pair` pin records the exact companion revision and original
 locks for its root and all three independent engine workspaces. The job builds

@@ -246,7 +246,8 @@ jobs:
           toolchain=$(dirname "$(rustup which --toolchain 1.99.1 rustc)")
           export PATH="$toolchain:$PATH"
           python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
-            --kernel "$QLEISLI_KERNEL" --work "$RUNNER_TEMP/maintained-support"
+            --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
+            --work "$RUNNER_TEMP/maintained-support"
       - name: Retain maintained source and pinned workspace evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

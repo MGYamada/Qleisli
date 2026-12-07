@@ -29,6 +29,36 @@ from check_installation import (
 
 
 class SupportCrateTests(unittest.TestCase):
+    def test_ordinary_support_audit_binds_the_audited_native_build(self):
+        from check_maintained_support import verify_native_runtime
+        from ci_source_checks import describe
+
+        root = Path(__file__).resolve().parents[1]
+        manifest = root / ".github/ci/source-checks.json"
+        binding = dict(head="a" * 40, working_inputs_sha256="b" * 64)
+        commands = [dict(argv=command, status="passed")
+                    for command in describe("native-runtime", root=root)["commands"]]
+        with tempfile.TemporaryDirectory() as directory:
+            kernel = Path(directory).resolve() / "checker"
+            kernel.write_bytes(b"audited checker")
+            sha = digest(kernel.read_bytes())
+            path = kernel.with_name("results.json")
+            record = dict(format=1, group="native-runtime", status="passed", binding=binding,
+                          manifest_sha256=digest(manifest.read_bytes()), commands=commands,
+                          kernel=dict(path=str(kernel), sha256=sha))
+            with patch("check_maintained_support.snapshot", return_value=binding):
+                raw = json.dumps(record).encode()
+                path.write_bytes(raw)
+                self.assertEqual(verify_native_runtime(root, kernel, sha, path), digest(raw))
+                for changed, message in (
+                    (dict(binding=binding | {"head": "c" * 40}), "candidate inputs"),
+                    (dict(commands=commands[:-1]), "reviewed command set"),
+                    (dict(kernel=record["kernel"] | {"sha256": "0" * 64}), "audited native build"),
+                ):
+                    with self.subTest(changed=changed), self.assertRaisesRegex(DistributionError, message):
+                        path.write_text(json.dumps(record | changed))
+                        verify_native_runtime(root, kernel, sha, path)
+
     def test_ordinary_support_audit_requires_each_original_workspace_lock(self):
         from check_maintained_support import selected_pin, verify_locks
         from check_qlirgo_support import WORKSPACES

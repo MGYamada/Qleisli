@@ -97,6 +97,7 @@ class CIActions(unittest.TestCase):
                         block.index('python3 scripts/check_maintained_support.py'))
         self.assertIn('--commit "$GITHUB_SHA"', block)
         self.assertIn('--kernel "$QLEISLI_KERNEL"', block)
+        self.assertIn('--kernel-report "$RUNNER_TEMP/native-runtime/results.json"', block)
         self.assertIn('name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}', block)
         self.assertIn('/maintained-support/*.json', block)
         self.assertNotIn('--approved-release-pair', block)
