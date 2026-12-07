@@ -15,6 +15,10 @@ development milestones from the scope of their evidence.
 - Bind macOS linker maps and exact native build inputs to the pre-sign
   executable, and audit reported static archive contributions, including
   Rust maps with raw literal bytes in symbol labels (#860).
+- Rehearse assembling and expanding the paired macOS installer, then check
+  first-qubit and Bell execution directly from the extracted payload (#497).
+- Add a paired CLI build for distribution that selects the sibling Lean
+  checker by its build-time size and SHA-256 (#497).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,

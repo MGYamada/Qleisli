@@ -16,7 +16,8 @@ pub(super) const USAGE: &str =
   [--paradigm=R_3|R_infty] selects coefficients for Raw or hierarchy (default: R_infty).
   check can verify a literal gate with --target-openqasm=PATH --max-gates=N --max-t-gates=N.
   [--basis=N] [--shots=N --seed=N] [--output=PATH]
-  --kernel is an alias for --lean-kernel; otherwise use QLEISLI_KERNEL.
+  Packaged builds use the bundled checker.
+  Source builds use --lean-kernel (alias --kernel) or QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
   --basis is hierarchy run/sample-only (default 0); it is never ordinary input.
   --type binds an exact closed ordinary Basis; it does not select runtime input.

@@ -305,6 +305,7 @@ fn spawn(executable: &Path, arguments: &[&str]) -> Result<(Invocation, ChildStdi
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
+    super::packaged::prepare_spawn(executable, &mut command)?;
     let mut child =
         Invocation(Some(command.spawn().map_err(|e| {
             Error::new("io", format!("cannot start Lean native checker: {e}"))

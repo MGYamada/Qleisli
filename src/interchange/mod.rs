@@ -16,6 +16,7 @@ pub mod native;
 mod native_context;
 mod native_packet;
 pub mod ordinary_root;
+mod packaged;
 pub mod pure_leaf;
 pub mod qmatch;
 pub mod runtime_root;
