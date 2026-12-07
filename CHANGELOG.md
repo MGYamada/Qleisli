@@ -42,6 +42,14 @@ development milestones from the scope of their evidence.
   exact signed reduction, word compatibility and reflection (#823).
 - Add a candidate Lean wide-phase codec with checked byte round trips and
   compatibility for accepted word-profile messages (#823).
+- Verify downloaded GitHub Releases Linux archives against the exact
+  candidate and repeat offline first use on the acquired bytes (#858).
+- Observe subprocesses and late-loaded native libraries during Linux
+  first use in an isolated network namespace (#497, #858, #860).
+- Rehearse deterministic Linux x86_64 paired archives and verify the
+  extracted payload and its first use (#497, #858).
+- Verify the Linux x86_64 paired payload startup dependencies against the
+  reviewed OS baseline and bundled GMP (#860).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
