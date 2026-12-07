@@ -571,6 +571,7 @@ def _check(root=ROOT, *, base_ref=None, env=None, evidence=None):
     # Reports identify the Git object that was reviewed. A selector supplied by
     # a caller or the environment is validated before it reaches any receipt.
     base_ref = resolve_requirements_commit(root, base_ref)
+    require(base_ref != context["commit"], "the reviewed requirements base must differ from the candidate")
     if version == "0.3.1":
         from qualify_v031_host import JOB as HOST_JOB, verify_host_receipts
         from release_site_readiness import JOB as SITE_JOB, MAINTAINED_JOB, verify_maintained_pair, verify_site

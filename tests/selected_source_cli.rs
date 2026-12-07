@@ -38,6 +38,76 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     command
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_coefficient_refusals_distinguish_a_phase_from_entry_context() {
+    let phase = "phase[3, 5](q)";
+    let single = format!("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> {{\n    {phase}\n}}\n");
+    let multiple = single.replace(phase, &format!("let q = {phase};\n    phase[1, 4](q)"));
+    let reduced = single.replace(phase, "phase[4, 5](q)");
+    let root = SourceRoot::new(&single);
+    let file = root.0.join("main.qli");
+    let invoke = |paradigm: &str, json: bool| {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        cli.args(["check", "--entry=main::turn", "--ir-profile=hierarchy"])
+            .arg(format!("--module=main={}", file.display()))
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .arg(format!("--paradigm={paradigm}"));
+        if json {
+            cli.arg("--format=json");
+        }
+        cli.output().unwrap()
+    };
+    let start = single.find(phase).unwrap();
+    let end = start + phase.len();
+    let refusal = result(invoke("R_3", true), "check", false);
+    assert!(
+        refusal.contains(r#""code":"coefficient_domain""#),
+        "{refusal}"
+    );
+    assert!(
+        refusal.contains(r#""primary":{"module":"main","path":"#),
+        "{refusal}"
+    );
+    assert!(
+        refusal.contains(&format!(
+            r#""start":{start},"end":{end},"line":2,"column":5"#
+        )),
+        "{refusal}"
+    );
+    let text = invoke("R_3", false);
+    assert_eq!(text.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&text.stderr).contains("main.qli:2:5: coefficient_domain:"),
+        "{text:?}"
+    );
+    result(invoke("R_infty", true), "check", true);
+
+    root.write("main.qli", &multiple);
+    let refusal = result(invoke("R_3", true), "check", false);
+    assert!(
+        refusal.contains(r#""code":"coefficient_domain""#),
+        "{refusal}"
+    );
+    assert!(refusal.contains(r#""primary":null,"related":[{"message":"selected specialization declared here","location":{"module":"main","path":"#), "{refusal}");
+    let text = invoke("R_3", false);
+    assert_eq!(text.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&text.stderr)
+            .contains("main.qli:1:1: note: selected specialization declared here"),
+        "{text:?}"
+    );
+    result(invoke("R_infty", true), "check", true);
+
+    root.write("main.qli", &reduced);
+    for paradigm in ["R_3", "R_infty"] {
+        result(invoke(paradigm, true), "check", true);
+    }
+}
+
 #[test]
 fn selected_openqasm_target_options_reject_incomplete_or_incompatible_requests() {
     let missing = Path::new("missing-realization-source.qli");
