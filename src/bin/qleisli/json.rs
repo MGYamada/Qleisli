@@ -39,7 +39,7 @@ pub(super) fn envelope(command: &str, diagnostic: Option<&str>, result: &str) ->
     )
 }
 
-fn path_label(root: &Path, path: &Path) -> Option<String> {
+pub(super) fn path_label(root: &Path, path: &Path) -> Option<String> {
     // Check the entire identity before removing prefixes; never lossy-encode it.
     path.to_str()?;
     if let Ok(relative) = path.strip_prefix("<bundled>/std") {

@@ -152,8 +152,20 @@ fn run(args: &[std::ffi::OsString], trace: &mut verification_trace::Command) -> 
 
 fn render_text(outcome: source_commands::Outcome) -> ExitCode {
     let source_root = &outcome.root;
-    for warning in outcome.warnings {
-        print_diagnostic(format_args!("warning: {}", warning.message));
+    if !outcome.warnings.is_empty() {
+        let root = std::fs::canonicalize(source_root).unwrap_or_else(|_| source_root.clone());
+        for warning in outcome.warnings {
+            if let Some(location) = warning.primary {
+                let path = json::path_label(&root, &location.path)
+                    .unwrap_or_else(|| location.path.display().to_string());
+                print_diagnostic(format_args!(
+                    "{path}:{}:{}: warning: {}",
+                    location.line, location.column, warning.message
+                ));
+            } else {
+                print_diagnostic(format_args!("warning: {}", warning.message));
+            }
+        }
     }
     match outcome.result {
         Ok(source_commands::Success::Artifact(artifacts::Success::Emitted(path, report))) => {
@@ -176,7 +188,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
         Err(source_commands::Failure::Source(error)) => {
             let diagnostic = error.diagnostic;
             if diagnostic.code == "usage" {
-                eprintln!("{}", diagnostic.message);
+                eprintln!("error: {}\n{}", diagnostic.message, options::USAGE);
                 return ExitCode::from(2);
             }
             if diagnostic.code == "doc" {

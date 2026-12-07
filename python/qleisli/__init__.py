@@ -114,12 +114,17 @@ def _finish_process(process):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise OSError("connection descendants did not stop")
-                listing = subprocess.run(["ps", "-e", "-o", "pid=,stat="],
+                listing = subprocess.run(["ps", "-e", "-o", "pid=", "-o", "stat="],
                     capture_output=True, text=True, check=True, timeout=remaining)
                 members = []
                 for line in listing.stdout.splitlines():
-                    pid, state = line.split()
-                    pid = int(pid)
+                    try:
+                        pid_text, state = line.split()
+                        pid = int(pid_text)
+                        if pid <= 0:
+                            raise ValueError("expected a positive PID")
+                    except ValueError as error:
+                        raise OSError("ps returned an invalid PID/status row") from error
                     try:
                         if os.getsid(pid) == process.pid:
                             members.append((pid, state))

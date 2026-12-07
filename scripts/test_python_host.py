@@ -20,6 +20,18 @@ from qleisli.__main__ import main as cli
 
 
 class HostBoundary(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX process enumeration")
+    def test_malformed_process_listing_is_a_connection_error(self):
+        for stdout in (",stat=\n1234\n", "invalid S\n", "0 S\n"):
+            with self.subTest(stdout=stdout), patch("qleisli.subprocess.run") as ps:
+                ps.return_value = subprocess.CompletedProcess([], 0, stdout, "")
+                client = Client(edition="2026")
+                with self.assertRaises(QleisliError) as failure:
+                    client._process([sys.executable, "-c", "pass"])
+                self.assertEqual(failure.exception.diagnostics[0]["code"], "connection")
+                self.assertIn("invalid PID/status row", str(failure.exception))
+                self.assertEqual(ps.call_args.args[0], ["ps", "-e", "-o", "pid=", "-o", "stat="])
+
     def test_edition_is_required_concrete_and_never_selected_by_process(self):
         with patch.object(Client, '_process') as invoke:
             with self.assertRaises(TypeError):

@@ -1,5 +1,6 @@
 use qleisli::frontend::project::SourcePolicy;
 use qleisli::interchange::native::CoefficientParadigm;
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -24,7 +25,7 @@ This help is documentation only; it does not check programs or issue accepted ha
 Documentation: https://github.com/MGYamada/Qleisli/blob/main/docs/src/introduction.md
 ";
 
-/// Shared by text and machine-readable usage diagnostics.
+/// Full command help shown on request or after a text usage diagnostic.
 pub(super) const USAGE: &str = "usage:
   qleisli --help | qleisli help
   qleisli help ecosystem
@@ -135,9 +136,10 @@ impl Options {
         })
     }
 
-    pub fn parse(args: &[OsString], json: bool) -> Option<Self> {
+    pub fn parse(args: &[OsString], json: bool) -> Result<Self, String> {
         let mut positional = Vec::new();
-        let (mut format, mut legacy) = (false, false);
+        let mut seen = BTreeSet::new();
+        let mut legacy = false;
         let (mut source, mut project, mut shots, mut seed) = (None, None, None, None);
         let (mut output, mut against) = (None, None);
         let mut qrate = false;
@@ -146,75 +148,107 @@ impl Options {
         let mut edition = None;
         let mut paradigm = None;
         for arg in args {
-            match arg.to_str() {
-                Some("--format=json") if json && !format => format = true,
-                Some("--legacy-source-limits") if !legacy => legacy = true,
-                Some("--qrate") if !qrate => qrate = true,
-                Some("--show-exact-zeros") if !json && !show_exact_zeros => show_exact_zeros = true,
-                Some(s) if s.starts_with("--paradigm=") && paradigm.is_none() => {
-                    paradigm = Some(coefficient_paradigm(&s[11..])?);
+            let rejected = || format!("invalid or unsupported argument {arg:?}");
+            let text = arg.to_str();
+            if let Some(flag) = text.filter(|s| s.starts_with("--")) {
+                let flag = flag.split_once('=').map_or(flag, |(name, _)| name);
+                if !seen.insert(flag) {
+                    return Err(format!("{flag} was specified more than once ({arg:?})"));
                 }
-                Some(s) if s.starts_with("--edition=") && edition.is_none() => {
-                    edition = Some(s[10..].parse().ok()?);
+            }
+            match text {
+                Some("--format=json") if json => {}
+                Some("--legacy-source-limits") => legacy = true,
+                Some("--qrate") => qrate = true,
+                Some("--show-exact-zeros") if !json => show_exact_zeros = true,
+                Some("--show-exact-zeros") => {
+                    return Err("--show-exact-zeros conflicts with --format=json".into());
                 }
-                Some(s)
-                    if s.starts_with("--lean-kernel=") && lean_kernel.is_none() && s.len() > 14 =>
-                {
+                Some(s) if s.starts_with("--paradigm=") => {
+                    paradigm = Some(coefficient_paradigm(&s[11..]).ok_or_else(rejected)?);
+                }
+                Some(s) if s.starts_with("--edition=") => {
+                    edition = Some(s[10..].parse().map_err(|_| rejected())?);
+                }
+                Some(s) if s.starts_with("--lean-kernel=") && s.len() > 14 => {
                     lean_kernel = Some(PathBuf::from(&s[14..]));
                 }
-                Some(s) if s.starts_with("--source-bytes=") && source.is_none() => {
-                    source = Some(natural(&s[15..])?)
+                Some(s) if s.starts_with("--source-bytes=") => {
+                    source = Some(natural(&s[15..]).ok_or_else(rejected)?)
                 }
-                Some(s) if s.starts_with("--project-bytes=") && project.is_none() => {
-                    project = Some(natural(&s[16..])?)
+                Some(s) if s.starts_with("--project-bytes=") => {
+                    project = Some(natural(&s[16..]).ok_or_else(rejected)?)
                 }
-                Some(s) if s.starts_with("--shots=") && shots.is_none() => {
-                    shots = Some(natural(&s[8..])?)
+                Some(s) if s.starts_with("--shots=") => {
+                    shots = Some(natural(&s[8..]).ok_or_else(rejected)?)
                 }
-                Some(s) if s.starts_with("--seed=") && seed.is_none() => {
-                    seed = Some(natural(&s[7..])?)
+                Some(s) if s.starts_with("--seed=") => {
+                    seed = Some(natural(&s[7..]).ok_or_else(rejected)?)
                 }
-                Some(s) if s.starts_with("--output=") && output.is_none() && s.len() > 9 => {
+                Some(s) if s.starts_with("--output=") && s.len() > 9 => {
                     output = Some(PathBuf::from(&s[9..]));
                 }
-                Some(s) if s.starts_with("--against=") && against.is_none() && s.len() > 10 => {
+                Some(s) if s.starts_with("--against=") && s.len() > 10 => {
                     against = Some(PathBuf::from(&s[10..]));
                 }
                 _ if !arg.as_encoded_bytes().starts_with(b"-") => positional.push(arg),
-                _ => return None,
+                _ => return Err(rejected()),
             }
         }
-        if format != json
-            || positional.len() != 2
-            || legacy && (source.is_some() || project.is_some())
-            || source == Some(0)
-            || project == Some(0)
-        {
-            return None;
+        let [command, path, rest @ ..] = positional.as_slice() else {
+            return Err("expected a source command and one path operand".into());
+        };
+        if let Some(extra) = rest.first() {
+            return Err(format!("unexpected path operand {extra:?}"));
         }
-        let command = positional[0].to_str()?;
-        if command != "emit-ir" && output.is_some()
-            || command != "verify-ir" && against.is_some()
-            || matches!(command, "emit-ir" | "verify-ir") && (shots.is_some() || seed.is_some())
-            || command == "verify-ir" && (legacy || source.is_some() || project.is_some())
-            || matches!(command, "verify-ir" | "doc") && qrate
-            || command == "doc" && (lean_kernel.is_some() || paradigm.is_some())
-            || command != "verify-ir" && edition.is_some()
-            || command != "run" && show_exact_zeros
-        {
-            return None;
+        let command = command.to_str().ok_or("the source command must be UTF-8")?;
+        if legacy && (source.is_some() || project.is_some()) {
+            return Err(
+                "--legacy-source-limits conflicts with --source-bytes and --project-bytes".into(),
+            );
+        }
+        for (flag, value) in [("--source-bytes", source), ("--project-bytes", project)] {
+            if value == Some(0) {
+                return Err(format!("{flag} must be positive"));
+            }
+        }
+        for (flag, forbidden) in [
+            ("--output", output.is_some() && command != "emit-ir"),
+            ("--against", against.is_some() && command != "verify-ir"),
+            ("--shots", shots.is_some() && command != "sample"),
+            ("--seed", seed.is_some() && command != "sample"),
+            ("--source-bytes", source.is_some() && command == "verify-ir"),
+            (
+                "--project-bytes",
+                project.is_some() && command == "verify-ir",
+            ),
+            ("--legacy-source-limits", legacy && command == "verify-ir"),
+            ("--qrate", qrate && matches!(command, "verify-ir" | "doc")),
+            ("--lean-kernel", lean_kernel.is_some() && command == "doc"),
+            ("--paradigm", paradigm.is_some() && command == "doc"),
+            ("--edition", edition.is_some() && command != "verify-ir"),
+            ("--show-exact-zeros", show_exact_zeros && command != "run"),
+            ("--format=json", json && command == "doc"),
+        ] {
+            if forbidden {
+                return Err(format!("{flag} is unavailable for {command:?}"));
+            }
         }
         match command {
-            "sample" if shots.is_some_and(|n| (1..=1_000_000).contains(&n)) && seed.is_some() => {}
-            "check" | "run" if shots.is_none() && seed.is_none() => {}
-            "doc" if !json && shots.is_none() && seed.is_none() => {}
-            "emit-ir" if output.is_some() => {}
-            "verify-ir" => {}
-            _ => return None,
+            "sample" => {
+                let shots = shots.ok_or("sample requires --shots=N")?;
+                if !(1..=1_000_000).contains(&shots) {
+                    return Err("--shots must be in 1..=1000000 for sample".into());
+                }
+                seed.ok_or("sample requires --seed=S")?;
+            }
+            "emit-ir" if output.is_none() => return Err("emit-ir requires --output=PATH".into()),
+            "check" | "run" | "doc" | "emit-ir" | "verify-ir" => {}
+            _ => return Err(format!("unknown source command {command:?}")),
         }
-        Some(Self {
+        Ok(Self {
             command: command.into(),
-            path: PathBuf::from(positional[1]),
+            path: PathBuf::from(path),
             policy: if legacy {
                 SourcePolicy::Legacy
             } else {

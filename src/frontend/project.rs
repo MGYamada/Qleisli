@@ -228,6 +228,11 @@ pub(crate) struct SourceFileSelection {
 
 impl SourceFileSelection {
     pub(crate) fn select(path: &Path) -> Result<Self, Diagnostic> {
+        if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
+            return Err(
+                error(path, Span::default(), "source must be a regular file").into_diagnostic(),
+            );
+        }
         // The single-file command accepts ordinary parent aliases such as /tmp on
         // macOS. Resolve them before opening; never resolve the final source link.
         let parent = path

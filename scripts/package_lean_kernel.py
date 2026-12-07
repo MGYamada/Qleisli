@@ -33,6 +33,19 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def kernel_line_counts(package):
+    kernel = package / "QleisliKernel"
+    semantics = kernel / "Semantics"
+    counts = dict(kernel_lines=0, reference_semantics_lines=0)
+    for path in kernel.rglob("*.lean"):
+        with path.open("rb") as source:
+            lines = sum(1 for _ in source)
+        counts["kernel_lines"] += lines
+        if path.is_relative_to(semantics):
+            counts["reference_semantics_lines"] += lines
+    return counts
+
+
 def library_builds(package):
     """Bound each cold build command without omitting library modules.
 
@@ -118,6 +131,7 @@ def main(argv=None):
         for relative, expected in sources.items():
             if digest(ROOT / relative) != expected or digest(staged / relative) != expected:
                 raise ValueError(f"source changed during packaging: {relative}")
+        source_lines = kernel_line_counts(package)
         output.mkdir(parents=True, exist_ok=False)
         (output / "bin").mkdir()
         suffix = ".exe" if os.name == "nt" else ""
@@ -170,8 +184,11 @@ def main(argv=None):
                         protocol="qleisli.native-result 4", toolchain=(package / "lean-toolchain").read_text().strip(),
                         platform=platform.system(), machine=platform.machine(), sources=sources,
                         files={p.relative_to(output).as_posix(): digest(p) for p in output.rglob("*") if p.is_file()},
-                        checks=logs, authority="sole production acceptance implementation; no full S05/source/native-compiler proof")
+                        checks=logs, source_lines=source_lines,
+                        authority="sole production acceptance implementation; no full S05/source/native-compiler proof")
         (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"Native Lean source lines: {source_lines['reference_semantics_lines']:,} under "
+          f"QleisliKernel/Semantics, {source_lines['kernel_lines']:,} under QleisliKernel")
     print(f"Audited native bundle: {output}")
 
 

@@ -73,6 +73,7 @@ version = "0.3.1"
 dependencies = [
  "rustix",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]

@@ -75,7 +75,7 @@ General Soundness, Physical Realizability and quantitative Resource Safety
 remain proof goals. Successful checking is not proof of algorithm correctness
 or hardware behavior.
 
-- [Language quick reference](https://github.com/MGYamada/Qleisli/blob/v0.3.1/tests/fixtures/quick_reference/README.md)
+- [Writing functions and modules](https://github.com/MGYamada/Qleisli/blob/v0.3.1/docs/src/learn/functions-and-modules.md)
 - [Trust boundary](https://github.com/MGYamada/Qleisli/blob/v0.3.1/TRUSTBOUNDARY.md)
 - [API documentation](https://docs.rs/qleisli) and [source repository](https://github.com/MGYamada/Qleisli)
 
