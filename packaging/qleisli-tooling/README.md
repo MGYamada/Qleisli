@@ -38,9 +38,25 @@ python3 scripts/stage_qlirgo_support.py verify --commit "$support_commit" \
 ```
 
 The pre-publication companion check uses this exact package as an isolated
-local dependency in all four Cargo workspaces. The later registry gate
-qualifies the published support bytes, the normalized qlirgo package and the
-matching public Qleisli binary package. Those observations have distinct
-identity and evidence requirements.
+local dependency in all four Cargo workspaces. It checks Cargo's actual
+resolved package and alias, and runs the locked suites offline against an
+explicit matching native checker. A copy of the qlirgo source receives the
+temporary local link. Each workspace preserves its other lock entries and
+records the input and linked lock digests. The current v0.3.1 route rehearses
+the dependency transition with existing source. A v0.3.2 rehearsal requires
+the companion checkout to pin `qleisli-tooling` at the matching version.
+
+```bash
+companion_commit=$(git -C ../qlirgo rev-parse HEAD)
+python3 scripts/check_qlirgo_support.py --commit "$support_commit" \
+  --companion-root ../qlirgo --companion-commit "$companion_commit" \
+  --crate "$support_work/source/target/package/qleisli-tooling-$support_version.crate" \
+  --kernel lean-kernel/.lake/build/bin/qleisli-kernel --work "$support_work/companion-check"
+```
+
+The resulting receipt describes this local source-linked check. The hosted
+ordinary CI gate additionally binds the same-run audited checker and stdlib.
+The later registry gate qualifies the published support bytes, the normalized
+qlirgo package and the matching public Qleisli binary package.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

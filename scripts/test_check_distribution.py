@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +26,63 @@ from check_distribution import (
 from check_installation import (
     check_documentation, check_registry_links, native_decision_counts, check_native_decision_summary,
 )
+
+
+class SupportCrateTests(unittest.TestCase):
+    def test_archive_retains_the_exact_library_and_has_no_binary(self):
+        from stage_qlirgo_support import NAME, verify_package
+
+        manifest = b'[package]\nname = "qleisli-tooling"\nversion = "0.3.2"\nautobins = false\n'
+        files = {"Cargo.toml": File(manifest), "Cargo.lock": File(b"version = 4\n"),
+                 "src/lib.rs": File(b"pub fn bundled() {}\n")}
+
+        def archive(**overrides):
+            output = io.BytesIO()
+            entries = {name: item.data for name, item in files.items()}
+            entries["Cargo.toml.orig"] = manifest
+            entries.update(overrides)
+            with tarfile.open(fileobj=output, mode="w:gz") as stream:
+                for name, data in entries.items():
+                    member = tarfile.TarInfo(f"{NAME}-0.3.2/{name}")
+                    member.size = len(data)
+                    stream.addfile(member, io.BytesIO(data))
+            return output.getvalue()
+
+        verify_package(archive(), files, "0.3.2")
+        for changes, message in (
+            ({"src/lib.rs": b"pub fn other() {}\n"}, "tracked bytes changed"),
+            ({"src/bin/cli.rs": b"fn main() {}\n"}, "archive inventory mismatch"),
+            ({"Cargo.toml": manifest.replace(b"false", b"true")}, "changed the support package interface"),
+        ):
+            with self.subTest(changes=changes), self.assertRaisesRegex(DistributionError, message):
+                verify_package(archive(**changes), files, "0.3.2")
+
+    def test_companion_link_uses_the_new_dependency_edge_and_preserves_other_pins(self):
+        from check_qlirgo_support import NAME, REGISTRY, linked_lock, linked_manifest
+
+        manifest = '[package]\nversion = "0.3.1"\n[dependencies]\nqleisli = "=0.3.1"\ntoml_edit = "=0.22.27"\n'
+        edited, old_package = linked_manifest(manifest, "rust/qlilint", "0.3.1", Path("/tmp/captured-support"))
+        self.assertEqual(tomllib.loads(edited.decode())["dependencies"]["qleisli"],
+                         dict(package=NAME, version="=0.3.1", path="/tmp/captured-support"))
+        with self.assertRaisesRegex(DistributionError, "exact reviewed package pin"):
+            linked_manifest(manifest.replace("=0.3.1", "^0.3.1"), "rust/qlilint", "0.3.1", Path("/tmp/unused"))
+        candidate = manifest.replace("0.3.1", "0.3.2").replace('[dependencies]', '[workspace.dependencies]')
+        candidate = candidate.replace('qleisli = "=0.3.2"',
+                                      'qleisli = { package = "qleisli-tooling", version = "=0.3.2" }')
+        captured, candidate_package = linked_manifest(candidate, ".", "0.3.2", Path("/tmp/captured-support"))
+        self.assertEqual(candidate_package, NAME)
+        self.assertEqual(tomllib.loads(captured.decode())["workspace"]["dependencies"]["qleisli"],
+                         dict(package=NAME, version="=0.3.2", path="/tmp/captured-support"))
+        support = b'version = 4\n\n[[package]]\nname = "qleisli-tooling"\nversion = "0.3.1"\ndependencies = [\n "toml_edit",\n]\n'
+        locked = (f'version = 4\n\n[[package]]\nname = "qleisli"\nversion = "0.3.1"\n'
+                  f'source = "{REGISTRY}"\nchecksum = "{"a" * 64}"\n\n'
+                  f'[[package]]\nname = "qlirgo"\nversion = "0.3.1"\ndependencies = [\n "qleisli",\n "toml_edit",\n]\n\n'
+                  f'[[package]]\nname = "toml_edit"\nversion = "0.22.27"\nsource = "{REGISTRY}"\n'
+                  f'checksum = "{"c" * 64}"\n').encode()
+        actual = tomllib.loads(linked_lock(locked, old_package, "0.3.1", support).decode())["package"]
+        self.assertEqual(actual[0], tomllib.loads(support.decode())["package"][0])
+        self.assertEqual(actual[1]["dependencies"], [NAME, "toml_edit"])
+        self.assertEqual(actual[2], tomllib.loads(locked.decode())["package"][2])
 
 
 class QuickstartDocumentationTests(unittest.TestCase):

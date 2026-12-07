@@ -10,9 +10,10 @@ from pathlib import Path
 import re
 import tomllib
 
-from check_distribution import (DistributionError, File, ROOT, compare_files, digest,
+from check_distribution import (DistributionError, File, compare_files, digest,
                                 extract_checked, git, read_archive, require, tracked_files)
 
+ROOT = Path(__file__).resolve().parents[1]
 NAME = "qleisli-tooling"
 RECIPE = f"packaging/{NAME}"
 RECORD = "qleisli-tooling-source.json"
@@ -52,7 +53,8 @@ def support_manifest(source, version):
         "autobins = false", "autoexamples = false", "autotests = false", "autobenches = false",
         "autolib = false", "build = false", "", "[lib]", 'name = "qleisli_tooling"',
         'path = "src/lib.rs"', "test = false", "doctest = false", "", "[dependencies]", *dependencies,
-        "", "[target.'cfg(unix)'.dependencies]", *unix, "", "[lints.rust]", 'unsafe_code = "forbid"', "",
+        "", "[target.'cfg(unix)'.dependencies]", *unix, "", "[lints.rust]", 'unsafe_code = "forbid"',
+        'unexpected_cfgs = { level = "warn", priority = 0, check-cfg = ["cfg(qleisli_native_tests)"] }', "",
     ]
     return "\n".join(lines).encode()
 
