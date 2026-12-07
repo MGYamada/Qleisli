@@ -548,6 +548,15 @@ def test_names(path):
         r'(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*\(', code))
 
 
+def checking_source_paths(root):
+    paths = {p.relative_to(root).as_posix()
+             for base in ('src', 'python/qleisli', 'stdlib/src')
+             for p in (root / base).rglob('*') if p.suffix in {'.rs', '.py', '.qli'}}
+    paths |= {p.relative_to(root).as_posix() for p in (root / 'lean-kernel').rglob('*.lean')
+              if '.lake' not in p.parts}
+    return paths
+
+
 def check(root=ROOT, data=None):
     try:
         check_language_primitives(root)
@@ -615,8 +624,7 @@ def check(root=ROOT, data=None):
                     if (source['path'],name) not in covered:
                         raise ValueError('unlisted public constructor family: ' + name)
         # Discover new checking files as well as edits to existing ones.
-        discovered = {str(p.relative_to(root)) for base in ['src','python/qleisli','stdlib/src'] for p in (root/base).rglob('*') if p.suffix in {'.rs','.py','.qli'}}
-        discovered |= {str(p.relative_to(root)) for p in (root/'lean-kernel').rglob('*.lean') if '.lake' not in p.parts}
+        discovered = checking_source_paths(root)
         if not discovered <= paths:
             raise ValueError('unlisted checking source: ' + ', '.join(sorted(discovered-paths)))
         for boundary in data['boundaries']:
