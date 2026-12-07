@@ -3,7 +3,7 @@
 Use a trusted local paired build prepared with the
 [paired CLI procedure](paired-checker-build.md). Run on a Mac matching the
 target. Choose `aarch64-apple-darwin` on Apple Silicon or `x86_64-apple-darwin`
-on Intel. The rehearsal uses Python 3.11+, `lipo`, `pkgbuild`, `pkgutil` and
+on Intel. The rehearsal uses Python 3.11+, `otool`, `pkgbuild`, `pkgutil` and
 `lsbom`. It executes the supplied CLI and checker.
 
 ```sh
@@ -18,9 +18,10 @@ Pass `--notice` for each additional third-party notice that accompanies the
 build. For dynamic GMP, pass `--gmp` with the actual `libgmp.10.dylib` file
 and `--gmp-source` with the unpacked GMP source directory containing its license
 texts. For static GMP, pass `--gmp-source` to include the same license texts.
-The rehearsal checks the architecture of both executables and the optional
-dylib. Verification of GMP linkage, source provenance and license obligations
-belongs to the final package audit. [#823](https://github.com/MGYamada/Qleisli/issues/823)
+The rehearsal checks the Mach-O architecture and image type of both executables
+and the optional dylib. Verification of GMP linkage, source provenance and
+license obligations belongs to the final package audit.
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
 [#860](https://github.com/MGYamada/Qleisli/issues/860)
 
 The script uses an isolated rehearsal package identifier and the install

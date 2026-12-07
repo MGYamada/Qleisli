@@ -79,8 +79,11 @@ def stage(payload, files, architecture):
         shutil.copyfile(source, path)
         path.chmod(0o755 if name in {CLI, CHECKER} else 0o644)
         if name in {CLI, CHECKER, GMP}:
-            actual = run("/usr/bin/lipo", "-archs", path).decode().strip()
-            require(actual == architecture, f"{name} must be a single {architecture} image, got {actual!r}")
+            kind = "DYLIB" if name == GMP else "EXECUTE"
+            header = run("/usr/bin/otool", "-hv", path).decode().splitlines()
+            fields = header[3].split() if len(header) == 4 and header[1] == "Mach header" else []
+            require(fields[:3] == ["MH_MAGIC_64", architecture.upper(), "ALL"] and fields[4:5] == [kind],
+                    f"{name} must be a thin {architecture} Mach-O {kind} image")
     for directory in (payload, *payload.rglob("*")):
         if directory.is_dir():
             directory.chmod(0o755)
