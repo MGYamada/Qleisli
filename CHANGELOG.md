@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Test Nat-indexed QFT induction, exact Fourier coefficients and projected
+  compiler specializations in an isolated Lean experiment (#884, #888).
 - Report rejected CLI arguments, locate unused TOML keys, reject directory
   operands to `doc`, and handle malformed Python process listings (#872, #873,
   #876, #878). Use the language guide in the crate README (#874).
