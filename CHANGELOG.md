@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Rehearse assembling and expanding the paired macOS installer, then check
+  first-qubit and Bell execution directly from the extracted payload (#497).
 - Add a paired CLI build for distribution that selects the sibling Lean
   checker by its build-time size and SHA-256 (#497).
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected

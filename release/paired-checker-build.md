@@ -26,3 +26,6 @@ build selection. Report fields about release attestation keep their existing
 meaning. The built-in digest records the expected checker bytes for this CLI.
 The installer signature, release approval and official acquisition evidence
 authorize the package as a whole.
+
+On macOS, use the [installer rehearsal](paired-macos-pkg-rehearsal.md) to check
+the staged layout and exercise the extracted pair.
