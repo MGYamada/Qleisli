@@ -68,7 +68,13 @@ Capture a complete macOS linker map for each executable at the actual link with
 `-Wl,-map,PATH`. Retain the output bytes before signing and the contributing
 object files, archives, dylibs and SDK stubs. Compile source files to retained
 objects before linking when a compiler driver would otherwise remove its
-temporary objects. Supply a reviewed JSON policy in
+temporary objects. For Rust, use a linker wrapper to retain temporary objects
+before returning control to `rustc`. Use `-C strip=none` to package the exact
+linker output. If stripping is part of the reviewed build, bind the stripper
+invocation and the input and output digests. The map digest covers every
+original byte, including literal string data printed in symbol labels.
+
+Supply a reviewed JSON policy in
 format `qleisli.macos-link-input-policy` with integer `version` `1`, the exact
 `target`, the absolute `build_directory` used for the link, the absolute
 `link_output` path, lowercase `image_sha256` and `map_sha256`, and `inputs`

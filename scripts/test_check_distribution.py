@@ -503,6 +503,27 @@ class MacLinkInputAuditTests(unittest.TestCase):
                               sha256=self.policy["inputs"][str(self.archive)], size=self.archive.stat().st_size))
         self.assertEqual(result["inputs"][str(self.obj)]["archive_members"], [])
 
+    def test_accepts_literal_symbol_bytes_and_blank_lines_at_table_boundaries(self):
+        raw = self.map_text.replace("# Dead Stripped Symbols:", "\n# Dead Stripped Symbols:").encode()
+        raw = raw.replace(b"_main", b"literal string: \x18payload\xc0") + b"\n"
+        self.link_map.write_bytes(raw)
+        self.policy["map_sha256"] = digest(raw)
+        result = self.inspect()
+        self.assertEqual(result["inputs"][str(self.obj)]["live_symbol_bytes"], 0x10)
+        self.assertEqual(result["map_sha256"], digest(raw))
+
+    def test_refuses_a_blank_line_inside_the_symbol_table(self):
+        self.change_map(self.map_text.replace("_main\n", "_main\n\n"))
+        with self.assertRaisesRegex(DistributionError, "unexpected blank line"):
+            self.inspect()
+
+    def test_requires_utf8_object_paths(self):
+        raw = self.map_text.encode().replace(b"main.o.export", b"\xc0.o.export")
+        self.link_map.write_bytes(raw)
+        self.policy["map_sha256"] = digest(raw)
+        with self.assertRaises(UnicodeDecodeError):
+            self.inspect()
+
     def test_refuses_unreviewed_and_changed_inputs(self):
         reviewed = self.policy["inputs"].pop(str(self.archive))
         with self.assertRaisesRegex(DistributionError, "unreviewed link inputs: .*libgmp"):

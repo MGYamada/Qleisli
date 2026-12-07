@@ -106,6 +106,12 @@ def parse_link_map(rows, build_directory=None):
     dead = False
     found_live = False
     for row in rows:
+        if not row:
+            row = next(rows, None)
+            if row is None:
+                break
+            require(row == "# Dead Stripped Symbols:" and not dead,
+                    "unexpected blank line in link map symbol table")
         if row == "# Dead Stripped Symbols:" and not dead:
             require(next(rows, "").split() == ["#", "Size", "File", "Name"], "missing dead symbol table header")
             dead = True
@@ -133,9 +139,15 @@ def read_map(path, expected, build_directory):
     checksum = hashlib.sha256()
     with path.open("rb") as stream:
         def lines():
+            symbols = False
             for line in stream:
                 checksum.update(line)
-                yield line.decode("utf-8").rstrip("\r\n")
+                line = line.rstrip(b"\r\n")
+                if line == b"# Symbols:":
+                    symbols = True
+                # The linker prints arbitrary literal bytes in symbol names.
+                # The audit uses their row's numeric fields and object index.
+                yield line.decode("utf-8", "surrogateescape" if symbols else "strict")
 
         parsed = parse_link_map(lines(), build_directory)
     require(checksum.hexdigest() == expected, "link map differs from the reviewed digest")
