@@ -5,6 +5,7 @@ use super::{Diagnostic, Project, SourcePolicy, Span, edition, error, io_error, l
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
+use toml_edit::ImDocument;
 
 /// A selected qrate root whose path is never re-canonicalized during loading.
 /// On Unix, discovery and reads are relative to the held directory identity;
@@ -197,7 +198,7 @@ pub(super) fn warnings_for(captured: &edition::CapturedManifest) -> Vec<Diagnost
             "qrate" => &["name", "version", "edition"],
             "source" | "tests" | "docs" => &["root"],
             _ => {
-                unused.push((key.clone(), false));
+                unused.push((key.clone(), key.as_str(), None, false));
                 continue;
             }
         };
@@ -206,16 +207,27 @@ pub(super) fn warnings_for(captured: &edition::CapturedManifest) -> Vec<Diagnost
                 .keys()
                 .filter(|nested| !allowed.contains(&nested.as_str()))
             {
-                unused.push((format!("{key}.{nested}"), false));
+                unused.push((
+                    format!("{key}.{nested}"),
+                    key.as_str(),
+                    Some(nested.as_str()),
+                    false,
+                ));
             }
         } else {
-            unused.push((key.clone(), true));
+            unused.push((key.clone(), key.as_str(), None, true));
         }
     }
+    if unused.is_empty() {
+        return Vec::new();
+    }
+    // Parse only the captured bytes and use parsed key tokens, including quoted
+    // and dotted keys. Manifest validity still comes from edition selection.
+    let document = ImDocument::parse(source).ok();
     unused.sort();
     unused
         .into_iter()
-        .map(|(key, non_table)| {
+        .map(|(key, top, nested, non_table)| {
             let message = if non_table {
                 format!(
                     "manifest key `{key}` must be a table; this Qleisli command ignores it; check the schema-2 spelling"
@@ -225,17 +237,19 @@ pub(super) fn warnings_for(captured: &edition::CapturedManifest) -> Vec<Diagnost
                     "unused manifest key `{key}`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)"
                 )
             };
-            located_error(
-                path,
-                source,
-                Span {
-                    start: 0,
-                    end: source.len(),
-                },
-                "project",
-                message,
-            )
-            .into_diagnostic()
+            let key_span = document.as_ref().and_then(|document| {
+                let (key, item) = document.as_table().get_key_value(top)?;
+                let key = match nested {
+                    Some(nested) => item.as_table_like()?.get_key_value(nested)?.0,
+                    None => key,
+                };
+                key.span()
+            });
+            let span = key_span.map_or(Span { start: 0, end: source.len() }, |range| Span {
+                start: range.start,
+                end: range.end,
+            });
+            located_error(path, source, span, "project", message).into_diagnostic()
         })
         .collect()
 }

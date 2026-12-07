@@ -91,18 +91,22 @@ pub(super) fn selected(args: &[OsString]) -> bool {
     })
 }
 
-pub(super) fn parse(args: &[OsString]) -> Option<Options> {
+pub(super) fn parse(args: &[OsString]) -> Result<Options, String> {
     let mut result = Options::default();
     let mut singleton = std::collections::BTreeSet::new();
     let mut positional = Vec::new();
     let (mut target, mut max_gates, mut max_t_gates) = (None, None, None);
     for arg in args {
-        let text = arg.to_str()?;
+        let rejected = || format!("invalid, repeated, or unsupported argument {arg:?}");
+        let text = arg.to_str().ok_or_else(rejected)?;
         if !text.starts_with('-') {
             positional.push(text);
             continue;
         }
-        let (flag, value) = text.strip_prefix("--")?.split_once('=')?;
+        let (flag, value) = text
+            .strip_prefix("--")
+            .and_then(|option| option.split_once('='))
+            .ok_or_else(rejected)?;
         let flag = if flag == "kernel" {
             "lean-kernel"
         } else {
@@ -114,61 +118,66 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
                 "module" | "nat" | "type" | "operation" | "operation-nat" | "operation-type"
             ) && !singleton.insert(flag)
         {
-            return None;
+            return Err(rejected());
         }
         match flag {
             "entry" => result.entry = value.into(),
             "module" => {
-                let (key, path) = value.split_once('=')?;
+                let (key, path) = value.split_once('=').ok_or_else(rejected)?;
                 if key.is_empty()
                     || path.is_empty()
                     || result.modules.insert(key.into(), path.into()).is_some()
                 {
-                    return None;
+                    return Err(rejected());
                 }
             }
             "nat" => {
-                let (key, value) = value.split_once('=')?;
-                if key.is_empty() || result.ns.insert(key.into(), natural(value)?).is_some() {
-                    return None;
+                let (key, value) = value.split_once('=').ok_or_else(rejected)?;
+                if key.is_empty()
+                    || result
+                        .ns
+                        .insert(key.into(), natural(value).ok_or_else(rejected)?)
+                        .is_some()
+                {
+                    return Err(rejected());
                 }
             }
             "type" => {
-                let (key, value) = value.split_once('=')?;
+                let (key, value) = value.split_once('=').ok_or_else(rejected)?;
                 if key.is_empty()
                     || value.is_empty()
                     || result.types.insert(key.into(), value.into()).is_some()
                 {
-                    return None;
+                    return Err(rejected());
                 }
             }
             "operation" => {
-                let (key, definition) = value.split_once('=')?;
+                let (key, definition) = value.split_once('=').ok_or_else(rejected)?;
                 if key.is_empty()
                     || definition.is_empty()
                     || result.ops.insert(key.into(), definition.into()).is_some()
                 {
-                    return None;
+                    return Err(rejected());
                 }
             }
             "operation-nat" => {
-                let (key, value) = value.split_once('=')?;
-                let (operation, name) = key.split_once('.')?;
+                let (key, value) = value.split_once('=').ok_or_else(rejected)?;
+                let (operation, name) = key.split_once('.').ok_or_else(rejected)?;
                 if operation.is_empty()
                     || name.is_empty()
                     || result
                         .op_ns
                         .entry(operation.into())
                         .or_default()
-                        .insert(name.into(), natural(value)?)
+                        .insert(name.into(), natural(value).ok_or_else(rejected)?)
                         .is_some()
                 {
-                    return None;
+                    return Err(rejected());
                 }
             }
             "operation-type" => {
-                let (key, value) = value.split_once('=')?;
-                let (operation, name) = key.split_once('.')?;
+                let (key, value) = value.split_once('=').ok_or_else(rejected)?;
+                let (operation, name) = key.split_once('.').ok_or_else(rejected)?;
                 if operation.is_empty()
                     || name.is_empty()
                     || value.is_empty()
@@ -179,69 +188,115 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
                         .insert(name.into(), value.into())
                         .is_some()
                 {
-                    return None;
+                    return Err(rejected());
                 }
             }
             "lean-kernel" => result.kernel = Some(value.into()),
             "request" => result.request = Some(value.into()),
             "qpe-provider" => result.provider = Some(value.into()),
             "target-openqasm" => target = Some(value.into()),
-            "max-gates" => max_gates = Some(natural(value)?),
-            "max-t-gates" => max_t_gates = Some(natural(value)?),
+            "max-gates" => max_gates = Some(natural(value).ok_or_else(rejected)?),
+            "max-t-gates" => max_t_gates = Some(natural(value).ok_or_else(rejected)?),
             "output" => result.output = Some(value.into()),
-            "basis" => result.basis = Some(natural(value)?),
-            "shots" => result.shots = Some(natural(value)?),
-            "seed" => result.seed = Some(natural(value)?),
+            "basis" => result.basis = Some(natural(value).ok_or_else(rejected)?),
+            "shots" => result.shots = Some(natural(value).ok_or_else(rejected)?),
+            "seed" => result.seed = Some(natural(value).ok_or_else(rejected)?),
             "paradigm" => {
-                result.paradigm = Some(coefficient_paradigm(value)?);
+                result.paradigm = Some(coefficient_paradigm(value).ok_or_else(rejected)?);
             }
             "ir-profile" => {
                 result.ir_profile = match value {
                     "auto" => IrProfile::Auto,
                     "raw" => IrProfile::Raw,
                     "hierarchy" => IrProfile::Hierarchy,
-                    _ => return None,
+                    _ => return Err(rejected()),
                 }
             }
             "format" if value == "json" => {}
-            _ => return None,
+            _ => return Err(rejected()),
         }
     }
-    if positional.len() != 1
-        || result.entry.is_empty()
-        || result.modules.is_empty()
-        || result.request.is_some() && result.provider.is_some()
-        || result.op_ns.keys().any(|key| !result.ops.contains_key(key))
-        || result
-            .op_types
-            .keys()
-            .any(|key| !result.ops.contains_key(key))
-        || result.ir_profile == IrProfile::Raw
-            && (result.request.is_some() || result.provider.is_some())
-    {
-        return None;
+    if let Some(extra) = positional.get(1) {
+        return Err(format!("unexpected selected-source operand {extra:?}"));
     }
-    result.command = positional[0].into();
-    match result.command.as_str() {
-        "emit-proposal"
-            if result.output.is_some()
-                && result.paradigm.is_none()
-                && result.request.is_none()
-                && result.provider.is_none()
-                && result.shots.is_none()
-                && result.seed.is_none()
-                && result.basis.is_none() => {}
-        "check" | "run"
-            if result.output.is_none()
-                && result.shots.is_none()
-                && result.seed.is_none()
-                && (result.command == "run" || result.basis.is_none()) => {}
-        "sample"
-            if result.output.is_none()
-                && result.shots.is_some_and(|n| (1..=1024).contains(&n))
-                && result.seed.is_some() => {}
-        _ => return None,
+    let command = *positional
+        .first()
+        .ok_or("expected a selected-source command")?;
+    if result.entry.is_empty() {
+        return Err("selected-source commands require --entry=MODULE::FUNCTION".into());
     }
+    if result.modules.is_empty() {
+        return Err("selected-source commands require --module=NAME=PATH".into());
+    }
+    if result.request.is_some() && result.provider.is_some() {
+        return Err("--request and --qpe-provider are mutually exclusive".into());
+    }
+    for (flag, name) in [
+        (
+            "--operation-nat",
+            result
+                .op_ns
+                .keys()
+                .find(|key| !result.ops.contains_key(*key)),
+        ),
+        (
+            "--operation-type",
+            result
+                .op_types
+                .keys()
+                .find(|key| !result.ops.contains_key(*key)),
+        ),
+    ] {
+        if let Some(name) = name {
+            return Err(format!(
+                "{flag} for {name:?} requires a matching --operation"
+            ));
+        }
+    }
+    let no_hierarchy = result.ir_profile == IrProfile::Raw || command == "emit-proposal";
+    for (flag, forbidden) in [
+        ("--request", no_hierarchy && result.request.is_some()),
+        ("--qpe-provider", no_hierarchy && result.provider.is_some()),
+        (
+            "--output",
+            command != "emit-proposal" && result.output.is_some(),
+        ),
+        (
+            "--paradigm",
+            command == "emit-proposal" && result.paradigm.is_some(),
+        ),
+        ("--shots", command != "sample" && result.shots.is_some()),
+        ("--seed", command != "sample" && result.seed.is_some()),
+        (
+            "--basis",
+            !matches!(command, "run" | "sample") && result.basis.is_some(),
+        ),
+    ] {
+        if forbidden {
+            return Err(format!(
+                "{flag} is unavailable for this {command:?} invocation"
+            ));
+        }
+    }
+    match command {
+        "sample" => {
+            let shots = result
+                .shots
+                .ok_or("selected-source sample requires --shots=N")?;
+            if !(1..=1024).contains(&shots) {
+                return Err("--shots must be in 1..=1024 for selected-source sample".into());
+            }
+            result
+                .seed
+                .ok_or("selected-source sample requires --seed=S")?;
+        }
+        "emit-proposal" if result.output.is_none() => {
+            return Err("emit-proposal requires --output=PATH".into());
+        }
+        "check" | "run" | "emit-proposal" => {}
+        _ => return Err(format!("unknown selected-source command {command:?}")),
+    }
+    result.command = command.into();
     match (target, max_gates, max_t_gates) {
         (None, None, None) => {}
         (Some(path), Some(gates), Some(t_gates))
@@ -255,9 +310,9 @@ pub(super) fn parse(args: &[OsString]) -> Option<Options> {
                 limits: GateCounts { gates, t_gates },
             });
         }
-        _ => return None,
+        _ => return Err("--target-openqasm, --max-gates and --max-t-gates require a hierarchy check without --qpe-provider".into()),
     }
-    Some(result)
+    Ok(result)
 }
 
 impl Options {

@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Report rejected CLI arguments, locate unused TOML keys, reject directory
+  operands to `doc`, and handle malformed Python process listings (#872, #873,
+  #876, #878). Use the language guide in the crate README (#874).
+- Count the reference semantics and kernel source lines in the native bundle
+  audit (#880).
 - Give the QLT, QDB and QCP 0.3.2 development binaries separate locked
   Cargo workspaces and pinned toolchains.
 - Prototype checked-subject identity, exact permutation assertions and

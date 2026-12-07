@@ -11,6 +11,92 @@ use std::{fs, path::Path, process::Command};
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn unused_manifest_warnings_point_to_key_tokens() {
+    let root = SourceRoot::new("observe fn main()->Unit{()}");
+    let manifest = "schema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='src'\nrooot='typo'\n[docs]\n'unknown.key'='typo'\n";
+    root.write("Qargo.toml", manifest);
+    fs::create_dir(root.0.join("src")).unwrap();
+    fs::rename(root.0.join("main.qli"), root.0.join("src/main.qli")).unwrap();
+
+    let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    cli.args(["check", ".", "--qrate"]).current_dir(&root.0);
+    let text = cli.output().unwrap();
+    let json = cli.arg("--format=json").output().unwrap();
+    assert!(
+        text.status.success() && json.status.success(),
+        "{text:?} {json:?}"
+    );
+    let text = String::from_utf8(text.stderr).unwrap();
+    let json = String::from_utf8(json.stdout).unwrap();
+    for (key, token, line) in [
+        ("source.rooot", "rooot", 6),
+        ("docs.unknown.key", "'unknown.key'", 8),
+    ] {
+        let start = manifest.find(token).unwrap();
+        let end = start + token.len();
+        let message = format!("unused manifest key `{key}`");
+        assert!(
+            text.contains(&format!("../Qargo.toml:{line}:1: warning: {message}")),
+            "{text}"
+        );
+        assert!(
+            json.contains(&format!(r#""message":"{message};"#)),
+            "{json}"
+        );
+        assert!(json.contains(&format!(r#""primary":{{"path":"../Qargo.toml","start":{start},"end":{end},"line":{line},"column":1}}"#)), "{json}");
+    }
+}
+
+#[test]
+fn source_usage_diagnostics_name_rejected_options() {
+    for (arguments, reason) in [
+        (&["sample", ".", "--shots=3"][..], "requires --seed"),
+        (
+            &["sample", ".", "--shots=0", "--seed=1"][..],
+            "--shots must be",
+        ),
+        (&["check", ".", "--format=xml"][..], "--format=xml"),
+        (
+            &["check", ".", "--show-exact-zeros"][..],
+            "--show-exact-zeros",
+        ),
+        (
+            &["run", ".", "--lean-kernel=k", "--lean-kernel=k"][..],
+            "--lean-kernel=k",
+        ),
+        (
+            &[
+                "sample",
+                "--entry=main::f",
+                "--module=main=main.qli",
+                "--shots=3",
+            ][..],
+            "requires --seed",
+        ),
+    ] {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        cli.args(arguments);
+        let text = cli.output().unwrap();
+        let json = cli.arg("--format=json").output().unwrap();
+        assert_eq!(text.status.code(), Some(2), "{text:?}");
+        assert_eq!(json.status.code(), Some(2), "{json:?}");
+        let text = String::from_utf8(text.stderr).unwrap();
+        let json = String::from_utf8(json.stdout).unwrap();
+        assert!(text.lines().next().unwrap().contains(reason), "{text}");
+        assert!(text.contains("\nusage:"), "{text}");
+        assert!(
+            json.contains(r#""code":"usage""#) && json.contains(reason),
+            "{json}"
+        );
+        assert!(!json.contains("usage:"), "{json}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn unused_manifest_warnings_are_host_independent_and_located() {
     for relative in [None, Some("src"), Some("src/nested")] {
         let mut outputs = Vec::new();

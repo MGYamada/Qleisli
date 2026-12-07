@@ -533,6 +533,34 @@ fn non_file_manifest_is_rejected_before_platform_open() {
     );
 }
 
+#[test]
+fn documentation_rejects_project_directory_before_manifest_selection() {
+    let root = SourceRoot::new(SOURCE);
+    fs::create_dir(root.0.join("project")).unwrap();
+    root.write(
+        "project/Qlirgo.toml",
+        "schema-version=2\n[qrate]\nedition='2026'\n",
+    );
+    root.write("project/main.qli", SOURCE);
+    fs::remove_file(root.0.join("Qargo.toml")).unwrap();
+    for parent_has_manifest in [false, true] {
+        if parent_has_manifest {
+            root.write("Qlirgo.toml", "schema-version=2\n[qrate]\nedition='2026'\n");
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args(["doc", "project"])
+            .current_dir(&root.0)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(
+            text,
+            "project:1:1: project: source must be a regular file\n"
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn project_commands_reject_nonregular_sources_and_retain_manifest_warnings() {

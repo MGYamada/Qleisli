@@ -158,20 +158,23 @@ pub(super) struct Outcome {
 }
 
 pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
-    let Some(options) = Options::parse(args, json) else {
-        let command = args
-            .iter()
-            .find(|arg| !arg.as_encoded_bytes().starts_with(b"-"))
-            .and_then(|arg| arg.to_str())
-            .unwrap_or_default()
-            .to_owned();
-        return Outcome {
-            root: PathBuf::new(),
-            command,
-            policy: None,
-            warnings: Vec::new(),
-            result: Err(failure("usage", super::options::USAGE).into()),
-        };
+    let options = match Options::parse(args, json) {
+        Ok(options) => options,
+        Err(reason) => {
+            let command = args
+                .iter()
+                .find(|arg| !arg.as_encoded_bytes().starts_with(b"-"))
+                .and_then(|arg| arg.to_str())
+                .unwrap_or_default()
+                .to_owned();
+            return Outcome {
+                root: PathBuf::new(),
+                command,
+                policy: None,
+                warnings: Vec::new(),
+                result: Err(failure("usage", reason).into()),
+            };
+        }
     };
     let mut root = options.path.clone();
     let mut warnings = Vec::new();

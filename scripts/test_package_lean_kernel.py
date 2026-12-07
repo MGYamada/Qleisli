@@ -13,10 +13,25 @@ import unittest
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-from package_lean_kernel import NATIVE_BUILD_SUPPORT, ROOT, library_builds, main, parse_args, validate
+from package_lean_kernel import (
+    NATIVE_BUILD_SUPPORT, ROOT, kernel_line_counts, library_builds, main, parse_args, validate,
+)
 
 
 class NativeBundleLanes(unittest.TestCase):
+    def test_kernel_line_counts_use_the_two_source_trees(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            package = Path(temporary)
+            semantics = package / "QleisliKernel" / "Semantics"
+            semantics.mkdir(parents=True)
+            (semantics / "Reference.lean").write_text("-- reference\n\n")
+            (semantics.parent / "Checker.lean").write_text("-- checker\n")
+            (semantics / "notes.md").write_text("-- prose\n")
+            (package / "Main.lean").write_text("-- entry point\n")
+            self.assertEqual(kernel_line_counts(package), {
+                "kernel_lines": 3, "reference_semantics_lines": 2,
+            })
+
     def run_validation(self, lane, results=None):
         with patch("package_lean_kernel.library_builds", return_value=[["lake", "build", "+Protocol.Core"]]), patch("package_lean_kernel.subprocess.run", side_effect=results,
                    return_value=subprocess.CompletedProcess([], 0, "checked", "")) as run:

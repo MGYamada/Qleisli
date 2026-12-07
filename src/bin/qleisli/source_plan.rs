@@ -884,8 +884,8 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
         .unwrap_or("");
     let json = args.iter().any(|arg| arg == "--format=json");
     let result = match &options {
-        Some(options) => execute(options),
-        None => Err(Failure::new("usage", options::USAGE)),
+        Ok(options) => execute(options),
+        Err(reason) => Err(Failure::new("usage", reason)),
     };
     match result {
         Ok(result) => {
@@ -901,7 +901,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
             if json {
                 let document = super::json::envelope(
                     command,
-                    Some(&error.diagnostic(options.as_ref())),
+                    Some(&error.diagnostic(options.as_ref().ok())),
                     "null",
                 );
                 if super::write_stdout(document.as_bytes(), "selected source diagnostic")
@@ -910,7 +910,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             } else if error.code == "usage" {
-                eprintln!("{}", options::USAGE);
+                eprintln!("error: {}\n{}", error.text, options::USAGE);
             } else {
                 super::print_diagnostic(error.located_text().as_deref().unwrap_or(&error.text));
             }
