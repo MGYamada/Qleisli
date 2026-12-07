@@ -73,6 +73,7 @@ jobs:
         run: |
           cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
           python3 scripts/test_check_distribution.py
+          python3 scripts/test_audit_linux_native.py
       - name: Retain preflight results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
