@@ -35,7 +35,7 @@ embedded manifest.
 Rules:
 
 - An official Qleisli distribution must bundle exactly one canonical `std`
-  qrate. Qleisli `0.3.0-beta` requires `std` `0.3.0-beta`.
+  qrate. For example, Qleisli `0.3.1` requires `std` `0.3.1`.
 - The equality covers every prerelease and build suffix. A range, a string
   that needs whitespace trimming, or a different suffix cannot satisfy it.
 - A manifest must write the canonical version string without the `v` prefix
@@ -60,22 +60,21 @@ checked source. The
 [qrate and artifact Reference](packages-and-artifacts.md#canonical-std-and-the-selected-toolchain)
 specifies the coupling between canonical `std` and the toolchain.
 
-For the product version `0.3.0-beta`, the embedded-manifest gate gives these
+For the product version `0.3.1`, the embedded-manifest gate gives these
 results:
 
 | Embedded `[qrate].version` | Result |
 | --- | --- |
-| `"0.3.0-beta"` | Accepted |
-| `"0.2.9"` or `"0.3.1"` | Rejected |
-| `"0.3.0"` | Rejected |
-| `"0.3.0-other"` | Rejected |
-| `"v0.3.0-beta"` | Rejected |
-| `"0.3.0-beta "`, with a trailing space | Rejected |
-| `"0.3.0-beta+different"` | Rejected |
+| `"0.3.1"` | Accepted |
+| `"0.3.0"` or `"0.3.2"` | Rejected |
+| `"0.3.1-beta"` | Rejected |
+| `"v0.3.1"` | Rejected |
+| `"0.3.1 "`, with a trailing space | Rejected |
+| `"0.3.1+different"` | Rejected |
 | A missing version, or the integer `17` | Rejected |
 
-A user manifest that carries any of these values is accepted, because a user
-qrate keeps its own version.
+User qrate versions follow the manifest schema independently of this
+embedded-version check.
 
 > **Implementation note.** The private function `check_bundled` in
 > `src/frontend/project/edition.rs` is the embedded-manifest gate. It compares
