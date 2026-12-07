@@ -292,36 +292,6 @@
       ]
     },
     {
-      "id": "quantum_katas/measure_rotated1",
-      "source": "quantum_katas",
-      "upstream_path": "Measurements/ReferenceImplementation.qs",
-      "symbol": "IsQubitA_Reference",
-      "license": "MIT",
-      "qubits": 1,
-      "kind": "rotated_measure",
-      "contract": "At alpha = pi/8, return 1 for A and 0 for B. For any input, P(1) = (1 + (<X> + <Z>)/sqrt(2))/2.",
-      "limitations": "Fixed angle. The gate decomposition has a common phase before destructive measurement. No quantum output is retained.",
-      "project": "quantum_katas/measure_rotated1",
-      "default_input": [
-        0
-      ]
-    },
-    {
-      "id": "quantum_katas/unambiguous_zero_plus",
-      "source": "quantum_katas",
-      "upstream_path": "Measurements/ReferenceImplementation.qs",
-      "symbol": "IsQubitPlusZeroOrInconclusiveSimpleUSD_Reference",
-      "license": "MIT",
-      "qubits": 1,
-      "kind": "unambiguous_measure",
-      "contract": "Use a fair coin to measure in X or Z. For either promised input, |0> or |+>, identify it with probability 1/4 and report inconclusive otherwise, with zero probability of an incorrect identification.",
-      "limitations": "The upstream classical randomness uses one fresh measured qubit. The target is consumed in either branch. (Conclusive, guess_plus) encodes 0, 1 and -1 as 10, 11 and 00 respectively.",
-      "project": "quantum_katas/unambiguous_zero_plus",
-      "default_input": [
-        0
-      ]
-    },
-    {
       "id": "quantum_katas/teleport",
       "source": "quantum_katas",
       "upstream_path": "Teleportation/ReferenceImplementation.qs",
@@ -874,6 +844,36 @@
       "default_input": [
         0,
         1
+      ]
+    },
+    {
+      "id": "quantum_katas/measure_rotated1",
+      "source": "quantum_katas",
+      "upstream_path": "Measurements/ReferenceImplementation.qs",
+      "symbol": "IsQubitA_Reference",
+      "license": "MIT",
+      "qubits": 1,
+      "kind": "rotated_measure",
+      "contract": "At alpha = pi/8, return 1 for A and 0 for B. For any input, P(1) = (1 + (<X> + <Z>)/sqrt(2))/2.",
+      "limitations": "Fixed angle. The gate decomposition has a common phase before destructive measurement. No quantum output is retained.",
+      "project": "quantum_katas/measure_rotated1",
+      "default_input": [
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/unambiguous_zero_plus",
+      "source": "quantum_katas",
+      "upstream_path": "Measurements/ReferenceImplementation.qs",
+      "symbol": "IsQubitPlusZeroOrInconclusiveSimpleUSD_Reference",
+      "license": "MIT",
+      "qubits": 1,
+      "kind": "unambiguous_measure",
+      "contract": "Use a fair coin to measure in X or Z. For either promised input, |0> or |+>, identify it with probability 1/4 and report inconclusive otherwise, with zero probability of an incorrect identification.",
+      "limitations": "The upstream classical randomness uses one fresh measured qubit. The target is consumed in either branch. (Conclusive, guess_plus) encodes 0, 1 and -1 as 10, 11 and 00 respectively.",
+      "project": "quantum_katas/unambiguous_zero_plus",
+      "default_input": [
+        0
       ]
     },
     {

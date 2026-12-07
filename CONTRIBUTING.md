@@ -123,6 +123,11 @@ are never rewritten.
 Apply with `--write --refresh-registry` to run the existing complete registry
 build/audit/replay, followed by source, metadata, docs and edition checks.
 The report retains the exact proposed diffs, hashes and command outcomes.
+Pass `--inventory-base COMMIT` with the full commit ID that contains the
+recorded source bytes when planning against an older checked inventory.
+The report compares those files to the recorded hashes before showing their
+diffs. It lists source additions, removals and signature changes together
+when the inventory needs an explicit review.
 The plan also shows the current VM29 development version and surface binding
 updates. Version-only changes can carry forward that binding from the checked
 inventory. Other surface changes require a separate coverage review.

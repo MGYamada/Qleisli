@@ -324,6 +324,37 @@ fn the_current_compiler_emits_the_retained_caller_artifact() {
 }
 
 #[test]
+fn v032_reply_binds_its_own_request_to_the_same_captured_source_and_artifact() {
+    let request = include_bytes!("fixtures/source_evidence_v032/main.qlr");
+    let reply = include_str!("fixtures/source_evidence_v032/refusal.txt");
+    let version_start = 16;
+    let version_end =
+        version_start + u32::from_le_bytes(REQUEST[8..12].try_into().unwrap()) as usize;
+    assert_eq!(&request[..version_start], &REQUEST[..version_start]);
+    assert_eq!(&REQUEST[version_start..version_end], b"0.3.1");
+    assert_eq!(&request[version_start..version_end], b"0.3.2");
+    assert_eq!(&request[version_end..], &REQUEST[version_end..]);
+
+    let historical = fixture_identity();
+    let current = Identity {
+        request: digest::sha256(request),
+        ..historical.clone()
+    };
+    assert_eq!(
+        parse_refusal(reply, &historical),
+        Err(ProtocolError::MismatchedRequest)
+    );
+    assert_eq!(
+        parse_refusal(REPLY, &current),
+        Err(ProtocolError::MismatchedRequest)
+    );
+    assert_eq!(
+        parse_refusal(reply, &current).unwrap(),
+        parse_refusal(REPLY, &historical).unwrap()
+    );
+}
+
+#[test]
 fn nested_reply_selects_the_exact_second_caller_and_original_unicode_column() {
     let identity = fixture_identity();
     let refusal = parse_refusal(REPLY, &identity).unwrap();
