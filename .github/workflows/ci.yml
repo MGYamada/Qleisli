@@ -174,7 +174,7 @@ jobs:
 
   check-lean-kernel:
     name: lean-kernel
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.ref == 'refs/heads/release/v032-macos-rehearsal-intel' && 'macos-15-intel' || github.ref == 'refs/heads/release/v032-macos-rehearsal-arm64' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 13
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -189,6 +189,9 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
+      - name: Rehearse the native macOS installer on the integration branch
+        if: github.repository == 'MGYamada/Qleisli' && (github.ref == 'refs/heads/release/v032-macos-rehearsal-intel' || github.ref == 'refs/heads/release/v032-macos-rehearsal-arm64')
+        uses: ./.github/actions/macos-paired-rehearsal
       - name: Compile and audit the Lean library and entry point without native linking
         working-directory: lean-kernel
         run: |

@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Build and exercise the v0.3.2 unsigned paired installer on native
+  Apple Silicon and Intel macOS rehearsal runners (#497, #858).
 - Rehearse assembling and expanding the paired macOS installer, then check
   first-qubit and Bell execution directly from the extracted payload (#497).
 - Add a paired CLI build for distribution that selects the sibling Lean

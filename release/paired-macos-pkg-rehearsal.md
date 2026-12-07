@@ -43,4 +43,19 @@ Use the paired CLI procedure for checker refusal controls.
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 
+## Native CI rehearsals
+
+The v0.3.2 integration branches exercise the same source commit on
+`macos-15` (Apple Silicon) and `macos-15-intel` (Intel). The CI action verifies
+the GNU GMP 6.3.0 source digest, builds and tests GMP for the runner, and uses
+the resulting static archive for the pinned Lean checker. It binds the Rust
+CLI to the built checker and verifies the first-use operations from the
+expanded package. The retained evidence records the exact source identity,
+toolchain versions, Mach-O load commands, GMP input and checker symbols,
+and the package receipt. Each runner retains a versioned unsigned rehearsal
+package when its own checks pass. Use the reviewed build and installer inputs
+separately for the manual signing and notarization rehearsal.
+[GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+[#497](https://github.com/MGYamada/Qleisli/issues/497)
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
