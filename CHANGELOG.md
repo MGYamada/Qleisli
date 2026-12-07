@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add a standalone Lean experiment for Shor order-finding probabilities and
+  its English proof under `experimental/shor/`.
 - Test Nat-indexed QFT induction, exact Fourier coefficients and projected
   compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,

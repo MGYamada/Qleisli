@@ -1,0 +1,11 @@
+name = "ShorOrdered"
+version = "0.1.0"
+defaultTargets = ["Shor"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "Shor"
