@@ -55,9 +55,9 @@ jobs:
       - name: Build, audit and bind the exact CLI and checker
         run: |
           python3 scripts/check_lean_kernel.py
-          lake -d lean-kernel -v build qleisli-kernel > "$WORK/evidence/lean-build.log" 2>&1 \
+          (cd lean-kernel && lake -v build qleisli-kernel) > "$WORK/evidence/lean-build.log" 2>&1 \
             || { tail -80 "$WORK/evidence/lean-build.log"; exit 1; }
-          lake -d lean-kernel env lean -DwarningAsError=true lean-kernel/Audit.lean > "$WORK/evidence/lean-audit.txt"
+          (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$WORK/evidence/lean-audit.txt"
           install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$WORK/stage/bin/"
           checker="$WORK/stage/bin/qleisli-kernel"
           nm --defined-only "$checker" | awk '$NF == "__gmpz_init" { seen = 1 } END { exit !seen }'
