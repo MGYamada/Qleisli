@@ -97,6 +97,8 @@ handle to immutable artifact/request bytes. Rust proposal generation, decoding,
 diagnostics, simulation and packaging remain outside semantic acceptance.
 Replace each legacy path before removing it; absence, incompatibility or failure
 of the selected checker must never fall back to Rust acceptance.
+The host checks the reply context and request digest. Authenticating the
+selected executable relies on its trusted build or distribution provenance.
 
 This changes implementation-transfer scheduling, not the trusted partition or
 proof completion. S05-C1–C5 remain open; full supported-profile Soundness and

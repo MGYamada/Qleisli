@@ -9,8 +9,11 @@ private def length32 (bytes : ByteArray) (offset : Nat) : Nat :=
   (List.range 4).foldl (fun value index =>
     value + bytes[offset+index]!.toNat * 256^index) 0
 
-private def elements (next : Nat → Except String Nat) (count offset : Nat) : Except String Nat :=
-  Nat.rec (.ok offset) (fun _ previous => previous >>= next) count
+private def elements (next : Nat → Except String Nat) (count offset : Nat) : Except String Nat := do
+  let mut current := offset
+  for _ in [:count] do
+    current ← next current
+  return current
 
 private def skipValue (fuel : Nat) (bytes : ByteArray) : Nat → Except String Nat :=
   Nat.rec (fun _ => throw "canonical depth capacity") (fun _ recurse offset => do
@@ -43,5 +46,11 @@ def framed (bytes : ByteArray) : Bool :=
     match skipValue (maxDepth+1) bytes 4 with
     | .ok endOffset => endOffset == bytes.size
     | .error _ => false
+
+example :
+    let value := Value.array [.null, .array [.natural 7], .text "ok", .boolean true]
+    let bytes := (encode value).toOption.getD ByteArray.empty
+    framed bytes = true ∧ framed (bytes.extract 0 (bytes.size - 1)) = false ∧
+      framed (bytes.push 0) = false := by decide +kernel
 
 end QleisliKernel.Protocol.ExecutionView

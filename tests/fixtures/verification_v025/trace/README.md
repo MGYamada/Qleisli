@@ -32,7 +32,7 @@ constructing a dense matrix.
 sources. [Registry replay](registry-validation.json) rebuilds both Lean packages,
 audits compiled declaration origins and axioms, and freshly checks the kernel.
 The [public type review](public-type-review.json) and
-[transport comparison](transport-compatibility.json) preserve existing public
+[transport comparison](https://github.com/MGYamada/Qleisli/blob/487a01be81718c02d068a1a411447393dfdec694/tests/fixtures/verification_v025/trace/transport-compatibility.json) preserve existing public
 contracts. [Inventory review](inventory-review.json) refreshes source snapshots
 without changing frozen VM-22 comparison bytes.
 
