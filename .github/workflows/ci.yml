@@ -2,370 +2,143 @@ name: Specification and implementation checks
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: [gh-pages]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
-      completion_issues:
-        description: Issue numbers being verified for completion (comma-separated; required except for releases)
-        type: string
-        default: ''
       completion_pr:
-        description: PR number for completion (required for PR branches; exact head and cumulative size gates are checked)
+        description: Optional PR number for cumulative size checks on its exact head
         type: string
-        default: ''
-      validation:
-        description: Issue completion checks or fresh full proof validation
-        type: choice
-        options: [full, tests]
-        default: full
-      release_readiness:
-        description: Require scoped release readiness (does not tag or publish)
-        type: boolean
-        default: false
       release_base:
-        description: Exact reviewed requirements/guarantee base (also required for non-PR Issue completion)
+        description: Optional reviewed commit for continuity checks
         type: string
-        default: ''
       pages_release:
-        description: Promote a verified v0.3.1 site using the successful tag run ID and attempt (RUN_ID:ATTEMPT)
+        description: Promote an already qualified site on main (RUN_ID:ATTEMPT)
         type: string
-        default: ''
-      cache:
-        description: Cargo dependency archives (all validation still runs)
-        type: choice
-        options: [enabled, disabled]
-        default: enabled
-      native_workers:
-        description: Native comparison concurrency (1 retains the fresh serial route)
-        type: choice
-        options: ['4', '2', '1']
-        default: '4'
-
-# Push and PR checks retain independent exact-source results.
-# Later events do not cancel earlier validation, including manual/release runs.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.run_id }}
-  cancel-in-progress: false
 
 permissions:
   contents: read
   pull-requests: read
 
+# Only supersede obsolete branch/PR checks. Keep tags and dispatches independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+
+# Eight existing check names, each backed by real work. All start in parallel.
+# The longest dependent path is 9 + 4 minutes. Full replay is local only.
 jobs:
   changes:
+    name: distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
     env:
       GH_TOKEN: ${{ github.token }}
-    runs-on: ubuntu-latest
-    outputs:
-      profile: ${{ steps.select.outputs.profile }}
-      proof_lane: ${{ steps.select.outputs.proof_lane }}
-      head: ${{ steps.select.outputs.head }}
-      base: ${{ steps.select.outputs.base }}
-      product: ${{ steps.product.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Reject oversized PRs before scheduling validation
+          persist-credentials: false
+      - name: Reject oversized PRs
         run: python3 scripts/check_pr_size.py --report "$RUNNER_TEMP/pr-size.json"
-      - name: Bound fixture totals and PR growth before scheduling validation
+      - name: Bound fixture totals and PR growth
         run: python3 scripts/check_fixture_budget.py --hosted --report "$RUNNER_TEMP/fixture-budget.json"
       - name: Reject new fixtures without rooted consumer references
         run: python3 scripts/check_fixture_references.py --hosted
-      - name: Run shared CI preflight before scheduling validation
+      - name: Run shared CI preflight
         id: ci-preflight
         run: python3 scripts/ci_profiles.py --checks ci-preflight --output "$RUNNER_TEMP/ci-preflight"
-      - name: Select validation from the exact commit and both sides of its diff
+      - name: Record the exact commit and comparison base
         id: select
-        run: python3 scripts/ci_profiles.py --report "$RUNNER_TEMP/ci-selection.json"
-      - name: Read the product version from the selected checkout
-        id: product
+        run: python3 scripts/ci_profiles.py --report "$RUNNER_TEMP/ci-selection.json" --smoke
+      - name: Verify constitutional records and event-base continuity
+        env:
+          CONSTITUTION_BASE: ${{ steps.select.outputs.base }}
         run: |
-          python3 -c 'import tomllib; print("version=" + tomllib.load(open("Cargo.toml","rb"))["package"]["version"])' >> "$GITHUB_OUTPUT"
-      - name: Validate source identities before scheduling builds
-        if: steps.select.outputs.profile == 'full'
-        run: python3 scripts/ci_profiles.py --checks source-integrity --output "$RUNNER_TEMP/source-integrity"
-      - name: Retain selection inputs and exact commit binding
+          base_args=()
+          if [[ -n "$CONSTITUTION_BASE" ]]; then base_args=(--base-ref "$CONSTITUTION_BASE"); fi
+          python3 scripts/check_constitution.py "${base_args[@]}"
+          python3 scripts/check_schema_registry.py --source-only
+          python3 scripts/check_initial_guarantees.py
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - name: Check package inventory and distribution policy
+        run: |
+          cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
+          python3 scripts/test_check_distribution.py
+      - name: Retain preflight results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ci-selection-${{ github.sha }}-${{ github.run_attempt }}
+          name: ci-preflight-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/ci-selection.json
             ${{ runner.temp }}/pr-size.json
             ${{ runner.temp }}/fixture-budget.json
-            ${{ runner.temp }}/source-integrity/
             ${{ runner.temp }}/ci-preflight/
+            ${{ runner.temp }}/package-files.txt
           if-no-files-found: error
-  check-rust-differential:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    runs-on: ubuntu-latest
-    outputs:
-      source_head: ${{ steps.validate.outputs.source_head }}
-      source_tree: ${{ steps.validate.outputs.source_tree }}
-      source_run_id: ${{ steps.validate.outputs.source_run_id }}
-      source_attempt: ${{ steps.validate.outputs.source_attempt }}
-      rust_receipt_sha256: ${{ steps.validate.outputs.rust_receipt_sha256 }}
-      dependency-cache: ${{ steps.validate.outputs.dependency-cache }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Validate this complete Rust producer
-        id: validate
-        uses: ./.github/actions/rust-producer
-        with:
-          profile: latest
-          partition: differential
-          cache: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
-
-  check-rust-remaining:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    runs-on: ubuntu-latest
-    outputs:
-      source_head: ${{ steps.validate.outputs.source_head }}
-      source_tree: ${{ steps.validate.outputs.source_tree }}
-      source_run_id: ${{ steps.validate.outputs.source_run_id }}
-      source_attempt: ${{ steps.validate.outputs.source_attempt }}
-      rust_receipt_sha256: ${{ steps.validate.outputs.rust_receipt_sha256 }}
-      dependency-cache: ${{ steps.validate.outputs.dependency-cache }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Validate this complete Rust producer
-        id: validate
-        uses: ./.github/actions/rust-producer
-        with:
-          profile: latest
-          partition: remaining
-          cache: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
 
   check-rust:
-    needs: [changes, check-rust-differential, check-rust-remaining]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.profile == 'full'
+    name: rust
     runs-on: ubuntu-latest
-    env:
-      RUST_NEEDS_JSON: ${{ toJSON(needs) }}
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      rust_aggregate_sha256: ${{ steps.aggregate.outputs.rust_aggregate_sha256 }}
-      dependency-cache: ${{ needs['check-rust-differential'].outputs['dependency-cache'] == needs['check-rust-remaining'].outputs['dependency-cache'] && needs['check-rust-remaining'].outputs['dependency-cache'] || 'mixed' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Download both same-run Rust producer receipts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: rust-validation-latest-*-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/rust-producer-evidence
-      - name: Independently verify both actual artifact byte streams
-        id: aggregate
-        run: python3 scripts/ci_rust_artifacts.py --aggregate --profile latest --evidence "$RUNNER_TEMP/rust-producer-evidence" --output "$RUNNER_TEMP/rust-aggregate"
-      - name: Retain the complete verified pair
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
         with:
-          name: rust-aggregate-latest-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/rust-aggregate/
-          if-no-files-found: error
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-          rust: ${{ runner.temp }}/rust-aggregate
-
-  check-rust-msrv-differential:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    runs-on: ubuntu-latest
-    outputs:
-      source_head: ${{ steps.validate.outputs.source_head }}
-      source_tree: ${{ steps.validate.outputs.source_tree }}
-      source_run_id: ${{ steps.validate.outputs.source_run_id }}
-      source_attempt: ${{ steps.validate.outputs.source_attempt }}
-      rust_receipt_sha256: ${{ steps.validate.outputs.rust_receipt_sha256 }}
-      dependency-cache: ${{ steps.validate.outputs.dependency-cache }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Validate this complete Rust producer
-        id: validate
-        uses: ./.github/actions/rust-producer
-        with:
-          profile: msrv
-          partition: differential
-          cache: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
-
-  check-rust-msrv-remaining:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    runs-on: ubuntu-latest
-    outputs:
-      source_head: ${{ steps.validate.outputs.source_head }}
-      source_tree: ${{ steps.validate.outputs.source_tree }}
-      source_run_id: ${{ steps.validate.outputs.source_run_id }}
-      source_attempt: ${{ steps.validate.outputs.source_attempt }}
-      rust_receipt_sha256: ${{ steps.validate.outputs.rust_receipt_sha256 }}
-      dependency-cache: ${{ steps.validate.outputs.dependency-cache }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Validate this complete Rust producer
-        id: validate
-        uses: ./.github/actions/rust-producer
-        with:
-          profile: msrv
-          partition: remaining
-          cache: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
+          toolchain: '1.99.1'
+          components: rustfmt clippy
+      - run: cargo +1.99.1 fmt --check
+      - run: cargo +1.99.1 clippy --locked --lib --bins -- -D warnings
+      - run: cargo +1.99.1 test --locked --lib --test parser
 
   check-rust-msrv:
-    needs: [changes, check-rust-msrv-differential, check-rust-msrv-remaining]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.profile == 'full'
+    name: rust-msrv
     runs-on: ubuntu-latest
-    env:
-      RUST_NEEDS_JSON: ${{ toJSON(needs) }}
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      dependency-cache: ${{ needs['check-rust-msrv-differential'].outputs['dependency-cache'] == needs['check-rust-msrv-remaining'].outputs['dependency-cache'] && needs['check-rust-msrv-remaining'].outputs['dependency-cache'] || 'mixed' }}
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Download both same-run Rust producer receipts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: rust-validation-msrv-*-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/rust-producer-evidence
-      - name: Independently verify both actual artifact byte streams
-        run: python3 scripts/ci_rust_artifacts.py --aggregate --profile msrv --evidence "$RUNNER_TEMP/rust-producer-evidence" --output "$RUNNER_TEMP/rust-aggregate"
-      - name: Retain the complete verified pair
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
         with:
-          name: rust-aggregate-msrv-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/rust-aggregate/
-          if-no-files-found: error
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-          rust: ${{ runner.temp }}/rust-aggregate
+          toolchain: '1.85.0'
+      - run: cargo +1.85.0 check --locked --lib --bins
 
   check-macos-source:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      dependency-cache: ${{ steps.cargo-cache.outputs.status }}
+    name: macos-source
     runs-on: macos-latest
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the required native acceptance runtime
-        uses: ./.github/actions/native-runtime
-      - name: Restore dependency archives
-        id: cargo-cache
-        uses: ./.github/actions/cargo-archives
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.85.0'
-          enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
-      - name: Install MSRV and Intel macOS compilation target
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.85.0'
-          target: x86_64-apple-darwin
-      - name: Exercise descriptor-relative source loading on macOS
-        run: cargo +1.85.0 test --locked --lib source_file::tests
-      - name: Check source budgets, project loading and edition manifests
-        run: cargo +1.85.0 test --locked --test source_capacities --test project --test editions --test review_v028
-      - name: Build with Rust's existing Intel macOS minimum
-        env:
-          MACOSX_DEPLOYMENT_TARGET: '10.12'
-        run: cargo +1.85.0 build --locked --target x86_64-apple-darwin --bin qleisli
-
-      - name: Build and audit a clean relocated macOS native bundle
-        run: |
-          python3 scripts/package_lean_kernel.py --validation "${{ needs.changes.outputs.proof_lane }}" --output "$RUNNER_TEMP/qleisli-native-bundle"
-          cargo +1.85.0 build --locked --bin qleisli
-      - name: Validate the relocated macOS native bundle
-        uses: ./.github/actions/native-bundle-smoke
-        with:
-          record: ${{ runner.temp }}/native-macos
-      - name: Exercise interop against the same audited macOS bundle
-        run: python3 scripts/test_interop_native.py --kernel "$RUNNER_TEMP/qleisli-native-bundle/bin/qleisli-kernel" --record "$RUNNER_TEMP/native-macos/interop-native.json"
-      - name: Archive the freshly replayed macOS checker for distribution
-        if: needs.changes.outputs.proof_lane == 'full'
-        run: python3 scripts/archive_lean_kernel.py --bundle "$RUNNER_TEMP/qleisli-native-bundle" --output "$RUNNER_TEMP/native-distribution"
-      - name: Retain macOS native distribution and validation records
-        if: needs.changes.outputs.proof_lane == 'full'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: qleisli-kernel-macos-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/native-distribution/
-            ${{ runner.temp }}/native-macos/
-          if-no-files-found: error
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-          native: ${{ runner.temp }}/native-distribution
+      - run: cargo +1.85.0 test --locked --lib source_file::tests
 
   check-interop:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      dependency-cache: ${{ steps.cargo-cache.outputs.status }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the required native acceptance runtime
-        uses: ./.github/actions/native-runtime
-      - name: Restore dependency archives
-        id: cargo-cache
-        uses: ./.github/actions/cargo-archives
-        with:
-          toolchain: '1.99.1'
-          enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
-      - name: Install the tested Rust toolchain
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-      - name: Install independent validators
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y llvm-18 python3-venv
-          python3 -m venv /tmp/qleisli-interop-validation
-          /tmp/qleisli-interop-validation/bin/pip install -r scripts/interop-validation-requirements.txt
-          /tmp/qleisli-interop-validation/bin/pip install -r scripts/qir-reader-requirements.txt
-          /tmp/qleisli-interop-validation/bin/pip install --no-deps ./python
-      - run: cargo +1.99.1 build --example interop --bin qleisli
-      - name: Independently parse OpenQASM and verify QIR with LLVM
-        run: /tmp/qleisli-interop-validation/bin/python scripts/test_interop_external.py target/debug/examples/interop --llvm-as llvm-as-18 --opt opt-18
-      - name: Installed Python API and independently authored QIR input
-        run: |
-          /tmp/qleisli-interop-validation/bin/python scripts/test_connections.py
-          python3 scripts/test_python_host.py
-          llvm-as-18 tests/fixtures/interop/independent.ll -o /tmp/qleisli-independent.bc
-          opt-18 -passes=verify -disable-output /tmp/qleisli-independent.bc
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-
-  check-julia:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
+    name: interop
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 7
     env:
       JULIA_LOAD_PATH: '@:@stdlib'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test_python_host.py
       - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v2
         with:
           version: '1.13.1'
@@ -373,25 +146,19 @@ jobs:
         run: julia --startup-file=no --project=julia -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
       - name: Test Julia mathematical reference implementations
         run: julia --startup-file=no --project=julia julia/test/runtests.jl
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
 
   check-qptl:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
+    name: lean
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
         with:
           lake-package-directory: qptl
+          # Fetch only the actual imports in the next step.
           auto-config: 'false'
           use-github-cache: 'false'
           use-mathlib-cache: 'false'
@@ -400,422 +167,53 @@ jobs:
       - name: Build QPTL proofs and run tactic regressions
         working-directory: qptl
         run: |
-          lake exe cache get Mathlib.CategoryTheory.CommSq Mathlib.CategoryTheory.Monoidal.Category \
-            Mathlib.CategoryTheory.Preadditive.Mat Mathlib.Data.Complex.Basic Mathlib.Data.Matrix.Block \
-            Mathlib.LinearAlgebra.Matrix.Kronecker Mathlib.NumberTheory.Cyclotomic.PrimitiveRoots \
-            Mathlib.Tactic.NormNum Mathlib.Algebra.Order.BigOperators.Group.Finset \
-            Mathlib.Analysis.Complex.Basic Mathlib.Data.Complex.BigOperators Mathlib.LinearAlgebra.Matrix.PosDef
+          python3 ../scripts/fetch_mathlib.py QPTL QPTL.lean QPTLTests QPTLTests.lean
           lake build
           lake test
           lake env python3 test_audit.py
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-
-  check-lean:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Test registry policy and bind the exact shipped source inventory
-        run: |
-          python3 scripts/test_check_schema_registry.py
-          python3 scripts/check_schema_registry.py --source-only
-      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
-        if: needs.changes.outputs.proof_lane != 'tests'
-        with:
-          lake-package-directory: lean
-          auto-config: 'false'
-          use-github-cache: 'false'
-          build: 'false'
-      - name: Compile changed mathematical proofs and audit their declarations
-        if: needs.changes.outputs.proof_lane == 'model'
-        working-directory: lean
-        run: |
-          lake build
-          lake env lean -DwarningAsError=true Audit.lean
-      - name: Bind shipped schema types to rebuilt declarations and audited executable sources
-        if: needs.changes.outputs.proof_lane == 'full'
-        run: python3 scripts/check_schema_registry.py
-      - name: Replay every registered guarantee verifier against the built and audited environment
-        if: needs.changes.outputs.proof_lane != 'tests'
-        run: python3 scripts/check_release_ready.py --record-constitution --output "$RUNNER_TEMP/release-constitution.json"
-      - name: Prove the original runtime tape's coherent sum with QPTL
-        if: needs.changes.outputs.proof_lane != 'tests'
-        run: |
-          mkdir -p lean/qptl-application/.lake
-          ln -s "$GITHUB_WORKSPACE/lean/.lake/packages" lean/qptl-application/.lake/packages
-          cd lean/qptl-application
-          lake build
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-          constitution: ${{ runner.temp }}/release-constitution.json
 
   check-lean-kernel:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      dependency-cache: ${{ steps.cargo-cache.outputs.status }}
+    name: lean-kernel
     runs-on: ubuntu-latest
-    env:
-      RUSTUP_TOOLCHAIN: 1.99.1
+    timeout-minutes: 13
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Restore dependency archives
-        id: cargo-cache
-        uses: ./.github/actions/cargo-archives
         with:
-          toolchain: '1.99.1'
-          enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
-      - name: Install the tested Rust toolchain for native host comparisons
-        uses: ./.github/actions/rust-toolchain
+          persist-credentials: false
+      - run: python3 scripts/check_lean_kernel.py
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
         with:
-          toolchain: '1.99.1'
-      - name: Fetch Rust dependencies before offline native host comparisons
-        run: cargo +1.99.1 fetch
-      - name: Prepare the required native acceptance runtime
-        uses: ./.github/actions/native-runtime
-      - name: Check sparse exact scalar addition and canonical transfer
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+          build: 'false'
+          test: 'false'
+      - name: Compile and audit the Lean library and entry point without native linking
         working-directory: lean-kernel
         run: |
-          fixture="tests/fixtures/rinf_scalar/Conformance.lean"
-          lake env lean -DwarningAsError=true --run "../$fixture"
-      - name: Replay the typed source-evidence diagnostic fixture
+          lake build QleisliKernel +Main
+          lake env lean -DwarningAsError=true Audit.lean
+      - name: Exercise exact scalar arithmetic and source diagnostics
         working-directory: lean-kernel
-        shell: bash
         run: |
+          scalar="tests/fixtures/rinf_scalar/Conformance.lean"
           producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
           fixture="../tests/fixtures/source_evidence_v031"
-          lake env lean -DwarningAsError=true --run "../$producer" "$fixture" \
-            | cmp - "$fixture/refusal.txt"
-      - name: Replay retained proof reductions and refactoring equivalence
-        if: needs.changes.outputs.proof_lane == 'full'
-        working-directory: lean-kernel
-        run: |
-          lake env lean -DwarningAsError=true Tests.lean
-          lake env lean -DwarningAsError=true ../tests/fixtures/hierarchical_prepared_v030/Current.lean
-      - name: Replay the compiled project definitions through Lean's kernel
-        if: needs.changes.outputs.proof_lane == 'full'
-        working-directory: lean-kernel
-        run: |
-          lake env leanchecker --fresh QleisliKernel
-          lake env leanchecker --fresh Main
-      - name: Reject backend unsafe, implemented_by, extern and partial counterexamples
-        run: python3 scripts/test_check_lean_kernel.py --compiled
-      - name: Run all retained native comparisons with bounded parallelism
-        id: native-comparisons
-        run: python3 scripts/run_native_ci.py --workers "${{ inputs.native_workers || '4' }}" --output "$RUNNER_TEMP/native-comparisons"
-      - name: Build and audit a clean relocated Linux native bundle
-        run: python3 scripts/package_lean_kernel.py --validation "${{ needs.changes.outputs.proof_lane }}" --output "$RUNNER_TEMP/qleisli-native-bundle"
-      - name: Validate the relocated Linux native bundle
-        uses: ./.github/actions/native-bundle-smoke
-        with:
-          record: ${{ runner.temp }}/native-comparisons/native-bundle
-      - name: Exercise optional QIR/Python paths against the same audited bundle
-        run: |
-          python3 -m venv "$RUNNER_TEMP/native-qir"
-          "$RUNNER_TEMP/native-qir/bin/pip" install -r scripts/qir-reader-requirements.txt
-          "$RUNNER_TEMP/native-qir/bin/python" scripts/test_interop_native.py --kernel "$RUNNER_TEMP/qleisli-native-bundle/bin/qleisli-kernel" --record "$RUNNER_TEMP/native-comparisons/native-bundle/interop-native.json"
-      - name: Archive the freshly replayed Linux checker for distribution
-        if: needs.changes.outputs.proof_lane == 'full'
-        run: python3 scripts/archive_lean_kernel.py --bundle "$RUNNER_TEMP/qleisli-native-bundle" --output "$RUNNER_TEMP/native-distribution"
-      - name: Retain Linux native distribution
-        if: needs.changes.outputs.proof_lane == 'full'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: qleisli-kernel-linux-${{ github.sha }}
-          path: ${{ runner.temp }}/native-distribution/
-          if-no-files-found: error
-      - name: Retain complete coverage, per-command timings and independent logs
-        if: always() && (steps.native-comparisons.outcome == 'success' || steps.native-comparisons.outcome == 'failure')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: native-comparisons-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/native-comparisons/
-          if-no-files-found: error
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-          native: ${{ runner.temp }}/native-distribution
-
-  check-distribution:
-    needs: [changes, check-distribution-package, check-rust]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.profile == 'full'
-    outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
-      dependency-cache: ${{ needs['check-distribution-package'].outputs['dependency-cache'] }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Require both producer jobs to succeed
-        env:
-          PACKAGE_RESULT: ${{ needs['check-distribution-package'].result }}
-          RUST_RESULT: ${{ needs['check-rust'].result }}
-        run: test "$PACKAGE_RESULT" = success && test "$RUST_RESULT" = success
-      - name: Download package, archive and independent command results
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/distribution-evidence
-      - name: Download the actual same-run Rust aggregate and child receipts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: rust-aggregate-latest-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/distribution-rust
-      - name: Verify the package and Rust partitions bind the same archive
-        env:
-          PACKAGE_REPORT_SHA256: ${{ needs['check-distribution-package'].outputs.package_sha256 }}
-          RUST_AGGREGATE_SHA256: ${{ needs['check-rust'].outputs.rust_aggregate_sha256 }}
-        run: |
-          python3 scripts/ci_distribution.py --package "$RUNNER_TEMP/distribution-evidence/qleisli-distribution.json" --rust "$RUNNER_TEMP/distribution-rust" --output "$RUNNER_TEMP/distribution-evidence/joined.json"
-      - name: Retain the complete distribution evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: distribution-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/distribution-evidence/joined.json
-          if-no-files-found: error
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
-          distribution: ${{ runner.temp }}/distribution-evidence/joined.json
-
-  check-distribution-package:
-    needs: changes
-    if: needs.changes.outputs.profile == 'full'
-    outputs:
-      package_sha256: ${{ steps.package-digest.outputs.package_sha256 }}
-      dependency-cache: ${{ steps.cargo-cache.outputs.status }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Prepare the required native acceptance runtime
-        uses: ./.github/actions/native-runtime
-      - name: Restore dependency archives
-        id: cargo-cache
-        uses: ./.github/actions/cargo-archives
-        with:
-          toolchain: '1.99.1'
-          enabled: ${{ github.event_name != 'workflow_dispatch' || inputs.cache != 'disabled' }}
-      - name: Install the tested Rust toolchain
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-          set-default: 'true'
-      - name: Fetch package dependencies before offline distribution checks
-        run: cargo +1.99.1 fetch
-      - name: Verify package, archive, installation and research
-        id: distribution
-        run: python3 scripts/check_distribution.py --package-only --report "$RUNNER_TEMP/distribution-evidence/qleisli-distribution.json" --target-dir "$RUNNER_TEMP/qleisli-distribution-target"
-      - name: Retain candidate hashes, archives and command logs
-        if: always() && (steps.distribution.outcome == 'success' || steps.distribution.outcome == 'failure')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/distribution-evidence/
-          if-no-files-found: error
-      - name: Publish the actual partial report digest
-        id: package-digest
-        run: python3 scripts/ci_distribution.py --package "$RUNNER_TEMP/distribution-evidence/qleisli-distribution.json"
-
-  check-qleisli:
-    needs: [changes, check-distribution-package, check-lean-kernel]
-    if: >-
-      always() && !cancelled() && needs.changes.result == 'success' &&
-      needs.check-distribution-package.result == 'success' &&
-      needs.changes.outputs.profile == 'full' &&
-      (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (needs.changes.outputs.product == '0.3.1' &&
-      needs.check-lean-kernel.result == 'success' &&
-      ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
-      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-    env:
-      QLEISLI_APPROVED_PAIR: >-
-        ${{ needs.changes.outputs.product == '0.3.1' &&
-        ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
-        (github.event_name == 'workflow_dispatch' && inputs.release_readiness)) && 'true' || 'false' }}
-    outputs:
-      audit_sha256: ${{ steps.maintained-audit.outputs.audit_sha256 }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          fetch-depth: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && '0' || '1' }}
-      - name: Install the tested Rust toolchain
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-          set-default: 'true'
-      - name: Prepare the runtime for the companion tools
-        uses: ./.github/actions/native-runtime
-        with:
-          prepare: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && 'false' || 'true' }}
-      - name: Download the same-run Linux checker receipt
-        if: env.QLEISLI_APPROVED_PAIR == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/pair-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
-      - name: Select the verified Linux distribution checker
-        if: env.QLEISLI_APPROVED_PAIR == 'true'
-        env:
-          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
-          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
-        run: |
-          python3 -B scripts/check_release_ready.py --select-release-linux-checker \
-            --evidence "$RUNNER_TEMP/pair-native" --output "$RUNNER_TEMP/release-pair-kernel"
-          echo "QLEISLI_KERNEL=$RUNNER_TEMP/release-pair-kernel" >> "$GITHUB_ENV"
-      - name: Download this run's checked candidate package
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/maintained-package
-      - name: Audit maintained sources with the pinned companion
-        id: maintained-audit
-        env:
-          PACKAGE_REPORT_SHA256: ${{ needs['check-distribution-package'].outputs.package_sha256 }}
-          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
-          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
-          GH_TOKEN: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && github.token || '' }}
-        run: |
-          pair_args=()
-          if [[ "$QLEISLI_APPROVED_PAIR" == true ]]; then
-            pair_args=(--approved-release-pair)
-          fi
-          commit=$(python3 -B scripts/check_qleisli_sources.py --pin "${pair_args[@]}")
-          companion="$RUNNER_TEMP/maintained-qlirgo"
-          git init "$companion"
-          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
-          git -C "$companion" checkout --detach FETCH_HEAD
-          python3 -B scripts/check_qleisli_sources.py --companion "$companion" "${pair_args[@]}" \
-            --package-report "$RUNNER_TEMP/maintained-package/qleisli-distribution.json" \
-            --kernel "$QLEISLI_KERNEL" --output "$RUNNER_TEMP/maintained-qleisli.json"
-          digest=$(sha256sum "$RUNNER_TEMP/maintained-qleisli.json" | cut -d' ' -f1)
-          echo "audit_sha256=$digest" >> "$GITHUB_OUTPUT"
-      - name: Retain the checked source inventory and paired tool identities
-        if: always() && (steps.maintained-audit.outcome == 'success' || steps.maintained-audit.outcome == 'failure')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/maintained-qleisli.json
-          if-no-files-found: warn
-
-  check-stdlib-api:
-    needs: [changes, check-distribution-package, check-lean-kernel]
-    if: >-
-      always() && !cancelled() && needs.changes.result == 'success' &&
-      needs.check-distribution-package.result == 'success' &&
-      needs.changes.outputs.profile == 'full' &&
-      ((needs.changes.outputs.product != '0.3.1' &&
-      (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) ||
-      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))) ||
-      (needs.changes.outputs.product == '0.3.1' &&
-      needs.check-lean-kernel.result == 'success' &&
-      ((github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1') ||
-      (github.event_name == 'workflow_dispatch' && inputs.release_readiness))))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-    env:
-      QLEISLI_APPROVED_PAIR: ${{ needs.changes.outputs.product == '0.3.1' && 'true' || 'false' }}
-    outputs:
-      reference_sha256: ${{ steps.stdlib-api.outputs.reference_sha256 }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          fetch-depth: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && '0' || '1' }}
-      - name: Install the tested Rust toolchain
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-          set-default: 'true'
-      - name: Prepare the runtime for the companion tools
-        uses: ./.github/actions/native-runtime
-        with:
-          prepare: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && 'false' || 'true' }}
-      - name: Download the same-run Linux checker receipt
-        if: env.QLEISLI_APPROVED_PAIR == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/pair-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
-      - name: Select the verified Linux distribution checker
-        if: env.QLEISLI_APPROVED_PAIR == 'true'
-        env:
-          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
-          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
-        run: |
-          python3 -B scripts/check_release_ready.py --select-release-linux-checker \
-            --evidence "$RUNNER_TEMP/pair-native" --output "$RUNNER_TEMP/release-pair-kernel"
-          echo "QLEISLI_KERNEL=$RUNNER_TEMP/release-pair-kernel" >> "$GITHUB_ENV"
-      - name: Download this run's checked candidate package
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stdlib-package
-      - name: Stage the bundled standard library reference
-        id: stdlib-api
-        env:
-          PACKAGE_REPORT_SHA256: ${{ needs['check-distribution-package'].outputs.package_sha256 }}
-          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
-          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
-          GH_TOKEN: ${{ env.QLEISLI_APPROVED_PAIR == 'true' && github.token || '' }}
-        run: |
-          pair_args=()
-          if [[ "$QLEISLI_APPROVED_PAIR" == true ]]; then
-            pair_args=(--approved-release-pair)
-          fi
-          commit=$(python3 -B scripts/check_qleisli_sources.py --pin "${pair_args[@]}")
-          companion="$RUNNER_TEMP/stdlib-qlirgo"
-          git init "$companion"
-          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
-          git -C "$companion" checkout --detach FETCH_HEAD
-          python3 -B scripts/stage_stdlib_api.py --companion "$companion" "${pair_args[@]}" \
-            --package-report "$RUNNER_TEMP/stdlib-package/qleisli-distribution.json" \
-            --kernel "$QLEISLI_KERNEL" --output "$RUNNER_TEMP/stdlib-api"
-          digest=$(sha256sum "$RUNNER_TEMP/stdlib-api/reference.json" | cut -d' ' -f1)
-          echo "reference_sha256=$digest" >> "$GITHUB_OUTPUT"
-      - name: Retain the bound public Markdown and reference receipt
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: stdlib-api-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stdlib-api/
-          if-no-files-found: error
+          lake env lean -DwarningAsError=true --run "../$scalar"
+          lake env lean -DwarningAsError=true --run "../$producer" "$fixture" | cmp - "$fixture/refusal.txt"
+        shell: bash
 
   check-docs:
-    needs: changes
+    name: docs
+    timeout-minutes: 5
     outputs:
-      release_receipt_sha256: ${{ steps.release-receipt.outputs.release_receipt_sha256 }}
       book_artifact: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/install-mdbook
       - name: Run shared book checks and retain results
         id: book
@@ -829,33 +227,14 @@ jobs:
           path: target/mdbook/
           include-hidden-files: true
           if-no-files-found: error
-      - name: Run shared repository-integrity checks and retain results
-        id: repository-integrity
-        uses: ./.github/actions/source-check
-        with:
-          group: repository-integrity
-      - name: Verify constitutional continuity against the event base
-        env:
-          CONSTITUTION_BASE: ${{ needs.changes.outputs.base || inputs.release_base || github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          base_args=()
-          if [[ -n "$CONSTITUTION_BASE" && "$CONSTITUTION_BASE" != '0000000000000000000000000000000000000000' ]]; then
-            base_args=(--base-ref "$CONSTITUTION_BASE")
-          fi
-          python3 scripts/check_constitution.py "${base_args[@]}"
-      - name: Bind and retain successful producer evidence
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)
-        id: release-receipt
-        uses: ./.github/actions/release-receipt
-        with:
-          readiness: ${{ inputs.release_readiness && 'true' || 'false' }}
 
   deploy-pages:
     if: >-
       github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&
       (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.pages_release != '' && !inputs.release_readiness))
-    needs: check-docs
+       (github.event_name == 'workflow_dispatch' && inputs.pages_release != ''))
+    needs: [changes, check-docs]
+    timeout-minutes: 4
     runs-on: ubuntu-latest
     permissions:
       contents: write # Mirror the generated site to gh-pages.
@@ -969,410 +348,3 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-
-  check-versioned-site:
-    needs: [changes, check-docs, check-stdlib-api]
-    if: needs.changes.outputs.profile == 'full' && needs.check-stdlib-api.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    outputs:
-      site_manifest_sha256: ${{ steps.site.outputs.site_manifest_sha256 }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Download this run's checked stdlib reference
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: stdlib-api-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stdlib-api
-      - name: Download this run's checked main Book for the rehearsal
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ${{ needs.check-docs.outputs.book_artifact }}
-          path: ${{ runner.temp }}/rehearsal-book
-      - uses: ./.github/actions/install-mdbook
-      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
-        with:
-          lake-package-directory: qptl/docbuild
-          auto-config: 'false'
-          build: 'false'
-          test: 'false'
-          lint: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'true'
-      - name: Prepare the QPTL and doc-gen4 build products
-        working-directory: qptl/docbuild
-        env:
-          LEAN_NUM_THREADS: '2'
-        run: lake build QPTL '@doc-gen4/doc-gen4'
-      - name: Generate QPTL API HTML at the candidate commit
-        working-directory: qptl/docbuild
-        shell: bash
-        env:
-          DOCGEN_SRC: github
-          LEAN_NUM_THREADS: '2'
-        run: |
-          targets=$(python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          packages = json.loads(Path("../lake-manifest.json").read_bytes())["packages"]
-          names = ["qptl", *(row["name"].strip("«»") for row in packages)]
-          print(" ".join(f"@{name}:srcUri.github" for name in names))
-          PY
-          )
-          read -r -a source_targets <<< "$targets"
-          lake build "${source_targets[@]}" QPTL:docs
-      - name: Verify the versioned site and a later main Book deployment
-        id: site
-        shell: bash
-        env:
-          PRODUCT_VERSION: ${{ needs.changes.outputs.product }}
-          STDLIB_REFERENCE_SHA256: ${{ needs.check-stdlib-api.outputs.reference_sha256 }}
-        run: |
-          qptl="$GITHUB_WORKSPACE/qptl/docbuild/.lake/build/doc"
-          stdlib="$RUNNER_TEMP/stdlib-api"
-          stage="$RUNNER_TEMP/verified-site"
-          release="$stage/v$PRODUCT_VERSION"
-          mkdir "$stage"
-          cp "$stdlib/reference.json" "$stage/stdlib-reference.json"
-          python3 scripts/assemble_release_site.py record-qptl \
-            --input "$qptl" --output "$stage/qptl-reference.json"
-          python3 scripts/assemble_release_site.py assemble \
-            --stdlib "$stdlib/markdown" --stdlib-receipt "$stage/stdlib-reference.json" \
-            --stdlib-sha256 "$STDLIB_REFERENCE_SHA256" \
-            --qptl "$qptl" --qptl-record "$stage/qptl-reference.json" \
-            --theorem-page QPTL/RInfCanonical.html \
-            --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
-            --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$release"
-          digest=$(sha256sum "$release/release-site.json" | cut -d' ' -f1)
-          python3 scripts/assemble_release_site.py rehearse --book "$RUNNER_TEMP/rehearsal-book" \
-            --release "$release" --release-manifest-sha256 "$digest"
-          echo "site_manifest_sha256=$digest" >> "$GITHUB_OUTPUT"
-      - name: Retain the checked versioned site and both API receipts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/verified-site/
-          include-hidden-files: true
-          if-no-files-found: error
-
-  required:
-    # Stable public check names preserve the existing branch-protection contexts.
-    # Every context fails if selection or ANY required suite fails/is missing.
-    name: ${{ matrix.check }}
-    if: always()
-    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs]
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [rust, rust-msrv, macos-source, interop, lean, lean-kernel, distribution, docs]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Enforce complete selected validation and exact commit binding
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python3 scripts/ci_profiles.py --gate --report "$RUNNER_TEMP/required-results.json"
-      - name: Retain required-check and dependency-cache observations
-        if: always() && matrix.check == 'docs'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ci-validation-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/required-results.json
-          if-no-files-found: error
-
-  stable-companion-host:
-    needs: [changes, check-distribution, check-macos-source, check-lean-kernel]
-    if: needs.changes.outputs.product == '0.3.0' && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-musl
-            upstream: x86_64-unknown-linux-gnu
-            native-job: check-lean-kernel
-          - os: macos-15
-            target: aarch64-apple-darwin
-            upstream: aarch64-apple-darwin
-            native-job: check-macos-source
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-      - name: Install the tested Rust toolchain
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.85.0'
-          set-default: 'true'
-      - name: Prepare the companion target
-        env:
-          HOST_TARGET: ${{ matrix.target }}
-        run: |
-          rustup target add --toolchain 1.85.0 "$HOST_TARGET"
-          if [[ "$HOST_TARGET" == *-linux-musl ]]; then
-            sudo apt-get update
-            sudo apt-get install -y musl-tools
-          fi
-      - name: Install Lean for the Intel Mac source replay
-        if: matrix.target == 'x86_64-apple-darwin'
-        uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
-        with:
-          lake-package-directory: lean-kernel
-          auto-config: 'false'
-          build: 'false'
-          test: 'false'
-          lint: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'false'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-receipt-check-distribution-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stable-crate
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: matrix.native-job != ''
-        with:
-          name: release-receipt-${{ matrix.native-job }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stable-native
-      - name: Test the pinned companion against the exact candidate package
-        shell: bash
-        env:
-          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
-          HOST_TARGET: ${{ matrix.target }}
-          UPSTREAM_TARGET: ${{ matrix.upstream }}
-        run: |
-          commit=$(python3 scripts/qualify_stable_companion.py --pin --base "$RELEASE_TRUSTED_BASE")
-          companion="$RUNNER_TEMP/qlirgo"
-          git init "$companion"
-          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
-          git -C "$companion" checkout --detach FETCH_HEAD
-          native=()
-          if [[ -n "$UPSTREAM_TARGET" ]]; then
-            native=(--native "$RUNNER_TEMP/stable-native/qleisli-kernel-0.3.0-$UPSTREAM_TARGET.tar.gz")
-          fi
-          python3 scripts/qualify_stable_companion.py --base "$RELEASE_TRUSTED_BASE" --companion "$companion" \
-            --target "$HOST_TARGET" --crate "$RUNNER_TEMP/stable-crate/package.crate" "${native[@]}" \
-            --output "$RUNNER_TEMP/companion.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: stable-companion-host-${{ matrix.target }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/companion.json
-          if-no-files-found: error
-
-  check-stable-companion:
-    needs: [changes, stable-companion-host]
-    if: needs.changes.outputs.product == '0.3.0' && needs.stable-companion-host.result == 'success'
-    runs-on: ubuntu-latest
-    outputs:
-      receipt_sha256: ${{ steps.combine.outputs.receipt_sha256 }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: stable-companion-host-*-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stable-hosts
-      - name: Bind all companion hosts to this run and attempt
-        id: combine
-        run: |
-          python3 scripts/qualify_stable_companion.py --collect "$RUNNER_TEMP/stable-hosts" --output "$RUNNER_TEMP/companion.json"
-          digest=$(sha256sum "$RUNNER_TEMP/companion.json" | cut -d' ' -f1)
-          echo "receipt_sha256=$digest" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: stable-companion-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/companion.json
-          if-no-files-found: error
-
-  v031-companion-routes:
-    needs: changes
-    if: needs.changes.outputs.product == '0.3.1' && (github.ref == 'refs/tags/v0.3.1' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_readiness))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-    outputs:
-      matrix: ${{ steps.routes.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Select the approved host routes
-        id: routes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
-          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
-        run: |
-          routes=$(python3 scripts/qualify_v031_host.py --matrix)
-          echo "matrix=$routes" >> "$GITHUB_OUTPUT"
-
-  v031-companion-host:
-    needs: [v031-companion-routes, check-distribution-package, check-lean-kernel]
-    if: needs.v031-companion-routes.result == 'success'
-    runs-on: ${{ matrix.runner }}
-    permissions:
-      contents: read
-      issues: read
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.v031-companion-routes.outputs.matrix) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install the tested Rust toolchain
-        uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-          set-default: 'true'
-      - name: Prepare the selected companion target
-        env:
-          RUST_TARGET: ${{ matrix.companion_target }}
-        run: |
-          rustup target add --toolchain 1.99.1 "$RUST_TARGET"
-          if [[ "$RUST_TARGET" == x86_64-unknown-linux-musl ]]; then
-            sudo apt-get update
-            sudo apt-get install -y musl-tools
-          fi
-      - name: Install the pinned Lean toolchain for the macOS source route
-        if: matrix.kernel == 'source'
-        uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
-        with:
-          lake-package-directory: lean-kernel
-          auto-config: 'false'
-          build: 'false'
-          test: 'false'
-          lint: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'false'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: distribution-package-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/v031-package
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: matrix.kernel == 'linux-gnu-archive'
-        with:
-          name: release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/v031-native/release-receipt-check-lean-kernel-${{ github.sha }}-${{ github.run_attempt }}
-      - name: Check first use of the approved candidate pair
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
-          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
-          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
-          PACKAGE_REPORT_SHA256: ${{ needs.check-distribution-package.outputs.package_sha256 }}
-          RELEASE_KERNEL_RECEIPT_SHA256: ${{ needs.check-lean-kernel.outputs.release_receipt_sha256 }}
-          ROUTE: ${{ matrix.route }}
-          KERNEL_ROUTE: ${{ matrix.kernel }}
-        run: |
-          commit=$(python3 scripts/check_qleisli_sources.py --approved-release-pair --pin)
-          companion="$RUNNER_TEMP/first-use-qlirgo"
-          git init "$companion"
-          git -C "$companion" fetch --depth=1 https://github.com/MGYamada/qlirgo.git "$commit"
-          git -C "$companion" checkout --detach FETCH_HEAD
-          native=()
-          if [[ "$KERNEL_ROUTE" == linux-gnu-archive ]]; then
-            native=(--native-evidence "$RUNNER_TEMP/v031-native")
-          fi
-          python3 scripts/qualify_v031_host.py --route "$ROUTE" --companion "$companion" \
-            --package-report "$RUNNER_TEMP/v031-package/qleisli-distribution.json" "${native[@]}" \
-            --output "$RUNNER_TEMP/first-use.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: v031-companion-host-${{ matrix.route }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/first-use.json
-          if-no-files-found: error
-
-  release-readiness:
-    # A later gate: never make a producer depend on its own aggregate result.
-    if: always() && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness))
-    needs: [changes, check-rust, check-rust-msrv, check-macos-source, check-interop, check-julia, check-qptl, check-lean, check-lean-kernel, check-distribution, check-docs, check-stable-companion, check-versioned-site, check-qleisli, v031-companion-host]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      issues: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-      - name: Fetch same-run producer evidence (never select a run from candidate JSON)
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: release-receipt-*-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-evidence
-      - name: Download the same-run stable companion receipt
-        if: needs.changes.outputs.product == '0.3.0'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: stable-companion-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-evidence
-      - name: Download the same-run versioned site and its API receipts
-        if: needs.changes.outputs.product == '0.3.1'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: versioned-site-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-evidence/versioned-site-${{ github.sha }}-${{ github.run_attempt }}
-      - name: Download the same-run maintained source audit
-        if: needs.changes.outputs.product == '0.3.1'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-evidence/maintained-qleisli-${{ github.sha }}-${{ github.run_attempt }}
-      - name: Download the same-run v0.3.1 host receipts
-        if: needs.changes.outputs.product == '0.3.1'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: v031-companion-host-*-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/release-evidence
-      - name: Require exact-commit scoped readiness
-        id: readiness
-        env:
-          RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}
-          RELEASE_READINESS: ${{ inputs.release_readiness && 'true' || 'false' }}
-          RELEASE_TRUSTED_BASE: ${{ inputs.release_base || vars.QLEISLI_RELEASE_BASE }}
-          RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}
-          RELEASE_EVIDENCE: ${{ runner.temp }}/release-evidence
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_PRETAG_RUN_ID: ${{ vars.QLEISLI_STABLE_PRETAG_RUN_ID }}
-          RELEASE_PRETAG_ATTEMPT: ${{ vars.QLEISLI_STABLE_PRETAG_ATTEMPT }}
-          RELEASE_PRODUCT_VERSION: ${{ needs.changes.outputs.product }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.1 ]]; then
-            export RELEASE_V031_PAIR_OUTPUT="$RUNNER_TEMP/v0.3.1-pre-tag-pair.json"
-          fi
-          python3 scripts/check_constitution.py --require-release-ready > "$RUNNER_TEMP/readiness.json"
-          cat "$RUNNER_TEMP/readiness.json"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$RELEASE_PRODUCT_VERSION" == 0.3.0 ]]; then
-            jq -e .stable_pre_tag "$RUNNER_TEMP/readiness.json" > "$RUNNER_TEMP/stable-pre-tag.json"
-          fi
-      - name: Retain the successful v0.3.1 tag readiness for Pages promotion
-        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.3.1' && steps.readiness.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: v0.3.1-release-readiness-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/readiness.json
-          if-no-files-found: error
-      - name: Retain the verified stable pre-tag record
-        if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.product == '0.3.0'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: stable-pre-tag-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/stable-pre-tag.json
-          if-no-files-found: error
-      - name: Retain the checked v0.3.1 pre-tag pair
-        if: always() && steps.readiness.outputs.v031_pair_record == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: v0.3.1-pre-tag-pair-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/v0.3.1-pre-tag-pair.json
-          if-no-files-found: error

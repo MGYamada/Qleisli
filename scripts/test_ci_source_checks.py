@@ -68,7 +68,7 @@ class SourceChecksTests(unittest.TestCase):
 
     def test_ci_preflight_keeps_hosted_checks_and_precedes_heavy_builds(self):
         commands = checks.plan('ci-preflight')
-        self.assertEqual(commands, [['python3', 'scripts/' + name + '.py'] for name in (
+        expected = [['python3', 'scripts/' + name + '.py'] for name in (
             'check_whitespace', 'test_check_whitespace', 'test_check_pr_size',
             'test_check_fixture_budget', 'test_check_fixture_references',
             'test_ci_profiles', 'test_ci_source_checks', 'test_check_qleisli_sources',
@@ -77,7 +77,10 @@ class SourceChecksTests(unittest.TestCase):
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_refresh_current_proof_records', 'test_check_release_ready',
             'test_measure_ci', 'test_run_native_ci', 'test_native_driver_bundle', 'test_package_lean_kernel',
-            'test_archive_lean_kernel', 'test_run_kernel_tests')])
+            'test_archive_lean_kernel', 'test_run_kernel_tests')]
+        expected[expected.index(['python3', 'scripts/test_check_release_ready.py'])].append(
+            'SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts')
+        self.assertEqual(commands, expected)
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
         changes = workflow.split('  changes:\n')[1].split('  check-rust:\n')[0]
         self.assertIn('--checks ci-preflight --output', changes)
@@ -231,10 +234,12 @@ class SourceChecksTests(unittest.TestCase):
         codec = ['python3', 'scripts/test_current_metadata.py']
         self.assertEqual(commands.count(codec), 1)
         commands = [command for command in commands if command != codec]
-        # Move exactly one policy regression earlier; keep every prior command.
+        # Keep the full release-policy suite local and one negative smoke test hosted.
         release = ['python3', 'scripts/test_check_release_ready.py']
         self.assertNotIn(release, commands)
-        self.assertEqual(checks.plan('ci-preflight').count(release), 1)
+        self.assertNotIn(release, checks.plan('ci-preflight'))
+        self.assertIn('    python3 scripts/test_check_release_ready.py\n',
+                      (checks.ROOT / 'scripts/validate_local.sh').read_text())
         prior = commands[:8] + [release] + commands[8:]
         # Bind the exact prior coverage and order, independent of the manifest.
         import hashlib
@@ -242,7 +247,7 @@ class SourceChecksTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(json.dumps(prior).encode()).hexdigest(),
                          'ad1d29d1bdf9374234a3357e304041b4aaeae64a08a9138b326103079768e254')
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
-        self.assertIn('group: repository-integrity', workflow)
+        self.assertIn('group repository-integrity', (checks.ROOT / 'scripts/validate_local.sh').read_text())
         self.assertIn('uses: ./.github/actions/source-check', workflow)
         self.assertIn('scripts/check_constitution.py "${base_args[@]}"', workflow)
 
@@ -259,11 +264,9 @@ class SourceChecksTests(unittest.TestCase):
             'scripts/test_lean_controlled_power.py', 'scripts/test_cli_json.py',
             'scripts/test_public_effects.py'})
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
-        self.assertEqual(workflow.count('uses: ./.github/actions/rust-producer'), 4)
-        producer = (checks.ROOT / '.github/actions/rust-producer/action.yml').read_text()
-        self.assertEqual(producer.count('uses: ./.github/actions/rust-suite'), 1)
-        shared = (checks.ROOT / '.github/actions/rust-suite/action.yml').read_text()
-        self.assertEqual(shared.count('group: source-contracts\n        compiler: target/debug/qleisli'), 1)
+        local = (checks.ROOT / 'scripts/validate_local.sh').read_text()
+        self.assertNotIn('uses: ./.github/actions/rust-producer', workflow)
+        self.assertIn('group source-contracts --compiler target/debug/qleisli', local)
         for group, compiler in [('absent', None), ('source-contracts', None)]:
             with self.assertRaises(ValueError): checks.plan(group, compiler)
 

@@ -19,6 +19,27 @@ class CIProfiles(unittest.TestCase):
     def setUp(self):
         self.policy = load_policy(ROOT)
 
+    def test_smoke_binds_push_pr_dispatch_and_tag_without_full_validation_credit(self):
+        from ci_profiles import smoke_plan
+        base, head = "a" * 40, "b" * 40
+        event = {"repository": {"full_name": "MGYamada/Qleisli"}, "before": base}
+        with tempfile.TemporaryDirectory() as directory, patch("check_pr_size.hosted_context", return_value={}) as ctx:
+            root = Path(directory)
+            (root / "Cargo.toml").write_text('[package]\nversion = "0.3.1"\n')
+            result = smoke_plan(root, "push", event, head, "refs/heads/main")
+            self.assertEqual((result["base"], result["head"], result["profile"]), (base, head, "smoke"))
+            self.assertIsNone(smoke_plan(root, "workflow_dispatch", event, head, "refs/heads/main")["base"])
+            event["before"] = "0" * 40
+            self.assertIsNone(smoke_plan(root, "push", event, head, "refs/tags/v0.3.1")["base"])
+            with self.assertRaisesRegex(ValueError, "tag and product"):
+                smoke_plan(root, "push", event, head, "refs/tags/v0.3.2")
+            ctx.return_value = {"base": base}
+            self.assertEqual(smoke_plan(root, "pull_request", event, head, "refs/pull/1/merge")["base"], base)
+            with self.assertRaisesRegex(ValueError, "exact PR base"):
+                smoke_plan(root, "workflow_dispatch", dict(event, inputs={"release_base": base}), head, "refs/heads/pr")
+        with self.assertRaisesRegex(ValueError, "unknown profile"):
+            check_needs(self.needs("smoke"), head)
+
     def test_only_explicit_descriptive_documents_and_publication_records_are_light(self):
         for path in self.policy["documentation_only"] + [
             "tests/fixtures/releases/v0.2.5/publication.json",

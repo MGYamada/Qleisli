@@ -93,18 +93,15 @@ update the English specification and relevant acceptance/rejection evidence
 in the same change.
 
 Run the checks appropriate to the affected files and record actual results.
-CI runs on branch pushes and pull requests, retains earlier runs and keeps the
-existing required check names. [Input profiles](.github/ci/profiles.json) permit
-only listed descriptive documents/result records to use the docs path; specifications,
-protected/unknown inputs, missing diffs, tags and manual runs require full checks.
-Every required context rejects missing/failed selected suites. Cargo caches contain
-dependency archives only; project binaries/Lean definitions are rebuilt, audited
-and freshly replayed. Constitutional identity checks preserve the recorded
-ratification, interpretations and admitted ledger; the remaining enforcement work in Issue #141
+Hosted CI runs eight parallel smoke checks, including on tags and manual
+dispatches. See the [schedule and local commands](.github/ci/README.md).
+Run `bash scripts/validate_local.sh full "$BASE_SHA"` for full validation
+from a clean checkout against a reviewed commit. The remaining enforcement
+work in Issue #141
 must connect interpreted obligations, proofs and current production artifacts.
 Use `python3 scripts/test_ci_profiles.py` locally.
 For release preparation, check the exact source, packages, installed quickstart,
-archive inventories, licenses and full CI before tagging. Distinguish
+archive inventories, licenses and full local validation before tagging. Distinguish
 paper arguments, finite tests, Lean results, and remaining proof obligations.
 Include the registry README and API doctests in that validation. Local release
 preparation alone does not authorize an upload; the 0.2.1 upload was separately

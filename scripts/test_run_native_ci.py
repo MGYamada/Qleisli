@@ -426,32 +426,18 @@ class NativeCI(unittest.TestCase):
         ])
         self.assertEqual(task['env']['QLEISLI_KERNEL'], 'lean-kernel/.lake/build/bin/qleisli-kernel')
 
-    def test_workflow_separates_full_proofs_from_native_tests(self):
+    def test_full_replay_and_comparisons_are_local(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        kernel = workflow.split("  check-lean-kernel:\n")[1].split("  check-distribution:\n")[0]
-        for command in ("uses: ./.github/actions/native-runtime", "Tests.lean", "hierarchical_prepared_v030/Current.lean",
-                        "leanchecker --fresh QleisliKernel", "leanchecker --fresh Main", "test_check_lean_kernel.py --compiled"):
-            self.assertLess(kernel.index(command), kernel.index("run_native_ci.py"))
-        self.assertNotIn("../tests/fixtures/releases/v0.2.5/kernel-refactoring-equivalence.lean", kernel)
-        self.assertIn("../tests/fixtures/hierarchical_prepared_v030/Current.lean", kernel)
-        model = workflow.split("  check-lean:\n")[1].split("  check-lean-kernel:\n")[0]
-        self.assertIn("python3 scripts/check_schema_registry.py", model)
-        self.assertIn("use-github-cache: 'false'", model)
-        self.assertIn("options: ['4', '2', '1']", workflow)
-        from ci_source_checks import plan
-        self.assertIn(['python3', 'scripts/test_run_native_ci.py'], plan('ci-preflight'))
-        self.assertIn('--checks ci-preflight --output', workflow)
-        self.assertIn("options: [full, tests]", workflow)
-        for name in ["Replay retained proof reductions", "Replay the compiled project definitions"]:
-            step = kernel.split(f"- name: {name}")[1].split("      - ")[0]
-            self.assertIn("if: needs.changes.outputs.proof_lane == 'full'", step)
-        audit = kernel.split("- name: Prepare the required native acceptance runtime")[1].split("      - ")[0]
-        native = kernel.split("- name: Run all retained native comparisons")[1].split("      - ")[0]
-        self.assertNotIn("if:", audit)
-        self.assertNotIn("if:", native)
-        self.assertIn("check_schema_registry.py --source-only", model)
-        self.assertIn("proof_lane == 'model'", model)
-        self.assertIn("proof_lane == 'full'", model)
+        self.assertIn("python3 scripts/check_lean_kernel.py", workflow)
+        self.assertIn("lake build QleisliKernel +Main", workflow)
+        self.assertIn("lake env lean -DwarningAsError=true Audit.lean", workflow)
+        self.assertNotIn("run_native_ci.py", workflow)
+        local = (ROOT / "scripts/validate_local.sh").read_text()
+        for command in ("check_schema_registry.py --report", "Tests.lean", "hierarchical_prepared_v030/Current.lean",
+                        "leanchecker --fresh Main", "test_check_lean_kernel.py --compiled",
+                        "check_constitution.py --verify-lean", "run_native_ci.py --workers"):
+            self.assertIn(command, local)
+        self.assertIn("    proofs\n    rust\n    native", local)
 
     def test_native_paths_finishes_before_pool_and_failure_does_not_skip_remainder(self):
         tasks = [dict(id=identifier, name=identifier, commands=[["echo", identifier, "{record}"]],

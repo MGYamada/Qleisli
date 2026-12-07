@@ -1102,58 +1102,19 @@ class SyntheticRelease(unittest.TestCase):
         result=subprocess.run([sys.executable,str(script),'--require-release-ready'],env=env,capture_output=True,text=True)
         self.assertEqual(result.returncode,1); self.assertIn('trusted base',result.stderr); self.assertNotIn('three broader binding interpretations remain pending',result.stderr)
 
-    def test_workflow_runs_final_gate_and_trusted_producer_outputs(self):
-        text=(ROOT/'.github/workflows/ci.yml').read_text()
-        docs=text.split('  check-docs:\n')[1].split('  required:\n')[0]
-        self.assertNotIn('--require-release-ready',docs)
-        final=text.split('  release-readiness:\n')[1]
-        for job in checker.SUITES:
-            self.assertIn(job,final.split('    steps:')[0])
-            block=re.split(r'(?m)^  [a-z][a-z-]*:\n', text.split(f'  {job}:\n')[1])[0]
-            self.assertIn('steps.release-receipt.outputs.release_receipt_sha256',block)
-            self.assertEqual(block.count('uses: ./.github/actions/release-receipt'),1)
-            receipt=block.split('      - name: Bind and retain successful producer evidence')[1]
-            self.assertIn("if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_readiness)",receipt)
-            self.assertIn("readiness: ${{ inputs.release_readiness && 'true' || 'false' }}",receipt)
-            if job in {'check-macos-source','check-lean-kernel'}:
-                self.assertIn('native: ${{ runner.temp }}/native-distribution',receipt)
-            if job=='check-distribution':
-                self.assertIn('distribution: ${{ runner.temp }}/distribution-evidence/joined.json',receipt)
-            if job=='check-lean':
-                self.assertIn('constitution: ${{ runner.temp }}/release-constitution.json',receipt)
-        action=(ROOT/'.github/actions/release-receipt/action.yml').read_text()
-        self.assertIn('--record-job "$GITHUB_JOB"',action)
-        self.assertIn('value: ${{ steps.record.outputs.release_receipt_sha256 }}',action)
-        self.assertIn('release-receipt-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}',action)
-        self.assertIn('RELEASE_NEEDS_JSON: ${{ toJSON(needs) }}',final)
-        self.assertIn('inputs.release_base || vars.QLEISLI_RELEASE_BASE',final)
-        self.assertIn('RELEASE_APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL_COMMIT }}',final)
-        self.assertIn('release-receipt-*-${{ github.sha }}-${{ github.run_attempt }}',final)
-        self.assertNotIn('run-id:',final)
-        self.assertIn('--record-constitution',text)
-        self.assertIn('inputs.release_readiness',final)
+    def test_smoke_workflow_cannot_issue_release_receipts(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        for command in ('--record-job', '--record-constitution', 'uses: ./.github/actions/release-receipt',
+                        'release-readiness:', 'QPTL:docs'):
+            self.assertNotIn(command, workflow)
+        self.assertIn('--smoke', workflow)
+        self.needs['changes']['outputs']['profile'] = 'smoke'
+        self.env['RELEASE_NEEDS_JSON'] = json.dumps(self.needs)
+        self.reject('unknown profile')
 
-    def test_julia_and_qptl_release_producers_execute_real_tests(self):
-        workflow=(ROOT/'.github/workflows/ci.yml').read_text()
-        required=workflow.split('  required:\n')[1].split('  release-readiness:\n')[0]
-        final=workflow.split('  release-readiness:\n')[1]
-        expected={
-            'check-julia': ('julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9',
-                            "version: '1.13.1'", 'Pkg.instantiate()', 'Pkg.precompile()',
-                            'julia --startup-file=no --project=julia julia/test/runtests.jl'),
-            'check-qptl': ('lake-package-directory: qptl', "use-github-cache: 'false'",
-                           "use-mathlib-cache: 'false'", 'lake build', 'lake test'),
-        }
-        for job, commands in expected.items():
+    def test_julia_and_qptl_cannot_be_skipped_in_release_evidence(self):
+        for job in ('check-julia', 'check-qptl'):
             with self.subTest(job=job):
-                block=re.split(r'(?m)^  [a-z][a-z-]*:\n', workflow.split(f'  {job}:\n')[1])[0]
-                self.assertIn("if: needs.changes.outputs.profile == 'full'", block)
-                self.assertIn('steps.release-receipt.outputs.release_receipt_sha256', block)
-                for command in commands:
-                    self.assertIn(command, block)
-                self.assertIn(job, required.split('    steps:')[0])
-                self.assertIn(job, final.split('    steps:')[0])
-                # A success in a separate workflow cannot replace the same-run receipt.
                 original=self.needs[job]
                 try:
                     self.needs[job]=dict(result='skipped', outputs={})
@@ -1164,13 +1125,8 @@ class SyntheticRelease(unittest.TestCase):
                     self.env['RELEASE_NEEDS_JSON']=json.dumps(self.needs)
 
     def test_corpus_runs_representative_checks_for_every_ci_profile(self):
-        workflow=(ROOT/'.github/workflows/ci.yml').read_text()
-        for job, profile in [('check-rust','latest'),('check-rust-msrv','msrv')]:
-            for partition in ('differential','remaining'):
-                caller=re.split(r'(?m)^  [a-z][a-z-]*:\n', workflow.split(f'  {job}-{partition}:\n')[1])[0]
-                self.assertIn('uses: ./.github/actions/rust-producer',caller)
-                self.assertIn('profile: '+profile,caller)
-                self.assertIn('partition: '+partition,caller)
+        local = (ROOT / 'scripts/validate_local.sh').read_text()
+        self.assertIn('check_input_corpus.py target/debug/qleisli --quick', local)
         producer=(ROOT/'.github/actions/rust-producer/action.yml').read_text()
         self.assertIn('uses: ./.github/actions/rust-suite',producer)
         text=(ROOT/'.github/actions/rust-suite/action.yml').read_text()

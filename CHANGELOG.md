@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Consolidate hosted CI into eight parallel smoke checks with a 15-minute
+  target for pushes, PRs, manual runs and tags. Run full validation and
+  release rehearsals locally with `scripts/validate_local.sh`. Use official
+  prebuilt Mathlib imports and keep doc-gen4 generation local.
+- Remove the 10 MB crate size check from distribution validation. Reports
+  still record the compressed package size.
+
 - Pin Rust 1.99.1 for primary build and CI lanes. Keep Rust 1.85.0 as the
   separately tested Cargo compatibility floor (#469).
 - Reuse a bounded Lean request stream during ordinary project compilation on

@@ -2,9 +2,8 @@
 """Fail-closed CI selection and required-check aggregation (Issue #145).
 
 This selects validation work, not acceptance authority or constitutional policy.
-Only explicit descriptive documents/result records may skip executable tests.
-Routine validation is test-oriented; proof maintenance and fresh full replay
-are separately selected. Missing/unknown inputs still select full proof replay.
+Hosted smoke checks have a separate report and cannot supply full receipts.
+The legacy profile and aggregation functions remain for full evidence checks.
 """
 
 import argparse
@@ -220,6 +219,37 @@ def plan(root: Path, event_name: str, event: dict, expected_sha: str, ref: str) 
     return result
 
 
+def smoke_plan(root, event_name, event, expected_sha, ref):
+    """Bind the lightweight run to the same exact checkout and PR as the size gates."""
+    from check_pr_size import hosted_context
+    context = hosted_context(root, event_name, event, expected_sha, ref, event["repository"]["full_name"])
+    inputs = event.get("inputs") or {}
+    base = context.get("base")
+    if event_name == "workflow_dispatch":
+        if inputs.get("pages_release"):
+            from pages_release_input import parse_request
+            parse_request(inputs["pages_release"])
+            if ref != "refs/heads/main" or inputs.get("completion_pr") or inputs.get("release_base"):
+                raise ValueError("Pages promotion must be a separate dispatch on main")
+        if base and inputs.get("release_base"):
+            raise ValueError("PR checks use the exact PR base")
+        base = base or inputs.get("release_base") or None
+    elif event_name == "push":
+        base = event["before"]
+        if base == "0" * 40:
+            base = None
+    if base is not None and (not SHA.fullmatch(base) or base == "0" * 40):
+        raise ValueError("invalid comparison base")
+    if ref.startswith("refs/tags/"):
+        import tomllib
+        version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
+        if ref != f"refs/tags/v{version}":
+            raise ValueError("release tag and product version differ")
+    return dict(format=1, head=expected_sha, event=event_name, ref=ref, base=base,
+                profile="smoke", proof_lane="source-and-qptl", paths=[],
+                reason="Hosted checks only. Full local validation and release review remain separate.")
+
+
 def check_needs(needs: dict, expected_sha: str) -> str:
     """Every legacy required context rejects any missing/failed selected suite."""
     if set(needs) != {"changes", *SUITES}:
@@ -245,6 +275,7 @@ def check_needs(needs: dict, expected_sha: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gate", action="store_true")
+    parser.add_argument("--smoke", action="store_true", help="report the lightweight hosted checks")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--checks", help="execute a group from the shared check manifest")
     parser.add_argument("--plan", action="store_true")
@@ -290,7 +321,8 @@ def main() -> int:
             print(f"Required checks passed for exact commit {os.environ['GITHUB_SHA']} (suites: {profile}; proof lane: {lane}).")
             return 0
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        result = plan(ROOT, os.environ["GITHUB_EVENT_NAME"], event, os.environ["GITHUB_SHA"], os.environ["GITHUB_REF"])
+        select = smoke_plan if args.smoke else plan
+        result = select(ROOT, os.environ["GITHUB_EVENT_NAME"], event, os.environ["GITHUB_SHA"], os.environ["GITHUB_REF"])
         encoded = json.dumps(result, indent=2) + "\n"
         if args.report:
             args.report.write_text(encoded, encoding="utf-8")
@@ -302,9 +334,11 @@ def main() -> int:
                 # Long-lived PRs can exceed GitHub's 1 MiB step-summary limit.
                 # Keep every path in the report/log, never in this display view.
                 display = {key: value for key, value in result.items() if key != "paths"}
-                display["changed_path_count"] = len(result["paths"])
+                if not args.smoke:
+                    display["changed_path_count"] = len(result["paths"])
                 output.write("```json\n" + json.dumps(display, indent=2) + "\n```\n")
-                output.write("\nThe complete selection, including every changed path, is retained "
+                if not args.smoke:
+                    output.write("\nThe complete selection, including every changed path, is retained "
                              "in the ci-selection artifact and this step's log.\n")
         print(encoded, end="")
         return 0

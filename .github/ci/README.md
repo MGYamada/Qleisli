@@ -1,80 +1,81 @@
 # CI scheduling and evidence
 
-The canonical [constitutional CI specification](../../CONSTITUTIONALCI.md)
-defines record continuity, fixed proof verification, scoped release evidence
-and their limits. This file supplies the shared execution and scheduling procedure.
-`CONSTITUTIONALCI.md` is ordinary maintained documentation with an explicit
-docs-only classification; it has no protected-text hash or separate approval gate.
+[ci.yml](../workflows/ci.yml) runs the same lightweight checks on branch
+pushes except the generated `gh-pages` mirror, pull requests, manual runs
+and `v*` tags. A newer push or PR update cancels obsolete work on that ref.
+Tags and manual runs are independent. The eight public check names now report
+their own results. Require all eight when configuring branch protection.
 
-Develop and validate locally using the shared check groups below. Hosted CI
-runs on every branch push, on pull requests when opened, updated or reopened,
-and on `v*` tag pushes. Manual Issue-completion and release checks remain
-available. Record candidate Issues, their acceptance evidence, remaining
-obligations and exact commit in the PR when verifying completion. Related fixes
-may proceed in parallel and share one PR or checkpoint; do not close an Issue
-until its own criteria and the selected checks succeed. Unrun, cancelled or
-skipped required work is not success, and new source changes invalidate an old
-result.
+| Check | Hosted work | Minutes allowed |
+| --- | --- | ---: |
+| distribution | Exact PR and fixture budgets, preflight regressions, constitutional continuity, schema and guarantee identities, package inventory and policy | 9 |
+| rust | Rust 1.99.1 formatting, Clippy, library and parser tests | 10 |
+| rust-msrv | Rust 1.85.0 library and binary check | 6 |
+| macos-source | Rust 1.85.0 descriptor-relative source tests | 7 |
+| interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
+| lean | QPTL proofs, tactic tests and declaration audit | 10 |
+| lean-kernel | Compile Lean library and Main, audit declarations, run scalar and diagnostic fixtures | 13 |
+| docs | Pinned mdBook build and link checks | 5 |
 
-For an explicit manual PR-completion checkpoint, run on the candidate branch with
-`completion_pr` and `completion_issues`. The size gates fetch read-only GitHub
-PR metadata, require its actual head to equal the workflow's exact checkout,
-and count the cumulative Git diff against its base. A changed head or missing
-metadata fails closed. No API diff summary or last-commit comparison supplies
-the counts. Automatic PR checks also retain the cumulative PR diff and exact
-event identity. Fixture growth and stable required contexts remain enforced.
+The checks start in parallel. Pages on main requires distribution and docs,
+then has four minutes to deploy the checked Book. The longest configured path
+is 13 minutes, allowing two minutes of margin toward the 15-minute target.
+Runner queues, environment approvals and service delays can extend elapsed
+time. A timeout fails the check. There is no successful timeout fallback.
 
-Manual Issue checks on `main` require `completion_issues` as comma-separated
-positive numbers (for example `29,69`) and an exact reviewed `release_base`.
-The selected comparison base also reaches the constitutional continuity check
-for push, PR and manual runs. The Issue field records intended completion,
-not an automatic close or proof of criteria. Release-tag checks and explicit
-scoped release-readiness validation remain available, with their existing full
-proof, package, installation and exact-commit gates. Neither this scheduling
-policy nor a green run authorizes merging, tagging or publication. Each run
-uses a unique concurrency group; push and PR runs both execute, and later
-events do not cancel existing runs.
+For a manual PR check set `completion_pr` to bind the checkout to the PR head.
+For other manual comparisons use `release_base` with the full reviewed commit.
+Normal PRs use their event base and pushes use the previous commit when available.
+New refs without a comparison base check current identities only. A tag must
+match Cargo.toml. The separate `pages_release` input on main takes an already
+qualified tag run and attempt. It cannot qualify new release evidence.
 
-`profiles.json` selects docs-only versus executable validation conservatively.
-Executable, proof, normative and unknown changes still run every selected suite.
-`ci_profiles.py` separately selects proof maintenance without treating tests as
-proof evidence. Required contexts aggregate all selected suites against the
-exact checkout; missing/unknown lanes and failed/skipped selected jobs reject.
-Dependency archive misses take the same validation path. Cargo `target`, Lean
-project outputs and prior validation reports are never cached.
+## Local validation
 
-The `changes` job checks schema and admitted-guarantee source identities before
-scheduling executable validation. Stale records fail this inexpensive gate
-before Rust, native and distribution builds start. The independent
-`current-proof-records` workflow can still regenerate and verify those records.
-Rust and distribution aggregation start only after successful selection and
-source preflight. The required contexts still report a failed preflight.
-The primary Rust lane pins Rust 1.99.1. The separate 1.85.0 lane verifies the
-Cargo compatibility floor. Each Rust producer runs strict Clippy before native
-preparation and test execution. The canonical lint/research verification remains
-in its complete validation plan and retains its source-bound receipt.
+Use a clean checkout with full history. The following commands run from the
+repository root and write logs and artifacts to a new temporary directory.
+Supply a reviewed full Git commit ID for `BASE_SHA`. Local checks never push,
+publish, change proof status or issue GitHub producer receipts.
 
-The v0.3.0 full-profile and scoped release-readiness gates also require
-**`check-julia`** and **`check-qptl`** in the main workflow. Julia 1.13.1
-instantiates `julia/Project.toml` in an isolated load path and runs
-`julia/test/runtests.jl`. The QPTL job uses its pinned Lean 4.35.0/mathlib
-environment, builds the library, and runs the tactic regressions in
-`QPTLTests.lean`. Both workflows audit the compiled QPTL declarations and
-run a negative regression for a private project axiom. The standalone
-path-filtered `qptl.yml` provides focused feedback. The release gate uses the
-same-run `check-qptl` release receipt. A skipped, failed or absent selected
-job rejects all stable required contexts and release readiness. These checks
-are regression/proof-build evidence, not constitutional guarantee admissions.
+```sh
+bash scripts/validate_local.sh full "$BASE_SHA"
+bash scripts/validate_local.sh release "$BASE_SHA"
+```
 
-`check-lean` also builds the application proofs in `lean/qptl-application`
-when the proof lane builds mathematical models. They combine the original
-runtime-tape theorem with QPTL's coherent-sum law, and actual protected Raw
-dispatch with its exact compute/use/uncompute square. The original pure Raw
-program proof then replaces both certified and protected clean scopes with
-their logical actions in the checked event order. These live in a separate Lake
-workspace. It reuses the same pinned Mathlib packages after the
-constitutional proof replay. The canonical proof workspace and native
-checker keep their existing dependency manifests.
+Install Python 3.11+, Git, rustup with Rust 1.99.1 and 1.85.0 including
+Clippy and rustfmt, elan with Lean 4.35.0, Julia 1.13.1, mdBook 0.5.4 and a
+C compiler. For external interop use LLVM 18 (`llvm-as-18`, `opt-18`) and a
+virtual environment with `python3 -m pip install -r scripts/interop-validation-requirements.txt
+-r scripts/qir-reader-requirements.txt ./python`. Cargo and Lake need access to
+their locked dependencies. Run host-specific validation on each target host.
+
+| Mode | Work |
+| --- | --- |
+| `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, check QPTL and applications |
+| `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
+| `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
+| `distribution` | Package, source archive, installation and maintained-source audit with the pinned companion |
+| `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
+| `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
+| `release` | Full checks and site rehearsal using the approved v0.3.1 pairing. Set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base |
+| `shadow`, `scalar` | Opt-in native driver comparison or Linux x86_64 Charon/Aeneas extraction experiment |
+| `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
+
+The library, application and doc-gen4 commands use
+[fetch_mathlib.py](../../scripts/fetch_mathlib.py) to request the official
+`lake exe cache get` artifacts for imported Mathlib modules and their dependencies.
+A `lake --no-build build` check catches missing build products before the project
+build. The Mathlib-free native checker stays independent. Only `site` and
+`release` generate API HTML. For QPTL HTML alone run
+`bash scripts/build_qptl_docs.sh`. A new docbuild shares QPTL's package directory
+after checking both locks. Its persistent doc-gen4 database avoids repeating
+unchanged documentation work. The initial generation still indexes imports.
+
+The [constitutional CI specification](../../CONSTITUTIONALCI.md) defines the
+evidence boundary. Hosted reports use `smoke`. They cannot satisfy the existing
+full release verifier. The historical same-run protocol is documented below
+for audit and reproduction. New hosted release receipts are no longer produced.
+Do not treat local results as authenticated hosted evidence or release approval.
 
 Cargo builds and documents without a native checker. Ordinary Rust tests that
 need it use `cfg_attr(not(qleisli_native_tests), ignore = ...)`, with the explicit
@@ -97,8 +98,7 @@ Git detects text and binary from the blobs without candidate, checkout, local,
 user, or system attributes. Binary records are reported separately. The
 first `changes` check binds repository/PR number, merge ref and both merge
 parents to the workflow context, rejects missing/malformed/shallow data, and
-runs before suite selection. Failure of `changes` fails the existing required
-contexts. Non-PR push/manual runs report the PR rule as not applicable;
+runs during preflight. Failure of `changes` fails the `distribution` check. Non-PR push/manual runs report the PR rule as not applicable;
 manual PR completion retains the API-bound exact base/head and cumulative gate.
 No claim is made that local JSON authenticates GitHub or that this installs
 branch protection; enforcement-code changes still require review.
@@ -112,65 +112,15 @@ not authorized by this rule.
 
 ## Reviewable current proof records
 
-The separate `current-proof-records` workflow prepares reviewable proof metadata
-for an exact clean checkout of `codex/beta-finite-adts`,
-`codex/beta-ordinary-adts`, `codex/beta-typed-ordinary-runtime`,
-`codex/beta-qmatch`, `codex/beta-qmatch-arm-body`, `codex/beta-qmatch-three-calls`,
-`codex/beta-qmatch-op-slots`,
-`codex/beta-qmatch-duty-forest`,
-`codex/beta-qmatch-instrument-composition`,
-`codex/beta-qmatch-source-flow`,
-`codex/beta-qmatch-child-runs`, `codex/beta-qmatch-primitive-code-flow`,
-`codex/beta-qmatch-output-codes`, `codex/beta-qmatch-caller-action`, `codex/beta-qmatch-selection-flow`,
-`codex/beta-qmatch-selection-input-action`,
-`codex/beta-qmatch-composed-body`,
-`codex/beta-qmatch-packed-output`,
-`codex/beta-qmatch-adjacent-observing`, `codex/beta-qmatch-finite-rows`, `codex/beta-qmatch-ordinary-phis`,
-`codex/beta-qmatch-history-ids`, `codex/beta-qmatch-measurement-values`,
-`codex/beta-qmatch-arm-refinement`,
-`codex/beta-qmatch-branch-refinement`,
-`codex/beta-qmatch-structural-refinement`,
-`codex/beta-qmatch-sparse-history`,
-`codex/beta-qmatch-selection-recursion`,
-`codex/beta-qmatch-general-calls`,
-`codex/beta-qmatch-source-call-return`,
-`codex/beta-qmatch-selection-proofs`,
-`codex/beta-qmatch-basis-events`,
-`codex/beta-qmatch-gram-routing`,
-`codex/beta-qmatch-forward-tape`,
-`codex/beta-quantum-runtime-types`,
-`codex/beta-runtime-static-bindings`,
-`codex/beta-64-rectangular-nominal-meaning` or
-`codex/beta-64-declared-meaning`, `codex/beta-29-hierarchy-ctrl`,
-`codex/beta-303-ordered-access`,
-`codex/beta-70-scoped-workspace`, `codex/beta-70-resource-candidate`,
-`codex/beta-70-target-routing`, `codex/beta-70-bits-workspace`,
-`codex/beta-30-structural-rust`, `codex/beta-30-word-coordinate`,
-`codex/beta-70-30-integration`, `codex/beta-30-structural-resources`,
-`codex/beta-215-inline-coherent-arms`, `codex/beta-76-original-static-fold`,
-`codex/beta-29-original-access`, `codex/review-679`,
-`codex/qleisli-030-stable`, `codex/v031-follow-up` or
-`codex/rinf-lean-normalization-339`.
-The cumulative comparison uses checked `main` commit
-`38553188dac398f8fe449357c097e6c6a6f0d096` for `codex/v031-follow-up` and
-`9c95864cf85c602efa261ecfa81bb704cdf3747c` for
-`codex/rinf-lean-normalization-339`. Each branch must include its checked
-base. The standard change and fixture budgets apply to each diff.
-The selected branch and workflow source must agree. On pushes, the producer
-first records the schema and scoped-guarantee source identity checks. Matching
-records finish this bootstrap workflow at that point. Stale records and manual
-dispatches run the complete fresh verification and proposal generation below.
-Required ordinary CI retains its own executable checks and proof-lane policy.
-When regeneration is required, the runner first builds the native package and
-then the mathematical package from the same checkout. Each cold build has a
-25-minute preparation step. The runner retains the native build log with its
-commit. The registry rechecks both builds, audits both packages and runs its
-fresh kernel replay and schema export within its existing deadline.
+Run `bash scripts/validate_local.sh records "$BASE_SHA"` in a clean disposable
+checkout. Supply a distinct exact ancestor for cumulative size, fixture and
+reference checks. This path works even when the current schema records are
+stale. It builds both Lean packages before the fixed verifier runs.
 The producer runs the full reductions and fixed protected-output comparisons before
 proposing changes to the schema registry, three current-evidence records and the
 derived current continuity snapshot. Its full command streams and five-file
-patch are uploaded as a distinct artifact;
-failed or incomplete verification produces no successful patch. The checkout is
+patch stay in the external output directory. Failed or incomplete verification
+produces no successful patch. The checkout is
 restored before publication of the proposed files. Historical admissions,
 protected meanings and the alpha build observation remain unchanged.
 The mutable current extraction retains actual checker implementation dependencies.
@@ -206,7 +156,7 @@ selection, a standalone driver compiles freshly. Old prototype records reject.
 This shares compiled test code
 only within an invocation; it caches no test results or cross-run executables.
 
-The default runner and hosted workflows continue to use fresh standalone
+The default local runner uses fresh standalone
 drivers pending equivalent execution, coverage and representative timing/shadow
 evidence. The 73-group/116-command manifest, cases, seeds, timeouts, work limits,
 actual-definition proofs, policy audits and full release/manual replay remain.
@@ -216,8 +166,7 @@ Use the existing clean-checkout and pinned-tool requirements, for example:
 python3 scripts/run_native_ci.py --shared-drivers --output "$qleisli_validation_dir/native-shared"
 ```
 
-The **Compare native regression drivers** workflow runs a paired experiment
-on pull requests that change the harness and on manual dispatch. Run it locally
+Run `bash scripts/validate_local.sh shadow` or invoke the paired experiment
 after building the pinned native checker and fetching Cargo dependencies:
 
 ```sh
@@ -262,7 +211,7 @@ requires explicit human instruction; changing config, adding an ignore rule,
 relocating or compressing required records to evade a budget is unauthorized.
 Keep protected sources, proofs, counterexamples, notices and historical evidence.
 
-`check_fixture_budget.py --hosted` runs in `changes` before suite selection.
+`check_fixture_budget.py --hosted` runs in `changes` during preflight.
 Totals count the exact checkout Git tree, using uncompressed **stored blob
 sizes per path**, including dotfiles and repeated content. Symlinks, gitlinks,
 missing roots and malformed data reject. Canonical Git LFS pointer fixtures
@@ -271,8 +220,7 @@ expanded archive contents and external payloads are not measured. PR additions
 use the event's exact base/head and unique merge base with no rename detection;
 moves into a fixture path count as additions. Binary changes are reported
 separately, and deletion counts cannot offset additions. Non-PR push/manual
-runs still check committed totals. The existing required contexts reject gate
-failure.
+runs still check committed totals. A violation fails the `distribution` check.
 
 Agents must run `python3 scripts/check_fixture_budget.py` before committing
 fixture generation. This local preflight counts **every** working fixture file,
@@ -323,7 +271,7 @@ and SHA-256, and run `check_fixture_archives.py --git-baseline`. An archive is
 inert evidence; it never supplies a passing test or proof. Do not archive an
 active consumer's inputs or execute archived commands.
 
-`check_fixture_references.py --hosted` runs before lane selection. It reads the
+`check_fixture_references.py --hosted` runs during preflight. It reads the
 exact event checkout's Git blobs and rejects new fixture paths with no rooted
 test/script reference or transitive manifest reference. Manifest-only cycles
 and self-declared approval are insufficient. The reviewed pre-retention tree
@@ -359,14 +307,9 @@ record can raise a cap or choose a PR exception. Offline environment/JSON
 can simulate the caller but cannot authenticate GitHub provenance. Reports
 are small external observations, not new fixture snapshots or release approval.
 
-Constitution, governance records, constitutional fixtures and Reference changes
-select the full policy-risk lane. Each selected documentation job also checks
-the adopted constitutional identity, historical candidate evidence, pending
-ledger, separately adopted initial interpretations and scoped admissions. PR completion checks compare
-the available event base; the separate tag/readiness gate requires complete
-scoped acceptance and exact-candidate validation evidence. This is the first identity-enforcement
-component of #141, not complete interpretation/proof/artifact enforcement.
-Human decisions and changes to enforcement code or workflows still need review.
+Changes to constitutional records, workflows, the Reference or verification
+policy require full local validation. Hosted source identities alone cannot
+establish preservation. Review enforcement changes independently.
 
 Edition coverage distinguishes filesystem projects from exact historical
 experiments, including refused filesystem authoring attempts.
@@ -392,8 +335,7 @@ No new guarantee or full constitutional discharge follows from this migration.
 
 The scoped QS checker validates the separately recorded human admission and
 binds two declarations, independent predicates and current proof evidence to
-the current Lean source closure. The always-run job checks identities and rejection regressions;
-`model`/`full` also compare elaborated types, axioms and the complete Acceptance
+the current Lean source closure. Hosted checks verify identities. Local proof checks also compare elaborated types, axioms and the complete Acceptance
 and Artifact structure fields after building and auditing the Lean environment.
 The fixed continuity extractor additionally compares the actual elaborated
 definition/constructor/recursor closure with the separately rebuilt historical
@@ -432,63 +374,9 @@ Expanding a complete symbolic checker for each example is not needed to prove
 those general properties; compiled comparison success is not a kernel proof or
 source/runtime preservation claim.
 
-| Lane | Selection | Work |
-| --- | --- | --- |
-| `tests` | Ordinary known implementation/test changes; explicit manual tests | Native kernel build, source/compiled policy and Audit, all native positive/negative/differential comparisons; registry source identity and policy tests. |
-| `model` | Changed mathematical proofs or normative contracts | Tests plus Mathlib package build and compiled declaration audit. |
-| `full` | Tags, release branches, default manual runs, policy/toolchain/registry changes, retained reduction or equivalence files, missing diff or unknown inputs | Tests plus both packages' proofs, retained reductions/equivalence, fresh kernel/Main replay and rebuilt schema-type binding. |
-
-A change to a file compiled by the retained reduction and equivalence replay
-selects `full`. That includes `lean-kernel/Tests.lean` and
-`tests/fixtures/hierarchical_prepared_v030/Current.lean`.
-
-Both platform bundle jobs forward this same lane to `package_lean_kernel.py`.
-`tests`/`model` build from a fresh copy, audit every native declaration and run
-relocated acceptance/rejection tests; `full` also freshly replays both roots.
-The packager defaults to `full`, rejects unknown lanes, and records the selected
-lane, whether fresh replay ran, source/file hashes and per-command times in its
-manifest. `model` describes only the native bundle; mathematical maintenance
-still runs in the separate required Lean job. Packaging-policy changes select
-`full`. No previous executable or validation output is reused.
-
-Full macOS/Linux jobs also retain native distribution archives and SHA-256 files.
-Fresh bundle preparation compiles all library modules in import order, at most
-64 modules per command, then builds the complete library target before native
-code generation and linking. Each command retains the existing 600-second deadline.
-The compiled declaration audit and full-lane replays run on those same fresh
-products in the isolated source copy.
-`archive_lean_kernel.py` requires a clean commit, matching source/payload hashes
-and full fresh replay. It preserves licenses and records the exact source commit
-inside the archive. CI artifacts are candidates: publishing GitHub Release assets
-still requires all required checks on that same commit. Never relabel artifacts
-from a PR merge commit as a different release commit or overwrite published assets.
-
-| Validation obligation | Routine `tests` | Additional `model` / `full` work |
-| --- | --- | --- |
-| Actual native correctness theorems | Typechecked with native build | Retained; `full` replays compiled kernel/Main independently |
-| Mathematical bridges | Source identity only | `model`/`full`: package build and declaration audit |
-| Reduction/equivalence examples | Covered native regressions continue | `full`: retained Lean reduction/equivalence files |
-| Native execution, original-input protocol and independent oracles | All retained comparison groups, relocated bundle tests | Same required comparisons in heavier lanes |
-| Source/compiled policy and forbidden-declaration mutations | Required, including private/generated helpers | Retained in all lanes |
-| Schema/release binding | Exact source identity; no proof claim | `full`: rebuilt theorem types and exact-source release assurance |
-
-The native kernel's existing proofs necessarily typecheck in its ordinary
-build. Their statements are retained; no theorem is downgraded to a test claim.
-The deliberate first step is to remove whole-project Mathlib/reduction/fresh
-replay from routine implementation CI, not to delete proofs or complete every
-future harness migration. No authority, public acceptance or schema gate moves.
-Tests and full validation operate on the same source/toolchain binding. A
-registry update changing only `source_revision` uses the exact current-source
-identity check without forcing full replay; exported types, domains, enablement
-or other registry fields changing (or unavailable/invalid previous data) force
-`full`. Both sides are parsed with duplicate-field rejection. This prevents
-routine kernel source edits from accidentally selecting full via their required
-source-hash refresh.
-
-`validation=tests` is explicitly weaker than release proof validation. Only
-`validation=full` (or the forced full tag/release route) satisfies the full
-release lane. Rollback is to select `full` in `ci_profiles.py` for all executable
-changes; the retained full commands require no reconstruction.
+Full local bundle validation uses a fresh copy, audits every native declaration,
+runs relocated acceptance and rejection tests and freshly replays both roots.
+The manifest records source and file hashes and per-command times.
 
 ## Local MSRV tool selection
 
@@ -527,11 +415,8 @@ different evidence and must be reported separately.
 
 ## Corpus runtime visibility
 
-At the maintainer's request, all hosted corpus validation uses `--quick`,
-including Issue-completion checks, release tags, release PRs, manual full
-validation and release readiness. Exhaustive corpus execution is no longer a
-CI or release requirement. Other full-validation, proof, package, installation
-and constitutional gates retain their existing scope.
+Local Rust, full and release validation use `--quick`. Exhaustive corpus
+execution remains opt-in. The hosted smoke profile omits corpus execution.
 
 The representative corpus run checks all 88
 shipped entries, both X/Y measurements of 20 deterministic representative entries
@@ -573,45 +458,19 @@ explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
 
-The `check-qleisli` job audits maintained projects on full-profile pull
-requests and pushes to `main`. It builds the qlirgo source and lock pinned
-for the Cargo product version in `qleisli-companion.toml) against the checked
-package from the same run and uses the candidate's audited native checker.
-The v0.3.1 pre-tag and tagged maintained-source and stdlib API jobs use the
-independently approved companion. The reviewed criteria bind the product
-version, Qleisli commit and tree, and the exact qlirgo commit and lock digest.
-For the aligned v0.3.1 pre-publication pair, qlirgo can pin a lock with a local
-Qleisli dependency. Cargo resolves it through the checked crate override
-using `--locked`, and the qualification preserves the lock bytes exactly.
+Local distribution checks use the exact package from the checked candidate
+and the source and lock in `qleisli-companion.toml`. Release mode requires
+the approved companion and independently reviewed scope instead.
 
 The audit runs lint with denied warnings and formatting in check mode under
 each maintained manifest in `stdlib/` and `examples/`. Its report records
 every input path, excluded source trees, embedded std, tool hashes and the
 qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
-The v0.3.1 release gate compares the audit with the site input receipt from
-the same run and attempt. It checks the package producer digest, exact crate,
-original and linked companion locks, and the effective bundled std identity.
-
-The `check-stdlib-api` job independently uses that same pinned companion and
-candidate package. It checks the effective bundled `std` with the candidate's
-native checker, then runs `qlidoc --stdlib --output-format=markdown`. The job
-checks the public module index, generated file digests and full constrained
-signatures. Its `stdlib-api-<commit>-<attempt>` artifact contains `markdown/`
-and `reference.json`, which binds those bytes to the candidate, the exact
-package, the audited kernel, and the locally built companion. The site build
-can consume this artifact without waiting for lint or a registry release.
-
-The `check-versioned-site` job consumes the checked stdlib reference and the
-Book from the same run. It compiles QPTL and doc-gen4 before generating HTML
-in a fresh Lake process with two Lean worker threads. The second build requests
-the GitHub source URLs for QPTL and its locked dependencies first to reduce
-memory pressure during Git launches. The job checks the Lean and library locks
-against the candidate. mdBook renders
-the stdlib Markdown beside the generated QPTL HTML. The job serves the release
-under `/Qleisli/v<version>/`, checks both API entries, a commit-bound theorem
-link and a nested Mathlib page, then rehearses a later main Book deployment
-with the release payload preserved byte for byte.
+Local site validation also stages the public stdlib signatures and qlidoc
+output, generates QPTL API HTML and checks a commit-bound theorem link and
+nested Mathlib page. It rehearses a later Book deployment with the release
+payload preserved byte for byte.
 
 The main Pages publisher composes its archive with each checked release in
 the current Pages mirror. The release-site artifact supplies the verified
@@ -665,31 +524,6 @@ fresh native preparation, its existing whole-command guard and complete test
 harnesses. Plans and results retain the canonical command list, selected indices
 and omitted indices. A successful partition does not complete the Rust suite.
 Without that explicit option, the existing complete group runs unchanged.
-Hosted Rust validation runs these two partitions on separate Ubuntu runners for
-each pinned toolchain. The common `rust-producer` action installs the exact tools,
-selects fresh native preparation, runs the assigned commands and retains their
-actual source-bound result bytes. Only the remaining partition runs source
-contracts, latest source semantics/quick corpus, lint and research. Each runner
-builds and audits its own native checker. The latest producers run their
-complete harness partitions offline from isolated extractions of the clean
-candidate's deterministic Git archive. The original Rust commands surrounding
-the harnesses and the MSRV suite still use the checkout. The latest remaining
-producer builds the checkout compiler for source contracts, semantics and corpus.
-Project build outputs and results from other workflow runs remain uncached.
-
-The stable `check-rust` and `check-rust-msrv` jobs independently verify both child
-artifacts against the same commit, tree, run and attempt. Expected producer hashes
-are checked before parsing; canonical plans, every executed command, tool/binary
-identities and corpus coverage must match. Metadata records are bounded to 16 MiB.
-Neither a successful child nor an expected hash completes the pair. The eight
-required context names depend on selection and all ten suite results.
-
-Rust release receipts retain both original child byte streams and the aggregate
-descriptor. Final readiness checks these payloads again through its source
-snapshot; old empty Rust receipts and partial, stale or changed pairs reject.
-This is CI execution evidence, not source/runtime preservation, authentication
-from offline JSON, a constitutional discharge or release approval. Full hosted
-speedup remains a measurement to perform on the completed final candidate.
 The latest and MSRV Rust groups retain two literal native-gated selections:
 ownership/source-IR correspondence and corpus execution/round trips, then every
 other integration target plus libraries, binaries, examples and benches. Before either selection,
@@ -748,27 +582,9 @@ The current fixed two-thread harness configuration is a later validation window,
 distinct from that initial timing comparison. Failed-target reasons are emitted
 last so bounded distribution-log previews retain them after other workers finish.
 
-The shared `rust-suite` action owns the latest/MSRV source-contract and lint
-sequence. Only latest runs source semantics and the existing quick corpus profile.
-Producer jobs, pinned toolchains, native preparation, dependency archives,
-successful-evidence receipts and stable required contexts remain distinct.
-The hosted distribution package job runs package, documentation, installation
-and extracted research checks in parallel with the latest Rust producers. Its
-report has partial status. The stable distribution job checks the exact uploaded
-report and archive bytes against producer digests, then validates both latest
-Rust partitions against their same-run aggregate. Each partition binds the
-archive hash, candidate, native checker, pinned toolchain, Cargo inventory and
-complete harness results. The join requires the same archive hash from both
-partitions and the package job. Release readiness checks the binding again
-against the original Rust receipts and source tarball. The local distribution
-command still runs its complete offline source suite directly.
-
-The `ci-preflight` group runs whole-tree Git whitespace checks and the CI
-infrastructure regressions before the changes job can schedule heavy builds.
-It also runs release-policy/corpus-wiring regressions, so a broken workflow
-adapter fails before scheduling Rust/native jobs. That unchanged test command
-moves from repository integrity into preflight and is not duplicated there.
-It runs for both documentation and full profiles. The same local invocation
+The local distribution command runs the complete offline source suite.
+The hosted `ci-preflight` group checks whole-tree Git whitespace and CI
+infrastructure regressions in parallel with other jobs. Its local invocation
 includes unstaged, staged and non-ignored untracked inputs; a clean hosted
 checkout checks the complete committed tree. `check_whitespace.py --committed`
 can separately inspect HEAD. Git attributes preserve frozen evidence bytes;
@@ -777,12 +593,11 @@ lines, while other whitespace rules and source-map identity checks still apply.
 Preflight command logs and explicit unexecuted checks share the normal result
 report and selection artifact, including on failure.
 The early `source-integrity` group checks linked VM-22/VM-29 source identities
-before corpus selection and before the changes job schedules heavy builds.
+before full local builds.
 Later repository checks retain their full rejection regressions.
 `--plan` displays these without executing or installing anything. The Rust and
 MSRV groups build/audit the native checker before running tests; their separate
-lint/research groups retain the original Clippy and research checks. Both use
-the same commands locally and in Actions. The MSRV wrapper also selects matching
+lint/research groups retain the original Clippy and research checks. The MSRV wrapper also selects matching
 compiler, rustdoc and Clippy binaries. `source-semantics` preserves the seeded
 differential and frozen-artifact comparisons, and `book` checks mdBook's exact
 version before building and checking rendered links.
@@ -793,14 +608,12 @@ queried Rustup version does not establish which compiler Cargo finds on PATH;
 local validation records must identify the tools that actually execute.
 
 The repository-integrity group retains 33 static checks formerly written in
-the documentation job; the remaining release-policy regression runs earlier in
-preflight. The complete prior 34-command coverage remains enforced. Its tools are
+the documentation job. Local full validation also runs the entire release-policy
+suite. Hosted preflight checks that a smoke result cannot issue a release receipt. Its tools are
 Python 3.11+ and Git, with full history for the historical archive check; no
 Rust or Lean build is required. Constitutional continuity against the reviewed
 base is a separate `check_constitution.py --base-ref COMMIT` invocation because
 the base is supplied by the review or event, not chosen by a command manifest.
-Both Rust jobs execute the
-same source-contract group; source identity checks run before hosted builds.
 Results bind tracked and untracked working inputs, observed tool versions, the
 chosen compiler/kernel bytes and commands, including explicit unexecuted
 commands after a failure. Versions are checked before and after execution;
@@ -817,43 +630,11 @@ scratch cleanup. Each caller retains its own source binding, toolchain checks,
 selection and coverage requirements. Moving this shared mechanism does not
 cache acceptance decisions or remove any native comparison.
 
-Hosted steps use six small local composite actions under `.github/actions/`:
-`source-check` executes a manifest group and retains its report even on failure;
-`native-runtime` installs Lean and delegates build/audit to that same manifest;
-`cargo-archives` retains only the registry index/download cache and reports its
-actual status; `release-receipt` binds and uploads the successful calling job's
-evidence. `rust-toolchain` installs the caller's exact Rust version, components
-and target at the existing preparation point; only distribution selects a
-Rustup default. `native-bundle-smoke` runs acceptance and source checks against
-the same relocated checker. Packaging, the macOS CLI rebuild, optional interop,
-full-lane archive/upload and receipts remain explicit in their producer jobs.
-Both `native-paths` and the bundle comparison keep their shared-file prefix serial
-and run at most two independent small-corpus pairs concurrently. Each pair retains both
-environment-selected and explicitly selected CLI calls in that order, fresh
-native decisions, the same results comparison and the existing 70-second command
-deadline. Every selected case (currently 84 at at most four qubits) remains;
-failure drains running pairs and records unstarted cases without success credit.
-Standalone comparison defaults to one worker. Reports retain input order and
-declare concurrency; they do not imply chronological execution across pairs.
-The [first serial source and complete macOS timing](../../tests/fixtures/authoring_sessions/ci-rust-parallel-v030/bundle-smoke-first.json.gz)
-remain inert history, distinct from current checking and any speedup measurement.
-Rust groups own their native preparation, so their setup action uses
-`prepare: 'false'`; the four other native consumers use the default preparation.
-The mathematical Lean job retains its separate model/full proof work.
-
 The compiled audit regression suite builds its neutral reduction-root fixtures
 once per invocation with the pinned Lean compiler. Each mutation retains its
 own directory, freshly compiled runtime roots and fresh execution of
 `lean-kernel/Audit.lean`. A fixture that imports the mutation is rebuilt in that
 directory. The real project audit and its release evidence remain separate.
-
-The workflow keeps scheduling, platform/tool installation, corpus/release
-conditions and the eight stable required contexts visible. Shared actions keep
-the previous report paths, artifact names, action pins, tool versions and trusted
-receipt outputs. Receipt calls remain conditional on tags or explicit readiness;
-PR completion tests do not create release evidence. Infrastructure regressions
-execute the actual shell adapters with literal paths and failed commands and
-check every caller's preparation, coverage, cache and receipt wiring.
 
 Native comparisons require a clean checkout and the pinned tools. Without
 `--plan`, supply a new `--output` directory; `--task` selects named groups only
@@ -998,13 +779,10 @@ cases. Latency samples are local measurements.
 
 ## Scoped release readiness (Issue #142)
 
-`release-readiness` runs after the eight real validation jobs for tags and for
-an explicitly selected `workflow_dispatch.release_readiness`. Issue-completion
-checks and manual full validation are separate from release approval.
-The gate requires both the full suite profile and full proof lane. The legacy
-`check_constitution.py --require-release-ready` delegates to the same checker;
-it rejects missing caller context instead of treating the three broader pending
-QS/PR/RS obligations as an intrinsic pre-v1 release prohibition.
+This section records the former hosted protocol consumed by the retained
+release verifier. Its producer jobs and dispatch inputs are retired. The
+current local release command produces validation artifacts for review only.
+The following instructions describe historical runs and their evidence.
 
 The human/workflow caller supplies an exact trusted base commit through the
 manual `release_base` input or repository variable `QLEISLI_RELEASE_BASE` for a
@@ -1191,8 +969,8 @@ The crates.io package excludes historical fixture records, archived snapshots
 and experimental material, while retaining production sources, executable
 fixture inputs, migration maps and notices. All tracked records and experimental
 sources remain in the complete GitHub source archive, whose full tests and
-proof checks remain required. The distribution gate rejects a compressed crate
-over 10,000,000 bytes; registry packaging does not change repository size budgets.
+proof checks remain required. The distribution report records the compressed
+crate size for information only. Repository size budgets still apply.
 Use the complete source archive to reproduce historical validation and proof
 maintenance, rather than the reduced registry package.
 

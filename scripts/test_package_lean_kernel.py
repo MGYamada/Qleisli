@@ -134,45 +134,14 @@ class NativeBundleLanes(unittest.TestCase):
                 main(["--output", str(bundle)])
             self.assertFalse(bundle.exists())
 
-    def test_both_platforms_forward_the_selected_lane_and_keep_relocation_tests(self):
-        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        from ci_source_checks import plan
-        self.assertIn('--checks ci-preflight --output', workflow)
-        self.assertIn(['python3', 'scripts/test_package_lean_kernel.py'], plan('ci-preflight'))
-        package_lines = [line for line in workflow.splitlines() if "scripts/package_lean_kernel.py " in line]
-        self.assertEqual(len(package_lines), 2)
-        for line in package_lines:
-            self.assertIn('--validation "${{ needs.changes.outputs.proof_lane }}"', line)
-        self.assertEqual(workflow.count('uses: ./.github/actions/native-bundle-smoke'), 2)
-        for name, following, record in (
-            ('check-macos-source', 'check-interop', '${{ runner.temp }}/native-macos'),
-            ('check-lean-kernel', 'check-distribution', '${{ runner.temp }}/native-comparisons/native-bundle'),
-        ):
-            with self.subTest(job=name):
-                job = workflow.split(f"  {name}:\n")[1].split(f"  {following}:\n")[0]
-                steps = re.split(r'(?m)^      - ', job)
-                smoke = [step for step in steps if 'uses: ./.github/actions/native-bundle-smoke\n' in step]
-                self.assertEqual(len(smoke), 1)
-                self.assertIn(f'          record: {record}\n', smoke[0])
-                self.assertNotIn('        if:', smoke[0])
-                package = job.index('scripts/package_lean_kernel.py ')
-                check = job.index('uses: ./.github/actions/native-bundle-smoke')
-                self.assertLess(package, check)
-                if name == 'check-macos-source':
-                    compiler = job.index('cargo +1.85.0 build --locked --bin qleisli')
-                    self.assertLess(package, compiler)
-                    self.assertLess(compiler, check)
-                    self.assertLess(check, job.index('scripts/test_interop_native.py'))
-                    self.assertIn('--record "$RUNNER_TEMP/native-macos/interop-native.json"', job)
-                else:
-                    self.assertLess(check, job.index('python3 -m venv "$RUNNER_TEMP/native-qir"'))
-                    self.assertIn('"$RUNNER_TEMP/native-qir/bin/pip" install -r scripts/qir-reader-requirements.txt', job)
-                    self.assertIn('"$RUNNER_TEMP/native-qir/bin/python" scripts/test_interop_native.py', job)
-                    self.assertIn('--record "$RUNNER_TEMP/native-comparisons/native-bundle/interop-native.json"', job)
-                archive = [step for step in steps if 'scripts/archive_lean_kernel.py ' in step]
-                self.assertEqual(len(archive), 1)
-                self.assertIn("if: needs.changes.outputs.proof_lane == 'full'", archive[0])
-                self.assertLess(check, job.index('scripts/archive_lean_kernel.py '))
+    def test_local_bundle_keeps_full_replay_and_relocation_tests(self):
+        local = (ROOT / 'scripts/validate_local.sh').read_text()
+        bundle = local.split('bundle() {')[1].split('\n}')[0]
+        commands = ['package_lean_kernel.py --validation full', 'test_native_verification.py',
+                    'test_source_kernel.py', 'test_interop_native.py', 'archive_lean_kernel.py']
+        positions = [bundle.index(command) for command in commands]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('QLEISLI_KERNEL="$kernel"', bundle)
         shared = (ROOT / '.github/actions/native-bundle-smoke/action.yml').read_text()
         self.assertIn('BUNDLE_KERNEL: ${{ runner.temp }}/qleisli-native-bundle/bin/qleisli-kernel', shared)
         self.assertIn('RECORD_PATH: ${{ inputs.record }}', shared)
