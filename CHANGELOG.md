@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove complex denotation for wide signed phases, conjugation and sparse
+  products, and prove byte equality for equal decoded values (#823).
 - Multiply wide sparse scalars in the Lean candidate, with proofs for the
   modular phase sum, signed pair coefficients and canonical output (#823).
 - Construct and conjugate wide phases in the Lean candidate, with proofs of

@@ -66,6 +66,14 @@ operand orders with independent rational arithmetic, including equal-key
 cancellation, half-turn sign changes and typed capacity refusals.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
+The [wide denotation proof](../research/rinf-scalar-denotation/WideRuntime.lean)
+connects the executable signed constructor, conjugation of valid phases and
+sparse multiplication to the same fixed complex field as the production
+proof. The multiplication theorem follows both accumulator loops through
+insertion, coefficient replacement and cancellation. Two accepted wide byte
+messages denote the same value exactly when their bytes match. The QPTL audit
+compiles the new proofs and checks their transitive axiom dependencies.
+
 The executable profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded

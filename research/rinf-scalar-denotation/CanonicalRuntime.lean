@@ -14,7 +14,7 @@ open QleisliKernel.RInfScalar QPTL.DyadicCyclotomic
 
 deriving instance ReflBEq, LawfulBEq for Phase, Coefficient, Term, Scalar
 
-private def asPhase (phase : Phase) : QPTL.RInfScalar.Phase :=
+def asPhase (phase : Phase) : QPTL.RInfScalar.Phase :=
   ⟨phase.numerator, phase.exponent⟩
 
 private def asCoefficient (coefficient : Coefficient) : QPTL.RInfScalar.Coefficient :=
@@ -29,33 +29,32 @@ private theorem asTerm_injective : Function.Injective asTerm := by
   obtain ⟨⟨rightPhase, rightPhaseExponent⟩, ⟨rightNumerator, rightExponent⟩⟩ := right
   simpa [asTerm, asPhase, asCoefficient] using equal
 
-private def asScalar (scalar : Scalar) (canonical : scalar.Canonical) : QPTL.RInfScalar.Scalar := by
-  refine QPTL.RInfScalar.ofTerms (scalar.terms.map asTerm) ?_ ?_
+private def asTerms (terms : List Term)
+    (valid : ∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true)
+    (ordered : terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt)) : QPTL.RInfScalar.Scalar := by
+  refine QPTL.RInfScalar.ofTerms (terms.map asTerm) ?_ ?_
   · apply List.all_eq_true.mpr
     intro term member
     obtain ⟨original, found, rfl⟩ := List.mem_map.mp member
-    have valid := canonical.validTerms original found
-    simp only [Bool.and_eq_true] at valid ⊢
-    exact valid
+    change (original.phase.valid && original.coefficient.valid) = true
+    simpa only [Bool.and_eq_true] using valid original found
   · rw [List.pairwise_map]
-    exact canonical.increasing
+    exact ordered
+
+private def asScalar (scalar : Scalar) (canonical : scalar.Canonical) : QPTL.RInfScalar.Scalar :=
+  asTerms scalar.terms canonical.validTerms canonical.increasing
 
 private theorem asScalar_terms (scalar : Scalar) (canonical : scalar.Canonical) :
     (asScalar scalar canonical).terms = scalar.terms.map asTerm := rfl
-
-private theorem asScalar_canonical (scalar : Scalar) (canonical : scalar.Canonical) :
-    (asScalar scalar canonical).Canonical := by
-  unfold asScalar
-  apply QPTL.RInfScalar.ofTerms_canonical
 
 /-- Embed a production dyadic coefficient in the fixed complex field. -/
 noncomputable def coefficientEvaluation (value : Coefficient) : ℂ :=
   coefficientToComplex (coefficient value.numerator value.exponent)
 
-private noncomputable def termEvaluation (term : Term) : ℂ :=
+noncomputable def termEvaluation (term : Term) : ℂ :=
   coefficientEvaluation term.coefficient * phaseEvaluation (asPhase term.phase)
 
-private noncomputable def evaluateTerms (terms : List Term) : ℂ :=
+noncomputable def evaluateTerms (terms : List Term) : ℂ :=
   (terms.map termEvaluation).sum
 
 /-- The fixed complex evaluation of the terms stored by the production Lean scalar. -/
@@ -66,14 +65,14 @@ theorem evaluation_one : evaluation one = 1 := by
   simp [evaluation, evaluateTerms, termEvaluation, coefficientEvaluation, one_terms,
     asPhase, phaseEvaluation, coefficientToComplex, coefficient]
 
-private theorem evaluateTerms_cons (term : Term) (terms : List Term) :
+theorem evaluateTerms_cons (term : Term) (terms : List Term) :
     evaluateTerms (term :: terms) = termEvaluation term + evaluateTerms terms := rfl
 
 private theorem evaluateTerms_append (left right : List Term) :
     evaluateTerms (left ++ right) = evaluateTerms left + evaluateTerms right := by
   simp [evaluateTerms, List.sum_append]
 
-private theorem coefficientEvaluation_eq (value : Coefficient) :
+theorem coefficientEvaluation_eq (value : Coefficient) :
     coefficientEvaluation value = (value.numerator : ℂ) / (2 : ℂ) ^ value.exponent := by
   simp [coefficientEvaluation, coefficientToComplex, coefficient]
 
@@ -307,7 +306,7 @@ theorem checkedSub_evaluation (left right result : Scalar)
       rw [computed]
       exact subtractedTerms_evaluation _ _ _ _ reference
 
-private noncomputable def dyadicPhase (numerator : Int) (exponent : Nat) : ℂ :=
+noncomputable def dyadicPhase (numerator : Int) (exponent : Nat) : ℂ :=
   Complex.exp (2 * Real.pi * Complex.I * ((numerator : ℂ) / (2 : ℂ) ^ exponent))
 
 private theorem dyadicPhase_integer (numerator : Int) : dyadicPhase numerator 0 = 1 := by
@@ -430,14 +429,14 @@ theorem checkedPhase_evaluation (numerator : Int) (exponent : Nat) (result : Sca
     rw [terms, phaseReduction_evaluation _ _ _ _ reduced]
     cases negative <;> simp [evaluateTerms, termEvaluation, coefficientEvaluation_eq]
 
-private theorem conjugate_dyadicPhase (numerator : Int) (exponent : Nat) :
+theorem conjugate_dyadicPhase (numerator : Int) (exponent : Nat) :
     (starRingEnd ℂ) (dyadicPhase numerator exponent) = dyadicPhase (-numerator) exponent := by
   unfold dyadicPhase
   rw [← Complex.exp_conj]
   congr 1
   simp [map_div₀, map_ofNat, neg_div]
 
-private theorem conjugate_coefficientEvaluation (value : Coefficient) :
+theorem conjugate_coefficientEvaluation (value : Coefficient) :
     (starRingEnd ℂ) (coefficientEvaluation value) = coefficientEvaluation value := by
   simp [coefficientEvaluation_eq, map_div₀, map_ofNat]
 
@@ -492,7 +491,7 @@ private theorem conjugatedTerms_evaluation (terms result : List Term)
         subst result
         simp only [evaluateTerms_cons, termConj_evaluation _ _ head, ih _ tail, map_add]
 
-private theorem evaluateTerms_reverse (terms : List Term) :
+theorem evaluateTerms_reverse (terms : List Term) :
     evaluateTerms terms.reverse = evaluateTerms terms := by
   rw [evaluateTerms, List.map_reverse, List.sum_reverse]
   rfl
@@ -521,11 +520,11 @@ theorem checkedConj_evaluation (scalar result : Scalar) (conjugated : checkedCon
       rw [← evaluateTerms_reverse (first :: rest)]
       exact conjugatedTerms_evaluation _ _ computed.symm
 
-private theorem dyadicPhase_add (left right : Int) (exponent : Nat) :
+theorem dyadicPhase_add (left right : Int) (exponent : Nat) :
     dyadicPhase (left + right) exponent = dyadicPhase left exponent * dyadicPhase right exponent := by
   simp only [dyadicPhase, Int.cast_add, add_div, mul_add, Complex.exp_add]
 
-private theorem phaseEvaluation_aligned (phase : Phase) (exponent : Nat)
+theorem phaseEvaluation_aligned (phase : Phase) (exponent : Nat)
     (fits : phase.exponent ≤ exponent) :
     phaseEvaluation (asPhase phase) =
       dyadicPhase (Int.ofNat (phase.numerator <<< (exponent - phase.exponent))) exponent := by
@@ -536,6 +535,27 @@ private theorem phaseEvaluation_aligned (phase : Phase) (exponent : Nat)
   simpa only [phaseEvaluation, asPhase, dyadicPhase, Nat.shiftLeft_eq, cast, Nat.cast_mul,
     Nat.cast_pow, Nat.cast_ofNat] using
     congrArg (fun turn => Complex.exp (2 * Real.pi * Complex.I * turn)) value
+
+theorem dyadicPhase_mod (numerator : Int) (exponent : Nat) :
+    dyadicPhase (numerator % (2 : Int) ^ exponent) exponent = dyadicPhase numerator exponent := by
+  let turn : Int := (2 : Int) ^ exponent
+  have period : dyadicPhase (numerator / turn * turn) exponent = 1 := by
+    simp only [dyadicPhase, Int.cast_mul, turn, Int.cast_pow, Int.cast_ofNat,
+      mul_div_cancel_right₀ _ (two_pow_ne_zero exponent)]
+    rw [mul_comm]
+    exact Complex.exp_int_mul_two_pi_mul_I (numerator / turn)
+  conv_rhs => rw [← Int.emod_add_ediv_mul numerator turn]
+  rw [dyadicPhase_add, period, mul_one]
+
+theorem dyadicPhase_half (exponent : Nat) (nonzero : exponent ≠ 0) :
+    dyadicPhase ((2 : Int) ^ (exponent - 1)) exponent = -1 := by
+  let half := (2 : Int) ^ (exponent - 1)
+  have value := dyadicPhase_half_turns half exponent nonzero
+  change dyadicPhase half exponent =
+    (if (half / half) % 2 != 0 then -1 else 1) * dyadicPhase (half % half) exponent at value
+  have nonzeroHalf : half ≠ 0 := pow_ne_zero _ (by decide)
+  change dyadicPhase half exponent = -1
+  simpa [Int.ediv_self nonzeroHalf, dyadicPhase] using value
 
 private theorem dyadicPhase_sub_full_turns (numerator : Int) (exponent : Nat) (fits : exponent ≤ 128) :
     dyadicPhase (numerator - (2 : Int) ^ 128) exponent = dyadicPhase numerator exponent := by
@@ -621,6 +641,37 @@ private theorem termFromProductCoefficient_evaluation (phase : Phase) (coefficie
       subst result
       simp [evaluateTerms, termEvaluation]
 
+/-- A phase product with exact denotation yields the exact term product after coefficient narrowing. -/
+theorem termProductCoefficient_evaluation (left right : Term) (result : Option Term)
+    (phase : Phase) (negative : Bool)
+    (phaseValue : phaseEvaluation (asPhase left.phase) * phaseEvaluation (asPhase right.phase) =
+      (if negative then -1 else 1) * phaseEvaluation (asPhase phase))
+    (computed : (normalizedCoefficientReference
+      (if negative then -(left.coefficient.numerator * right.coefficient.numerator)
+        else left.coefficient.numerator * right.coefficient.numerator)
+      (left.coefficient.exponent + right.coefficient.exponent)).bind
+        (termFromProductCoefficient phase) = .ok result) :
+    evaluateTerms result.toList = termEvaluation left * termEvaluation right := by
+  let exponent := left.coefficient.exponent + right.coefficient.exponent
+  let product := left.coefficient.numerator * right.coefficient.numerator
+  let numerator := if negative then -product else product
+  change (normalizedCoefficientReference numerator exponent).bind
+    (termFromProductCoefficient phase) = .ok result at computed
+  cases normalized : normalizedCoefficientReference numerator exponent with
+  | error error => simp [normalized, Except.bind] at computed
+  | ok coefficient =>
+    simp only [normalized, Except.bind] at computed
+    have coefficientValue := normalizedCoefficient_evaluation numerator exponent coefficient normalized
+    have productValue : (numerator : ℂ) / (2 : ℂ) ^ exponent =
+        (if negative then -1 else 1) *
+          (coefficientEvaluation left.coefficient * coefficientEvaluation right.coefficient) := by
+      cases negative <;>
+        simp [numerator, product, exponent, coefficientEvaluation_eq, pow_add, div_mul_div_comm, neg_div]
+    rw [termFromProductCoefficient_evaluation _ _ _ computed, coefficientValue, productValue]
+    rw [mul_comm (if negative then (-1 : ℂ) else 1), mul_assoc, ← phaseValue]
+    unfold termEvaluation
+    ring
+
 private theorem termProduct_evaluation (left right : Term) (result : Option Term)
     (computed : termProductReference left right = .ok result) :
     evaluateTerms result.toList = termEvaluation left * termEvaluation right := by
@@ -629,27 +680,9 @@ private theorem termProduct_evaluation (left right : Term) (result : Option Term
   | error error => simp [phases, bind, Except.bind] at computed
   | ok answer =>
     obtain ⟨phase, negative⟩ := answer
-    let exponent := left.coefficient.exponent + right.coefficient.exponent
-    let product := left.coefficient.numerator * right.coefficient.numerator
-    let numerator := if negative then -product else product
     simp only [phases, bind, Except.bind] at computed
-    change (normalizedCoefficientReference numerator exponent).bind
-      (termFromProductCoefficient phase) = .ok result at computed
-    cases normalized : normalizedCoefficientReference numerator exponent with
-    | error error => simp [normalized, Except.bind] at computed
-    | ok coefficient =>
-      simp only [normalized, Except.bind] at computed
-      have phaseValue := phaseProduct_evaluation left.phase right.phase phase negative phases
-      have coefficientValue := normalizedCoefficient_evaluation numerator exponent coefficient normalized
-      have productValue : (numerator : ℂ) / (2 : ℂ) ^ exponent =
-          (if negative then -1 else 1) *
-            (coefficientEvaluation left.coefficient * coefficientEvaluation right.coefficient) := by
-        cases negative <;>
-          simp [numerator, product, exponent, coefficientEvaluation_eq, pow_add, div_mul_div_comm, neg_div]
-      rw [termFromProductCoefficient_evaluation _ _ _ computed, coefficientValue, productValue]
-      rw [mul_comm (if negative then (-1 : ℂ) else 1), mul_assoc, ← phaseValue]
-      unfold termEvaluation
-      ring
+    exact termProductCoefficient_evaluation left right result phase negative
+      (phaseProduct_evaluation _ _ _ _ phases) computed
 
 private theorem evaluateTerms_insertIdx (terms : List Term) (term : Term) (index : Nat)
     (within : index ≤ terms.length) :
@@ -732,7 +765,7 @@ private theorem accumulateProductAt_evaluation (terms result : Array Term) (term
     · exact inserted accumulated
   · exact inserted accumulated
 
-private theorem accumulateProduct_evaluation (terms result : Array Term) (term : Term)
+theorem accumulateProduct_evaluation (terms result : Array Term) (term : Term)
     (accumulated : accumulateProduct terms term = .ok result) :
     evaluateTerms result.toList = evaluateTerms terms.toList + termEvaluation term :=
   accumulateProductAt_evaluation terms result term _ _ accumulated
@@ -1104,11 +1137,19 @@ theorem checkedToLegacy_basis_evaluation (scalar : Scalar) (result : LegacyCoord
     legacyBasisEvaluation_sameValue _ _ same, legacyBasisEvaluation_inverse]
   simp [Fin.sum_univ_four]
 
-private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
-    scalarEvaluation (asScalar scalar canonical) = evaluation scalar := by
-  unfold scalarEvaluation evaluation evaluateTerms
-  rw [asScalar_terms, List.map_map]
+private theorem evaluation_asTerms (terms : List Term)
+    (valid : ∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true)
+    (ordered : terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt)) :
+    scalarEvaluation (asTerms terms valid ordered) = evaluateTerms terms := by
+  change _ = (terms.map termEvaluation).sum
+  unfold scalarEvaluation
+  change ((terms.map asTerm).map _).sum = _
+  rw [List.map_map]
   rfl
+
+private theorem evaluation_asScalar (scalar : Scalar) (canonical : scalar.Canonical) :
+    scalarEvaluation (asScalar scalar canonical) = evaluation scalar :=
+  evaluation_asTerms scalar.terms canonical.validTerms canonical.increasing
 
 /-- Read the production terms in a shared finite-level quotient. -/
 noncomputable def atLevel (scalar : Scalar) (level : Nat) (canonical : scalar.Canonical)
@@ -1126,14 +1167,25 @@ theorem atLevel_evaluation (scalar : Scalar) (level : Nat) (canonical : scalar.C
   unfold atLevel
   rw [scalarEvaluation_atLevel, evaluation_asScalar]
 
+/-- The exact complex value determines any canonical term list, including wide phase keys. -/
+theorem evaluateTerms_eq_iff (left right : List Term)
+    (leftValid : ∀ term ∈ left, term.phase.valid = true ∧ term.coefficient.valid = true)
+    (rightValid : ∀ term ∈ right, term.phase.valid = true ∧ term.coefficient.valid = true)
+    (leftOrdered : left.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt))
+    (rightOrdered : right.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt)) :
+    evaluateTerms left = evaluateTerms right ↔ left = right := by
+  have leftCanonical : (asTerms left leftValid leftOrdered).Canonical := QPTL.RInfScalar.ofTerms_canonical _ _ _
+  have rightCanonical : (asTerms right rightValid rightOrdered).Canonical := QPTL.RInfScalar.ofTerms_canonical _ _ _
+  rw [← evaluation_asTerms left leftValid leftOrdered, ← evaluation_asTerms right rightValid rightOrdered,
+    scalarEvaluation_eq_iff_terms _ _ leftCanonical rightCanonical]
+  exact (List.map_injective_iff.mpr asTerm_injective).eq_iff
+
 /-- On canonical inputs, complex evaluation reflects the actual production term list. -/
 theorem evaluation_eq_iff_terms (left right : Scalar)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical) :
-    evaluation left = evaluation right ↔ left.terms = right.terms := by
-  rw [← evaluation_asScalar left leftCanonical, ← evaluation_asScalar right rightCanonical,
-    scalarEvaluation_eq_iff_terms _ _ (asScalar_canonical left leftCanonical) (asScalar_canonical right rightCanonical),
-    asScalar_terms, asScalar_terms]
-  exact (List.map_injective_iff.mpr asTerm_injective).eq_iff
+    evaluation left = evaluation right ↔ left.terms = right.terms :=
+  evaluateTerms_eq_iff left.terms right.terms leftCanonical.validTerms rightCanonical.validTerms
+    leftCanonical.increasing rightCanonical.increasing
 
 /-- The production Boolean comparison decides exact complex equality on canonical scalars. -/
 theorem beq_iff_evaluation_eq (left right : Scalar)

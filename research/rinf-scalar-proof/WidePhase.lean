@@ -290,6 +290,28 @@ theorem reduceSigned_at_input_exponent (n : Int) (e : Nat) (result : Phase × Bo
             Int.mul_emod_mul_of_pos _ _ (Int.pow_pos (by decide)), Int.mul_comm]
         _ = n % (2 : Int) ^ e := by rw [scale, value]
 
+private theorem splitHalfTurn_exponent_le (n : Int) (e : Nat) : (splitHalfTurn n e).1.exponent ≤ e := by
+  unfold splitHalfTurn
+  split
+  · exact Nat.zero_le _
+  · dsimp only
+    split
+    · exact Nat.zero_le _
+    · exact Nat.le_refl _
+
+theorem reduceSigned_exponent_le (n : Int) (e : Nat) (result : Phase × Bool)
+    (accepted : reduceSigned n e = .ok result) : result.1.exponent ≤ e := by
+  unfold reduceSigned at accepted
+  split at accepted
+  · cases accepted
+  · dsimp only at accepted
+    split at accepted
+    · cases accepted
+    · rw [fastSplitHalfTurn_eq] at accepted
+      obtain ⟨shift, scale, _, _⟩ := normalize_correct n e
+      rw [← Except.ok.inj accepted]
+      exact Nat.le_trans (splitHalfTurn_exponent_le _ _) (by omega)
+
 private theorem wordRemainder (remainder exponent : Nat) (negative : Bool) (result : Phase × Bool)
     (accepted : phaseFromRemainder remainder exponent negative = .ok result) :
     remainder < 2 ^ 64 ∧ ((if remainder = 0 then zeroPhase else ⟨remainder, exponent⟩), negative) = result := by
@@ -378,7 +400,7 @@ def phaseProduct (left right : Phase) : Except Error (Phase × Bool) :=
 theorem phaseProduct_sound (left right : Phase) (result : Phase × Bool)
     (accepted : phaseProduct left right = .ok result) :
     let exponent := max left.exponent right.exponent
-    result.1.valid = true ∧
+    result.1.valid = true ∧ result.1.exponent ≤ exponent ∧
       turnNumeratorAt result exponent =
         ((left.numerator : Int) * (2 : Int) ^ (exponent - left.exponent) +
           (right.numerator : Int) * (2 : Int) ^ (exponent - right.exponent)) % (2 : Int) ^ exponent := by
@@ -386,7 +408,7 @@ theorem phaseProduct_sound (left right : Phase) (result : Phase × Bool)
   dsimp only at accepted ⊢
   split at accepted
   · cases accepted
-  · exact ⟨(reduceSigned_sound _ _ _ accepted).1,
+  · exact ⟨(reduceSigned_sound _ _ _ accepted).1, reduceSigned_exponent_le _ _ _ accepted,
       by simpa [alignedSum, Nat.shiftLeft_eq, Int.natCast_pow] using
         reduceSigned_at_input_exponent _ _ _ accepted⟩
 
@@ -467,7 +489,8 @@ def checkedPhase (n : Int) (exponent : Nat) : Except Error WideScalar := do
   let (phase, negative) ← reduceSigned n exponent
   checkedTerms [⟨phase, ⟨if negative then -1 else 1, 0⟩⟩]
 
-private def conjugateTerm (term : Term) : Term :=
+/-- Reflect a nonzero phase and absorb the half turn in the coefficient sign. -/
+def conjugateTerm (term : Term) : Term :=
   if term.phase.numerator = 0 then term else
     ⟨reflect term.phase, { term.coefficient with numerator := -term.coefficient.numerator }⟩
 
@@ -615,7 +638,8 @@ theorem termProduct_coordinates (left right product : Term) (accepted : termProd
         · cases accepted
           exact ⟨negative, rfl, exactValue⟩
 
-private def accumulatePair (left : Term) (state : Array Term × Nat) (right : Term) :
+/-- Charge the phase work and add the pair's contribution to the sparse accumulator. -/
+def accumulatePair (left : Term) (state : Array Term × Nat) (right : Term) :
     Except Error (Array Term × Nat) := do
   let work := phaseProductWork left.phase right.phase
   if work > state.2 then throw .capacity
@@ -624,7 +648,8 @@ private def accumulatePair (left : Term) (state : Array Term × Nat) (right : Te
   | none => return (state.1, remaining)
   | some product => return (← accumulateProduct state.1 product, remaining)
 
-private def multiplySupports (left right : List Term) : Except Error (Array Term × Nat) :=
+/-- Traverse the operand supports in their stored order with a single work budget. -/
+def multiplySupports (left right : List Term) : Except Error (Array Term × Nat) :=
   left.foldlM (fun state a => right.foldlM (accumulatePair a) state) (#[], maxWideWorkBits)
 
 /-- Multiply in canonical operand order within the existing pair and provisional wide work budgets. -/

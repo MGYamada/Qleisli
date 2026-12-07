@@ -16,6 +16,13 @@ structure WideScalar where
 
 def ofWord (scalar : Scalar) : WideScalar := ⟨scalar.terms⟩
 
+theorem WideScalar.eq_of_terms_eq {left right : WideScalar} (same : left.terms = right.terms) :
+    left = right := by
+  cases left
+  cases right
+  cases same
+  rfl
+
 -- Divide large numerators by 10^18 per step and retain the zeroes in each low block.
 private def appendPadded : Nat → Nat → List Char → List Char
   | 0, _, tail => tail
