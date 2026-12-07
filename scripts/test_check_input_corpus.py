@@ -27,7 +27,7 @@ class IntakeTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
 
     def test_current_intake_passes(self):
-        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 88)
+        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 90)
 
     def test_qmatch_qrom_faults_are_discovered_without_rewriting_historical_manifest(self):
         before = (self.root / "semantic_faults/manifest.json").read_bytes()
@@ -976,7 +976,7 @@ class ReportTests(unittest.TestCase):
             with patch.object(corpus, "check_case", side_effect=check), patch.object(corpus, "check_semantic_fault", side_effect=lambda f, *a: dict(id=f["id"])) as faults, patch.object(corpus, "check_negative", side_effect=lambda c, b: dict(id=c["id"])):
                 self.assertEqual(corpus.main([__file__, "--quick", "--report", str(path)]), 0)
             report = json.loads(path.read_text())
-            self.assertEqual(len(report["cases"]), 88)
+            self.assertEqual(len(report["cases"]), 90)
             self.assertEqual(sum(row["semantic_probes"] for row in report["cases"]), 40)
             self.assertEqual(faults.call_count, 6)
             self.assertEqual(set(report["expected_ids"]["semantic_faults"]), corpus.QUICK_FAULT_IDS)

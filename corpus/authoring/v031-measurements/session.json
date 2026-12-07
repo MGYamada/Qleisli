@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "baseline_commit": "aa94f285459cb7db52d5bb3425c2873b37d192d7",
+  "cli_sha256": "3acc95616988c96969100c20cc1bbe21b50418d95d800843788f59fb2fc207ac",
+  "context": "Read the frozen QuantumKatas Measurements symbols and wrote both QLI projects before their first CLI checks. The corpus oracle uses independent analytic probabilities.",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "sha256": {
+        "quantum_katas/measure_rotated1/kernel.qli": "d300c34626bc16c2130c6e180fccd33127747853ef29960924e6bd5be4c07862",
+        "quantum_katas/measure_rotated1/main.qli": "67b52fee970b6e4e1240b1b7e353a777e6a3862e4f6a86e40523d571215f1c6d",
+        "quantum_katas/unambiguous_zero_plus/kernel.qli": "2645c7f53d7ab3ce069b737a5f1637335629e6a2936f46b63be5f0deb56b2063",
+        "quantum_katas/unambiguous_zero_plus/main.qli": "cdf724cf8b19cfc6924f29541770ecaa3a09da463f28f708576055c62870801b"
+      },
+      "observations": [
+        "check-initial.json",
+        "fault-calibration.json"
+      ]
+    }
+  ]
+}

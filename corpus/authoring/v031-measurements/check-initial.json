@@ -1,0 +1,15 @@
+{
+  "checker_sha256": "f9182115115c2f73ece4b798b61740d332e9e204d4633b1e4123c5a569f50b65",
+  "results": [
+    {
+      "project": "quantum_katas/measure_rotated1",
+      "exit_code": 0,
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"/Users/masa/git/qli/qleisliup/target/upstream-v0.3.1/qleisli/qleisli-kernel-0.3.1-aarch64-apple-darwin/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":69,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":22},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n"
+    },
+    {
+      "project": "quantum_katas/unambiguous_zero_plus",
+      "exit_code": 0,
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"/Users/masa/git/qli/qleisliup/target/upstream-v0.3.1/qleisli/qleisli-kernel-0.3.1-aarch64-apple-darwin/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":61,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":22},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n"
+    }
+  ]
+}

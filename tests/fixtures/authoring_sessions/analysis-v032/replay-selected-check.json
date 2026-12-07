@@ -1,0 +1,40 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "--entry=main::hadamard_pair",
+    "--module=main=tests/fixtures/authoring_sessions/analysis-v032/first-source/main.qli",
+    "--ir-profile=raw",
+    "--format=json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-07T02:59:45.048511+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "status": "checked",
+      "checker_path": "/Users/masa/git/qli/qleisliup/target/upstream-v0.3.1/qleisli/qleisli-kernel-0.3.1-aarch64-apple-darwin/bin/qleisli-kernel",
+      "checker_identity": "unpinned",
+      "request_checked": false,
+      "ordinary_result_checked": false,
+      "runtime_result_checked": false,
+      "source_preservation_verified": false,
+      "coefficient_paradigm": "R_infty",
+      "verification": {
+        "scope": "native-validity",
+        "request_origin": "none",
+        "source_steps_checked": true,
+        "source_meaning_verified": false
+      },
+      "execution_authority": "checked-produced-ir",
+      "entry": "main::hadamard_pair",
+      "ir_profile": "raw",
+      "source_check_scope": "all-supplied-module-declarations",
+      "native_check_scope": "selected-specialization"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Verify the first checked source for the QLT and QCP analysis prototypes",
+  "author": "Codex",
+  "project_version": "0.3.1",
+  "baseline_commit": "aa94f285459cb7db52d5bb3425c2873b37d192d7",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Retain the unchanged Hadamard pair used for the first permutation assertion and replay its selected source check.",
+      "sha256": {
+        "main.qli": "1c29b3dfec83e776498c7eaf89ed0fda80d9495d95c92db69a784eda009f45dc"
+      },
+      "observations": [
+        "replay-selected-check.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "first-source",
+      "reason": "Bind the first source tree, draft QLT assertion, and originally recorded CLI output.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/analysis-v032/first-source/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/analysis-v032/first-source/main.qli": "1c29b3dfec83e776498c7eaf89ed0fda80d9495d95c92db69a784eda009f45dc",
+        "tests/fixtures/authoring_sessions/analysis-v032/first-source/tests/identity.qlt": "f5bec3735ce26e0df06745195d2d4f375c9c9790369537ecb141e6c374f9da18"
+      },
+      "reports": [
+        "first-observations.json"
+      ]
+    }
+  ]
+}

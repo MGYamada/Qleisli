@@ -25,6 +25,13 @@ scope by v0.3.9, before the v0.4.0 flagship review.
 
 ## Release sequence
 
+The [v0.3.2 draft](../docs/src/reference/packages-and-artifacts.md#v032-analysis-prototypes)
+specifies the first profile. The [exact permutation evaluator](src/permutation.rs)
+consumes the common checked subject. The [prototype evidence](../tests/fixtures/authoring_sessions/analysis-v032/README.md)
+records source checking and the exact pass, mismatch and stale-subject cases.
+The [development Cargo workspace](cli/Cargo.toml) follows the shared
+[build instructions](../qdb/PLAN.md#development-cargo-environments).
+
 | Release | Deliverable | Evidence to record |
 | --- | --- | --- |
 | v0.3.2 | Specify the small `.qlt` language, project discovery, checked subject, assertion outcomes and work limits. Prototype one exact test using an independent matrix or permutation reference. | Preserve the initial desired source and actual diagnostics. Establish one passing assertion, one mathematical failure and rejection of stale subject identity. |

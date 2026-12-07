@@ -690,7 +690,37 @@ def compare(actual, expected, label):
             raise SemanticMismatch(f"{label}: {bits}: {actual.get(bits, 0)} != {expected.get(bits, 0)}")
 
 
+def measurement_probabilities(kind, x, z):
+    """Born probabilities from the input Pauli expectations."""
+    if kind == "rotated_measure":
+        p_a = (1 + (x + z) / math.sqrt(2)) / 2
+        return {(True,): p_a, (False,): 1 - p_a}
+    require(kind == "unambiguous_measure", f"unknown measurement oracle: {kind}")
+    # Each basis is chosen with weight 1/2, and only its minus outcome is conclusive.
+    p_zero = (1 - x) / 4
+    p_plus = (1 - z) / 4
+    return {(True, False): p_zero, (True, True): p_plus, (False, False): 1 - p_zero - p_plus}
+
+
 def protocol_probes(case):
+    if case["kind"] in {"rotated_measure", "unambiguous_measure"}:
+        function, result_type = ("is_rotated_a", "Bit") if case["kind"] == "rotated_measure" else ("identify", "(Bit, Bit)")
+        states = [
+            ("zero", "init0()", 0, 1), ("one", "x(init0())", 0, -1),
+            ("plus", "h(init0())", 1, 0), ("minus", "h(x(init0()))", -1, 0),
+            ("plus-i", "s(h(init0()))", 0, 0), ("minus-i", "s(h(x(init0())))", 0, 0),
+        ]
+        if case["kind"] == "rotated_measure":
+            axis = 1 / math.sqrt(2)
+            states += [
+                ("rotated-a", "s(h(t(h(sdg(init0())))))", axis, axis),
+                ("rotated-b", "s(h(t(h(sdg(x(init0()))))))", -axis, -axis),
+            ]
+        for label, preparation, x, z in states:
+            source = IMPORTS + f"use std::gate::{{s, sdg}};\nuse kernel::{function};\n"
+            source += f"observe fn main() -> {result_type} {{ {function}({preparation}) }}\n"
+            yield source, measurement_probabilities(case["kind"], x, z), label
+        return
     if case["kind"] == "bell_measure":
         for phase in [False, True]:
             for parity in [False, True]:
@@ -840,6 +870,8 @@ def check_case(case, binary, exhaustive, project=None, quick_probe=None):
                 expected = {(True,): 1.0}
             elif case["kind"] == "bell_measure":
                 expected = {(False, False): 1.0}
+            elif case["kind"] in {"rotated_measure", "unambiguous_measure"}:
+                expected = measurement_probabilities(case["kind"], 1, 0)
             else:
                 p = (2 + math.sqrt(2)) / 4
                 expected = {(a, b, c): (p if not c else 1 - p) / 4 for a in [False, True] for b in [False, True] for c in [False, True]}

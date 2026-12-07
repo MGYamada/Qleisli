@@ -418,7 +418,7 @@ different evidence and must be reported separately.
 Local Rust, full and release validation use `--quick`. Exhaustive corpus
 execution remains opt-in. The hosted smoke profile omits corpus execution.
 
-The representative corpus run checks all 88
+The representative corpus run checks all 90
 shipped entries, both X/Y measurements of 20 deterministic representative entries
 stratified by source and existing qubit width, six selected type-correct semantic
 faults and all rejection cases. It omits the other matrix entries, all additional

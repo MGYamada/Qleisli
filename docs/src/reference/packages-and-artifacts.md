@@ -112,6 +112,96 @@ distinguish `passed`, `failed`,
 A guarantee about realization or resources requires independently validated
 evidence for the reported artifact and profile.
 
+#### v0.3.2 analysis prototypes
+
+The [suite release plan](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md) starts with the selected-source
+finite Raw route. QLT and QCP use an immutable subject made by the ordinary
+source compiler, fresh native acceptance of the produced bytes, and replay of
+the retained source steps. The prototype selects an exported function with
+closed Nat arguments. A diagnostic from any of those stages prevents analysis.
+
+The draft in-process report (version 1) has a tool ID, analysis profile, subject,
+assurance, reference digest where applicable, work budget, charged work, and
+tool-specific result. The subject records separate SHA-256 digests for exact
+local source, embedded std, the selected instance, actual Raw artifact, and the
+native request when present. It also records the edition, canonical entry,
+compiler release and accepted coefficient paradigm. The encodings are:
+
+- Source identity hashes the edition followed by each canonical local module
+  name, its exact bytes and its captured manifest bytes or explicit-edition
+  marker. Modules are sorted by canonical name. File paths are diagnostic
+  coordinates for the explicit module mapping.
+- Embedded std identity hashes its actual manifest and each module name and
+  source, sorted by name. Instance identity hashes both source identities,
+  the canonical entry and sorted Nat bindings encoded as unsigned 32-bit
+  big-endian integers.
+- These three hashes begin with distinct versioned domains. Each field,
+  including the domain, has an unsigned 64-bit big-endian length prefix. The
+  artifact and native request hashes each cover the complete accepted bytes.
+  The independent QLT permutation table has its own domain and digest. Its
+  ordered basis is checked against the artifact's retained interface.
+
+An analysis request must identify the current subject. Changed source,
+arguments, dependencies, artifact or native request make the prior identity
+stale even when the entry spelling is identical. Changing only a comment can
+change the source identity while retaining the same artifact. The transport
+supplies the compiler release and checker compatibility decision. Portable
+replay and wire encoding require a versioned protocol that binds both actual
+executable images.
+
+##### QLT discovery and first assertion
+
+The draft suite syntax is a separate UTF-8 `.qlt` language. A file starts
+with `use qli::module::function;` and `use qlt::math::permutation;` imports,
+followed by zero or more `#[test] fn name() { ... }` declarations. A body
+contains any number of immutable `let name = permutation([row, ...]);`
+bindings and at least one `assert_eq!(denote(function), reference);`
+assertion. A reference is a literal permutation expression or an earlier
+binding. Each row and each Nat argument is a decimal integer. A selection
+such as `denote(function[2])` supplies arguments in the order of the ordinary
+function's Nat parameters, using its declared types. Test bindings are local
+to one test and have no effect on source resolution. Other reference
+constructors and parameter cases enter in their planned increments.
+
+The planned runner discovers regular files in `tests/**/*.qlt` beneath the
+explicit source tree in ascending UTF-8 relative-path order, then runs tests
+in declaration order. Moving a project preserves the relative coordinates.
+Discovery excludes symlinks and generated output. The proposed initial suite
+limits are 256 files, 64 KiB per file, 1 MiB of test sources, and 256
+assertions. Ordinary source discovery follows its existing edition and module
+rules. The prototype invokes the assertion from a native-gated Rust test.
+
+The profile `exact-permutation-r3-v1` checks a unary unitary with one matching
+ordered input/output basis of at most six bits. It evaluates the actual
+accepted Raw body using exact R₃ arithmetic. The independent reference maps
+input column `c` to row `table[c]` with coefficient one. Each row must occur
+exactly once. The basis type must match, including products and Unit nodes.
+There is no numerical tolerance. Each assertion has at most 1,000,000 charged
+work units. The report distinguishes a pass, a mismatch with the first exact
+differing entry in column-then-row order, an invalid reference, an unsupported
+profile or exhausted budget, and ordinary compiler/checker failure.
+
+##### QCP metrics and QDB handoff
+
+The `straight-line-logical-v1` profile counts direct H, X, Z, T, CNOT and
+Toffoli nodes in a checked Raw unitary with constant live width and at most
+16 logical wires. Split, join and zero-width ownership transitions update
+owner-to-wire associations at zero gate cost. A gate's layer is one plus the
+latest layer on any participating wire. Width counts the input wires and
+depth is the maximum layer, or zero for an empty circuit. Analysis charges
+one unit per input owner, input wire and Raw operation, with a ceiling of
+8,192 units. Other Raw operations receive an explicit unsupported outcome.
+The target T count is unavailable without a target decomposition. The future
+QLT `cost(f)` uses these logical metric names, identity and units.
+
+The QLT mismatch supplies exact row and column coordinates, basis labels, and
+coefficients for the checked artifact. QDB can later start from that observation
+and its assertion identity. A source location requires a map tied to the
+same captured bytes and IR node. The [QPTL finite circuit model](https://github.com/MGYamada/Qleisli/blob/main/qptl/README.md#ordered-finite-circuit-equations)
+has separate kernel-checked examples with exact phase and tensor axis order.
+Linking an obligation from an actual artifact to a Lean proposition is part
+of the planned QDB integration.
+
 ### Generated source
 
 Some source is written by a program and not by a person. A generator may

@@ -27,6 +27,14 @@ material under the existing policy, not a fourth external corpus. Their
 measured clients now have bounded source/CLI integration; general correspondence
 and wider production integration remain open.
 
+The [rotated measurement](quantum_katas/measure_rotated1/README.md) and
+[unambiguous zero/plus discrimination](quantum_katas/unambiguous_zero_plus/README.md)
+extend the observing corpus. Their oracles use Pauli expectations to check
+the promised inputs and other states with the same measurement circuits.
+The [fault calibration](authoring/v031-measurements/fault-calibration.json)
+records two type-correct changes that pass the shipped `|+⟩` entry and fail
+the `|0⟩` probes.
+
 The nine 0.2.9 additions cover the full minus-state extension, signed phase,
 uniform preparation, three-bit decrement, a zero predicate, nonzero-label
 reflection, signed rotations and QAOA path/edge sublayers. The
@@ -275,7 +283,7 @@ not passed checks or proved theorems.
 
 | Finite examples | Unitary examples | Observing examples | Semantic faults |
 | --- | --- | --- | --- |
-| 88 | 83 | 5 | 65 |
+| 90 | 83 | 7 | 65 |
 
 <!-- corpus-inventory:end -->
 

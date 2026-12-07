@@ -1,0 +1,8 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use qli::main::hadamard_pair;
+use qlt::math::permutation;
+
+#[test]
+fn two_hadamards_are_identity() {
+    assert_eq!(denote(hadamard_pair), permutation([0, 1]));
+}

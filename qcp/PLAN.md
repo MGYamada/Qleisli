@@ -27,6 +27,12 @@ v0.4.0 flagship review.
 
 ## Release sequence
 
+The [v0.3.2 profile](../docs/src/reference/packages-and-artifacts.md#qcp-metrics-and-qdb-handoff)
+defines the first logical metrics and the explicitly unavailable target count.
+The [logical profiler](src/logical.rs) consumes the common checked subject.
+The [development Cargo workspace](cli/Cargo.toml) follows the shared
+[build instructions](../qdb/PLAN.md#development-cargo-environments).
+
 | Release | Deliverable | Evidence to record |
 | --- | --- | --- |
 | v0.3.2 | Specify the checked input, first metrics, work budgets and artifact identity. Prototype counts on one small circuit. | Match a hand count of operations, width and simple depth. Refuse a stale artifact and report an unavailable metric explicitly. Agree on the `cost(f)` metric shapes with QLT. |

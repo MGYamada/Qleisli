@@ -1,0 +1,4 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+pub unitary fn hadamard_pair(q: Q<Bit>) -> Q<Bit> {
+    h(h(q))
+}

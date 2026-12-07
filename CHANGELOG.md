@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Give the QLT, QDB and QCP 0.3.2 development binaries separate locked
+  Cargo workspaces and pinned toolchains.
+- Prototype checked-subject identity, exact permutation assertions and
+  straight-line logical counts for the analysis tools. Add QPTL's first
+  ordered finite circuit equations and exact phase and axis counterexamples.
+- Add two pinned QuantumKatas measurement translations with independent
+  Pauli-expectation checks for rotated readout and unambiguous discrimination.
 - Consolidate hosted CI into eight parallel smoke checks with a 15-minute
   target for pushes, PRs, manual runs and tags. Run full validation and
   release rehearsals locally with `scripts/validate_local.sh`. Use official
