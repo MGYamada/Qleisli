@@ -21,9 +21,9 @@ development milestones from the scope of their evidence.
   #876, #878). Use the language guide in the crate README (#874).
 - Count the reference semantics and kernel source lines in the native bundle
   audit (#880).
-- Prototype signed construction, conjugation and sparse arithmetic with a
-  hybrid `u64` and GMP phase numerator. Cross-check exact wire bytes in Rust
-  and Lean, and measure the small and wide paths (#823).
+- Prototype signed construction, conjugation and sparse sums, differences and
+  products with a hybrid `u64` and GMP phase numerator. Cross-check exact wire
+  bytes in Rust and Lean, and measure the small and wide paths (#823).
 - Reject a release candidate specified as its own reviewed requirements base
   (#791).
 - Locate a selected hierarchy coefficient refusal at its uniquely attributable

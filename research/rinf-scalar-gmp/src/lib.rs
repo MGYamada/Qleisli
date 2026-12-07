@@ -421,9 +421,42 @@ mod tests {
         let scalar = SparseScalar::decode_bytes(SHORT).unwrap();
         assert_eq!(scalar.encode_bytes().unwrap(), SHORT);
         scalar.checked_add(&scalar).unwrap().encode_bytes().unwrap();
+        scalar.checked_sub(&scalar).unwrap().encode_bytes().unwrap();
         scalar.checked_conj().unwrap().encode_bytes().unwrap();
         scalar.checked_mul(&scalar).unwrap().encode_bytes().unwrap();
         assert_eq!(gmp_counts(), (0, 0));
+    }
+
+    #[test]
+    fn sparse_subtraction_narrows_the_result_at_each_phase() {
+        const ZERO: &[u8] = b"rinfty-sparse-v1\n0\n";
+        const MINIMUM: &[u8] =
+            b"rinfty-sparse-v1\n1\n36893488147419103231 66 -9223372036854775808 0\n";
+        const NEXT: &[u8] =
+            b"rinfty-sparse-v1\n1\n36893488147419103231 66 -9223372036854775807 0\n";
+        const ONE: &[u8] = b"rinfty-sparse-v1\n1\n36893488147419103231 66 1 0\n";
+        let zero = SparseScalar::decode_bytes(ZERO).unwrap();
+        let minimum = SparseScalar::decode_bytes(MINIMUM).unwrap();
+        let successor = SparseScalar::decode_bytes(NEXT).unwrap();
+        let one = SparseScalar::decode_bytes(ONE).unwrap();
+        assert_eq!(
+            minimum
+                .checked_sub(&minimum)
+                .unwrap()
+                .encode_bytes()
+                .unwrap(),
+            ZERO
+        );
+        assert_eq!(
+            successor
+                .checked_sub(&minimum)
+                .unwrap()
+                .encode_bytes()
+                .unwrap(),
+            ONE
+        );
+        assert_eq!(zero.checked_sub(&minimum).err(), Some(Error::Capacity));
+        assert_eq!(one.checked_sub(&minimum).err(), Some(Error::Capacity));
     }
 
     #[test]

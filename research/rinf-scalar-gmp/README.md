@@ -3,7 +3,7 @@
 [Qleisli #823](https://github.com/MGYamada/Qleisli/issues/823) requires an
 executed pilot and independent review of the narrow FFI boundary before
 production adoption. This independent Cargo package exercises signed phase
-construction, conjugation, sparse addition and multiplication with the existing
+construction, conjugation, sparse addition, subtraction and multiplication with the existing
 `rinfty-sparse-v1` format. The Rust key uses a
 `u64` for small values and an owned GMP integer for larger ones. Signed
 reduction returns a `u64` key whenever its result fits, including after a
@@ -40,6 +40,10 @@ positive half-turn divisor. The differential check compares native Rust and
 Lean executions to exact integer expectations and to each other's bytes.
 [GMP division](https://gmplib.org/manual/Integer-Division.html)
 [GMP bit operations](https://gmplib.org/manual/Integer-Logic-and-Bit-Fiddling.html)
+
+Sparse subtraction combines equal-phase coefficients in `i128` before narrowing.
+Two minimum signed coefficients can cancel. An unmatched right coefficient
+whose negation exceeds `i64` produces a typed capacity refusal.
 
 Sparse products align the numerators to the larger denominator, add them and
 apply the half-turn sign before narrowing the coefficient. The pure Lean

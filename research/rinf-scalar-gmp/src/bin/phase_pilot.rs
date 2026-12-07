@@ -28,14 +28,16 @@ fn phase(args: &[String]) -> Result<Vec<u8>, Error> {
                 phase.encode_bytes()
             }
         }
-        [op, left, right] if matches!(op.as_str(), "add" | "multiply") => {
+        [op, left, right] => {
+            let operation = match op.as_str() {
+                "add" => SparseScalar::checked_add,
+                "subtract" => SparseScalar::checked_sub,
+                "multiply" => SparseScalar::checked_mul,
+                _ => return Err(Error::InvalidWire),
+            };
             let left = decode(File::open(left).map_err(|_| Error::InvalidWire)?)?;
             let right = decode(File::open(right).map_err(|_| Error::InvalidWire)?)?;
-            if op == "add" {
-                left.checked_add(&right)?.encode_bytes()
-            } else {
-                left.checked_mul(&right)?.encode_bytes()
-            }
+            operation(&left, &right)?.encode_bytes()
         }
         _ => Err(Error::InvalidWire),
     }

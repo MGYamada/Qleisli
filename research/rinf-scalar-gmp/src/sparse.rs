@@ -31,20 +31,23 @@ impl Coefficient {
         }))
     }
 
-    fn add(self, other: Self) -> Result<Option<Self>, Error> {
+    fn combine(self, other: Self, subtract: bool) -> Result<Option<Self>, Error> {
         let exponent = self.exponent.max(other.exponent);
         let left_shift = exponent - self.exponent;
         let right_shift = exponent - other.exponent;
         if left_shift > 63 || right_shift > 63 {
             return Err(Error::Capacity);
         }
-        let sum = (i128::from(self.numerator) << left_shift)
-            + (i128::from(other.numerator) << right_shift);
-        Self::finish(sum, exponent)
+        let left = i128::from(self.numerator) << left_shift;
+        let right = i128::from(other.numerator) << right_shift;
+        // Narrow only after combining equal keys. A standalone negation of
+        // i64::MIN can fail even when the exact difference fits.
+        let combined = if subtract { left - right } else { left + right };
+        Self::finish(combined, exponent)
     }
 
-    fn conjugate(self, reflected: bool) -> Result<Self, Error> {
-        let numerator = if reflected {
+    fn negate_if(self, negate: bool) -> Result<Self, Error> {
+        let numerator = if negate {
             self.numerator.checked_neg().ok_or(Error::Capacity)?
         } else {
             self.numerator
@@ -118,28 +121,48 @@ impl SparseScalar {
     }
 
     pub fn checked_add(&self, other: &Self) -> Result<Self, Error> {
+        self.merge(other, false)
+    }
+
+    pub fn checked_sub(&self, other: &Self) -> Result<Self, Error> {
+        self.merge(other, true)
+    }
+
+    fn merge(&self, other: &Self, subtract: bool) -> Result<Self, Error> {
         let mut left = self.0.iter().peekable();
         let mut right = other.0.iter().peekable();
         let mut terms = Vec::new();
-        while let (Some(a), Some(b)) = (left.peek(), right.peek()) {
-            match a.phase.compare(&b.phase) {
-                Ordering::Less => terms.push(left.next().expect("peeked term").clone()),
-                Ordering::Greater => terms.push(right.next().expect("peeked term").clone()),
-                Ordering::Equal => {
-                    if let Some(coefficient) = a.coefficient.add(b.coefficient)? {
-                        terms.push(Term {
-                            phase: a.phase.clone(),
-                            coefficient,
-                        });
-                    }
-                    left.next();
-                    right.next();
+        loop {
+            let order = match (left.peek(), right.peek()) {
+                (Some(a), Some(b)) => a.phase.compare(&b.phase),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => break,
+            };
+            let (term, coefficient) = match order {
+                Ordering::Less => {
+                    let term = left.next().expect("left term exists");
+                    (term, Some(term.coefficient))
                 }
+                Ordering::Greater => {
+                    let term = right.next().expect("right term exists");
+                    (term, Some(term.coefficient.negate_if(subtract)?))
+                }
+                Ordering::Equal => {
+                    let a = left.next().expect("left term exists");
+                    let b = right.next().expect("right term exists");
+                    (a, a.coefficient.combine(b.coefficient, subtract)?)
+                }
+            };
+            if let Some(coefficient) = coefficient {
+                if terms.len() == MAX_TERMS {
+                    return Err(Error::Capacity);
+                }
+                terms.push(Term {
+                    phase: term.phase.clone(),
+                    coefficient,
+                });
             }
-        }
-        terms.extend(left.chain(right).cloned());
-        if terms.len() > MAX_TERMS {
-            return Err(Error::Capacity);
         }
         Ok(Self(terms))
     }
@@ -159,7 +182,7 @@ impl SparseScalar {
             let (phase, reflected) = term.phase.conjugate(&mut wide_bits)?;
             terms.push(Term {
                 phase,
-                coefficient: term.coefficient.conjugate(reflected)?,
+                coefficient: term.coefficient.negate_if(reflected)?,
             });
         }
         Ok(Self(terms))
@@ -177,7 +200,10 @@ impl SparseScalar {
                     continue;
                 };
                 match terms.binary_search_by(|term| term.phase.compare(&product.phase)) {
-                    Ok(position) => match terms[position].coefficient.add(product.coefficient)? {
+                    Ok(position) => match terms[position]
+                        .coefficient
+                        .combine(product.coefficient, false)?
+                    {
                         Some(coefficient) => terms[position].coefficient = coefficient,
                         None => {
                             terms.remove(position);
