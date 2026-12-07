@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from check_qleisli_sources import (
-    PIN, audit_maintained, file_digest, inventory, maintained_projects, selected_pair, validate_linked_lock,
+    PIN, audit_embedded_std, audit_maintained, file_digest, inventory, maintained_projects, selected_pair,
+    validate_linked_lock,
 )
 from check_ratification_packet import PacketError
 
@@ -106,6 +107,17 @@ class MaintainedAudit(unittest.TestCase):
                 with patch("check_qleisli_sources.subprocess.run", side_effect=probe_tool):
                     with self.assertRaisesRegex(PacketError, "made no native request"):
                         audit_maintained(self.root, self.tools, self.kernel, "0.3.1", "qlilint")
+
+    def test_reference_producer_receives_the_checked_std_identity(self):
+        binary = self.tools / "qlirgo"
+        std = maintained_projects(self.root)[0]
+        env = dict(PATH=str(self.tools), QLEISLI_KERNEL=str(self.kernel))
+        with patch("check_qleisli_sources.subprocess.run", side_effect=self.tool_run):
+            identity = audit_embedded_std(binary, file_digest(binary), self.kernel, "0.3.1", "0.3.1", env, std)
+        self.assertEqual(identity["version"], "0.3.1")
+        self.assertEqual(identity["manifest_sha256"], "sha256:" + std["manifest_sha256"])
+        self.assertEqual(identity["modules"], [{"name": "std::main",
+                                                "sha256": "sha256:" + std["files"]["main.qli"]}])
 
     def test_refuses_source_changes_by_a_tool(self):
         def rewriting_tool(*args, **kwargs):

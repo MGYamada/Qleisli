@@ -181,7 +181,7 @@ def audit_behavior(check):
     return outcomes
 
 
-def audit_embedded_std(binary, sha, kernel, compiler, companion, env, std):
+def _probe_embedded_std(binary, sha, kernel, compiler, companion, env, std):
     with tempfile.TemporaryDirectory(prefix="qleisli-audit-embedded-std-") as temporary:
         project = Path(temporary)
         for name in ("src", "tests", "docs"):
@@ -197,6 +197,12 @@ def audit_embedded_std(binary, sha, kernel, compiler, companion, env, std):
                 and type(requests) is int and requests > 0,
                 "the nonempty bundled std consumer made no native request")
         return effective_std, requests
+
+
+def audit_embedded_std(binary, sha, kernel, compiler, companion, env, std):
+    """Return the bundled std identity for the reference producer."""
+    effective_std, _ = _probe_embedded_std(binary, sha, kernel, compiler, companion, env, std)
+    return effective_std
 
 
 def audit_maintained(root, binaries, kernel, companion, linter):
@@ -218,7 +224,7 @@ def audit_maintained(root, binaries, kernel, companion, linter):
     outcomes = [dict(project, **check((root / project["manifest"]).parent,
                                       root / project["source_root"], project["files"])) for project in projects]
     probes = audit_behavior(check)
-    effective_std, native_requests = audit_embedded_std(
+    effective_std, native_requests = _probe_embedded_std(
         binaries / "qlirgo", tool_shas["qlirgo"], kernel, compiler, companion, environment, projects[0])
     require(projects == maintained_projects(root), "maintained Qleisli files changed during lint and format checks")
     require(file_digest(kernel) == kernel_sha and all(file_digest(binaries / name) == sha for name, sha in tool_shas.items()),
