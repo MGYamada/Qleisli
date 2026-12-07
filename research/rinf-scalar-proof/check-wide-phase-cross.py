@@ -4,11 +4,13 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
 import argparse
+from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
 import json
 from pathlib import Path
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -210,18 +212,54 @@ def compare_merges(lean, rust, work):
             "typed_merge_refusals": len(refusals)}
 
 
-def compare_peer_profiles(lean, rust, input_path, fixtures):
-    def arguments(peer, payload):
-        input_path.write_bytes(payload)
-        return ["round-trip", peer, str(input_path)]
+class UnsupportedPeerProfile(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Peer:
+    binary: Path
+    product: str
+    profile: str
+    sha256: str
+
+    @classmethod
+    def probe(cls, binary):
+        checksum = digest(binary)
+        probe = invoke(binary, ["wire-profile"])
+        fields = re.fullmatch(rb"([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\n(word|wide)\n", probe.stdout)
+        if probe.returncode != 0 or probe.stderr or fields is None or digest(binary) != checksum:
+            raise RuntimeError(f"Invalid or unstable wire-profile reply from {binary.name}")
+        return cls(binary, fields[1].decode("ascii"), fields[2].decode("ascii"), checksum)
+
+    def round_trip(self, required, payload, transfer):
+        if required == b"wide\n" and self.profile == "word":
+            raise UnsupportedPeerProfile(f"{self.product} peer does not support the wide phase profile")
+        if required not in (b"word\n", b"wide\n") or digest(self.binary) != self.sha256:
+            raise RuntimeError("Invalid wire profile or peer identity changed before dispatch")
+        transfer.write_bytes(payload)
+        returned = checked_call(self.binary, ["round-trip", str(transfer)])
+        if digest(self.binary) != self.sha256:
+            raise RuntimeError("Peer identity changed during replay")
+        return returned
+
+
+def compare_peer_profiles(lean, legacy, rust, input_path, fixtures):
+    word_peer = Peer.probe(legacy)
+    wide_peer = Peer.probe(lean)
+    if (word_peer.profile, wide_peer.profile) != ("word", "wide") or word_peer.product != wide_peer.product:
+        raise RuntimeError("Expected separate word and wide peers reporting the same product version")
 
     word_inputs = [fixture.read_bytes() for fixture in fixtures]
     for numerator in (1, 2**64 - 1):
         word_inputs.append(checked_call(rust, ["construct", "66", str(numerator)]))
+    transfer = input_path.with_name("profile-transfer.wire")
     for index, source in enumerate(word_inputs):
-        for peer in ("word", "wide", "legacy"):
-            native = checked_call(lean, arguments(peer, source))
-            require_exact(native, source, f"{peer} profile word round trip {index}")
+        required = checked_call(rust, ["wire-profile"], source)
+        require_exact(required, b"word\n", f"Rust word classification {index}")
+        for peer in (word_peer, wide_peer):
+            native = peer.round_trip(required, source, transfer)
+            require_exact(native, source, f"{peer.profile} peer word round trip {index}")
             require_exact(checked_call(rust, ["round-trip"], native), source, f"Rust word round trip {index}")
 
     z = checked_call(rust, ["construct", "66", "1"])
@@ -229,31 +267,47 @@ def compare_peer_profiles(lean, rust, input_path, fixtures):
     require_exact(reflected, wire([(Fraction(2**65 - 1, 2**66), Fraction(-1))]), "65-bit reflection")
     wide_inputs = [reflected, checked_call(rust, ["construct", "66", str(2**64 + 1)]),
                    checked_call(rust, ["construct", "133", str(-(2**130 + 1))])]
+    transfer.unlink()
     for index, source in enumerate(wide_inputs):
-        encoded = checked_call(lean, arguments("wide", source))
+        required = checked_call(rust, ["wire-profile"], source)
+        require_exact(required, b"wide\n", f"Rust wide classification {index}")
+        try:
+            word_peer.round_trip(required, source, transfer)
+        except UnsupportedPeerProfile:
+            if transfer.exists():
+                raise RuntimeError("Unsupported peer was given a transfer file")
+        else:
+            raise RuntimeError("Word-only peer passed pre-dispatch compatibility")
+        encoded = wide_peer.round_trip(required, source, transfer)
+        transfer.unlink()
         require_exact(encoded, source, f"Lean wide round trip {index}")
         require_exact(checked_call(rust, ["round-trip"], encoded), source, f"Rust wide round trip {index}")
-        for peer, diagnostic in (
-            ("word", b"ProfileError.unsupportedWideProfile"),
-            ("legacy", b"RInfScalar.Error.capacity"),
+
+        input_path.write_bytes(source)
+        for binary, args, diagnostic in (
+            (lean, ["round-trip", "word", str(input_path)], b"ProfileError.unsupportedWideProfile"),
+            (legacy, ["round-trip", str(input_path)], b"RInfScalar.Error.capacity"),
         ):
-            result = invoke(lean, arguments(peer, source))
+            result = invoke(binary, args)
             if result.returncode != 1 or result.stdout or not result.stderr.strip().endswith(diagnostic):
-                raise RuntimeError(f"Unexpected {peer} refusal for wide phase {index}: {result.stderr!r}")
+                raise RuntimeError(f"Unexpected {binary.name} refusal for wide phase {index}: {result.stderr!r}")
 
     refusals = [(b"rinfty-sparse-v1\n1\n01 66 1 0\n", b"Error.invalidWire"),
                 (b"x" * (256 * 1024 + 1), b"Error.capacity")]
     for peer in ("word", "wide"):
         for source, diagnostic in refusals:
-            result = invoke(lean, arguments(peer, source))
+            input_path.write_bytes(source)
+            result = invoke(lean, ["round-trip", peer, str(input_path)])
             if (result.returncode != 1 or result.stdout or diagnostic not in result.stderr
                     or b"ProfileError.wire" not in result.stderr):
                 raise RuntimeError(f"Unexpected {peer} wire refusal: {result.stderr!r}")
     return {"word_profile_byte_round_trips": len(word_inputs), "wide_profile_byte_round_trips": len(wide_inputs),
-            "unsupported_word_profile_refusals": len(wide_inputs), "legacy_reader_wide_refusals": len(wide_inputs)}
+            "unsupported_word_profile_refusals": len(wide_inputs), "legacy_reader_wide_refusals": len(wide_inputs),
+            "word_peer_pre_dispatch_refusals": len(wide_inputs), "lean_peer_product": word_peer.product,
+            "word_peer_sha256": word_peer.sha256, "wide_peer_sha256": wide_peer.sha256}
 
 
-def compare(lean, rust, input_path, fixtures):
+def compare(lean, legacy, rust, input_path, fixtures):
     claim_path = input_path.with_name("phase-claim.wire")
 
     def conjugate(lean_source, rust_source):
@@ -356,7 +410,7 @@ def compare(lean, rust, input_path, fixtures):
 
     products = compare_products(lean, rust, input_path.parent)
     merges = compare_merges(lean, rust, input_path.parent)
-    profiles = compare_peer_profiles(lean, rust, input_path, fixtures)
+    profiles = compare_peer_profiles(lean, legacy, rust, input_path, fixtures)
     return {**products, **merges, **profiles, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
             "rejected_proposed_results": len(rejected_outputs),
@@ -366,6 +420,7 @@ def compare(lean, rust, input_path, fixtures):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lean", type=Path)
+    parser.add_argument("legacy", type=Path)
     parser.add_argument("gmp_pilot", type=Path)
     parser.add_argument("work", type=Path)
     args = parser.parse_args()
@@ -373,7 +428,8 @@ def main():
     fixtures = sorted((Path(__file__).resolve().parents[2] / "tests/fixtures/rinf_scalar").glob("*.wire"))
     if len(fixtures) < 14:
         raise RuntimeError("Missing the historical sparse wire fixtures")
-    result = compare(args.lean.resolve(strict=True), args.gmp_pilot.resolve(strict=True), args.work / "cross.wire", fixtures)
+    result = compare(args.lean.resolve(strict=True), args.legacy.resolve(strict=True),
+                     args.gmp_pilot.resolve(strict=True), args.work / "cross.wire", fixtures)
     print(json.dumps(result, sort_keys=True, indent=2))
 
 

@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Exercise pre-dispatch phase compatibility with separate native word and
+  wide peers that report the same product version (#700, #823).
 - Prove the wide phase peer profile check preserves exact bytes and separates
   unsupported word peers from malformed inputs and capacity refusals (#700, #823).
 - Add and subtract wide sparse scalars in Lean, with exact phase ordering,

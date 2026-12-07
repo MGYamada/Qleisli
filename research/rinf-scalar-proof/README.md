@@ -245,10 +245,15 @@ bash research/rinf-scalar-proof/check-wide-wire.sh "$gmp_phase_pilot"
 ```
 
 Use the executable GMP pilot built with the pinned GMP 6.3.0 source.
-The native replay crosses the word cutoff in both directions, compares the
-65-bit reflected phase and a signed case wider than 128 bits, and runs the
-existing word decoder directly on the wide bytes. The production pair must
-establish its peer profile during compatibility negotiation and exercise the
-same boundary with the exact release artifacts.
+The script builds separate native word and wide peer executables against the
+same kernel product version. The pilot derives the required profile from its
+canonical phase keys. The experiment reads each peer's profile before sending
+the wire, verifies that the binary identity stays stable, and records the
+profile alongside the observed binary hashes. A peer that offers only the word
+profile receives no wide bytes through that dispatch path. The replay also
+sends wide bytes directly to the existing word decoder to check its independent
+refusal. It includes the 65-bit reflected phase and a signed case wider than
+128 bits. Release qualification uses the reviewed profile of each exact pair
+and repeats these checks on the final binaries.
 [#700](https://github.com/MGYamada/Qleisli/issues/700)
 [#823](https://github.com/MGYamada/Qleisli/issues/823)

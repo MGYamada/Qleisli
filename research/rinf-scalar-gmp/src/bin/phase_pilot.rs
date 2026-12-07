@@ -20,6 +20,15 @@ fn phase(args: &[String]) -> Result<Vec<u8>, Error> {
             exponent.parse().map_err(|_| Error::InvalidWire)?,
         )?
         .encode_bytes(),
+        [op] if op == "wire-profile" => {
+            let scalar = decode(io::stdin())?;
+            let profile = if scalar.requires_wide_phase() {
+                b"wide\n"
+            } else {
+                b"word\n"
+            };
+            Ok(profile.to_vec())
+        }
         [op] if matches!(op.as_str(), "round-trip" | "conjugate") => {
             let phase = decode(io::stdin())?;
             if op == "conjugate" {
