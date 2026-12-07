@@ -7,7 +7,11 @@ executable built from the same checkout. The version denotes this development
 checkout; Rust and Python registry publications are separate.
 It does not embed Rust or require an LLVM installation. Install a local wheel,
 then select `Client(executable="/path/to/qleisli", edition="2026")`.
-The executable may also come from `QLEISLI_BIN` or PATH; the constitutional
+You can also select the executable with `QLEISLI_BIN`. The client resolves its
+selection to an absolute path at construction. The default `qleisli` and
+other bare names use the process's executable search path and emit a runtime
+warning. Each directory in that search path is part of the trust decision.
+An explicit path selects the intended installation directly. The constitutional
 edition is always an explicit constructor argument. Prebuilt all-in-one
 platform wheels are not provided yet.
 
@@ -44,8 +48,9 @@ then pass the native Lean verifier. `QleisliError.diagnostics` retains structure
 diagnostics. Result bit lists keep declared output order; probabilities are
 numerical diagnostics and samples are local simulations, not device results.
 
-On POSIX systems the host uses the system `ps` command to reclaim its private
-process session, including native checkers in separate process groups. The
+On POSIX systems the host resolves `ps` through `os.defpath` and invokes its
+absolute path to reclaim its private process session, including native checkers
+in separate process groups. The
 per-process `timeout` is followed by a cleanup window of at most two seconds
 for descendant discovery and stopping. Successful and failed calls also reclaim
 descendants; unavailable process inspection is an explicit connection failure.

@@ -7,10 +7,12 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
 import time
+import warnings
 
 __version__ = "0.3.1"
 __all__ = ["Client", "Program", "QleisliError"]
@@ -110,11 +112,14 @@ def _finish_process(process):
     try:
         if os.name == "posix":
             deadline = time.monotonic() + 2
+            ps = shutil.which("ps", path=os.defpath)
+            if ps is None or not os.path.isabs(ps):
+                raise OSError("system ps is unavailable for process cleanup")
             while True:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise OSError("connection descendants did not stop")
-                listing = subprocess.run(["ps", "-e", "-o", "pid=", "-o", "stat="],
+                listing = subprocess.run([ps, "-e", "-o", "pid=", "-o", "stat="],
                     capture_output=True, text=True, check=True, timeout=remaining)
                 members = []
                 for line in listing.stdout.splitlines():
@@ -162,17 +167,33 @@ def _finish_process(process):
 class Client:
     def __init__(self, executable=None, *, edition, timeout=60, lean_kernel=None):
         self._edition = _checked_edition(edition)
-        self.executable = os.fspath(executable or os.environ.get("QLEISLI_BIN", "qleisli"))
         if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
         self.timeout = timeout
         self.lean_kernel = None if lean_kernel is None else os.fsdecode(os.fspath(lean_kernel))
         if self.lean_kernel is not None and (not self.lean_kernel or "\0" in self.lean_kernel):
             raise ValueError("lean_kernel must be a nonempty executable path")
+        configured = executable if executable is not None else os.environ.get("QLEISLI_BIN", "qleisli")
+        selected = os.fsdecode(configured)
+        if not selected or "\0" in selected:
+            raise ValueError("executable must be a nonempty path or name")
+        if not os.path.dirname(selected):
+            warnings.warn(
+                "A bare Qleisli executable name uses PATH. Select an explicit path to a trusted installation.",
+                RuntimeWarning, stacklevel=2,
+            )
+            selected = shutil.which(selected)
+        self._executable = os.path.abspath(selected) if selected is not None else None
 
     @property
     def edition(self):
         return self._edition
+
+    @property
+    def executable(self):
+        if self._executable is None:
+            raise _error("connection", "Qleisli executable was not found when the client was created")
+        return self._executable
 
     def _process(self, args, data=None):
         try:

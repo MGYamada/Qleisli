@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use rustix::event::{PollFd, PollFlags};
 
 use super::{
-    Error, Invocation, Result, exchange_once, nonblocking, spawn, wait_for_exit, wait_for_pipes,
+    Error, Invocation, Result, exchange_once, nonblocking, spawn, time_remaining, wait_for_exit,
+    wait_for_pipes,
 };
 
 const STREAM: &str = "--verify-request-stream";
@@ -256,10 +257,12 @@ fn read_exact(pipe: &mut ChildStdout, mut bytes: &mut [u8], deadline: Instant) -
 
 fn read(pipe: &mut ChildStdout, bytes: &mut [u8], deadline: Instant) -> Result<usize> {
     loop {
-        wait_for_pipes(&mut [PollFd::new(&*pipe, PollFlags::IN)], deadline)?;
+        time_remaining(deadline)?;
         match pipe.read(bytes) {
             Ok(size) => return Ok(size),
-            Err(error) if interrupted(&error) => {}
+            Err(error) if interrupted(&error) => {
+                wait_for_pipes(&mut [PollFd::new(&*pipe, PollFlags::IN)], deadline)?;
+            }
             Err(error) => return Err(Error::new("io", format!("native output failed: {error}"))),
         }
     }
@@ -267,11 +270,13 @@ fn read(pipe: &mut ChildStdout, bytes: &mut [u8], deadline: Instant) -> Result<u
 
 fn write(pipe: &mut ChildStdin, mut bytes: &[u8], deadline: Instant) -> Result<()> {
     while !bytes.is_empty() {
-        wait_for_pipes(&mut [PollFd::new(&*pipe, PollFlags::OUT)], deadline)?;
+        time_remaining(deadline)?;
         match pipe.write(bytes) {
             Ok(0) => return Err(Error::new("io", "native input failed to make progress")),
             Ok(size) => bytes = &bytes[size..],
-            Err(error) if interrupted(&error) => {}
+            Err(error) if interrupted(&error) => {
+                wait_for_pipes(&mut [PollFd::new(&*pipe, PollFlags::OUT)], deadline)?;
+            }
             Err(error) => return Err(Error::new("io", format!("native input failed: {error}"))),
         }
     }

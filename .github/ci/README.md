@@ -25,10 +25,19 @@ time. A timeout fails the check. There is no successful timeout fallback.
 
 For a manual PR check set `completion_pr` to bind the checkout to the PR head.
 For other manual comparisons use `release_base` with the full reviewed commit.
-Normal PRs use their event base and pushes use the previous commit when available.
-New refs without a comparison base check current identities only. A tag must
-match Cargo.toml. The separate `pages_release` input on main takes an already
-qualified tag run and attempt. It cannot qualify new release evidence.
+Normal PRs use their event base and pushes use the previous commit when available
+for source and evidence continuity. New refs without a comparison base verify
+current identities. Suite selection stays the same for every hosted push,
+including a documentation-only push on top of source changes. Each run tests
+its own event checkout. A tag must match Cargo.toml. The separate
+`pages_release` input on main takes an already qualified tag run and attempt.
+It cannot qualify new release evidence.
+
+GitHub evaluates required checks on the test merge commit when it has statuses,
+or on the latest PR head when the test merge commit has none. Results from an
+earlier commit carry no credit toward those checks. Push and PR jobs use the
+same executable smoke workloads. See
+[GitHub's required-status-check rules](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks).
 
 ## Local validation
 
@@ -60,6 +69,12 @@ their locked dependencies. Run host-specific validation on each target host.
 | `release` | Full checks and site rehearsal using the approved v0.3.1 pairing. Set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base |
 | `shadow`, `scalar` | Opt-in native driver comparison or Linux x86_64 Charon/Aeneas extraction experiment |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
+
+The retained full-profile selector chooses the `full` proof lane for a change
+to either `lean-kernel/Tests.lean` or
+`tests/fixtures/hierarchical_prepared_v030/Current.lean`. The hosted workflow
+uses its fixed smoke lane. Local `proofs`, `full`, `release` and `records` runs
+explicitly replay both files.
 
 The library, application and doc-gen4 commands use
 [fetch_mathlib.py](../../scripts/fetch_mathlib.py) to request the official

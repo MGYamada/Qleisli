@@ -342,6 +342,7 @@ fn exchange_once(
         let mut bytes = Vec::new();
         let mut eof = false;
         loop {
+            let before = (offset, bytes.len());
             if let Some(pipe) = &mut stdin {
                 if offset < packet.len() {
                     match pipe.write(&packet[offset..]) {
@@ -384,6 +385,10 @@ fn exchange_once(
             }
             if eof && stdin.is_none() {
                 break (bytes, written);
+            }
+            if before != (offset, bytes.len()) {
+                time_remaining(deadline)?;
+                continue;
             }
             let readable = PollFd::new(&stdout, PollFlags::IN);
             match (&stdin, eof) {
@@ -447,13 +452,19 @@ fn nonblocking(fd: impl std::os::fd::AsFd) -> Result<()> {
 }
 
 #[cfg(unix)]
-fn wait_for_pipes(pipes: &mut [rustix::event::PollFd<'_>], deadline: Instant) -> Result<()> {
-    use rustix::event::{Timespec, poll};
-
+fn time_remaining(deadline: Instant) -> Result<Duration> {
     let remaining = deadline.saturating_duration_since(Instant::now());
     if remaining.is_zero() {
         return Err(Error::limit("Lean native checker timed out; no fallback"));
     }
+    Ok(remaining)
+}
+
+#[cfg(unix)]
+fn wait_for_pipes(pipes: &mut [rustix::event::PollFd<'_>], deadline: Instant) -> Result<()> {
+    use rustix::event::{Timespec, poll};
+
+    let remaining = time_remaining(deadline)?;
     // Some Unix backends convert poll timeouts to a signed millisecond count.
     let timeout = Timespec::try_from(remaining.min(Duration::from_secs(60)))
         .expect("bounded native pipe poll timeout");
