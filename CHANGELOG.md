@@ -343,6 +343,7 @@ development milestones from the scope of their evidence.
   deliberation in Discussions under the ratified Constitution (#492, #493).
 - Specify shared exact coefficient semantics for human-facing and canonical
   generated source notation (#314).
+- Walk flat QDV1 arrays without recursive stack growth per element (#881).
 
 ## 0.3.0 — 2026-11-22
 
