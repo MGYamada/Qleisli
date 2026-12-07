@@ -529,6 +529,25 @@ Rules:
 > comparison borrows those exact allocations. Successful binding moves them
 > into `AcceptedProgram` without re-decoding.
 
+### Embedded evidence in raw QIRF
+
+An embedded circuit specification may reference the same circuit as its
+implementation. That comparison establishes reflexive equality only. A claim
+about an independently specified operator requires a separate specification,
+such as a caller-supplied exact matrix checked against the original artifact.
+
+Implementation and specification names serve as producer labels. The checker
+binds them and the retained source identities to the artifact and checks the
+reconstructed operators. The CLI reports the checks performed. An origin or
+library Meaning claim needs its own checked binding to a specification.
+
+Raw circuit steps may apply an adjoint or either control polarity to a checked
+dependency. The checker validates the referenced operator and the selected
+axes, and the circuit gives those flags their exact adjoint and controlled
+semantics. The source language's Applicable, Adjointable and Controllable
+judgments apply to source descriptions and uses. Raw checking verifies the
+submitted circuit within its finite profile.
+
 ## The contract view
 
 The contract view describes a contract request together with the graphs that

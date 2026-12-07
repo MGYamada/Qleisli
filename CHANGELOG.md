@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Poll native checker pipes only after an exchange pass makes no progress,
+  with the same byte and time limits (#714).
+- Resolve the Python client's CLI path once and use the POSIX system search
+  path for process cleanup (#768).
+- Specify push check binding and retained Lean replay coverage, and cover
+  consecutive source and changelog pushes in the CI regression tests (#790, #792).
+- Define the evidence scope of raw QIRF specifications, identity labels and
+  contract-step flags (#774).
 - Report rejected CLI arguments, locate unused TOML keys, reject directory
   operands to `doc`, and handle malformed Python process listings (#872, #873,
   #876, #878). Use the language guide in the crate README (#874).
