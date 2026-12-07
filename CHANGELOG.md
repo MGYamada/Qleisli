@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Verify downloaded GitHub Releases Linux archives against the exact
+  candidate and repeat offline first use on the acquired bytes (#858).
 - Observe subprocesses and late-loaded native libraries during Linux
   first use in an isolated network namespace (#497, #858, #860).
 - Rehearse deterministic Linux x86_64 paired archives and verify the

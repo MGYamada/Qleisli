@@ -21,7 +21,8 @@ from audit_linux_native import (
 )
 from audit_linux_runtime import RuntimeAudit, offline_network, trace_paths
 from check_distribution import DistributionError, File, digest, extract_checked, read_archive
-from rehearse_linux_package import LICENSES, REQUEST, capture_payload, rehearse, write_archive
+from rehearse_linux_package import LICENSES, REQUEST, capture_payload, rehearse, source_metadata, write_archive
+from verify_linux_public_archive import PUBLIC_ASSETS, verify_public_archive
 
 
 class LinuxAuditParsingTests(unittest.TestCase):
@@ -139,6 +140,97 @@ class LinuxPackageTests(unittest.TestCase):
             changed = dict(files, **{EXECUTABLES[1]: File(b"changed", 0o755)})
             with self.assertRaisesRegex(DistributionError, "tracked bytes changed"):
                 read_archive(left, prefix, expected=changed)
+
+
+class LinuxPublicArchiveTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="qleisli-public-archive-test-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = self.root / "source"
+        (self.source / "stdlib").mkdir(parents=True)
+        (self.source / REQUEST).parent.mkdir(parents=True)
+        (self.source / "Cargo.toml").write_text('[package]\nversion = "0.3.2"\n', encoding="utf-8")
+        (self.source / "stdlib/Qlirgo.toml").write_text('[qrate]\nversion = "0.3.2"\n', encoding="utf-8")
+        (self.source / REQUEST).write_bytes(b"test request")
+        self.commit = {"commit": "a" * 40, "tree": "b" * 40, "clean": True}
+        for target, value in (
+            ("rehearse_linux_package.clean_candidate", self.commit),
+            ("verify_linux_public_archive.clean_candidate", self.commit),
+            ("verify_linux_public_archive.offline_network", {"interfaces": ["lo"]}),
+        ):
+            mock = patch(target, return_value=value)
+            mock.start()
+            self.addCleanup(mock.stop)
+        self.files = {EXECUTABLES[0]: File(b"compiler", 0o755), EXECUTABLES[1]: File(b"checker", 0o755)}
+        self.prefix = f"qleisli-0.3.2-{TARGET}"
+        self.download = self.root / "downloaded-file"
+        self.url = f"{PUBLIC_ASSETS}/v0.3.2/{self.prefix}.tar.gz"
+        write_archive(self.download, self.prefix, self.files)
+        self.policy = json.dumps({
+            "format": "qleisli.linux-native-baseline", "version": 1, "target": TARGET, "gmp": None,
+            "interpreter": "/lib64/" + LOADER_NAME,
+            "os_libraries": {LOADER_NAME: {"path": "/usr/lib64/" + LOADER_NAME, "sha256": "a" * 64}},
+        }).encode()
+        self.observation = dict(native={"baseline_sha256": digest(self.policy)}, first_use={"native_requests": 2},
+                                offline_runtime={"operations": {}})
+        self.record = dict(format="qleisli.linux-package-rehearsal", version=1, target=TARGET,
+                           **source_metadata(self.source), **self.observation,
+                           archive=dict(name=self.prefix + ".tar.gz", sha256=digest(self.download.read_bytes()),
+                                        size=self.download.stat().st_size))
+
+    def verify(self, *, url=None, candidate_digest=None):
+        blob = json.dumps(self.record).encode()
+        return verify_public_archive(self.source, self.download, url or self.url, blob,
+                                     candidate_digest or digest(blob), self.policy, online_netns="net:[1]")
+
+    def test_observes_the_download_directly_and_binds_it_to_the_candidate(self):
+        def audit_download(expanded, work, version, request, raw_policy, baseline, network):
+            self.assertEqual(version, "0.3.2")
+            self.assertEqual(request, b"test request")
+            self.assertEqual((raw_policy, baseline, network), (self.policy, digest(self.policy), "net:[1]"))
+            self.assertEqual(expanded.parent, work)
+            self.assertEqual({name: (expanded / name).read_bytes() for name in self.files},
+                             {name: item.data for name, item in self.files.items()})
+            return self.observation
+
+        with patch("verify_linux_public_archive.audit_extracted_package", side_effect=audit_download) as audit:
+            report = self.verify()
+        audit.assert_called_once()
+        self.assertEqual(report["format"], "qleisli.linux-public-archive-offline-receipt")
+        self.assertEqual(report["archive"], self.record["archive"])
+        self.assertEqual(report["asset_url"], self.url)
+        self.assertEqual(report["candidate_record_sha256"], digest(json.dumps(self.record).encode()))
+        self.assertEqual(digest(self.download.read_bytes()), self.record["archive"]["sha256"])
+
+    def test_refuses_wrong_record_source_url_and_archive_before_extraction(self):
+        with patch("verify_linux_public_archive.read_archive") as extract:
+            with self.assertRaisesRegex(DistributionError, "trusted SHA-256"):
+                self.verify(candidate_digest="0" * 64)
+            with self.assertRaisesRegex(DistributionError, "versioned GitHub Releases URL"):
+                self.verify(url=self.url.replace("/v0.3.2/", "/latest/"))
+            (self.source / "stdlib/Qlirgo.toml").write_text('[qrate]\nversion = "0.3.2"\n# changed\n',
+                                                            encoding="utf-8")
+            with self.assertRaisesRegex(DistributionError, "standard library manifest differs"):
+                self.verify()
+            (self.source / "stdlib/Qlirgo.toml").write_text('[qrate]\nversion = "0.3.2"\n', encoding="utf-8")
+            data = self.download.read_bytes()
+            self.download.write_bytes(b"X" + data[1:])
+            with self.assertRaisesRegex(DistributionError, "download bytes differ"):
+                self.verify()
+            self.download.write_bytes(data[:-1])
+            with self.assertRaisesRegex(DistributionError, "download size differs"):
+                self.verify()
+        extract.assert_not_called()
+
+    def test_different_observed_startup_or_first_use_refuses_receipt(self):
+        for key, message in (("native", "startup dependencies or installed files"),
+                             ("first_use", "first use differs")):
+            with self.subTest(observation=key):
+                observed = self.observation | {key: {}}
+                with patch("verify_linux_public_archive.audit_extracted_package", return_value=observed):
+                    with self.assertRaisesRegex(DistributionError, message):
+                        self.verify()
 
 
 @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64", "native x86_64 Linux only")
@@ -284,6 +376,20 @@ class NativeStartupAuditTests(unittest.TestCase):
                 rehearse(source, self.payload, output, raw, digest(raw), cli_hash, kernel_hash,
                          online_netns=os.environ["QLEISLI_ONLINE_NETNS"])
         self.assertEqual(list(output.iterdir()), [])
+        # Even when the acquired bytes and qualified archive are identical, the
+        # real installed checker has to pass the same first-use probe again.
+        prefix = f"qleisli-0.3.2-{TARGET}"
+        archive = self.payload.parent / f"{prefix}.tar.gz"
+        write_archive(archive, prefix, capture_payload(source, self.payload, cli_hash, kernel_hash))
+        with patch("rehearse_linux_package.clean_candidate", return_value={"commit": "a" * 40}):
+            candidate = dict(format="qleisli.linux-package-rehearsal", version=1, target=TARGET,
+                             **source_metadata(source), native=self.run_audit(), first_use={},
+                             archive=dict(name=archive.name, sha256=file_record(archive)[0]["sha256"],
+                                          size=archive.stat().st_size))
+            record = json.dumps(candidate).encode()
+            with self.assertRaisesRegex(ValueError, "native response protocol"):
+                verify_public_archive(source, archive, f"{PUBLIC_ASSETS}/v0.3.2/{archive.name}",
+                                      record, digest(record), raw, online_netns=os.environ["QLEISLI_ONLINE_NETNS"])
         with self.assertRaisesRegex(DistributionError, "fresh network namespace"):
             rehearse(source, self.payload, output, raw, digest(raw), cli_hash, kernel_hash,
                      online_netns=os.readlink("/proc/self/ns/net"))

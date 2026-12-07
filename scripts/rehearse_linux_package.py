@@ -132,6 +132,29 @@ def first_use(payload, work, version, captured_request, runner):
                 observation=result["result"], missing_checker_refused=True)
 
 
+def source_metadata(source):
+    candidate = clean_candidate(source)
+    version = tomllib.loads(read_file(source, "Cargo.toml").decode())["package"]["version"]
+    require(type(version) is str and re.fullmatch(PRODUCT_VERSION, version), "invalid Qleisli product version")
+    std_manifest = read_file(source, STD_MANIFEST)
+    require(tomllib.loads(std_manifest.decode())["qrate"]["version"] == version,
+            "bundled std manifest version differs from the Qleisli source")
+    return dict(source=candidate, product_version=version, std_source_manifest_sha256=digest(std_manifest))
+
+
+def audit_extracted_package(expanded, work, version, captured_request, raw_policy, baseline_digest, online_netns):
+    native = audit(expanded, raw_policy, baseline_digest)
+    reviewed_policy = read_policy(raw_policy, baseline_digest)
+    runtime = RuntimeAudit(expanded, native, reviewed_policy, work, online_netns)
+    observations = first_use(expanded, work / "first-use", version, captured_request, runtime)
+    runtime_report = runtime.report()
+    checker_launch = dict(path=KERNEL, sha256=native["files"][KERNEL]["sha256"], location="payload")
+    require(checker_launch in runtime_report["operations"]["check"]["executed"],
+            "observed first check must launch the packaged checker")
+    require(inventory(expanded)[0] == native["files"], "first use changed the extracted package")
+    return dict(native=native, first_use=observations, offline_runtime=runtime_report)
+
+
 def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli_digest, kernel_digest,
              *, online_netns):
     offline_network(online_netns)
@@ -141,12 +164,8 @@ def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli
     output_directory = output_directory.resolve(strict=True)
     require(output_directory.is_dir() and not output_directory.is_relative_to(source)
             and not output_directory.is_relative_to(payload), "output must be outside the source and staged payload")
-    candidate = clean_candidate(source)
-    version = tomllib.loads(read_file(source, "Cargo.toml").decode())["package"]["version"]
-    require(type(version) is str and re.fullmatch(PRODUCT_VERSION, version), "invalid Qleisli product version")
-    std_manifest = read_file(source, STD_MANIFEST)
-    require(tomllib.loads(std_manifest.decode())["qrate"]["version"] == version,
-            "bundled std manifest version differs from the Qleisli source")
+    metadata = source_metadata(source)
+    version = metadata["product_version"]
     captured_request = read_file(source, REQUEST)
     files = capture_payload(source, payload, cli_digest, kernel_digest)
     prefix = f"qleisli-{version}-{TARGET}"
@@ -159,22 +178,14 @@ def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli
         archive_record, _ = file_record(compressed)
         expanded = root / prefix
         extract_checked(read_archive(compressed, prefix, expected=files), expanded)
-        native = audit(expanded, raw_policy, baseline_digest)
-        reviewed_policy = read_policy(raw_policy, baseline_digest)
-        runtime = RuntimeAudit(expanded, native, reviewed_policy, root, online_netns)
-        observations = first_use(expanded, root / "first-use", version, captured_request, runtime)
-        runtime_report = runtime.report()
-        checker_launch = dict(path=KERNEL, sha256=kernel_digest, location="payload")
-        require(checker_launch in runtime_report["operations"]["check"]["executed"],
-                "observed first check must launch the packaged checker")
-        require(inventory(expanded)[0] == native["files"], "first use changed the extracted package")
+        observations = audit_extracted_package(expanded, root, version, captured_request, raw_policy,
+                                               baseline_digest, online_netns)
         require(file_record(compressed)[0] == archive_record, "rehearsal changed the archive")
-        require(clean_candidate(source) == candidate, "source changed during package rehearsal")
+        require(clean_candidate(source) == metadata["source"], "source changed during package rehearsal")
         os.link(compressed, output)
-    return dict(format="qleisli.linux-package-rehearsal", version=1, product_version=version, target=TARGET,
-                source=candidate, std_source_manifest_sha256=digest(std_manifest),
+    return dict(format="qleisli.linux-package-rehearsal", version=1, target=TARGET, **metadata,
                 archive=dict(name=output.name, sha256=archive_record["sha256"], size=archive_record["size"]),
-                native=native, first_use=observations, offline_runtime=runtime_report)
+                **observations)
 
 
 def main():

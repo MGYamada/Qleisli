@@ -87,4 +87,44 @@ the final official route with this receipt for release qualification.
 [#700](https://github.com/MGYamada/Qleisli/issues/700)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 
+## Verify the public GitHub Releases archive offline
+
+After the qualified bytes are exposed, fetch the archive from its versioned
+public GitHub Releases URL. Take the candidate rehearsal record and its trusted
+SHA-256 from the approved release evidence. Set `asset_url` to the URL of the
+exact asset, such as the following v0.3.2 path.
+
+```sh
+asset_url="https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/qleisli-0.3.2-x86_64-unknown-linux-gnu.tar.gz"
+curl --disable --fail --location --proto '=https' --proto-redir '=https' \
+  --output "$downloaded_archive" "$asset_url"
+```
+
+Use the original download for the fresh offline check. Start with the reviewed
+host baseline and the clean candidate source checkout used for the build.
+
+```sh
+online_netns="$(readlink /proc/self/ns/net)"
+sudo unshare --net -- setpriv \
+  --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+  python3 scripts/verify_linux_public_archive.py \
+  --online-netns "$online_netns" --source-root "$checked_source" \
+  --download "$downloaded_archive" --asset-url "$asset_url" \
+  --candidate-record "$candidate_rehearsal_record" \
+  --candidate-record-sha256 "$trusted_candidate_record_digest" \
+  --policy "$reviewed_baseline" > "$public_offline_receipt"
+```
+
+The verifier checks the downloaded archive's size and SHA-256 before unpacking
+it. It repeats the paired native dependency audit and offline first use, then
+compares the installed files, startup closure and first-use results against the
+candidate record. The receipt includes the acquisition URL supplied by the operator,
+candidate record SHA-256, verified archive identity and observations from this run.
+Retain it with the acquisition and separate online first-use evidence for the same
+public route. The approved release evidence supplies the candidate record digest and
+the authenticated snapshot used for official offline qualification.
+[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
+[curl manual](https://curl.se/docs/manpage.html)
+[#858](https://github.com/MGYamada/Qleisli/issues/858)
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
