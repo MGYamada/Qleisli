@@ -62,4 +62,32 @@ retains LibUV object code even when `otool -L` shows only OS dylibs. Bind the
 linker map to the exact linked executable and carry that identity into signing.
 [Lean 4.35.0 native build configuration](https://github.com/leanprover/lean4/blob/v4.35.0/src/CMakeLists.txt)
 
+## Verify link inputs before signing
+
+Capture a complete macOS linker map for each executable at the actual link with
+`-Wl,-map,PATH`. Retain the output bytes before signing and the contributing
+object files, archives, dylibs and SDK stubs. Compile source files to retained
+objects before linking when a compiler driver would otherwise remove its
+temporary objects. Supply a reviewed JSON policy in
+format `qleisli.macos-link-input-policy` with integer `version` `1`, the exact
+`target`, the absolute `build_directory` used for the link, the absolute
+`link_output` path, lowercase `image_sha256` and `map_sha256`, and `inputs`
+mapping the resolved absolute input paths to their SHA-256 digests. Resolve
+relative map paths against the recorded build directory. Authorize the policy
+digest separately from the files being audited. Review third-party code inside
+combined archives when reviewing their member inventories.
+
+```bash
+python3 scripts/audit_macos_link_inputs.py --image "$linked_executable" \
+  --link-map "$link_map" --policy "$reviewed_link_policy" \
+  --policy-sha256 "$reviewed_link_policy_digest" > "$link_input_receipt"
+```
+
+The receipt binds the image and map to the reviewed inputs and records each
+archive member named in the map. It marks members with nonzero-size live
+symbols and reports the sum of symbol extents attributed by the linker.
+Approve the link evidence for both executables and bind each pre-sign image
+identity to its signed, installed counterpart. The installed dependency graph
+and runtime load inventory are separate checks.
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

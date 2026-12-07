@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tarfile
@@ -455,6 +456,110 @@ class MacNativeAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(DistributionError, "unsupported Mach-O load command"):
             parse_image(header, loads.replace("LC_LOAD_DYLIB", "LC_DYLD_ENVIRONMENT"),
                         "x86_64-apple-darwin", "EXECUTE")
+
+
+class MacLinkInputAuditTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name).resolve()
+        self.image = root / "qleisli-kernel"
+        self.link_map = root / "kernel.map"
+        self.obj = root / "main.o.export"
+        self.archive = root / "libgmp.a"
+        self.image.write_bytes(struct.pack("<IIII", 0xFEEDFACF, 0x0100000C, 0, 2) + b"fixture image")
+        self.obj.write_bytes(b"direct object")
+        self.archive.write_bytes(b"!<arch>\narchive bytes")
+        self.map_text = (f"# Path: {self.image}\n# Arch: arm64\n# Object files:\n"
+                         f"[  0] linker synthesized\n[  1] {self.obj}\n"
+                         f"[  2] {self.archive}(add.o)\n[  3] {self.archive}(unused.o)\n"
+                         "# Sections:\n# Address\tSize\tSegment\tSection\n0x1000\t0x30\t__TEXT\t__text\n"
+                         "# Symbols:\n# Address\tSize\tFile\tName\n0x1000\t0x10\t[  1] _main\n"
+                         "0x1010\t0x20\t[  2] ___gmpz_add\n0x1030\t0x0\t[  3] ltmp1\n"
+                         "# Dead Stripped Symbols:\n# \tSize\tFile\tName\n<<dead>>\t0x10\t[  3] _unused\n")
+        self.link_map.write_text(self.map_text)
+        self.policy = dict(format="qleisli.macos-link-input-policy", version=1, target="aarch64-apple-darwin",
+                           build_directory=str(root), link_output=str(self.image),
+                           image_sha256=digest(self.image.read_bytes()),
+                           map_sha256=digest(self.link_map.read_bytes()),
+                           inputs={str(path): digest(path.read_bytes()) for path in (self.obj, self.archive)})
+
+    def inspect(self, pin=None):
+        from audit_macos_link_inputs import audit
+
+        raw = json.dumps(self.policy).encode()
+        return audit(self.image, self.link_map, raw, pin or digest(raw))
+
+    def change_map(self, text):
+        self.link_map.write_text(text)
+        self.policy["map_sha256"] = digest(self.link_map.read_bytes())
+
+    def test_identifies_archive_members_with_retained_symbols(self):
+        result = self.inspect()
+        self.assertEqual(result["image"]["sha256"], self.policy["image_sha256"])
+        self.assertEqual(result["inputs"][str(self.archive)],
+                         dict(archive_members=["add.o", "unused.o"], members_with_sized_symbols=["add.o"],
+                              sized_live_symbols=1, live_symbol_bytes=0x20,
+                              sha256=self.policy["inputs"][str(self.archive)], size=self.archive.stat().st_size))
+        self.assertEqual(result["inputs"][str(self.obj)]["archive_members"], [])
+
+    def test_refuses_unreviewed_and_changed_inputs(self):
+        reviewed = self.policy["inputs"].pop(str(self.archive))
+        with self.assertRaisesRegex(DistributionError, "unreviewed link inputs: .*libgmp"):
+            self.inspect()
+        self.policy["inputs"][str(self.archive)] = reviewed
+        self.archive.write_bytes(b"!<arch>\nother contents")
+        with self.assertRaisesRegex(DistributionError, "reviewed digest: .*libgmp"):
+            self.inspect()
+        self.archive.write_bytes(b"!<thin>\nexternal member names")
+        self.policy["inputs"][str(self.archive)] = digest(self.archive.read_bytes())
+        with self.assertRaisesRegex(DistributionError, "archive has external members"):
+            self.inspect()
+
+    def test_resolves_relative_link_paths_from_the_reviewed_build_directory(self):
+        self.change_map(self.map_text.replace(str(self.image.parent) + "/", "./"))
+        report = self.inspect()
+        self.assertEqual(report["build_output"], str(self.image))
+        self.assertEqual(set(report["inputs"]), {str(self.obj), str(self.archive)})
+        self.policy["build_directory"] = str(self.image.parent / "wrong-directory")
+        with self.assertRaisesRegex(DistributionError, "map output or architecture differs"):
+            self.inspect()
+
+    def test_resolves_symbolic_directories_before_parent_components(self):
+        root = self.image.parent
+        destination = root / "other" / "subdirectory"
+        destination.mkdir(parents=True)
+        (destination.parent / self.obj.name).write_bytes(b"different object")
+        (root / "alias").symlink_to(destination, target_is_directory=True)
+        self.change_map(self.map_text.replace(str(self.obj), "alias/../" + self.obj.name))
+        with self.assertRaisesRegex(DistributionError, "unreviewed link inputs: .*other/main"):
+            self.inspect()
+
+    def test_requires_matching_policy_map_and_image(self):
+        with self.assertRaisesRegex(DistributionError, "policy digest differs"):
+            self.inspect(pin="0" * 64)
+        self.link_map.write_text(self.map_text.replace("_unused", "_replaced"))
+        with self.assertRaisesRegex(DistributionError, "map differs from the reviewed digest"):
+            self.inspect()
+        self.change_map(self.map_text)
+        self.image.write_bytes(self.image.read_bytes() + b"different bytes")
+        with self.assertRaisesRegex(DistributionError, "link file differs from the reviewed digest"):
+            self.inspect()
+        self.policy["image_sha256"] = digest(self.image.read_bytes())
+        self.change_map(self.map_text.replace("# Arch: arm64", "# Arch: x86_64"))
+        with self.assertRaisesRegex(DistributionError, "map output or architecture differs"):
+            self.inspect()
+        self.policy["target"] = "x86_64-apple-darwin"
+        with self.assertRaisesRegex(DistributionError, "target-native Mach-O"):
+            self.inspect()
+
+    def test_rejects_out_of_range_object_indices_and_truncated_maps(self):
+        self.change_map(self.map_text.replace("[  2] ___gmpz_add", "[  4] ___gmpz_add"))
+        with self.assertRaisesRegex(DistributionError, "unknown object"):
+            self.inspect()
+        self.change_map(self.map_text.split("# Symbols:")[0])
+        with self.assertRaisesRegex(DistributionError, "missing live link map symbol table"):
+            self.inspect()
 
 
 class PackageTests(unittest.TestCase):
