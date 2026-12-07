@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e0334ad6.js";
+            window.path_to_searchindex_js = "../searchindex-5c935232.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -724,6 +724,21 @@ actual graph, dependency caches and root metadata before submission. The
 comparison borrows those exact allocations. Successful binding moves them
 into <code>AcceptedProgram</code> without re-decoding.</p>
 </blockquote>
+<h3 id="embedded-evidence-in-raw-qirf"><a class="header" href="#embedded-evidence-in-raw-qirf">Embedded evidence in raw QIRF</a></h3>
+<p>An embedded circuit specification may reference the same circuit as its
+implementation. That comparison establishes reflexive equality only. A claim
+about an independently specified operator requires a separate specification,
+such as a caller-supplied exact matrix checked against the original artifact.</p>
+<p>Implementation and specification names serve as producer labels. The checker
+binds them and the retained source identities to the artifact and checks the
+reconstructed operators. The CLI reports the checks performed. An origin or
+library Meaning claim needs its own checked binding to a specification.</p>
+<p>Raw circuit steps may apply an adjoint or either control polarity to a checked
+dependency. The checker validates the referenced operator and the selected
+axes, and the circuit gives those flags their exact adjoint and controlled
+semantics. The source language’s Applicable, Adjointable and Controllable
+judgments apply to source descriptions and uses. Raw checking verifies the
+submitted circuit within its finite profile.</p>
 <h2 id="the-contract-view"><a class="header" href="#the-contract-view">The contract view</a></h2>
 <p>The contract view describes a contract request together with the graphs that
 the request concerns.</p>
