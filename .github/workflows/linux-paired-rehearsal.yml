@@ -13,9 +13,9 @@ jobs:
     name: Build and rehearse the native Linux x86_64 pair
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    env:
-      WORK: ${{ runner.temp }}/linux-paired-rehearsal
     steps:
+      - name: Set the rehearsal directory
+        run: printf 'WORK=%s/linux-paired-rehearsal\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
