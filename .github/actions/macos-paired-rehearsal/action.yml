@@ -1,0 +1,141 @@
+name: macOS paired installer rehearsal
+description: Build a native Qleisli pair and exercise the unsigned installer payload
+inputs:
+  target:
+    description: Expected native Rust target triple of the rehearsal host
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Prepare the native rehearsal
+      shell: bash
+      env:
+        REHEARSAL_TARGET: ${{ inputs.target }}
+      run: |
+        case "$(uname -m)" in
+          arm64) target=aarch64-apple-darwin ;;
+          x86_64) target=x86_64-apple-darwin ;;
+          *) exit 1 ;;
+        esac
+        test "$target" = "$REHEARSAL_TARGET"
+        work="$RUNNER_TEMP/macos-paired-rehearsal"
+        mkdir -p "$work"/{evidence,gmp,output,stage}
+        deployment="$(sw_vers -productVersion)"
+        source_commit="$(git rev-parse HEAD)"
+        printf 'QLEISLI_MAC_REHEARSAL=%s\nQLEISLI_MAC_TARGET=%s\nMACOSX_DEPLOYMENT_TARGET=%s\nQLEISLI_MAC_SOURCE=%s\n' \
+          "$work" "$target" "$deployment" "$source_commit" >> "$GITHUB_ENV"
+        printf 'source_commit=%s\nworkflow_commit=%s\nrun_id=%s\nrun_attempt=%s\n' \
+          "$source_commit" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+          > "$work/evidence/run-context.txt"
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: '1.99.1'
+    - name: Prepare pinned GMP for the native checker
+      shell: bash
+      run: |
+        work="$QLEISLI_MAC_REHEARSAL"
+        curl --disable --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
+          --output "$work/gmp-6.3.0.tar.xz" https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+        printf '%s  %s\n' a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 \
+          "$work/gmp-6.3.0.tar.xz" | shasum -a 256 -c -
+        tar -xJf "$work/gmp-6.3.0.tar.xz" -C "$work"
+        (
+          cd "$work/gmp"
+          ../gmp-6.3.0/configure --disable-shared --enable-static --with-pic --prefix="$work/gmp-install"
+          make -j"$(sysctl -n hw.ncpu)"
+          make check -j"$(sysctl -n hw.ncpu)"
+          make install
+        ) > "$work/evidence/gmp-build.log" 2>&1 || { tail -80 "$work/evidence/gmp-build.log"; exit 1; }
+        lean_prefix="$(cd lean-kernel && lean --print-prefix)"
+        test -f "$lean_prefix/lib/libgmp.a"
+        cp "$work/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
+        {
+          cmp "$work/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
+          shasum -a 256 "$work/gmp-6.3.0.tar.xz" "$work/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
+        } > "$work/evidence/gmp-inputs.txt"
+    - name: Build the v0.3.2 native compiler and checker
+      shell: bash
+      run: |
+        work="$QLEISLI_MAC_REHEARSAL"
+        (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$work/evidence/lean-build.log" 2>&1 \
+          || { tail -80 "$work/evidence/lean-build.log"; exit 1; }
+        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) \
+          | tee "$work/evidence/lean-audit.log"
+        install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$work/stage/"
+        checker="$work/stage/qleisli-kernel"
+        nm -U "$checker" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }' \
+          > "$work/evidence/gmp-checker-symbols.txt"
+        QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -f %z "$checker")" \
+          QLEISLI_PACKAGED_KERNEL_SHA256="$(shasum -a 256 "$checker" | cut -d ' ' -f 1)" \
+          cargo +1.99.1 build --locked --release --bin qleisli --features packaged-kernel \
+          2>&1 | tee "$work/evidence/rust-build.log"
+        install -m 0755 target/release/qleisli "$work/stage/"
+        {
+          git rev-parse HEAD HEAD^{tree}
+          uname -smr
+          sw_vers
+          xcrun --show-sdk-version
+          rustc +1.99.1 --version --verbose
+          (cd lean-kernel && lean --version)
+          shasum -a 256 "$work/stage/"*
+          otool -L "$work/stage/"*
+          otool -l "$work/stage/"*
+        } > "$work/evidence/build-and-macho.txt"
+        python3 - "$work/stage/qleisli" "$checker" <<'PYLINK' > "$work/evidence/deployment.json"
+        import json
+        import os
+        from pathlib import Path
+        import re
+        import subprocess
+        import sys
+
+        def version(value):
+            fields = tuple(map(int, value.split(".")))
+            return fields + (0,) * (3 - len(fields))
+
+        deployment = os.environ["MACOSX_DEPLOYMENT_TARGET"]
+        images = {}
+        for name in sys.argv[1:]:
+            source = Path(name)
+            commands = subprocess.check_output(["otool", "-l", source], text=True)
+            values = re.findall(r"(?m)^\s*minos ([0-9]+(?:\.[0-9]+){1,2})\s*$", commands)
+            if len(values) != 1 or version(values[0]) > version(deployment):
+                raise SystemExit(f"{source.name}: invalid minimum macOS version for rehearsal {deployment}: {values}")
+            images[source.name] = values[0]
+        if version(images["qleisli-kernel"]) != version(deployment):
+            raise SystemExit("Lean checker did not use the declared rehearsal deployment target")
+        print(json.dumps({"runner_deployment_target": deployment, "image_minimum_macos": images}, indent=2))
+        PYLINK
+        if otool -L "$checker" | grep -E 'libgmp.*\.dylib'; then
+          echo 'The checker must use the staged static GMP input in this rehearsal.' >&2
+          exit 1
+        fi
+    - name: Verify the unsigned installer from its extracted paired payload
+      shell: bash
+      run: |
+        work="$QLEISLI_MAC_REHEARSAL"
+        lean_prefix="$(cd lean-kernel && lean --print-prefix)"
+        python3 scripts/check_paired_checker.py --cli "$work/stage/qleisli" --checker "$work/stage/qleisli-kernel"
+        python3 scripts/rehearse_macos_pkg.py --target "$QLEISLI_MAC_TARGET" \
+          --cli "$work/stage/qleisli" --checker "$work/stage/qleisli-kernel" --output-directory "$work/output" \
+          --notice "$lean_prefix/LICENSE" --notice "$lean_prefix/LICENSES" --gmp-source "$work/gmp-6.3.0" \
+          > "$work/evidence/rehearsal.json"
+        python3 - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+        receipt = Path(os.environ["QLEISLI_MAC_REHEARSAL"]) / "evidence/rehearsal.json"
+        report = json.loads(receipt.read_bytes())
+        assert report["checkout_version"] == "0.3.2"
+        print(report["archive"])
+        print(report["first_use"])
+        PY
+    - name: Retain unsigned macOS rehearsal evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: development-macos-pair-${{ env.QLEISLI_MAC_TARGET }}-${{ env.QLEISLI_MAC_SOURCE }}-${{ github.run_attempt }}
+        path: |
+          ${{ env.QLEISLI_MAC_REHEARSAL }}/evidence/
+          ${{ env.QLEISLI_MAC_REHEARSAL }}/output/
+        if-no-files-found: warn
