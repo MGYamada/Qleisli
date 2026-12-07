@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Observe subprocesses and late-loaded native libraries during Linux
+  first use in an isolated network namespace (#497, #858, #860).
 - Rehearse deterministic Linux x86_64 paired archives and verify the
   extracted payload and its first use (#497, #858).
 - Verify the Linux x86_64 paired payload startup dependencies against the

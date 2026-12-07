@@ -4,10 +4,13 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import copy
+import errno
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
+import socket
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,6 +19,7 @@ from audit_linux_native import (
     EXECUTABLES, GMP_NAME, GMP_PATH, LOADER_NAME, RUNPATH, TARGET, audit,
     file_record, parse_elf, parse_startup, read_policy, run,
 )
+from audit_linux_runtime import RuntimeAudit, offline_network, trace_paths
 from check_distribution import DistributionError, File, digest, extract_checked, read_archive
 from rehearse_linux_package import LICENSES, REQUEST, capture_payload, rehearse, write_archive
 
@@ -73,6 +77,26 @@ class LinuxAuditParsingTests(unittest.TestCase):
         raw = json.dumps(policy).encode()
         with self.assertRaisesRegex(DistributionError, "invalid OS library identity"):
             read_policy(raw, digest(raw))
+
+
+class LinuxRuntimeParsingTests(unittest.TestCase):
+    def test_reads_successful_image_launches_and_file_backed_executable_mappings(self):
+        rows = [
+            'execve("/payload with spaces/bin/qleisli", ["qleisli"], 0x1 /* 5 vars */) = 0',
+            'execve("/path/does not exist", ["unused"], 0x1 /* 5 vars */) = -1 ENOENT (No such file or directory)',
+            'mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x3000',
+            'mmap(0x4000, 4096, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED, 3</lib/libdemo.so>, 0x1000) = 0x4000',
+            'mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, 4</etc/ld.so.cache>, 0) = 0x5000',
+            '--- SIGCHLD {si_signo=SIGCHLD} ---',
+        ]
+        self.assertEqual(trace_paths(rows), ({"/payload with spaces/bin/qleisli"}, {"/lib/libdemo.so"}))
+
+    def test_unresolved_native_images_are_refused(self):
+        for row in ('mmap(NULL, 4096, PROT_EXEC, MAP_PRIVATE, 3, 0) = 0x4000',
+                    'execveat(3</lib/libdemo.so>, "", ["a"], 0x1, AT_EMPTY_PATH) = 0',
+                    'mmap(NULL, 4096, PROT_READ|PROT_EXEC, MAP_PRIVATE, 3 <unfinished ...>'):
+            with self.subTest(row=row), self.assertRaises(DistributionError):
+                trace_paths([row])
 
 
 class LinuxPackageTests(unittest.TestCase):
@@ -133,7 +157,7 @@ class NativeStartupAuditTests(unittest.TestCase):
         (cls.root / "program.c").write_text(
             "extern int test_library(void);\nint main(void) { return test_library(); }\n", encoding="utf-8")
         baseline = cls.root / "baseline"
-        run(cls.cc, "baseline.c", "-Wl,--no-as-needed", "-lm", "-o", baseline, cwd=cls.root)
+        run(cls.cc, "baseline.c", "-Wl,--no-as-needed", "-lm", "-ldl", "-o", baseline, cwd=cls.root)
         elf = run(cls.readelf, "-W", "-h", "-l", "-d", baseline, cwd=cls.root)
         cls.loader, = map(Path, parse_elf(elf)["interpreter"])
         paths = parse_startup(run(cls.loader, "--list", baseline, cwd=cls.root, trace_loader=True))
@@ -188,6 +212,55 @@ class NativeStartupAuditTests(unittest.TestCase):
         self.assertEqual(set(report["startup"]), set(EXECUTABLES))
         self.assertTrue(all(report["startup"][name][GMP_NAME]["location"] == "payload" for name in EXECUTABLES))
 
+    @unittest.skipUnless(os.environ.get("QLEISLI_ONLINE_NETNS"), "requires the native offline test namespace")
+    def test_observes_a_late_library_and_the_kernel_child_without_network(self):
+        online_netns = os.environ["QLEISLI_ONLINE_NETNS"]
+        network = offline_network(online_netns)
+        with self.assertRaisesRegex(DistributionError, "fresh network namespace"):
+            offline_network(network["rehearsal_namespace"])
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as connection:
+            with self.assertRaises(OSError) as blocked:
+                connection.connect(("192.0.2.1", 443))
+            self.assertEqual(blocked.exception.errno, errno.ENETUNREACH)
+        late_source = self.payload.parent / "late.c"
+        late_source.write_text(
+            "#include <dlfcn.h>\n#include <unistd.h>\n"
+            "int main(int argc, char **argv) {\n"
+            "    if (argc != 3 || !dlopen(argv[1], RTLD_NOW)) return 1;\n"
+            "    execl(argv[2], argv[2], (char *)0);\n"
+            "    return 2;\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        self.policy["gmp"] = None
+        (self.payload / GMP_PATH).unlink()
+        cli, checker = (self.payload / name for name in EXECUTABLES)
+        run(self.cc, late_source, "-ldl", "-o", cli, cwd=self.root)
+        run(self.cc, "baseline.c", "-o", checker, cwd=self.root)
+        native = self.run_audit()
+        library = self.libraries["libm.so.6"]
+        self.assertTrue(all("libm.so.6" not in deps for deps in native["startup"].values()))
+        runtime = RuntimeAudit(self.payload, native, self.policy, self.payload.parent, online_netns)
+        command = [cli, library["path"], checker]
+        options = dict(cwd=self.payload, env={"LC_ALL": "C"}, capture_output=True, timeout=30)
+        result = runtime("case", command, **options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        observation = runtime.report()["operations"]["case"]
+        self.assertEqual([entry["path"] for entry in observation["executed"]], list(EXECUTABLES))
+        self.assertIn(dict(library, location="os-baseline"), observation["mapped"])
+
+        policy_without_libm = copy.deepcopy(self.policy)
+        del policy_without_libm["os_libraries"]["libm.so.6"]
+        rejected = RuntimeAudit(self.payload, native, policy_without_libm, self.payload.parent, online_netns)
+        with self.assertRaisesRegex(DistributionError, "outside the payload and reviewed OS baseline"):
+            rejected("undeclared-library", command, **options)
+        different_bytes = copy.deepcopy(self.policy)
+        different_bytes["os_libraries"]["libm.so.6"]["sha256"] = "a" * 64
+        rejected = RuntimeAudit(self.payload, native, different_bytes, self.payload.parent, online_netns)
+        with self.assertRaisesRegex(DistributionError, "runtime file bytes differ"):
+            rejected("different-bytes", command, **options)
+
+    @unittest.skipUnless(os.environ.get("QLEISLI_ONLINE_NETNS"), "requires the native offline test namespace")
     def test_failed_first_use_leaves_no_archive_in_output_directory(self):
         source = self.payload.parent / "source"
         output = self.payload.parent / "output"
@@ -208,7 +281,12 @@ class NativeStartupAuditTests(unittest.TestCase):
         cli_hash, kernel_hash = (file_record(self.payload / name)[0]["sha256"] for name in EXECUTABLES)
         with patch("rehearse_linux_package.clean_candidate", return_value={"commit": "a" * 40}):
             with self.assertRaisesRegex(ValueError, "native response protocol"):
-                rehearse(source, self.payload, output, raw, digest(raw), cli_hash, kernel_hash)
+                rehearse(source, self.payload, output, raw, digest(raw), cli_hash, kernel_hash,
+                         online_netns=os.environ["QLEISLI_ONLINE_NETNS"])
+        self.assertEqual(list(output.iterdir()), [])
+        with self.assertRaisesRegex(DistributionError, "fresh network namespace"):
+            rehearse(source, self.payload, output, raw, digest(raw), cli_hash, kernel_hash,
+                     online_netns=os.readlink("/proc/self/ns/net"))
         self.assertEqual(list(output.iterdir()), [])
 
     def test_audits_the_startup_closure_for_a_payload_without_a_shared_gmp(self):

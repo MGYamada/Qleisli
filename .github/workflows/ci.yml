@@ -73,7 +73,16 @@ jobs:
         run: |
           cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
           python3 scripts/test_check_distribution.py
-          python3 scripts/test_audit_linux_native.py
+      - name: Audit Linux runtime files inside an offline network namespace
+        run: |
+          if ! command -v strace >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends strace
+          fi
+          online_netns="$(readlink /proc/self/ns/net)"
+          sudo --non-interactive unshare --net -- setpriv \
+            --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+            env QLEISLI_ONLINE_NETNS="$online_netns" python3 scripts/test_audit_linux_native.py
       - name: Retain preflight results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
