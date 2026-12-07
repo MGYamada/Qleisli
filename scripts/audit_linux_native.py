@@ -97,8 +97,13 @@ def inventory(root):
     return files, images
 
 
-def run(*command, cwd):
-    result = subprocess.run(command, cwd=cwd, env={"PATH": os.defpath, "LC_ALL": "C"},
+def run(*command, cwd, trace_loader=False):
+    env = {"PATH": os.defpath, "LC_ALL": "C"}
+    if trace_loader:
+        # Older glibc needs the trace option to initialize whether the
+        # executable itself appears in the loader's dependency listing.
+        env["LD_TRACE_LOADED_OBJECTS"] = "1"
+    result = subprocess.run(command, cwd=cwd, env=env,
                             capture_output=True, text=True, timeout=30, check=False)
     require(result.returncode == 0 and not result.stderr,
             f"{Path(command[0]).name} failed or reported a diagnostic: {result.stderr.strip()}")
@@ -154,7 +159,7 @@ def parse_startup(text):
         value = match[1]
         # glibc can list the kernel-supplied virtual object without a name.
         if value in (None, "linux-vdso.so.1"):
-            require(not seen_vdso, "multiple virtual dynamic loader entries")
+            require(not seen_vdso, f"multiple virtual dynamic loader entries: {text!r}")
             seen_vdso = True
             continue
         name, separator, path = value.partition(" => ")
@@ -199,7 +204,7 @@ def audit(root, raw_policy, expected_digest, *, readelf="readelf"):
     bound_os_file(LOADER_NAME, loader, libraries)
     startup = {}
     for name in EXECUTABLES:
-        paths = parse_startup(run(loader, "--list", root / name, cwd=root))
+        paths = parse_startup(run(loader, "--list", root / name, cwd=root, trace_loader=True))
         required = {LOADER_NAME, *declared[name]["needed"]}
         require(required <= paths.keys(), f"{name}: dynamic loader omitted a declared dependency")
         if policy["gmp"]:

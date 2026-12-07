@@ -92,7 +92,7 @@ class NativeStartupAuditTests(unittest.TestCase):
         run(cls.cc, "baseline.c", "-Wl,--no-as-needed", "-lm", "-o", baseline, cwd=cls.root)
         elf = run(cls.readelf, "-W", "-h", "-l", "-d", baseline, cwd=cls.root)
         cls.loader, = map(Path, parse_elf(elf)["interpreter"])
-        paths = parse_startup(run(cls.loader, "--list", baseline, cwd=cls.root))
+        paths = parse_startup(run(cls.loader, "--list", baseline, cwd=cls.root, trace_loader=True))
         cls.libraries = {name: {"path": str(path.resolve()), "sha256": file_record(path.resolve())[0]["sha256"]}
                          for name, path in paths.items()}
 
