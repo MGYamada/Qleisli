@@ -8,7 +8,6 @@ use super::super::types::Stage;
 use super::*;
 use crate::frontend::diagnostic::{ControlFlowBoundary, QuantumOwnershipBoundary};
 use crate::ir::Effect;
-use std::borrow::Cow;
 
 // These explanations are attached only after an existing rejection. They do
 // not select a physical operation, inspect arguments or change acceptance.
@@ -75,13 +74,12 @@ struct PatternBinding<'a, 'ast> {
 }
 impl BindingContext<Pattern> for PatternBinding<'_, '_> {
     type Value = Ty;
-    type Size = Linear;
     type Error = SourceError;
     fn linear(&self, value: &Ty) -> bool {
         value.linear()
     }
-    fn pattern_type<'v>(&self, value: &'v Ty) -> Cow<'v, Ty> {
-        Cow::Borrowed(value)
+    fn matches_shape(&self, value: &Ty, arity: usize) -> bool {
+        value.pattern_fields(arity).is_some()
     }
     fn consume_fields(&mut self, value: Ty) -> Vec<Ty> {
         match value.kind {
@@ -102,7 +100,7 @@ impl BindingContext<Pattern> for PatternBinding<'_, '_> {
     fn duplicate_error(&self, span: Span) -> SourceError {
         SourceError::new("binding", span, "duplicate name in binding pattern")
     }
-    fn shape_error(&self, span: Span, arity: usize, value: &Ty, actual: &Ty) -> SourceError {
+    fn shape_error(&self, span: Span, arity: usize, value: &Ty) -> SourceError {
         let help = if value
             .quantum_basis()
             .and_then(Ty::tuple_fields)
@@ -118,12 +116,12 @@ impl BindingContext<Pattern> for PatternBinding<'_, '_> {
             if arity == 0 {
                 format!(
                     "empty pattern requires ordinary Unit, found `{}`",
-                    actual.display(Stage::Runtime)
+                    value.display(Stage::Runtime)
                 )
             } else {
                 format!(
                     "tuple pattern requires a tuple value with the same immediate arity: expected a tuple of {arity} immediate fields, found `{}`{help}",
-                    actual.display(Stage::Runtime)
+                    value.display(Stage::Runtime)
                 )
             },
         )
