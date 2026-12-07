@@ -1,185 +1,46 @@
-name: Specification and implementation checks
+name: Qleisli manual macOS installer rehearsal
+run-name: Unsigned macOS rehearsal at ${{ inputs.candidate }}
 
 on:
-  push:
-    branches-ignore: [gh-pages]
-    tags: ['v*']
-  pull_request:
   workflow_dispatch:
     inputs:
-      completion_pr:
-        description: Optional PR number for cumulative size checks on its exact head
-        type: string
-      release_base:
-        description: Optional reviewed commit for continuity checks
-        type: string
-      pages_release:
-        description: Promote an already qualified site on main (RUN_ID:ATTEMPT)
+      candidate:
+        description: Full reviewed Qleisli v0.3.2 source commit
+        required: true
         type: string
 
 permissions:
   contents: read
-  pull-requests: read
 
-# Only supersede obsolete branch/PR checks. Keep tags and dispatches independent.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
-  cancel-in-progress: true
-
-env:
-  CARGO_PROFILE_DEV_DEBUG: '0'
-  CARGO_PROFILE_TEST_DEBUG: '0'
-  CARGO_INCREMENTAL: '0'
-
-# Eight existing check names, each backed by real work. All start in parallel.
-# The longest dependent path is 9 + 4 minutes. Full replay is local only.
 jobs:
-  changes:
-    name: distribution
-    runs-on: ubuntu-latest
-    timeout-minutes: 9
+  native-macos-rehearsal:
+    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/release/v032-macos-rehearsal-driver'
+    name: Native rehearsal (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
     env:
-      GH_TOKEN: ${{ github.token }}
+      REHEARSAL_COMMIT: ${{ inputs.candidate }}
     steps:
+      - name: Validate the source selection
+        shell: bash
+        run: '[[ "$REHEARSAL_COMMIT" =~ ^[a-f0-9]{40}$ ]]'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          ref: ${{ inputs.candidate }}
           persist-credentials: false
-      - name: Reject oversized PRs
-        run: python3 scripts/check_pr_size.py --report "$RUNNER_TEMP/pr-size.json"
-      - name: Bound fixture totals and PR growth
-        run: python3 scripts/check_fixture_budget.py --hosted --report "$RUNNER_TEMP/fixture-budget.json"
-      - name: Reject new fixtures without rooted consumer references
-        run: python3 scripts/check_fixture_references.py --hosted
-      - name: Run shared CI preflight
-        id: ci-preflight
-        run: python3 scripts/ci_profiles.py --checks ci-preflight --output "$RUNNER_TEMP/ci-preflight"
-      - name: Record the exact commit and comparison base
-        id: select
-        run: python3 scripts/ci_profiles.py --report "$RUNNER_TEMP/ci-selection.json" --smoke
-      - name: Verify constitutional records and event-base continuity
-        env:
-          CONSTITUTION_BASE: ${{ steps.select.outputs.base }}
+      - name: Verify the reviewed source and version
+        shell: bash
         run: |
-          base_args=()
-          if [[ -n "$CONSTITUTION_BASE" ]]; then base_args=(--base-ref "$CONSTITUTION_BASE"); fi
-          python3 scripts/check_constitution.py "${base_args[@]}"
-          python3 scripts/check_schema_registry.py --source-only
-          python3 scripts/check_initial_guarantees.py
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-      - name: Check package inventory and distribution policy
-        run: |
-          cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
-          python3 scripts/test_check_distribution.py
-      - name: Retain preflight results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ci-preflight-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/ci-selection.json
-            ${{ runner.temp }}/pr-size.json
-            ${{ runner.temp }}/fixture-budget.json
-            ${{ runner.temp }}/ci-preflight/
-            ${{ runner.temp }}/package-files.txt
-          if-no-files-found: error
-
-  check-rust:
-    name: rust
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-          components: rustfmt clippy
-      - run: cargo +1.99.1 fmt --check
-      - run: cargo +1.99.1 clippy --locked --lib --bins -- -D warnings
-      - run: cargo +1.99.1 test --locked --lib --test parser
-
-  check-rust-msrv:
-    name: rust-msrv
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.85.0'
-      - run: cargo +1.85.0 check --locked --lib --bins
-
-  check-macos-source:
-    name: macos-source
-    runs-on: macos-latest
-    timeout-minutes: 7
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.85.0'
-      - run: cargo +1.85.0 test --locked --lib source_file::tests
-
-  check-interop:
-    name: interop
-    runs-on: ubuntu-latest
-    timeout-minutes: 7
-    env:
-      JULIA_LOAD_PATH: '@:@stdlib'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: python3 scripts/test_python_host.py
-      - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v2
-        with:
-          version: '1.13.1'
-      - name: Instantiate the isolated Julia reference environment
-        run: julia --startup-file=no --project=julia -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
-      - name: Test Julia mathematical reference implementations
-        run: julia --startup-file=no --project=julia julia/test/runtests.jl
-
-  check-qptl:
-    name: lean
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
-        with:
-          lake-package-directory: qptl
-          # Fetch only the actual imports in the next step.
-          auto-config: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'false'
-          build: 'false'
-          test: 'false'
-      - name: Build QPTL proofs and run tactic regressions
-        working-directory: qptl
-        run: |
-          python3 ../scripts/fetch_mathlib.py QPTL QPTL.lean QPTLTests QPTLTests.lean
-          lake build
-          lake test
-          lake env python3 test_audit.py
-
-  check-lean-kernel:
-    name: lean-kernel
-    runs-on: ubuntu-latest
-    timeout-minutes: 13
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
+          test "$(git rev-parse HEAD)" = "$REHEARSAL_COMMIT"
+          python3 -c 'import tomllib; assert tomllib.load(open("Cargo.toml", "rb"))["package"]["version"] == "0.3.2"'
       - run: python3 scripts/check_lean_kernel.py
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
         with:
@@ -189,174 +50,6 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
-      - name: Compile and audit the Lean library and entry point without native linking
-        working-directory: lean-kernel
-        run: |
-          lake build QleisliKernel +Main
-          lake env lean -DwarningAsError=true Audit.lean
-      - name: Exercise exact scalar arithmetic and source diagnostics
-        working-directory: lean-kernel
-        run: |
-          scalar="tests/fixtures/rinf_scalar/Conformance.lean"
-          producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
-          fixture="../tests/fixtures/source_evidence_v031"
-          product_version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
-          case "$product_version" in
-            0.3.1) ;;
-            0.3.2)
-              replay=$(mktemp -d)
-              trap 'rm -r -- "$replay"' EXIT
-              cp "$fixture"/{Qlirgo.toml,main.qli,bridge.qli,leaf.qli,main.qirf} "$replay/"
-              cp ../tests/fixtures/source_evidence_v032/{main.qlr,refusal.txt} "$replay/"
-              fixture="$replay"
-              ;;
-            *) printf 'Missing source-evidence diagnostic fixture for Qleisli %s\n' "$product_version" >&2; exit 1 ;;
-          esac
-          lake env lean -DwarningAsError=true --run "../$scalar"
-          lake env lean -DwarningAsError=true --run "../$producer" "$fixture" | cmp - "$fixture/refusal.txt"
-        shell: bash
-
-  check-docs:
-    name: docs
-    timeout-minutes: 5
-    outputs:
-      book_artifact: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/macos-paired-rehearsal
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/install-mdbook
-      - name: Run shared book checks and retain results
-        id: book
-        uses: ./.github/actions/source-check
-        with:
-          group: book
-      - name: Retain the rendered book for review
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
-          path: target/mdbook/
-          include-hidden-files: true
-          if-no-files-found: error
-
-  deploy-pages:
-    if: >-
-      github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&
-      (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.pages_release != ''))
-    needs: [changes, check-docs]
-    timeout-minutes: 4
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # Mirror the generated site to gh-pages.
-      actions: read # Read approved release artifacts from the selected tag run.
-      pages: write
-      id-token: write
-    concurrency:
-      group: github-pages
-      queue: max
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Check that this run still builds the tip of main
-        id: source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
-      - name: Check out the Pages composer at the book commit
-        if: steps.source.outputs.current == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Download the checked main Book from this build
-        if: steps.source.outputs.current == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: ${{ needs.check-docs.outputs.book_artifact }}
-          path: ${{ runner.temp }}/main-book
-      - name: Select the qualified tag run and attempt
-        if: steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch'
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PAGES_RELEASE: ${{ inputs.pages_release }}
-        run: python3 scripts/pages_release_input.py "$PAGES_RELEASE" --github-output "$GITHUB_OUTPUT"
-      - name: Download the qualified versioned site
-        if: steps.release.outputs.run_id != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ${{ steps.release.outputs.site_name }}
-          run-id: ${{ steps.release.outputs.run_id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/promotion-site
-      - name: Download the matching release gate report
-        if: steps.release.outputs.run_id != ''
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ${{ steps.release.outputs.readiness_name }}
-          run-id: ${{ steps.release.outputs.run_id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/promotion-readiness
-      - name: Compose the main Book with retained release sites
-        if: steps.source.outputs.current == 'true'
-        id: site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PAGES_RELEASE: ${{ inputs.pages_release }}
-        run: |
-          release_args=()
-          if [[ -n "$PAGES_RELEASE" ]]; then
-            release="$RUNNER_TEMP/promotion-site/v0.3.1"
-            digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
-              --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
-            release_args=(--release "$release" --release-manifest-sha256 "$digest")
-          fi
-          mirror="$RUNNER_TEMP/pages-mirror"
-          git init --initial-branch=gh-pages "$mirror"
-          git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          gh auth setup-git
-          previous=$(git -C "$mirror" ls-remote origin refs/heads/gh-pages)
-          if [[ -n "$previous" ]]; then
-            git -C "$mirror" fetch --depth=1 origin refs/heads/gh-pages
-            git -C "$mirror" switch --no-track -C gh-pages FETCH_HEAD
-          fi
-          python3 scripts/assemble_release_site.py compose \
-            --book "$RUNNER_TEMP/main-book" --retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"
-          # Preserve hidden files such as the retained Book's .nojekyll.
-          tar -cf "$RUNNER_TEMP/artifact.tar" -C "$RUNNER_TEMP/site" .
-          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
-      - name: Upload the complete Pages archive
-        if: steps.site.outputs.ready == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/artifact.tar
-          retention-days: 1
-          if-no-files-found: error
-      - name: Mirror the composed archive to gh-pages
-        if: steps.site.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          payload="$RUNNER_TEMP/pages-payload"
-          mkdir "$payload"
-          tar -xf "$RUNNER_TEMP/artifact.tar" -C "$payload"
-          mirror=(git -C "$payload" --git-dir="$RUNNER_TEMP/pages-mirror/.git" --work-tree="$payload")
-          "${mirror[@]}" add --force --all
-          if ! "${mirror[@]}" diff --cached --quiet; then
-            "${mirror[@]}" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m "Build book from $GITHUB_SHA"
-            "${mirror[@]}" push origin HEAD:refs/heads/gh-pages
-          fi
-      - name: Deploy the same archive to GitHub Pages
-        if: steps.site.outputs.ready == 'true'
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+          target: ${{ matrix.target }}
