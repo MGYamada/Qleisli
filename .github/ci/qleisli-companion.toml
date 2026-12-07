@@ -27,3 +27,16 @@ linter = "qlilint"
 "rust/qlilint" = "a73a71c5a713338896c00202f7dcef1453ecc2fe54521aeeea04f6081331a083"
 "rust/qlifmt" = "821fd4ee1d46424d62bfda7857fb7bdee7cb70da70a445ad96cb31f837322594"
 "rust/qlidoc" = "96c787a2526bcab1f04ba07ce6f62e836939449c53c18bf68fb8fa67afe43206"
+
+# Pre-publication source-linked inputs for the ordinary v0.3.2 audit.
+# The four locks are verified before Cargo is linked to the same-run support crate.
+[support-pair."0.3.2"]
+version = "0.3.2"
+commit = "a51fe8c956669790ba9813d376736633f9774159"
+linter = "qlilint"
+
+[support-pair."0.3.2".locks]
+"." = "3d46619cc7ee9a1b1542b1dcfdadda924a452e7bcd42ee3fa18d74b5f6d40f2a"
+"rust/qlilint" = "a815b1f2b91c781070cdaf8d7bd94bd72841151b384f73f1bc56efd013d1d7ca"
+"rust/qlifmt" = "7d6c6924a1e230760f697fdffd5dd4cf7d978a4c071c991268a070322aee0ec5"
+"rust/qlidoc" = "dd73b4b569d6fabfdd65ea9937af04d1ea15bfde0d2c36f917bc0161fd4a9d62"
