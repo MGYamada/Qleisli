@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Test Nat-indexed QFT induction, exact Fourier coefficients and projected
+  compiler specializations in an isolated Lean experiment (#884, #888).
 - Poll native checker pipes only after an exchange pass makes no progress,
   with the same byte and time limits (#714).
 - Resolve the Python client's CLI path once and use the POSIX system search
