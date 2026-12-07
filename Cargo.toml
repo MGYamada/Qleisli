@@ -53,6 +53,9 @@ exclude = [
 name = "qleisli"
 path = "src/lib.rs"
 
+[features]
+packaged-kernel = []
+
 [dependencies]
 toml = { version = "=0.8.23", default-features = false, features = ["parse"] }
 toml_edit = { version = "=0.22.27", default-features = false, features = ["parse"] }

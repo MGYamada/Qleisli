@@ -599,20 +599,9 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
 }
 
 fn kernel_path(options: &Options) -> Result<PathBuf> {
-    options
-        .kernel
-        .clone()
-        .or_else(|| {
-            std::env::var_os("QLEISLI_KERNEL")
-                .filter(|p| !p.is_empty())
-                .map(PathBuf::from)
-        })
-        .ok_or_else(|| {
-            Failure::new(
-                "kernel",
-                "select the matching Lean checker with --lean-kernel=PATH or QLEISLI_KERNEL",
-            )
-        })
+    Ok(native::Kernel::select_executable(
+        options.kernel.as_deref(),
+    )?)
 }
 fn finite_kernel(
     options: &Options,
