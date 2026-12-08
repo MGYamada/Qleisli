@@ -93,9 +93,12 @@ def coefficient_probes(kernel, execute):
         ("forward", 1, "1 66 1 0", 0, "coefficient-checked", ("R_infty", "membership")),
         ("noncanonical", 1, "01 66 1 0", 1, "error", ("format",)),
         ("exponent-capacity", 1, "1 1000001 1 0", 1, "error", ("limit",)),
+        ("last-canonical-word", 1, f"{2**64 - 1} 66 1 0", 0, "coefficient-checked", ("R_infty", "membership")),
+        ("first-canonical-wide", 1, f"{2**64 + 1} 66 1 0", 0, "coefficient-checked", ("R_infty", "membership")),
         ("reflected-65-bit", 1, reflected, 0, "coefficient-checked", ("R_infty", "membership")),
         ("signed-131-bit", 1, beyond_word, 0, "coefficient-checked", ("R_infty", "membership")),
-        ("reflected-outside-r3", 0, reflected, 1, "error", ("coefficient_domain",)),
+        ("word-outside-r3", 0, "1 66 1 0", 1, "error", ("coefficient_domain",)),
+        ("reflected-r3-word-limit", 0, reflected, 1, "error", ("limit",)),
     ]
     results = {}
     failures = []

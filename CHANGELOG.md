@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Check a paired v0.3.2 payload's selected inverse and exact wide coefficient
   admission before candidate qualification (#823).
+- Replay candidate wide R∞ inspection on the native request format and prove
+  exact byte binding and retained R₃ and inclusion behavior (#823, #458).
 - Prove that finite-level membership of a canonical sparse scalar is
   equivalent to its reduced support fitting the requested level (#825).
 - Classify all unit-modulus dyadic cyclotomic scalars and prove that the
