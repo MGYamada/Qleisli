@@ -12,8 +12,6 @@ resolver = "3"
 
 [dependencies]
 qleisli-gmp = { path = "backend", features = ["allocation-counts"] }
-
-[dev-dependencies]
 qleisli = { path = "../.." }
 
 [lints.rust]
