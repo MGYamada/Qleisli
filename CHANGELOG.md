@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check a paired v0.3.2 payload's selected inverse and exact wide coefficient
+  admission before candidate qualification (#823).
 - Prove that finite-level membership of a canonical sparse scalar is
   equivalent to its reduced support fitting the requested level (#825).
 - Classify all unit-modulus dyadic cyclotomic scalars and prove that the
@@ -38,6 +40,8 @@ development milestones from the scope of their evidence.
   Pages payload (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
+- Prove the GMP pilot's shifted comparison relation and bit-width bound,
+  replay mixed-width merges and synchronize the pilot Cargo lock (#823).
 - Exercise pre-dispatch phase compatibility with separate native word and
   wide peers that report the same product version (#700, #823).
 - Prove the wide phase peer profile check preserves exact bytes and separates

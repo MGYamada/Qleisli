@@ -8,6 +8,41 @@ namespace QleisliKernel.RInfScalar.WidePhase
 
 open WideWire
 
+/-- The pilot can compare a coarser phase by shifting just its numerator, as the
+    GMP shim does. The comparison uses the same exact order as the Lean kernel. -/
+theorem order_compare_shifted (left right : Phase) (aligned : left.exponent ≤ right.exponent) :
+    phaseOrder left right =
+      compare (left.numerator <<< (right.exponent - left.exponent)) right.numerator := by
+  rw [phase_order_exact, Nat.shiftLeft_eq]
+  have scale : left.numerator * 2 ^ right.exponent =
+      (left.numerator * 2 ^ (right.exponent - left.exponent)) * 2 ^ left.exponent := by
+    rw [Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel aligned]
+  rw [scale]
+  simp [Nat.compare_eq_ite_lt, Nat.mul_lt_mul_right (Nat.two_pow_pos left.exponent)]
+
+/-- If the left operand has the finer denominator, swapping operands and
+    reversing the GMP result gives its original exact order. -/
+theorem order_compare_shifted_reversed (left right : Phase) (aligned : right.exponent ≤ left.exponent) :
+    phaseOrder left right =
+      (compare (right.numerator <<< (left.exponent - right.exponent)) left.numerator).swap := by
+  rw [← order_compare_shifted right left aligned, phaseOrder_swap]
+
+/-- A shift taken after equal leading positions fits within the bit length of
+    the unshifted operand. This also bounds the narrow path's word shift. -/
+theorem comparison_shift_fits (left right : Phase) (leftNonzero : left.numerator ≠ 0)
+    (aligned : left.exponent ≤ right.exponent)
+    (leading : (left.numerator.log2 : Int) + 1 - left.exponent =
+      (right.numerator.log2 : Int) + 1 - right.exponent) :
+    right.exponent - left.exponent < right.numerator.log2 + 1 ∧
+      left.numerator <<< (right.exponent - left.exponent) < 2 ^ (right.numerator.log2 + 1) := by
+  have widths : left.numerator.log2 + 1 + (right.exponent - left.exponent) =
+      right.numerator.log2 + 1 := by omega
+  constructor
+  · omega
+  · rw [Nat.shiftLeft_eq, ← widths, Nat.pow_add]
+    exact (Nat.mul_lt_mul_right (Nat.two_pow_pos _)).2
+      ((Nat.log2_lt leftNonzero).1 (Nat.lt_succ_self _))
+
 private theorem power_dvd_iff (n : Int) (nonzero : n ≠ 0) (width : Nat) :
     (2 : Int) ^ width ∣ n ↔ width ≤ n.trailingZeros := by
   constructor
@@ -670,6 +705,9 @@ theorem checkedMul_canonical (left right result : WideScalar) (accepted : checke
     | error error => simp [computed] at accepted
     | ok state => exact checkedTerms_canonical state.1.toList result (by simpa [computed] using accepted)
 
+#print axioms order_compare_shifted
+#print axioms order_compare_shifted_reversed
+#print axioms comparison_shift_fits
 #print axioms cancelledBits_eq
 #print axioms reduceSigned_sound
 #print axioms reduceSigned_at_input_exponent
