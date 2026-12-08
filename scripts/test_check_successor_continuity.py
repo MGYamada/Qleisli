@@ -64,7 +64,7 @@ class SuccessorEvidence(unittest.TestCase):
         with self.assertRaisesRegex(PacketError, "active closure or stale"):
             checker.snapshot(self.root, BASE)
         self.refresh_active_record()
-        with patch.object(checker, "trusted_commit", return_value=BASE), \
+        with patch.object(checker, "resolve_base_commit", return_value=BASE), \
              patch.object(checker.constitution, "check_constitution") as legacy:
             with self.assertRaisesRegex(PacketError, "stale or mismatched"):
                 checker.qualify(self.root, base_ref=BASE, record=record)
@@ -75,14 +75,14 @@ class SuccessorEvidence(unittest.TestCase):
         weak_review = b"example : True := trivial\n"
         self.write(checker.REVIEW, weak_review)
         record["typed_review"] = checker.reference(checker.REVIEW, weak_review)
-        with patch.object(checker, "trusted_commit", return_value=BASE):
+        with patch.object(checker, "resolve_base_commit", return_value=BASE):
             with self.assertRaisesRegex(PacketError, "SuccessorReview.lean: SHA-256 mismatch"):
                 checker.qualify(self.root, base_ref=BASE, record=record)
 
     def test_record_matching_requires_both_live_proofs(self):
         record = checker.snapshot(self.root, BASE)
         version_line = f"Lean (version 4.35.0, test, commit {checker.continuity.LEAN435_COMMIT}, Release)".encode()
-        with patch.object(checker, "trusted_commit", return_value=BASE), \
+        with patch.object(checker, "resolve_base_commit", return_value=BASE), \
              patch.object(checker.constitution, "check_constitution",
                           return_value={"ledger_sha256": record["ledger"]["sha256"]}) as legacy, \
              patch.object(checker.registry, "check",
@@ -109,7 +109,7 @@ class SuccessorEvidence(unittest.TestCase):
                 return b""
             return f"Lean (version 4.35.0, test, commit {checker.continuity.LEAN435_COMMIT}, Release)".encode()
 
-        with patch.object(checker, "trusted_commit", return_value=BASE), \
+        with patch.object(checker, "resolve_base_commit", return_value=BASE), \
              patch.object(checker.constitution, "check_constitution",
                           return_value={"ledger_sha256": record["ledger"]["sha256"]}), \
              patch.object(checker.registry, "check",

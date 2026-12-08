@@ -29,7 +29,7 @@ def reference(path, data):
     return {"path": path, "sha256": continuity.digest(data)}
 
 
-def trusted_commit(root, base_ref):
+def resolve_base_commit(root, base_ref):
     commit = constitution.git(root, "rev-parse", "--verify", "--end-of-options",
                               base_ref + "^{commit}").decode("ascii").strip()
     continuity.require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) is not None,
@@ -77,7 +77,7 @@ def match_record(record, expected):
 
 def qualify(root, *, base_ref, record=None):
     root = Path(root)
-    base = trusted_commit(root, base_ref)
+    base = resolve_base_commit(root, base_ref)
     before = snapshot(root, base)
     if record is not None:
         match_record(record, before)
