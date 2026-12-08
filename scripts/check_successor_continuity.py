@@ -19,7 +19,7 @@ import check_schema_registry as registry
 from check_ratification_packet import ROOT, PacketError, checked_file, exact_keys, json_object, read_file
 
 FORMAT = "qleisli.prospective-qlv1-continuity-review"
-REVIEW = f"{continuity.FIXTURE}/SuccessorReview.lean"
+REVIEW = "tests/fixtures/constitution_v030/initial-guarantees-continuity/SuccessorReview.lean"
 REVIEW_SHA256 = "87f16331294295ebfc2c0a5ada0b0f517d6fe031598cd16c95520ee3283c6e38"
 SUCCESSOR = "lean/Qleisli/HistoricalRawBasisReview.lean"
 REVIEW_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{REVIEW}"]
