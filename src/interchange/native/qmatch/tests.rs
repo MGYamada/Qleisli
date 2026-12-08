@@ -269,12 +269,12 @@ fn v5_checks_the_original_context_and_refuses_a_divergent_view() {
     assert!(kernel.check_qmatch_source(artifact, request).is_err());
 
     let subject = kernel.subject(artifact, Some(request)).unwrap();
-    let request = v5::Request::decode(request).unwrap();
-    let mut prepared = prepare_context(subject, &request).unwrap();
+    let typed = v5::Request::decode(request).unwrap();
+    let mut prepared = prepare_context(subject, &typed).unwrap();
     Arc::get_mut(&mut prepared.decoded).unwrap().sources[0]
         .1
         .push_str("\n// different retained original bytes\n");
-    let graph = qmatch_v5::complete(prepared.graph(), &request).unwrap();
+    let graph = qmatch_v5::complete_bound(prepared.graph(), &typed, artifact, request).unwrap();
     let error = Kernel::submit_subject(
         prepared.subject,
         "--qmatch-source-v5-check",
@@ -285,6 +285,60 @@ fn v5_checks_the_original_context_and_refuses_a_divergent_view() {
     )
     .unwrap_err();
     assert_eq!(error.code, "decoded_view", "{error:?}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn v5_source_evidence_binds_both_encodings_and_ordered_provider_and_meaning_groups() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let artifact =
+        include_bytes!("../../../../tests/fixtures/qmatch_v030/general-meaning-artifact.json");
+    let request =
+        include_bytes!("../../../../tests/fixtures/qmatch_v030/general-meaning-request.json");
+    let original = kernel.check_qmatch_source_v5(artifact, request).unwrap();
+    let retained = original.program().execution_view_graph();
+    let typed = original.program().qmatch_request().unwrap();
+    let view = qmatch_v5::complete_bound(retained, typed, artifact, request).unwrap();
+    let check = |artifact: &[u8], request: &[u8], graph: &[u8]| {
+        Kernel::submit_subject(
+            kernel.subject(artifact, Some(request)).unwrap(),
+            "--qmatch-source-v5-check",
+            Some(View {
+                graph,
+                caller: None,
+            }),
+        )
+    };
+    let mut reencoded_artifact = artifact.to_vec();
+    reencoded_artifact.push(b'\n');
+    let mut reencoded_request = request.to_vec();
+    reencoded_request.push(b'\n');
+    for (body, original_request) in [
+        (reencoded_artifact.as_slice(), request.as_slice()),
+        (artifact.as_slice(), reencoded_request.as_slice()),
+    ] {
+        kernel
+            .check_qmatch_source_v5(body, original_request)
+            .unwrap();
+        assert_eq!(
+            check(body, original_request, &view).unwrap_err().code,
+            "decoded_view"
+        );
+    }
+    let mut swapped_providers = typed.clone();
+    swapped_providers.context.calls[0].body.bodies.swap(0, 1);
+    let mut swapped_meanings = typed.clone();
+    swapped_meanings.context.calls[0].body.references.swap(0, 1);
+    for changed in [swapped_providers, swapped_meanings] {
+        let view = qmatch_v5::complete_bound(retained, &changed, artifact, request).unwrap();
+        assert_eq!(
+            check(artifact, request, &view).unwrap_err().code,
+            "decoded_view"
+        );
+    }
 }
 
 #[test]

@@ -17,13 +17,14 @@ selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request's digest identifies its exact
 bytes. A separate derivation establishes the source judgment.
 
-The mixed runtime root is the first route to use the stage 2 identity
-transport. Its `finite-runtime-root-evidence-v1` view binds the original QIRF
-and typed request bytes. The compared graph includes the exact source table
-and dependency evidence, and the request includes the selected declaration
-and ordered Basis and Nat actuals. Native rechecking uses the same view.
-The mixed runtime boundary refuses the previous view without the two digests.
-The full obligation DAG is pending.
+The mixed runtime root and version-5 source context use stage 2 identity
+transport. The view binds the original QIRF and typed request bytes. The
+compared graph includes the exact source table and dependency evidence. The
+mixed request names the selected declaration and ordered Basis and Nat actuals.
+The version-5 request also retains original call and branch positions,
+provider identities, and grouped Meaning references. Native rechecking and
+nested OpenQASM placement recheck the same view. Both source boundaries
+require the two digests. The full obligation DAG is pending.
 
 The required set is the union of the rows below that apply to the declared
 source and profile. It is derived from the original declarations, declared
@@ -101,7 +102,8 @@ typing, coverage or its required equation. Limit covers a concrete exhausted
 budget. Choose the applicable profile and scope first, then check obligations
 in the listed tag order and occurrences in retained source order. An exhausted
 stage returns its limit, without inspecting later obligations. Invalid reply
-syntax or a different request, snapshot or artifact is a protocol failure.
+syntax or a different reply request digest is a protocol failure. A locator
+for a different snapshot or artifact has unusable optional provenance.
 
 Keep the original native diagnostic code and available reason/details. A
 semantic equation refusal retains `contract` or its existing specialized
@@ -126,16 +128,16 @@ prefix in innermost-first order and stop at the first unresolved edge or bound.
 Keep code and detail when optional provenance cannot be used. Rust presents
 Lean's refusal using structured keys.
 
-For a mixed runtime root whose independently checked subject disagrees with a
-well-framed view, Lean appends an internal identity locator to the existing
+For a mixed runtime root or version-5 source context whose independently checked
+subject disagrees with a well-framed view, Lean appends a locator to the existing
 `decoded_view` refusal. The ordinary reply digest still identifies the
 complete QLR1 request. The extension carries the SHA-256 digests of the
 original typed request, QIRF artifact and source table. The source table digest
 starts with `qleisli.source-evidence-snapshot-v1` and a NUL. It then includes
 each module and original source in table order, with each UTF-8 field prefixed
 by its little-endian 32-bit byte length. The locator identifies the
-`invalid_evidence` class and the `identity` obligation. The mixed runtime
-comparison has no occurrence key. Rust discards the optional locator if the
+`invalid_evidence` class and the `identity` obligation at the request level.
+Rust discards the optional locator if the
 artifact or unique source table cannot corroborate it. Malformed extension
 fields and mismatched request digests fail as protocol errors. This reply has
 a 365-byte wire limit, including the common header and full request digest.

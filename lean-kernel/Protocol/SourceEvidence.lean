@@ -1,4 +1,5 @@
 import Protocol.RequestDigest
+import Protocol.ExecutionView
 
 /-! Internal rejection identities from the original checked source subject.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
@@ -25,5 +26,8 @@ def snapshotDigest (sources : Array (String × String)) : String :=
 def IdentityLocator.fields (locator : IdentityLocator) : List String :=
   ["qleisli.source-evidence-locator 1",locator.request,locator.artifact,locator.snapshot,
     "invalid_evidence","identity","-"]
+
+def subjectFields (artifact request : ByteArray) : List ExecutionView.Value :=
+  [.text (RequestDigest.sha256 artifact),.text (RequestDigest.sha256 request)]
 
 end QleisliKernel.Protocol.SourceEvidence

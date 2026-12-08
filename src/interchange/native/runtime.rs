@@ -74,7 +74,7 @@ fn response_with_work(
         source_subject,
     } = invocation;
     if let Some(locator) = IdentityLocator::read(bytes)? {
-        if mode.base != Mode::RuntimeRoot || scope != Scope::Execution || !requested {
+        if !carries_source_evidence(mode.base) || scope != Scope::Execution || !requested {
             return Err(Error::format(
                 "native source evidence locator disagrees with the invocation",
             ));
@@ -207,7 +207,7 @@ pub(super) fn invoke_mode_reply(
             "finite checking requires a finite native mode",
         ));
     }
-    let limits = if mode.base == Mode::RuntimeRoot {
+    let limits = if carries_source_evidence(mode.base) {
         limits.with_source_evidence()
     } else {
         limits
@@ -219,6 +219,10 @@ pub(super) fn invoke_mode_reply(
         invocation.work,
         |bytes| response_with_work(bytes, mode, invocation),
     )
+}
+
+fn carries_source_evidence(mode: Mode) -> bool {
+    matches!(mode, Mode::RuntimeRoot | Mode::QmatchSourceV5)
 }
 
 #[cfg(test)]

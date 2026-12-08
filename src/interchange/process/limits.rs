@@ -25,7 +25,7 @@ impl TransportLimits {
         response_bytes: 2_200_000,
     };
 
-    /// The mixed runtime response can carry three digests and a typed locator.
+    /// The source evidence response can carry three digests and a typed locator.
     /// The common request digest has its own allowance in the outer framing.
     pub(in crate::interchange) fn with_source_evidence(self) -> Self {
         Self {

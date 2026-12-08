@@ -85,10 +85,11 @@ def context : Nat → Protocol.QmatchV5.Context → Finite.WorkM Value :=
 def runtime (request : Qirf.RuntimeFamily.Request) : Finite.WorkM Value := do
   return record "source-runtime" (← CheckedRuntimeRoot.requestDescription request)
 
-def description (artifact : Qirf.Artifact) (root : Qirf.Validity.Root) (request : Protocol.QmatchV5.Request) :
-    Finite.WorkM Value := do
+def description (artifact : Qirf.Artifact) (root : Qirf.Validity.Root) (request : Protocol.QmatchV5.Request)
+    (body requestBytes : ByteArray) : Finite.WorkM Value := do
   let graph ← FiniteView.graph artifact root
   let tag := if request.standaloneAccess then Protocol.QmatchV5.accessProfile else Protocol.QmatchV5.profile
-  return record tag [graph,source request.source,← runtime request.runtime,← context 129 request.context]
+  return record (tag ++ "-evidence-v1") (SourceEvidence.subjectFields body requestBytes ++
+    [graph,source request.source,← runtime request.runtime,← context 129 request.context])
 
 end QleisliKernel.Protocol.ExecutionView.QmatchV5

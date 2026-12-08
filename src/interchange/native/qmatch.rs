@@ -83,7 +83,7 @@ impl Kernel {
         let subject = self.subject(artifact, Some(request_bytes))?;
         let request = v5::Request::decode(subject.request.as_deref().expect("context request"))?;
         let prepared = prepare_context(subject, &request)?;
-        qmatch_v5::complete(prepared.graph(), &request)
+        qmatch_v5::complete_bound(prepared.graph(), &request, artifact, request_bytes)
     }
 
     /// Check the complete v5 source context and retain its compared runtime interface.
@@ -91,7 +91,12 @@ impl Kernel {
         let subject = self.subject(artifact, Some(request))?;
         let request = v5::Request::decode(subject.request.as_deref().expect("context request"))?;
         let prepared = prepare_context(Arc::clone(&subject), &request)?;
-        let graph = qmatch_v5::complete(prepared.graph(), &request)?;
+        let graph = qmatch_v5::complete_bound(
+            prepared.graph(),
+            &request,
+            subject.artifact(),
+            subject.request.as_deref().expect("context request"),
+        )?;
         let native = Self::submit_subject(
             subject,
             "--qmatch-source-v5-check",

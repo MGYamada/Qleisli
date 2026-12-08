@@ -2,7 +2,6 @@ import Protocol.RuntimeRoot
 import Protocol.ExecutionView.CheckedOrdinaryRoot
 import Protocol.ExecutionView.Graph
 import Protocol.ExecutionView.Packet
-import Protocol.RequestDigest
 import QleisliKernel.Raw.ObservationOwnership
 import QleisliKernel.Raw.ObservationScope
 
@@ -47,31 +46,14 @@ def description (checked : Checked) : Finite.WorkM Value := do
   let graph ← FiniteView.graph checked.artifact checked.result.root
   let request ← requestDescription checked.request
   return record "finite-runtime-root-evidence-v1"
-    ([.text (RequestDigest.sha256 checked.body),
-      .text (RequestDigest.sha256 checked.requestBytes),graph] ++ request)
-
-private def compare (checked : Checked) (supplied expected : ByteArray) : CheckM Unit :=
-  if supplied.data == expected.data then pure ()
-  else throw (.sourceEvidenceIdentity
-    ⟨RequestDigest.sha256 checked.requestBytes,RequestDigest.sha256 checked.body,
-      SourceEvidence.snapshotDigest checked.artifact.sources⟩)
-
-private theorem compare_success (checked : Checked) (supplied expected : ByteArray) (work left : Nat)
-    (ok : (compare checked supplied expected).run work = (.ok (),left)) :
-    supplied.data = expected.data ∧ left = work := by
-  unfold compare at ok
-  split at ok
-  · rename_i equal
-    cases ok
-    exact ⟨beq_iff_eq.mp equal,rfl⟩
-  · cases ok
+    (SourceEvidence.subjectFields checked.body checked.requestBytes ++ (graph :: request))
 
 def check (bytes supplied : ByteArray) : CheckM Checked := do
   guard (framed supplied) .invalidView
   let checked ← native (Protocol.RuntimeRoot.check bytes)
   let view ← native (description checked)
   let expected ← lift ((encode view).mapError fun _ => .encoding)
-  compare checked supplied expected
+  compareSourceEvidence checked.body checked.requestBytes checked.artifact.sources supplied expected
   return checked
 
 structure Binding (bytes supplied : ByteArray) (checked : Checked) (work left : Nat) where
@@ -95,7 +77,7 @@ theorem check_binding (bytes supplied : ByteArray) (checked : Checked) (work lef
   rcases final with ⟨rfl,rfl⟩
   have frame := guard_success _ _ _ _ hf
   have encoded := lift_success _ _ _ _ he
-  have same := compare_success _ _ _ _ _ hs
+  have same := compareSourceEvidence_success _ _ _ _ _ _ _ hs
   have equalData : supplied.data = expected.data := same.1
   have equal : supplied = expected := by cases supplied; cases expected; cases equalData; rfl
   have encoding : encode view = .ok supplied := by

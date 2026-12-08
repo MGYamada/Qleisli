@@ -616,6 +616,11 @@ pub(in crate::interchange) struct Graph<'a> {
     pub(in crate::interchange) outputs: &'a [QuantumPort],
 }
 
+fn write_subject_fields(writer: &mut Writer, artifact: &[u8], request: &[u8]) -> Result<()> {
+    writer.text(&crate::digest::sha256(artifact))?;
+    writer.text(&crate::digest::sha256(request))
+}
+
 impl Graph<'_> {
     fn write(self, writer: &mut Writer) -> Result<()> {
         let indices = dependency_indices(&self.graph.evidence)?;

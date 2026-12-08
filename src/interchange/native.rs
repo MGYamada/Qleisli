@@ -538,9 +538,13 @@ impl Kernel {
                 let request = program.qmatch_request().ok_or_else(|| {
                     Error::format("qmatch recheck requires the complete retained request")
                 })?;
-                super::execution_view::finite::qmatch_v5::complete(
+                super::execution_view::finite::qmatch_v5::complete_bound(
                     program.execution_view_graph(),
                     request,
+                    program.artifact(),
+                    program.request().ok_or_else(|| {
+                        Error::format("qmatch recheck requires the original request bytes")
+                    })?,
                 )?
             }
             _ => {
