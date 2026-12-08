@@ -21,12 +21,8 @@ from current_metadata import COVERAGE, read_json, write_bytes as write_metadata_
 ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = {'Cargo.toml': 'package', 'lean/lakefile.toml': '',
              'lean-kernel/lakefile.toml': '', 'qptl/lakefile.toml': '', 'python/pyproject.toml': 'project',
-             'stdlib/Qlirgo.toml': 'qrate', 'research/semantic-kernel/Cargo.toml': 'package',
-             'research/rinf-scalar-gmp/Cargo.toml': 'package'}
-LOCK_PRODUCTS = {
-    'Cargo.lock': ('qleisli',),
-    'research/rinf-scalar-gmp/Cargo.lock': ('qleisli', 'qleisli-rinf-gmp-pilot'),
-}
+             'stdlib/Qlirgo.toml': 'qrate', 'research/semantic-kernel/Cargo.toml': 'package'}
+GMP_PILOT = 'research/rinf-scalar-gmp'
 # Product versions must have the same ordering in SemVer and Python packaging.
 # An unnumbered stage normalizes to a0/b0/rc0, so numbered stages start at one.
 # Attached digits (alpha10), aliases and arbitrary SemVer identifiers are not
@@ -57,13 +53,19 @@ def version_plan(root, version):
     if not re.fullmatch(PRODUCT_VERSION, version):
         raise ValueError('expected 0.y.z or 0.y.z-{alpha,beta,rc}[.N] with N >= 1; '
                          'product versions must share SemVer/Python ordering')
+    manifests = dict(MANIFESTS)
+    lock_products = {'Cargo.lock': ('qleisli',)}
+    # The v0.3.1 source predates the isolated GMP pilot.
+    if (root / GMP_PILOT).exists():
+        manifests[f'{GMP_PILOT}/Cargo.toml'] = 'package'
+        lock_products[f'{GMP_PILOT}/Cargo.lock'] = ('qleisli', 'qleisli-rinf-gmp-pilot')
     changes = {}
-    for name, section in MANIFESTS.items():
+    for name, section in manifests.items():
         text = (root / name).read_text()
         # Parse first: malformed TOML must not be repaired by textual replacement.
         tomllib.loads(text)
         changes[name] = replace_version(text, section, version)
-    for name, products in LOCK_PRODUCTS.items():
+    for name, products in lock_products.items():
         text = (root / name).read_text()
         packages = tomllib.loads(text)['package']
         chunks = text.split('[[package]]')
