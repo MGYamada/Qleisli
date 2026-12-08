@@ -134,6 +134,24 @@ def readLegacyArtifact (artifact : QleisliKernel.Qirf.Artifact) :
       FiniteBasisTransport.encodeArtifact original = artifact } :=
   (readArtifact artifact).map fun basis => ⟨restoreArtifact basis,restoreArtifact_exact basis⟩
 
+
+/-- Every artifact in the historical basis image is covered by the reader. -/
+theorem readLegacyArtifact_complete (old : FiniteBasisTransport.LegacyArtifact) :
+    (readLegacyArtifact (FiniteBasisTransport.encodeArtifact old)).isSome = true := by
+  let basis : ArtifactBasis (FiniteBasisTransport.encodeArtifact old) :=
+    ⟨old.entries.toList.map (fun entry => entry.signature.map reviewedAtom),
+      old.rootInterface.map (Prod.map (List.map reviewedAtom) (List.map reviewedAtom)),?_,?_⟩
+  · simpa [readLegacyArtifact] using readArtifact_complete basis
+  · simp only [FiniteBasisTransport.encodeArtifact,Array.toList_map,List.map_map]
+    apply List.map_congr_left
+    intro entry _
+    exact embed_reviewed entry.signature
+  · cases original : old.rootInterface with
+    | none => simp [FiniteBasisTransport.encodeArtifact,original]
+    | some pair =>
+      rcases pair with ⟨input,output⟩
+      simp [FiniteBasisTransport.encodeArtifact,original,embed_reviewed]
+
 open QleisliKernel.Protocol.Validity in
 /-- An actual successful review read preserves both protected properties of
 the decoded original root, with or without the native packet's request. -/
@@ -178,6 +196,7 @@ theorem accepted_legacy_request_target {bytes : ByteArray} {work left : Nat}
       (.ok (some request),binding.afterRequest) ∧
     ∃ (checked : QleisliKernel.Qirf.Validity.Checked)
       (equation : QleisliKernel.Qirf.Validity.Equation),
+      binding.artifact.programs[binding.artifact.root]? = some checked.root.program ∧
       checked.equation = some equation ∧
       historical.val.rootInterface = some (basis.val,basis.val) ∧
       (request.sources = none ∨ request.sources = some binding.artifact.sources) ∧
@@ -190,7 +209,7 @@ theorem accepted_legacy_request_target {bytes : ByteArray} {work left : Nat}
   have requestMeaning := meaning.requested
   rw [requested] at requestMeaning
   obtain ⟨equation,present,verified⟩ := requestMeaning
-  refine ⟨decoded,checked,equation,present,?_,verified.sources,?_,?_⟩
+  refine ⟨decoded,checked,equation,meaning.root.original,present,?_,verified.sources,?_,?_⟩
   · have interface := congrArg QleisliKernel.Qirf.Artifact.rootInterface historical.property
     rw [verified.interface,← basis.property] at interface
     change (historical.val.rootInterface.map fun (input,output) =>
