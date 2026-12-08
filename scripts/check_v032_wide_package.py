@@ -19,7 +19,7 @@ import tempfile
 from check_qleisli_sources import file_digest
 from check_ratification_packet import json_object
 from check_release_ready import require
-from check_v031_first_use import PROJECT
+from check_v031_first_use import PROJECT, SOURCE as FIRST_QUBIT
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
 VERSION = "0.3.2"
@@ -114,6 +114,27 @@ def selected_inverse(cli, kernel, work, execute):
                 checked_phase_request_sha256=phase_identity)
 
 
+def project_probe(cli, kernel, work, execute):
+    project = work / "stream-project"
+    (project / "src").mkdir(parents=True)
+    (project / "Qlirgo.toml").write_text(PROJECT, encoding="utf-8")
+    (project / "src/main.qli").write_text(FIRST_QUBIT, encoding="utf-8")
+    process = execute([cli, "check", project, "--format=json"])
+    report = json_object(process.stdout, "packaged project check")
+    require(process.returncode == 0 and not process.stderr
+            and report.get("format") == "qleisli.result" and type(report.get("version")) is int
+            and report["version"] == 1 and report.get("command") == "check" and report.get("outcome") == "ok"
+            and report.get("diagnostics") == [], "packaged project did not pass compilation")
+    result = report.get("result")
+    require(isinstance(result, dict) and result.get("checker_paths") == [str(kernel)],
+            "project compilation did not use the paired checker")
+    native = result.get("native_decisions")
+    require(isinstance(native, dict) and native.get("complete") is True
+            and type(native.get("requests_checked")) is int and native["requests_checked"] > 0,
+            "project compilation did not complete its native requests")
+    return native
+
+
 def coefficient_probes(kernel, execute):
     reflected = f"{2**65 - 1} 66 -1 0"
     beyond_word = f"{2**130 + 1} 136 -1 0"
@@ -162,6 +183,8 @@ def phase_probes(kernel, execute):
         ("phase-work-capacity", phase_request(budget=1), "limit"),
     )
     results = {}
+    requests = []
+    responses = []
     for name, packet, expected_error in cases:
         process = execute([kernel, "--verify-request"], input=packet)
         reply = parse_reply(verification_projection(process.stdout, packet), edition=EDITION,
@@ -171,7 +194,22 @@ def phase_probes(kernel, execute):
                 and (expected_error is not None or reply.payload == ("R_infty", "phase-computation")),
                 f"packaged exact phase probe {name} returned {reply}")
         results[name] = dict(request_sha256=hashlib.sha256(packet).hexdigest(), response=asdict(reply))
-    return results
+        requests.append(struct.pack("<I", len(packet)) + packet)
+        responses.append(struct.pack("<BI", process.returncode, len(process.stdout)) + process.stdout)
+
+    # Repeat the accepted frame after errors to exercise fresh work and request identity.
+    stream_input = b"".join([*requests, requests[0]])
+    stream_output = b"".join([*responses, responses[0]])
+    stream_command = [kernel, "--verify-request-stream"]
+    streamed = execute(stream_command, input=stream_input)
+    require((streamed.returncode, streamed.stdout, streamed.stderr) == (0, stream_output, b""),
+            "packaged stream changed the decision, request binding or order for an exact phase frame")
+    truncated = execute(stream_command, input=stream_input + requests[0][:-1])
+    require((truncated.returncode, truncated.stdout, truncated.stderr) == (2, stream_output, b""),
+            "packaged stream produced a decision for a truncated request")
+    stream = dict(frames=len(cases) + 1, reply_sha256=hashlib.sha256(stream_output).hexdigest(),
+                  truncated_frame_refused=True)
+    return results, stream
 
 
 def check(payload, cli_digest, kernel_digest, *, runner=subprocess.run):
@@ -193,13 +231,15 @@ def check(payload, cli_digest, kernel_digest, *, runner=subprocess.run):
             process_env = env | {"QLEISLI_VERIFICATION_TRACE": "1"} if trace else env
             return runner(command, cwd=work, env=process_env, capture_output=True, timeout=90, **options)
 
+        project = project_probe(cli, kernel, work, execute)
         inverse = selected_inverse(cli, kernel, work, execute)
         coefficients = coefficient_probes(kernel, execute)
-        checked_phases = phase_probes(kernel, execute)
+        checked_phases, phase_stream = phase_probes(kernel, execute)
     require(executable_hashes(payload) == expected, "paired executables changed during the probes")
     return dict(format="qleisli.packaged-wide-phase-preflight", version=1, product_version=VERSION,
-                edition=EDITION, executables=expected, selected_inverse=inverse, coefficients=coefficients,
-                checked_phases=checked_phases)
+                edition=EDITION, executables=expected, project_native_decisions=project,
+                selected_inverse=inverse, coefficients=coefficients,
+                checked_phases=checked_phases, phase_stream=phase_stream)
 
 
 def main():

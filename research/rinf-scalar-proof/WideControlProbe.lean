@@ -1,4 +1,4 @@
-import Protocol.VerificationRequest
+import Cli.NativeContext
 import WideControl
 import WideCoefficient
 import WidePhaseComputation
@@ -142,12 +142,7 @@ end QleisliKernel.Hierarchical.WideControlProbe
 open QleisliKernel in
 def main (arguments : List String) : IO UInt32 := do
   match arguments with
-  | [] =>
+  | ["--report-matrices"] =>
     let bytes ← PeerWire.readStdin Protocol.VerificationRequest.maxInputBytes
     Hierarchical.WideControlProbe.reportMatrices bytes
-  | ["--verify-request"] =>
-    let bytes ← PeerWire.readStdin Protocol.VerificationRequest.maxInputBytes
-    let reply := Hierarchical.WideControlProbe.reply bytes
-    IO.println (String.intercalate "\n" reply.lines)
-    return if reply.success then 0 else 1
-  | _ => return 2
+  | _ => Cli.runWith Hierarchical.WideControlProbe.reply arguments

@@ -278,12 +278,11 @@ with the candidate exact wide operations. Its proof binds a successful sector
 check to the control request's original root, ordered ports and axes.
 `WideControlProbe` replays the compiler's QLR1 request and checks the same
 structural obligations and reconstructed execution view before emitting
-canonical matrix entries. When explicitly selected through the compiler's
-`--lean-kernel` option, the probe handles `--verify-request` and returns the
-standard digest-bound reply from the same check. Scalar membership uses
-`WideCoefficient`. Remaining single-request modes use the existing
-dispatcher. A selected wide refusal reaches the compiler with its original
-error code.
+canonical matrix entries with `--report-matrices`. The probe uses the stock
+kernel's command-line dispatcher, including its bounded request stream.
+The same digest-bound decisions are available in a single request and in a
+stream frame. Scalar membership uses `WideCoefficient`, and a selected
+wide refusal reaches the compiler with its original error code.
 
 ```sh
 bash research/rinf-scalar-proof/check-wide-control.sh "$qleisli" "$qleisli_kernel"

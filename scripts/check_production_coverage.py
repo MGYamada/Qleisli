@@ -1661,29 +1661,38 @@ def check_native_dispatch(root):
                 for flag, mode in NATIVE_DISPATCH.items()]
     require(sorted(names) == sorted(expected), 'unreviewed native mode names')
 
-    main = (root/'lean-kernel/Main.lean').read_text()
-    header = 'def main (args : List String) : IO UInt32 :='
-    require(main.count(header) == 1, 'unreviewed native dispatch structure')
-    body = main.split(header, 1)[1]
-    # Ignore only complete comment lines; do not erase `--` inside flag literals.
-    body = '\n'.join(line for line in body.splitlines()
-                     if not line.lstrip().startswith('--'))
-    expected = '''
+    def dispatch_body(path, header, end=None):
+        source = (root/path).read_text()
+        require(source.count(header) == 1, 'unreviewed native dispatch structure')
+        body = source.split(header, 1)[1]
+        if end is not None:
+            require(body.count(end) == 1 and not body.split(end, 1)[1].strip(),
+                    'unreviewed native dispatch structure')
+            body = body.split(end, 1)[0]
+        # Ignore only complete comment lines; keep flag literals intact.
+        return textwrap.dedent('\n'.join(line for line in body.splitlines()
+                                         if not line.lstrip().startswith('--'))).strip()
+
+    main = dispatch_body('lean-kernel/Main.lean', 'def main (args : List String) : IO UInt32 :=')
+    require(main == 'Cli.runWith Protocol.VerificationRequest.reply args',
+            'unreviewed native dispatch entry point')
+    body = dispatch_body('lean-kernel/Cli/NativeContext.lean',
+                         'def runWith (replyFor : ByteArray → Protocol.NativeContext.Reply) (args : List String) : IO UInt32 :=',
+                         'end QleisliKernel.Cli')
+    expected = """
       match args with
-      | ["--verify-request"] => QleisliKernel.Cli.runVerificationRequest
-      | ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationStream
+      | ["--verify-request"] => runVerificationRequest replyFor
+      | ["--verify-request-stream"] => runVerificationStream replyFor
       | [artifact, requirement] =>
-        if (QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isSome then
-          QleisliKernel.Cli.usage
-        else QleisliKernel.Cli.run artifact requirement
-      | ["--phase-layout", artifact, requirement] => QleisliKernel.Cli.runPhaseLayout artifact requirement
-      | ["--layout-dag", artifact, requirement] => QleisliKernel.Cli.runLayoutDag artifact requirement
-      | ["--layout", artifact, requirement] => QleisliKernel.Cli.runLayout artifact requirement
-      | ["--phase-dag", artifact, requirement] => QleisliKernel.Cli.runDag artifact requirement
-      | _ => QleisliKernel.Cli.usage
-    '''
-    require(textwrap.dedent(body).strip() == textwrap.dedent(expected).strip(),
-            'unreviewed native dispatch adapter')
+        if (Protocol.NativeContext.Mode.parse artifact).isSome then usage
+        else run artifact requirement
+      | ["--phase-layout", artifact, requirement] => runPhaseLayout artifact requirement
+      | ["--layout-dag", artifact, requirement] => runLayoutDag artifact requirement
+      | ["--layout", artifact, requirement] => runLayout artifact requirement
+      | ["--phase-dag", artifact, requirement] => runDag artifact requirement
+      | _ => usage
+    """
+    require(body == textwrap.dedent(expected).strip(), 'unreviewed native dispatch adapter')
     return set(NATIVE_DISPATCH)
 
 

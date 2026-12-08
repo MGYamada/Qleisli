@@ -116,7 +116,7 @@ def replay(cli, kernel, probe, work):
     main = work / "main.qli"
     for index, (program, baseline, expected, phase) in enumerate(replies):
         packet = capture(cli, kernel, work, program, baseline)
-        result = run(probe, [], packet)
+        result = run(probe, ["--report-matrices"], packet)
         exact((result.returncode, result.stdout, result.stderr), (0, expected, b""), f"wide control {index}")
         packets.append(packet)
         exact(native_reply(probe, packet).payload[:2], ("R_infty", "1"), "native wide control reply")
@@ -138,7 +138,7 @@ def replay(cli, kernel, probe, work):
                 (outer + envelope("2026", original, wrong_view), b"decoded_view\n"),
                 (packet[:-1], b"format\n")]
     for invalid, diagnostic in controls:
-        rejected = run(probe, [], invalid)
+        rejected = run(probe, ["--report-matrices"], invalid)
         exact((rejected.returncode, rejected.stdout, rejected.stderr),
               (1, b"", diagnostic), "wide control refusal")
         exact(native_reply(probe, invalid).error, diagnostic.decode().strip(), "native wide control refusal")
