@@ -46,6 +46,25 @@ v0.4.0.
   The optional proof environment uses release-bound dependencies.
   [Release train #230](https://github.com/MGYamada/Qleisli/issues/230)
 
+### Provisional report handoff
+
+The version-1 draft for v0.3.x keeps four independently identified records:
+
+- The checked subject identifies source, dependency closure and static
+  instance, and names the actual accepted artifact and native request.
+- The requested claim identifies the relation and its independent inputs.
+  An operator equation binds its ordered basis and independent reference.
+- The analysis profile identifies the tool or evaluator, coefficient or
+  metric model, limits and any numerical tolerance.
+- Evidence identifies the outcome, assurance, and available witnesses,
+  proof environment or source map.
+
+Bind the evidence to the subject, claim and profile. An optional source map
+supports navigation. QDB obtains the semantic link by reconstructing the
+requested goal from the actual accepted artifact. The current in-process
+report serves the QLT and QCP prototypes; the portable encoding is planned
+for their later integration.
+
 ## Development Cargo environments
 
 [QLT](../qlt/cli/Cargo.toml), [QDB](cli/Cargo.toml), and
