@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Reconstruct the full historical QIRF artifact from a recovered basis and
+  preserve the protected properties of its original root (#833).
 - Prove that each required Qmatch occurrence in the checked scope retains
   its original source queue position and unique discharge (#629).
 - Prove exact denotation preservation for successful legacy-to-sparse
