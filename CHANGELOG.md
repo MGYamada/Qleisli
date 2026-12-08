@@ -28,6 +28,8 @@ development milestones from the scope of their evidence.
   the owner approved the exact criteria for the specific candidate (#858).
 - Run the maintained-source lint and format check on ordinary CI using an
   exact support-linked companion and the same-run native checker (#699).
+- Refresh the source-linked qlirgo 0.3.2 snapshot to include the corrected
+  qlidoc evidence tests and the installed-checker replay inputs (#699, #882).
 - Bind macOS linker maps and exact native build inputs to the pre-sign
   executable, and audit reported static archive contributions, including
   Rust maps with raw literal bytes in symbol labels (#860).
