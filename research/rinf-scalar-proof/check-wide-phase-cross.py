@@ -155,6 +155,8 @@ def compare_merges(lean, rust, work):
     subtract = ["subtract", *operands]
     tiny = Fraction(1, 1 << 1_000_000)
     wide = Fraction(2**65 + 1, 2**67)
+    equal_leading_word = Fraction(3, 2**4)
+    equal_leading_wide = Fraction(2**130 + 1, 2**133)
     full = [(Fraction(2 * i + 1, 2**14), Fraction(1)) for i in range(4096)]
     replacement = [(Fraction(0), Fraction(1)), (Fraction(1, 2**14), Fraction(-1))]
     cases = [
@@ -163,6 +165,7 @@ def compare_merges(lean, rust, work):
         ([(tiny, Fraction(1)), (wide, Fraction(5, 2))], [(wide, Fraction(-5, 2))]),
         ([(Fraction(1, 8), Fraction(7, 4)), (wide, Fraction(3))],
          [(tiny, Fraction(-1)), (Fraction(1, 8), Fraction(7, 4))]),
+        ([(equal_leading_word, Fraction(1))], [(equal_leading_wide, Fraction(1))]),
     ]
     rng = random.Random(860)
     for exponent in (8, 65, 66, 129, 513):
