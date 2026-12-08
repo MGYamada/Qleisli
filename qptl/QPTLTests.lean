@@ -40,6 +40,15 @@ private def halfScalar : Scalar := ofTerms [⟨⟨0, 0⟩, ⟨1, 1⟩⟩] (by de
 
 example : unitPhaseTest halfScalar = false := rfl
 
+example : scalarEvaluation halfScalar ∈ coefficientToComplex.range :=
+  (zeroPhases_iff_mem_dyadics halfScalar (ofTerms_canonical _ _ _)).mp rfl
+
+example : scalarEvaluation reflectedPhase ∉ coefficientToComplex.range := by
+  intro member
+  have accepted := (zeroPhases_iff_mem_dyadics reflectedPhase (ofTerms_canonical _ _ _)).mpr member
+  change false = true at accepted
+  contradiction
+
 private def sumScalar : Scalar :=
   ofTerms [⟨⟨0, 0⟩, ⟨1, 0⟩⟩, ⟨⟨1, 2⟩, ⟨1, 0⟩⟩] (by decide) (by decide)
 

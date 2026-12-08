@@ -24,8 +24,9 @@ def unitPhaseTest (scalar : Scalar) : Bool :=
 
 noncomputable section
 
-/-- If an automorphism fixes a prime up to a unit, its product with the
-original element has twice the prime divisibility of that element. -/
+/-- For a prime fixed up to a unit, divisibility of an element times its
+image by the prime to power `2 * exponent` implies divisibility of the
+element by the prime to power `exponent`. -/
 private theorem pow_dvd_of_pow_dvd_mul_equiv {R : Type*} [CommRing R] [IsDomain R]
     (equiv : R ≃+* R) {prime : R} (primeWitness : Prime prime)
     (fixed : Associated prime (equiv prime)) (exponent : ℕ) (value : R)
