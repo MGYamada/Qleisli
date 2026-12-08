@@ -16,7 +16,7 @@ fn main() {
     assert_eq!(
         env::var_os("HOST"),
         env::var_os("TARGET"),
-        "native pilot only"
+        "build the GMP backend on its target host"
     );
     let prefix =
         PathBuf::from(env::var_os("QLEISLI_GMP_PILOT_PREFIX").expect("set the pinned GMP prefix"));
@@ -31,19 +31,22 @@ fn main() {
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     let object = out.join("mpz.o");
-    run(
-        Command::new(env::var_os("CC").unwrap_or_else(|| "cc".into()))
-            .args([
-                "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-c", "mpz.c", "-I",
-            ])
-            .arg(prefix.join("include"))
-            .arg("-o")
-            .arg(&object),
-    );
+    let mut compiler = Command::new(env::var_os("CC").unwrap_or_else(|| "cc".into()));
+    compiler
+        .args([
+            "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-c", "mpz.c", "-I",
+        ])
+        .arg(prefix.join("include"))
+        .arg("-o")
+        .arg(&object);
+    if env::var_os("CARGO_FEATURE_ALLOCATION_COUNTS").is_some() {
+        compiler.arg("-DQL_GMP_ALLOCATION_COUNTS");
+    }
+    run(&mut compiler);
     run(
         Command::new(env::var_os("AR").unwrap_or_else(|| "ar".into()))
             .arg("crs")
-            .arg(out.join("libqleisli_gmp_pilot.a"))
+            .arg(out.join("libqleisli_gmp_shim.a"))
             .arg(object),
     );
     println!("cargo:rustc-link-search=native={}", out.display());
@@ -51,6 +54,6 @@ fn main() {
         "cargo:rustc-link-search=native={}",
         prefix.join("lib").display()
     );
-    println!("cargo:rustc-link-lib=static=qleisli_gmp_pilot");
+    println!("cargo:rustc-link-lib=static=qleisli_gmp_shim");
     println!("cargo:rustc-link-lib=static=gmp");
 }

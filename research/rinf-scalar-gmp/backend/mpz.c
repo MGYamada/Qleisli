@@ -12,6 +12,7 @@ typedef struct {
     mpz_t value;
 } ql_pilot_mpz;
 
+#ifdef QL_GMP_ALLOCATION_COUNTS
 static _Thread_local size_t owned_integers;
 static _Thread_local size_t comparison_temporaries;
 
@@ -24,6 +25,7 @@ void ql_pilot_counts(size_t *owned, size_t *temporary) {
     *owned = owned_integers;
     *temporary = comparison_temporaries;
 }
+#endif
 
 static ql_pilot_mpz *new_integer(void) {
     ql_pilot_mpz *integer = malloc(sizeof(*integer));
@@ -31,7 +33,9 @@ static ql_pilot_mpz *new_integer(void) {
         abort();
     }
     mpz_init(integer->value);
+#ifdef QL_GMP_ALLOCATION_COUNTS
     ++owned_integers;
+#endif
     return integer;
 }
 
@@ -73,7 +77,9 @@ int ql_pilot_compare_shifted(const ql_pilot_mpz *left, uint32_t shift, const ql_
     }
     mpz_t aligned;
     mpz_init(aligned);
+#ifdef QL_GMP_ALLOCATION_COUNTS
     ++comparison_temporaries;
+#endif
     mpz_mul_2exp(aligned, left->value, shift);
     int order = mpz_cmp(aligned, right->value);
     mpz_clear(aligned);
@@ -107,11 +113,18 @@ int ql_pilot_export_word(const ql_pilot_mpz *integer, uint64_t *word) {
 }
 
 size_t ql_pilot_decimal_capacity(const ql_pilot_mpz *integer) {
-    return mpz_sizeinbase(integer->value, 10) + (mpz_sgn(integer->value) < 0) + 1;
+    size_t digits = mpz_sizeinbase(integer->value, 10);
+    size_t overhead = (mpz_sgn(integer->value) < 0) + 1;
+    return digits <= SIZE_MAX - overhead ? digits + overhead : 0;
 }
 
-void ql_pilot_write_decimal(const ql_pilot_mpz *integer, char *out) {
+int ql_pilot_write_decimal(const ql_pilot_mpz *integer, char *out, size_t capacity) {
+    size_t required = ql_pilot_decimal_capacity(integer);
+    if (required == 0 || capacity < required) {
+        return 0;
+    }
     mpz_get_str(out, 10, integer->value);
+    return 1;
 }
 
 uint32_t ql_pilot_cancel_twos(ql_pilot_mpz *integer, uint32_t exponent) {

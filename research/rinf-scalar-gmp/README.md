@@ -12,15 +12,21 @@ benchmark uses the main Qleisli crate as a development-only comparison.
 
 ## FFI contract
 
-The C shim owns `mpz_t` and uses the installed GMP header for its ABI.
-`gmp.rs` is the only Rust module with an unsafe-code allowance. Each Rust
+The unpublished [`qleisli-gmp` crate](backend/Cargo.toml) owns the C shim
+and the only [Rust module](backend/src/ffi.rs) with an unsafe-code allowance.
+The pilot calls its safe API under `unsafe_code = "forbid"`. The C shim owns
+`mpz_t` and uses the installed GMP header for its ABI. Each Rust
 `Integer` owns one pointer, read-only calls borrow it, and mutable calls
 require an exclusive borrow. Drop clears and frees the original GMP object.
 Word export checks sign and width before writing its `u64` output. The
 decimal buffer is sized from GMP's same-object bound, including the sign
-and NUL byte. Allocation failure follows the native allocator's abort behavior;
+and NUL byte. The shim checks the caller's capacity before writing.
+Allocation failure follows the native allocator's abort behavior;
 the pilot applies wire and exponent limits before the corresponding large
 operations and reports a typed capacity error for those limits.
+
+The backend's default feature set contains the integer operations. The pilot
+selects `allocation-counts` for its thread-local measurements.
 
 The sparse path imports a small word using all 64 bits in native byte order.
 The shim shifts in a temporary integer when it must compare across
@@ -67,6 +73,13 @@ mixed-version and legacy acceptance checks, and final package verification on
 the declared hosts. The stock Lean used by this reference has its own runtime
 provenance. The results cover the research pilot.
 
+The proposed compiler integration would link this in-tree crate only for the
+paired CLI profile. The compiler and generated `qleisli-tooling` library
+would retain their `unsafe_code = "forbid"` manifests, and the support
+library would retain its GMP-free Cargo graph. Review the Rust arithmetic
+callers and native request checks together, including the exact paired
+kernel, legacy R₃ inputs and the installed CLI's wide results.
+
 ## Replay
 
 Build GMP 6.3.0 from the [GNU source archive](https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz)
@@ -92,7 +105,8 @@ repository's Lean toolchain to compile and execute the independent reference.
 export QLEISLI_GMP_PILOT_PREFIX="$pilot_dir/install"
 export PATH="$(dirname "$(rustup which --toolchain 1.99.1 rustc)"):$PATH"
 export CARGO_PROFILE_RELEASE_STRIP=none
-cargo test --offline --locked --all-targets --manifest-path research/rinf-scalar-gmp/Cargo.toml
+cargo test --offline --locked --workspace --all-targets --manifest-path research/rinf-scalar-gmp/Cargo.toml
+cargo test --offline --locked -p qleisli-gmp --no-default-features --manifest-path research/rinf-scalar-gmp/Cargo.toml
 cargo build --release --offline --locked --bins --example benchmark \
   --manifest-path research/rinf-scalar-gmp/Cargo.toml
 (cd lean-kernel &&

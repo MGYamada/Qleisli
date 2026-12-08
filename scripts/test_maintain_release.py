@@ -83,6 +83,16 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertNotIn(self.pilot_lock, changes)
         self.assertIn('version = "0.2.9"', changes['Cargo.toml'])
 
+    def test_gmp_backend_shares_the_pilot_version_and_lock(self):
+        backend = f'{release.GMP_BACKEND}/Cargo.toml'
+        self.write(backend, '[package]\nname="qleisli-gmp"\nversion="0.2.8"\n')
+        lock = (self.root / self.pilot_lock).read_text()
+        self.write(self.pilot_lock, lock + '\n[[package]]\nname="qleisli-gmp"\nversion="0.2.8"\n')
+        changes = release.version_plan(self.root, '0.2.9')
+        self.assertEqual(tomllib.loads(changes[backend])['package']['version'], '0.2.9')
+        entry = tomllib.loads(changes[self.pilot_lock])['package'][-1]
+        self.assertEqual(entry, {'name': 'qleisli-gmp', 'version': '0.2.9'})
+
     def test_preexisting_edits_are_not_disguised_as_version_only(self):
         self.write('python/qleisli/__init__.py', '__version__ = "0.2.8"\nraise RuntimeError("changed behavior")\n')
         changes = release.version_plan(self.root, '0.2.9')

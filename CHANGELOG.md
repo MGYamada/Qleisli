@@ -44,6 +44,8 @@ development milestones from the scope of their evidence.
   before releasing checked GMP pilot arithmetic bytes (#823).
 - Prove the GMP pilot's shifted comparison relation and bit-width bound,
   replay mixed-width merges and synchronize the pilot Cargo lock (#823).
+- Isolate the GMP pilot's C calls in an unpublished crate and check the
+  destination length at the decimal export boundary (#823).
 - Exercise pre-dispatch phase compatibility with separate native word and
   wide peers that report the same product version (#700, #823).
 - Prove the wide phase peer profile check preserves exact bytes and separates

@@ -23,6 +23,7 @@ MANIFESTS = {'Cargo.toml': 'package', 'lean/lakefile.toml': '',
              'lean-kernel/lakefile.toml': '', 'qptl/lakefile.toml': '', 'python/pyproject.toml': 'project',
              'stdlib/Qlirgo.toml': 'qrate', 'research/semantic-kernel/Cargo.toml': 'package'}
 GMP_PILOT = 'research/rinf-scalar-gmp'
+GMP_BACKEND = f'{GMP_PILOT}/backend'
 # Product versions must have the same ordering in SemVer and Python packaging.
 # An unnumbered stage normalizes to a0/b0/rc0, so numbered stages start at one.
 # Attached digits (alpha10), aliases and arbitrary SemVer identifiers are not
@@ -58,7 +59,11 @@ def version_plan(root, version):
     # The v0.3.1 source predates the isolated GMP pilot.
     if (root / GMP_PILOT).exists():
         manifests[f'{GMP_PILOT}/Cargo.toml'] = 'package'
-        lock_products[f'{GMP_PILOT}/Cargo.lock'] = ('qleisli', 'qleisli-rinf-gmp-pilot')
+        pilot_products = ('qleisli', 'qleisli-rinf-gmp-pilot')
+        if (root / GMP_BACKEND).exists():
+            manifests[f'{GMP_BACKEND}/Cargo.toml'] = 'package'
+            pilot_products += ('qleisli-gmp',)
+        lock_products[f'{GMP_PILOT}/Cargo.lock'] = pilot_products
     changes = {}
     for name, section in manifests.items():
         text = (root / name).read_text()
