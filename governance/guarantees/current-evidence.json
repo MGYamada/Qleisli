@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.35.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "5d9476a95366b0972aa94361295b835aa275b2a9958b5af513636052a00b5efa",
+      "sha256": "604317d1ed7a5006bdc153e097996ed654a3c5e832ff36abe718871632a4744e",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -83,6 +83,8 @@
         "lean/Qleisli/HierarchicalTyping.lean": "a5e5af6470892c9cd5aadb1321af39dbfe7b3611101ec29196daccd545fe3ac4",
         "lean/Qleisli/HierarchicalUnitary.lean": "cb8d0ba77e60a75e7e5a68d82306dbecd68cd84ff85ec283511651797b0e87ff",
         "lean/Qleisli/HierarchicalWiring.lean": "0f74dd473c05369e1ef26272f609dfad17490be40a7dca1d2b38a62a20700ed6",
+        "lean/Qleisli/HistoricalBasis.lean": "0bd7039d0e719c1f0222e585fdeb26761fccf49c85f2a4314b8914aa1d7fe279",
+        "lean/Qleisli/HistoricalBasisReview.lean": "572f094bfa142a8aad91b014f5141c460cefab0d6a4a3d65e8ac04287d034c65",
         "lean/Qleisli/InstrumentCompleteExamples.lean": "e5a2db0f896412e0fff1fb51b509090fcefc37fe914f25f5e6a63c62fa5bf3b2",
         "lean/Qleisli/InstrumentExamples.lean": "b674e10faab6c9c9e810a70ff92b6979ee23d680dca80d59209129a83ee52e33",
         "lean/Qleisli/Interference.lean": "4a726a9d1d192ad0efaeb9935edb0f05182485498b3cae4ef17dfa6886c23805",
@@ -408,7 +410,7 @@
         "lean/Qleisli/SharedControlCommutation.lean": "58f269b3d02af4836ba93db1669926105e3504601cd534cb3928b6fba06b35fd",
         "lean/Qleisli/StructuralComputedRestoration.lean": "9f60790c72a04f20f9765c6e66ac14ef0931855363100f92de0ea5b794512617",
         "lean/Qleisli/Transition.lean": "e2a6be7d61e3b56b4079ba1ec39feca391a6d0feb3bc7193792993a0d4612b19",
-        "lean/Qleisli.lean": "65f1beb991b2788cff8b5615a8c6a28f0d98eeda739f850ac8d929d37ee44a46",
+        "lean/Qleisli.lean": "3d90bf36197742ce2ee95f469c13c1fb634de7be25bfadfee2e0599b931986b1",
         "lean/SchemaExport.lean": "51e721b36c2befde9be6c384b96c1248a9a8d677ce592b9653e127e87cd13906",
         "lean/lake-manifest.json": "48acce1c3eeb2ebbc55343d99c685f87c75c1c7aff0074233b976f9b248d503f",
         "lean/lakefile.toml": "55d54a205e96c59a92e1abc56dafa9a2c35c3e4ef3f7b335cb3901311cae458c",
@@ -1151,12 +1153,12 @@
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "3f74471e41866515f106e91ea5be311be06dc607c7f5a8027d71d18fee8c2ef6",
+      "lean/schema-registry.json": "56d400269d9460209eee64713e50c4ba4bb8fe603abd2bcefb755911cb3efa98",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "d0d389ff17b323a5dead4f11498b1433586d6315173963643bb8e8c7e534e54e"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "ba0083749cb17aca3373129f08f7662479c1f8d7b9188ec0cc7a4f4d393f1894"
     },
     "commands": [
       {
@@ -1169,7 +1171,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 18.386061375029385,
+        "seconds": 13.571870665997267,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1183,7 +1185,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 99.56556441599969,
+        "seconds": 60.96041145903291,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1226,7 +1228,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 14.63818758301204,
+      "seconds": 5.001591665961314,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1242,7 +1244,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtractLean435.lean",
       "sha256": "4800a4c66ebd2050f8b126d6d1f3709656f925fa45bf6e36a1ffa8828d0e55ad"
     },
-    "source_revision_sha256": "5d9476a95366b0972aa94361295b835aa275b2a9958b5af513636052a00b5efa",
+    "source_revision_sha256": "604317d1ed7a5006bdc153e097996ed654a3c5e832ff36abe718871632a4744e",
     "command": {
       "argv": [
         "lake",
