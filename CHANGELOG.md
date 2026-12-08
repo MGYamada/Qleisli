@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify the live-wire ownership invariant, its enforcement and its
+  continuity in Core separately from profile capacity limits (#834).
 - Document the separation of governing powers and the records that trace
   decisions through implementation and verification (#831).
 - Build and exercise the v0.3.2 unsigned paired installer on native
