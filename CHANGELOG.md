@@ -83,6 +83,8 @@ development milestones from the scope of their evidence.
 - Assemble the versioned stdlib reference from native qlidoc HTML starting
   with 0.3.2. Verify its links and assets alongside the immutable 0.3.1
   Pages payload (#882).
+- Verify each QFT declaration links to its own source line and that `qft2`
+  links to its Lean verification record and back (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
 - Prove the GMP pilot's shifted comparison relation and bit-width bound,
