@@ -278,7 +278,12 @@ with the candidate exact wide operations. Its proof binds a successful sector
 check to the control request's original root, ordered ports and axes.
 `WideControlProbe` replays the compiler's QLR1 request and checks the same
 structural obligations and reconstructed execution view before emitting
-canonical matrix entries. The production CLI still uses its configured checker.
+canonical matrix entries. When explicitly selected through the compiler's
+`--lean-kernel` option, the probe handles `--verify-request` and returns the
+standard digest-bound reply from the same check. Scalar membership uses
+`WideCoefficient`. Remaining single-request modes use the existing
+dispatcher. A selected wide refusal reaches the compiler with its original
+error code.
 
 ```sh
 bash research/rinf-scalar-proof/check-wide-control.sh "$qleisli" "$qleisli_kernel"
@@ -289,8 +294,11 @@ Use the product compiler and word checker built from this checkout and set
 the forward scalar, the two adjoints on either side of the word cutoff and
 the exact cancellation of a phase with its wide adjoint.
 It also checks a sector violation, exhaustion of shared work and a changed
-execution view. The probe is a development check with its own wide arithmetic
-work charges and output bound. [#823](https://github.com/MGYamada/Qleisli/issues/823)
+execution view. For the same sources, the script calls `qleisli check` and
+`qleisli run` with the probe as their checker, verifies the resulting basis
+state, and compares retained R₃ replies byte for byte with the word checker.
+The probe is a development check with its own wide arithmetic work charges
+and output bound. [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
 ## Checked native arithmetic requests
 

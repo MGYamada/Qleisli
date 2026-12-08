@@ -1,5 +1,6 @@
 import Protocol.VerificationRequest
 import WideControl
+import WideCoefficient
 import PeerWire
 
 /-! Replay the compiler's original hierarchy-control request with wide coefficients.
@@ -11,7 +12,11 @@ open Protocol Protocol.ExecutionView Gate
 open RInfScalar.WideWire
 open CheckedHierarchy.Modes (Core checkCore)
 
-private def check (request : VerificationRequest.Request) : CheckM (List WideControl.Matrix) := do
+structure Checked where
+  decision : NativeContext.Decision .hierarchyCoefficient
+  matrices : List WideControl.Matrix
+
+private def check (request : VerificationRequest.Request) : CheckM Checked := do
   guard (decide (request.obligation = .hierarchyCoefficient)) .packet
   let input ← lift (Packet.read request.packet)
   guard (decide (input.scope = .execution) && input.original.size > 2 &&
@@ -26,19 +31,25 @@ private def check (request : VerificationRequest.Request) : CheckM (List WideCon
   let expected ← lift ((encode description).mapError fun _ => .encoding)
   guard (input.graph.data == expected.data) .decodedView
   native (Finite.exactWork (Exact.charge (CheckedHierarchyCoefficient.visits core)))
-  guard (CheckedHierarchyCoefficient.coreAdmitted .rInfinity core) .coefficientDomain
-  return controls
+  if admitted : CheckedHierarchyCoefficient.coreAdmitted .rInfinity core = true then
+    let value : CheckedHierarchyCoefficient.Checked :=
+      ⟨.membership .rInfinity, .control, ⟨core, leaves⟩, admitted⟩
+    return ⟨⟨input.edition, input.scope, value⟩, controls⟩
+  else throw .coefficientDomain
 
-theorem check_binding (request : VerificationRequest.Request) (matrices : List WideControl.Matrix)
-    (work left : Nat) (ok : (check request).run work = (.ok matrices,left)) :
+theorem check_binding (request : VerificationRequest.Request) (result : Checked)
+    (work left : Nat) (ok : (check request).run work = (.ok result,left)) :
     ∃ input packet structural beforeLeaves afterLeaves leaves beforeControls afterControls afterView description,
       Packet.read request.packet = .ok input ∧
+      result.decision.edition = input.edition ∧ result.decision.scope = input.scope ∧
       checkCore .controlRequest (input.original.extract 2 input.original.size) true =
         .ok (.request packet structural) ∧
+      result.decision.value.hierarchy.core = .request packet structural ∧
+      result.decision.value.hierarchy.matrices = leaves ∧
       (HierarchyView.reconstructLeaves (Core.request packet structural).requests).run beforeLeaves =
         (.ok leaves,afterLeaves) ∧
       (packet.controls.toList.mapM (WideControl.check packet.artifact)).run beforeControls =
-        (.ok matrices,afterControls) ∧
+        (.ok result.matrices,afterControls) ∧
       ((Core.request packet structural).plan leaves).run afterControls = (.ok description,afterView) ∧
       encode description = .ok input.graph := by
   unfold check at ok
@@ -56,25 +67,26 @@ theorem check_binding (request : VerificationRequest.Request) (matrices : List W
     obtain ⟨expected,_,encoded,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨_,_,equalView,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
-    obtain ⟨_,_,_,done⟩ := bind_success _ _ _ _ _ rest
-    cases done
-    have data : input.graph.data = expected.data := beq_iff_eq.mp
-      (guard_success _ _ _ _ equalView).1
-    have same : input.graph = expected := congrArg ByteArray.mk data
-    have encoder : encode description = .ok input.graph := by
-      have lifted := (lift_success _ _ _ _ encoded).1
-      rw [same]
-      cases encoding : encode description with
-      | error error => rw [encoding] at lifted; cases lifted
-      | ok result =>
-        rw [encoding] at lifted
-        have sameResult : result = expected := by
-          simpa only [Except.mapError, Except.ok.injEq] using lifted
-        rw [sameResult]
-    exact ⟨input,packet,structural,beforeLeaves,afterLeaves,leaves,beforeControls,afterControls,afterView,description,
-      (lift_success _ _ _ _ parsed).1,(lift_success _ _ _ _ checked).1,
-      native_success _ _ _ _ rebuilt,native_success _ _ _ _ replayed,
-      native_success _ _ _ _ view,encoder⟩
+    split at rest
+    · cases rest
+      have data : input.graph.data = expected.data := beq_iff_eq.mp
+        (guard_success _ _ _ _ equalView).1
+      have same : input.graph = expected := congrArg ByteArray.mk data
+      have encoder : encode description = .ok input.graph := by
+        have lifted := (lift_success _ _ _ _ encoded).1
+        rw [same]
+        cases encoding : encode description with
+        | error error => rw [encoding] at lifted; cases lifted
+        | ok result =>
+          rw [encoding] at lifted
+          have sameResult : result = expected := by
+            simpa only [Except.mapError, Except.ok.injEq] using lifted
+          rw [sameResult]
+      exact ⟨input,packet,structural,beforeLeaves,afterLeaves,leaves,beforeControls,afterControls,afterView,description,
+        (lift_success _ _ _ _ parsed).1,rfl,rfl,(lift_success _ _ _ _ checked).1,rfl,rfl,
+        native_success _ _ _ _ rebuilt,native_success _ _ _ _ replayed,
+        native_success _ _ _ _ view,encoder⟩
+    · cases rest
 
 private def appendMatrix (bytes : ByteArray) (matrix : WideControl.Matrix) :
     Except RInfScalar.Error ByteArray := do
@@ -85,25 +97,54 @@ private def appendMatrix (bytes : ByteArray) (matrix : WideControl.Matrix) :
     return bytes ++ s!"{wire.size}\n".toUTF8 ++ wire)
     (bytes ++ s!"{matrix.rows} {matrix.cols}\n".toUTF8)
 
-def run (bytes : ByteArray) : IO UInt32 := do
+private def wideError : Gate.Error → Gate.Error
+  | .native (.arithmetic .workLimit)
+  | .native (.arithmetic .arithmeticCapacity) => .native .limit
+  | failure => failure
+
+def reportMatrices (bytes : ByteArray) : IO UInt32 := do
   let result := do
     let request ← VerificationRequest.read bytes
     (check request).run request.work |>.1
   match result with
-  | .error (.native (.arithmetic .workLimit))
-  | .error (.native (.arithmetic .arithmeticCapacity)) =>
-    IO.eprintln "limit"
-    return 1
   | .error failure =>
-    IO.eprintln (Native.errorCode failure)
+    IO.eprintln (Native.errorCode (wideError failure))
     return 1
-  | .ok matrices =>
-    PeerWire.writeResult (matrices.foldlM appendMatrix s!"{matrices.length}\n".toUTF8)
+  | .ok checked =>
+    PeerWire.writeResult (checked.matrices.foldlM appendMatrix s!"{checked.matrices.length}\n".toUTF8)
+
+/-- Inspect only the selector in the original packet. The selected checker
+itself validates the complete envelope, scope and original bytes. -/
+private def selectsWideControl (request : VerificationRequest.Request) : Bool :=
+  decide (request.obligation = .hierarchyCoefficient) &&
+    request.packet[28]? == some 1 && request.packet[29]? == some 1
+
+def reply (bytes : ByteArray) : NativeContext.Reply :=
+  match VerificationRequest.read bytes with
+  | .ok request =>
+    if selectsWideControl request then
+      let (result,left) := (check request).run request.work
+      let original := NativeContext.reply .hierarchyCoefficient request.work
+        ((result.map Checked.decision).mapError wideError) left
+      ⟨original.success,VerificationRequest.resultLines bytes original.lines.tail⟩
+    else if request.obligation == .coefficient then
+      RInfScalar.WideCoefficient.reply bytes
+    else VerificationRequest.reply bytes
+  | .error _ => VerificationRequest.reply bytes
 
 #print axioms check_binding
 
 end QleisliKernel.Hierarchical.WideControlProbe
 
-def main : IO UInt32 := do
-  let bytes ← PeerWire.readStdin QleisliKernel.Protocol.VerificationRequest.maxInputBytes
-  QleisliKernel.Hierarchical.WideControlProbe.run bytes
+open QleisliKernel in
+def main (arguments : List String) : IO UInt32 := do
+  match arguments with
+  | [] =>
+    let bytes ← PeerWire.readStdin Protocol.VerificationRequest.maxInputBytes
+    Hierarchical.WideControlProbe.reportMatrices bytes
+  | ["--verify-request"] =>
+    let bytes ← PeerWire.readStdin Protocol.VerificationRequest.maxInputBytes
+    let reply := Hierarchical.WideControlProbe.reply bytes
+    IO.println (String.intercalate "\n" reply.lines)
+    return if reply.success then 0 else 1
+  | _ => return 2

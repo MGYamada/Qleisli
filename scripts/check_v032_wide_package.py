@@ -25,7 +25,11 @@ VERSION = "0.3.2"
 EDITION = "2026"
 COEFFICIENT_MODE = "--coefficient-check"
 SOURCE = """unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1, 66](q) }
-pub unitary fn undo(q: Q<Bit>) -> Q<Bit> { adjoint(turn)(q) }
+unitary fn turn_back(q: Q<Bit>) -> Q<Bit> { adjoint(turn)(q) }
+pub unitary fn undo(q: Q<Bit>) -> Q<Bit> {
+    turn_back(ctrl q);
+    q
+}
 """
 
 
@@ -67,6 +71,9 @@ def selected_inverse(cli, kernel, work, execute):
                 and result.get("native_check_scope") == "selected-specialization"
                 and result.get("execution_authority") == "checked-produced-ir",
                 f"unexpected packaged selected {action} context")
+        verification = result.get("verification")
+        require(isinstance(verification, dict) and verification.get("source_control_checked") is True,
+                f"packaged selected {action} requires native wide control verification")
         results[action] = result
     checked = results["check"]
     require(checked.get("checker_path") == str(kernel) and checked.get("request_checked") is True,
@@ -82,7 +89,7 @@ def selected_inverse(cli, kernel, work, execute):
             "packaged inverse amplitude differs from the independent phase value")
     require((file_digest(manifest), file_digest(source)) == before, "phase probe changed its input")
     return dict(source_sha256=before[1], manifest_sha256=before[0],
-                scope=checked["native_check_scope"], amplitudes=amplitudes)
+                scope=checked["native_check_scope"], source_control_checked=True, amplitudes=amplitudes)
 
 
 def coefficient_probes(kernel, execute):

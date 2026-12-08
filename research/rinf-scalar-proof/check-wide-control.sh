@@ -20,7 +20,7 @@ archive=$(lake -q query QleisliKernel:static)
 lake env bash -e -c '
   export LEAN_PATH="$2${LEAN_PATH:+:$LEAN_PATH}"
   sources=()
-  for module in WideWire WidePhase WideMerge PeerWire WideControl WideControlProbe; do
+  for module in WideWire WidePhase WideMerge PeerWire WideCoefficient WideControl WideControlProbe; do
     lean -DwarningAsError=true --root="$1" -o "$2/$module.olean" --c="$2/$module.c" "$1/$module.lean"
     sources+=("$2/$module.c")
   done

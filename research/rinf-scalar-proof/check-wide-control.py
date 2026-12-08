@@ -6,6 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import struct
 import subprocess
@@ -15,7 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from native_packet import envelope
+from native_packet import envelope, parse_reply, verification_projection
 
 SOURCE = ROOT / "tests/fixtures/authoring_sessions/rinf-control-sectors-v031/attempt-01/main.qli"
 MODE = b"--hierarchy-coefficient-check"
@@ -50,7 +51,24 @@ def split_request(packet):
     return packet[:inner], packet[start:start + original], packet[start + original:]
 
 
-def capture(cli, kernel, work, source, baseline_error):
+def selected(cli, kernel, main, action, error, paradigm="R_infty"):
+    arguments = ["--format=json", action, "--entry=main::route", f"--module=main={main}",
+                 "--ir-profile=hierarchy", f"--paradigm={paradigm}", f"--lean-kernel={kernel}"]
+    if action == "run":
+        arguments.append("--basis=1")
+    completed = run(cli, arguments)
+    report = json.loads(completed.stdout)
+    exact(completed.returncode == 0, error is None, f"{action} exit status")
+    if error is not None:
+        exact(report["diagnostics"][0]["code"], error, f"{action} diagnostic")
+        return None
+    result = report["result"]
+    exact(result["verification"]["source_control_checked"], True, "native control check")
+    exact(result["coefficient_paradigm"], paradigm, "coefficient paradigm")
+    return result
+
+
+def capture(cli, kernel, work, source, baseline_error, paradigm="R_infty"):
     main = work / "main.qli"
     main.write_text(source, encoding="utf-8")
     raw = work / "request.bin"
@@ -66,15 +84,17 @@ def capture(cli, kernel, work, source, baseline_error):
         encoding="utf-8",
     )
     wrapper.chmod(0o700)
-    result = run(cli, ["--format=json", "check", "--entry=main::route", f"--module=main={main}",
-                       "--ir-profile=hierarchy", "--paradigm=R_infty", f"--lean-kernel={wrapper}"])
-    report = json.loads(result.stdout)
-    exact(result.returncode == 0, baseline_error is None, "production checker exit status")
-    if baseline_error is None:
-        exact(report["result"]["verification"]["source_control_checked"], True, "native control check")
-    else:
-        exact(report["diagnostics"][0]["code"], baseline_error, "production checker diagnostic")
+    selected(cli, wrapper, main, "check", baseline_error, paradigm)
     return raw.read_bytes()
+
+
+def native_reply(kernel, packet):
+    reply = run(kernel, ["--verify-request"], packet)
+    exact(reply.stderr, b"", "native diagnostics")
+    projected = verification_projection(reply.stdout, packet)
+    parsed = parse_reply(projected, edition="2026", product="0.3.2", mode=MODE.decode(), scope="execution")
+    exact(reply.returncode, int(parsed.error is not None), "native exit status")
+    return parsed
 
 
 def replay(cli, kernel, probe, work):
@@ -85,21 +105,30 @@ def replay(cli, kernel, probe, work):
         "pub unitary fn route")
     cancellation = backward.replace("adjoint(phase_gate)(q)", "adjoint(phase_gate)(phase_gate(q))")
     replies = [
-        (source.replace("1,4", "1,66"), None, matrix(b"rinfty-sparse-v1\n1\n1 66 1 0\n")),
+        (source.replace("1,4", "1,66"), None, matrix(b"rinfty-sparse-v1\n1\n1 66 1 0\n"), math.tau / 2**66),
         (backward.replace("1,4", "1,65"), None,
-         matrix(b"rinfty-sparse-v1\n1\n18446744073709551615 65 -1 0\n")),
+         matrix(b"rinfty-sparse-v1\n1\n18446744073709551615 65 -1 0\n"), -math.tau / 2**65),
         (backward.replace("1,4", "1,66"), "limit",
-         matrix(b"rinfty-sparse-v1\n1\n36893488147419103231 66 -1 0\n")),
-        (cancellation.replace("1,4", "1,66"), "limit", matrix(ONE)),
+         matrix(b"rinfty-sparse-v1\n1\n36893488147419103231 66 -1 0\n"), -math.tau / 2**66),
+        (cancellation.replace("1,4", "1,66"), "limit", matrix(ONE), 0.0),
     ]
     packets = []
-    for index, (program, baseline, expected) in enumerate(replies):
+    main = work / "main.qli"
+    for index, (program, baseline, expected, phase) in enumerate(replies):
         packet = capture(cli, kernel, work, program, baseline)
         result = run(probe, [], packet)
         exact((result.returncode, result.stdout, result.stderr), (0, expected, b""), f"wide control {index}")
         packets.append(packet)
+        exact(native_reply(probe, packet).payload[:2], ("R_infty", "1"), "native wide control reply")
+        selected(cli, probe, main, "check", None)
+        result = selected(cli, probe, main, "run", None)
+        zero, (real, imaginary) = result["amplitudes"]
+        exact((zero, real), ([0.0, 0.0], 1.0), "selected execution basis state")
+        if not math.isclose(imaginary, phase, rel_tol=1e-12):
+            raise ValueError(f"Selected execution returned {imaginary}, expected {phase}")
 
     bad = capture(cli, kernel, work, source.replace("phase[1,4](q)", "h(q)"), "contract")
+    selected(cli, probe, main, "check", "contract")
     _, _, wrong_view = split_request(packets[0])
     outer, original, view = split_request(packet)
     if wrong_view == view:
@@ -112,7 +141,15 @@ def replay(cli, kernel, probe, work):
         rejected = run(probe, [], invalid)
         exact((rejected.returncode, rejected.stdout, rejected.stderr),
               (1, b"", diagnostic), "wide control refusal")
+        exact(native_reply(probe, invalid).error, diagnostic.decode().strip(), "native wide control refusal")
+    for exponent, refusal in ((3, None), (4, "coefficient_domain")):
+        retained = capture(cli, kernel, work, source.replace("1,4", f"1,{exponent}"), refusal, "R_3")
+        old, new = (run(executable, ["--verify-request"], retained) for executable in (kernel, probe))
+        exact((new.returncode, new.stdout, new.stderr), (old.returncode, old.stdout, old.stderr),
+              "retained R_3 reply")
+        selected(cli, probe, main, "check", refusal, "R_3")
     print(json.dumps({"matched_original_control_matrices": len(replies), "typed_refusals": len(controls),
+                      "cli_checks": len(replies), "cli_runs": len(replies), "retained_r3_replies": 2,
                       "request_sha256": [hashlib.sha256(packet).hexdigest() for packet in packets]}, indent=2))
 
 
