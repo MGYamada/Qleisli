@@ -266,6 +266,32 @@ bit length of the unshifted operand. The cross-check exercises both
 operand orders for a word key and a 131-bit key with equal leading
 positions through the compiled Rust/GMP and Lean sparse merges.
 
+## Selected-source control checks
+
+The selected hierarchy builds a sparse control matrix only for original
+`ctrl` obligations. The current word checker admits `phase[1,66]` in the
+forward direction. Its adjoint over a control owner needs the term
+`36893488147419103231 66 -1 0` and reaches a typed limit.
+
+`WideControl` uses the existing hierarchy traversal and leaf reconstruction
+with the candidate exact wide operations. Its proof binds a successful sector
+check to the control request's original root, ordered ports and axes.
+`WideControlProbe` replays the compiler's QLR1 request and checks the same
+structural obligations and reconstructed execution view before emitting
+canonical matrix entries. The production CLI still uses its configured checker.
+
+```sh
+bash research/rinf-scalar-proof/check-wide-control.sh "$qleisli" "$qleisli_kernel"
+```
+
+Use the product compiler and word checker built from this checkout and set
+`QLEISLI_GMP_PILOT_PREFIX` to the verified GMP 6.3.0 prefix. The replay compares
+the forward scalar, the two adjoints on either side of the word cutoff and
+the exact cancellation of a phase with its wide adjoint.
+It also checks a sector violation, exhaustion of shared work and a changed
+execution view. The probe is a development check with its own wide arithmetic
+work charges and output bound. [#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 ## Checked native arithmetic requests
 
 `WideCoefficient` exercises R∞ membership inside the actual QLR1 request
