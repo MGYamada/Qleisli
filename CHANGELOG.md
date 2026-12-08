@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Complete the six bounded exact Julia algorithm references and integrate
+  their deterministic regressions into the Julia checks (#473).
+
 - Specify analysis replay, release-bound QPTL, the offline QCP target, and
   exact QFT2 and distribution qualification fixtures (#814–#820).
 

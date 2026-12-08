@@ -107,3 +107,7 @@ end
 module Shor15Tests
 include(joinpath(@__DIR__, "test_shor15.jl"))
 end
+
+module FlagshipExampleTests
+include(joinpath(@__DIR__, "test_flagship_examples.jl"))
+end
