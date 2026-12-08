@@ -24,7 +24,8 @@ propositions under their recorded assumptions. See the
   assumptions.
 
 These functions operate under the ratified Constitution and the documented
-responsibilities in [Qleisli governance](../../../GOVERNANCE.md).
+responsibilities in the repository's
+[governance document](https://github.com/MGYamada/Qleisli/blob/main/GOVERNANCE.md).
 
 ## Community deliberation and the legislation ledger
 
@@ -66,9 +67,9 @@ the status and reasons in the ledger so contributors can find both the
 applicable rule and its history.
 
 For constitutional interpretations and guarantee admissions, follow the
-[constitutional record procedure](../../../governance/README.md). It records
-the responsible human decision and the applicable proof or evidence under
-the authority of the Constitution.
+[constitutional record procedure](https://github.com/MGYamada/Qleisli/blob/main/governance/README.md).
+It records the responsible human decision and the applicable proof or
+evidence under the authority of the Constitution.
 
 ## History
 
