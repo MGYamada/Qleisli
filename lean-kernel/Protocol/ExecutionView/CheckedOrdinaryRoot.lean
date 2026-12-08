@@ -39,21 +39,23 @@ def description (checked : Checked) : Finite.WorkM Value := do
   let request := checked.request
   let stored ← storage 33 request.storage
   let inputs ← request.inputStorage.mapM (storage 33)
-  return record "finite-ordinary-root-v2" [graph,
+  return record "finite-ordinary-root-evidence-v2"
+    (SourceEvidence.subjectFields checked.body checked.requestBytes ++ [graph,
     .text (match request.selection with
       | .project => "project" | .exported => "exported" | .internal => "internal"),
     .text request.moduleName,.text request.declarationName,
     .array (request.inputs.map (fun basis => .array (basis.map CheckedCarrier.atom))),
     .array inputs,.array (request.inputRows.map (fun row => .array (row.map .boolean))),
     .array (request.basis.map CheckedCarrier.atom),stored,
-    .natural (match request.publicEffect with | .unitary => 0 | .iso => 1 | .observe => 2)]
+    .natural (match request.publicEffect with | .unitary => 0 | .iso => 1 | .observe => 2),
+    FiniteView.sourceEvidenceDag checked.artifact])
 
 def check (bytes supplied : ByteArray) : CheckM Checked := do
   guard (framed supplied) .invalidView
   let checked ← native (Protocol.OrdinaryRoot.check bytes)
   let view ← native (description checked)
   let expected ← lift ((encode view).mapError fun _ => .encoding)
-  guard (supplied.data == expected.data) .decodedView
+  compareSourceEvidence checked.body checked.requestBytes checked.artifact.sources supplied expected
   return checked
 
 structure Binding (bytes supplied : ByteArray) (checked : Checked) (work left : Nat) where
@@ -77,8 +79,8 @@ theorem check_binding (bytes supplied : ByteArray) (checked : Checked) (work lef
   rcases final with ⟨rfl,rfl⟩
   have frame := guard_success _ _ _ _ hf
   have encoded := lift_success _ _ _ _ he
-  have same := guard_success _ _ _ _ hs
-  have equalData : supplied.data = expected.data := beq_iff_eq.mp same.1
+  have same := compareSourceEvidence_success _ _ _ _ _ _ _ hs
+  have equalData : supplied.data = expected.data := same.1
   have equal : supplied = expected := by cases supplied; cases expected; cases equalData; rfl
   have encoding : encode view = .ok supplied := by
     cases value : encode view <;> simp_all [Except.mapError]

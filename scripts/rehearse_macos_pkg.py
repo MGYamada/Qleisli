@@ -16,6 +16,7 @@ import tempfile
 import tomllib
 from xml.etree import ElementTree
 
+from audit_macos_native import inspect as inspect_macho, version_number
 from check_qleisli_sources import file_digest
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
@@ -71,7 +72,9 @@ def readback(expanded, expected, identifier, version, install_location):
     return payload
 
 
-def stage(payload, files, architecture):
+def stage(payload, files, target, host_macos):
+    host_version = version_number(host_macos)
+    minimum_versions = {}
     payload.mkdir(mode=0o755)
     for name, source in files.items():
         require(stat.S_ISREG(source.lstat().st_mode), f"expected a regular input file: {source}")
@@ -81,13 +84,14 @@ def stage(payload, files, architecture):
         path.chmod(0o755 if name in {CLI, CHECKER} else 0o644)
         if name in {CLI, CHECKER, GMP}:
             kind = "DYLIB" if name == GMP else "EXECUTE"
-            header = run("/usr/bin/otool", "-hv", path).decode().splitlines()
-            fields = header[3].split() if len(header) == 4 and header[1] == "Mach header" else []
-            require(fields[:3] == ["MH_MAGIC_64", architecture.upper(), "ALL"] and fields[4:5] == [kind],
-                    f"{name} must be a thin {architecture} Mach-O {kind} image")
+            minimum = inspect_macho(path, target, kind)["deployment"]["minimum"]
+            require(version_number(minimum) <= host_version,
+                    f"{name} declares minimum macOS {minimum}, newer than the rehearsal host {host_macos}")
+            minimum_versions[name] = minimum
     for directory in (payload, *payload.rglob("*")):
         if directory.is_dir():
             directory.chmod(0o755)
+    return minimum_versions
 
 
 def first_use(payload):
@@ -137,6 +141,7 @@ def rehearse(args):
     architecture = TARGETS[args.target]
     require(platform.system() == "Darwin" and platform.machine() == architecture,
             f"run the rehearsal in a {architecture} macOS environment")
+    host_macos = run("/usr/bin/sw_vers", "-productVersion").decode().strip()
     version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
     require(re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", version), "expected a numeric checkout version")
     identifier = f"io.github.mgyamada.qleisli.rehearsal.{architecture.replace('_', '-')}"
@@ -163,7 +168,7 @@ def rehearse(args):
         payload = root / "stage"
         package = root / output.name
         expanded = root / "expanded"
-        stage(payload, files, architecture)
+        minimum_versions = stage(payload, files, args.target, host_macos)
         expected = inventory(payload)
         run("/usr/bin/pkgbuild", "--root", payload, "--identifier", identifier, "--version", version,
             "--install-location", install_location, "--ownership", "recommended", package)
@@ -180,7 +185,8 @@ def rehearse(args):
         os.link(package, output)
     return dict(format="qleisli.macos-pkg-rehearsal", version=1, target=args.target, checkout_version=version,
                 archive=dict(filename=output.name, **archive), identifier=identifier,
-                install_location=install_location, payload=expected, first_use=observations, **wide_result)
+                install_location=install_location, payload=expected, first_use=observations,
+                deployment=dict(host_macos=host_macos, image_minimum_macos=minimum_versions), **wide_result)
 
 
 def main():

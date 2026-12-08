@@ -11,6 +11,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shutil
 import stat
 import struct
 import subprocess
@@ -23,8 +24,10 @@ from check_v031_first_use import PROJECT, SOURCE as FIRST_QUBIT
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
 VERSION = "0.3.2"
+LEGACY_VERSION = "0.3.1"
 EDITION = "2026"
 COEFFICIENT_MODE = "--coefficient-check"
+LEGACY_WIRES = Path(__file__).resolve().parents[1] / "tests/fixtures/rinf_scalar"
 SOURCE = """unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1, 66](q) }
 unitary fn turn_back(q: Q<Bit>) -> Q<Bit> { adjoint(turn)(q) }
 pub unitary fn undo(q: Q<Bit>) -> Q<Bit> {
@@ -35,9 +38,13 @@ pub unitary fn undo(q: Q<Bit>) -> Q<Bit> {
 REFLECTED = b"rinfty-sparse-v1\n1\n36893488147419103231 66 -1 0\n"
 
 
-def phase_request(numerator=1, exponent=66, inverse=1, proposal=REFLECTED, *, budget=20_000_000):
+def phase_request(numerator=1, exponent=66, inverse=1, proposal=REFLECTED, *, budget=20_000_000, product=VERSION):
     original = struct.pack("<BBII", 3, inverse, numerator, exponent) + proposal
-    return verification_request(VERSION, COEFFICIENT_MODE, envelope(EDITION, original), budget=budget)
+    return verification_request(product, COEFFICIENT_MODE, envelope(EDITION, original), budget=budget)
+
+
+def membership_request(wire, product=VERSION, *, tag=1):
+    return verification_request(product, COEFFICIENT_MODE, envelope(EDITION, bytes([tag]) + wire))
 
 
 def executable_hashes(payload):
@@ -52,6 +59,11 @@ def executable_hashes(payload):
     return verified
 
 
+def inverse_options(source):
+    return ["--entry=main::undo", f"--module=main={source}", "--ir-profile=hierarchy",
+            "--paradigm=R_infty", "--format=json"]
+
+
 def selected_inverse(cli, kernel, work, execute):
     project = work / "project"
     (project / "src").mkdir(parents=True)
@@ -60,8 +72,7 @@ def selected_inverse(cli, kernel, work, execute):
     source = project / "src/main.qli"
     source.write_text(SOURCE, encoding="utf-8")
     before = (file_digest(manifest), file_digest(source))
-    options = ["--entry=main::undo", f"--module=main={source}", "--ir-profile=hierarchy",
-               "--paradigm=R_infty", "--format=json"]
+    options = inverse_options(source)
     results = {}
     for action, arguments in (("check", []), ("run", ["--basis=1"])):
         trace = action == "run"
@@ -154,7 +165,7 @@ def coefficient_probes(kernel, execute):
     failures = []
     for name, tag, row, status, claim, result in cases:
         wire = f"rinfty-sparse-v1\n1\n{row}\n".encode("ascii")
-        packet = verification_request(VERSION, COEFFICIENT_MODE, envelope(EDITION, bytes([tag]) + wire))
+        packet = membership_request(wire, tag=tag)
         process = execute([kernel, "--verify-request"], input=packet)
         try:
             reply = parse_reply(verification_projection(process.stdout, packet), edition=EDITION,
@@ -212,13 +223,90 @@ def phase_probes(kernel, execute):
     return results, stream
 
 
-def check(payload, cli_digest, kernel_digest, *, runner=subprocess.run):
+def compatibility_reply(kernel, packet, product, expected, execute):
+    process = execute([kernel, "--verify-request"], input=packet)
+    reply = parse_reply(verification_projection(process.stdout, packet), edition=EDITION,
+                        product=product, mode=COEFFICIENT_MODE, scope="inspection")
+    refusal = len(expected) == 1
+    require(not process.stderr and process.returncode == int(refusal)
+            and reply.claim == ("error" if refusal else "coefficient-checked")
+            and reply.payload == expected,
+            f"{kernel}: expected {expected} for {product}, got exit {process.returncode} and {reply}")
+    return dict(request_sha256=hashlib.sha256(packet).hexdigest(), response=asdict(reply))
+
+
+def mixed_checker_refusals(payload, legacy, work, execute):
+    mixed = work / "mixed"
+    shutil.copytree(payload, mixed, symlinks=True)
+    cli = mixed / "bin/qleisli"
+    shutil.copy2(legacy, mixed / "bin/qleisli-kernel")
+    fallback = payload / "bin"
+    source = work / "project/src/main.qli"
+    refusals = {}
+    for action, flags in (("check", []), ("run", ["--basis=1"])):
+        process = execute([cli, action, *inverse_options(source), *flags], trace=True,
+                          overrides={"PATH": str(fallback), "QLEISLI_KERNEL": str(fallback / "qleisli-kernel")})
+        report = json_object(process.stdout, f"mixed checker {action}")
+        diagnostics = report.get("diagnostics")
+        require(process.returncode == 1 and report.get("format") == "qleisli.result"
+                and type(report.get("version")) is int and report["version"] == 1
+                and report.get("command") == action and report.get("outcome") == "error"
+                and "result" in report and report["result"] is None
+                and isinstance(diagnostics, list) and len(diagnostics) == 1,
+                f"mixed checker did not return the expected {action} refusal")
+        diagnostic = diagnostics[0]
+        message = diagnostic.get("message") if isinstance(diagnostic, dict) else None
+        require(isinstance(message, str) and diagnostic.get("code") == "kernel"
+                and "cannot use the bundled Lean checker" in message and "reinstall the matching package" in message
+                and ("file length differs from the packaged checker" in message
+                     or "SHA-256 differs from the packaged checker" in message),
+                f"mixed checker {action} did not report the packaged checker identity mismatch")
+        trace = json_object(process.stderr, f"mixed checker {action} trace")
+        require(trace.get("format") == "qleisli.verification-trace"
+                and type(trace.get("version")) is int and trace["version"] == 1
+                and trace.get("product") == VERSION and trace.get("success") is False
+                and trace.get("requests") == [] and trace.get("omitted") == 0,
+                f"mixed checker {action} did not fail before native verification")
+        refusals[action] = dict(code="kernel", message=message, native_requests=0)
+    return refusals
+
+
+def compatibility_probes(payload, kernel, legacy, work, execute):
+    wires = {path.name: path.read_bytes() for path in sorted(LEGACY_WIRES.glob("*.wire"))}
+    require(wires, "historical scalar corpus is empty")
+    readers = {}
+    for product, reader in ((LEGACY_VERSION, legacy), (VERSION, kernel)):
+        retained = {}
+        for name, wire in wires.items():
+            admission = compatibility_reply(reader, membership_request(wire, product), product,
+                                            ("R_infty", "membership"), execute)
+            retained[name] = dict(wire_sha256=hashlib.sha256(wire).hexdigest(), **admission)
+        outside_r3 = membership_request(b"rinfty-sparse-v1\n1\n1 4 1 0\n", product, tag=0)
+        r3_refusal = compatibility_reply(reader, outside_r3, product, ("coefficient_domain",), execute)
+        other = VERSION if product == LEGACY_VERSION else LEGACY_VERSION
+        wrong_version = compatibility_reply(reader, phase_request(product=other), other, ("version",), execute)
+        expected_wide = ("limit",) if product == LEGACY_VERSION else ("R_infty", "membership")
+        wide = compatibility_reply(reader, membership_request(REFLECTED, product), product, expected_wide, execute)
+        readers[product] = dict(retained=retained, r3_domain_refusal=r3_refusal, reflected_phase=wide,
+                                wrong_product=wrong_version)
+    return dict(legacy_kernel_sha256=file_digest(legacy), native_protocol="qleisli.native-result 4",
+                wire_profile="rinfty-sparse-v1", readers=readers,
+                mixed_checker=mixed_checker_refusals(payload, legacy, work, execute))
+
+
+def check(payload, cli_digest, kernel_digest, *, legacy=None, runner=subprocess.run):
     payload = payload.resolve(strict=True)
     expected = {"qleisli": cli_digest, "qleisli-kernel": kernel_digest}
     require(all(re.fullmatch(r"[0-9a-f]{64}", value) for value in expected.values()),
             "supply the externally recorded executable SHA-256 hashes")
     require(executable_hashes(payload) == expected, "paired executables differ from the expected bytes")
     cli, kernel = payload / "bin/qleisli", payload / "bin/qleisli-kernel"
+    if legacy is not None:
+        legacy_path, legacy_digest = legacy
+        legacy_path = legacy_path.resolve(strict=True)
+        require(re.fullmatch(r"[0-9a-f]{64}", legacy_digest) and legacy_path.is_file()
+                and file_digest(legacy_path) == legacy_digest,
+                "v0.3.1 checker differs from the externally recorded bytes")
     with tempfile.TemporaryDirectory(prefix="qleisli-packaged-wide-phase-") as temporary:
         work = Path(temporary).resolve()
         home, tmp = work / "home", work / "tmp"
@@ -227,19 +315,28 @@ def check(payload, cli_digest, kernel_digest, *, runner=subprocess.run):
         env = dict(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), TMPDIR=str(tmp),
                    PATH=str(payload / "bin"), LC_ALL="C")
 
-        def execute(command, *, trace=False, **options):
+        def execute(command, *, trace=False, overrides=None, **options):
             process_env = env | {"QLEISLI_VERIFICATION_TRACE": "1"} if trace else env
+            if overrides is not None:
+                process_env = process_env | overrides
             return runner(command, cwd=work, env=process_env, capture_output=True, timeout=90, **options)
 
         project = project_probe(cli, kernel, work, execute)
         inverse = selected_inverse(cli, kernel, work, execute)
         coefficients = coefficient_probes(kernel, execute)
         checked_phases, phase_stream = phase_probes(kernel, execute)
+        if legacy is not None:
+            compatibility = compatibility_probes(payload, kernel, legacy_path, work, execute)
+            require(compatibility["legacy_kernel_sha256"] == legacy_digest,
+                    "v0.3.1 checker changed during the probes")
     require(executable_hashes(payload) == expected, "paired executables changed during the probes")
-    return dict(format="qleisli.packaged-wide-phase-preflight", version=1, product_version=VERSION,
-                edition=EDITION, executables=expected, project_native_decisions=project,
-                selected_inverse=inverse, coefficients=coefficients,
-                checked_phases=checked_phases, phase_stream=phase_stream)
+    report = dict(format="qleisli.packaged-wide-phase-preflight", version=1, product_version=VERSION,
+                  edition=EDITION, executables=expected, project_native_decisions=project,
+                  selected_inverse=inverse, coefficients=coefficients,
+                  checked_phases=checked_phases, phase_stream=phase_stream)
+    if legacy is not None:
+        report["legacy_compatibility"] = compatibility
+    return report
 
 
 def main():
@@ -247,9 +344,14 @@ def main():
     parser.add_argument("--payload", type=Path, required=True)
     parser.add_argument("--cli-sha256", required=True)
     parser.add_argument("--kernel-sha256", required=True)
+    parser.add_argument("--legacy-kernel", type=Path, help="published 0.3.1 checker for the compatibility matrix")
+    parser.add_argument("--legacy-kernel-sha256", help="independently verified hash of the published 0.3.1 checker")
     args = parser.parse_args()
+    if (args.legacy_kernel is None) != (args.legacy_kernel_sha256 is None):
+        parser.error("--legacy-kernel and --legacy-kernel-sha256 must be supplied together")
+    legacy = (args.legacy_kernel, args.legacy_kernel_sha256) if args.legacy_kernel is not None else None
     try:
-        report = check(args.payload, args.cli_sha256, args.kernel_sha256)
+        report = check(args.payload, args.cli_sha256, args.kernel_sha256, legacy=legacy)
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"paired wide phase preflight failed: {error}\n")
     print(json.dumps(report, sort_keys=True))

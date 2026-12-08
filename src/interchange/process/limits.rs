@@ -25,6 +25,15 @@ impl TransportLimits {
         response_bytes: 2_200_000,
     };
 
+    /// The source evidence response can carry three digests and a typed locator.
+    /// The common request digest has its own allowance in the outer framing.
+    pub(in crate::interchange) fn with_source_evidence(self) -> Self {
+        Self {
+            response_bytes: 300,
+            ..self
+        }
+    }
+
     pub(crate) fn invoke<T>(
         self,
         executable: &std::path::Path,

@@ -244,6 +244,7 @@ fn actual_retained_view_binds_all_positions_even_when_selection_requests_match()
         root: 0,
         interface: None,
         sources: vec![],
+        source_evidence_dag: None,
     };
     let view = |request: &Request| {
         finite::qmatch::complete(

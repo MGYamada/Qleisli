@@ -370,12 +370,13 @@ private def viewSize (fault : Fault) : WorkM Nat := do
   let (artifact,request) ← lift ((mutate decoded original fault).mapError fun _ => .invalid)
   let joined ← Protocol.QmatchV5.readNamed artifact order request
   let view ← Protocol.ExecutionView.QmatchV5.description artifact joined.result.root request
+    artifactBytes requestBytes
   let bytes ← lift ((Protocol.ExecutionView.encode view).mapError fun _ => .request)
   return bytes.size
 
 -- The original result, both false equations and the larger held-owner
 -- program run from the same public allowance, without a counter refill.
-#guard ((viewSize .none).run WorkProfile.qmatch.limit).1.toOption == some 8288
+#guard ((viewSize .none).run WorkProfile.qmatch.limit).1.toOption == some 8645
 #guard [Fault.falseMeaning,.changedControlled].all fun fault =>
   match ((viewSize fault).run WorkProfile.qmatch.limit).1 with | .error .equation => true | _ => false
 #guard ((viewSize .heldUnit).run WorkProfile.qmatch.limit).1.isOk

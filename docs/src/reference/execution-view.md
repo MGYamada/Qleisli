@@ -125,7 +125,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | `--hierarchy-instrument-equivalence-check` | 1 | Two instrument `hierarchy-plan` views with one shared coefficient domain |
 | `--hierarchy-openqasm-check` | 1 | Original `hierarchy-plan` for an exact literal OpenQASM gate realization |
 | `--carrier-pure-check` | 1 | [`finite-carrier-pure-v1`](#the-carrier-view) |
-| `--ordinary-root-check` | 1 | [`finite-ordinary-root-v2`](#the-ordinary-root-view) |
+| `--ordinary-root-check` | 1 | [`finite-ordinary-root-evidence-v2`](#the-ordinary-root-view) |
 | `--engineering-openqasm-check` | 1 | [`engineering-openqasm`](#the-engineering-openqasm-view) |
 | `--qmatch-source-check` | 1 | [`finite-source-qmatch-context-v4`](#the-named-arm-qmatch-component-view-version-4) |
 | `--runtime-root-check`, `--qmatch-source-v5-check`, `--engineering-pure-check`, `--engineering-pure-tensor-check`, `--qirf-engineering-instrument-native`, `--engineering-openqasm-gate-check`, `--openqasm-placement-check` | 1 | Not specified in this chapter; see [Status and limits](#status-and-limits) |
@@ -447,6 +447,15 @@ choices before sparse wire capacity limits apply. The Lean theorem
 `FiniteCoefficientEmbedding.legacy_basis_denotation` equates the two complex
 interpretations on all coordinate tuples, including their global phase.
 Higher dyadic phases use the selected hierarchy profile.
+
+The checked conversion also preserves the full denotation after normalizing
+coefficients and removing zero terms. The executable finite addition,
+multiplication, conjugation and equality carry that denotation when the
+sparse conversions succeed. The legacy matrix reader admits an R₃ value
+with `b = d = 2^62`. Its second sparse-basis coefficient is `b + d = 2^63`,
+which exceeds signed sparse coefficient storage. This witness distinguishes
+level-3 admission from representability in the sparse wire. A replacement
+must cover the full legacy admission and refusal behavior.
 
 `native::Kernel::check_r3_inclusion` takes a live finite `R_3` execution
 handle. It submits the same artifact, complete original request and retained
@@ -957,21 +966,24 @@ Rules:
 
 The ordinary root view describes one selected function of a graph, with its
 inputs and its result. The internal mode `--ordinary-root-check` requires
-execution scope. It compares the record `finite-ordinary-root-v2`, which
+execution scope. It compares the record `finite-ordinary-root-evidence-v2`, which
 contains these fields after its tag, in order:
 
 | Field | Content |
 | --- | --- |
-| 1 | The actual graph |
-| 2 | The project, exported or internal selection |
-| 3 | The original module |
-| 4 | The original function |
-| 5 | The ordered parameter basis forest |
-| 6 | The input storage forest |
-| 7 | The complete input rows |
-| 8 | The full result basis |
-| 9 | The result storage tree |
-| 10 | The public effect |
+| 1 | The SHA-256 of the original QIRF artifact bytes |
+| 2 | The SHA-256 of the original typed request bytes |
+| 3 | The actual graph |
+| 4 | The project, exported or internal selection |
+| 5 | The original module |
+| 6 | The original function |
+| 7 | The ordered parameter basis forest |
+| 8 | The input storage forest |
+| 9 | The complete input rows |
+| 10 | The full result basis |
+| 11 | The result storage tree |
+| 12 | The public effect |
+| 13 | The [artifact evidence DAG](source-evidence.md#artifact-evidence-dag) |
 
 Rules:
 
@@ -1228,7 +1240,7 @@ their records. For each one, the table names the file of
 
 | Mode | View or packet | Lean definition |
 | --- | --- | --- |
-| `--runtime-root-check` | `finite-runtime-root-evidence-v1` | `ExecutionView/CheckedRuntimeRoot.lean` |
+| `--runtime-root-check` | `finite-runtime-root-evidence-v2` | `ExecutionView/CheckedRuntimeRoot.lean` |
 | `--qmatch-source-v5-check` | The version-5 `qleisli.qmatch-request` and its QDV records | `QmatchV5.lean` and `ExecutionView/QmatchV5.lean` |
 | `--engineering-pure-check` | `engineering-pure` | `ExecutionView/EngineeringPure.lean` |
 | `--engineering-pure-tensor-check` | `engineering-pure-tensor` | `ExecutionView/EngineeringPureTensor.lean` |

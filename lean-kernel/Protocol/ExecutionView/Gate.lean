@@ -1,4 +1,5 @@
 import Protocol.ExecutionView.Frame
+import Protocol.SourceEvidence
 import QleisliKernel.Finite
 import QleisliKernel.Hierarchical.Artifact
 
@@ -9,6 +10,7 @@ namespace QleisliKernel.Protocol.ExecutionView.Gate
 
 inductive Error where
   | packet | edition | version | invalidView | native (error : Finite.Error) | encoding | decodedView
+  | sourceEvidenceIdentity (locator : SourceEvidence.IdentityLocator)
   | coefficientDomain
   | hierarchy (kind : Hierarchical.Artifact.Error) (atNode : Option Hierarchical.Artifact.Ref)
   deriving BEq, DecidableEq, Repr
@@ -24,6 +26,23 @@ def native {α : Type} (action : Finite.WorkM α) : CheckM α := fun work =>
 
 def guard (condition : Bool) (error : Error) : CheckM Unit :=
   if condition then pure () else throw error
+
+def compareSourceEvidence (body request : ByteArray) (sources : Array (String × String))
+    (supplied expected : ByteArray) : CheckM Unit :=
+  if supplied.data == expected.data then pure ()
+  else throw (.sourceEvidenceIdentity
+    ⟨RequestDigest.sha256 request,RequestDigest.sha256 body,SourceEvidence.snapshotDigest sources⟩)
+
+theorem compareSourceEvidence_success (body request : ByteArray) (sources : Array (String × String))
+    (supplied expected : ByteArray) (work left : Nat)
+    (ok : (compareSourceEvidence body request sources supplied expected).run work = (.ok (),left)) :
+    supplied.data = expected.data ∧ left = work := by
+  unfold compareSourceEvidence at ok
+  split at ok
+  · rename_i equal
+    cases ok
+    exact ⟨beq_iff_eq.mp equal,rfl⟩
+  · cases ok
 
 theorem bind_run {α β : Type} (first : CheckM α) (next : α → CheckM β) (work : Nat) :
     (first >>= next).run work =

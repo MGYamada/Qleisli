@@ -19,8 +19,9 @@ build. For dynamic GMP, pass `--gmp` with the actual `libgmp.10.dylib` file
 and `--gmp-source` with the unpacked GMP source directory containing its license
 texts. For static GMP, pass `--gmp-source` to include the same license texts.
 The rehearsal checks the Mach-O architecture and image type of both executables
-and the optional dylib. Verification of GMP linkage, source provenance and
-license obligations belongs to the final package audit.
+and the optional dylib. It records their minimum macOS versions with the host
+version and refuses an image that requires a newer release before packaging.
+The final package audit verifies GMP linkage, source provenance and license obligations.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 [#860](https://github.com/MGYamada/Qleisli/issues/860)
 
