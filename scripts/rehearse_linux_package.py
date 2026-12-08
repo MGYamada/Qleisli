@@ -22,6 +22,7 @@ from audit_linux_runtime import RuntimeAudit, offline_network
 from check_distribution import DistributionError, File, clean_candidate, digest, extract_checked, read_archive, require
 from check_ratification_packet import PacketError, json_object, read_file
 from check_v031_first_use import EXECUTION, PROJECT, SOURCE
+from check_v032_wide_package import check as check_wide_phase
 from maintain_release import PRODUCT_VERSION
 from native_packet import parse_reply, verification_projection, verification_request
 
@@ -142,21 +143,29 @@ def source_metadata(source):
     return dict(source=candidate, product_version=version, std_source_manifest_sha256=digest(std_manifest))
 
 
-def audit_extracted_package(expanded, work, version, captured_request, raw_policy, baseline_digest, online_netns):
+def audit_extracted_package(expanded, work, version, captured_request, raw_policy, baseline_digest, online_netns,
+                            *, wide_phase=False):
     native = audit(expanded, raw_policy, baseline_digest)
     reviewed_policy = read_policy(raw_policy, baseline_digest)
     runtime = RuntimeAudit(expanded, native, reviewed_policy, work, online_netns)
     observations = first_use(expanded, work / "first-use", version, captured_request, runtime)
+    wide_result = {}
+    if wide_phase:
+        def run_wide(command, **options):
+            return runtime(f"wide-phase-{len(runtime.operations):02d}", command, **options)
+
+        wide_result["wide_phase"] = check_wide_phase(expanded, native["files"][CLI]["sha256"],
+                                                   native["files"][KERNEL]["sha256"], runner=run_wide)
     runtime_report = runtime.report()
     checker_launch = dict(path=KERNEL, sha256=native["files"][KERNEL]["sha256"], location="payload")
     require(checker_launch in runtime_report["operations"]["check"]["executed"],
             "observed first check must launch the packaged checker")
     require(inventory(expanded)[0] == native["files"], "first use changed the extracted package")
-    return dict(native=native, first_use=observations, offline_runtime=runtime_report)
+    return dict(native=native, first_use=observations, offline_runtime=runtime_report, **wide_result)
 
 
 def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli_digest, kernel_digest,
-             *, online_netns):
+             *, online_netns, wide_phase=False):
     offline_network(online_netns)
     source = source.resolve(strict=True)
     require(not payload.is_symlink(), "payload root must not be a symlink")
@@ -179,7 +188,7 @@ def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli
         expanded = root / prefix
         extract_checked(read_archive(compressed, prefix, expected=files), expanded)
         observations = audit_extracted_package(expanded, root, version, captured_request, raw_policy,
-                                               baseline_digest, online_netns)
+                                               baseline_digest, online_netns, wide_phase=wide_phase)
         require(file_record(compressed)[0] == archive_record, "rehearsal changed the archive")
         require(clean_candidate(source) == metadata["source"], "source changed during package rehearsal")
         os.link(compressed, output)
@@ -198,10 +207,12 @@ def main():
     parser.add_argument("--cli-sha256", required=True)
     parser.add_argument("--checker-sha256", required=True)
     parser.add_argument("--online-netns", required=True, help="value of /proc/self/ns/net outside isolation")
+    parser.add_argument("--wide-phase", action="store_true", help="require the v0.3.2 wide-phase probes")
     args = parser.parse_args()
     try:
         report = rehearse(args.source_root, args.payload, args.output_directory, args.policy.read_bytes(),
-                          args.policy_sha256, args.cli_sha256, args.checker_sha256, online_netns=args.online_netns)
+                          args.policy_sha256, args.cli_sha256, args.checker_sha256, online_netns=args.online_netns,
+                          wide_phase=args.wide_phase)
     except (DistributionError, PacketError, OSError, ValueError, KeyError, tarfile.TarError,
             subprocess.SubprocessError) as error:
         parser.exit(1, f"Linux package rehearsal failed: {error}\n")

@@ -30,7 +30,7 @@ runs:
     - uses: ./.github/actions/rust-toolchain
       with:
         toolchain: '1.99.1'
-    - name: Prepare pinned GMP for the native checker
+    - name: Prepare pinned GMP for the paired runtime
       shell: bash
       run: |
         work="$QLEISLI_MAC_REHEARSAL"
@@ -65,11 +65,19 @@ runs:
         checker="$work/stage/qleisli-kernel"
         nm -U "$checker" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }' \
           > "$work/evidence/gmp-checker-symbols.txt"
-        QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -f %z "$checker")" \
+        compiler="$work/compiler"
+        python3 scripts/stage_wide_cli.py --commit "$QLEISLI_MAC_SOURCE" "$compiler" \
+          > "$work/evidence/compiler-source.json"
+        QLEISLI_GMP_PILOT_PREFIX="$work/gmp-install" \
+          QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -f %z "$checker")" \
           QLEISLI_PACKAGED_KERNEL_SHA256="$(shasum -a 256 "$checker" | cut -d ' ' -f 1)" \
-          cargo +1.99.1 build --locked --release --bin qleisli --features packaged-kernel \
+          cargo +1.99.1 build --manifest-path "$compiler/Cargo.toml" \
+            --target-dir "$compiler/target" --locked --release --bin qleisli --features wide-rinf-gmp \
           2>&1 | tee "$work/evidence/rust-build.log"
-        install -m 0755 target/release/qleisli "$work/stage/"
+        cli="$work/stage/qleisli"
+        install -m 0755 "$compiler/target/release/qleisli" "$cli"
+        nm -U "$cli" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }' \
+          > "$work/evidence/gmp-cli-symbols.txt"
         {
           git rev-parse HEAD HEAD^{tree}
           uname -smr
@@ -106,8 +114,8 @@ runs:
             raise SystemExit("Lean checker did not use the declared rehearsal deployment target")
         print(json.dumps({"runner_deployment_target": deployment, "image_minimum_macos": images}, indent=2))
         PYLINK
-        if otool -L "$checker" | grep -E 'libgmp.*\.dylib'; then
-          echo 'The checker must use the staged static GMP input in this rehearsal.' >&2
+        if otool -L "$cli" "$checker" | grep -E 'libgmp.*\.dylib'; then
+          echo 'Both executables must use the staged static GMP input in this rehearsal.' >&2
           exit 1
         fi
     - name: Verify the unsigned installer from its extracted paired payload
@@ -119,6 +127,7 @@ runs:
         python3 scripts/rehearse_macos_pkg.py --target "$QLEISLI_MAC_TARGET" \
           --cli "$work/stage/qleisli" --checker "$work/stage/qleisli-kernel" --output-directory "$work/output" \
           --notice "$lean_prefix/LICENSE" --notice "$lean_prefix/LICENSES" --gmp-source "$work/gmp-6.3.0" \
+          --wide-phase \
           > "$work/evidence/rehearsal.json"
         python3 - <<'PY'
         import json
