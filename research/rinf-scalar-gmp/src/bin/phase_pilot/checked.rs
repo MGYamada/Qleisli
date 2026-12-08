@@ -1,4 +1,6 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+use qleisli::edition::Edition;
+use qleisli::interchange::native::{CoefficientParadigm, Kernel};
 use qleisli_rinf_gmp_pilot::MAX_WIRE_BYTES;
 use std::fs;
 use std::io::{Read, Write};
@@ -96,6 +98,13 @@ pub(super) fn verify(
     if !exchange(&checker, &["verify-frame", product], &frame, &frame) {
         return Err("NativeVerificationRefused");
     }
+    verify_checker_identity(&checker, checksum)?;
+    Kernel::new(&checker, Edition::E2026)
+        .check_coefficient(CoefficientParadigm::RInfinity, &proposed)
+        .map_err(|error| match error.code {
+            "limit" => "NativeCoefficientCapacity",
+            _ => "NativeCoefficientRefused",
+        })?;
     verify_checker_identity(&checker, checksum)?;
     Ok(proposed)
 }

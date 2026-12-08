@@ -244,9 +244,11 @@ of every message the profile check marks as unsupported.
 bash research/rinf-scalar-proof/check-wide-wire.sh "$gmp_phase_pilot"
 ```
 
-Use the executable GMP pilot built with the pinned GMP 6.3.0 source.
+Use the executable GMP pilot built with the pinned GMP 6.3.0 source and
+set `QLEISLI_GMP_PILOT_PREFIX` to the same installation prefix.
 The script builds separate native word and wide peer executables against the
-same kernel product version. The pilot derives the required profile from its
+same kernel product version and passes that GMP archive to both link commands.
+The pilot derives the required profile from its
 canonical phase keys. The experiment reads each peer's profile before sending
 the wire, verifies that the binary identity stays stable, and records the
 profile alongside the observed binary hashes. A peer that offers only the word
@@ -266,6 +268,39 @@ bit length of the unshifted operand. The cross-check exercises both
 operand orders for a word key and a 131-bit key with equal leading
 positions through the compiled Rust/GMP and Lean sparse merges.
 
+## Selected-source control checks
+
+The selected hierarchy builds a sparse control matrix only for original
+`ctrl` obligations. The current word checker admits `phase[1,66]` in the
+forward direction. Its adjoint over a control owner needs the term
+`36893488147419103231 66 -1 0` and reaches a typed limit.
+
+`WideControl` uses the existing hierarchy traversal and leaf reconstruction
+with the candidate exact wide operations. Its proof binds a successful sector
+check to the control request's original root, ordered ports and axes.
+`WideControlProbe` replays the compiler's QLR1 request and checks the same
+structural obligations and reconstructed execution view before emitting
+canonical matrix entries with `--report-matrices`. The probe uses the stock
+kernel's command-line dispatcher, including its bounded request stream.
+The same digest-bound decisions are available in a single request and in a
+stream frame. Scalar membership uses `WideCoefficient`, and a selected
+wide refusal reaches the compiler with its original error code.
+
+```sh
+bash research/rinf-scalar-proof/check-wide-control.sh "$qleisli" "$qleisli_kernel"
+```
+
+Use the product compiler and word checker built from this checkout and set
+`QLEISLI_GMP_PILOT_PREFIX` to the verified GMP 6.3.0 prefix. The replay compares
+the forward scalar, the two adjoints on either side of the word cutoff and
+the exact cancellation of a phase with its wide adjoint.
+It also checks a sector violation, exhaustion of shared work and a changed
+execution view. For the same sources, the script calls `qleisli check` and
+`qleisli run` with the probe as their checker, verifies the resulting basis
+state, and compares retained R₃ replies byte for byte with the word checker.
+The probe is a development check with its own wide arithmetic work charges
+and output bound. [#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 ## Checked native arithmetic requests
 
 `WideCoefficient` exercises R∞ membership inside the actual QLR1 request
@@ -284,12 +319,18 @@ the same operands for the GMP calculation and for the verification message.
 The verifier reads bounded fields, recomputes the selected operation from
 those operands and compares the canonical result with the proposed bytes.
 The Lean proofs connect its acknowledgement to the exact frame and the
-independently computed result. The Rust pilot requires a successful exact
-acknowledgement before writing the proposed scalar to standard output.
+independently computed result. After the exact acknowledgement, the Rust
+pilot submits the same bytes through the compiler library's
+`Kernel::check_coefficient` to the same executable. The library validates
+the request digest and the R∞ membership decision before the pilot writes
+the scalar to standard output. The pilot links the compiler library in its
+private Cargo build.
 
 The replay checks signed construction, conjugation, addition, subtraction
-and multiplication. It also checks mismatched operands and results, invalid
-framing, the wrong product or peer hash, and a different acknowledgement.
+and multiplication, and sends retained canonical wires through both checks.
+It also checks mismatched operands and results, invalid framing, the wrong
+product or peer hash, a different acknowledgement, and a coefficient reply
+for a different obligation.
 These executables run the pilot's verification path. Production qualification
 requires independent approval of the Rust FFI boundary, linkage to the
 qualified checker and replay on the final distribution bytes.

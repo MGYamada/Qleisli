@@ -13,7 +13,9 @@ development milestones from the scope of their evidence.
   exact QFT2 and distribution qualification fixtures (#814–#820).
 
 - Check a paired v0.3.2 payload's selected inverse and exact wide coefficient
-  admission before candidate qualification (#823).
+  admission before candidate qualification. Exercise the shared bounded
+  request stream with the wide development checker and replay its exact replies
+  against standalone requests (#823).
 - Replay candidate wide R∞ inspection on the native request format and prove
   exact byte binding and retained R₃ and inclusion behavior (#823, #458).
 - Prove that finite-level membership of a canonical sparse scalar is
