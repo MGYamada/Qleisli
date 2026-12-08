@@ -98,7 +98,7 @@ def native_reply(kernel, packet):
 
 
 def replay(cli, kernel, probe, work):
-    (work / "Qargo.toml").write_bytes((ROOT / "tests/Qargo.toml").read_bytes())
+    (work / "Qlirgo.toml").write_bytes((ROOT / "tests/Qargo.toml").read_bytes())
     source = SOURCE.read_text(encoding="utf-8")
     backward = source.replace("unitary fn turn", "unitary fn phase_gate").replace(
         "pub unitary fn route", "unitary fn turn(q: Q<Bit>) -> Q<Bit> { adjoint(phase_gate)(q) }\n\n"

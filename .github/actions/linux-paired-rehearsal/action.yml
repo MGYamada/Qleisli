@@ -45,9 +45,10 @@ runs:
       shell: bash
       run: |
         python3 scripts/check_lean_kernel.py
-        (cd lean-kernel && lake -v build QleisliKernel) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log" 2>&1 \
+        (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log" 2>&1 \
           || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log"; exit 1; }
-        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"
+        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt" 2>&1 \
+          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"; exit 1; }
         checker="$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel"
         QLEISLI_GMP_PILOT_PREFIX="$QLEISLI_LINUX_REHEARSAL/gmp-install" \
           bash research/rinf-scalar-proof/build-wide-kernel.sh "$checker" \
