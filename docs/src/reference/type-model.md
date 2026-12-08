@@ -173,6 +173,91 @@ Rules:
 The [ownership diagnostics](rust-boundary.md#conditional-teaching-diagnostics)
 explain the linear obligation at the rejected source location.
 
+### Live-wire invariant
+
+At each checked program point, every live logical wire belongs to exactly
+one live quantum owner. The owner carries its complete type and basis tree
+and the ordered association between that tree's axes and logical wire
+identities. Distinct live owners have disjoint wire identities and may
+share entanglement. The frame includes owners held by suspended callers
+and pending arguments. An exclusive loan delegates access to the same
+owner and its wires. A checked indexed access accounts for the selected
+subparts and the remainder until the parent is reassembled.
+
+Each transition uses only live wires covered by its ownership or access
+rights. A move transfers authority. Returning an access loan restores the
+owner's operation rights and preserves the live wires. Explicit measurement
+consumes its input owner and preserves the ownership of any disjoint
+survivor. At every scope exit, each local owner must be transferred,
+returned, or discharged by an explicitly allowed checked operation.
+Cleanup, measurement, discard and reset require their own rules. Clean-state
+evidence supplies a premise for a permitted release operation. The operation
+itself discharges the owner. The existing clean-workspace and experimental
+qRAII rules govern their respective scopes. [History](#history)
+
+Every continuing edge of a join must account for each surviving owner and
+access obligation exactly once. The join checks the correspondence of the
+complete ordered interfaces, permitting the identity renaming justified by
+that correspondence. Wire counts and incidental allocation IDs cannot
+establish correspondence. A missing or unmatched owner fails the join.
+A zero-wire owner participates in that check and retains its exact
+semantics, including the phase of `Q<Unit>`.
+[Runtime classical branches](elaboration.md#runtime-classical-branches) ·
+[Unit owners retain phase](#unit-owners-retain-phase)
+
+The following cases state the required results within a profile that
+supports the stated operations.
+
+| Case | Required judgment |
+| --- | --- |
+| Move an owner, then use and return exclusive access to its destination | Accept when the destination accounts for the same ordered wires. Reject later use of the moved-from binding or use of the parent while access excludes it. |
+| Measure one owner with a distinct live owner in the frame | Accept the explicit measurement and continued use of the distinct survivor. Reject any later use of the consumed owner. |
+| Join two continuing edges | Accept matching typed owner and access frames with checked axis correspondence. Reject an edge that leaves an owner live while the other consumes it or returns an incompatible owner. |
+| Carry a live `Q<Unit>` through a return or join | Preserve the owner and exact phase. Reject its omission merely because it has no axes. |
+| Substitute `Q<(Bit, Bit)>` for `Q<Bits<2>>` | Reject the substitution. Admission of a separate typed conversion requires its own checked axis and basis map. |
+
+#### Enforcement in the admitted profiles
+
+The frontend checks moves, access rights, scope exits, and complete type
+trees in the source judgment. On the ordinary Finite project route, the
+native checker independently checks the original QIRF root in its
+ordinary packet. The admitted ownership theorem relates success of that
+check to exclusive live wires, fresh identities, complete frames and
+quantum phis in the decoded root, including zero-width tokens. The source
+type and ordered-basis checks and the artifact ownership guarantee have
+their respective scopes.
+[Ordinary QIRF root requests](production-boundary.md#ordinary-qirf-root-requests) ·
+[Initial scoped QS guarantees](../design/initial-guarantees.md)
+
+Selected Raw checks its ordered live frame, including supported exclusive
+split and reassembly and the full caller frame. The selected hierarchy
+additionally checks ordered typed ports and the call maps at each admitted
+node. Each route's request and refusal rules determine the scope of its
+judgment.
+[Static ordered-axis places](elaboration.md#static-ordered-axis-places) ·
+[Profiles and refusals](source-evidence.md#profiles-and-refusals)
+
+#### Capacity and the Core handoff
+
+The invariant is independent of capacity. Raw and QIRF limits, including
+the selected profiles' 16-live-wire frame bound, apply separately to the
+artifact and request. Exceeding a capacity or work bound gives the
+applicable profile refusal. Peak logical live
+width, physical placement and workspace including routing and reuse, and
+evaluation work are separate quantities. Reuse of a physical location
+requires the applicable target lifetime check. It conveys no authority
+over a former logical owner.
+[Profile capacities](#capacities) ·
+[Physical live width](realization.md#physical-live-width)
+
+The successor Core must preserve the invariant for every admissible size
+valuation. It needs a proof of ownership partition and ordered-axis
+correspondence over typed symbolic domains without enumerating wires
+solely to establish those properties. Use the finite evidence path until
+the checked successor preserves the ledgered guarantees
+for the actual accepted artifacts, including specialization to the
+original scope and its basis mapping. [History](#history)
+
 ### The typing judgment
 
 The conceptual typing judgment is `Γ ; Δ ⊢ e : T ! ε`. It says that the
@@ -2013,6 +2098,17 @@ Specification review:
 
 ## History
 
+- The [live-wire invariant](#live-wire-invariant) records the v0.3.2 scope
+  of [#834](https://github.com/MGYamada/Qleisli/issues/834). The Core and
+  symbolic obligations are tracked in
+  [#382](https://github.com/MGYamada/Qleisli/issues/382) and
+  [#202](https://github.com/MGYamada/Qleisli/issues/202).
+  [#833](https://github.com/MGYamada/Qleisli/issues/833) tracks
+  the finite evidence cutover.
+- The clean-workspace and experimental release decisions are recorded in
+  [#157](https://github.com/MGYamada/Qleisli/issues/157),
+  [#704](https://github.com/MGYamada/Qleisli/issues/704) and
+  [#747](https://github.com/MGYamada/Qleisli/issues/747).
 - The chapter specifies the 0.3.0 target contract under the adopted type
   boundary of [#22](https://github.com/MGYamada/Qleisli/issues/22) and
   [#27](https://github.com/MGYamada/Qleisli/issues/27). The
