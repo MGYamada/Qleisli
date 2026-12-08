@@ -334,13 +334,13 @@ class VersionedSite(unittest.TestCase):
 
     def test_native_reference_has_one_book_entry(self):
         docs = self.root / "docs"
-        self.write(docs, "src/SUMMARY.md", "# Summary\n\n# Language Reference\n")
+        self.write(docs, "src/SUMMARY.md", "# Summary\n\n# Reference\n")
         self.write(docs, "src/reference/existing.md", "# Existing")
         with patch("assemble_release_site.subprocess.run",
                    return_value=SimpleNamespace(returncode=0, stderr="")):
             build_book(docs, self.release, {}, self.root / "output", "/Qleisli/v0.3.2/", layout="html")
         summary = (docs / "src/SUMMARY.md").read_text(encoding="utf-8")
-        self.assertIn("reference/api-reference.md", summary)
+        self.assertIn("# Reference\n\n- [API Reference](reference/api-reference.md)", summary)
         self.assertNotIn("api/stdlib", summary)
         chapter = (docs / "src/reference/api-reference.md").read_text(encoding="utf-8")
         self.assertIn("../api/stdlib/index.html", chapter)

@@ -347,6 +347,7 @@ fn measured_qpe_dependency_closure_and_concrete_entry_bindings() {
     // Compare the complete independent namespace set, including ordinary std.
     let mut expected: Vec<_> = files.keys().map(String::as_str).collect();
     expected.extend([
+        "std::classical",
         "std::gate",
         "std::measurement",
         "std::prelude",
@@ -715,7 +716,7 @@ fn preparation_limits_and_utf8_diagnostics_are_explicit() {
         assert!(
             error
                 .message()
-                .contains("7 bundled modules count toward 64")
+                .contains("provide 1 through 57 local modules")
         );
     }
     let text = "pub unitary fn f(q: Q<Bit>) -> Q<Bit> { α }";

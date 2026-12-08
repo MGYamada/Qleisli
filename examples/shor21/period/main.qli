@@ -1,0 +1,33 @@
+//! Validate the even period candidate associated with a two-bit reading.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+use std::classical::{continued_fraction_candidates, decode_le_bits, pow_mod};
+
+classical fn even_candidate((low, mid, high, _, _): (Bit, Bit, Bit, Bit, Bit)) -> (Bit, Bit) {
+    (not low and mid, not low and high)
+}
+
+fn validate[const base: Nat, const modulus: Nat](bits: (Bit, Bit))
+        -> ((Bit, Bit, Bit), (Bit, (Bit, Bit, Bit, Bit, Bit)))
+        requires base <= 31,
+        1 <= modulus,
+        modulus <= 31 {
+    let y = decode_le_bits(bits);
+    let four = (0, 0, 1, 0, 0);
+    let (a, b, c) = continued_fraction_candidates(y, four, four);
+    let (a1, a2) = even_candidate(a);
+    let (b1, b2) = even_candidate(b);
+    let (c1, c2) = even_candidate(c);
+    // With Q = 4, at most one convergent has a positive even denominator.
+    let mid = not (not a1 and not b1 and not c1);
+    let high = not (not a2 and not b2 and not c2);
+    let candidate = (0, mid, high);
+    let (valid, (p0, p1, p2, p3, p4), root) = pow_mod[base, modulus](candidate);
+    let usable = valid and not (not mid and not high) and p0 and not p1 and not p2 and not p3 and
+        not p4;
+    (candidate, (usable, root))
+}
+
+fn main() -> ((Bit, Bit, Bit), (Bit, (Bit, Bit, Bit, Bit, Bit))) {
+    // Put the measured low and high bits here.
+    validate[8, 21]((0, 1))
+}

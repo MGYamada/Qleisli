@@ -1,0 +1,7 @@
+//! Measure two phase bits, in order of increasing bit weight.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+use permutation::phase_word21;
+
+observe fn main() -> (Bit, Bit) {
+    phase_word21()
+}

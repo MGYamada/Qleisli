@@ -18,11 +18,10 @@ adjoint of the same typed transform. The named Fourier and QPE requests check
 the ordinary graph, including its phase, ordered wires and finite leaves.
 
 The normative [semantic namespace Reference](docs/src/reference/stdlib.md)
-defines mathematical admission and naming rules. The seven ordinary bundled
+defines mathematical admission and naming rules. The eight ordinary bundled
 modules are `std::transform`, `std::reflection`, `std::measurement`,
-`std::gate`, `std::structure`, `std::state` and `std::prelude`, with twenty-five public
-definitions and four private reflection, scalar-phase, phase-provider and
-packed-control helpers. The prelude transparently reexports
+`std::gate`, `std::structure`, `std::state`, `std::classical` and `std::prelude`,
+with twenty-nine public definitions. The prelude transparently reexports
 six existing derived declarations; it adds no function body or primitive.
 Public names describe mathematical operations; algorithm selection
 belongs in an explicit parameter, policy or configuration layer. Genuine

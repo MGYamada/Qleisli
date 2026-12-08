@@ -1,0 +1,52 @@
+//! Shor order finding at N=21, a=8 (simplified teaching variant).
+//! Mathpedia: https://math.jp/glossaries/vjKm1cbhjie1hz8OwN32
+//! 2 phase bits; output is least-significant bit first.
+//! Fixed example, not a general reversible modular arithmetic library.
+use std::gate::x;
+use std::state::init0;
+use std::transform::qft2;
+
+// Full five-bit work permutation. For z<21: m*z mod 21;
+// unused labels 21..31 are fixed. The ANFs are generated from that rule.
+classical fn labels8_bit0(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit)))) -> Bit {
+    (b0 and b1) xor b2 xor (b1 and b2) xor (b0 and b1 and b2) xor b3 xor (b0 and b1 and b2 and b4)
+        xor (b3 and b4) xor (b0 and b3 and b4) xor (b0 and b1 and b3 and b4) xor (b2 and b3 and b4)
+        xor (b1 and b2 and b3 and b4)
+}
+classical fn labels8_bit1(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit)))) -> Bit {
+    (b0 and b1) xor b2 xor (b0 and b1 and b2) xor (b0 and b1 and b3) xor (b2 and b3) xor (b1 and b2
+        and b3) xor (b0 and b1 and b2 and b3) xor b4 xor (b1 and b2 and b4) xor (b3 and b4) xor (b1
+        and b3 and b4)
+}
+classical fn labels8_bit2(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit)))) -> Bit {
+    (b1 and b2) xor (b0 and b1 and b3) xor (b2 and b3) xor (b1 and b2 and b3) xor (b0 and b1 and b2
+        and b3) xor (b0 and b1 and b4) xor (b2 and b4) xor (b1 and b2 and b4) xor (b0 and b1 and b2
+        and b4) xor (b2 and b3 and b4) xor (b1 and b2 and b3 and b4)
+}
+classical fn labels8_bit3(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit)))) -> Bit {
+    b0 xor (b0 and b1) xor b2 xor (b1 and b2) xor (b0 and b1 and b2) xor (b0 and b1 and b2 and b4)
+        xor (b3 and b4) xor (b0 and b3 and b4) xor (b0 and b1 and b3 and b4) xor (b2 and b3 and b4)
+        xor (b1 and b2 and b3 and b4)
+}
+classical fn labels8_bit4(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit)))) -> Bit {
+    b1 xor (b0 and b1) xor (b0 and b2) xor (b1 and b2) xor (b1 and b2 and b4) xor (b3 and b4) xor
+        (b1 and b3 and b4) xor (b0 and b1 and b3 and b4) xor (b0 and b2 and b3 and b4)
+}
+classical fn labels8(z: ((Bit, Bit), (Bit, (Bit, Bit)))) -> ((Bit, Bit), (Bit, (Bit, Bit))) {
+    ((labels8_bit0(z), labels8_bit1(z)), (labels8_bit2(z), (labels8_bit3(z), labels8_bit4(z))))
+}
+unitary fn mul8(q: Q<((Bit, Bit), (Bit, (Bit, Bit)))>) -> Q<((Bit, Bit), (Bit, (Bit, Bit)))> {
+    basis q as z {
+        labels8(z)
+    }
+}
+
+pub observe fn phase_word21() -> (Bit, Bit) {
+    let work = join(join(x(init0()), init0()), join(init0(), join(init0(), init0())));
+    let (lo, work) = controlled(mul8)(h(init0()), work);
+    // 8^(2^1) = 1 mod 21, so the second controlled power is identity.
+    let hi = h(init0());
+    let (lo, hi) = split(qft2(join(lo, hi)));
+    discard(work);
+    (measure_z(lo), measure_z(hi))
+}

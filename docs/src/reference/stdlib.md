@@ -159,18 +159,20 @@ Rules:
   after ordinary declarations and imports.
 - A language primitive is not a standard-library export, and the primitives
   are not a prelude.
-- `std::quantum`, `std::observe`, `std::registers` and `std::classical` are
-  retired without aliases.
+- The former `std::quantum`, `std::observe` and `std::registers` imports
+  have no aliases. Use the bare primitive `empty_bits()` for the former
+  `std::classical::empty_bits` import.
 - Ordinary standard-library modules have no primitive privilege.
 
 ## Inventory
 
-The standard library has 7 bundled ordinary modules. They expose 25 public
-definitions and 6 transparent prelude reexports, and they contain 4 private
+The standard library has 8 bundled ordinary modules. They expose 29 public
+definitions and 6 transparent prelude reexports, and they contain 16 private
 helpers.
 
 | Module | Public definitions | Private helpers |
 | --- | --- | --- |
+| `std::classical` | 4: `decode_le_bits`, `continued_fraction_candidates`, `pow_mod`, `gcd` | 12 helpers for finite word operations |
 | `std::transform` | 4: `hadamard2`, `qft`, `qft2`, `qft3` | `phase_gradient`, a sized phase provider |
 | `std::reflection` | 1: `reflect_uniform2` | `nonzero2`, a classical predicate |
 | `std::measurement` | 3: `measure_x`, `measure_z2`, `parity_zz` | None |
@@ -231,6 +233,27 @@ If operands are evaluated expressions, bind them once in the original order
 with `let` before applying the operator. Both maps are noninjective on the
 product domain. The `basis` expression, `Basis` constraint and separate
 coherent access and injectivity checks retain their existing contracts.
+
+### `std::classical`
+
+A five-bit word in this interface is the product
+`(Bit, Bit, Bit, Bit, Bit)` in increasing order of bit weight. The first
+coordinate has weight one. The functions take and return ordinary values
+and execute without quantum owners or observation.
+
+| Path | Interface and contract |
+| --- | --- |
+| `std::classical::decode_le_bits` | Extend a two-Bit measurement pair to a five-bit word by appending three zero high bits. The tuple `(0, 1)` represents 2. |
+| `std::classical::continued_fraction_candidates` | Take five-bit words `(y, size, bound)`. When `0 < y < size <= 4`, return the convergent denominators of the regular continued fraction of `y/size` in order, with three result slots. Each absent denominator or denominator above the inclusive bound is zero. Other fractions return zeros. |
+| `std::classical::pow_mod` | Take static `base <= 31` and `1 <= modulus <= 31`, and a three-Bit exponent `k`. Return a validity Bit followed by the exact residues of `base^k` and `base^floor(k/2)`. For `k > 4` the validity Bit and both residues are zero. |
+| `std::classical::gcd` | Take a five-bit word and static `v <= 31`. Return their unsigned greatest common divisor. Two zero arguments yield zero. |
+
+The continued fraction starts with the denominator of `0/1`. Divide
+`size` by `y` for the next denominator. With these small inputs any
+nonzero remainder is one, so the last convergent has denominator `size`.
+Every modular sum retains its carry until reduction. The greatest common
+divisor uses seven Euclidean steps and returns the first operand after
+the second becomes zero.
 
 ### `std::transform`
 
