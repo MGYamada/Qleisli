@@ -9,7 +9,7 @@ import struct
 import subprocess
 import unittest
 
-from check_v032_wide_package import coefficient_probes
+from check_v032_wide_package import coefficient_probes, compatibility_reply, phase_request
 
 
 class CoefficientProbeTests(unittest.TestCase):
@@ -67,6 +67,19 @@ class CoefficientProbeTests(unittest.TestCase):
     def test_wrong_request_identity_does_not_qualify(self):
         with self.assertRaisesRegex(ValueError, "reflected-65-bit: native response protocol or request identity"):
             coefficient_probes(self.kernel, self.runner(wrong_identity=True))
+
+
+    def test_wrong_product_refusal_cannot_be_reported_as_a_capacity_limit(self):
+        packet = phase_request(product="0.3.1")
+
+        def run(command, *, input):
+            self.assertEqual(command, [self.kernel, "--verify-request"])
+            self.assertEqual(input, packet)
+            header = b"qleisli.native-result 4\n" + hashlib.sha256(input).hexdigest().encode("ascii")
+            return subprocess.CompletedProcess(command, 1, header + b"\nerror\nlimit\n", b"")
+
+        with self.assertRaisesRegex(ValueError, "expected .*version.*limit"):
+            compatibility_reply(self.kernel, packet, "0.3.1", ("version",), run)
 
 
 if __name__ == "__main__":
