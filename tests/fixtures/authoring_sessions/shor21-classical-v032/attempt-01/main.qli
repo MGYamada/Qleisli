@@ -1,0 +1,13 @@
+use arithmetic::{continued_fraction_candidates, decode_le_bits, gcd, pow_mod};
+
+fn sample(n0: Bit, n1: Bit, n2: Bit, n3: Bit, n4: Bit) -> Bits<5> {
+    prepend_bit[4](n0, prepend_bit[3](n1, prepend_bit[2](n2,
+        prepend_bit[1](n3, prepend_bit[0](n4, empty_bits())))))
+}
+
+fn main() -> ((Bit, Bits<5>), Bits<5>, Bits<5>) {
+    let y = decode_le_bits((0, 1));
+    let n = sample(1, 0, 1, 0, 1);
+    let ((_, candidate), _) = continued_fraction_candidates(y, sample(0, 0, 1, 0, 0), n);
+    (pow_mod(sample(0, 0, 0, 1, 0), candidate, n), gcd(sample(1, 1, 1, 0, 0), n), candidate)
+}

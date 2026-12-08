@@ -117,16 +117,20 @@ fn qualified_refusals_keep_the_original_target_and_retired_path_guidance() {
         Span::new(start, start + 5),
         "std::state::init0",
     );
-    for (path, code, module) in [
+    for (path, code, message) in [
         ("std::observe::measure_z", "unknown_name", "std::observe"),
         ("helper::nested::f", "project", "helper::nested"),
-        ("std::classical::parity", "project", "std::classical"),
+        (
+            "std::classical::parity",
+            "unknown_name",
+            "module `std::classical` has no name `parity`",
+        ),
     ] {
         let source = QUALIFIED
             .replace("use std::quantum::init0;", "use std::state::init0;")
             .replace("std::observe::measure_z", path);
         let start = source.find(path).unwrap();
-        refusal(&source, code, Span::new(start, start + path.len()), module);
+        refusal(&source, code, Span::new(start, start + path.len()), message);
     }
 }
 

@@ -388,9 +388,44 @@ fn semantic_stdlib_modules_are_bundled_source_with_private_helpers() {
 }
 
 #[test]
+fn shipped_classical_file_keeps_local_provenance_in_the_std_source_audit() {
+    let root = TempRoot::new();
+    let bundled = qleisli::frontend::project::bundled_std().unwrap();
+    let source = bundled
+        .modules()
+        .find(|(name, _)| *name == "std::classical")
+        .unwrap()
+        .1;
+    root.write("Qargo.toml", bundled.manifest());
+    root.write("classical.qli", source);
+    let project = Project::load(root.path()).unwrap();
+    assert_eq!(
+        project.module("classical").unwrap().origin,
+        ModuleOrigin::Local
+    );
+    assert_eq!(
+        project.module("std::classical").unwrap().origin,
+        ModuleOrigin::Bundled
+    );
+
+    root.write("classical.qli", "fn replacement() -> Bit { 0 }");
+    let error = Project::load(root.path()).unwrap_err();
+    assert!(error.message.contains("invalid module path component"));
+}
+
+#[test]
 fn semantic_stdlib_public_paths_resolve_without_retired_namespace_aliases() {
     let root = TempRoot::new();
     for (module, names) in [
+        (
+            "classical",
+            &[
+                "decode_le_bits",
+                "continued_fraction_candidates",
+                "pow_mod",
+                "gcd",
+            ][..],
+        ),
         ("transform", &["hadamard2", "qft", "qft2", "qft3"][..]),
         ("reflection", &["reflect_uniform2"][..]),
         ("measurement", &["measure_x", "measure_z2", "parity_zz"][..]),

@@ -594,13 +594,15 @@ The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.
 
-The **bundled library** is the set of seven ordinary source modules that the
-compiler embeds under `std::`. It has 25 public definitions, six transparent
-prelude reexports and four private helpers. The helpers serve reflection,
-parameterized phase, the Fourier phase gradient and packed CNOT.
+The **bundled library** is the set of eight ordinary source modules that the
+compiler embeds under `std::`. It has 29 public definitions, six transparent
+prelude reexports and sixteen private helpers. The helpers serve finite
+word arithmetic, reflection, parameterized phase, the Fourier phase gradient
+and packed CNOT.
 
 | Module and source | Public definitions | Contract provenance |
 | --- | --- | --- |
+| `std::classical`, `stdlib/src/classical.qli` | `decode_le_bits`, `continued_fraction_candidates`, `pow_mod`, `gcd` | Bounded unsigned arithmetic on ordinary Bit products, with explicit low-bit-first order and modulus and exponent bounds. |
 | `std::transform`, `stdlib/src/transform.qli` | `hadamard2`, `qft`, `qft2`, `qft3` | Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters. |
 | `std::reflection`, `stdlib/src/reflection.qli` | `reflect_uniform2` | Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private `nonzero2` is a normal basis helper. Hadamard comes from ordinary transform source. |
 | `std::gate`, `stdlib/src/gate.qli` | `id`, `t`, `s`, `sdg`, `tdg`, `z`, `x`, `controlled_phase`, `cnot`, `toffoli`, `swap` | Ordinary phase-fixed gates. T applies `phase[1,3]` to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee. |
@@ -620,6 +622,9 @@ that are supplied to it explicitly.
 
 Rules:
 
+- A source audit of the exact shipped std manifest and its root
+  `classical.qli` checks the filesystem copy with local provenance.
+  The bundled module comes from the compiler's immutable registry.
 - A bundled module receives the common checks: the declaration, type, owner,
   access, dependency and effect checks. It has no compiler-import exception.
 - Concrete materialization and native checking occur under the scope of the
@@ -951,8 +956,8 @@ the adapter reports.
   type nodes or more than 64 levels (`limit`).
 - Aggregate type, width, depth, work and native limits also apply.
 - A refusal of an adapter never retries through a retired route.
-- The selected loader reserves all seven bundled module slots and counts
-  their bytes toward its aggregate limit. The finite loader has separate
+- The selected loader counts bundled source bytes toward its aggregate
+  limit. The finite loader has separate
   bounded and explicit legacy byte policies and local limits on filesystem
   discovery.
 - In v0.3.1, the standard library provides the canonical sized

@@ -1,0 +1,258 @@
+//! Small exact classical arithmetic for two-bit order-finding measurements.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+
+classical fn nonzero((a, b, c, d, e): (Bit, Bit, Bit, Bit, Bit)) -> Bit {
+    not (not a and not b and not c and not d and not e)
+}
+
+fn select_word(take: Bit, yes: (Bit, Bit, Bit, Bit, Bit), no: (Bit, Bit, Bit, Bit, Bit))
+        -> (Bit, Bit, Bit, Bit, Bit) {
+    let (y0, y1, y2, y3, y4) = yes;
+    let (n0, n1, n2, n3, n4) = no;
+    (n0 xor (take and (y0 xor n0)), n1 xor (take and (y1 xor n1)), n2 xor (take and (y2 xor n2)), n3
+        xor (take and (y3 xor n3)), n4 xor (take and (y4 xor n4)))
+}
+
+fn add_with_carry(a: (Bit, Bit, Bit, Bit, Bit), b: (Bit, Bit, Bit, Bit, Bit), carry: Bit)
+        -> ((Bit, Bit, Bit, Bit, Bit), Bit) {
+    let (a0, a1, a2, a3, a4) = a;
+    let (b0, b1, b2, b3, b4) = b;
+    let x0 = a0 xor b0;
+    let s0 = x0 xor carry;
+    let c1 = (a0 and b0) xor (x0 and carry);
+    let x1 = a1 xor b1;
+    let s1 = x1 xor c1;
+    let c2 = (a1 and b1) xor (x1 and c1);
+    let x2 = a2 xor b2;
+    let s2 = x2 xor c2;
+    let c3 = (a2 and b2) xor (x2 and c2);
+    let x3 = a3 xor b3;
+    let s3 = x3 xor c3;
+    let c4 = (a3 and b3) xor (x3 and c3);
+    let x4 = a4 xor b4;
+    let s4 = x4 xor c4;
+    let c5 = (a4 and b4) xor (x4 and c4);
+    ((s0, s1, s2, s3, s4), c5)
+}
+
+fn subtract(a: (Bit, Bit, Bit, Bit, Bit), b: (Bit, Bit, Bit, Bit, Bit))
+        -> ((Bit, Bit, Bit, Bit, Bit), Bit) {
+    let (b0, b1, b2, b3, b4) = b;
+    add_with_carry(a, (not b0, not b1, not b2, not b3, not b4), 1)
+}
+
+fn divide_step(remainder: (Bit, Bit, Bit, Bit, Bit), bit: Bit, divisor: (Bit, Bit, Bit, Bit, Bit))
+        -> ((Bit, Bit, Bit, Bit, Bit), Bit) {
+    let (r0, r1, r2, r3, r4) = remainder;
+    let shifted = (bit, r0, r1, r2, r3);
+    let (reduced, enough) = subtract(shifted, divisor);
+    let take = not (not r4 and not enough);
+    (select_word(take, reduced, shifted), take)
+}
+
+fn quotient_remainder(dividend: (Bit, Bit, Bit, Bit, Bit), divisor: (Bit, Bit, Bit, Bit, Bit))
+        -> ((Bit, Bit, Bit, Bit, Bit), (Bit, Bit, Bit, Bit, Bit)) {
+    let (a0, a1, a2, a3, a4) = dividend;
+    let (r4, q4) = divide_step((0, 0, 0, 0, 0), a4, divisor);
+    let (r3, q3) = divide_step(r4, a3, divisor);
+    let (r2, q2) = divide_step(r3, a2, divisor);
+    let (r1, q1) = divide_step(r2, a1, divisor);
+    let (remainder, q0) = divide_step(r1, a0, divisor);
+    ((q0, q1, q2, q3, q4), remainder)
+}
+
+fn add_mod(
+        a: (Bit, Bit, Bit, Bit, Bit),
+        b: (Bit, Bit, Bit, Bit, Bit),
+        modulus: (Bit, Bit, Bit, Bit, Bit)
+) -> (Bit, Bit, Bit, Bit, Bit) {
+    // Both arguments are residues. Their sum needs at most one subtraction.
+    // A carry means the full sum exceeds the modulus even when its low word does not.
+    let (sum, carry) = add_with_carry(a, b, 0);
+    let (reduced, enough) = subtract(sum, modulus);
+    select_word(not (not carry and not enough), reduced, sum)
+}
+
+/// Decode two low-bit-first measurements as an unsigned five-bit word.
+pub unitary fn decode_le_bits((low, high): (Bit, Bit)) -> (Bit, Bit, Bit, Bit, Bit) {
+    (low, high, 0, 0, 0)
+}
+
+fn bounded(candidate: (Bit, Bit, Bit, Bit, Bit), bound: (Bit, Bit, Bit, Bit, Bit))
+        -> (Bit, Bit, Bit, Bit, Bit) {
+    let (_, fits) = subtract(bound, candidate);
+    select_word(fits, candidate, (0, 0, 0, 0, 0))
+}
+
+/// Return the convergent denominators of y/size for 0 < y < size <= 4.
+/// Zero marks absent candidates and denominators exceeding the inclusive bound.
+/// Fractions outside the profile yield three zero words.
+pub unitary fn continued_fraction_candidates(
+        y: (Bit, Bit, Bit, Bit, Bit),
+        size: (Bit, Bit, Bit, Bit, Bit),
+        bound: (Bit, Bit, Bit, Bit, Bit)
+) -> ((Bit, Bit, Bit, Bit, Bit), (Bit, Bit, Bit, Bit, Bit), (Bit, Bit, Bit, Bit, Bit)) {
+    let zero = (0, 0, 0, 0, 0);
+    let (_, size_in_range) = subtract((0, 0, 1, 0, 0), size);
+    let (_, below_size) = subtract(y, size);
+    if nonzero(y) and size_in_range and not below_size {
+        let (low, high, _, _, _) = y;
+        let (_, _, size_is_four, _, _) = size;
+        // For y = 1 the first quotient is size. The only other exact
+        // division in this profile is 4 / 2. In the remaining cases the
+        // first quotient and remainder are both one.
+        let numerator_is_one = low and not high;
+        let exact_half = size_is_four and high and not low;
+        let first = if numerator_is_one {
+            size
+        } else {
+            (not exact_half, exact_half, 0, 0, 0)
+        };
+        let final = select_word(not numerator_is_one and not exact_half, size, zero);
+        (bounded((1, 0, 0, 0, 0), bound), bounded(first, bound), bounded(final, bound))
+    } else {
+        (zero, zero, zero)
+    }
+}
+
+fn to_word[const n: Nat]() -> (Bit, Bit, Bit, Bit, Bit) requires n <= 31 {
+    if static n >= 16 {
+        let (a, b, c, d, _) = to_word[n - 16]();
+        (a, b, c, d, 1)
+    } else {
+        if static n >= 8 {
+            let (a, b, c, _, _) = to_word[n - 8]();
+            (a, b, c, 1, 0)
+        } else {
+            if static n >= 4 {
+                let (a, b, _, _, _) = to_word[n - 4]();
+                (a, b, 1, 0, 0)
+            } else {
+                if static n >= 2 {
+                    let (a, _, _, _, _) = to_word[n - 2]();
+                    (a, 1, 0, 0, 0)
+                } else {
+                    (if static n == 1 {
+                        1
+                    } else {
+                        0
+                    }, 0, 0, 0, 0)
+                }
+            }
+        }
+    }
+}
+
+fn doubled[const shifts: Nat](value: (Bit, Bit, Bit, Bit, Bit), modulus: (Bit, Bit, Bit, Bit, Bit))
+        -> (Bit, Bit, Bit, Bit, Bit) requires shifts <= 4 {
+    for static i in 0..shifts carry value = value {
+        let (r0, r1, r2, r3, carry) = value;
+        let shifted = (0, r0, r1, r2, r3);
+        let (reduced, enough) = subtract(shifted, modulus);
+        yield select_word(not (not carry and not enough), reduced, shifted);
+    }
+}
+
+fn multiply_by[const multiplier: Nat](
+        value: (Bit, Bit, Bit, Bit, Bit),
+        modulus: (Bit, Bit, Bit, Bit, Bit)
+) -> (Bit, Bit, Bit, Bit, Bit) requires multiplier <= 31 {
+    if static multiplier >= 16 {
+        let term = doubled[4](value, modulus);
+        if static multiplier == 16 {
+            term
+        } else {
+            add_mod(term, multiply_by[multiplier - 16](value, modulus), modulus)
+        }
+    } else {
+        if static multiplier >= 8 {
+            let term = doubled[3](value, modulus);
+            if static multiplier == 8 {
+                term
+            } else {
+                add_mod(term, multiply_by[multiplier - 8](value, modulus), modulus)
+            }
+        } else {
+            if static multiplier >= 4 {
+                let term = doubled[2](value, modulus);
+                if static multiplier == 4 {
+                    term
+                } else {
+                    add_mod(term, multiply_by[multiplier - 4](value, modulus), modulus)
+                }
+            } else {
+                if static multiplier >= 2 {
+                    let term = doubled[1](value, modulus);
+                    if static multiplier == 2 {
+                        term
+                    } else {
+                        add_mod(term, value, modulus)
+                    }
+                } else {
+                    if static multiplier == 1 {
+                        value
+                    } else {
+                        (0, 0, 0, 0, 0)
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn constant_remainder[const dividend: Nat, const divisor: Nat]() -> (Bit, Bit, Bit, Bit, Bit)
+        requires dividend <= 31,
+        1 <= divisor,
+        divisor <= 31 {
+    if static dividend < divisor {
+        to_word[dividend]()
+    } else {
+        constant_remainder[dividend - divisor, divisor]()
+    }
+}
+
+/// Return validity, base^k mod modulus, and base^floor(k/2) mod modulus.
+/// The three-bit exponent k is low-bit first. Values above four yield
+/// (0, zero, zero). The powers share the same sequence of reduced products.
+pub unitary fn pow_mod[const base: Nat, const modulus: Nat]((low, mid, high): (Bit, Bit, Bit))
+        -> (Bit, (Bit, Bit, Bit, Bit, Bit), (Bit, Bit, Bit, Bit, Bit))
+        requires base <= 31,
+        1 <= modulus,
+        modulus <= 31 {
+    let zero = (0, 0, 0, 0, 0);
+    if high and not (not low and not mid) {
+        (0, zero, zero)
+    } else {
+        let modulus_word = to_word[modulus]();
+        let one = if static modulus == 1 {
+            zero
+        } else {
+            (1, 0, 0, 0, 0)
+        };
+        let first = constant_remainder[base, modulus]();
+        let second = multiply_by[base](first, modulus_word);
+        let third = multiply_by[base](second, modulus_word);
+        let fourth = multiply_by[base](third, modulus_word);
+        let bottom = select_word(low, first, one);
+        let top = select_word(low, third, second);
+        let value = select_word(high, fourth, select_word(mid, top, bottom));
+        let half = select_word(high, second, select_word(mid, first, one));
+        (1, value, half)
+    }
+}
+
+/// Compute the greatest common divisor of an unsigned word and v in 0..31.
+/// Seven Euclidean divisions suffice for five-bit inputs, including an
+/// initial exchange. gcd(0, 0) yields zero.
+pub unitary fn gcd[const v: Nat](u: (Bit, Bit, Bit, Bit, Bit)) -> (Bit, Bit, Bit, Bit, Bit)
+        requires v <= 31 {
+    let (result, _) = for static step in 0..7 carry(a, b) = (u, to_word[v]()) {
+        yield if nonzero(b) {
+            let (_, remainder) = quotient_remainder(a, b);
+            (b, remainder)
+        } else {
+            (a, b)
+        };
+    };
+    result
+}

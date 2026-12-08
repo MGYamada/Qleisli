@@ -182,8 +182,9 @@ def build_book(source, stdlib_input, stdlib, destination, site_path, *, layout="
                      "- [QPTL Lean API](../api/qptl/index.html)\n")
     summary_path = source / "src/SUMMARY.md"
     summary = summary_path.read_text(encoding="utf-8")
-    heading = "\n# Language Reference\n"
-    require(heading in summary, "Book summary has no Reference section")
+    headings = [title for title in ("\n# Reference\n", "\n# Language Reference\n") if title in summary]
+    require(len(headings) == 1, "Book summary must have exactly one Reference section")
+    heading = headings[0]
     chapters = ["", "- [API Reference](reference/api-reference.md)"]
     if not native:
         chapters.append("  - [Qleisli standard library API](api/stdlib/index.md)")

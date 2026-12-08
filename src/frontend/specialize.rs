@@ -40,7 +40,7 @@ pub use raw::{CheckedSourceCarrier, CheckedSourceMeanings, RawSourceProposal, So
 use super::error::Result;
 pub use qpe::QpeBindingProposal;
 const MAX_LIVE_QUBITS: usize = 16;
-const MAX_MODULES: usize = 64;
+const MAX_LOCAL_MODULES: usize = 57;
 const MAX_SOURCE_BYTES: usize = 65_536;
 const MAX_TOTAL_BYTES: usize = 1_048_576;
 
@@ -168,15 +168,11 @@ impl ParsedProgram {
     }
 
     fn supplied_module_count(count: usize) -> Result<()> {
-        let bundled = source::BundledRegistry::sources().len();
-        if count == 0 || count > MAX_MODULES.saturating_sub(bundled) {
+        if count == 0 || count > MAX_LOCAL_MODULES {
             return Err(Error::new(
                 "limit",
                 Span::default(),
-                format!(
-                    "provide 1 through {} local modules; {bundled} bundled modules count toward {MAX_MODULES}",
-                    MAX_MODULES.saturating_sub(bundled)
-                ),
+                format!("provide 1 through {MAX_LOCAL_MODULES} local modules"),
             ));
         }
         Ok(())

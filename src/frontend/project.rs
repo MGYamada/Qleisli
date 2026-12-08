@@ -657,8 +657,18 @@ impl Project {
         files.sort_by(|a, b| a.0.cmp(&b.0));
 
         let mut collection = source::Builder::default();
+        let checking_bundled_sources = matches!(
+            &edition_context,
+            ProjectEdition::Files { selected, .. } if selected.source() == BundledRegistry::manifest()
+        );
         for (path, source) in files {
-            let name = local_module_name(&root, &path)?;
+            // The shipped std qrate can check its own classical module as a
+            // local file. Only the separate registry entry has bundled origin.
+            let classical_copy = checking_bundled_sources
+                && BundledRegistry::sources()
+                    .iter()
+                    .any(|module| module.name() == "std::classical" && module.text() == source);
+            let name = local_module_name(&root, &path, classical_copy)?;
             let parsed = collection
                 .parse_local(name, Some(path), source, ParsePolicy::Project)
                 .map_err(collection_error)?;
@@ -993,7 +1003,11 @@ fn collect_qli_files(
     })
 }
 
-fn local_module_name(root: &Path, path: &Path) -> Result<String, LoadFailure> {
+fn local_module_name(
+    root: &Path,
+    path: &Path,
+    classical_copy: bool,
+) -> Result<String, LoadFailure> {
     let relative = path.strip_prefix(root).expect("collected beneath root");
     let mut parts = Vec::new();
     let file = relative.file_name().expect("collected file has a name");
@@ -1015,7 +1029,7 @@ fn local_module_name(root: &Path, path: &Path) -> Result<String, LoadFailure> {
         .to_str()
         .ok_or_else(|| error(path, Span::default(), "module path is not valid UTF-8"))?;
     let stem = file.strip_suffix(".qli").expect("collected .qli file");
-    if !valid_ident(stem) {
+    if !(valid_ident(stem) || classical_copy && relative == Path::new("classical.qli")) {
         return Err(error(
             path,
             Span::default(),
