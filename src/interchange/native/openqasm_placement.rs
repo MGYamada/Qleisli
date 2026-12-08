@@ -42,7 +42,14 @@ impl AcceptedProgram {
                 "placement checking requires a retained v5 source request",
             )
         })?;
-        let graph = qmatch_v5::complete(self.execution_view_graph(), request)?;
+        let graph = qmatch_v5::complete_bound(
+            self.execution_view_graph(),
+            request,
+            self.artifact(),
+            self.request().ok_or_else(|| {
+                Error::format("placement checking requires the original request bytes")
+            })?,
+        )?;
         let (source, _) = Kernel::encode_subject(
             &self.native.subject,
             Some(View {

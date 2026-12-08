@@ -206,16 +206,22 @@ fn runtime(view: &mut View<'_>, value: &crate::interchange::runtime_root::Reques
     })
 }
 
-pub(in crate::interchange) fn complete(graph: Graph<'_>, request: &Request) -> Result<Vec<u8>> {
+pub(in crate::interchange) fn complete_bound(
+    graph: Graph<'_>,
+    request: &Request,
+    artifact_bytes: &[u8],
+    request_bytes: &[u8],
+) -> Result<Vec<u8>> {
     request.bounded()?;
     let mut writer = Writer {
         bytes: b"QDV1".to_vec(),
         limit: MAX_BYTES,
         depth: 0,
     };
-    writer.sized(5, 5)?;
+    writer.sized(5, 8)?;
     writer.depth += 1;
-    writer.text(request.view_profile())?;
+    writer.text(&format!("{}-evidence-v2", request.view_profile()))?;
+    write_subject_fields(&mut writer, artifact_bytes, request_bytes)?;
     graph.write(&mut writer)?;
     let mut view = View {
         writer: &mut writer,
@@ -224,6 +230,7 @@ pub(in crate::interchange) fn complete(graph: Graph<'_>, request: &Request) -> R
     source(&mut view, &request.source)?;
     runtime(&mut view, &request.runtime)?;
     context(&mut view, &request.context)?;
+    graph.write_source_evidence_dag(&mut writer)?;
     writer.depth -= 1;
     Ok(writer.bytes)
 }

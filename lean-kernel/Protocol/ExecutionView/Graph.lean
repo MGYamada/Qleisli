@@ -14,6 +14,20 @@ private def graphPort (port : Raw.Port) : Value :=
   graphRecord "port" [.natural port.token,
     .array (port.wires.map Value.natural),.natural port.bits]
 
+/-- Reuse the original artifact's dependency relation checked by QIRF. The
+program rows are ordered multisets of evidence-node references. Entry rows
+keep their distinct implementation, contract target and ordered source links. -/
+def sourceEvidenceDag (artifact : Qirf.Artifact) : Value :=
+  let rows := (Qirf.nodes artifact).toList.take artifact.programs.size
+  let programs := rows.map fun children => Value.array (children.mergeSort.map Value.natural)
+  let entries := artifact.entries.toList.map fun entry =>
+    let target := match entry.target with
+      | .circuit node => graphRecord "circuit" [.natural node]
+      | .permutation _ => graphRecord "permutation" []
+      | .phase8 _ => graphRecord "phase8" []
+    graphRecord "entry" [.natural entry.implementation,target,.array (entry.sources.map Value.natural)]
+  graphRecord "artifact-evidence-dag-v1" [.array programs,.array entries]
+
 /-- The root and its metadata come from the same retained native check. Both
 the graph table and the actual runtime root are described. Output lookup keeps
 the return order, rather than the order of the checker's live store. -/

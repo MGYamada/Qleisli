@@ -3,7 +3,7 @@ use std::path::Path;
 #[cfg(test)]
 use std::time::{Duration, Instant};
 
-use super::{AdmissionFailure, AdmissionResult, Error, Result};
+use super::{AdmissionFailure, AdmissionResult, Error, Result, source_evidence::IdentityLocator};
 #[cfg(test)]
 use crate::contract::DEFAULT_EXACT_WORK;
 use crate::edition::Edition;
@@ -32,11 +32,12 @@ fn response(bytes: &[u8], requested: bool) -> Result<usize> {
     .map(|value| value.exact_work)
 }
 
-pub(super) struct Invocation {
+pub(super) struct Invocation<'a> {
     pub(super) requested: bool,
     pub(super) scope: Scope,
     pub(super) edition: Edition,
     pub(super) work: usize,
+    pub(super) source_subject: Option<(&'a [u8], &'a [u8])>,
 }
 
 #[cfg(test)]
@@ -55,6 +56,7 @@ fn response_bound(
             scope,
             edition,
             work: DEFAULT_EXACT_WORK,
+            source_subject: None,
         },
     )
 }
@@ -62,14 +64,34 @@ fn response_bound(
 fn response_with_work(
     bytes: &[u8],
     mode: VerificationMode,
-    invocation: Invocation,
+    invocation: Invocation<'_>,
 ) -> Result<ProcessReply<Decision>> {
     let Invocation {
         requested,
         scope,
         edition,
         work: work_limit,
+        source_subject,
     } = invocation;
+    if let Some(locator) = IdentityLocator::read(bytes)? {
+        if !carries_source_evidence(mode.base) || scope != Scope::Execution || !requested {
+            return Err(Error::format(
+                "native source evidence locator disagrees with the invocation",
+            ));
+        }
+        let mut refusal = Rejection {
+            code: "decoded_view",
+            diagnostic: Error::new("decoded_view", REJECTION_MESSAGE),
+            locator: Some(locator),
+        };
+        refusal.locator = match (refusal.locator.take(), source_subject) {
+            (Some(locator), Some((artifact, request))) if locator.matches(artifact, request)? => {
+                Some(locator)
+            }
+            _ => None,
+        };
+        return Ok(Err(refusal));
+    }
     use crate::interchange::native_context::{self, Reply};
     let (context, payload) = match native_context::parse(bytes, edition, mode, scope)? {
         Reply::Rejected(code) => {
@@ -83,7 +105,11 @@ fn response_with_work(
                     Error::new(code, REJECTION_MESSAGE)
                 }
             });
-            return Ok(Err(Rejection { code, diagnostic }));
+            return Ok(Err(Rejection {
+                code,
+                diagnostic,
+                locator: None,
+            }));
         }
         Reply::Checked { context, payload } => (context, payload),
     };
@@ -115,7 +141,7 @@ pub(super) fn check_mode(
     executable: &Path,
     packet: Vec<u8>,
     mode: VerificationMode,
-    invocation: Invocation,
+    invocation: Invocation<'_>,
 ) -> AdmissionResult<Decision> {
     invoke_mode(
         executable,
@@ -142,6 +168,7 @@ fn invoke(
             scope: Scope::Inspection,
             edition: Edition::E2026,
             work: DEFAULT_EXACT_WORK,
+            source_subject: None,
         },
         TransportLimits::FINITE.with_timeout(timeout),
     )
@@ -152,27 +179,53 @@ fn invoke_mode(
     executable: &Path,
     packet: Vec<u8>,
     mode: VerificationMode,
-    invocation: Invocation,
+    invocation: Invocation<'_>,
     limits: TransportLimits,
 ) -> AdmissionResult<Decision> {
-    if !mode.base.supports_finite_selection() && !matches!(mode.base, Mode::FiniteCoefficient(_)) {
-        return Err(Error::format("finite checking requires a finite native mode").into());
-    }
-    limits
-        .invoke_reply_with_work(
-            executable,
-            packet,
-            &mode.argument(),
-            invocation.work,
-            |bytes| response_with_work(bytes, mode, invocation),
-        )?
-        .map_err(|Rejection { code, diagnostic }| match code {
+    invoke_mode_reply(executable, packet, mode, invocation, limits)?.map_err(
+        |Rejection {
+             code, diagnostic, ..
+         }| match code {
             "format" | "invalid_ir" | "contract" | "limit" | "clean_workspace"
             | "dirty_workspace" | "decoded_view" | "coefficient_domain" => {
                 AdmissionFailure::NativeRejection { code, diagnostic }
             }
             _ => AdmissionFailure::Infrastructure(diagnostic),
-        })
+        },
+    )
+}
+
+pub(super) fn invoke_mode_reply(
+    executable: &Path,
+    packet: Vec<u8>,
+    mode: VerificationMode,
+    invocation: Invocation<'_>,
+    limits: TransportLimits,
+) -> Result<ProcessReply<Decision>> {
+    if !mode.base.supports_finite_selection() && !matches!(mode.base, Mode::FiniteCoefficient(_)) {
+        return Err(Error::format(
+            "finite checking requires a finite native mode",
+        ));
+    }
+    let limits = if carries_source_evidence(mode.base) {
+        limits.with_source_evidence()
+    } else {
+        limits
+    };
+    limits.invoke_reply_with_work(
+        executable,
+        packet,
+        &mode.argument(),
+        invocation.work,
+        |bytes| response_with_work(bytes, mode, invocation),
+    )
+}
+
+fn carries_source_evidence(mode: Mode) -> bool {
+    matches!(
+        mode,
+        Mode::OrdinaryRoot | Mode::RuntimeRoot | Mode::QmatchSourceV5
+    )
 }
 
 #[cfg(test)]

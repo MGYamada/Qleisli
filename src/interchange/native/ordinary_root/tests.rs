@@ -126,7 +126,7 @@ fn reject_request_both_readers(kernel: &Kernel, artifact: &[u8], original: &Requ
         derived_effect,
         output_ports,
     };
-    let graph = ordinary_root::complete(prepared.graph(), original).unwrap();
+    let graph = ordinary_root::complete_bound(prepared.graph(), original, artifact, wrong).unwrap();
     assert!(
         Kernel::submit_subject(
             subject,
@@ -264,7 +264,13 @@ fn stale_actual_metadata_and_wrong_scope_refuse_without_fallback() {
             6 => stale.input_storage = vec![Storage::Unit],
             _ => stale.input_rows = vec![],
         }
-        let graph = ordinary_root::complete(prepared.graph(), &stale).unwrap();
+        let graph = ordinary_root::complete_bound(
+            prepared.graph(),
+            &stale,
+            subject.artifact(),
+            subject.request.as_deref().unwrap(),
+        )
+        .unwrap();
         assert!(
             Kernel::submit_subject(
                 Arc::clone(&subject),
@@ -664,7 +670,13 @@ fn prepared_imports(kernel: &Kernel, artifact: &[u8], request: &Request) -> Prep
 
 fn reject_imports_with_native_view(kernel: &Kernel, artifact: &[u8], request: &Request) {
     let prepared = prepared_imports(kernel, artifact, request);
-    let graph = ordinary_root::complete(prepared.graph(), request).unwrap();
+    let graph = ordinary_root::complete_bound(
+        prepared.graph(),
+        request,
+        artifact,
+        prepared.subject.request.as_deref().unwrap(),
+    )
+    .unwrap();
     let error = Kernel::submit_subject(
         prepared.subject,
         "--ordinary-root-check",
@@ -784,20 +796,57 @@ fn native_import_coverage_rejects_missing_private_changed_and_unrelated_rows() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
-fn imported_intermediate_source_bytes_are_bound_to_the_actual_qdv_view() {
+fn ordinary_source_evidence_binds_the_original_encodings_and_intermediate_sources() {
     let kernel = Kernel::selected(Edition::E2026).unwrap();
     let (request, raw, sources) = imported_input();
     let proposed = proposed_imports(&raw, &sources);
-    kernel
-        .check_ordinary_root(proposed.artifact(), &request.encode().unwrap())
+    let encoded = request.encode().unwrap();
+    let original = kernel
+        .check_ordinary_root(proposed.artifact(), &encoded)
         .unwrap();
+    let original_view = ordinary_root::complete_bound(
+        original.program().execution_view_graph(),
+        &request,
+        proposed.artifact(),
+        &encoded,
+    )
+    .unwrap();
+    let mut other_artifact = proposed.artifact().to_vec();
+    other_artifact.push(b'\n');
+    let mut other_request = encoded.clone();
+    other_request.push(b'\n');
+    for (body, bytes) in [
+        (other_artifact.as_slice(), encoded.as_slice()),
+        (proposed.artifact(), other_request.as_slice()),
+    ] {
+        kernel.check_ordinary_root(body, bytes).unwrap();
+        assert_eq!(
+            Kernel::submit_subject(
+                kernel.subject(body, Some(bytes)).unwrap(),
+                "--ordinary-root-check",
+                Some(View {
+                    graph: &original_view,
+                    caller: None,
+                }),
+            )
+            .unwrap_err()
+            .code,
+            "decoded_view"
+        );
+    }
     let mut prepared = prepared_imports(&kernel, proposed.artifact(), &request);
     let retained = Arc::get_mut(&mut prepared.decoded).unwrap();
     assert_eq!(retained.sources[1].0, "facade");
     retained.sources[1]
         .1
         .push_str("\n// different retained original bytes\n");
-    let graph = ordinary_root::complete(prepared.graph(), &request).unwrap();
+    let graph = ordinary_root::complete_bound(
+        prepared.graph(),
+        &request,
+        proposed.artifact(),
+        prepared.subject.request.as_deref().unwrap(),
+    )
+    .unwrap();
     // The unchanged artifact is valid; only the retained source bytes differ.
     let error = Kernel::submit_subject(
         prepared.subject,

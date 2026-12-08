@@ -33,7 +33,15 @@ impl Kernel {
             derived_effect,
             output_ports,
         };
-        let graph = ordinary_root::complete(prepared.graph(), &request)?;
+        let graph = ordinary_root::complete_bound(
+            prepared.graph(),
+            &request,
+            subject.artifact(),
+            subject
+                .request
+                .as_deref()
+                .expect("original ordinary request"),
+        )?;
         let native = Self::submit_subject(
             subject,
             "--ordinary-root-check",

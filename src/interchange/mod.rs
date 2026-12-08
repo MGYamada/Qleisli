@@ -632,13 +632,19 @@ fn entry_tag(value: &Value, version: Version) -> Result<&str> {
 
 /// Preflight the combined graph iteratively, with one height per shared node.
 /// A short first path cannot hide a deeper second path into a shared dependency.
+#[cfg(test)]
 fn graph(
     programs: &[Value],
     entries: &[Value],
     root: usize,
     version: Version,
 ) -> Result<Vec<usize>> {
-    graph_from_roots(programs, entries, &[root], version)
+    graph_from_roots(programs, entries, &[root], version).map(|schedule| schedule.order)
+}
+
+struct GraphSchedule {
+    order: Vec<usize>,
+    edges: Vec<Vec<usize>>,
 }
 
 // Proposal scheduling only. Each typed native gate independently derives its
@@ -648,7 +654,7 @@ fn graph_from_roots(
     entries: &[Value],
     roots: &[usize],
     version: Version,
-) -> Result<Vec<usize>> {
+) -> Result<GraphSchedule> {
     let p = programs.len();
     let n = p
         .checked_add(entries.len())
@@ -727,7 +733,7 @@ fn graph_from_roots(
     if states.contains(&0) {
         return Err(Error::format("unused program or evidence entry"));
     }
-    Ok(order)
+    Ok(GraphSchedule { order, edges })
 }
 
 fn type_bits(ty: &BasisType) -> Result<u32> {
@@ -884,6 +890,75 @@ fn envelope(value: &Value) -> Result<(Version, &[Value], &[Value], usize)> {
     Ok((version, programs, entries, root))
 }
 
+struct EvidenceEntryLinks {
+    implementation: usize,
+    target: EvidenceTarget,
+    sources: Vec<usize>,
+}
+
+enum EvidenceTarget {
+    Circuit(usize),
+    Permutation,
+    Phase8,
+}
+
+struct ArtifactEvidenceDag {
+    program_dependencies: Vec<Vec<usize>>,
+    entries: Vec<EvidenceEntryLinks>,
+}
+
+impl ArtifactEvidenceDag {
+    fn read(
+        mut edges: Vec<Vec<usize>>,
+        programs: usize,
+        entries: &[Value],
+        version: Version,
+        source_count: usize,
+    ) -> Result<Self> {
+        let entry_edges = edges.split_off(programs);
+        for row in &mut edges {
+            row.sort_unstable();
+        }
+        let entries = entries
+            .iter()
+            .zip(entry_edges)
+            .map(|(entry, children)| {
+                let (implementation, target) =
+                    match (entry_tag(entry, version)?, children.as_slice()) {
+                        ("circuit", [implementation, specification]) => {
+                            (*implementation, EvidenceTarget::Circuit(*specification))
+                        }
+                        ("meaning", [implementation]) => (
+                            *implementation,
+                            match entry.field("meaning")?.field("tag")?.text()? {
+                                "permutation" => EvidenceTarget::Permutation,
+                                "phase8" => EvidenceTarget::Phase8,
+                                _ => return Err(Error::format("unknown finite meaning tag")),
+                            },
+                        ),
+                        _ => return Err(Error::format("invalid evidence dependency row")),
+                    };
+                let sources = entry
+                    .field("identity")?
+                    .field("sources")?
+                    .array()?
+                    .iter()
+                    .map(|item| index(item, source_count))
+                    .collect::<Result<_>>()?;
+                Ok(EvidenceEntryLinks {
+                    implementation,
+                    target,
+                    sources,
+                })
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            program_dependencies: edges,
+            entries,
+        })
+    }
+}
+
 /// The actual decoded graph in original table order. Retaining it lets the
 /// native comparison cover every cached dependency and the same root Arc used
 /// by execution. This data type carries no independent acceptance authority.
@@ -893,6 +968,7 @@ struct DecodedGraph {
     root: usize,
     interface: Option<RootInterface>,
     sources: Vec<(String, String)>,
+    source_evidence_dag: Option<ArtifactEvidenceDag>,
 }
 impl std::fmt::Debug for DecodedGraph {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -983,7 +1059,7 @@ fn decode_subject_with_runtime(
         Some(QmatchSource::Context(request)) => Some(request.runtime.as_ref()),
         _ => runtime,
     };
-    let order = if let Some(QmatchSource::Sequence(request)) = qmatch {
+    let schedule = if let Some(QmatchSource::Sequence(request)) = qmatch {
         let mut roots = vec![root];
         for arm in request.sites.iter().flat_map(|site| &site.arms) {
             let evidence = usize::try_from(arm.evidence)
@@ -1001,7 +1077,7 @@ fn decode_subject_with_runtime(
         let roots = request.graph_roots(root, programs.len(), entries.len())?;
         graph_from_roots(programs, entries, &roots, version)?
     } else {
-        graph(programs, entries, root, version)?
+        graph_from_roots(programs, entries, &[root], version)?
     };
     let mut checked = vec![None; programs.len()];
     let mut receipts = vec![None; entries.len()];
@@ -1112,7 +1188,7 @@ fn decode_subject_with_runtime(
         }
     }
     let mut snapshots = Snapshots::new();
-    for node in order {
+    for node in schedule.order {
         let decoder = Decoder {
             evidence: &receipts,
         };
@@ -1198,7 +1274,18 @@ fn decode_subject_with_runtime(
                 .map(Arc::new)
                 .ok_or_else(|| Error::format("incomplete decoded program graph"))
         })
-        .collect::<Result<_>>()?;
+        .collect::<Result<Vec<_>>>()?;
+    let source_evidence_dag = (ordinary.is_some() || runtime.is_some())
+        .then(|| {
+            ArtifactEvidenceDag::read(
+                schedule.edges,
+                programs.len(),
+                entries,
+                version,
+                snapshot.len(),
+            )
+        })
+        .transpose()?;
     let evidence = receipts
         .into_iter()
         .map(|receipt| receipt.ok_or_else(|| Error::format("incomplete decoded evidence graph")))
@@ -1209,6 +1296,7 @@ fn decode_subject_with_runtime(
         root,
         interface,
         sources: snapshot,
+        source_evidence_dag,
     })
 }
 

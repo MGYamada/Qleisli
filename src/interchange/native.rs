@@ -13,6 +13,7 @@ mod qmatch;
 mod reporting;
 mod runtime;
 mod runtime_root;
+pub(super) mod source_evidence;
 
 #[cfg(test)]
 mod recheck_tests;
@@ -513,9 +514,13 @@ impl Kernel {
                 let request = program.ordinary_result().ok_or_else(|| {
                     Error::format("ordinary recheck requires the complete retained request")
                 })?;
-                super::execution_view::finite::ordinary_root::complete(
+                super::execution_view::finite::ordinary_root::complete_bound(
                     program.execution_view_graph(),
                     request,
+                    program.artifact(),
+                    program.request().ok_or_else(|| {
+                        Error::format("ordinary recheck requires the original request bytes")
+                    })?,
                 )?
             }
             "--runtime-root-check" => {
@@ -537,9 +542,13 @@ impl Kernel {
                 let request = program.qmatch_request().ok_or_else(|| {
                     Error::format("qmatch recheck requires the complete retained request")
                 })?;
-                super::execution_view::finite::qmatch_v5::complete(
+                super::execution_view::finite::qmatch_v5::complete_bound(
                     program.execution_view_graph(),
                     request,
+                    program.artifact(),
+                    program.request().ok_or_else(|| {
+                        Error::format("qmatch recheck requires the original request bytes")
+                    })?,
                 )?
             }
             _ => {
@@ -748,6 +757,9 @@ impl Kernel {
                 scope,
                 edition: subject.edition,
                 work,
+                source_subject: request
+                    .as_deref()
+                    .map(|request| (subject.artifact(), request)),
             },
         )?;
         if let Some(decisions) = &subject.decisions {

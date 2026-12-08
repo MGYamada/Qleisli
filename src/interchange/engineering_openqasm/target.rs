@@ -178,6 +178,7 @@ impl Decoded {
                 root: 0,
                 interface: None,
                 sources: vec![],
+                source_evidence_dag: None,
             },
         })
     }
