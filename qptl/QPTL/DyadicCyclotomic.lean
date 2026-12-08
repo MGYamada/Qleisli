@@ -384,6 +384,27 @@ theorem complexEvaluation_basis (level : ℕ) (index : Fin (2 ^ level)) :
   rw [levelBasis, Module.Basis.reindex_apply, PowerBasis.basis_eq_pow, map_pow]
   simp [complexEvaluation, finCongr]
 
+/-- Finite ring values use only the canonical phases that fit that level. -/
+theorem complexEvaluation_mem_span_levelPhases (level : ℕ) (value : Level level) :
+    complexEvaluation level value ∈ Submodule.span dyadicRationals
+      ((fun phase : CanonicalPhase => phaseEvaluation phase.val) ''
+        {phase | phase.val.exponent ≤ level + 1}) := by
+  classical
+  let basis := levelBasis level
+  have scalarImage (scalar : dyadicRationals) :
+      complexEvaluation level (algebraMap dyadicRationals (Level level) scalar) =
+        coefficientToComplex scalar := by
+    rw [AdjoinRoot.algebraMap_eq]
+    simp [complexEvaluation]
+  rw [← basis.sum_repr value, map_sum]
+  apply Submodule.sum_mem
+  intro index _
+  obtain ⟨phase, within, scaled⟩ := exists_phase_atLevel level index.val index.isLt
+  change complexEvaluation level (basis.repr value index • levelBasis level index) ∈ _
+  rw [Algebra.smul_def, map_mul, scalarImage, complexEvaluation_basis, ← scaled,
+    ← phaseEvaluation_atLevel phase.val level within]
+  exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨phase, within, rfl⟩)
+
 /-- Interpret a sparse coefficient in the exact ring at a common level. -/
 def scalarAtLevel (scalar : RInfScalar.Scalar) (level : ℕ)
     (admissible : ∀ term ∈ scalar.terms,

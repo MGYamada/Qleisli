@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove that finite-level membership of a canonical sparse scalar is
+  equivalent to its reduced support fitting the requested level (#825).
 - Document the separation of governing powers and the records that trace
   decisions through implementation and verification (#831).
 - Build and exercise the v0.3.2 unsigned paired installer on native

@@ -152,5 +152,43 @@ theorem scalarEvaluation_eq_iff_terms (left right : Scalar)
 
 #print axioms scalarEvaluation_eq_iff_terms
 
+/-- Decide finite-level membership by testing the reduced denominator of every term. -/
+def fitsLevel (scalar : Scalar) (level : Nat) : Bool :=
+  scalar.terms.all fun term => term.phase.exponent ≤ level + 1
+
+/-- The support test is equivalent to membership in the embedded finite cyclotomic ring. -/
+theorem fitsLevel_iff_mem (scalar : Scalar) (level : Nat) (canonical : scalar.Canonical) :
+    fitsLevel scalar level = true ↔ scalarEvaluation scalar ∈ (complexEvaluation level).range := by
+  classical
+  constructor
+  · intro fits
+    have admissible : ∀ term ∈ scalar.terms,
+        term.phase.valid = true ∧ term.phase.exponent ≤ level + 1 := by
+      intro term member
+      exact ⟨(canonical.validTerms term member).1,
+        of_decide_eq_true (List.all_eq_true.mp fits term member)⟩
+    exact RingHom.mem_range.mpr
+      ⟨scalarAtLevel scalar level admissible, scalarEvaluation_atLevel scalar level admissible⟩
+  · intro member
+    obtain ⟨value, evaluation⟩ := RingHom.mem_range.mp member
+    have inSpan := complexEvaluation_mem_span_levelPhases level value
+    rw [evaluation] at inSpan
+    obtain ⟨coordinates, supported, sum⟩ :=
+      (Finsupp.mem_span_image_iff_linearCombination dyadicRationals).mp inSpan
+    have valid term member := (canonical.validTerms term member).1
+    have same : coordinates = scalarCoordinates scalar valid :=
+      phaseEvaluation_dyadic_linearIndependent.finsuppLinearCombination_injective
+        (sum.trans (scalarCoordinates_evaluate scalar valid).symm)
+    apply List.all_eq_true.mpr
+    intro term member
+    let phase : CanonicalPhase := ⟨term.phase, valid term member⟩
+    have nonzero : coordinates phase ≠ 0 := by
+      rw [same, scalarCoordinates_apply, valueAt_present term _ canonical.increasing member]
+      exact coefficientValue_ne_zero term.coefficient (canonical.validTerms term member).2
+    have subset := (Finsupp.mem_supported (R := dyadicRationals) coordinates).mp supported
+    exact decide_eq_true (subset (Finsupp.mem_support_iff.mpr nonzero))
+
+#print axioms fitsLevel_iff_mem
+
 end
 end QPTL.DyadicCyclotomic
