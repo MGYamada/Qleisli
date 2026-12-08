@@ -236,7 +236,11 @@ class SourceChecksTests(unittest.TestCase):
         commands = checks.plan('repository-integrity')
         codec = ['python3', 'scripts/test_current_metadata.py']
         self.assertEqual(commands.count(codec), 1)
-        commands = [command for command in commands if command != codec]
+        successor = ['python3', 'scripts/test_check_successor_continuity.py']
+        self.assertEqual(commands.count(successor), 1)
+        self.assertEqual(commands[commands.index(successor) - 1],
+                         ['python3', 'scripts/test_check_initial_guarantees.py'])
+        commands = [command for command in commands if command not in (codec, successor)]
         # Keep the full release-policy suite local and one negative smoke test hosted.
         release = ['python3', 'scripts/test_check_release_ready.py']
         self.assertNotIn(release, commands)

@@ -345,6 +345,10 @@
         ],
         [
           "python3",
+          "scripts/test_check_successor_continuity.py"
+        ],
+        [
+          "python3",
           "scripts/check_initial_guarantees.py"
         ],
         [

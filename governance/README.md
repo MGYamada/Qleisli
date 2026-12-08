@@ -191,10 +191,23 @@ the encoding of that same historical root. [Combined Raw and basis review](../le
 From the repository root, run
 `python3 scripts/check_initial_guarantees.py --verify-lean` to replay the fixed
 continuity evidence. The current release check requires the fixed replay.
-For cutover, qualify the combined proof binding under both admitted scopes.
-Exercise missing and stale evidence, a mismatched artifact or basis, and a
-weaker proposition with refreshed digests. Record the reviewed cutover before
-changing the current release check. [Migration issue #833](https://github.com/MGYamada/Qleisli/issues/833)
+
+The [prospective review command](../scripts/check_successor_continuity.py)
+binds its record to the selected trusted commit, current ledger, active
+evidence, complete source revision and the fixed typed Lean review. It
+rebuilds and audits the current proofs, checks both original-root scopes and
+the caller equation, then replays the active continuity verifier. A record
+from a different checkout or with missing fields must be regenerated after
+reviewing the source change. Use the exact previously reviewed commit for
+both commands.
+
+```sh
+python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --emit-record > /tmp/qlv1-successor-review.json
+python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --record /tmp/qlv1-successor-review.json
+```
+
+Record the reviewed cutover and its rejection evidence before changing the
+current release check. [Migration issue #833](https://github.com/MGYamada/Qleisli/issues/833)
 
 Changes to the checker or workflow remain subject to review. This implementation
 does not complete constitutional CI, prove a Fundamental Theorem, or implement
