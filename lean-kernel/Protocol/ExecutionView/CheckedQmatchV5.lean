@@ -493,6 +493,33 @@ theorem run_binding (bytes : ByteArray) (checked : Σ value : Packet.Input, Orig
     exact ⟨parsed.1,rfl,check_binding _ _ _ _ _ consumed⟩
 
 
+/-- A successful native execution request ties each required occurrence in its
+scope to the original queue row and a unique discharge. -/
+theorem run_original_occurrence (bytes : ByteArray)
+    (checked : Σ value : Packet.Input, Original value.original)
+    (work left : Nat) (ok : (run bytes).run work = (.ok checked,left))
+    (position : RuntimeArmDutyCoverage.Position checked.2.prepared)
+    (within : checked.2.sourceScope.includes position)
+    (required : checked.2.prepared.source.pending.entries[position.val].unconsumed = true) :
+    Packet.read bytes = .ok checked.1 ∧ checked.1.scope = .execution ∧
+      Protocol.Validity.packet checked.1.original =
+        .ok (checked.2.body,some checked.2.requestBytes) ∧
+      ∃ (index : Fin checked.2.prepared.source.pending.queue.items.length)
+        (discharge : RuntimeArmDutyCoverage.Discharge checked.2.checked.coverage.candidates position),
+        index.val = position.val ∧
+        checked.2.prepared.source.pending.entries[position.val].subject =
+          checked.2.prepared.source.pending.queue.items[index.val]'index.isLt ∧
+        ⟨position,discharge⟩ ∈ checked.2.checked.coverage.consumed ∧
+        ∀ other : RuntimeArmDutyCoverage.Discharge checked.2.checked.coverage.candidates position,
+          other = discharge := by
+  obtain ⟨packet,scope,_⟩ := run_binding bytes checked work left ok
+  obtain ⟨discharge,retained⟩ := checked.2.covers position within required
+  let entry := checked.2.prepared.source.pending.entries[position.val]
+  exact ⟨packet,scope,checked.2.packet,entry.index,discharge,
+    RuntimeArmDutyCoverage.original_index position,entry.atIndex,retained,
+    fun other => other.unique_at_position discharge⟩
+
+
 namespace PlacementPacket
 open QleisliKernel.Target
 
@@ -667,6 +694,7 @@ end PlacementPacket
 #print axioms Original.covers
 #print axioms Original.root_safe
 #print axioms run_binding
+#print axioms run_original_occurrence
 #print axioms PlacementPacket.check_binding
 #print axioms PlacementPacket.Checked.source_bound
 #print axioms PlacementPacket.Checked.target_counts

@@ -57,6 +57,11 @@ source text, exact program bodies and Meaning tables.
 The original-source obligation DAG also requires evidence for each applicable
 contract occurrence. The obligation rules below define that evidence.
 
+For an accepted version-5 Qmatch request, Lean binds each pending obligation
+in the checked scope to the corresponding row of the original source duty
+queue and a unique discharge. This binding uses the original QIRF and typed
+request bytes of the successful native execution packet.
+
 ## Closed obligation set
 
 | Tag | Required evidence and source judgment | Existing checks and outstanding connection |
