@@ -180,14 +180,21 @@ the recovered signature must match both sides of the recovered root interface.
 The historical table denotes the target established by the native check,
 including exact phase and axis order.
 
+The combined review restores the historical Raw programs and bases from that
+same artifact. Every artifact encoded from the historical representation can
+be recovered. The reader preserves both arms of each observing branch and
+refuses a program containing a Raw constructor outside the historical image.
+For the original accepted root, it proves the two historical properties and
+exact trace transport. With a caller request, the checked equation concerns
+the encoding of that same historical root. [Combined Raw and basis review](../lean/Qleisli/HistoricalRawBasisReview.lean)
+
 From the repository root, run
 `python3 scripts/check_initial_guarantees.py --verify-lean` to replay the fixed
-continuity evidence. The current release check requires the fixed replay. For cutover,
-bind the successor's full Raw and basis transport to the actual original
-packet, request and decoded root under both admitted scopes. Qualify that
-binding against missing and stale evidence, a mismatched artifact or basis,
-and a weaker proposition with refreshed digests. Record the reviewed cutover
-before changing the current release check. [Migration issue #833](https://github.com/MGYamada/Qleisli/issues/833)
+continuity evidence. The current release check requires the fixed replay.
+For cutover, qualify the combined proof binding under both admitted scopes.
+Exercise missing and stale evidence, a mismatched artifact or basis, and a
+weaker proposition with refreshed digests. Record the reviewed cutover before
+changing the current release check. [Migration issue #833](https://github.com/MGYamada/Qleisli/issues/833)
 
 Changes to the checker or workflow remain subject to review. This implementation
 does not complete constitutional CI, prove a Fundamental Theorem, or implement

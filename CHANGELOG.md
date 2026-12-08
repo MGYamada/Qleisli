@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Restore the historical Raw programs and bases of accepted QLV1 artifacts
+  in the continuity review, with the original root and requested table (#833).
 - Reconstruct the full historical QIRF artifact from a recovered basis and
   preserve the protected properties of its original root (#833).
 - Prove that each required Qmatch occurrence in the checked scope retains
