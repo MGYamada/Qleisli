@@ -41,8 +41,10 @@ is a project name, not a human holder of constitutional authority.
 
 Maintainers record ordinary normative decisions, their rationale and status,
 and their implementation and verification links in GitHub Issues. Community
-deliberation takes place in GitHub Discussions. See the Book's
-[rule-of-law governance](docs/src/reference/governance.md) chapter.
+deliberation takes place in GitHub Discussions. The Book's
+[rule-of-law governance](docs/src/reference/governance.md) chapter explains
+[separation of powers](docs/src/reference/governance.md#separation-of-powers)
+and [constitutional bureaucracy](docs/src/reference/governance.md#constitutional-bureaucracy).
 
 The attribution transition does not appoint or remove maintainers or transfer
 repository and registry permissions. The existing operational arrangements
