@@ -84,34 +84,65 @@ theorem CheckedScope.residual_excluded {artifact owner name arguments context or
     intro remaining
     exact Bool.noConfusion (within.symm.trans (coverage.otherRoots position remaining))
 
+private def readStandaloneScope {artifact owner name arguments context order runtime}
+    {prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context}
+    (standaloneAccess : Bool) (checked : RuntimeBodyOperations.Checked prepared order runtime)
+    (noSelections : checked.selections.count = 0) : Finite.WorkM (CheckedScope checked) := do
+  if ← Protocol.QmatchV5.hasMeaningGroup 129 context then
+    Finite.guard (!standaloneAccess) .request
+    let meaning ← NaturalAffine.witness checked.coverage.hasStandaloneMeaning
+    if found : meaning.val = true then
+      return .meaning noSelections (found ▸ meaning.property) (← readRootCoverage checked)
+    else throw .request
+  else if standaloneAccess then
+    let access ← NaturalAffine.witness (RuntimeSelectionSteps.readAccessResult checked.checked.result)
+    if found : access.val = true then
+      return .access noSelections (by with_reducible exact found ▸ access.property) (← readRootCoverage checked)
+    else throw .request
+  else
+    let basis ← NaturalAffine.witness (RuntimeSelectionSteps.readBasisResult checked.checked.result)
+    if found : basis.val = true then
+      return .basis noSelections (found ▸ basis.property) (← readRootCoverage checked)
+    else throw .request
+
 private def readScope {artifact owner name arguments context order runtime}
     {prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context}
     (standaloneAccess : Bool) (checked : RuntimeBodyOperations.Checked prepared order runtime) :
-    Finite.WorkM (CheckedScope checked) := do
+    Finite.WorkM (Except (RuntimeArmDutyCoverage.Position prepared) (CheckedScope checked)) := do
   let selected ← Protocol.QmatchV5.usesSelection 129 context
   Finite.guard (selected == (0 < checked.selections.count)) .request
   if selection : 0 < checked.selections.count then
     Finite.guard (!standaloneAccess) .request
-    if complete : checked.coverage.residual = [] then return .selection selection complete
-    else throw .request
+    match unresolved : checked.coverage.residual with
+    | [] => return .ok (.selection selection unresolved)
+    | first :: _ => return .error first
   else
-    let noSelections := Nat.eq_zero_of_not_pos selection
-    if ← Protocol.QmatchV5.hasMeaningGroup 129 context then
-      Finite.guard (!standaloneAccess) .request
-      let meaning ← NaturalAffine.witness checked.coverage.hasStandaloneMeaning
-      if found : meaning.val = true then
-        return .meaning noSelections (found ▸ meaning.property) (← readRootCoverage checked)
-      else throw .request
-    else if standaloneAccess then
-      let access ← NaturalAffine.witness (RuntimeSelectionSteps.readAccessResult checked.checked.result)
-      if found : access.val = true then
-        return .access noSelections (by with_reducible exact found ▸ access.property) (← readRootCoverage checked)
-      else throw .request
-    else
-      let basis ← NaturalAffine.witness (RuntimeSelectionSteps.readBasisResult checked.checked.result)
-      if found : basis.val = true then
-        return .basis noSelections (found ▸ basis.property) (← readRootCoverage checked)
-      else throw .request
+    return .ok (← readStandaloneScope standaloneAccess checked (Nat.eq_zero_of_not_pos selection))
+
+private theorem readScope_remaining {artifact owner name arguments context order runtime}
+    {prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context}
+    (standaloneAccess : Bool) (checked : RuntimeBodyOperations.Checked prepared order runtime)
+    (work left : Nat) (first : RuntimeArmDutyCoverage.Position prepared)
+    (refused : (readScope standaloneAccess checked).run work = (.ok (.error first),left)) :
+    checked.coverage.residual.head? = some first ∧
+      prepared.source.pending.entries[first.val].unconsumed = true ∧
+      RuntimeArmDutyCoverage.covered checked.coverage.candidates first = false := by
+  unfold readScope at refused
+  obtain ⟨_,_,_,next⟩ := Finite.bind_success _ _ _ _ _ refused
+  obtain ⟨_,_,_,next⟩ := Finite.bind_success _ _ _ _ _ next
+  split at next
+  · obtain ⟨_,_,_,result⟩ := Finite.bind_success _ _ _ _ _ next
+    split at result
+    · cases result
+    · rename_i remaining rest positions
+      cases result
+      have inResidual : first ∈ checked.coverage.residual := by simp [positions]
+      change first ∈ checked.coverage.result.residual at inResidual
+      rw [checked.coverage.result.exactResidual] at inResidual
+      have ⟨required, uncovered⟩ := Bool.and_eq_true_iff.mp (List.mem_filter.mp inResidual).2
+      exact ⟨by simp [positions], required, by simpa using uncovered⟩
+  · obtain ⟨_,_,_,finish⟩ := Finite.bind_success _ _ _ _ _ next
+    cases finish
 
 structure Original (bytes : ByteArray) where
   body : ByteArray
@@ -130,9 +161,33 @@ structure Original (bytes : ByteArray) where
   checked : RuntimeBodyOperations.Checked prepared order request.combinedRuntime
   bodyRead : RuntimeInterval.Computed (RuntimeBodyOperations.read prepared order request.combinedRuntime) checked
   sourceScope : CheckedScope checked
-  scopeRead : RuntimeInterval.Computed (readScope request.standaloneAccess checked) sourceScope
+  scopeRead : RuntimeInterval.Computed (readScope request.standaloneAccess checked) (.ok sourceScope)
 
-def readOriginal (bytes : ByteArray) : Finite.WorkM (Original bytes) := do
+/-- A classified original duty in a selection with a remaining obligation. -/
+private def remainingDuty? {artifact owner name arguments context order runtime}
+    {prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context}
+    (checked : RuntimeBodyOperations.Checked prepared order runtime)
+    (body request : ByteArray) (position : RuntimeArmDutyCoverage.Position prepared)
+    (_firstUncovered : checked.coverage.residual.head? = some position ∧
+      prepared.source.pending.entries[position.val].unconsumed = true ∧
+      RuntimeArmDutyCoverage.covered checked.coverage.candidates position = false) :
+    Option SourceEvidence.MeaningLocator := do
+  let entry := prepared.source.pending.entries[position.val]
+  let .demand _ demand := entry.subject | none
+  let origin := demand.source.original.origin
+  let token ← origin.tokens.head?
+  let bytes := origin.state.prepared.original.envelope.source.toUTF8
+  let true := decide (LocatedFacts.TokenBytes bytes token) | none
+  let [(row,index)] := artifact.sources.toList.zipIdx.filter (fun (row,_) => row.1 == origin.state.owner)
+    | none
+  let true := row.2 == origin.state.prepared.original.envelope.source | none
+  let subject : SourceEvidence.IdentityLocator :=
+    ⟨RequestDigest.sha256 request,RequestDigest.sha256 body,SourceEvidence.snapshotDigest artifact.sources⟩
+  return ⟨subject,entry.index.val,index,token.span.startByte,token.span.endByte,
+    checked.coverage.candidates.any (·.queueIndex == position)⟩
+
+private def readOriginalDetailed (bytes : ByteArray) :
+    Finite.WorkM (Except (Option SourceEvidence.MeaningLocator) (Original bytes)) := do
   match packet : Protocol.Validity.packet bytes with
   | .error _ => throw .invalid
   | .ok (_,none) => throw .request
@@ -144,13 +199,54 @@ def readOriginal (bytes : ByteArray) : Finite.WorkM (Original bytes) := do
         request.val.source.moduleName request.val.source.functionName request.val.source.arguments request.val.context)
       let checked ← NaturalAffine.witness (RuntimeBodyOperations.read prepared.val artifact.val.2 request.val.combinedRuntime)
       let scope ← NaturalAffine.witness (readScope request.val.standaloneAccess checked.val)
-      return ⟨body,requestBytes,packet,artifact.val.1,artifact.val.2,
+      match outcome : scope.val with
+      | .error first =>
+        have firstUncovered : checked.val.coverage.residual.head? = some first ∧
+            prepared.val.source.pending.entries[first.val].unconsumed = true ∧
+            RuntimeArmDutyCoverage.covered checked.val.coverage.candidates first = false := by
+          obtain ⟨before,after,scanned⟩ := scope.property
+          exact readScope_remaining _ _ before after first (outcome ▸ scanned)
+        return .error (remainingDuty? checked.val body requestBytes first firstUncovered)
+      | .ok complete => return .ok ⟨body,requestBytes,packet,artifact.val.1,artifact.val.2,
         by with_reducible exact artifact.property,
         request.val,by with_reducible exact request.property,compatible,
         prepared.val,by with_reducible exact prepared.property,
-        checked.val,by with_reducible exact checked.property,
-        scope.val,by with_reducible exact scope.property⟩
+        checked.val,by with_reducible exact checked.property,complete,
+        by with_reducible exact outcome ▸ scope.property⟩
     else throw .request
+
+def readOriginal (bytes : ByteArray) : Finite.WorkM (Original bytes) := do
+  match ← readOriginalDetailed bytes with
+  | .error _ => throw .request
+  | .ok checked => return checked
+
+private def readForCheck (bytes : ByteArray) : CheckM (Original bytes) := fun work =>
+  let (result,left) := (readOriginalDetailed bytes).run work
+  let decision := match result with
+    | .error error => .error (.native error)
+    | .ok (.error none) => .error (.native .request)
+    | .ok (.error (some locator)) => .error (.sourceEvidenceMeaning locator)
+    | .ok (.ok checked) => .ok checked
+  (decision,left)
+
+private theorem readForCheck_success (bytes : ByteArray)
+    (checked : Original bytes) (work left : Nat)
+    (ok : (readForCheck bytes).run work = (.ok checked,left)) :
+    (readOriginal bytes).run work = (.ok checked,left) := by
+  simp only [readForCheck,ExceptT.run] at ok
+  unfold readOriginal
+  rw [Finite.bind_run]
+  cases computed : (readOriginalDetailed bytes).run work with
+  | mk result remaining =>
+    change ExceptT.run (readOriginalDetailed bytes) work = (result,remaining) at computed
+    simp only [ExceptT.run] at computed
+    rw [computed] at ok
+    cases result with
+    | error error => cases ok
+    | ok result =>
+      cases result with
+      | error locator => cases locator <;> cases ok
+      | ok original => cases ok; rfl
 
 def description {bytes : ByteArray} (original : Original bytes) : Finite.WorkM Value :=
   ExecutionView.QmatchV5.description original.artifact original.checked.root original.request
@@ -158,7 +254,7 @@ def description {bytes : ByteArray} (original : Original bytes) : Finite.WorkM V
 
 def check (bytes supplied : ByteArray) : CheckM (Original bytes) := do
   guard (framed supplied) .invalidView
-  let checked ← native (readOriginal bytes)
+  let checked ← readForCheck bytes
   let view ← native (description checked)
   let expected ← lift ((encode view).mapError fun _ => .encoding)
   compareSourceEvidence checked.body checked.requestBytes checked.artifact.sources supplied expected
@@ -194,7 +290,7 @@ theorem check_binding (bytes supplied : ByteArray) (checked : Original bytes) (w
   have encodedWork := encoded.2
   have comparedWork := same.2
   subst a; subst d; subst c
-  exact ⟨⟨b,view,frame.1,native_success _ _ _ _ hc,native_success _ _ _ _ hv,encoding⟩⟩
+  exact ⟨⟨b,view,frame.1,readForCheck_success _ _ _ _ hc,native_success _ _ _ _ hv,encoding⟩⟩
 
 /-- Every pending position in the reported scope has its own unambiguous
 discharge in the original queue. -/

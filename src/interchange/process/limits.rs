@@ -27,9 +27,10 @@ impl TransportLimits {
 
     /// The source evidence response can carry three digests and a typed locator.
     /// The common request digest has its own allowance in the outer framing.
-    pub(in crate::interchange) fn with_source_evidence(self) -> Self {
+    pub(in crate::interchange) fn with_source_evidence(self, qmatch: bool) -> Self {
         Self {
-            response_bytes: 300,
+            // The v5 Meaning locator can include four colon-separated u32 offsets/indices.
+            response_bytes: if qmatch { 337 } else { 300 },
             ..self
         }
     }

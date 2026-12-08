@@ -3,7 +3,7 @@ use std::path::Path;
 #[cfg(test)]
 use std::time::{Duration, Instant};
 
-use super::{AdmissionFailure, AdmissionResult, Error, Result, source_evidence::IdentityLocator};
+use super::{AdmissionFailure, AdmissionResult, Error, Result, source_evidence::Locator};
 #[cfg(test)]
 use crate::contract::DEFAULT_EXACT_WORK;
 use crate::edition::Edition;
@@ -73,15 +73,20 @@ fn response_with_work(
         work: work_limit,
         source_subject,
     } = invocation;
-    if let Some(locator) = IdentityLocator::read(bytes)? {
-        if !carries_source_evidence(mode.base) || scope != Scope::Execution || !requested {
+    if let Some(locator) = Locator::read(bytes)? {
+        let code = locator.code();
+        if !carries_source_evidence(mode.base)
+            || code == "contract" && mode.base != Mode::QmatchSourceV5
+            || scope != Scope::Execution
+            || !requested
+        {
             return Err(Error::format(
                 "native source evidence locator disagrees with the invocation",
             ));
         }
         let mut refusal = Rejection {
-            code: "decoded_view",
-            diagnostic: Error::new("decoded_view", REJECTION_MESSAGE),
+            code,
+            diagnostic: Error::new(code, REJECTION_MESSAGE),
             locator: Some(locator),
         };
         refusal.locator = match (refusal.locator.take(), source_subject) {
@@ -208,7 +213,7 @@ pub(super) fn invoke_mode_reply(
         ));
     }
     let limits = if carries_source_evidence(mode.base) {
-        limits.with_source_evidence()
+        limits.with_source_evidence(mode.base == Mode::QmatchSourceV5)
     } else {
         limits
     };
@@ -231,6 +236,60 @@ fn carries_source_evidence(mode: Mode) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn qmatch_meaning_locator_retains_the_refusal_without_usable_provenance() {
+        use crate::digest::sha256;
+        let artifact = br#"{"sources":[{"path":"main","text":"checked_op"}]}"#;
+        let request = b"typed qmatch request";
+        let request_digest = sha256(request);
+        let artifact_digest = sha256(artifact);
+        let snapshot =
+            sha256(b"qleisli.source-evidence-snapshot-v1\0\x04\0\0\0main\x0a\0\0\0checked_op");
+        let reply = format!(
+            "qleisli.native-result 3\nerror\ncontract\nqleisli.source-evidence-locator 1\n{request_digest}\n{artifact_digest}\n{snapshot}\nmissing_evidence\nmeaning\n17:0:0:10\n"
+        );
+        let decode = |bytes: &[u8], mode: Mode, source_subject| {
+            response_with_work(
+                bytes,
+                mode.into(),
+                Invocation {
+                    requested: true,
+                    scope: Scope::Execution,
+                    edition: Edition::E2026,
+                    work: DEFAULT_EXACT_WORK,
+                    source_subject,
+                },
+            )
+        };
+        let rejection = |bytes: &[u8], source_subject| {
+            decode(bytes, Mode::QmatchSourceV5, source_subject)
+                .unwrap()
+                .err()
+                .unwrap()
+        };
+        let subject = Some((artifact.as_slice(), request.as_slice()));
+        let checked = rejection(reply.as_bytes(), subject);
+        assert_eq!(checked.code, "contract");
+        assert!(checked.locator.is_some());
+        for fallback in [
+            rejection(reply.as_bytes(), None),
+            rejection(reply.replace("17:0:0:10", "17:0:0:11").as_bytes(), subject),
+            rejection(b"qleisli.native-result 3\nerror\ncontract\n", subject),
+        ] {
+            assert_eq!(fallback.diagnostic, checked.diagnostic);
+            assert!(fallback.locator.is_none());
+        }
+        assert!(decode(reply.as_bytes(), Mode::RuntimeRoot, subject).is_err());
+        assert!(
+            decode(
+                reply.as_bytes(),
+                Mode::QmatchSourceV5,
+                Some((artifact.as_slice(), b"different request")),
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn ordinary_and_qmatch_replies_enforce_the_same_exact_work_limit() {

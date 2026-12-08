@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Retain the original source token of an uncovered Qmatch Meaning obligation
+  in the native refusal (#629).
 - Reconstruct the full historical QIRF artifact from a recovered basis and
   preserve the protected properties of its original root (#833).
 - Prove that each required Qmatch occurrence in the checked scope retains
