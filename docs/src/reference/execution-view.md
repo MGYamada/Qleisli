@@ -456,7 +456,6 @@ with `b = d = 2^62`. Its second sparse-basis coefficient is `b + d = 2^63`,
 which exceeds signed sparse coefficient storage. This witness distinguishes
 level-3 admission from representability in the sparse wire. A replacement
 must cover the full legacy admission and refusal behavior.
-[#458](https://github.com/MGYamada/Qleisli/issues/458)
 
 `native::Kernel::check_r3_inclusion` takes a live finite `R_3` execution
 handle. It submits the same artifact, complete original request and retained
