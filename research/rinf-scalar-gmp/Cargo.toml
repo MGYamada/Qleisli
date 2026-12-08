@@ -6,8 +6,15 @@ rust-version = "1.85"
 license = "Apache-2.0"
 publish = false
 
+[workspace]
+members = ["backend"]
+resolver = "3"
+
+[dependencies]
+qleisli-gmp = { path = "backend", features = ["allocation-counts"] }
+
 [dev-dependencies]
 qleisli = { path = "../.." }
 
 [lints.rust]
-unsafe_code = "deny"
+unsafe_code = "forbid"

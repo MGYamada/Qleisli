@@ -77,10 +77,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "qleisli-gmp"
+version = "0.3.2"
+
+[[package]]
 name = "qleisli-rinf-gmp-pilot"
 version = "0.3.2"
 dependencies = [
  "qleisli",
+ "qleisli-gmp",
 ]
 
 [[package]]

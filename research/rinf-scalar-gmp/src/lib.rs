@@ -1,11 +1,9 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 //! Isolated hybrid phase keys and sparse R∞ arithmetic for the GMP pilot.
 
-#[allow(unsafe_code)]
-mod gmp;
 mod sparse;
 
-use gmp::Integer;
+use qleisli_gmp::Integer;
 pub use sparse::SparseScalar;
 use std::cmp::Ordering;
 use std::io::Write;
@@ -23,13 +21,13 @@ pub enum Error {
 
 /// Reset the calling thread's explicit GMP object counters for a measurement.
 pub fn reset_gmp_counts() {
-    gmp::reset_counts();
+    qleisli_gmp::reset_counts();
 }
 
 /// Count fresh owned integers and separate comparison temporaries on this thread.
 /// These counts do not measure GMP's internal limb allocations.
 pub fn gmp_counts() -> (usize, usize) {
-    gmp::counts()
+    qleisli_gmp::counts()
 }
 
 #[derive(Clone)]
