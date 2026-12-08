@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Bind mixed runtime root views to the exact artifact and request bytes
   alongside the existing typed source and dependency graph (#629).
+- Report QIRF dependency traversal depth exhaustion as a limit and test
+  shared evidence accounting with bounded one-qubit graphs (#278).
 - Add bounded classical word arithmetic and the checked Shor 21
   order-finding and factor recovery examples (#853).
 - Add the intermediate Shor lesson, checked Shor 15 readout, and a

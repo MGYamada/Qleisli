@@ -2191,3 +2191,42 @@ private def control (occurrences : Nat) : Except QleisliKernel.Finite.Error Sema
 #guard match control 128 with | .error (.arithmetic .workLimit) => true | _ => false
 
 end QleisliKernel.Tests.HierarchyControlLeafWork
+
+namespace QleisliKernel.Tests.QirfGraphLimits
+
+open QleisliKernel.Protocol
+
+private def program (operation : String) : String :=
+  r#"{"classical_inputs":[],"classical_outputs":[],"declared_effect":"unitary","operations":["# ++
+  operation ++ r#"],"quantum_inputs":[{"token":0,"wires":[0],"shape":{"bits":1}}],"quantum_outputs":[1]}"#
+
+private def call (evidence : Nat) : String :=
+  program (r#"{"tag":"apply_unitary","input":0,"output":1,"steps":[{"controls":[],"action":"# ++
+    r#"{"tag":"contract","indices":[0],"evidence":"# ++ toString evidence ++ r#","adjoint":false}}]}"#)
+
+/-- Each row's literal specification is the same one-qubit T gate. The chain
+exercises combined program/evidence depth without expanding the execution. -/
+private def artifact (count : Nat) (cycle : Bool := false) (root : Nat := 0) : ByteArray :=
+  let leaf := program r#"{"tag":"gate","gate":"t","input":0,"output":1}"#
+  let programs := [call (count - 1),leaf] ++ (List.range (count - 1)).map call
+  let entries := (List.range count).map fun index =>
+    r#"{"tag":"circuit","signature":{"tag":"bit"},"implementation":"# ++
+      toString (if cycle && index == 0 then 0 else index + 1) ++
+      r#","specification":1,"identity":{"implementation":"layer-"# ++ toString index ++
+      r#"","specification":"t-spec","sources":[]}}"#
+  (r#"{"format":"qleisli.finite-ir","version":2,"profile":"finite-meaning-v1","sources":[],"root":"# ++
+    toString root ++ r#","root_interface":{"input":{"tag":"bit"},"output":{"tag":"bit"}},"programs":["# ++
+    ",".intercalate programs ++ r#"],"evidence":["# ++ ",".intercalate entries ++ "]}").toUTF8
+
+private def inspect (body : ByteArray) (work : Nat := 20000000) : Except Finite.Error Bool :=
+  let size := ByteArray.mk ((List.range 4).map fun shift => (body.size / 256^shift % 256).toUInt8).toArray
+  ((Validity.check ("QLV1".toUTF8 ++ size ++ ByteArray.mk #[0,0,0,0] ++ body)).run work).1
+
+#guard inspect (artifact 15) == .ok false
+#guard inspect (artifact 16) == .error .limit
+#guard inspect (artifact 17) == .error .limit
+#guard inspect (artifact 4 true) == .error .invalid
+#guard inspect (artifact 4) 1 == .error (.arithmetic .workLimit)
+#guard ((Qirf.readAll (artifact 17 false 1)).run 20000000).1 matches .error .limit
+
+end QleisliKernel.Tests.QirfGraphLimits
