@@ -9,6 +9,24 @@ or the designated independent checker checks proofs of the resulting formal
 propositions under their recorded assumptions. See the
 [authority hierarchy](authority.md).
 
+## Separation of powers
+
+- **Legislative.** Project maintainers decide ordinary rules and record the
+  adopted rule, its scope and reasons in GitHub Issues. Discussions provide
+  the public forum for deliberation.
+- **Executive.** Maintainers and contributors implement and verify changes
+  under the recorded decisions. Maintainers authorize releases under the
+  applicable requirements and retain evidence for the released artifacts.
+- **Judicial.** The human Constitution Guardian Office determines how the
+  Constitution applies to a defined case or scope and which propositions or
+  evidence that interpretation requires. Lean or the designated independent
+  checker establishes whether those propositions follow under the recorded
+  assumptions.
+
+These functions operate under the ratified Constitution and the documented
+responsibilities in the repository's
+[governance document](https://github.com/MGYamada/Qleisli/blob/main/GOVERNANCE.md).
+
 ## Community deliberation and the legislation ledger
 
 GitHub Discussions serves as the community parliament. Bring public reports,
@@ -23,7 +41,13 @@ rule takes effect through the applicable maintainer decision, with the outcome
 recorded in its issue. The constitutional process governs interpretations and
 guarantee admissions. See [GitHub Issues](https://github.com/MGYamada/Qleisli/issues).
 
-## Trace an ordinary rule to its decision and evidence
+## Constitutional bureaucracy
+
+The records for a rule trace it from proposal and adoption through
+implementation and verification. Record the responsible authority, the
+scope, the rationale, the current status, and any superseding decision.
+Subordinate records and procedures operate under the ratified Constitution
+and the protected scopes and premises in the guarantee ledger.
 
 1. In the issue, record the proposed rule, its scope, the relevant discussion
    when there was one, and the reasons for the decision. Identify the
@@ -41,6 +65,11 @@ When an adopted rule is amended or superseded, link the successor decision
 from the earlier issue and cite the earlier decision in the successor. Record
 the status and reasons in the ledger so contributors can find both the
 applicable rule and its history.
+
+For constitutional interpretations and guarantee admissions, follow the
+[constitutional record procedure](https://github.com/MGYamada/Qleisli/blob/main/governance/README.md).
+It records the responsible human decision and the applicable proof or
+evidence under the authority of the Constitution.
 
 ## History
 
