@@ -35,6 +35,10 @@ its own event checkout. A tag must match Cargo.toml. The separate
 `pages_release` input on main takes an already qualified tag run and attempt.
 It cannot qualify new release evidence.
 
+The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
+uses the explicit `paired_rehearsal_commit` input. Its native matrix retains the
+unsigned Ubuntu and macOS packages and rehearsal receipts.
+
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's

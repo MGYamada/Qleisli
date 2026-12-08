@@ -1,0 +1,110 @@
+name: Linux paired build rehearsal
+description: Build and exercise the native paired CLI and checker on Ubuntu 24.04
+runs:
+  using: composite
+  steps:
+    - name: Set the rehearsal directory
+      shell: bash
+      run: printf 'QLEISLI_LINUX_REHEARSAL=%s/linux-paired-rehearsal\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: '1.99.1'
+    - name: Build the pinned GMP archive for the Lean runtime
+      shell: bash
+      run: |
+        . /etc/os-release
+        baseline="$ID:$VERSION_ID:$(uname -m)"
+        if [[ "$baseline" != ubuntu:24.04:x86_64 ]]; then
+          printf "Expected the Ubuntu 24.04 x86_64 rehearsal baseline; got %s.\n" "$baseline" >&2
+          exit 1
+        fi
+        mkdir -p "$QLEISLI_LINUX_REHEARSAL"/{evidence,gmp,output,stage/bin}
+        printf 'source_commit=%s\nworkflow_commit=%s\nrun_id=%s\nrun_attempt=%s\n' \
+          "$(git rev-parse HEAD)" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/run-context.txt"
+        curl --disable --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
+          --output "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+        printf '%s  %s\n' a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 \
+          "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" | sha256sum --check
+        tar -xJf "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" -C "$QLEISLI_LINUX_REHEARSAL"
+        (
+          cd "$QLEISLI_LINUX_REHEARSAL/gmp"
+          ../gmp-6.3.0/configure --disable-shared --enable-static --with-pic --prefix="$QLEISLI_LINUX_REHEARSAL/gmp-install"
+          make -j"$(nproc)"
+          make check -j"$(nproc)"
+          make install
+        ) > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-build.log" 2>&1 || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-build.log"; exit 1; }
+        lean_prefix="$(cd lean-kernel && lean --print-prefix)"
+        test -f "$lean_prefix/lib/libgmp.a"
+        cp "$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
+        {
+          sha256sum "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" "$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
+          cmp "$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
+        } > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-link-inputs.txt"
+    - name: Build, audit and bind the exact CLI and checker
+      shell: bash
+      run: |
+        python3 scripts/check_lean_kernel.py
+        (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log" 2>&1 \
+          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log"; exit 1; }
+        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"
+        install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$QLEISLI_LINUX_REHEARSAL/stage/bin/"
+        checker="$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel"
+        nm --defined-only "$checker" | awk '$NF ~ /^__gmpz_/ { print; seen = 1 } END { exit !seen }' \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-checker-symbols.txt"
+        QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -c %s "$checker")" \
+          QLEISLI_PACKAGED_KERNEL_SHA256="$(sha256sum "$checker" | cut -d ' ' -f 1)" \
+          cargo +1.99.1 build --locked --release --bin qleisli --features packaged-kernel
+        install -m 0755 target/release/qleisli "$QLEISLI_LINUX_REHEARSAL/stage/bin/"
+        lean_prefix="$(cd lean-kernel && lean --print-prefix)"
+        install -Dm 0644 LICENSE "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Qleisli/LICENSE"
+        install -Dm 0644 NOTICE "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Qleisli/NOTICE"
+        install -Dm 0644 "$lean_prefix/LICENSE" "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Lean/LICENSE"
+        install -Dm 0644 "$lean_prefix/LICENSES" "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Lean/LICENSES"
+        for name in COPYINGv2 COPYINGv3 COPYING.LESSERv3; do
+          install -Dm 0644 "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0/$name" "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/GMP/$name"
+        done
+        {
+          git rev-parse HEAD
+          uname -smr
+          getconf GNU_LIBC_VERSION
+          rustc +1.99.1 --version --verbose
+          (cd lean-kernel && lean --version)
+          sha256sum "$QLEISLI_LINUX_REHEARSAL/stage/bin/"*
+          readelf --file-header --program-headers --dynamic --version-info --wide "$QLEISLI_LINUX_REHEARSAL/stage/bin/"*
+        } > "$QLEISLI_LINUX_REHEARSAL/evidence/build-and-elf.txt"
+    - name: Exercise the extracted archive offline on Ubuntu
+      shell: bash
+      run: |
+        if ! command -v strace >/dev/null; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends strace
+        fi
+        python3 packaging/linux/ubuntu_rehearsal_baseline.py > "$QLEISLI_LINUX_REHEARSAL/evidence/ubuntu-baseline.json"
+        baseline="$QLEISLI_LINUX_REHEARSAL/evidence/ubuntu-baseline.json"
+        online_netns="$(readlink /proc/self/ns/net)"
+        sudo --non-interactive unshare --net -- setpriv \
+          --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+          python3 scripts/rehearse_linux_package.py --online-netns "$online_netns" \
+          --source-root "$GITHUB_WORKSPACE" --payload "$QLEISLI_LINUX_REHEARSAL/stage" --output-directory "$QLEISLI_LINUX_REHEARSAL/output" \
+          --policy "$baseline" --policy-sha256 "$(sha256sum "$baseline" | cut -d ' ' -f 1)" \
+          --cli-sha256 "$(sha256sum "$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli" | cut -d ' ' -f 1)" \
+          --checker-sha256 "$(sha256sum "$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel" | cut -d ' ' -f 1)" \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/rehearsal.json"
+        python3 - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+        report = json.loads((Path(os.environ["QLEISLI_LINUX_REHEARSAL"]) / "evidence/rehearsal.json").read_text())
+        print("Rehearsal archive:", report["archive"])
+        print("First use:", report["first_use"])
+        PY
+    - name: Retain development rehearsal evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: development-linux-pair-${{ github.sha }}-${{ github.run_attempt }}
+        path: |
+          ${{ env.QLEISLI_LINUX_REHEARSAL }}/evidence/
+          ${{ env.QLEISLI_LINUX_REHEARSAL }}/output/
+        if-no-files-found: warn

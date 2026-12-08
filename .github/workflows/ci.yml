@@ -16,6 +16,9 @@ on:
       pages_release:
         description: Promote an already qualified site on main (RUN_ID:ATTEMPT)
         type: string
+      paired_rehearsal_commit:
+        description: Rehearse the unsigned Linux and macOS packages at this exact commit
+        type: string
 
 permissions:
   contents: read
@@ -281,6 +284,48 @@ jobs:
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
           if-no-files-found: error
+
+  paired-package-rehearsal:
+    if: >-
+      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&
+      inputs.paired_rehearsal_commit != ''
+    name: Rehearse unsigned package (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the selected source commit
+        env:
+          EXPECTED_COMMIT: ${{ inputs.paired_rehearsal_commit }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+        shell: bash
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+        with:
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+          build: 'false'
+          test: 'false'
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/linux-paired-rehearsal
+      - if: runner.os == 'macOS'
+        uses: ./.github/actions/macos-paired-rehearsal
+        with:
+          target: ${{ matrix.target }}
 
   deploy-pages:
     if: >-
