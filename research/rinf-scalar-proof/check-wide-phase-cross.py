@@ -311,7 +311,7 @@ def compare_peer_profiles(lean, legacy, rust, input_path, fixtures):
             "word_peer_sha256": word_peer.sha256, "wide_peer_sha256": wide_peer.sha256}
 
 
-def compare_checked_dispatch(lean, legacy, rust, work):
+def compare_checked_dispatch(lean, legacy, rust, work, fixtures):
     peer = Peer.probe(lean)
     checked = ["--checked", str(lean), peer.sha256, peer.product]
     z = [(Fraction(1, 2**66), Fraction(1))]
@@ -324,6 +324,7 @@ def compare_checked_dispatch(lean, legacy, rust, work):
         (["construct", "66", "1"], None, wire(z)),
         (["construct", "133", str(-(2**130 + 1))], None, wire([exact_phase(-(2**130 + 1), 133)])),
         (["conjugate"], wire(z), reflected_wire(z)),
+        (["conjugate"], reflected_wire(z), wire(z)),
         (["add", str(left), str(right)], None, merge_wire(z, wide, 1)),
         (["subtract", str(left), str(right)], None, merge_wire(z, wide, -1)),
         (["multiply", str(left), str(right)], None, product_wire(z, wide)),
@@ -331,6 +332,13 @@ def compare_checked_dispatch(lean, legacy, rust, work):
     for arguments, payload, expected in cases:
         require_exact(checked_call(rust, [*checked, *arguments], payload), expected,
                       f"Rust checked {arguments[0]}")
+
+    right.write_bytes(wire([]))
+    for fixture in fixtures:
+        expected = fixture.read_bytes()
+        left.write_bytes(expected)
+        require_exact(checked_call(rust, [*checked, "add", str(left), str(right)]), expected,
+                      f"Rust checked retained wire {fixture.name}")
 
     def frame(operation, left_bytes, right_bytes, proposed):
         return (struct.pack("<BIII", operation, len(left_bytes), len(right_bytes), len(proposed))
@@ -368,17 +376,33 @@ def compare_checked_dispatch(lean, legacy, rust, work):
         encoding="utf-8",
     )
     changed_reply.chmod(0o700)
+    wrong_obligation = work / "wrong-coefficient-obligation"
+    wrong_obligation.write_text(
+        f"#!{sys.executable}\n"
+        "import os, subprocess, sys\n"
+        f"checker = {str(lean)!r}\n"
+        "if sys.argv[1:] != ['--verify-request']:\n"
+        "    os.execv(checker, [checker, *sys.argv[1:]])\n"
+        "result = subprocess.run([checker, *sys.argv[1:]], input=sys.stdin.buffer.read(), capture_output=True)\n"
+        "sys.stdout.buffer.write(result.stdout.replace(b'\\nmembership\\n', b'\\nR_3-inclusion\\n'))\n"
+        "sys.stderr.buffer.write(result.stderr)\n"
+        "sys.exit(result.returncode)\n",
+        encoding="utf-8",
+    )
+    wrong_obligation.chmod(0o700)
     rejected_peers = [
         (legacy, digest(legacy), peer.product, b"UnsupportedNativeProfile"),
         (lean, peer.sha256, "0.0.0", b"UnsupportedNativeProfile"),
         (lean, "0" * 64, peer.product, b"NativeCheckerIdentityMismatch"),
         (changed_reply, digest(changed_reply), peer.product, b"NativeVerificationRefused"),
+        (wrong_obligation, digest(wrong_obligation), peer.product, b"NativeCoefficientRefused"),
     ]
     for binary, checksum, product, diagnostic in rejected_peers:
         reply = invoke(rust, ["--checked", str(binary), checksum, product, "construct", "66", "1"])
         require_exact((reply.returncode, reply.stdout, reply.stderr.strip()), (1, b"", diagnostic),
                       "Rust checked refusal")
-    return {"checked_native_operations": len(cases), "rejected_native_frames": len(refusals) + 1,
+    return {"checked_native_operations": len(cases), "checked_native_retained_wires": len(fixtures),
+            "rejected_native_frames": len(refusals) + 1,
             "checked_rust_peer_refusals": len(rejected_peers)}
 
 
@@ -486,7 +510,7 @@ def compare(lean, legacy, rust, input_path, fixtures):
     products = compare_products(lean, rust, input_path.parent)
     merges = compare_merges(lean, rust, input_path.parent)
     profiles = compare_peer_profiles(lean, legacy, rust, input_path, fixtures)
-    dispatch = compare_checked_dispatch(lean, legacy, rust, input_path.parent)
+    dispatch = compare_checked_dispatch(lean, legacy, rust, input_path.parent, fixtures)
     return {**products, **merges, **profiles, **dispatch, "signed_constructions": len(cases), "historical_sparse_conjugations": len(fixtures),
             "mixed_sparse_conjugations": 1, "typed_refusals": len(refusals), "cancellation_bits": cancellation_bits,
             "rejected_proposed_results": len(rejected_outputs),

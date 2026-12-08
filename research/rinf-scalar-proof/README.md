@@ -244,9 +244,11 @@ of every message the profile check marks as unsupported.
 bash research/rinf-scalar-proof/check-wide-wire.sh "$gmp_phase_pilot"
 ```
 
-Use the executable GMP pilot built with the pinned GMP 6.3.0 source.
+Use the executable GMP pilot built with the pinned GMP 6.3.0 source and
+set `QLEISLI_GMP_PILOT_PREFIX` to the same installation prefix.
 The script builds separate native word and wide peer executables against the
-same kernel product version. The pilot derives the required profile from its
+same kernel product version and passes that GMP archive to both link commands.
+The pilot derives the required profile from its
 canonical phase keys. The experiment reads each peer's profile before sending
 the wire, verifies that the binary identity stays stable, and records the
 profile alongside the observed binary hashes. A peer that offers only the word
@@ -284,12 +286,18 @@ the same operands for the GMP calculation and for the verification message.
 The verifier reads bounded fields, recomputes the selected operation from
 those operands and compares the canonical result with the proposed bytes.
 The Lean proofs connect its acknowledgement to the exact frame and the
-independently computed result. The Rust pilot requires a successful exact
-acknowledgement before writing the proposed scalar to standard output.
+independently computed result. After the exact acknowledgement, the Rust
+pilot submits the same bytes through the compiler library's
+`Kernel::check_coefficient` to the same executable. The library validates
+the request digest and the R∞ membership decision before the pilot writes
+the scalar to standard output. The pilot links the compiler library in its
+private Cargo build.
 
 The replay checks signed construction, conjugation, addition, subtraction
-and multiplication. It also checks mismatched operands and results, invalid
-framing, the wrong product or peer hash, and a different acknowledgement.
+and multiplication, and sends retained canonical wires through both checks.
+It also checks mismatched operands and results, invalid framing, the wrong
+product or peer hash, a different acknowledgement, and a coefficient reply
+for a different obligation.
 These executables run the pilot's verification path. Production qualification
 requires independent approval of the Rust FFI boundary, linkage to the
 qualified checker and replay on the final distribution bytes.

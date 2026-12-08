@@ -2,6 +2,7 @@ import WideResult
 import WideMerge
 import PeerWire
 import WideRequest
+import WideCoefficient
 
 /-! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
@@ -145,6 +146,11 @@ def main : List String → IO UInt32
     exercise
     return 0
   | ["wire-profile"] => advertise "wide"
+  | ["--verify-request"] => do
+    let input ← readStdin QleisliKernel.Protocol.VerificationRequest.maxInputBytes
+    let reply := WideCoefficient.reply input
+    IO.println (String.intercalate "\n" reply.lines)
+    return if reply.success then 0 else 1
   | ["verify-frame", product] => do
     if product != QleisliKernel.Protocol.productVersion then
       return ← writeResult (.error Error.invalidWire)
