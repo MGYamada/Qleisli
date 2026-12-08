@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "5d9476a95366b0972aa94361295b835aa275b2a9958b5af513636052a00b5efa",
+    "sha256": "0dc0d1a5da738743341d52740897a0db12800f8c54cf7df34d3b92078ad435f6",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -27,7 +27,7 @@
       "lean/Qleisli/Finite.lean": "e77248748f9e0a6556c6b6024a77ba895645d35e3c3c170a001ab5f4f204d4f1",
       "lean/Qleisli/FiniteBasisTransport.lean": "3d234023de811671edf63cc1aeaf739e7dd3a8658d9de3c3a82dcf5aac6d89e9",
       "lean/Qleisli/FiniteCircuitPull.lean": "edc1bec3b84d4a216ed931dbf1bcc5d1a474ce963b8516df273ca4830471ee58",
-      "lean/Qleisli/FiniteCoefficientEmbedding.lean": "0560dc29bb0ff38e4822fe45d2705c5a8d143b2059ab6f8efd90a62eb352bf50",
+      "lean/Qleisli/FiniteCoefficientEmbedding.lean": "c520bf378b705d64d5326897b2d695ffb657f88754be77585e8595e6cd9250bb",
       "lean/Qleisli/FiniteMatrixAction.lean": "22ede0ad2b6ced0877d80002a71dfcc4b7d0420482b13ce0b42c93f4386ee3b2",
       "lean/Qleisli/FiniteMatrixPull.lean": "69661476af665b873f5cd506cd80dc6f36ea69452cb665861451e5407335cbe6",
       "lean/Qleisli/FinitePull.lean": "b0113dde05e0288d3212c34513a7b1998b66715423d65566a709bf7aa213441a",
