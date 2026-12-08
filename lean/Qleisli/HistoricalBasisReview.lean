@@ -157,6 +157,58 @@ theorem accepted_recovered_legacy_root {bytes : ByteArray} {hasRequest : Bool} {
     rw [← FiniteBasisTransport.originalRoot_preserved (restoreArtifact basis),restoreArtifact_exact]
     exact original
 
+/-- Recover the caller's exact signature in the historical basis. -/
+def readLegacyRequestBasis (request : QleisliKernel.Qirf.Validity.Request) :
+    Option { original : List FiniteBasisTransport.LegacyAtom //
+      FiniteBasisTransport.encodeBasis original = request.signature } :=
+  (recover request.signature).map fun basis =>
+    ⟨legacyBasis basis.val,(legacyBasis_exact basis.val).trans basis.property⟩
+
+open QleisliKernel.Protocol.Validity in
+/-- The native request reader and accepted equation identify the same caller
+table. The recovered signature preserves its original phase-sensitive action. -/
+theorem accepted_legacy_request_target {bytes : ByteArray} {work left : Nat}
+    (binding : Acceptance bytes true work left) (request : QleisliKernel.Qirf.Validity.Request)
+    (requested : binding.requirement = some request)
+    (historical : { original : FiniteBasisTransport.LegacyArtifact //
+      FiniteBasisTransport.encodeArtifact original = binding.artifact })
+    (basis : { original : List FiniteBasisTransport.LegacyAtom //
+      FiniteBasisTransport.encodeBasis original = request.signature }) :
+    (readRequest binding.requestBytes).run binding.afterArtifact =
+      (.ok (some request),binding.afterRequest) ∧
+    ∃ (checked : QleisliKernel.Qirf.Validity.Checked)
+      (equation : QleisliKernel.Qirf.Validity.Equation),
+      checked.equation = some equation ∧
+      historical.val.rootInterface = some (basis.val,basis.val) ∧
+      (request.sources = none ∨ request.sources = some binding.artifact.sources) ∧
+      FiniteBasisTransport.legacyTargetProgram basis.val request.target = some equation.target ∧
+      Qleisli.Semantics.Qirf.FiniteContract checked.root.dependencies checked.root.program
+        (FiniteBasisTransport.encodeBasis basis.val) request.target equation.actual := by
+  have decoded := binding.requestBound
+  rw [requested] at decoded
+  obtain ⟨checked,_,meaning⟩ := Qleisli.Qirf.Validity.inspect_sound _ _ _ _ _ binding.accepted
+  have requestMeaning := meaning.requested
+  rw [requested] at requestMeaning
+  obtain ⟨equation,present,verified⟩ := requestMeaning
+  refine ⟨decoded,checked,equation,present,?_,verified.sources,?_,?_⟩
+  · have interface := congrArg QleisliKernel.Qirf.Artifact.rootInterface historical.property
+    rw [verified.interface,← basis.property] at interface
+    change (historical.val.rootInterface.map fun (input,output) =>
+      (FiniteBasisTransport.encodeBasis input,FiniteBasisTransport.encodeBasis output)) =
+        some (FiniteBasisTransport.encodeBasis basis.val,FiniteBasisTransport.encodeBasis basis.val) at interface
+    cases original : historical.val.rootInterface with
+    | none => simp [original] at interface
+    | some pair =>
+      rcases pair with ⟨input,output⟩
+      simp only [original,Option.map_some,Option.some.injEq,Prod.mk.injEq] at interface
+      exact congrArg some (Prod.ext (FiniteBasisTransport.encodeBasis_injective interface.1)
+        (FiniteBasisTransport.encodeBasis_injective interface.2))
+  · rw [← FiniteBasisTransport.targetProgram_preserved,basis.property]
+    exact verified.target
+  · rw [basis.property]
+    exact verified.contract
+
 #print axioms accepted_recovered_legacy_root
+#print axioms accepted_legacy_request_target
 
 end Qleisli.HistoricalBasisReview

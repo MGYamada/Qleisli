@@ -175,7 +175,10 @@ The review adapter reconstructs the full legacy artifact from the candidate's
 basis witness. Re-encoding yields the exact decoded artifact, including the
 original programs, dependency entries and source rows. Both protected root
 properties transfer to this reconstruction from the same native acceptance
-witness, for packets with or without a separate request.
+witness, for packets with or without a separate request. For a caller request,
+the recovered signature must match both sides of the recovered root interface.
+The historical table denotes the target established by the native check,
+including exact phase and axis order.
 
 From the repository root, run
 `python3 scripts/check_initial_guarantees.py --verify-lean` to replay the fixed
