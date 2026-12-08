@@ -76,6 +76,7 @@ jobs:
         run: |
           cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
           python3 scripts/test_check_distribution.py
+          python3 scripts/test_check_v032_wide_package.py
       - name: Audit Linux runtime files inside an offline network namespace
         run: |
           if ! command -v strace >/dev/null; then

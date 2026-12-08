@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check a paired v0.3.2 payload's selected inverse and exact wide coefficient
+  admission before candidate qualification (#823).
 - Prove that finite-level membership of a canonical sparse scalar is
   equivalent to its reduced support fitting the requested level (#825).
 - Specify the live-wire ownership invariant, its enforcement and its
