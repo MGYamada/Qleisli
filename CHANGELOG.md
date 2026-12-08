@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Evaluate checked wide adjoints from the original signed phase after
+  verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation
   in the native refusal (#629).
 - Verify prospective QLV1 Raw/basis evidence beside the active continuity
