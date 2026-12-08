@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-5fdf315c.js";
+            window.path_to_searchindex_js = "searchindex-352f55f1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-7c4c0a5e.js"></script>
@@ -16879,10 +16879,11 @@ input and of the output, and their complete logical Gram sum.</li>
 <li>Observation stays Observe, and a Unitary label requires equal logical
 dimensions.</li>
 <li>The six-bit dense component limit and the work limits apply.</li>
-<li>QLV3 uses the <code>finite-runtime-root-evidence-v1</code> QDV view. In order, it
+<li>QLV3 uses the <code>finite-runtime-root-evidence-v2</code> QDV view. In order, it
 compares a SHA-256 digest of the original QIRF bytes, a SHA-256 digest of
 the original request bytes, the actual retained graph and all typed request
-fields. Lean derives both digests from the independently checked bytes.</li>
+fields and the artifact evidence DAG. Lean derives both digests from the
+independently checked bytes.</li>
 <li>The native decision is execution-only. Inspection and caller scopes refuse.</li>
 <li>Original parameters prevent closed execution even at zero physical width.</li>
 <li>Portable export cannot erase the metadata of
@@ -18203,13 +18204,14 @@ exact retained typed Raw or QIRF artifact, any execution view, request bytes and
 selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request’s digest identifies its exact
 bytes. A separate derivation establishes the source judgment.</p>
-<p>The mixed runtime root is the first route to use the stage 2 identity
-transport. Its <code>finite-runtime-root-evidence-v1</code> view binds the original QIRF
-and typed request bytes. The compared graph includes the exact source table
-and dependency evidence, and the request includes the selected declaration
-and ordered Basis and Nat actuals. Native rechecking uses the same view.
-The mixed runtime boundary refuses the previous view without the two digests.
-The full obligation DAG and typed refusal locator are pending.</p>
+<p>The ordinary root, mixed runtime root and version-5 source context use stage 2 identity
+transport. The view binds the original QIRF and typed request bytes. The
+compared graph includes the exact source table and dependency evidence. The
+mixed request names the selected declaration and ordered Basis and Nat actuals.
+The version-5 request also retains original call and branch positions,
+provider identities, and grouped Meaning references. Native rechecking and
+nested OpenQASM placement recheck the same view. These source boundaries
+require the two digests and the artifact evidence DAG.</p>
 <p>The required set is the union of the rows below that apply to the declared
 source and profile. It is derived from the original declarations, declared
 contracts and closed subjects, independently of the producer’s choice of
@@ -18221,6 +18223,21 @@ both arms and zero-iteration bodies. Check each closed instance that the
 contract requires. Only the supported dynamic obligations depend on active
 execution. For example, an exclusively zero-iteration site can have no emitted
 control interval after the original source call has been checked.</p>
+<h2 id="artifact-evidence-dag"><a class="header" href="#artifact-evidence-dag">Artifact evidence DAG</a></h2>
+<p>The <code>artifact-evidence-dag-v1</code> record follows the typed fields. Its first
+array has one row per original program. Each row contains the sorted
+dependency node IDs, including repeated uses. A dependency node ID is the
+number of programs plus the original evidence entry index. The complete
+typed view retains the call order separately.</p>
+<p>Its second array has one row per original evidence entry. Each row names
+the implementation program, the circuit target program or the literal
+Meaning kind, and the ordered original source row indices. Lean derives both
+arrays from the artifact used by its existing acyclicity and reachability
+checks. Rust retains the original dependency rows alongside the decoded
+programs and receipts. The byte identities and full typed view cover
+source text, exact program bodies and Meaning tables.</p>
+<p>The original-source obligation DAG also requires evidence for each applicable
+contract occurrence. The obligation rules below define that evidence.</p>
 <h2 id="closed-obligation-set"><a class="header" href="#closed-obligation-set">Closed obligation set</a></h2>
 <div class="table-wrapper">
 <table>
@@ -18292,7 +18309,8 @@ typing, coverage or its required equation. Limit covers a concrete exhausted
 budget. Choose the applicable profile and scope first, then check obligations
 in the listed tag order and occurrences in retained source order. An exhausted
 stage returns its limit, without inspecting later obligations. Invalid reply
-syntax or a different request, snapshot or artifact is a protocol failure.</p>
+syntax or a different reply request digest is a protocol failure. A locator
+for a different snapshot or artifact has unusable optional provenance.</p>
 <p>Keep the original native diagnostic code and available reason/details. A
 semantic equation refusal retains <code>contract</code> or its existing specialized
 workspace code. A malformed evidence identity inside the checked payload can
@@ -18313,6 +18331,20 @@ callee instantiation matches the current frame. Report the failure-anchored
 prefix in innermost-first order and stop at the first unresolved edge or bound.
 Keep code and detail when optional provenance cannot be used. Rust presents
 Lean’s refusal using structured keys.</p>
+<p>When the independently checked ordinary root, mixed runtime root or
+version-5 source context disagrees with a well-framed view, Lean adds a
+locator to the existing <code>decoded_view</code> refusal. The ordinary reply digest
+identifies the complete QLR1 request. The locator identifies the
+<code>invalid_evidence</code> class and the <code>identity</code> obligation at the request level.</p>
+<p>The extension carries SHA-256 digests of the original typed request, QIRF
+artifact and source table. The source table digest starts with
+<code>qleisli.source-evidence-snapshot-v1</code> and a NUL. It then includes each module
+and original source in table order. Each UTF-8 field starts with its
+little-endian 32-bit byte length.</p>
+<p>Rust discards the optional locator if the artifact or unique source table
+cannot corroborate it. Malformed extension fields and mismatched request
+digests fail as protocol errors. This reply has a 365-byte wire limit,
+including the common header and full request digest.</p>
 <p>The stage 1 diagnostic test uses an edition-2026 <code>.qli</code> project from
 <code>tests/fixtures/source_evidence_v031/</code>. The current CLI must emit the exact
 retained <code>main.qirf</code>. The Lean fixture reads the original ordinary request
@@ -18503,7 +18535,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <tr><td><code>--hierarchy-instrument-equivalence-check</code></td><td>1</td><td>Two instrument <code>hierarchy-plan</code> views with one shared coefficient domain</td></tr>
 <tr><td><code>--hierarchy-openqasm-check</code></td><td>1</td><td>Original <code>hierarchy-plan</code> for an exact literal OpenQASM gate realization</td></tr>
 <tr><td><code>--carrier-pure-check</code></td><td>1</td><td><a href="#the-carrier-view"><code>finite-carrier-pure-v1</code></a></td></tr>
-<tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-v2</code></a></td></tr>
+<tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-evidence-v2</code></a></td></tr>
 <tr><td><code>--engineering-openqasm-check</code></td><td>1</td><td><a href="#the-engineering-openqasm-view"><code>engineering-openqasm</code></a></td></tr>
 <tr><td><code>--qmatch-source-check</code></td><td>1</td><td><a href="#the-named-arm-qmatch-component-view-version-4"><code>finite-source-qmatch-context-v4</code></a></td></tr>
 <tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits-17">Status and limits</a></td></tr>
@@ -18835,6 +18867,14 @@ choices before sparse wire capacity limits apply. The Lean theorem
 <code>FiniteCoefficientEmbedding.legacy_basis_denotation</code> equates the two complex
 interpretations on all coordinate tuples, including their global phase.
 Higher dyadic phases use the selected hierarchy profile.</p>
+<p>The checked conversion also preserves the full denotation after normalizing
+coefficients and removing zero terms. The executable finite addition,
+multiplication, conjugation and equality carry that denotation when the
+sparse conversions succeed. The legacy matrix reader admits an R₃ value
+with <code>b = d = 2^62</code>. Its second sparse-basis coefficient is <code>b + d = 2^63</code>,
+which exceeds signed sparse coefficient storage. This witness distinguishes
+level-3 admission from representability in the sparse wire. A replacement
+must cover the full legacy admission and refusal behavior.</p>
 <p><code>native::Kernel::check_r3_inclusion</code> takes a live finite <code>R_3</code> execution
 handle. It submits the same artifact, complete original request and retained
 execution view with the <code>+R_3-inclusion</code> selector. Lean checks the original
@@ -19352,7 +19392,7 @@ the open obligations.</li>
 <h2 id="the-ordinary-root-view"><a class="header" href="#the-ordinary-root-view">The ordinary root view</a></h2>
 <p>The ordinary root view describes one selected function of a graph, with its
 inputs and its result. The internal mode <code>--ordinary-root-check</code> requires
-execution scope. It compares the record <code>finite-ordinary-root-v2</code>, which
+execution scope. It compares the record <code>finite-ordinary-root-evidence-v2</code>, which
 contains these fields after its tag, in order:</p>
 <div class="table-wrapper">
 <table>
@@ -19360,16 +19400,19 @@ contains these fields after its tag, in order:</p>
 <tr><th>Field</th><th>Content</th></tr>
 </thead>
 <tbody>
-<tr><td>1</td><td>The actual graph</td></tr>
-<tr><td>2</td><td>The project, exported or internal selection</td></tr>
-<tr><td>3</td><td>The original module</td></tr>
-<tr><td>4</td><td>The original function</td></tr>
-<tr><td>5</td><td>The ordered parameter basis forest</td></tr>
-<tr><td>6</td><td>The input storage forest</td></tr>
-<tr><td>7</td><td>The complete input rows</td></tr>
-<tr><td>8</td><td>The full result basis</td></tr>
-<tr><td>9</td><td>The result storage tree</td></tr>
-<tr><td>10</td><td>The public effect</td></tr>
+<tr><td>1</td><td>The SHA-256 of the original QIRF artifact bytes</td></tr>
+<tr><td>2</td><td>The SHA-256 of the original typed request bytes</td></tr>
+<tr><td>3</td><td>The actual graph</td></tr>
+<tr><td>4</td><td>The project, exported or internal selection</td></tr>
+<tr><td>5</td><td>The original module</td></tr>
+<tr><td>6</td><td>The original function</td></tr>
+<tr><td>7</td><td>The ordered parameter basis forest</td></tr>
+<tr><td>8</td><td>The input storage forest</td></tr>
+<tr><td>9</td><td>The complete input rows</td></tr>
+<tr><td>10</td><td>The full result basis</td></tr>
+<tr><td>11</td><td>The result storage tree</td></tr>
+<tr><td>12</td><td>The public effect</td></tr>
+<tr><td>13</td><td>The <a href="#artifact-evidence-dag">artifact evidence DAG</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -19638,7 +19681,7 @@ their records. For each one, the table names the file of
 <tr><th>Mode</th><th>View or packet</th><th>Lean definition</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--runtime-root-check</code></td><td><code>finite-runtime-root-evidence-v1</code></td><td><code>ExecutionView/CheckedRuntimeRoot.lean</code></td></tr>
+<tr><td><code>--runtime-root-check</code></td><td><code>finite-runtime-root-evidence-v2</code></td><td><code>ExecutionView/CheckedRuntimeRoot.lean</code></td></tr>
 <tr><td><code>--qmatch-source-v5-check</code></td><td>The version-5 <code>qleisli.qmatch-request</code> and its QDV records</td><td><code>QmatchV5.lean</code> and <code>ExecutionView/QmatchV5.lean</code></td></tr>
 <tr><td><code>--engineering-pure-check</code></td><td><code>engineering-pure</code></td><td><code>ExecutionView/EngineeringPure.lean</code></td></tr>
 <tr><td><code>--engineering-pure-tensor-check</code></td><td><code>engineering-pure-tensor</code></td><td><code>ExecutionView/EngineeringPureTensor.lean</code></td></tr>

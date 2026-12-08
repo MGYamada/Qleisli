@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5fdf315c.js";
+            window.path_to_searchindex_js = "../searchindex-352f55f1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -311,7 +311,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <tr><td><code>--hierarchy-instrument-equivalence-check</code></td><td>1</td><td>Two instrument <code>hierarchy-plan</code> views with one shared coefficient domain</td></tr>
 <tr><td><code>--hierarchy-openqasm-check</code></td><td>1</td><td>Original <code>hierarchy-plan</code> for an exact literal OpenQASM gate realization</td></tr>
 <tr><td><code>--carrier-pure-check</code></td><td>1</td><td><a href="#the-carrier-view"><code>finite-carrier-pure-v1</code></a></td></tr>
-<tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-v2</code></a></td></tr>
+<tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-evidence-v2</code></a></td></tr>
 <tr><td><code>--engineering-openqasm-check</code></td><td>1</td><td><a href="#the-engineering-openqasm-view"><code>engineering-openqasm</code></a></td></tr>
 <tr><td><code>--qmatch-source-check</code></td><td>1</td><td><a href="#the-named-arm-qmatch-component-view-version-4"><code>finite-source-qmatch-context-v4</code></a></td></tr>
 <tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits">Status and limits</a></td></tr>
@@ -643,6 +643,14 @@ choices before sparse wire capacity limits apply. The Lean theorem
 <code>FiniteCoefficientEmbedding.legacy_basis_denotation</code> equates the two complex
 interpretations on all coordinate tuples, including their global phase.
 Higher dyadic phases use the selected hierarchy profile.</p>
+<p>The checked conversion also preserves the full denotation after normalizing
+coefficients and removing zero terms. The executable finite addition,
+multiplication, conjugation and equality carry that denotation when the
+sparse conversions succeed. The legacy matrix reader admits an R₃ value
+with <code>b = d = 2^62</code>. Its second sparse-basis coefficient is <code>b + d = 2^63</code>,
+which exceeds signed sparse coefficient storage. This witness distinguishes
+level-3 admission from representability in the sparse wire. A replacement
+must cover the full legacy admission and refusal behavior.</p>
 <p><code>native::Kernel::check_r3_inclusion</code> takes a live finite <code>R_3</code> execution
 handle. It submits the same artifact, complete original request and retained
 execution view with the <code>+R_3-inclusion</code> selector. Lean checks the original
@@ -1160,7 +1168,7 @@ the open obligations.</li>
 <h2 id="the-ordinary-root-view"><a class="header" href="#the-ordinary-root-view">The ordinary root view</a></h2>
 <p>The ordinary root view describes one selected function of a graph, with its
 inputs and its result. The internal mode <code>--ordinary-root-check</code> requires
-execution scope. It compares the record <code>finite-ordinary-root-v2</code>, which
+execution scope. It compares the record <code>finite-ordinary-root-evidence-v2</code>, which
 contains these fields after its tag, in order:</p>
 <div class="table-wrapper">
 <table>
@@ -1168,16 +1176,19 @@ contains these fields after its tag, in order:</p>
 <tr><th>Field</th><th>Content</th></tr>
 </thead>
 <tbody>
-<tr><td>1</td><td>The actual graph</td></tr>
-<tr><td>2</td><td>The project, exported or internal selection</td></tr>
-<tr><td>3</td><td>The original module</td></tr>
-<tr><td>4</td><td>The original function</td></tr>
-<tr><td>5</td><td>The ordered parameter basis forest</td></tr>
-<tr><td>6</td><td>The input storage forest</td></tr>
-<tr><td>7</td><td>The complete input rows</td></tr>
-<tr><td>8</td><td>The full result basis</td></tr>
-<tr><td>9</td><td>The result storage tree</td></tr>
-<tr><td>10</td><td>The public effect</td></tr>
+<tr><td>1</td><td>The SHA-256 of the original QIRF artifact bytes</td></tr>
+<tr><td>2</td><td>The SHA-256 of the original typed request bytes</td></tr>
+<tr><td>3</td><td>The actual graph</td></tr>
+<tr><td>4</td><td>The project, exported or internal selection</td></tr>
+<tr><td>5</td><td>The original module</td></tr>
+<tr><td>6</td><td>The original function</td></tr>
+<tr><td>7</td><td>The ordered parameter basis forest</td></tr>
+<tr><td>8</td><td>The input storage forest</td></tr>
+<tr><td>9</td><td>The complete input rows</td></tr>
+<tr><td>10</td><td>The full result basis</td></tr>
+<tr><td>11</td><td>The result storage tree</td></tr>
+<tr><td>12</td><td>The public effect</td></tr>
+<tr><td>13</td><td>The <a href="source-evidence.html#artifact-evidence-dag">artifact evidence DAG</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -1446,7 +1457,7 @@ their records. For each one, the table names the file of
 <tr><th>Mode</th><th>View or packet</th><th>Lean definition</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--runtime-root-check</code></td><td><code>finite-runtime-root-evidence-v1</code></td><td><code>ExecutionView/CheckedRuntimeRoot.lean</code></td></tr>
+<tr><td><code>--runtime-root-check</code></td><td><code>finite-runtime-root-evidence-v2</code></td><td><code>ExecutionView/CheckedRuntimeRoot.lean</code></td></tr>
 <tr><td><code>--qmatch-source-v5-check</code></td><td>The version-5 <code>qleisli.qmatch-request</code> and its QDV records</td><td><code>QmatchV5.lean</code> and <code>ExecutionView/QmatchV5.lean</code></td></tr>
 <tr><td><code>--engineering-pure-check</code></td><td><code>engineering-pure</code></td><td><code>ExecutionView/EngineeringPure.lean</code></td></tr>
 <tr><td><code>--engineering-pure-tensor-check</code></td><td><code>engineering-pure-tensor</code></td><td><code>ExecutionView/EngineeringPureTensor.lean</code></td></tr>
