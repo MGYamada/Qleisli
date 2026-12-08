@@ -45,11 +45,14 @@ runs:
       shell: bash
       run: |
         python3 scripts/check_lean_kernel.py
-        (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log" 2>&1 \
+        (cd lean-kernel && lake -v build QleisliKernel) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log" 2>&1 \
           || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log"; exit 1; }
         (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"
-        install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$QLEISLI_LINUX_REHEARSAL/stage/bin/"
         checker="$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel"
+        QLEISLI_GMP_PILOT_PREFIX="$QLEISLI_LINUX_REHEARSAL/gmp-install" \
+          bash research/rinf-scalar-proof/build-wide-kernel.sh "$checker" \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/wide-kernel-build.log" 2>&1 \
+          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/wide-kernel-build.log"; exit 1; }
         nm --defined-only "$checker" | awk '$NF ~ /^__gmpz_/ { print; seen = 1 } END { exit !seen }' \
           > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-checker-symbols.txt"
         compiler="$QLEISLI_LINUX_REHEARSAL/compiler"

@@ -57,7 +57,8 @@ gh workflow run ci.yml --repo MGYamada/Qleisli \
 
 The action verifies the GNU GMP 6.3.0 source digest, builds and tests GMP for
 the runner, and links both the Lean checker and the staged Rust CLI to the
-resulting static archive. It audits the Lean build, binds the Rust CLI to the
+resulting static archive. It builds the wide Lean dispatcher with the existing
+native stream protocol, audits the Lean build, binds the Rust CLI to the
 checker, and verifies first use and the wide-phase probes from the expanded
 package. Each runner builds for its installed macOS release and records the
 images' minimum OS versions. Each successful run retains a versioned unsigned

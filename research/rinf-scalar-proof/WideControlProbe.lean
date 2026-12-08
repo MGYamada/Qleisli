@@ -138,11 +138,3 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
 #print axioms check_binding
 
 end QleisliKernel.Hierarchical.WideControlProbe
-
-open QleisliKernel in
-def main (arguments : List String) : IO UInt32 := do
-  match arguments with
-  | ["--report-matrices"] =>
-    let bytes ← PeerWire.readStdin Protocol.VerificationRequest.maxInputBytes
-    Hierarchical.WideControlProbe.reportMatrices bytes
-  | _ => Cli.runWith Hierarchical.WideControlProbe.reply arguments

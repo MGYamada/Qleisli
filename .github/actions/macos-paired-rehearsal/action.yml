@@ -57,12 +57,15 @@ runs:
       shell: bash
       run: |
         work="$QLEISLI_MAC_REHEARSAL"
-        (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$work/evidence/lean-build.log" 2>&1 \
+        (cd lean-kernel && lake -v build QleisliKernel) > "$work/evidence/lean-build.log" 2>&1 \
           || { tail -80 "$work/evidence/lean-build.log"; exit 1; }
         (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) \
           | tee "$work/evidence/lean-audit.log"
-        install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$work/stage/"
         checker="$work/stage/qleisli-kernel"
+        QLEISLI_GMP_PILOT_PREFIX="$work/gmp-install" \
+          bash research/rinf-scalar-proof/build-wide-kernel.sh "$checker" \
+          > "$work/evidence/wide-kernel-build.log" 2>&1 \
+          || { tail -80 "$work/evidence/wide-kernel-build.log"; exit 1; }
         nm -U "$checker" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }' \
           > "$work/evidence/gmp-checker-symbols.txt"
         compiler="$work/compiler"
