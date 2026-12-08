@@ -222,7 +222,10 @@ pub(super) fn invoke_mode_reply(
 }
 
 fn carries_source_evidence(mode: Mode) -> bool {
-    matches!(mode, Mode::RuntimeRoot | Mode::QmatchSourceV5)
+    matches!(
+        mode,
+        Mode::OrdinaryRoot | Mode::RuntimeRoot | Mode::QmatchSourceV5
+    )
 }
 
 #[cfg(test)]

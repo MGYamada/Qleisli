@@ -12,6 +12,8 @@ development milestones from the scope of their evidence.
   refusals (#629).
 - Bind version-5 source contexts and nested OpenQASM placement rechecks to
   both original byte inputs (#629).
+- Require the same byte binding and internal refusal locator for ordinary
+  source roots (#629).
 - Add bounded classical word arithmetic and the checked Shor 21
   order-finding and factor recovery examples (#853).
 - Add the intermediate Shor lesson, checked Shor 15 readout, and a

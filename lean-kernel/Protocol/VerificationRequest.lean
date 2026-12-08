@@ -146,7 +146,7 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
       ⟨false, resultLines bytes ["error", "limit"]⟩
     | .error (.sourceEvidenceIdentity locator) =>
       let fields := match request.obligation with
-        | .runtimeRoot | .qmatchSourceV5 => locator.fields
+        | .ordinaryRoot | .runtimeRoot | .qmatchSourceV5 => locator.fields
         | _ => []
       ⟨false, resultLines bytes (["error", "decoded_view"] ++ fields)⟩
     | .error error =>

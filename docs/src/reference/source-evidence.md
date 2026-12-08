@@ -17,13 +17,13 @@ selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request's digest identifies its exact
 bytes. A separate derivation establishes the source judgment.
 
-The mixed runtime root and version-5 source context use stage 2 identity
+The ordinary root, mixed runtime root and version-5 source context use stage 2 identity
 transport. The view binds the original QIRF and typed request bytes. The
 compared graph includes the exact source table and dependency evidence. The
 mixed request names the selected declaration and ordered Basis and Nat actuals.
 The version-5 request also retains original call and branch positions,
 provider identities, and grouped Meaning references. Native rechecking and
-nested OpenQASM placement recheck the same view. Both source boundaries
+nested OpenQASM placement recheck the same view. These source boundaries
 require the two digests. The full obligation DAG is pending.
 
 The required set is the union of the rows below that apply to the declared
@@ -128,7 +128,7 @@ prefix in innermost-first order and stop at the first unresolved edge or bound.
 Keep code and detail when optional provenance cannot be used. Rust presents
 Lean's refusal using structured keys.
 
-For a mixed runtime root or version-5 source context whose independently checked
+For an ordinary root, mixed runtime root or version-5 source context whose independently checked
 subject disagrees with a well-framed view, Lean appends a locator to the existing
 `decoded_view` refusal. The ordinary reply digest still identifies the
 complete QLR1 request. The extension carries the SHA-256 digests of the

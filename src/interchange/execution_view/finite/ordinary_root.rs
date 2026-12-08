@@ -29,15 +29,21 @@ pub(super) fn storage(view: &mut View<'_>, value: &Storage) -> Result<()> {
     }
 }
 
-pub(in crate::interchange) fn complete(graph: Graph<'_>, request: &Request) -> Result<Vec<u8>> {
+pub(in crate::interchange) fn complete_bound(
+    graph: Graph<'_>,
+    request: &Request,
+    artifact_bytes: &[u8],
+    request_bytes: &[u8],
+) -> Result<Vec<u8>> {
     let mut writer = Writer {
         bytes: b"QDV1".to_vec(),
         limit: MAX_BYTES,
         depth: 0,
     };
-    writer.sized(5, 11)?;
+    writer.sized(5, 13)?;
     writer.depth += 1;
-    writer.text("finite-ordinary-root-v2")?;
+    writer.text("finite-ordinary-root-evidence-v1")?;
+    write_subject_fields(&mut writer, artifact_bytes, request_bytes)?;
     graph.write(&mut writer)?;
     let mut view = View {
         writer: &mut writer,

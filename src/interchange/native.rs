@@ -514,9 +514,13 @@ impl Kernel {
                 let request = program.ordinary_result().ok_or_else(|| {
                     Error::format("ordinary recheck requires the complete retained request")
                 })?;
-                super::execution_view::finite::ordinary_root::complete(
+                super::execution_view::finite::ordinary_root::complete_bound(
                     program.execution_view_graph(),
                     request,
+                    program.artifact(),
+                    program.request().ok_or_else(|| {
+                        Error::format("ordinary recheck requires the original request bytes")
+                    })?,
                 )?
             }
             "--runtime-root-check" => {
