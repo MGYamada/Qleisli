@@ -40,9 +40,9 @@ pub(in crate::interchange) fn complete_bound(
         limit: MAX_BYTES,
         depth: 0,
     };
-    writer.sized(5, 13)?;
+    writer.sized(5, 14)?;
     writer.depth += 1;
-    writer.text("finite-ordinary-root-evidence-v1")?;
+    writer.text("finite-ordinary-root-evidence-v2")?;
     write_subject_fields(&mut writer, artifact_bytes, request_bytes)?;
     graph.write(&mut writer)?;
     let mut view = View {
@@ -60,6 +60,7 @@ pub(in crate::interchange) fn complete_bound(
     view.list(&request.basis, carrier::atom)?;
     storage(&mut view, &request.storage)?;
     view.effect(request.public_effect)?;
+    graph.write_source_evidence_dag(&mut writer)?;
     writer.depth -= 1;
     Ok(writer.bytes)
 }

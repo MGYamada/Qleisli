@@ -45,8 +45,9 @@ def requestDescription (request : Qirf.RuntimeFamily.Request) : Finite.WorkM (Li
 def description (checked : Checked) : Finite.WorkM Value := do
   let graph ← FiniteView.graph checked.artifact checked.result.root
   let request ← requestDescription checked.request
-  return record "finite-runtime-root-evidence-v1"
-    (SourceEvidence.subjectFields checked.body checked.requestBytes ++ (graph :: request))
+  return record "finite-runtime-root-evidence-v2"
+    (SourceEvidence.subjectFields checked.body checked.requestBytes ++
+      (graph :: request) ++ [FiniteView.sourceEvidenceDag checked.artifact])
 
 def check (bytes supplied : ByteArray) : CheckM Checked := do
   guard (framed supplied) .invalidView

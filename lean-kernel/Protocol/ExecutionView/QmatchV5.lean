@@ -89,7 +89,8 @@ def description (artifact : Qirf.Artifact) (root : Qirf.Validity.Root) (request 
     (body requestBytes : ByteArray) : Finite.WorkM Value := do
   let graph ← FiniteView.graph artifact root
   let tag := if request.standaloneAccess then Protocol.QmatchV5.accessProfile else Protocol.QmatchV5.profile
-  return record (tag ++ "-evidence-v1") (SourceEvidence.subjectFields body requestBytes ++
-    [graph,source request.source,← runtime request.runtime,← context 129 request.context])
+  return record (tag ++ "-evidence-v2") (SourceEvidence.subjectFields body requestBytes ++
+    [graph,source request.source,← runtime request.runtime,← context 129 request.context,
+      FiniteView.sourceEvidenceDag artifact])
 
 end QleisliKernel.Protocol.ExecutionView.QmatchV5

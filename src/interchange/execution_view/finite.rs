@@ -622,6 +622,33 @@ fn write_subject_fields(writer: &mut Writer, artifact: &[u8], request: &[u8]) ->
 }
 
 impl Graph<'_> {
+    fn write_source_evidence_dag(self, writer: &mut Writer) -> Result<()> {
+        use crate::interchange::EvidenceTarget;
+        let dag = self.graph.source_evidence_dag.as_ref().ok_or_else(|| {
+            Error::format("source evidence view requires the original dependency DAG")
+        })?;
+        let mut view = View {
+            writer,
+            dependencies: &BTreeMap::new(),
+        };
+        view.record("artifact-evidence-dag-v1", 2, |w| {
+            w.list(&dag.program_dependencies, |w, row| {
+                w.list(row, |w, node| w.n(*node))
+            })?;
+            w.list(&dag.entries, |w, entry| {
+                w.record("entry", 3, |w| {
+                    w.n(entry.implementation)?;
+                    match entry.target {
+                        EvidenceTarget::Circuit(node) => w.record("circuit", 1, |w| w.n(node))?,
+                        EvidenceTarget::Permutation => w.record("permutation", 0, |_| Ok(()))?,
+                        EvidenceTarget::Phase8 => w.record("phase8", 0, |_| Ok(()))?,
+                    }
+                    w.list(&entry.sources, |w, node| w.n(*node))
+                })
+            })
+        })
+    }
+
     fn write(self, writer: &mut Writer) -> Result<()> {
         let indices = dependency_indices(&self.graph.evidence)?;
         let mut view = View {

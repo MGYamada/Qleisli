@@ -3,7 +3,7 @@
 use super::*;
 use crate::interchange::runtime_root::{Atom, Request, Storage};
 
-const EVIDENCE_PROFILE: &str = "finite-runtime-root-evidence-v1";
+const EVIDENCE_PROFILE: &str = "finite-runtime-root-evidence-v2";
 
 fn atom(view: &mut View<'_>, value: &Atom) -> Result<()> {
     match value {
@@ -37,7 +37,7 @@ pub(in crate::interchange) fn complete_bound(
         limit: MAX_BYTES,
         depth: 0,
     };
-    writer.sized(5, 15)?;
+    writer.sized(5, 16)?;
     writer.depth += 1;
     writer.text(EVIDENCE_PROFILE)?;
     write_subject_fields(&mut writer, artifact_bytes, request_bytes)?;
@@ -47,6 +47,7 @@ pub(in crate::interchange) fn complete_bound(
         dependencies: &BTreeMap::new(),
     };
     fields(&mut view, request)?;
+    graph.write_source_evidence_dag(&mut writer)?;
     writer.depth -= 1;
     Ok(writer.bytes)
 }
