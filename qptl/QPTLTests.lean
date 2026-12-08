@@ -10,6 +10,18 @@ namespace QPTLTests
 open CategoryTheory MonoidalCategory QPTL
 open scoped QPTL Matrix
 
+section SparsePhaseShift
+open QPTL.DyadicCyclotomic
+
+-- A sum strictly below the half turn keeps its sign.
+example : halfTurnSign 2 ⟨1, by decide⟩ ⟨2, by decide⟩ = 1 := rfl
+
+-- A sum exactly at the half turn wraps to the zero key and changes sign.
+example : halfTurnSign 2 ⟨1, by decide⟩ ⟨3, by decide⟩ = -1 := rfl
+example : ((⟨1, by decide⟩ : Fin (2 ^ 2)) + ⟨3, by decide⟩).val = 0 := rfl
+
+end SparsePhaseShift
+
 section Abstract
 variable {C : Type*} [Category C] [DaggerCategory C] {X Y Z : C}
 
@@ -145,6 +157,41 @@ example : Matrix.blockDiagonal' signed ≠ 1 := by
     m ⟨true, ()⟩ ⟨true, ()⟩) same
   norm_num [signed, Matrix.one_apply] at entry
 end Concrete
+
+section SparseSupport
+open QPTL.DyadicCyclotomic QPTL.RInfScalar
+
+example (level : Nat) : scalarEvaluation zero ∈ (complexEvaluation level).range :=
+  (fitsLevel_iff_mem zero level zero_canonical).mp rfl
+
+private def dyadicTerms : List Term := [⟨⟨0, 0⟩, ⟨-3, 2⟩⟩]
+
+private def dyadicScalar : Scalar := ofTerms dyadicTerms (by decide) (by simp [dyadicTerms])
+
+example : scalarEvaluation dyadicScalar ∈ (complexEvaluation 0).range :=
+  (fitsLevel_iff_mem dyadicScalar 0 (ofTerms_canonical _ _ _)).mp rfl
+
+private def wideTerms : List Term := [⟨⟨2 ^ 65 - 1, 66⟩, ⟨-1, 0⟩⟩]
+
+private def wideScalar : Scalar := ofTerms wideTerms (by decide) (by simp [wideTerms])
+
+example : scalarEvaluation wideScalar ∈ (complexEvaluation 65).range :=
+  (fitsLevel_iff_mem wideScalar 65 (ofTerms_canonical _ _ _)).mp rfl
+
+example : scalarEvaluation wideScalar ∉ (complexEvaluation 64).range := by
+  intro member
+  have fits := (fitsLevel_iff_mem wideScalar 64 (ofTerms_canonical _ _ _)).mpr member
+  have refused : fitsLevel wideScalar 64 = false := rfl
+  simp [refused] at fits
+
+-- Opposite higher-level contributions cancel to the canonical dyadic scalar.
+example : scalarEvaluation wideScalar + scalarEvaluation dyadicScalar -
+    scalarEvaluation wideScalar ∈ (complexEvaluation 0).range := by
+  have canonical := ofTerms_canonical dyadicTerms (by decide) (by simp [dyadicTerms])
+  simpa only [add_comm (scalarEvaluation wideScalar), add_sub_cancel_right] using
+    ((fitsLevel_iff_mem dyadicScalar 0 canonical).mp rfl)
+
+end SparseSupport
 
 #print axioms QPTL.isometry_of_square
 #print axioms QPTL.uncompute_square

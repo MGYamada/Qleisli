@@ -3,6 +3,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 -/
 import QPTL.CoefficientDomain
 import QPTL.RInfScalar
+import Mathlib.Data.Finsupp.Indicator
 
 /-! Finite dyadic cyclotomic normal forms and their fixed complex evaluation. -/
 namespace QPTL.DyadicCyclotomic
@@ -384,6 +385,27 @@ theorem complexEvaluation_basis (level : ℕ) (index : Fin (2 ^ level)) :
   rw [levelBasis, Module.Basis.reindex_apply, PowerBasis.basis_eq_pow, map_pow]
   simp [complexEvaluation, finCongr]
 
+/-- Finite ring values use only the canonical phases that fit that level. -/
+theorem complexEvaluation_mem_span_levelPhases (level : ℕ) (value : Level level) :
+    complexEvaluation level value ∈ Submodule.span dyadicRationals
+      ((fun phase : CanonicalPhase => phaseEvaluation phase.val) ''
+        {phase | phase.val.exponent ≤ level + 1}) := by
+  classical
+  let basis := levelBasis level
+  have scalarImage (scalar : dyadicRationals) :
+      complexEvaluation level (algebraMap dyadicRationals (Level level) scalar) =
+        coefficientToComplex scalar := by
+    rw [AdjoinRoot.algebraMap_eq]
+    simp [complexEvaluation]
+  rw [← basis.sum_repr value, map_sum]
+  apply Submodule.sum_mem
+  intro index _
+  obtain ⟨phase, within, scaled⟩ := exists_phase_atLevel level index.val index.isLt
+  change complexEvaluation level (basis.repr value index • levelBasis level index) ∈ _
+  rw [Algebra.smul_def, map_mul, scalarImage, complexEvaluation_basis, ← scaled,
+    ← phaseEvaluation_atLevel phase.val level within]
+  exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨phase, within, rfl⟩)
+
 /-- Interpret a sparse coefficient in the exact ring at a common level. -/
 def scalarAtLevel (scalar : RInfScalar.Scalar) (level : ℕ)
     (admissible : ∀ term ∈ scalar.terms,
@@ -452,6 +474,251 @@ theorem complexEvaluation_eq_iff_coordinates (level : ℕ) (left right : Level l
   · exact fun equivalent => congrArg (levelBasis level).repr (complexEvaluation_injective level equivalent)
   · exact fun coordinates => congrArg (complexEvaluation level) ((levelBasis level).repr.injective coordinates)
 
+private theorem binaryPhaseProduct_eq_sum {R : Type*} [CommSemiring R] (root : R) (count : ℕ) :
+    (∏ index ∈ Finset.range count, (1 + root ^ (2 ^ index))) =
+      ∑ index ∈ Finset.range (2 ^ count), root ^ index := by
+  induction count with
+  | zero => simp
+  | succ count ih =>
+    rw [Finset.prod_range_succ, ih, mul_add, mul_one]
+    rw [pow_succ, Nat.mul_comm, two_mul, Finset.sum_range_add, Finset.sum_mul]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro index _
+    rw [← pow_add, Nat.add_comm]
+
+/-- Embed the initial interval of a common denominator in the reduced phase keys. -/
+def canonicalPhaseEmbedding (level count : ℕ) (fits : count ≤ level) :
+    Fin (2 ^ count) ↪ CanonicalPhase where
+  toFun index := (exists_phase_atLevel level index.val
+    (index.isLt.trans_le (Nat.pow_le_pow_right (by decide) fits))).choose
+  inj' left right equal := by
+    apply Fin.ext
+    have leftFits := left.isLt.trans_le (Nat.pow_le_pow_right (by decide : 0 < 2) fits)
+    have rightFits := right.isLt.trans_le (Nat.pow_le_pow_right (by decide : 0 < 2) fits)
+    have scaled := congrArg (fun phase : CanonicalPhase => phase.val.numeratorAtLevel level) equal
+    exact (exists_phase_atLevel level left.val leftFits).choose_spec.2.symm.trans
+      (scaled.trans (exists_phase_atLevel level right.val rightFits).choose_spec.2)
+
+/-- Reducing the common-denominator coordinate preserves its exact phase. -/
+theorem evaluate_canonicalPhaseEmbedding (level count : ℕ) (fits : count ≤ level)
+    (index : Fin (2 ^ count)) :
+    phaseEvaluation (canonicalPhaseEmbedding level count fits index).val = complexRoot level ^ index.val := by
+  have within := index.isLt.trans_le (Nat.pow_le_pow_right (by decide : 0 < 2) fits)
+  obtain ⟨exponent, scaled⟩ := (exists_phase_atLevel level index.val within).choose_spec
+  change phaseEvaluation (exists_phase_atLevel level index.val within).choose.val = _
+  rw [phaseEvaluation_atLevel _ level exponent, scaled]
+
+private theorem canonicalPhaseEmbedding_at_numerator (level : ℕ) (phase : CanonicalPhase)
+    (fits : phase.val.exponent ≤ level + 1) :
+    canonicalPhaseEmbedding level level le_rfl
+        ⟨phase.val.numeratorAtLevel level, phase.val.numeratorAtLevel_lt level phase.property fits⟩ =
+      phase := by
+  have within := phase.val.numeratorAtLevel_lt level phase.property fits
+  obtain ⟨exponent, scaled⟩ := (exists_phase_atLevel level _ within).choose_spec
+  exact phase_eq_atLevel _ _ level exponent fits scaled
+
+/-- Each prefix of the factored QPE witness has one nonzero coefficient per
+    exponent below `2 ^ count`. The induction adds the disjoint translated
+    interval at the next factor. -/
+theorem exists_qpeProduct_coordinates (level count : ℕ) (fits : count ≤ level) :
+    ∃ coordinates : CanonicalPhase →₀ dyadicRationals,
+      Finsupp.linearCombination dyadicRationals
+        (fun phase : CanonicalPhase => phaseEvaluation phase.val) coordinates =
+          (∏ index ∈ Finset.range count, (1 + complexRoot level ^ (2 ^ index))) ∧
+      coordinates.support.card = 2 ^ count := by
+  classical
+  let phase := canonicalPhaseEmbedding level count fits
+  let keys := Finset.univ.map phase
+  let coordinates : CanonicalPhase →₀ dyadicRationals :=
+    Finsupp.indicator keys (fun _ _ => 1)
+  have support : coordinates.support = keys := by
+    ext key
+    by_cases member : key ∈ keys <;>
+      simp [coordinates, Finsupp.mem_support_iff, Finsupp.indicator_apply, member]
+  refine ⟨coordinates, ?_, by simp [support, keys]⟩
+  rw [binaryPhaseProduct_eq_sum, Finsupp.linearCombination_apply]
+  change (∑ key ∈ coordinates.support, coordinates key • phaseEvaluation key.val) = _
+  rw [support]
+  calc
+    (∑ key ∈ keys, coordinates key • phaseEvaluation key.val) =
+        ∑ key ∈ keys, phaseEvaluation key.val := by
+      apply Finset.sum_congr rfl
+      intro key member
+      simp [coordinates, Finsupp.indicator_of_mem member]
+    _ = ∑ index : Fin (2 ^ count), complexRoot level ^ index.val := by
+      simp [keys, phase, Finset.sum_map, evaluate_canonicalPhaseEmbedding]
+    _ = _ := Fin.sum_univ_eq_sum_range (fun index => complexRoot level ^ index) _
+
+/-- Any canonical coefficient map of the factored prefix has exactly that
+    support size by uniqueness of the dyadic basis coefficients. -/
+theorem qpeProduct_support_card (level count : ℕ) (fits : count ≤ level)
+    (coordinates : CanonicalPhase →₀ dyadicRationals)
+    (denotes : Finsupp.linearCombination dyadicRationals
+      (fun phase : CanonicalPhase => phaseEvaluation phase.val) coordinates =
+        ∏ index ∈ Finset.range count, (1 + complexRoot level ^ (2 ^ index))) :
+    coordinates.support.card = 2 ^ count := by
+  obtain ⟨expected, value, size⟩ := exists_qpeProduct_coordinates level count fits
+  have equal := phaseEvaluation_dyadic_linearIndependent.finsuppLinearCombination_injective
+    (denotes.trans value.symm)
+  simpa only [equal] using size
+
+/-- The quotient parity of adding two representatives in the half-turn interval. -/
+def halfTurnSign (level : ℕ) (offset index : Fin (2 ^ level)) : dyadicRationals :=
+  if offset.val + index.val < 2 ^ level then 1 else -1
+
+private theorem halfTurnSign_ne_zero (level : ℕ) (offset index : Fin (2 ^ level)) :
+    halfTurnSign level offset index ≠ 0 := by
+  unfold halfTurnSign
+  split <;> simp
+
+/-- A phase product translates the common-denominator coordinate modulo a
+    half turn, negating its coefficient precisely when the sum crosses it. -/
+theorem phaseEvaluation_mul_shift (level : ℕ) (offset index : Fin (2 ^ level)) :
+    phaseEvaluation (canonicalPhaseEmbedding level level le_rfl offset).val *
+      phaseEvaluation (canonicalPhaseEmbedding level level le_rfl index).val =
+        halfTurnSign level offset index •
+          phaseEvaluation (canonicalPhaseEmbedding level level le_rfl (offset + index)).val := by
+  simp only [evaluate_canonicalPhaseEmbedding, ← pow_add, Fin.val_add, halfTurnSign]
+  by_cases within : offset.val + index.val < 2 ^ level
+  · simp [within, Nat.mod_eq_of_lt within]
+  · have offsetBound := offset.isLt
+    have indexBound := index.isLt
+    have rest : offset.val + index.val - 2 ^ level < 2 ^ level := by omega
+    have value : offset.val + index.val = 2 ^ level + (offset.val + index.val - 2 ^ level) := by
+      omega
+    rw [ite_eq_right within, Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt rest]
+    calc
+      complexRoot level ^ (offset.val + index.val) =
+          complexRoot level ^ (2 ^ level + (offset.val + index.val - 2 ^ level)) :=
+        congrArg (complexRoot level ^ ·) value
+      _ = _ := by rw [pow_add, complexRoot_pow_half, neg_one_mul]; simp
+
+/-- Phase multiplication translates the support by addition in the half-turn
+    interval. The resulting canonical coefficients are the signed source
+    coefficients and the support bijection is induced by that addition. -/
+theorem exists_phaseShift_coordinates (level : ℕ) (offset : Fin (2 ^ level))
+    (coordinates : Fin (2 ^ level) →₀ dyadicRationals) :
+    let phase := canonicalPhaseEmbedding level level le_rfl
+    let shift := (Equiv.addLeft offset).toEmbedding.trans phase
+    ∃ shifted : CanonicalPhase →₀ dyadicRationals,
+      (∀ index, shifted (shift index) = halfTurnSign level offset index * coordinates index) ∧
+      shifted.support = coordinates.support.map shift ∧
+      Finsupp.linearCombination dyadicRationals
+        (fun key : CanonicalPhase => phaseEvaluation key.val) shifted =
+          phaseEvaluation (phase offset).val *
+            Finsupp.linearCombination dyadicRationals
+              (fun key : CanonicalPhase => phaseEvaluation key.val) (coordinates.embDomain phase) := by
+  classical
+  intro phase shift
+  let signed : Fin (2 ^ level) →₀ dyadicRationals :=
+    Finsupp.indicator coordinates.support (fun index _ => halfTurnSign level offset index * coordinates index)
+  have signedValue (index : Fin (2 ^ level)) :
+      signed index = halfTurnSign level offset index * coordinates index := by
+    by_cases member : index ∈ coordinates.support
+    · exact Finsupp.indicator_of_mem member _
+    · simp [signed, Finsupp.indicator_of_notMem member, Finsupp.notMem_support_iff.mp member]
+  have signedSupport : signed.support = coordinates.support := by
+    ext index
+    simp [Finsupp.mem_support_iff, signedValue, halfTurnSign_ne_zero]
+  refine ⟨signed.embDomain shift, ?_, ?_, ?_⟩
+  · intro index
+    rw [Finsupp.embDomain_apply_self, signedValue]
+  · rw [Finsupp.support_embDomain, signedSupport]
+  · simp only [Finsupp.linearCombination_apply]
+    rw [Finsupp.sum_embDomain, Finsupp.sum_embDomain]
+    simp only [Finsupp.sum, signedSupport, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro index _
+    rw [signedValue]
+    change (halfTurnSign level offset index * coordinates index) •
+        phaseEvaluation (phase (offset + index)).val =
+      phaseEvaluation (phase offset).val * (coordinates index • phaseEvaluation (phase index).val)
+    rw [mul_comm (halfTurnSign level offset index), mul_smul,
+      Algebra.mul_smul_comm, phaseEvaluation_mul_shift]
+
+/-- Multiplication by any reduced dyadic phase preserves the support size of
+    an unbounded canonical map. The common level is chosen from the finite
+    support and the phase of the multiplier. -/
+theorem exists_phaseProduct_coordinates (offset : CanonicalPhase)
+    (coordinates : CanonicalPhase →₀ dyadicRationals) :
+    ∃ shifted : CanonicalPhase →₀ dyadicRationals,
+      Finsupp.linearCombination dyadicRationals
+        (fun key : CanonicalPhase => phaseEvaluation key.val) shifted =
+          phaseEvaluation offset.val *
+            Finsupp.linearCombination dyadicRationals
+              (fun key : CanonicalPhase => phaseEvaluation key.val) coordinates ∧
+      shifted.support.card = coordinates.support.card := by
+  classical
+  let phases : List RInfScalar.Phase := offset.val :: coordinates.support.toList.map Subtype.val
+  have valid (key : RInfScalar.Phase) (member : key ∈ phases) : key.valid = true := by
+    rcases List.mem_cons.mp member with first | rest
+    · simpa only [first] using offset.property
+    · obtain ⟨phase, _, rfl⟩ := List.mem_map.mp rest
+      exact phase.property
+  obtain ⟨level, fits⟩ := RInfScalar.Phase.exists_common_level phases valid
+  let phase := canonicalPhaseEmbedding level level le_rfl
+  have within : ↑coordinates.support ⊆ Set.range phase := by
+    intro key member
+    have exponent := (fits key.val (List.mem_cons_of_mem _ (List.mem_map.mpr
+      ⟨key, Finset.mem_toList.mpr member, rfl⟩))).1
+    exact ⟨⟨key.val.numeratorAtLevel level, key.val.numeratorAtLevel_lt level key.property exponent⟩,
+      canonicalPhaseEmbedding_at_numerator level key exponent⟩
+  let finite := Finsupp.comapDomain phase coordinates phase.injective.injOn
+  have embedded : finite.embDomain phase = coordinates := Finsupp.embDomain_comapDomain within
+  have offsetFits := (fits offset.val (List.mem_cons_self)).1
+  let index : Fin (2 ^ level) :=
+    ⟨offset.val.numeratorAtLevel level, offset.val.numeratorAtLevel_lt level offset.property offsetFits⟩
+  have offsetEq : phase index = offset := canonicalPhaseEmbedding_at_numerator level offset offsetFits
+  obtain ⟨shifted, _, support, evaluates⟩ := exists_phaseShift_coordinates level index finite
+  refine ⟨shifted, by simpa only [phase, ← offsetEq, ← embedded] using evaluates, ?_⟩
+  rw [support, Finset.card_map, ← embedded, Finsupp.support_embDomain, Finset.card_map]
+
+/-- The same support law holds for arbitrary signed dyadic phase numerators.
+    A whole turn has no effect and a half-turn quotient negates the coefficients. -/
+theorem exists_dyadicPhaseProduct_coordinates (level : ℕ) (numerator : ℤ)
+    (coordinates : CanonicalPhase →₀ dyadicRationals) :
+    ∃ shifted : CanonicalPhase →₀ dyadicRationals,
+      Finsupp.linearCombination dyadicRationals
+        (fun key : CanonicalPhase => phaseEvaluation key.val) shifted =
+          complexRoot level ^ numerator *
+            Finsupp.linearCombination dyadicRationals
+              (fun key : CanonicalPhase => phaseEvaluation key.val) coordinates ∧
+      shifted.support.card = coordinates.support.card := by
+  let order : ℕ := 2 ^ (level + 1)
+  let remainder : ℕ := (numerator % (order : ℤ)).toNat
+  have orderPositive : (0 : ℤ) < order := by exact_mod_cast Nat.two_pow_pos (level + 1)
+  have castRemainder : (remainder : ℤ) = numerator % (order : ℤ) :=
+    Int.toNat_of_nonneg (Int.emod_nonneg _ (ne_of_gt orderPositive))
+  have small : remainder < order := by
+    have bound := Int.emod_lt_of_pos numerator orderPositive
+    rw [← castRemainder] at bound
+    exact_mod_cast bound
+  have reduced : complexRoot level ^ remainder = complexRoot level ^ numerator := by
+    have rootNonzero := (complexRoot_primitive level).ne_zero (by positivity)
+    have full : complexRoot level ^ (order : ℤ) = 1 := (complexRoot_primitive level).zpow_eq_one
+    rw [← zpow_natCast, castRemainder]
+    conv_rhs => rw [← Int.emod_add_mul_ediv numerator (order : ℤ)]
+    rw [zpow_add₀ rootNonzero, zpow_mul, full, one_zpow, mul_one]
+  by_cases within : remainder < 2 ^ level
+  · let phase := canonicalPhaseEmbedding level level le_rfl ⟨remainder, within⟩
+    have value := evaluate_canonicalPhaseEmbedding level level le_rfl ⟨remainder, within⟩
+    obtain ⟨shifted, evaluation, size⟩ := exists_phaseProduct_coordinates phase coordinates
+    exact ⟨shifted, by simpa only [phase, value, reduced] using evaluation, size⟩
+  · have smallHalf : remainder - 2 ^ level < 2 ^ level := by
+      have full : order = 2 ^ level * 2 := Nat.pow_succ 2 level
+      omega
+    let phase := canonicalPhaseEmbedding level level le_rfl ⟨remainder - 2 ^ level, smallHalf⟩
+    have value := evaluate_canonicalPhaseEmbedding level level le_rfl ⟨remainder - 2 ^ level, smallHalf⟩
+    have negative : complexRoot level ^ numerator = -phaseEvaluation phase.val := by
+      have split : remainder = 2 ^ level + (remainder - 2 ^ level) := by omega
+      rw [← reduced]
+      nth_rewrite 1 [split]
+      rw [pow_add, complexRoot_pow_half, neg_one_mul, value]
+    obtain ⟨shifted, evaluation, size⟩ := exists_phaseProduct_coordinates phase coordinates
+    refine ⟨-shifted, ?_, by simpa only [Finsupp.support_neg] using size⟩
+    rw [map_neg, evaluation, negative, neg_mul]
+
 #print axioms levelBasis
 #print axioms phaseEvaluation_atLevel
 #print axioms phaseEvaluation_linearIndependent
@@ -467,6 +734,10 @@ theorem complexEvaluation_eq_iff_coordinates (level : ℕ) (left right : Level l
 #print axioms complexEvaluation_basis
 #print axioms complexEvaluation_range
 #print axioms complexEvaluation_eq_iff_coordinates
+#print axioms qpeProduct_support_card
+#print axioms exists_phaseShift_coordinates
+#print axioms exists_phaseProduct_coordinates
+#print axioms exists_dyadicPhaseProduct_coordinates
 
 end
 end QPTL.DyadicCyclotomic

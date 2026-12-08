@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove that finite-level membership of a canonical sparse scalar is
+  equivalent to its reduced support fitting the requested level (#825).
 - Specify the live-wire ownership invariant, its enforcement and its
   continuity in Core separately from profile capacity limits (#834).
 - Document the separation of governing powers and the records that trace
@@ -40,6 +42,8 @@ development milestones from the scope of their evidence.
   unsupported word peers from malformed inputs and capacity refusals (#700, #823).
 - Add and subtract wide sparse scalars in Lean, with exact phase ordering,
   typed refusal equivalence and proofs of the complex results (#823).
+- Prove signed phase translation preserves sparse support and count the
+  canonical terms of every prefix of the factored QPE witness (#825).
 - Check proposed wide arithmetic responses against the executable Lean
   reference and prove the complex meaning of accepted replies (#823).
 - Prove complex denotation for wide signed phases, conjugation and sparse

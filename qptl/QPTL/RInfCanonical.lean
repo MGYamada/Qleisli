@@ -102,6 +102,47 @@ private theorem valueAt_present (term : Term) (terms : List Term)
     · have different := earlier_phase_ne (earlierThanTail term inTail)
       simpa only [valueAt, List.map_cons, List.sum_cons, ite_eq_right different, zero_add] using ih tailOrder inTail
 
+/-- The coordinate support counts precisely the stored canonical terms. -/
+theorem scalarCoordinates_support_card (scalar : Scalar) (canonical : scalar.Canonical) :
+    (scalarCoordinates scalar (fun term member => (canonical.validTerms term member).1)).support.card =
+      scalar.terms.length := by
+  classical
+  let valid (term : Term) (member : term ∈ scalar.terms) := (canonical.validTerms term member).1
+  let keys : List CanonicalPhase := scalar.terms.attach.map fun term => ⟨term.val.phase, valid term.val term.property⟩
+  have distinct : keys.Nodup := by
+    apply List.Nodup.of_map (f := Subtype.val)
+    change (keys.map (fun phase => phase.val)).Nodup
+    have phases : (scalar.terms.map Term.phase).Nodup :=
+      List.pairwise_map.mpr (canonical.increasing.imp fun earlier => earlier_phase_ne earlier)
+    simpa only [keys, List.map_map, Function.comp_def, List.attach_map_val] using phases
+  have support : (scalarCoordinates scalar valid).support = keys.toFinset := by
+    ext phase
+    rw [Finsupp.mem_support_iff, List.mem_toFinset, List.mem_map]
+    constructor
+    · intro nonzero
+      by_contra absent
+      apply nonzero
+      rw [scalarCoordinates_apply]
+      exact valueAt_absent phase.val scalar.terms
+        (fun term member same => absent ⟨⟨term, member⟩, by simp, Subtype.ext same⟩)
+    · rintro ⟨term, _, rfl⟩
+      rw [scalarCoordinates_apply, valueAt_present term.val _ canonical.increasing term.property]
+      exact coefficientValue_ne_zero term.val.coefficient (canonical.validTerms term.val term.property).2
+  rw [support, List.toFinset_card_of_nodup distinct]
+  simp [keys]
+
+/-- A canonical list for the factored QPE prefix has exactly the proved
+    coordinate support size. -/
+theorem qpeProduct_terms_length (scalar : Scalar) (canonical : scalar.Canonical)
+    (level count : Nat) (fits : count ≤ level)
+    (denotes : scalarEvaluation scalar =
+      ∏ index ∈ Finset.range count, (1 + complexRoot level ^ (2 ^ index))) :
+    scalar.terms.length = 2 ^ count := by
+  let valid (term : Term) (member : term ∈ scalar.terms) := (canonical.validTerms term member).1
+  rw [← scalarCoordinates_support_card scalar canonical]
+  exact qpeProduct_support_card level count fits (scalarCoordinates scalar valid)
+    ((scalarCoordinates_evaluate scalar valid).trans denotes)
+
 private theorem member_from_coordinates (left right : Scalar)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical)
     (equal : scalarCoordinates left (fun term found => (leftCanonical.validTerms term found).1) =
@@ -150,7 +191,46 @@ theorem scalarEvaluation_eq_iff_terms (left right : Scalar)
     unfold scalarEvaluation
     rw [same]
 
+#print axioms qpeProduct_terms_length
 #print axioms scalarEvaluation_eq_iff_terms
+
+/-- Decide finite-level membership by testing the reduced denominator of every term. -/
+def fitsLevel (scalar : Scalar) (level : Nat) : Bool :=
+  scalar.terms.all fun term => term.phase.exponent ≤ level + 1
+
+/-- The support test is equivalent to membership in the embedded finite cyclotomic ring. -/
+theorem fitsLevel_iff_mem (scalar : Scalar) (level : Nat) (canonical : scalar.Canonical) :
+    fitsLevel scalar level = true ↔ scalarEvaluation scalar ∈ (complexEvaluation level).range := by
+  classical
+  constructor
+  · intro fits
+    have admissible : ∀ term ∈ scalar.terms,
+        term.phase.valid = true ∧ term.phase.exponent ≤ level + 1 := by
+      intro term member
+      exact ⟨(canonical.validTerms term member).1,
+        of_decide_eq_true (List.all_eq_true.mp fits term member)⟩
+    exact RingHom.mem_range.mpr
+      ⟨scalarAtLevel scalar level admissible, scalarEvaluation_atLevel scalar level admissible⟩
+  · intro member
+    obtain ⟨value, evaluation⟩ := RingHom.mem_range.mp member
+    have inSpan := complexEvaluation_mem_span_levelPhases level value
+    rw [evaluation] at inSpan
+    obtain ⟨coordinates, supported, sum⟩ :=
+      (Finsupp.mem_span_image_iff_linearCombination dyadicRationals).mp inSpan
+    have valid term member := (canonical.validTerms term member).1
+    have same : coordinates = scalarCoordinates scalar valid :=
+      phaseEvaluation_dyadic_linearIndependent.finsuppLinearCombination_injective
+        (sum.trans (scalarCoordinates_evaluate scalar valid).symm)
+    apply List.all_eq_true.mpr
+    intro term member
+    let phase : CanonicalPhase := ⟨term.phase, valid term member⟩
+    have nonzero : coordinates phase ≠ 0 := by
+      rw [same, scalarCoordinates_apply, valueAt_present term _ canonical.increasing member]
+      exact coefficientValue_ne_zero term.coefficient (canonical.validTerms term member).2
+    have subset := (Finsupp.mem_supported (R := dyadicRationals) coordinates).mp supported
+    exact decide_eq_true (subset (Finsupp.mem_support_iff.mpr nonzero))
+
+#print axioms fitsLevel_iff_mem
 
 end
 end QPTL.DyadicCyclotomic
