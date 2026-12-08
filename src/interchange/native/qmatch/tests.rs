@@ -339,6 +339,34 @@ fn v5_source_evidence_binds_both_encodings_and_ordered_provider_and_meaning_grou
             "decoded_view"
         );
     }
+    // Change only an explicit DAG row. The checked artifact, typed request
+    // and ordinary execution view still describe the original program.
+    for mutation in 0..3 {
+        let subject = kernel.subject(artifact, Some(request)).unwrap();
+        let mut prepared = prepare_context(subject, typed).unwrap();
+        let dag = Arc::get_mut(&mut prepared.decoded)
+            .unwrap()
+            .source_evidence_dag
+            .as_mut()
+            .unwrap();
+        match mutation {
+            0 => dag.entries.swap(0, 1),
+            1 => dag.entries[0].sources.clear(),
+            _ => {
+                let row = dag
+                    .program_dependencies
+                    .iter_mut()
+                    .find(|row| !row.is_empty())
+                    .unwrap();
+                row.pop();
+            }
+        }
+        let graph = qmatch_v5::complete_bound(prepared.graph(), typed, artifact, request).unwrap();
+        assert_eq!(
+            check(artifact, request, &graph).unwrap_err().code,
+            "decoded_view"
+        );
+    }
 }
 
 #[test]

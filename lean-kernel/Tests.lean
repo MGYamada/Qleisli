@@ -2042,20 +2042,21 @@ private def encodeNaturals (values : List Nat) : ByteArray :=
   ⟨(values.flatMap fun value =>
     (List.range 4).map fun i => UInt8.ofNat (value / 256^i % 256)).toArray⟩
 
--- Keep the original artifact, request and literal typed fields. Only the
--- comparison header changes. The two digest literals name the original
--- QLV1 artifact and request fields, computed independently of the view writer.
+-- Keep the original artifact, request and literal typed fields. The new header
+-- names the exact QLV1 artifact and request fields with independent digests.
+-- The last field is the literal DAG for one program with no evidence entries.
 private def fixturePacket : ByteArray :=
   let old := legacyFixturePacket
   let originalEnd := 28 + Packet.u32 old 12
   let oldTagEnd := originalEnd + 14 + Packet.u32 old (originalEnd + 10)
   let original := old.extract 28 originalEnd
   let graph := sourcePacket (String.join [
-    "514456310507000000042b00000066696e6974652d736f757263652d716d617463682d636f6e746578742d76352d6576",
-    "6964656e63652d7631044000000031393932386232656233623730663238313862343736656436636639366562316536",
+    "514456310508000000042b00000066696e6974652d736f757263652d716d617463682d636f6e746578742d76352d6576",
+    "6964656e63652d7632044000000031393932386232656233623730663238313862343736656436636639366562316536",
     "363765346631623963383538313131343066303138323832633536613362044000000034666533326463336634363432",
     "313135616435303839643861613563646466303063336130373036316339363135396166376433313164636566623430",
-    "313663"]) ++ old.extract oldTagEnd old.size
+    "313663"]) ++ old.extract oldTagEnd old.size ++
+    sourcePacket "0503000000041800000061727469666163742d65766964656e63652d6461672d7631050100000005000000000500000000"
   "QLV3".toUTF8 ++ encodeNaturals [2026,1,original.size,graph.size,0,0] ++ original ++ graph
 
 private def placementBytes (source target plan : ByteArray) : ByteArray :=

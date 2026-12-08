@@ -693,28 +693,43 @@ fn runtime_source_evidence_binds_exact_artifact_and_request_encodings() {
         "decoded_view"
     );
 
-    // Skip the tag and the two digest text atoms, then reuse the full graph
-    // and request fields to construct the formerly accepted pre-evidence view.
+    // The literal DAG describes one program with no evidence edges or entries.
+    use crate::interchange::execution_view::{Value, encode};
+    let dag = encode(&Value::Array(vec![
+        Value::Text("artifact-evidence-dag-v1".into()),
+        Value::Array(vec![Value::Array(vec![])]),
+        Value::Array(vec![]),
+    ]))
+    .unwrap();
+    let fields = bound.strip_suffix(&dag[4..]).unwrap();
+
+    // Reuse the original typed fields without the digests or DAG.
     let digest_length = 5 + 64;
-    let field_start = 14 + "finite-runtime-root-evidence-v1".len() + 2 * digest_length;
+    let field_start = 14 + "finite-runtime-root-evidence-v2".len() + 2 * digest_length;
     let mut legacy = b"QDV1\x05\x0d\x00\x00\x00".to_vec();
     let legacy_tag = b"finite-runtime-root-v2";
     legacy.push(4);
     legacy.extend_from_slice(&(legacy_tag.len() as u32).to_le_bytes());
     legacy.extend_from_slice(legacy_tag);
-    legacy.extend_from_slice(&bound[field_start..]);
+    legacy.extend_from_slice(&fields[field_start..]);
     assert_eq!(
         check(artifact, encoded, &legacy).unwrap_err().code,
         "decoded_view"
     );
 
     let mut unknown_version = bound.clone();
-    unknown_version[14 + "finite-runtime-root-evidence-v".len()] = b'2';
+    unknown_version[14 + "finite-runtime-root-evidence-v".len()] = b'3';
     assert!(check(artifact, encoded, &unknown_version).is_err());
     let mut missing_digest = bound.clone();
     missing_digest[5] -= 1;
     missing_digest.drain(field_start - digest_length..field_start);
     assert!(check(artifact, encoded, &missing_digest).is_err());
+    let mut missing_dag = fields.to_vec();
+    missing_dag[5] -= 1;
+    assert_eq!(
+        check(artifact, encoded, &missing_dag).unwrap_err().code,
+        "decoded_view"
+    );
     let mut extra_field = bound;
     extra_field[5] += 1;
     extra_field.push(0);

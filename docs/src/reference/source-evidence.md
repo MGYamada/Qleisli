@@ -24,7 +24,7 @@ mixed request names the selected declaration and ordered Basis and Nat actuals.
 The version-5 request also retains original call and branch positions,
 provider identities, and grouped Meaning references. Native rechecking and
 nested OpenQASM placement recheck the same view. These source boundaries
-require the two digests. The full obligation DAG is pending.
+require the two digests and the artifact evidence DAG.
 
 The required set is the union of the rows below that apply to the declared
 source and profile. It is derived from the original declarations, declared
@@ -37,6 +37,25 @@ both arms and zero-iteration bodies. Check each closed instance that the
 contract requires. Only the supported dynamic obligations depend on active
 execution. For example, an exclusively zero-iteration site can have no emitted
 control interval after the original source call has been checked.
+
+## Artifact evidence DAG
+
+The `artifact-evidence-dag-v1` record follows the typed fields. Its first
+array has one row per original program. Each row contains the sorted
+dependency node IDs, including repeated uses. A dependency node ID is the
+number of programs plus the original evidence entry index. The complete
+typed view retains the call order separately.
+
+Its second array has one row per original evidence entry. Each row names
+the implementation program, the circuit target program or the literal
+Meaning kind, and the ordered original source row indices. Lean derives both
+arrays from the artifact used by its existing acyclicity and reachability
+checks. Rust retains the original dependency rows alongside the decoded
+programs and receipts. The byte identities and full typed view still cover
+source text, exact program bodies and Meaning tables.
+
+The original-source obligation DAG, including occurrence-level evidence for
+applicable contracts, remains pending.
 
 ## Closed obligation set
 

@@ -376,7 +376,7 @@ private def viewSize (fault : Fault) : WorkM Nat := do
 
 -- The original result, both false equations and the larger held-owner
 -- program run from the same public allowance, without a counter refill.
-#guard ((viewSize .none).run WorkProfile.qmatch.limit).1.toOption == some 8438
+#guard ((viewSize .none).run WorkProfile.qmatch.limit).1.toOption == some 8645
 #guard [Fault.falseMeaning,.changedControlled].all fun fault =>
   match ((viewSize fault).run WorkProfile.qmatch.limit).1 with | .error .equation => true | _ => false
 #guard ((viewSize .heldUnit).run WorkProfile.qmatch.limit).1.isOk
