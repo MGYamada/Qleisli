@@ -16,6 +16,8 @@ development milestones from the scope of their evidence.
   source roots (#629).
 - Compare original program dependencies, contract targets and ordered source
   links in typed source evidence (#629).
+- Report QIRF dependency traversal depth exhaustion as a limit and test
+  shared evidence accounting with bounded one-qubit graphs (#278).
 - Add bounded classical word arithmetic and the checked Shor 21
   order-finding and factor recovery examples (#853).
 - Add the intermediate Shor lesson, checked Shor 15 readout, and a

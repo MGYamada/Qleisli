@@ -78,11 +78,11 @@ def artifact (value : Json) : Except String QleisliKernel.Qirf.Artifact := do
   return ⟨programs,entries,sources,← number (← field value "root"),rootInterface⟩
 
 private def visit (nodes : Hierarchical.Graph.Nodes) (fuel : Nat) :
-    Nat → (Array Nat × Array Nat) → Except String (Array Nat × Array Nat) :=
-  Nat.rec (fun _ _ => throw "QIRF graph depth limit") (fun _ recurse index (colors,order) => do
-    let some color := colors[index]? | throw "QIRF reference outside graph"
+    Nat → (Array Nat × Array Nat) → Except QleisliKernel.Finite.Error (Array Nat × Array Nat) :=
+  Nat.rec (fun _ _ => throw .limit) (fun _ recurse index (colors,order) => do
+    let some color := colors[index]? | throw .invalid
     if color == 2 then return (colors,order)
-    if color == 1 then throw "QIRF dependency cycle"
+    if color == 1 then throw .invalid
     let (colors,order) ← (Hierarchical.Graph.dependencies nodes index).foldlM
       (fun state child => recurse child state) (colors.set! index 1,order)
     return (colors.set! index 2,order.push index)) fuel
@@ -94,8 +94,7 @@ def read (bytes : ByteArray) : QleisliKernel.Finite.WorkM (QleisliKernel.Qirf.Ar
   let artifact ← QleisliKernel.Finite.lift (decoded.mapError fun _ => .format)
   if artifact.programs.size + artifact.entries.size > 65536 then throw .limit
   let nodes := QleisliKernel.Qirf.nodes artifact
-  let (_,order) ← QleisliKernel.Finite.lift
-    ((visit nodes 33 artifact.root (Array.replicate nodes.size 0,#[])).mapError fun _ => .invalid)
+  let (_,order) ← QleisliKernel.Finite.lift (visit nodes 33 artifact.root (Array.replicate nodes.size 0,#[]))
   return (artifact,order)
 
 /-- Propose a complete order for profiles with several independently checked
@@ -105,13 +104,13 @@ The ordinary reader above retains its original main-only computation. -/
 def readAll (bytes : ByteArray) : QleisliKernel.Finite.WorkM (QleisliKernel.Qirf.Artifact × Array Nat) := do
   let (artifact,rootOrder) ← read bytes
   QleisliKernel.Finite.exactWork (QleisliKernel.Exact.charge (1+artifact.programs.size+artifact.entries.size))
-  let parsed : Except String (QleisliKernel.Qirf.Artifact × Array Nat) := do
+  let parsed : Except QleisliKernel.Finite.Error (QleisliKernel.Qirf.Artifact × Array Nat) := do
     let nodes := QleisliKernel.Qirf.nodes artifact
     let colors := rootOrder.foldl (fun colors node => colors.set! node 2) (Array.replicate nodes.size 0)
     let (_,order) ← (List.range nodes.size).foldlM
       (fun state node => visit nodes 33 node state) (colors,rootOrder)
     return (artifact,order)
-  QleisliKernel.Finite.lift (parsed.mapError (fun _ => .invalid))
+  QleisliKernel.Finite.lift parsed
 
 theorem readAll_original (bytes : ByteArray) (artifact : QleisliKernel.Qirf.Artifact)
     (order : Array Nat) (work left : Nat)

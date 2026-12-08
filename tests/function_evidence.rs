@@ -1215,6 +1215,50 @@ fn branch_preflight_checks_both_functions_and_inactive_empty_arms() {
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn shared_dependencies_count_both_calls_without_expanding_their_receipts() {
+    let mut child = Arc::new(check(
+        1,
+        raw(1, vec![gate(SingleGate::T, 0, 1)], 1),
+        flat(1, vec![monomial(&[0], &[0, 1], &[0, 1])]),
+    ));
+    for exponent in 1..=6 {
+        let expanded_steps = 1 << exponent;
+        let phase = (expanded_steps % 8) as u8;
+        let receipt = check(
+            1,
+            flat(
+                1,
+                vec![
+                    call(Arc::clone(&child), vec![0], false),
+                    call(Arc::clone(&child), vec![0], false),
+                ],
+            ),
+            flat(1, vec![monomial(&[0], &[0, 1], &[0, phase])]),
+        );
+        assert_eq!(receipt.meaning(), &diagonal(&[0, i32::from(phase)]));
+        assert_eq!(receipt.depth(), exponent + 1);
+        assert_eq!(receipt.expanded_steps(), expanded_steps);
+        let [first, second] = receipt.circuit().steps() else {
+            panic!("expected the two original calls");
+        };
+        let (
+            CircuitAction::Contract { evidence: a, .. },
+            CircuitAction::Contract { evidence: b, .. },
+        ) = (&first.action, &second.action)
+        else {
+            panic!("expected both calls to retain their checked dependency");
+        };
+        assert!(Arc::ptr_eq(a, b));
+        assert_eq!(a.meaning(), child.meaning());
+        child = Arc::new(receipt);
+    }
+}
+
 #[test]
 #[ignore = "historical Rust maximum-depth/expansion stress; native transport bounds apply and maximum runs are deferred"]
 fn dependency_depth_and_expanded_execution_cost_are_bounded() {
