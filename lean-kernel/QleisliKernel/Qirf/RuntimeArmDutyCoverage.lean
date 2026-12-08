@@ -245,6 +245,19 @@ structure Discharge {body : Traversed prepared order runtime} (candidates : List
   unique : occurrences candidates q = [index]
   proved : candidate.Contract
 
+/-- A required queue position has at most one discharge. Both witnesses must
+point to the single matching candidate in the checked list. -/
+theorem Discharge.unique_at_position {body : Traversed prepared order runtime}
+    {candidates : List (Candidate body)} {q : Position prepared}
+    (left right : Discharge candidates q) : left = right := by
+  rcases left with ⟨i,first,firstRead,firstQueue,firstRequired,firstUnique,firstProved⟩
+  rcases right with ⟨j,second,secondRead,secondQueue,secondRequired,secondUnique,secondProved⟩
+  have sameIndex : i = j := (List.cons.inj (firstUnique.symm.trans secondUnique)).1
+  subst j
+  have sameCandidate : first = second := Option.some.inj (firstRead.symm.trans secondRead)
+  subst second
+  rfl
+
 /-- The written link locates the common traversal. For a supplying
 credit, candidate.origin carries its separately indexed caller obligation. -/
 def Discharge.writtenLink {body : Traversed prepared order runtime} {candidates : List (Candidate body)} {q}

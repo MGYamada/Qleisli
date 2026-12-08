@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove that each required Qmatch occurrence in the checked scope retains
+  its original source queue position and unique discharge (#629).
 - Prove exact denotation preservation for successful legacy-to-sparse
   conversion and check a legacy matrix beyond the sparse coefficient cap (#458).
 - Bind mixed runtime root views to the exact artifact and request bytes
