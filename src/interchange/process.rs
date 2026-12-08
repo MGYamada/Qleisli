@@ -124,6 +124,7 @@ pub(super) fn invoke<T>(
 pub(super) struct Rejection {
     pub code: &'static str,
     pub diagnostic: Error,
+    pub locator: Option<super::native::source_evidence::IdentityLocator>,
 }
 
 pub(super) type Reply<T> = std::result::Result<T, Rejection>;
@@ -505,6 +506,7 @@ mod tests {
             .join("tests/fixtures/verification_v030/transport-limit.sh");
         for (limits, maximum) in [
             (TransportLimits::FINITE, 256),
+            (TransportLimits::FINITE.with_source_evidence(), 300),
             (TransportLimits::HIERARCHY_INSPECTION, 1_100_000),
             (TransportLimits::HIERARCHY_REQUEST, 2_200_000),
         ] {

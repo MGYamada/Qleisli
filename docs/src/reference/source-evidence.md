@@ -23,7 +23,7 @@ and typed request bytes. The compared graph includes the exact source table
 and dependency evidence, and the request includes the selected declaration
 and ordered Basis and Nat actuals. Native rechecking uses the same view.
 The mixed runtime boundary refuses the previous view without the two digests.
-The full obligation DAG and typed refusal locator are pending.
+The full obligation DAG is pending.
 
 The required set is the union of the rows below that apply to the declared
 source and profile. It is derived from the original declarations, declared
@@ -125,6 +125,20 @@ callee instantiation matches the current frame. Report the failure-anchored
 prefix in innermost-first order and stop at the first unresolved edge or bound.
 Keep code and detail when optional provenance cannot be used. Rust presents
 Lean's refusal using structured keys.
+
+For a mixed runtime root whose independently checked subject disagrees with a
+well-framed view, Lean appends an internal identity locator to the existing
+`decoded_view` refusal. The ordinary reply digest still identifies the
+complete QLR1 request. The extension carries the SHA-256 digests of the
+original typed request, QIRF artifact and source table. The source table digest
+starts with `qleisli.source-evidence-snapshot-v1` and a NUL. It then includes
+each module and original source in table order, with each UTF-8 field prefixed
+by its little-endian 32-bit byte length. The locator identifies the
+`invalid_evidence` class and the `identity` obligation. The mixed runtime
+comparison has no occurrence key. Rust discards the optional locator if the
+artifact or unique source table cannot corroborate it. Malformed extension
+fields and mismatched request digests fail as protocol errors. This reply has
+a 365-byte wire limit, including the common header and full request digest.
 
 The stage 1 diagnostic test uses an edition-2026 `.qli` project from
 `tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact

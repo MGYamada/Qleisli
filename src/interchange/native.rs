@@ -13,6 +13,7 @@ mod qmatch;
 mod reporting;
 mod runtime;
 mod runtime_root;
+pub(super) mod source_evidence;
 
 #[cfg(test)]
 mod recheck_tests;
@@ -748,6 +749,9 @@ impl Kernel {
                 scope,
                 edition: subject.edition,
                 work,
+                source_subject: request
+                    .as_deref()
+                    .map(|request| (subject.artifact(), request)),
             },
         )?;
         if let Some(decisions) = &subject.decisions {

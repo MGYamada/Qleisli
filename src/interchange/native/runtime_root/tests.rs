@@ -720,3 +720,66 @@ fn runtime_source_evidence_binds_exact_artifact_and_request_encodings() {
     extra_field.push(0);
     assert!(check(artifact, encoded, &extra_field).is_err());
 }
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn runtime_source_evidence_refusal_returns_the_bound_locator() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let request = static_request(STATIC_SOURCE);
+    let original = accept(&kernel, STATIC_SOURCE, &raw(STATIC_SOURCE), &request)
+        .unwrap()
+        .into_program();
+    let artifact = original.artifact();
+    let encoded = original.request().unwrap();
+    let stale_view = runtime_root::complete_bound(
+        original.execution_view_graph(),
+        &request,
+        artifact,
+        b"stale request",
+    )
+    .unwrap();
+    let subject = kernel.subject(artifact, Some(encoded)).unwrap();
+    let (packet, scope) = Kernel::encode_subject(
+        &subject,
+        Some(View {
+            graph: &stale_view,
+            caller: None,
+        }),
+    )
+    .unwrap();
+    let mode = VerificationMode::new(Mode::RuntimeRoot, subject.finite_selection).unwrap();
+    let invoke = |source_subject| {
+        runtime::invoke_mode_reply(
+            subject.checker(),
+            packet.clone(),
+            mode,
+            runtime::Invocation {
+                requested: true,
+                scope,
+                edition: subject.edition(),
+                work: crate::contract::DEFAULT_EXACT_WORK,
+                source_subject,
+            },
+            crate::interchange::process::TransportLimits::FINITE,
+        )
+    };
+    let rejection = |source_subject| match invoke(source_subject).unwrap() {
+        Err(rejection) => rejection,
+        Ok(_) => panic!("the checker accepted a stale source evidence view"),
+    };
+    let checked = rejection(Some((artifact, encoded)));
+    assert_eq!(checked.code, "decoded_view");
+    assert!(checked.locator.is_some());
+    for source_subject in [None, Some((b"stale artifact".as_slice(), encoded))] {
+        let missing = rejection(source_subject);
+        assert_eq!(missing.diagnostic, checked.diagnostic);
+        assert!(missing.locator.is_none());
+    }
+    assert!(matches!(
+        invoke(Some((artifact, b"wrong request"))),
+        Err(Error { code: "format", .. })
+    ));
+}

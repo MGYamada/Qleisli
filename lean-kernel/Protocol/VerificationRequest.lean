@@ -144,6 +144,8 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
     | .error (.native (.arithmetic .workLimit))
     | .error (.native (.arithmetic .arithmeticCapacity)) =>
       ⟨false, resultLines bytes ["error", "limit"]⟩
+    | .error (.sourceEvidenceIdentity locator) =>
+      ⟨false, resultLines bytes (["error", "decoded_view"] ++ locator.fields)⟩
     | .error error =>
       let inner := NativeContext.reply request.obligation request.work (.error error) left
       ⟨false, resultLines bytes inner.lines.tail⟩
