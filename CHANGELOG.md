@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove exact denotation preservation for successful legacy-to-sparse
+  conversion and check a legacy matrix beyond the sparse coefficient cap (#458).
 - Bind mixed runtime root views to the exact artifact and request bytes
   alongside the existing typed source and dependency graph (#629).
 - Add bounded classical word arithmetic and the checked Shor 21
