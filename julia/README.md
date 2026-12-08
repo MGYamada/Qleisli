@@ -39,9 +39,9 @@ JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=julia julia/test/r
 JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=julia julia/examples/clifford_t.jl
 ```
 
-`runtests.jl` runs the existing cyclotomic experiments, both imported scalar
-suites, and the finite-quantum/Shor suites below. Each suite uses its own
-module, keeping type definitions and helper names separate.
+`runtests.jl` runs the cyclotomic experiments, both imported scalar suites,
+and the finite-quantum and algorithm regressions below. Each suite uses its
+own module, keeping type definitions and helper names separate.
 
 The sparse core regression can also run without the project or any external
 package:
@@ -68,21 +68,30 @@ unsupported computations without approximation. The codec remains a Julia
 reference format; copying it does not enable a Qleisli production wire format
 or supply a Lean proof.
 
-## Exact finite-state reference and Shor15
+## Exact finite-state reference and algorithm corpus
 
 [ExactFiniteQuantum](src/ExactFiniteQuantum.jl) includes the existing scalar
 implementation unchanged and supplies a small, dependency-free full-state
-reference. It does not change the production language, compiler, accepted
-handles, native verifier or wire formats. This is the **Shor instance only**
-of [issue #473](https://github.com/MGYamada/Qleisli/issues/473); the other five
-standalone examples remain unimplemented by this change. The small QPE fixture
-in the support-layer tests checks Fourier conventions, not completion of the
-QPE corpus example.
+reference. The six examples in [issue #473](https://github.com/MGYamada/Qleisli/issues/473)
+use exact arithmetic over R∞. Each script runs independently with Julia's
+standard library. The example tests run as part of `runtests.jl`.
+
+| Example | Bounded exact case and checks |
+| --- | --- |
+| [qpe3.jl](examples/qpe3.jl) | Three phase bits and eigenstate `\|1⟩` of `diag(1, ζ₈)`. The sole outcome is integer 1 with weight one. The regressions cover each eighth-turn numerator and its joint work/phase state. |
+| [grover4.jl](examples/grover4.jl) | Start in the uniform state, negate label 3, then apply `2\|s⟩⟨s\|−I`. One iteration yields `+\|11⟩`. Verify the candidate against the marked-label predicate and compare the entire iterate with its independently specified matrix. |
+| [amplitude4.jl](examples/amplitude4.jl) | Prepare `H⊗H` on the data and use two phase bits with controlled Grover powers. For good label 3, the weights in integer order are `(3/16, 3/8, 1/16, 3/8)`. The decoder gives `(0, 1/2, 1, 1/2)`. The regressions derive the weights separately from the Grover eigenphase overlaps and test true amplitudes 0, 1/2 and 1. |
+| [shor15.jl](examples/shor15.jl) | Factor 15 with base 2, eight phase bits and four work bits, using whole-basis modular multiplication and exact classical postprocessing. See the worked case below. |
+| [walk_c4.jl](examples/walk_c4.jl) | Prepare the positive square roots of the lazy cycle's transition law on ordered pairs `x + 4*y`. For the transition isometry A and register swap S, form `R_A = 2AA†−I`, `R_B = S R_A S`, and the walk `W = S R_A`. Check the isometry, image reflections, unitarity, and `W² = R_B R_A`. The profile refuses dynamic requests for probabilities such as 1/3. |
+| [qsvt_chebyshev.jl](examples/qsvt_chebyshev.jl) | Use the signal matrix `W = S H S` with `S = diag(1,i)` and `x = 1/√2`. The zero-phase signal entry of `W³` is `T₃(x) = −x`. The phase table `(0,1,0,0)` in quarter turns yields `W S W²` with entry `−ix`. The regressions compare both complete matrices and their unitarity. |
 
 ```sh
-JULIA_LOAD_PATH="@stdlib" julia --startup-file=no julia/examples/shor15.jl
+for example in qpe3 grover4 amplitude4 shor15 walk_c4 qsvt_chebyshev; do
+  JULIA_LOAD_PATH="@stdlib" julia --startup-file=no "julia/examples/$example.jl"
+done
 JULIA_LOAD_PATH="@stdlib" julia --startup-file=no julia/test/test_exact_finite_quantum.jl
 JULIA_LOAD_PATH="@stdlib" julia --startup-file=no julia/test/test_shor15.jl
+JULIA_LOAD_PATH="@stdlib" julia --startup-file=no julia/test/test_flagship_examples.jl
 ```
 
 The reusable API uses zero-based basis labels and bit indices, with Julia
@@ -112,6 +121,8 @@ reversal in measurement decoding. Tests compare every matrix entry for 0–3
 qubits against the direct Fourier definition and check exact Gram matrices,
 both inverse compositions, a register with spectators on both sides, and a
 non-symmetric three-bit phase-estimation result.
+
+### Worked factorization case
 
 [shor15.jl](examples/shor15.jl) prepares `|0⟩_F ⊗ |1⟩_W` for `N=15, a=2`.
 There are eight Fourier bits and four work bits: `b = 16*x + w`, so Fourier
@@ -148,16 +159,19 @@ are rejected before shifts or allocations. Separate `RInfScalar` integer,
 support and product limits remain in force; `RInfCapacityError` propagates
 without conversion to a successful result. `ReferenceCapacityError` reports
 finite-vector/work exhaustion. Retry input is capped at 64 observations.
-Neither layer falls back to floating-point arithmetic. All success assertions
-use exact equality; tests include invalid matrices, irreversible maps,
-unnormalized states, invalid measurements and small deliberately lowered limits.
+The fixed walk uses matrices of at most 16 × 16 entries, and the Chebyshev
+example uses 2 × 2 matrices. Vector examples charge their work through
+`ReferenceLimits`. All assertions use exact equality and the scalar operations
+propagate `RInfCapacityError`. Regressions exercise invalid matrices,
+irreversible maps, unnormalized states, invalid measurements, an unsupported
+walk amplitude and deliberately lowered limits.
 
-This full-state exponential calculation is a bounded algorithmic reference
-and potential differential-test oracle, not scalable Shor simulation or
-structured non-expanding production acceptance (issue #316). Agreement with
-Julia does not provide a Lean/QPTL proof, source/compiler correspondence,
-physical realization, or a constitutional QS/PR/RS discharge. No proof or
-production integration for the six algorithm families is claimed here.
+The full-state computations provide a bounded differential-test oracle.
+Qleisli production acceptance uses its independent native checker and its
+own structured representations. [Issue #316](https://github.com/MGYamada/Qleisli/issues/316)
+tracks non-expanding acceptance. Lean/QPTL proofs, source-to-artifact
+correspondence, target realization and the QS/PR/RS obligations each use
+their own evidence.
 
 ## Cyclotomics experiments
 
