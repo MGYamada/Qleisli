@@ -185,8 +185,19 @@ fn zeroes(cells: usize) -> Result<Vec<[f64; 2]>> {
 struct Work {
     limits: ExecutionLimits,
     spent: usize,
+    #[cfg(qleisli_wide_rinf_gmp)]
+    last_verified_rotation: Option<((u32, u32, bool), [f64; 2])>,
 }
 impl Work {
+    fn new(limits: ExecutionLimits) -> Self {
+        Self {
+            limits,
+            spent: 0,
+            #[cfg(qleisli_wide_rinf_gmp)]
+            last_verified_rotation: None,
+        }
+    }
+
     fn charge(&mut self, amount: usize) -> Result<()> {
         self.spent = self
             .spent
@@ -202,6 +213,60 @@ impl Work {
             Ok(())
         }
     }
+}
+
+#[cfg(not(qleisli_wide_rinf_gmp))]
+fn phase_rotation(_work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<[f64; 2]> {
+    let exponent = k as u32;
+    let numerator = 1u64
+        .checked_shl(exponent)
+        .map_or(j as u64, |denominator| j as u64 % denominator);
+    // Scale by a normal power first so a subnormal result can survive.
+    let first = exponent.min(1022);
+    let angle = std::f64::consts::TAU
+        * numerator as f64
+        * 2_f64.powi(-(first as i32))
+        * 2_f64.powi(-((exponent - first) as i32));
+    let (im, re) = angle.sin_cos();
+    Ok([re, if inverse { -im } else { im }])
+}
+
+#[cfg(qleisli_wide_rinf_gmp)]
+fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<[f64; 2]> {
+    use qleisli_rinf_gmp::{DyadicRotation, Error as ScalarError};
+    let numerator =
+        u32::try_from(j).map_err(|_| invalid("phase numerator exceeds the structural word"))?;
+    let exponent = u32::try_from(k)
+        .map_err(|_| Error::limit("execution phase exponent exceeds the sparse bound"))?;
+    let reduced = exponent.saturating_sub(numerator.trailing_zeros());
+    let requires_wide_check = inverse && numerator != 0 && reduced > 65;
+    let parameters = (numerator, exponent, inverse);
+    if requires_wide_check {
+        if let Some((previous, rotation)) = work.last_verified_rotation {
+            if previous == parameters {
+                return Ok(rotation);
+            }
+        }
+        // Charge both the exact adjoint and conversion back to a short angle.
+        work.charge(2 * (reduced as usize - 1))?;
+    }
+    let scalar_error = |error| match error {
+        ScalarError::Capacity => Error::limit("wide execution phase exceeded its capacity"),
+        ScalarError::InvalidWire => invalid("wide execution phase failed exact reduction"),
+    };
+    let rotation = DyadicRotation::new(numerator, exponent, inverse).map_err(scalar_error)?;
+    if requires_wide_check {
+        let wire = rotation.encode_bytes().map_err(scalar_error)?;
+        let checker = crate::interchange::packaged::select(None)?
+            .ok_or_else(|| Error::new("kernel", "wide execution requires the bundled checker"))?;
+        crate::interchange::native::Kernel::new(checker, crate::edition::Edition::E2026)
+            .check_phase_computation(numerator, exponent, inverse, &wire)?;
+    }
+    let amplitudes = rotation.amplitudes().map_err(scalar_error)?;
+    if requires_wide_check {
+        work.last_verified_rotation = Some((parameters, amplitudes));
+    }
+    Ok(amplitudes)
 }
 
 mod plan;
@@ -367,19 +432,7 @@ impl Program {
                 }
                 Op::Phase { target, j, k } => {
                     work.charge(state.len())?;
-                    let exponent = *k as u32;
-                    let numerator = 1u64
-                        .checked_shl(exponent)
-                        .map_or(*j as u64, |denominator| *j as u64 % denominator);
-                    // Scale by a normal power first to avoid prematurely
-                    // losing a representable subnormal for a wide numerator.
-                    let first = exponent.min(1022);
-                    let angle = std::f64::consts::TAU
-                        * numerator as f64
-                        * 2_f64.powi(-(first as i32))
-                        * 2_f64.powi(-((exponent - first) as i32));
-                    let (im, re) = angle.sin_cos();
-                    let phase = [re, if task.inverse { -im } else { im }];
+                    let phase = phase_rotation(work, *j, *k, task.inverse)?;
                     for (i, amplitude) in state.iter_mut().enumerate() {
                         if task.active(i) && i & width_dimension(task.offset + target)? != 0 {
                             *amplitude = multiply(*amplitude, phase);
@@ -584,7 +637,7 @@ fn execute_pure(
     reference_dimension: usize,
     limits: ExecutionLimits,
 ) -> Result<StateVector> {
-    let mut work = Work { limits, spent: 0 };
+    let mut work = Work::new(limits);
     input_check(input, program.inputs.len(), reference_dimension, &work)?;
     let mut amplitudes = zeroes(input.len())?;
     amplitudes.copy_from_slice(input);
@@ -604,7 +657,7 @@ fn execute_instrument(
     limits: ExecutionLimits,
 ) -> Result<InstrumentBranches> {
     let program = &plan.program;
-    let mut work = Work { limits, spent: 0 };
+    let mut work = Work::new(limits);
     input_check(input, plan.input_axes.len(), reference_dimension, &work)?;
     let dimensions = width_dimension(program.inputs.len())?;
     let cells = product(dimensions, reference_dimension)?;
@@ -728,10 +781,7 @@ fn sample_instrument<R: RandomSource>(
     let output_width = plan.residual_axes.len();
     let measured_bits = plan.pack.len();
     let branch_cells = product(width_dimension(output_width)?, reference_dimension)?;
-    let mut work = Work {
-        limits: limits.execution,
-        spent: 0,
-    };
+    let mut work = Work::new(limits.execution);
     input_check(input, input_width, reference_dimension, &work)?;
     let output_cells = product(shots, branch_cells)?;
     work.cells(
@@ -911,10 +961,7 @@ mod tests {
             inputs: (0..width).collect(),
             outputs: (0..width).collect(),
         };
-        let mut work = Work {
-            limits: limits(),
-            spent: 0,
-        };
+        let mut work = Work::new(limits());
         let mut state = input.to_vec();
         program.apply(&mut state, &mut work).unwrap();
         (state, work.spent)
@@ -1156,13 +1203,10 @@ mod tests {
             inputs: vec![0],
             outputs: vec![0],
         };
-        let mut work = Work {
-            limits: ExecutionLimits {
-                max_steps: 10,
-                ..limits()
-            },
-            spent: 0,
-        };
+        let mut work = Work::new(ExecutionLimits {
+            max_steps: 10,
+            ..limits()
+        });
         assert_eq!(
             p.apply(&mut vec![[0.0, 0.0]; 2], &mut work)
                 .unwrap_err()
@@ -1188,13 +1232,10 @@ mod tests {
             inputs: vec![],
             outputs: vec![],
         };
-        let mut work = Work {
-            limits: ExecutionLimits {
-                max_steps: 2,
-                ..limits()
-            },
-            spent: 0,
-        };
+        let mut work = Work::new(ExecutionLimits {
+            max_steps: 2,
+            ..limits()
+        });
         assert_eq!(
             program
                 .apply(&mut vec![[1.0, 0.0]], &mut work)
@@ -1237,10 +1278,7 @@ mod tests {
 
     #[test]
     fn explicit_limits_dimensions_and_numeric_overflow() {
-        let work = Work {
-            limits: limits(),
-            spent: 0,
-        };
+        let work = Work::new(limits());
         assert_eq!(
             input_check(&[[1.0, 0.0]], 0, 0, &work).unwrap_err().code,
             "execution"
@@ -1267,13 +1305,10 @@ mod tests {
                 .code,
             "limit"
         );
-        let work = Work {
-            limits: ExecutionLimits {
-                max_amplitudes: 3,
-                ..limits()
-            },
-            spent: 0,
-        };
+        let work = Work::new(ExecutionLimits {
+            max_amplitudes: 3,
+            ..limits()
+        });
         assert_eq!(
             input_check(&[[1.0, 0.0]; 2], 1, 1, &work).unwrap_err().code,
             "limit"
@@ -1288,10 +1323,7 @@ mod tests {
             inputs: vec![0],
             outputs: vec![0],
         };
-        let mut work = Work {
-            limits: limits(),
-            spent: 0,
-        };
+        let mut work = Work::new(limits());
         assert_eq!(
             p.apply(&mut vec![[f64::MAX, 0.0]; 2], &mut work)
                 .unwrap_err()

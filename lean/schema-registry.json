@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "f9864d7448ab9c72d76619554714c64435038d26710b701710082e8b1b8b6e7d",
+    "sha256": "9313b52126b68664f5e0ef1719ddd71b142c28ac831aecc93b159aa70673e923",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -408,9 +408,9 @@
       "lean-kernel/Cli/EngineeringPureTensor.lean": "7b28fff3f10f0ee7300048330513c5f68bf1d2cf4a209832850c87e554d9c768",
       "lean-kernel/Cli/Finite.lean": "c513812b72f9752033159059fc145a246c30f59583ca24bee57481566b66b427",
       "lean-kernel/Cli/Hierarchical.lean": "0ee3c4be53c1dd841caf35ac58f29fe212ac8b502d33f097c841217e973a1306",
-      "lean-kernel/Cli/NativeContext.lean": "d35cc1fb2af4bb4c10a5d39f705332d8dd82c067c9e0ddbce11dc0e8cd8a43b3",
+      "lean-kernel/Cli/NativeContext.lean": "95b0ebc57bff4c5dafdfce334f56942f9cdb7a50286f8de1ed678cddddc8bfe6",
       "lean-kernel/Cli/Validity.lean": "db1f68140b7c27def7e3f90462b2eba5b75dab928dc4ff632b300b856cd1007b",
-      "lean-kernel/Main.lean": "bc71e0f1a16021eaa1c5de2f18474ba5a81f067cf40807ca32d0a0e9668382d2",
+      "lean-kernel/Main.lean": "9dbce097c9e7eacc9a1ef6cd124eb62bdf320b4bf8fc13d0ab6a17d7895b566a",
       "lean-kernel/Protocol/BranchFunction.lean": "e99d1f12f30699af4e138caa6eeae409207c476486ca4b4507cc7116a412f89b",
       "lean-kernel/Protocol/Carrier.lean": "1f3a0b48a7f4222bd646138cc2f8ff16ef9cb1709d01054235bf5d79a5339296",
       "lean-kernel/Protocol/Core.lean": "c4f45c9729428cf1087db4b3a3b84dfeada8ee0947afd150dfedb9c5a22c09ce",

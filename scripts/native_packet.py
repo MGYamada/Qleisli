@@ -129,7 +129,7 @@ def parse_reply(output, *, edition, product, mode, scope):
     numbers = payload
     if base == '--coefficient-check':
         if payload not in (('R_3', 'membership'), ('R_infty', 'membership'),
-                           ('R_infty', 'R_3-inclusion')):
+                           ('R_infty', 'R_3-inclusion'), ('R_infty', 'phase-computation')):
             raise ValueError('invalid scalar coefficient payload')
         numbers = ()
     if base == '--hierarchy-coefficient-check':

@@ -478,20 +478,24 @@ class ProductionCoverage(unittest.TestCase):
                                           coverage.check_native_dispatch)
 
     def test_native_main_accepts_only_the_current_verification_dispatch(self):
-        entry = '| ["--verify-request"] => QleisliKernel.Cli.runVerificationRequest'
-        stream = '| ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationStream'
+        with self.assertRaisesRegex(ValueError, 'native dispatch'):
+            self.check_changed_source('lean-kernel/Main.lean', 'Cli.runWith Protocol.VerificationRequest.reply args',
+                                      'Cli.runWith (fun _ => ⟨true, []⟩) args', coverage.check_native_dispatch)
+
+        entry = '| ["--verify-request"] => runVerificationRequest replyFor'
+        stream = '| ["--verify-request-stream"] => runVerificationStream replyFor'
         for old, new in (
             (entry, '| ["--verify-request"] => pure 0'),
-            (entry, '| ["--verify-request"] => QleisliKernel.Cli.usage'),
-            (entry, entry + '\n  | ["--qirf-native", version] => QleisliKernel.Cli.runValidity version'),
-            (stream, '| ["--verify-request-stream"] => QleisliKernel.Cli.runVerificationRequest'),
+            (entry, '| ["--verify-request"] => usage'),
+            (entry, entry + '\n  | ["--qirf-native", version] => runValidity version'),
+            (stream, '| ["--verify-request-stream"] => runVerificationRequest replyFor'),
             ('| [artifact, requirement] =>', '| [artifact, requirement] => pure 0\n  | [artifact, requirement] =>'),
-            ('(QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isSome',
-             '(QleisliKernel.Protocol.NativeContext.Mode.parse artifact).isNone'),
-            ('| _ => QleisliKernel.Cli.usage', '| _ => pure 0'),
+            ('(Protocol.NativeContext.Mode.parse artifact).isSome',
+             '(Protocol.NativeContext.Mode.parse artifact).isNone'),
+            ('| _ => usage', '| _ => pure 0'),
         ):
             with self.subTest(new=new), self.assertRaisesRegex(ValueError, 'native dispatch'):
-                self.check_changed_source('lean-kernel/Main.lean', old, new,
+                self.check_changed_source('lean-kernel/Cli/NativeContext.lean', old, new,
                                           coverage.check_native_dispatch)
 
     def test_native_context_guards_and_original_bindings_are_required(self):
