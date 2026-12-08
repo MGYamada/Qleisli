@@ -531,6 +531,30 @@ class MacNativeAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(DistributionError, "native image inventory differs"):
             self.inspect_payload()
 
+    def test_macos_rehearsal_checks_host_deployment_before_packaging(self):
+        from check_ratification_packet import PacketError
+        from rehearse_macos_pkg import stage
+
+        files = {name: self.root / name for name in self.entries}
+        target = self.policy["target"]
+
+        checker_minimum = "15.0"
+
+        def inspect_fixture(path, target, kind):
+            result = self.inspect_fixture(path, target, kind)
+            if path.name == "qleisli-kernel":
+                result["deployment"]["minimum"] = checker_minimum
+            return result
+
+        with patch("rehearse_macos_pkg.inspect_macho", side_effect=inspect_fixture):
+            self.assertEqual(
+                stage(self.root / "compatible", files, target, "15.0.1"),
+                dict(zip(self.entries, ("14.0", "15.0", "14.0"))),
+            )
+            checker_minimum = "99.0"
+            with self.assertRaisesRegex(PacketError, r"qleisli-kernel declares minimum macOS 99\.0"):
+                stage(self.root / "incompatible", files, target, "27.2.1")
+
     def test_refuses_an_os_baseline_gmp_or_a_different_policy_digest(self):
         from audit_macos_native import read_policy
 
