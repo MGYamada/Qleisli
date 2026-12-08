@@ -152,6 +152,34 @@ manifests and the five additional declaration origins. It checks fresh extractio
 against the original admitted baseline with the same protected meanings and
 original-subject bindings.
 
+### Finite-basis successor qualification
+
+The two admitted guarantees apply to ownership and classical scope of the
+original decoded ordinary QLV1 root. The historical replay uses the approved
+source archive, Lean 4.30.0, the pinned dependency manifests and the fixed
+extractor. Compare the complete output with the admitted extraction under
+the historical replay record. [Historical replay](../tests/fixtures/constitution_v030/initial-guarantees-continuity/README.md)
+
+The candidate recovers each entry signature and both root interface bases
+from the exact artifact in the current native acceptance witness. It preserves
+the constructors and their order and rejects atomic `Bits` in the historical
+basis. The same witness supplies ownership and classical scope of its
+original selected root. [Candidate basis proof](../lean/Qleisli/HistoricalBasis.lean)
+
+The side-by-side review compares the candidate to the fixed transport for
+the historical width, basis and root checks, and requested table denotation.
+Build `Qleisli` with the pinned current toolchain to check both.
+[Side-by-side review](../lean/Qleisli/HistoricalBasisReview.lean)
+
+From the repository root, run
+`python3 scripts/check_initial_guarantees.py --verify-lean` to replay the fixed
+continuity evidence. The current release check requires the fixed replay. For cutover,
+bind the successor's full Raw and basis transport to the actual original
+packet, request and decoded root under both admitted scopes. Qualify that
+binding against missing and stale evidence, a mismatched artifact or basis,
+and a weaker proposition with refreshed digests. Record the reviewed cutover
+before changing the current release check. [Migration issue #833](https://github.com/MGYamada/Qleisli/issues/833)
+
 Changes to the checker or workflow remain subject to review. This implementation
 does not complete constitutional CI, prove a Fundamental Theorem, or implement
 an automated Article IX correction path. A valid human rectification would need
