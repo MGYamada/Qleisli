@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-274fb32f.js";
+            window.path_to_searchindex_js = "searchindex-7e19801e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-9254ce7e.js"></script>
+        <script src="toc-7c4c0a5e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -202,9 +202,7 @@ checks the proposal before anything runs. A program you write and a program
 a tool generates pass through the same checks.</li>
 </ul>
 <h2 id="how-to-use-this-book"><a class="header" href="#how-to-use-this-book">How to use this book</a></h2>
-<p>Read the first two parts in order. Each chapter builds on the projects and
-the vocabulary of the chapters before it.</p>
-<p><strong>Learning Qleisli</strong> is a course of nine lessons. If you can read a function
+<p><strong>Beginner</strong> is a course of nine lessons. If you can read a function
 and use a terminal, start with <a href="#measuring-your-first-qubit">Measuring your first qubit</a>.
 You’ll meet the quantum operations as you use them. Each lesson tells you
 which file to open, asks you to predict a result, and lets you run the
@@ -227,16 +225,19 @@ program to check.</p>
 </tbody>
 </table>
 </div>
-<p><strong>How Qleisli works</strong> follows one of your projects through the implementation.
+<p><strong>Intermediate</strong> applies that material to
+<a href="#shors-algorithm-in-qleisli">Shor’s algorithm</a>. You start with a controlled gate, run
+order finding, and recover factors from a measured word.</p>
+<p>Use <strong>Reference</strong> whenever you need a language rule, an API, or an
+explanation of the implementation.
 <a href="#system-architecture">System architecture</a> names the parts.
 <a href="#compiler-architecture">Compiler architecture</a> shows where the diagnostics
 you repaired come from. <a href="#verifier-architecture">Verifier architecture</a>
 explains what an accepted check establishes and what it leaves open.</p>
-<p>The other parts are for looking things up.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Part</th><th>Content</th></tr>
+<tr><th>Reference topic</th><th>Content</th></tr>
 </thead>
 <tbody>
 <tr><td>Language Reference</td><td>The rules of the language, from <a href="#source-text-and-lexical-boundary">source text</a> and <a href="#ordinary-types-quantum-owners-and-equality">types</a> to the <a href="#standard-library-semantic-namespaces">standard library</a> and <a href="#realization-specialization-and-resources">realization</a></td></tr>
@@ -1233,6 +1234,137 @@ which it did not.</li>
 following a project through it. Start with
 <a href="#system-architecture">System architecture</a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="shors-algorithm-in-qleisli"><a class="header" href="#shors-algorithm-in-qleisli">Shor’s algorithm in Qleisli</a></h1>
+<p>Build a controlled operation, measure an order-finding register, and use the
+result to split a small composite number. The examples use the owners and
+measurement results from <a href="#measuring-your-first-qubit">Measuring your first qubit</a> and
+<a href="#building-a-bell-pair">Building a Bell pair</a>. The mathematical reference is
+Mathpedia’s <a href="https://math.jp/glossaries/vjKm1cbhjie1hz8OwN32">Shorのアルゴリズム (Shor’s algorithm)</a>.
+It derives the circuit, explains the continued-fraction step and analyzes the
+probability of success.</p>
+<h2 id="control-a-work-qubit"><a class="header" href="#control-a-work-qubit">Control a work qubit</a></h2>
+<p>Create a <code>controlled-x</code> directory and give it this <code>Qlirgo.toml</code>.</p>
+<pre><code class="language-toml">schema-version = 2
+
+[qrate]
+edition = "2026"
+</code></pre>
+<p>Save this program as <code>controlled-x/main.qli</code>.</p>
+<pre><code class="language-qli">use std::gate::x;
+use std::state::init0;
+
+observe fn main() -&gt; (Bit, Bit) {
+    let control = x(init0());
+    let work = init0();
+    let (control, work) = controlled(x)(control, work);
+    (measure_z(control), measure_z(work))
+}
+</code></pre>
+<p><code>controlled(x)</code> takes both owners and returns the updated pair. The two
+bindings on the left take ownership of those results. The first measurement
+returns the control bit. The other returns the work bit.</p>
+<pre><code class="language-sh">qleisli check controlled-x
+qleisli run controlled-x
+</code></pre>
+<p>The run reports <code>11</code> with probability one. Change the control preparation to
+<code>let control = init0();</code>, then check and run again. The result is <code>00</code>.</p>
+<h2 id="find-the-order-of-2-modulo-15"><a class="header" href="#find-the-order-of-2-modulo-15">Find the order of 2 modulo 15</a></h2>
+<p>Open the <a href="https://github.com/MGYamada/Qleisli/tree/main/examples/shor15_lesson">Shor 15 project</a>.
+The work register has type <code>Q&lt;Bits&lt;4&gt;&gt;</code> and starts at basis label 1.
+Its labels cycle through 1, 2, 4 and 8 under multiplication by 2 modulo 15.
+The order is four. Rotating the four wires moves each input bit to the next
+higher position and moves the highest bit to position zero. This implements
+multiplication by 2 modulo 15 on labels below 15 and fixes the padding
+label 15. The entire basis map is reversible.</p>
+<p>One phase bit controls <code>multiply_by_two</code>. The other controls its square
+through <code>power(multiply_by_two, 2)</code>. Each call returns the updated work owner.
+After both calls, <code>discard(work)</code> explicitly gives up that register.</p>
+<p>The example represents an eight-bit readout. On this prepared period-four
+input, higher controlled powers act as identity. The inverse Fourier
+transform puts weight only on multiples of 64. Apply <code>adjoint(qft2)</code> to the
+two active phase bits and put their measurements at positions six and seven.
+The six low output positions are zero. The shortcut uses the period-four
+input and its supported output subspace.</p>
+<pre><code class="language-sh">qleisli check examples/shor15_lesson
+qleisli run examples/shor15_lesson
+</code></pre>
+<p>Read the printed word from lowest to highest weight. The simulator reports
+each of the four outcomes at about 0.25.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Printed word</th><th>Integer y</th></tr>
+</thead>
+<tbody>
+<tr><td><code>00000000</code></td><td>0</td></tr>
+<tr><td><code>00000010</code></td><td>64</td></tr>
+<tr><td><code>00000001</code></td><td>128</td></tr>
+<tr><td><code>00000011</code></td><td>192</td></tr>
+</tbody>
+</table>
+</div>
+<p>The source returns the measurements. For example, <code>64/256 = 1/4</code> supplies a
+candidate denominator of four. Checking <code>2^4 mod 15 = 1</code> and taking <code>gcd(4−1,15)</code>
+gives 3. The <a href="https://github.com/MGYamada/Qleisli/blob/main/julia/examples/shor15.jl">independent Julia calculation</a>
+computes the same distribution with exact coefficients.</p>
+<h2 id="split-21-using-a-measured-word"><a class="header" href="#split-21-using-a-measured-word">Split 21 using a measured word</a></h2>
+<p>Use <code>N = 21</code>, base <code>a = 8</code>, and two phase bits, so <code>Q = 4</code>. Open the three
+checked projects in <a href="https://github.com/MGYamada/Qleisli/tree/main/examples/shor21">the Shor 21 exercise</a>.
+Run the phase project first.</p>
+<pre><code class="language-sh">qleisli check examples/shor21/phase
+qleisli run examples/shor21/phase
+qleisli sample examples/shor21/phase --shots=16 --seed=21
+</code></pre>
+<p>The work register has five bits. The permutation takes <code>z &lt; 21</code> to
+<code>8z mod 21</code> and fixes labels 21 through 31. The second controlled power is
+identity because <code>8² mod 21 = 1</code>. The source applies <code>qft2</code>, which has the
+positive Fourier sign. The occupied output labels are 0 and 2. The
+Fourier phase on each of those output labels is real, so the inverse
+sign gives the same result on this period-two input.</p>
+<p><code>run</code> prints <code>00</code> and <code>01</code> at about 0.5 each. <code>sample</code> gives a finite set
+of trials from that distribution. For the next step, use the displayed
+tuple order. <code>01</code> means <code>(0, 1)</code> and therefore <code>y = 2</code>.</p>
+<p>Put that pair in the last line of <code>examples/shor21/period/main.qli</code>.
+The helper <code>decode_le_bits</code> records the order explicitly. The convergent
+of <code>2/4</code> gives denominator 2. The program checks the even denominator with
+<code>std::classical::pow_mod</code> and returns the residue of the half-power with a
+validity Bit.</p>
+<pre><code class="language-sh">qleisli check examples/shor21/period
+qleisli run examples/shor21/period
+</code></pre>
+<p>The default input prints <code>010100010</code>. Read it in three groups
+<code>010 1 00010</code>. These are the candidate 2, its valid flag, and the
+half-power <code>x = 8</code>. A zero word gives no usable candidate.</p>
+<p>Put the flag and the five-bit half-power in
+<code>examples/shor21/factors/main.qli</code>. The last project tries
+<code>gcd(x−1,21)</code> and <code>gcd(x+1,21)</code>. For a square root of one modulo the odd
+number 21, the prime-power factors split between these two GCDs.
+The project accepts both proper divisors and returns the first divisor
+and its cofactor.</p>
+<pre><code class="language-sh">qleisli check examples/shor21/factors
+qleisli run examples/shor21/factors
+</code></pre>
+<p>The result <code>11110011000</code> reads as <code>1 11100 11000</code>, a success flag and
+the factors 7 and 3. A candidate of four passes the modular period
+check, but its half-power is one. The GCDs are 21 and 1, so the factor
+project reports failure for that input. The checked programs stay in
+three source projects so each stage fits the finite source expansion budget.</p>
+<h2 id="connect-the-exercise-to-the-general-algorithm"><a class="header" href="#connect-the-exercise-to-the-general-algorithm">Connect the exercise to the general algorithm</a></h2>
+<p>For a general integer, classical preprocessing can recognize primes,
+split even inputs and reduce perfect powers. For an odd composite input
+and a chosen base, a GCD with the input can already expose a factor.
+Otherwise prepare the phase register, apply the controlled powers of
+modular multiplication, apply the inverse Fourier transform, and measure.
+Read the candidate from a convergent, check the modular power and try the
+two GCDs. A trivial divisor or an inconclusive word calls for another
+reading or a different base. For a full prime factorization, repeat on
+each composite factor.</p>
+<p>The general precision condition is <code>Q &gt;= N²</code>. The smaller choice <code>Q = 4</code>
+in the exercise works because the order is two and divides four.
+Mathpedia’s <code>N = 21, a = 2, Q = 512</code> example gives a mathematical comparison.
+Its order is six. The peaks lie near multiples of <code>512/6</code> because six
+does not divide 512.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="system-architecture"><a class="header" href="#system-architecture">System architecture</a></h1>
 <p>In <a href="#working-with-the-tools">Working with the tools</a> every report named a separate
 checker executable. This chapter explains that design. It names the parts of
@@ -1604,14 +1736,14 @@ form. This holds even when the error is in an unused declaration.</li>
 definition is requested, the result is an eligibility failure with a
 location. The original body is not skipped, and the failure is not a
 fallback source approval.</li>
-<li>Both loaders add the seven ordinary source modules of the fixed registry and
+<li>Both loaders add the eight ordinary source modules of the fixed registry and
 validate its edition-2026 manifest. The bundled modules undergo the same
 common judgment as caller source.</li>
 <li>Each loader applies its byte policy to bundled bytes before copying or
 parsing. A module placed under <code>std::</code> is exempt from no check.</li>
-<li>The selected loader reserves all seven bundled module slots. It accepts 1
-through 57 supplied modules. <a href="#status-and-limits-4">Status and limits</a> gives
-its byte limits.</li>
+<li>The selected loader accepts 1 through 57 supplied modules in addition
+to the bundled modules. <a href="#status-and-limits-4">Status and limits</a> gives its
+byte limits.</li>
 </ul>
 <blockquote>
 <p><strong>Implementation note.</strong> <code>src/frontend/check.rs</code> and the modules under
@@ -3034,7 +3166,7 @@ concrete profiles and the proof status.</p>
 <tr><th>Limit</th><th>Value</th><th>Applies to</th></tr>
 </thead>
 <tbody>
-<tr><td>Supplied modules</td><td>1 through 57. The seven bundled modules count toward the 64-module ceiling.</td><td>Selected loader</td></tr>
+<tr><td>Supplied modules</td><td>1 through 57, in addition to the bundled modules.</td><td>Selected loader</td></tr>
 <tr><td>Source bytes</td><td>64 KiB for each module and 1 MiB in aggregate. The bundled modules count toward the aggregate.</td><td>Selected loader</td></tr>
 <tr><td>Tokens</td><td>10,000 non-EOF tokens</td><td>Selected loader</td></tr>
 <tr><td>Block-comment depth</td><td>64</td><td>Selected loader</td></tr>
@@ -6136,7 +6268,7 @@ effects.</li>
 <li>The common judgment covers every original declaration, owner rule, effect
 rule, capability, dependency and static branch. This includes private and
 unused declarations, both arms of a branch, the body of a loop with zero
-iterations and all seven ordinary bundled modules.</li>
+iterations and all eight ordinary bundled modules.</li>
 <li>The checker reports a source-semantic error before it decides whether the
 program is eligible for a concrete profile.</li>
 <li>An input that is a directory or a qrate and an input of explicit modules
@@ -12485,13 +12617,14 @@ identities, the 27-entry migration and the concrete profile limits.</p>
 after ordinary declarations and imports.</li>
 <li>A language primitive is not a standard-library export, and the primitives
 are not a prelude.</li>
-<li><code>std::quantum</code>, <code>std::observe</code>, <code>std::registers</code> and <code>std::classical</code> are
-retired without aliases.</li>
+<li>The former <code>std::quantum</code>, <code>std::observe</code> and <code>std::registers</code> imports
+have no aliases. Use the bare primitive <code>empty_bits()</code> for the former
+<code>std::classical::empty_bits</code> import.</li>
 <li>Ordinary standard-library modules have no primitive privilege.</li>
 </ul>
 <h2 id="inventory"><a class="header" href="#inventory">Inventory</a></h2>
-<p>The standard library has 7 bundled ordinary modules. They expose 25 public
-definitions and 6 transparent prelude reexports, and they contain 4 private
+<p>The standard library has 8 bundled ordinary modules. They expose 29 public
+definitions and 6 transparent prelude reexports, and they contain 16 private
 helpers.</p>
 <div class="table-wrapper">
 <table>
@@ -12499,6 +12632,7 @@ helpers.</p>
 <tr><th>Module</th><th>Public definitions</th><th>Private helpers</th></tr>
 </thead>
 <tbody>
+<tr><td><code>std::classical</code></td><td>4: <code>decode_le_bits</code>, <code>continued_fraction_candidates</code>, <code>pow_mod</code>, <code>gcd</code></td><td>12 helpers for finite word operations</td></tr>
 <tr><td><code>std::transform</code></td><td>4: <code>hadamard2</code>, <code>qft</code>, <code>qft2</code>, <code>qft3</code></td><td><code>phase_gradient</code>, a sized phase provider</td></tr>
 <tr><td><code>std::reflection</code></td><td>1: <code>reflect_uniform2</code></td><td><code>nonzero2</code>, a classical predicate</td></tr>
 <tr><td><code>std::measurement</code></td><td>3: <code>measure_x</code>, <code>measure_z2</code>, <code>parity_zz</code></td><td>None</td></tr>
@@ -12561,6 +12695,30 @@ Delete its imports and use the ordinary Bit operators.</p>
 with <code>let</code> before applying the operator. Both maps are noninjective on the
 product domain. The <code>basis</code> expression, <code>Basis</code> constraint and separate
 coherent access and injectivity checks retain their existing contracts.</p>
+<h3 id="stdclassical"><a class="header" href="#stdclassical"><code>std::classical</code></a></h3>
+<p>A five-bit word in this interface is the product
+<code>(Bit, Bit, Bit, Bit, Bit)</code> in increasing order of bit weight. The first
+coordinate has weight one. The functions take and return ordinary values
+and execute without quantum owners or observation.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Path</th><th>Interface and contract</th></tr>
+</thead>
+<tbody>
+<tr><td><code>std::classical::decode_le_bits</code></td><td>Extend a two-Bit measurement pair to a five-bit word by appending three zero high bits. The tuple <code>(0, 1)</code> represents 2.</td></tr>
+<tr><td><code>std::classical::continued_fraction_candidates</code></td><td>Take five-bit words <code>(y, size, bound)</code>. When <code>0 &lt; y &lt; size &lt;= 4</code>, return the convergent denominators of the regular continued fraction of <code>y/size</code> in order, with three result slots. Each absent denominator or denominator above the inclusive bound is zero. Other fractions return zeros.</td></tr>
+<tr><td><code>std::classical::pow_mod</code></td><td>Take static <code>base &lt;= 31</code> and <code>1 &lt;= modulus &lt;= 31</code>, and a three-Bit exponent <code>k</code>. Return a validity Bit followed by the exact residues of <code>base^k</code> and <code>base^floor(k/2)</code>. For <code>k &gt; 4</code> the validity Bit and both residues are zero.</td></tr>
+<tr><td><code>std::classical::gcd</code></td><td>Take a five-bit word and static <code>v &lt;= 31</code>. Return their unsigned greatest common divisor. Two zero arguments yield zero.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The continued fraction starts with the denominator of <code>0/1</code>. Divide
+<code>size</code> by <code>y</code> for the next denominator. With these small inputs any
+nonzero remainder is one, so the last convergent has denominator <code>size</code>.
+Every modular sum retains its carry until reduction. The greatest common
+divisor uses seven Euclidean steps and returns the first operand after
+the second becomes zero.</p>
 <h3 id="stdtransform"><a class="header" href="#stdtransform"><code>std::transform</code></a></h3>
 <div class="table-wrapper">
 <table>
@@ -20237,16 +20395,18 @@ model.</li>
 <p>The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.</p>
-<p>The <strong>bundled library</strong> is the set of seven ordinary source modules that the
-compiler embeds under <code>std::</code>. It has 25 public definitions, six transparent
-prelude reexports and four private helpers. The helpers serve reflection,
-parameterized phase, the Fourier phase gradient and packed CNOT.</p>
+<p>The <strong>bundled library</strong> is the set of eight ordinary source modules that the
+compiler embeds under <code>std::</code>. It has 29 public definitions, six transparent
+prelude reexports and sixteen private helpers. The helpers serve finite
+word arithmetic, reflection, parameterized phase, the Fourier phase gradient
+and packed CNOT.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Module and source</th><th>Public definitions</th><th>Contract provenance</th></tr>
 </thead>
 <tbody>
+<tr><td><code>std::classical</code>, <code>stdlib/src/classical.qli</code></td><td><code>decode_le_bits</code>, <code>continued_fraction_candidates</code>, <code>pow_mod</code>, <code>gcd</code></td><td>Bounded unsigned arithmetic on ordinary Bit products, with explicit low-bit-first order and modulus and exponent bounds.</td></tr>
 <tr><td><code>std::transform</code>, <code>stdlib/src/transform.qli</code></td><td><code>hadamard2</code>, <code>qft</code>, <code>qft2</code>, <code>qft3</code></td><td>Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters.</td></tr>
 <tr><td><code>std::reflection</code>, <code>stdlib/src/reflection.qli</code></td><td><code>reflect_uniform2</code></td><td>Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private <code>nonzero2</code> is a normal basis helper. Hadamard comes from ordinary transform source.</td></tr>
 <tr><td><code>std::gate</code>, <code>stdlib/src/gate.qli</code></td><td><code>id</code>, <code>t</code>, <code>s</code>, <code>sdg</code>, <code>tdg</code>, <code>z</code>, <code>x</code>, <code>controlled_phase</code>, <code>cnot</code>, <code>toffoli</code>, <code>swap</code></td><td>Ordinary phase-fixed gates. T applies <code>phase[1,3]</code> to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee.</td></tr>
@@ -20266,6 +20426,9 @@ loads a project from its source root. The <strong>selected loader</strong> loads
 that are supplied to it explicitly.</p>
 <p>Rules:</p>
 <ul>
+<li>A source audit of the exact shipped std manifest and its root
+<code>classical.qli</code> checks the filesystem copy with local provenance.
+The bundled module comes from the compiler’s immutable registry.</li>
 <li>A bundled module receives the common checks: the declaration, type, owner,
 access, dependency and effect checks. It has no compiler-import exception.</li>
 <li>Concrete materialization and native checking occur under the scope of the
@@ -20603,8 +20766,8 @@ are not a complete semantic normal form or a general phase-domain theorem.</li>
 type nodes or more than 64 levels (<code>limit</code>).</li>
 <li>Aggregate type, width, depth, work and native limits also apply.</li>
 <li>A refusal of an adapter never retries through a retired route.</li>
-<li>The selected loader reserves all seven bundled module slots and counts
-their bytes toward its aggregate limit. The finite loader has separate
+<li>The selected loader counts bundled source bytes toward its aggregate
+limit. The finite loader has separate
 bounded and explicit legacy byte policies and local limits on filesystem
 discovery.</li>
 <li>In v0.3.1, the standard library provides the canonical sized

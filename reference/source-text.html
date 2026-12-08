@@ -37,10 +37,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-274fb32f.js";
+            window.path_to_searchindex_js = "../searchindex-7e19801e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-9254ce7e.js"></script>
+        <script src="../toc-7c4c0a5e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -243,14 +243,14 @@ form. This holds even when the error is in an unused declaration.</li>
 definition is requested, the result is an eligibility failure with a
 location. The original body is not skipped, and the failure is not a
 fallback source approval.</li>
-<li>Both loaders add the seven ordinary source modules of the fixed registry and
+<li>Both loaders add the eight ordinary source modules of the fixed registry and
 validate its edition-2026 manifest. The bundled modules undergo the same
 common judgment as caller source.</li>
 <li>Each loader applies its byte policy to bundled bytes before copying or
 parsing. A module placed under <code>std::</code> is exempt from no check.</li>
-<li>The selected loader reserves all seven bundled module slots. It accepts 1
-through 57 supplied modules. <a href="#status-and-limits">Status and limits</a> gives
-its byte limits.</li>
+<li>The selected loader accepts 1 through 57 supplied modules in addition
+to the bundled modules. <a href="#status-and-limits">Status and limits</a> gives its
+byte limits.</li>
 </ul>
 <blockquote>
 <p><strong>Implementation note.</strong> <code>src/frontend/check.rs</code> and the modules under
@@ -1673,7 +1673,7 @@ concrete profiles and the proof status.</p>
 <tr><th>Limit</th><th>Value</th><th>Applies to</th></tr>
 </thead>
 <tbody>
-<tr><td>Supplied modules</td><td>1 through 57. The seven bundled modules count toward the 64-module ceiling.</td><td>Selected loader</td></tr>
+<tr><td>Supplied modules</td><td>1 through 57, in addition to the bundled modules.</td><td>Selected loader</td></tr>
 <tr><td>Source bytes</td><td>64 KiB for each module and 1 MiB in aggregate. The bundled modules count toward the aggregate.</td><td>Selected loader</td></tr>
 <tr><td>Tokens</td><td>10,000 non-EOF tokens</td><td>Selected loader</td></tr>
 <tr><td>Block-comment depth</td><td>64</td><td>Selected loader</td></tr>

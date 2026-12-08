@@ -37,10 +37,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-274fb32f.js";
+            window.path_to_searchindex_js = "../searchindex-7e19801e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-9254ce7e.js"></script>
+        <script src="../toc-7c4c0a5e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -728,16 +728,18 @@ model.</li>
 <p>The library that comes with the compiler is ordinary source. This section
 lists its modules and gives the rules by which the imports of a program
 resolve.</p>
-<p>The <strong>bundled library</strong> is the set of seven ordinary source modules that the
-compiler embeds under <code>std::</code>. It has 25 public definitions, six transparent
-prelude reexports and four private helpers. The helpers serve reflection,
-parameterized phase, the Fourier phase gradient and packed CNOT.</p>
+<p>The <strong>bundled library</strong> is the set of eight ordinary source modules that the
+compiler embeds under <code>std::</code>. It has 29 public definitions, six transparent
+prelude reexports and sixteen private helpers. The helpers serve finite
+word arithmetic, reflection, parameterized phase, the Fourier phase gradient
+and packed CNOT.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Module and source</th><th>Public definitions</th><th>Contract provenance</th></tr>
 </thead>
 <tbody>
+<tr><td><code>std::classical</code>, <code>stdlib/src/classical.qli</code></td><td><code>decode_le_bits</code>, <code>continued_fraction_candidates</code>, <code>pow_mod</code>, <code>gcd</code></td><td>Bounded unsigned arithmetic on ordinary Bit products, with explicit low-bit-first order and modulus and exponent bounds.</td></tr>
 <tr><td><code>std::transform</code>, <code>stdlib/src/transform.qli</code></td><td><code>hadamard2</code>, <code>qft</code>, <code>qft2</code>, <code>qft3</code></td><td>Ordered H tensor H and the size-parameterized positive Fourier operator. The first axis is least significant and the output reversal is included. The fixed tuple forms delegate through ordinary owner adapters.</td></tr>
 <tr><td><code>std::reflection</code>, <code>stdlib/src/reflection.qli</code></td><td><code>reflect_uniform2</code></td><td>Phase-fixed reflection about the uniform state, with exact cleanup of the computed auxiliary. The private <code>nonzero2</code> is a normal basis helper. Hadamard comes from ordinary transform source.</td></tr>
 <tr><td><code>std::gate</code>, <code>stdlib/src/gate.qli</code></td><td><code>id</code>, <code>t</code>, <code>s</code>, <code>sdg</code>, <code>tdg</code>, <code>z</code>, <code>x</code>, <code>controlled_phase</code>, <code>cnot</code>, <code>toffoli</code>, <code>swap</code></td><td>Ordinary phase-fixed gates. T applies <code>phase[1,3]</code> to its Bit owner. The phase, Pauli and controlled gates derive through ordinary providers. The Bit SWAP uses three CNOTs. No library definition grants primitive authority or a target-cost guarantee.</td></tr>
@@ -757,6 +759,9 @@ loads a project from its source root. The <strong>selected loader</strong> loads
 that are supplied to it explicitly.</p>
 <p>Rules:</p>
 <ul>
+<li>A source audit of the exact shipped std manifest and its root
+<code>classical.qli</code> checks the filesystem copy with local provenance.
+The bundled module comes from the compiler’s immutable registry.</li>
 <li>A bundled module receives the common checks: the declaration, type, owner,
 access, dependency and effect checks. It has no compiler-import exception.</li>
 <li>Concrete materialization and native checking occur under the scope of the
@@ -1094,8 +1099,8 @@ are not a complete semantic normal form or a general phase-domain theorem.</li>
 type nodes or more than 64 levels (<code>limit</code>).</li>
 <li>Aggregate type, width, depth, work and native limits also apply.</li>
 <li>A refusal of an adapter never retries through a retired route.</li>
-<li>The selected loader reserves all seven bundled module slots and counts
-their bytes toward its aggregate limit. The finite loader has separate
+<li>The selected loader counts bundled source bytes toward its aggregate
+limit. The finite loader has separate
 bounded and explicit legacy byte policies and local limits on filesystem
 discovery.</li>
 <li>In v0.3.1, the standard library provides the canonical sized

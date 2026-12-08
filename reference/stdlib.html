@@ -37,10 +37,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-274fb32f.js";
+            window.path_to_searchindex_js = "../searchindex-7e19801e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-9254ce7e.js"></script>
+        <script src="../toc-7c4c0a5e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -340,13 +340,14 @@ identities, the 27-entry migration and the concrete profile limits.</p>
 after ordinary declarations and imports.</li>
 <li>A language primitive is not a standard-library export, and the primitives
 are not a prelude.</li>
-<li><code>std::quantum</code>, <code>std::observe</code>, <code>std::registers</code> and <code>std::classical</code> are
-retired without aliases.</li>
+<li>The former <code>std::quantum</code>, <code>std::observe</code> and <code>std::registers</code> imports
+have no aliases. Use the bare primitive <code>empty_bits()</code> for the former
+<code>std::classical::empty_bits</code> import.</li>
 <li>Ordinary standard-library modules have no primitive privilege.</li>
 </ul>
 <h2 id="inventory"><a class="header" href="#inventory">Inventory</a></h2>
-<p>The standard library has 7 bundled ordinary modules. They expose 25 public
-definitions and 6 transparent prelude reexports, and they contain 4 private
+<p>The standard library has 8 bundled ordinary modules. They expose 29 public
+definitions and 6 transparent prelude reexports, and they contain 16 private
 helpers.</p>
 <div class="table-wrapper">
 <table>
@@ -354,6 +355,7 @@ helpers.</p>
 <tr><th>Module</th><th>Public definitions</th><th>Private helpers</th></tr>
 </thead>
 <tbody>
+<tr><td><code>std::classical</code></td><td>4: <code>decode_le_bits</code>, <code>continued_fraction_candidates</code>, <code>pow_mod</code>, <code>gcd</code></td><td>12 helpers for finite word operations</td></tr>
 <tr><td><code>std::transform</code></td><td>4: <code>hadamard2</code>, <code>qft</code>, <code>qft2</code>, <code>qft3</code></td><td><code>phase_gradient</code>, a sized phase provider</td></tr>
 <tr><td><code>std::reflection</code></td><td>1: <code>reflect_uniform2</code></td><td><code>nonzero2</code>, a classical predicate</td></tr>
 <tr><td><code>std::measurement</code></td><td>3: <code>measure_x</code>, <code>measure_z2</code>, <code>parity_zz</code></td><td>None</td></tr>
@@ -416,6 +418,30 @@ Delete its imports and use the ordinary Bit operators.</p>
 with <code>let</code> before applying the operator. Both maps are noninjective on the
 product domain. The <code>basis</code> expression, <code>Basis</code> constraint and separate
 coherent access and injectivity checks retain their existing contracts.</p>
+<h3 id="stdclassical"><a class="header" href="#stdclassical"><code>std::classical</code></a></h3>
+<p>A five-bit word in this interface is the product
+<code>(Bit, Bit, Bit, Bit, Bit)</code> in increasing order of bit weight. The first
+coordinate has weight one. The functions take and return ordinary values
+and execute without quantum owners or observation.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Path</th><th>Interface and contract</th></tr>
+</thead>
+<tbody>
+<tr><td><code>std::classical::decode_le_bits</code></td><td>Extend a two-Bit measurement pair to a five-bit word by appending three zero high bits. The tuple <code>(0, 1)</code> represents 2.</td></tr>
+<tr><td><code>std::classical::continued_fraction_candidates</code></td><td>Take five-bit words <code>(y, size, bound)</code>. When <code>0 &lt; y &lt; size &lt;= 4</code>, return the convergent denominators of the regular continued fraction of <code>y/size</code> in order, with three result slots. Each absent denominator or denominator above the inclusive bound is zero. Other fractions return zeros.</td></tr>
+<tr><td><code>std::classical::pow_mod</code></td><td>Take static <code>base &lt;= 31</code> and <code>1 &lt;= modulus &lt;= 31</code>, and a three-Bit exponent <code>k</code>. Return a validity Bit followed by the exact residues of <code>base^k</code> and <code>base^floor(k/2)</code>. For <code>k &gt; 4</code> the validity Bit and both residues are zero.</td></tr>
+<tr><td><code>std::classical::gcd</code></td><td>Take a five-bit word and static <code>v &lt;= 31</code>. Return their unsigned greatest common divisor. Two zero arguments yield zero.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The continued fraction starts with the denominator of <code>0/1</code>. Divide
+<code>size</code> by <code>y</code> for the next denominator. With these small inputs any
+nonzero remainder is one, so the last convergent has denominator <code>size</code>.
+Every modular sum retains its carry until reduction. The greatest common
+divisor uses seven Euclidean steps and returns the first operand after
+the second becomes zero.</p>
 <h3 id="stdtransform"><a class="header" href="#stdtransform"><code>std::transform</code></a></h3>
 <div class="table-wrapper">
 <table>
