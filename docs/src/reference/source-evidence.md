@@ -17,6 +17,14 @@ selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request's digest identifies its exact
 bytes. A separate derivation establishes the source judgment.
 
+The mixed runtime root is the first route to use the stage 2 identity
+transport. Its `finite-runtime-root-evidence-v1` view binds the original QIRF
+and typed request bytes. The compared graph includes the exact source table
+and dependency evidence, and the request includes the selected declaration
+and ordered Basis and Nat actuals. Native rechecking uses the same view.
+The mixed runtime boundary refuses the previous view without the two digests.
+The full obligation DAG and typed refusal locator are pending.
+
 The required set is the union of the rows below that apply to the declared
 source and profile. It is derived from the original declarations, declared
 contracts and closed subjects, independently of the producer's choice of

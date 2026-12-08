@@ -821,7 +821,10 @@ Rules:
 - Observation stays Observe, and a Unitary label requires equal logical
   dimensions.
 - The six-bit dense component limit and the work limits apply.
-- QLV3/QDV compares the complete request and the actual retained graph.
+- QLV3 uses the `finite-runtime-root-evidence-v1` QDV view. In order, it
+  compares a SHA-256 digest of the original QIRF bytes, a SHA-256 digest of
+  the original request bytes, the actual retained graph and all typed request
+  fields. Lean derives both digests from the independently checked bytes.
 - The native decision is execution-only. Inspection and caller scopes refuse.
 - Original parameters prevent closed execution even at zero physical width.
 - Portable export cannot erase the metadata of

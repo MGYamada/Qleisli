@@ -2,6 +2,7 @@ import Protocol.RuntimeRoot
 import Protocol.ExecutionView.CheckedOrdinaryRoot
 import Protocol.ExecutionView.Graph
 import Protocol.ExecutionView.Packet
+import Protocol.RequestDigest
 import QleisliKernel.Raw.ObservationOwnership
 import QleisliKernel.Raw.ObservationScope
 
@@ -44,7 +45,10 @@ def requestDescription (request : Qirf.RuntimeFamily.Request) : Finite.WorkM (Li
 
 def description (checked : Checked) : Finite.WorkM Value := do
   let graph ← FiniteView.graph checked.artifact checked.result.root
-  return record "finite-runtime-root-v2" (graph :: (← requestDescription checked.request))
+  let request ← requestDescription checked.request
+  return record "finite-runtime-root-evidence-v1"
+    ([.text (RequestDigest.sha256 checked.body),
+      .text (RequestDigest.sha256 checked.requestBytes),graph] ++ request)
 
 def check (bytes supplied : ByteArray) : CheckM Checked := do
   guard (framed supplied) .invalidView

@@ -34,7 +34,15 @@ impl Kernel {
             derived_effect,
             output_ports,
         };
-        let graph = runtime_root::complete(prepared.graph(), &request)?;
+        let graph = runtime_root::complete_bound(
+            prepared.graph(),
+            &request,
+            subject.artifact(),
+            subject
+                .request
+                .as_deref()
+                .expect("original runtime request"),
+        )?;
         let native = Self::submit_subject(
             subject,
             "--runtime-root-check",

@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Bind mixed runtime root views to the exact artifact and request bytes
+  alongside the existing typed source and dependency graph (#629).
 - Add bounded classical word arithmetic and the checked Shor 21
   order-finding and factor recovery examples (#853).
 - Add the intermediate Shor lesson, checked Shor 15 readout, and a
