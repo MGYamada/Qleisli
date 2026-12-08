@@ -2,7 +2,7 @@
 
 [Introduction](introduction.md)
 
-# Learning Qleisli
+# Beginner
 
 - [Installing Qleisli](learn/install.md)
 - [Measuring your first qubit](learn/first-qubit.md)
@@ -15,14 +15,16 @@
 - [Stating what an operation means](learn/contracts.md)
 - [Working with the tools](learn/tools.md)
 
-# How Qleisli works
+# Intermediate
+
+- [Shor's algorithm in Qleisli](learn/shor.md)
+
+# Reference
 
 - [System architecture](architecture/system.md)
 - [Compiler architecture](architecture/compiler.md)
 - [Verifier architecture](architecture/verifier.md)
 - [Rust core crate map](architecture/rust-crates.md)
-
-# Language Reference
 
 - [Source text and lexical boundary](reference/source-text.md)
 - [Diagnostics and recovery](reference/diagnostics.md)
@@ -38,16 +40,10 @@
 - [Standard-library semantic namespaces](reference/stdlib.md)
 - [Realization, specialization and resources](reference/realization.md)
 
-# Design history
-
 - [Type foundation and common frontend](design/type-foundation.md)
 - [Operations, meanings and capabilities](design/operations.md)
 
-# Roadmap
-
 - [V1 algorithm goals](imaginary-v1/index.md)
-
-# Constitutional authority
 
 - [Ratification and initial appointment](design/ratification.md)
 - [Authority hierarchy](reference/authority.md)
@@ -58,8 +54,6 @@
 - [Canonical execution-view encoding](reference/execution-view.md)
 - [Primitive boundary and admission](reference/primitive-boundary.md)
 - [Initial scoped QS guarantees](design/initial-guarantees.md)
-
-# Contributing
 
 - [Rule-of-law governance](reference/governance.md)
 - [Project name and pronunciation](reference/project-identity.md)

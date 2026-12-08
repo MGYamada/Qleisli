@@ -1,0 +1,33 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/shor21-classical-v032/attempt-01",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-08T10:39:37.435210+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "limit",
+        "severity": "error",
+        "message": "source expansion exceeds the project-wide work limit of 1000000 while checking arithmetic::nonzero; 1000000 units used, 1 requested at arithmetic:14:23; each declaration is checked and each call is expanded separately",
+        "primary": {
+          "path": "arithmetic.qli",
+          "start": 480,
+          "end": 594,
+          "line": 13,
+          "column": 1
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  },
+  "stderr": ""
+}

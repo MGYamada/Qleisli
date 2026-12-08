@@ -1,0 +1,159 @@
+//! Small exact classical arithmetic for two-bit order-finding measurements.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+
+classical fn components(word: Bits<5>) -> (Bit, Bit, Bit, Bit, Bit) {
+    (word[0], word[1], word[2], word[3], word[4])
+}
+
+fn word(b0: Bit, b1: Bit, b2: Bit, b3: Bit, b4: Bit) -> Bits<5> {
+    prepend_bit[4](b0, prepend_bit[3](b1, prepend_bit[2](b2,
+        prepend_bit[1](b3, prepend_bit[0](b4, empty_bits())))))
+}
+
+classical fn nonzero(w: Bits<5>) -> Bit {
+    not (not w[0] and not w[1] and not w[2] and not w[3] and not w[4])
+}
+
+classical fn select_bit(take: Bit, yes: Bit, no: Bit) -> Bit {
+    no xor (take and (yes xor no))
+}
+
+fn select_word(take: Bit, yes: Bits<5>, no: Bits<5>) -> Bits<5> {
+    let (y0, y1, y2, y3, y4) = components(yes);
+    let (n0, n1, n2, n3, n4) = components(no);
+    word(select_bit(take, y0, n0), select_bit(take, y1, n1), select_bit(take, y2, n2),
+         select_bit(take, y3, n3), select_bit(take, y4, n4))
+}
+
+classical fn full_adder(a: Bit, b: Bit, carry: Bit) -> (Bit, Bit) {
+    (a xor b xor carry, (a and b) xor ((a xor b) and carry))
+}
+
+fn add_with_carry(a: Bits<5>, b: Bits<5>, carry: Bit) -> (Bits<5>, Bit) {
+    let (a0, a1, a2, a3, a4) = components(a);
+    let (b0, b1, b2, b3, b4) = components(b);
+    let (s0, c1) = full_adder(a0, b0, carry);
+    let (s1, c2) = full_adder(a1, b1, c1);
+    let (s2, c3) = full_adder(a2, b2, c2);
+    let (s3, c4) = full_adder(a3, b3, c3);
+    let (s4, c5) = full_adder(a4, b4, c4);
+    (word(s0, s1, s2, s3, s4), c5)
+}
+
+fn add(a: Bits<5>, b: Bits<5>) -> Bits<5> {
+    let (sum, _) = add_with_carry(a, b, 0);
+    sum
+}
+
+fn subtract(a: Bits<5>, b: Bits<5>) -> (Bits<5>, Bit) {
+    let (b0, b1, b2, b3, b4) = components(b);
+    add_with_carry(a, word(not b0, not b1, not b2, not b3, not b4), 1)
+}
+
+fn divide_step(remainder: Bits<5>, bit: Bit, divisor: Bits<5>) -> (Bits<5>, Bit) {
+    let (r0, r1, r2, r3, r4) = components(remainder);
+    let shifted = word(bit, r0, r1, r2, r3);
+    let (reduced, enough) = subtract(shifted, divisor);
+    let take = not (not r4 and not enough);
+    (select_word(take, reduced, shifted), take)
+}
+
+fn quotient_remainder(dividend: Bits<5>, divisor: Bits<5>) -> (Bits<5>, Bits<5>) {
+    let (a0, a1, a2, a3, a4) = components(dividend);
+    let (r4, q4) = divide_step(word(0, 0, 0, 0, 0), a4, divisor);
+    let (r3, q3) = divide_step(r4, a3, divisor);
+    let (r2, q2) = divide_step(r3, a2, divisor);
+    let (r1, q1) = divide_step(r2, a1, divisor);
+    let (remainder, q0) = divide_step(r1, a0, divisor);
+    (word(q0, q1, q2, q3, q4), remainder)
+}
+
+fn add_mod(a: Bits<5>, b: Bits<5>, modulus: Bits<5>) -> Bits<5> {
+    let (sum, carry) = add_with_carry(a, b, 0);
+    let (reduced, enough) = subtract(sum, modulus);
+    select_word(not (not carry and not enough), reduced, sum)
+}
+
+fn multiply_mod(a: Bits<5>, b: Bits<5>, modulus: Bits<5>) -> Bits<5> {
+    let (product, _, _) = for static step in 0..5 carry (product, term, rest) =
+            (word(0, 0, 0, 0, 0), a, b) {
+        let (b0, b1, b2, b3, b4) = components(rest);
+        let product = select_word(b0, add_mod(product, term, modulus), product);
+        let term = if static step < 4 { add_mod(term, term, modulus) } else { term };
+        yield (product, term, word(b1, b2, b3, b4, 0));
+    };
+    product
+}
+
+/// Decode two measurement bits in low-bit-first order into a five-bit word.
+pub unitary fn decode_le_bits((low, high): (Bit, Bit)) -> Bits<5> {
+    word(low, high, 0, 0, 0)
+}
+
+fn convergent(a: Bits<5>, b: Bits<5>, older: Bits<5>, previous: Bits<5>, bound: Bits<5>)
+        -> ((Bits<5>, Bits<5>), (Bits<5>, Bits<5>), Bits<5>) {
+    let zero = word(0, 0, 0, 0, 0);
+    if nonzero(b) {
+        let (digit, remainder) = quotient_remainder(a, b);
+        // Each denominator is at most the original Q, so reducing the
+        // intermediate product modulo 16 does not change its value.
+        let denominator = add(multiply_mod(previous, digit, word(0, 0, 0, 0, 1)), older);
+        let (_, within_bound) = subtract(bound, denominator);
+        ((b, remainder), (previous, denominator), select_word(within_bound, denominator, zero))
+    } else {
+        ((a, b), (older, previous), zero)
+    }
+}
+
+/// Return convergent denominators in order, with zero in absent slots.
+/// The supported fraction has 0 < y <= 3 and y < size <= 7. Use an inclusive
+/// denominator bound. Other fractions return four zero slots.
+pub unitary fn continued_fraction_candidates(y: Bits<5>, size: Bits<5>, bound: Bits<5>)
+        -> ((Bits<5>, Bits<5>), (Bits<5>, Bits<5>)) {
+    let zero = word(0, 0, 0, 0, 0);
+    let one = word(1, 0, 0, 0, 0);
+    let (_, y_in_range) = subtract(word(1, 1, 0, 0, 0), y);
+    let (_, size_in_range) = subtract(word(1, 1, 1, 0, 0), size);
+    let (_, y_at_least_size) = subtract(y, size);
+    if nonzero(y) and y_in_range and size_in_range and not y_at_least_size {
+        let ((a, b), (p, q), c0) = convergent(y, size, one, zero, bound);
+        let ((a, b), (p, q), c1) = convergent(a, b, p, q, bound);
+        let ((a, b), (p, q), c2) = convergent(a, b, p, q, bound);
+        let (_, _, c3) = convergent(a, b, p, q, bound);
+        ((c0, c1), (c2, c3))
+    } else {
+        ((zero, zero), (zero, zero))
+    }
+}
+
+/// Return (1, base^exponent mod modulus) for a nonzero five-bit modulus.
+/// A zero modulus returns (0, zero). Carry bits survive until reduction.
+pub unitary fn pow_mod(base: Bits<5>, exponent: Bits<5>, modulus: Bits<5>) -> (Bit, Bits<5>) {
+    if nonzero(modulus) {
+        let (_, base) = quotient_remainder(base, modulus);
+        let (_, one) = quotient_remainder(word(1, 0, 0, 0, 0), modulus);
+        let (result, _, _) = for static step in 0..5 carry (result, term, rest) =
+                (one, base, exponent) {
+            let (e0, e1, e2, e3, e4) = components(rest);
+            let result = select_word(e0, multiply_mod(result, term, modulus), result);
+            let term = if static step < 4 { multiply_mod(term, term, modulus) } else { term };
+            yield (result, term, word(e1, e2, e3, e4, 0));
+        };
+        (1, result)
+    } else {
+        (0, word(0, 0, 0, 0, 0))
+    }
+}
+
+/// Compute the unsigned greatest common divisor, including gcd(0, 0) = 0.
+pub unitary fn gcd(u: Bits<5>, v: Bits<5>) -> Bits<5> {
+    let (result, _) = for static step in 0..8 carry (a, b) = (u, v) {
+        yield if nonzero(b) {
+            let (_, remainder) = quotient_remainder(a, b);
+            (b, remainder)
+        } else {
+            (a, b)
+        };
+    };
+    result
+}

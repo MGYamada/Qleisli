@@ -49,6 +49,11 @@ impl BundledRegistry {
     pub fn sources() -> &'static [BundledSource] {
         static SOURCES: &[BundledSource] = &[
             BundledSource {
+                name: "std::classical",
+                path: "<bundled>/std/classical.qli",
+                text: include_str!("../../stdlib/src/classical.qli"),
+            },
+            BundledSource {
                 name: "std::gate",
                 path: "<bundled>/std/gate.qli",
                 text: include_str!("../../stdlib/src/gate.qli"),

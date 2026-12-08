@@ -41,7 +41,7 @@ Rules:
 - The common judgment covers every original declaration, owner rule, effect
   rule, capability, dependency and static branch. This includes private and
   unused declarations, both arms of a branch, the body of a loop with zero
-  iterations and all seven ordinary bundled modules.
+  iterations and all eight ordinary bundled modules.
 - The checker reports a source-semantic error before it decides whether the
   program is eligible for a concrete profile.
 - An input that is a directory or a qrate and an input of explicit modules

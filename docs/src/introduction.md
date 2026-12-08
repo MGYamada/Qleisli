@@ -24,10 +24,7 @@ You will meet three ideas again and again in this book.
 
 ## How to use this book
 
-Read the first two parts in order. Each chapter builds on the projects and
-the vocabulary of the chapters before it.
-
-**Learning Qleisli** is a course of nine lessons. If you can read a function
+**Beginner** is a course of nine lessons. If you can read a function
 and use a terminal, start with [Measuring your first qubit](learn/first-qubit.md).
 You'll meet the quantum operations as you use them. Each lesson tells you
 which file to open, asks you to predict a result, and lets you run the
@@ -45,15 +42,18 @@ program to check.
 | [Stating what an operation means](learn/contracts.md) | A meaning, two implementations and a caller that accepts either |
 | [Working with the tools](learn/tools.md) | Every `qleisli` command you need, on the projects you built |
 
-**How Qleisli works** follows one of your projects through the implementation.
+**Intermediate** applies that material to
+[Shor's algorithm](learn/shor.md). You start with a controlled gate, run
+order finding, and recover factors from a measured word.
+
+Use **Reference** whenever you need a language rule, an API, or an
+explanation of the implementation.
 [System architecture](architecture/system.md) names the parts.
 [Compiler architecture](architecture/compiler.md) shows where the diagnostics
 you repaired come from. [Verifier architecture](architecture/verifier.md)
 explains what an accepted check establishes and what it leaves open.
 
-The other parts are for looking things up.
-
-| Part | Content |
+| Reference topic | Content |
 | --- | --- |
 | Language Reference | The rules of the language, from [source text](reference/source-text.md) and [types](reference/type-model.md) to the [standard library](reference/stdlib.md) and [realization](reference/realization.md) |
 | Design history | The decisions arising from two retired design packets and the proposals that were never adopted |

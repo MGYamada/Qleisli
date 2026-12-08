@@ -23,10 +23,10 @@ The [canonical-version Reference](../../docs/src/reference/stdlib.md#canonical-d
 explains the remaining qargo pairing/record, stale-content identity and
 [#255](https://github.com/MGYamada/Qleisli/issues/255) edition-binding gaps.
 
-The compiler embeds seven ordinary [source modules](../src). They comprise
+The compiler embeds eight ordinary [source modules](../src). They comprise
 `std::transform`, `std::reflection`, `std::measurement`, `std::gate`,
-`std::structure`, `std::state` and `std::prelude`, with twenty-five public
-definitions and four private helpers. Their edition manifest is
+`std::structure`, `std::state`, `std::classical` and `std::prelude`, with
+twenty-nine public definitions. Their edition manifest is
 embedded in the distribution too. It reads no installed qargo executable to use
 them. Their mathematical admission rules, exact contracts and path migration
 are specified by the [stdlib Reference](../../docs/src/reference/stdlib.md);

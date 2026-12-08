@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add bounded classical word arithmetic and the checked Shor 21
+  order-finding and factor recovery examples (#853).
+- Add the intermediate Shor lesson, checked Shor 15 readout, and a
+  dedicated Reference part in the Book (#846).
+
 - Complete the six bounded exact Julia algorithm references and integrate
   their deterministic regressions into the Julia checks (#473).
 

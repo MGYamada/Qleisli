@@ -39,6 +39,20 @@ class AuthoringRecords(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             self.check()
 
+    def test_project_manifest_hashes_are_checked_for_both_path_forms(self):
+        payload = b'schema-version = 2\n[qrate]\nedition = "2026"\n'
+        project = self.root / "attempt-01/Qlirgo.toml"
+        project.write_bytes(payload)
+        for name in ("Qlirgo.toml", "attempt-01/Qlirgo.toml"):
+            self.data["attempts"][0]["manifest_sha256"] = {
+                name: hashlib.sha256(payload).hexdigest(),
+            }
+            self.save()
+            self.assertEqual(self.check(), (1, 1))
+        project.write_bytes(payload + b"\n")
+        with self.assertRaisesRegex(ValueError, "manifest hash mismatch"):
+            self.check()
+
     def test_unregistered_source_is_detected(self):
         (self.root / "attempt-01/helper.qli").write_text("extra")
         with self.assertRaisesRegex(ValueError, "inventory"):
