@@ -1,4 +1,7 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+#[path = "../../../src/bin/qleisli/digest.rs"]
+mod digest;
+
 use qleisli::exact_scalar::SparseScalar as WordScalar;
 use qleisli_rinf_gmp_pilot::{SparseScalar, gmp_counts, reset_gmp_counts};
 use std::{env, fs, hint::black_box, time::Instant};
@@ -13,8 +16,9 @@ fn run(label: &str, rounds: usize, mut operation: impl FnMut() -> Vec<u8>) {
     let nanos = start.elapsed().as_nanos() / rounds as u128;
     let (owners, comparisons) = gmp_counts();
     println!(
-        "{label} {nanos} ns/op; {owners} owned GMP integers; {comparisons} comparison temporaries; {} output bytes",
-        output.len()
+        "{label} {nanos} ns/op; {owners} owned GMP integers; {comparisons} comparison temporaries; {} output bytes; {} sha256",
+        output.len(),
+        digest::sha256(&output)
     );
     if label.starts_with("small/") {
         assert_eq!((owners, comparisons), (0, 0), "{label}");

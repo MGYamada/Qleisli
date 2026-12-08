@@ -146,29 +146,75 @@ check promotion, demotion and refusal before allocating wide integers.
 
 ## Local benchmarks
 
-The table records median nanoseconds per operation across three runs of
-3,000 repetitions on Apple Silicon with macOS 27.2.1. The baseline is
-Qleisli's original Rust word path, and the hybrid was compiled with
-Rust 1.99.1 against the verified GMP 6.3.0 archive. The independent reference
-was compiled with Lean 4.35.0 and `leanc -O2`. Arithmetic workloads include
-encoding the result. Codec workloads decode and reproduce the same bytes.
-The small multiplication uses 24 terms in each operand. The mixed inputs
-include keys on both sides of the word cutoff and a 2,047-bit key.
+The timing table records the median nanoseconds per operation across three
+runs of 3,000 repetitions on Apple Silicon with macOS 27.2.1. The word
+baseline uses Qleisli's original Rust word path. Both Rust variants use
+Rust 1.99.1. The hybrid uses the verified GMP 6.3.0 archive. The independent
+reference uses Lean 4.35.0 and `leanc -O2`. The small multiplication uses
+24 terms in each operand. The mixed inputs include keys on both sides of
+the word cutoff and a 2,047-bit key.
+
+Arithmetic workloads include encoding the result. Codec workloads decode
+and reproduce the original bytes. Each Rust workload reports the SHA-256
+of its canonical output, and `check.py` checks it against an independent
+rational calculation. It checks the Lean results for the mixed and wide
+workloads against the same canonical bytes.
 
 | Workload | Rust word, ns | Rust hybrid, ns | Lean reference, ns | Hybrid GMP owners per operation | Hybrid comparison temporaries per operation |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Small add | 977 | 1,997 | | 0 | 0 |
-| Small multiply | 10,223 | 20,315 | | 0 | 0 |
-| Small codec | 894 | 1,691 | | 0 | 0 |
-| Mixed add | | 1,749 | 225,392 | 2 | 1 |
-| Mixed multiply | | 12,808 | 1,814,225 | 38 | 17 |
-| Mixed codec | | 2,845 | 603,158 | 2 | 1 |
-| 65-bit conjugate | | 260 | 3,121 | 1 | 0 |
-| 2,047-bit conjugate | | 1,412 | 228,304 | 1 | 0 |
+| Small add | 999 | 2,028 |  | 0 | 0 |
+| Small multiply | 9,820 | 21,883 |  | 0 | 0 |
+| Small codec | 860 | 1,622 |  | 0 | 0 |
+| Mixed add |  | 1,797 | 225,057 | 2 | 1 |
+| Mixed multiply |  | 13,007 | 1,802,245 | 38 | 17 |
+| Mixed codec |  | 2,875 | 609,549 | 2 | 1 |
+| 65-bit conjugate |  | 269 | 3,015 | 1 | 0 |
+| 2,047-bit conjugate |  | 1,472 | 223,741 | 1 | 0 |
 
-The small hybrid cases use no GMP objects. They take about twice the
-baseline time for these inputs. The counters cover explicit owned GMP
-integers and comparison temporaries. GMP's internal limb allocations need
-separate measurement. The Lean timings are for the independent reference.
+The table below counts GMP heap requests in a separate instrumented Rust
+benchmark run. Requested bytes sum new allocation sizes and full replacement
+sizes for reallocations. The small workloads made zero GMP heap requests.
+The runner checks the same canonical outputs and GMP object counts in both
+Rust builds. It also checks that each workload frees its temporary heap
+blocks and restores the initial live byte count. These counters cover the
+[GMP allocation callbacks](https://gmplib.org/manual/Custom-Allocation).
+
+| Workload | Allocations per operation | Reallocations per operation | Requested bytes per operation |
+| --- | ---: | ---: | ---: |
+| Small add | 0 | 0 | 0 |
+| Small multiply | 0 | 0 | 0 |
+| Small codec | 0 | 0 | 0 |
+| Mixed add | 5 | 0 | 2,600 |
+| Mixed multiply | 71 | 6 | 23,800 |
+| Mixed codec | 5 | 0 | 2,640 |
+| 65-bit conjugate | 1 | 0 | 24 |
+| 2,047-bit conjugate | 3 | 1 | 2,352 |
+
+### Reproduce the heap measurements
+
+Build the ordinary benchmark and Lean reference with the commands above.
+From the same commit, make a separate source copy for the optional
+[heap measurement patch](heap-benchmark.patch). Use a separate Cargo target
+directory so the instrumented and ordinary builds have independent objects.
+
+```bash
+heap_source="$pilot_dir/heap-source"
+mkdir "$heap_source"
+git archive HEAD Cargo.toml Cargo.lock build.rs README.crates.md LICENSE NOTICE \
+  src stdlib qcp/src/logical.rs qlt/src/permutation.rs research/rinf-scalar-gmp \
+  | tar -xf - -C "$heap_source"
+(cd "$heap_source" &&
+  printf '%s  %s\n' \
+    249c285f061714838369517f7a70fe415eaf3322ba916422df40cb0c93eb789f \
+    research/rinf-scalar-gmp/backend/mpz.c | shasum -a 256 -c - &&
+  git apply --unidiff-zero research/rinf-scalar-gmp/heap-benchmark.patch)
+CARGO_TARGET_DIR="$pilot_dir/heap-target" cargo build --release --offline --locked \
+  --example benchmark --manifest-path "$heap_source/research/rinf-scalar-gmp/Cargo.toml"
+python3 research/rinf-scalar-gmp/check.py \
+  --rust research/rinf-scalar-gmp/target/release/phase_pilot \
+  --lean "$pilot_dir/phase-reference" \
+  --benchmark research/rinf-scalar-gmp/target/release/examples/benchmark \
+  --heap-benchmark "$pilot_dir/heap-target/release/examples/benchmark" --repetitions 3000
+```
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
