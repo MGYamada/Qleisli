@@ -1889,7 +1889,7 @@ private def placement (packet : ByteArray) (text : String) (plans : List Workspa
 private def plans : List WorkspaceAlignment :=
   [⟨[.original,.original],1,some 1⟩,⟨[.original,.original,.optimized 3 1],1,none⟩]
 
-private def fixturePacket : ByteArray :=
+private def legacyFixturePacket : ByteArray :=
   sourcePacket (String.join [
     "514c5633ea07000001000000830c0000300e00000000000000000000514c563157060000200600007b2265766964656e",
     "6365223a5b5d2c22666f726d6174223a22716c6569736c692e66696e6974652d6972222c2270726f66696c65223a2266",
@@ -2037,14 +2037,26 @@ private def fixturePacket : ByteArray :=
 
 private def emitted : String := "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[3] q;\nbit[2] c;\nreset q;\nh q[0];\nx q[2];\nh q[0];\nc[0] = measure q[2];\nc[1] = measure q[0];\n"
 
-#guard ((placement fixturePacket emitted plans).run exactWorkLimit).1.toOption == some ([(2,1),(8,3)],[2,0])
-#guard ((placement fixturePacket emitted (plans.take 1)).run exactWorkLimit).1.toOption.isNone
-#guard ((placement fixturePacket (emitted.replace "x q[2]" "y q[2]") plans).run exactWorkLimit).1.toOption.isNone
-
 
 private def encodeNaturals (values : List Nat) : ByteArray :=
   ⟨(values.flatMap fun value =>
     (List.range 4).map fun i => UInt8.ofNat (value / 256^i % 256)).toArray⟩
+
+-- Keep the original artifact, request and literal typed fields. Only the
+-- comparison header changes. The two digest literals name the original
+-- QLV1 artifact and request fields, computed independently of the view writer.
+private def fixturePacket : ByteArray :=
+  let old := legacyFixturePacket
+  let originalEnd := 28 + Packet.u32 old 12
+  let oldTagEnd := originalEnd + 14 + Packet.u32 old (originalEnd + 10)
+  let original := old.extract 28 originalEnd
+  let graph := sourcePacket (String.join [
+    "514456310507000000042b00000066696e6974652d736f757263652d716d617463682d636f6e746578742d76352d6576",
+    "6964656e63652d7631044000000031393932386232656233623730663238313862343736656436636639366562316536",
+    "363765346631623963383538313131343066303138323832633536613362044000000034666533326463336634363432",
+    "313135616435303839643861613563646466303063336130373036316339363135396166376433313164636566623430",
+    "313663"]) ++ old.extract oldTagEnd old.size
+  "QLV3".toUTF8 ++ encodeNaturals [2026,1,original.size,graph.size,0,0] ++ original ++ graph
 
 private def placementBytes (source target plan : ByteArray) : ByteArray :=
   "QTP1".toUTF8 ++ encodeNaturals [source.size,target.size,plan.size] ++ source ++ target ++ plan
@@ -2069,6 +2081,13 @@ private def checkPacket (bytes : ByteArray) (work : Nat := exactWorkLimit) :
       result.target.circuit.measurements) : Gate.CheckM _).run work).1
 
 private def actualPacket := placementBytes fixturePacket emitted.toUTF8 placementPlan
+
+#guard ((placement fixturePacket emitted plans).run exactWorkLimit).1.toOption == some ([(2,1),(8,3)],[2,0])
+#guard ((placement fixturePacket emitted (plans.take 1)).run exactWorkLimit).1.toOption.isNone
+#guard ((placement fixturePacket (emitted.replace "x q[2]" "y q[2]") plans).run exactWorkLimit).1.toOption.isNone
+#guard match ((CheckedQmatchV5.run legacyFixturePacket).run exactWorkLimit).1 with
+  | .error (.sourceEvidenceIdentity _) => true
+  | _ => false
 
 #guard (checkPacket actualPacket).toOption == some ([(2,1),(8,3)],[2,0])
 #guard (checkPacket (actualPacket.push 0)).toOption.isNone
