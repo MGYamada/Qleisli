@@ -207,7 +207,8 @@ private theorem levelPolynomial_vanishes (level : ℕ) :
   rw [FiniteMatrix.primitivePowerTwo_minpoly (complexRoot_primitive level)] at vanishes
   simpa [levelPolynomial, aeval_def] using vanishes
 
-private theorem complexRoot_pow_half (level : ℕ) : complexRoot level ^ (2 ^ level) = -1 := by
+/-- A half turn at the selected level evaluates to minus one. -/
+theorem complexRoot_pow_half (level : ℕ) : complexRoot level ^ (2 ^ level) = -1 := by
   rw [eq_neg_iff_add_eq_zero]
   simpa [levelPolynomial] using levelPolynomial_vanishes level
 

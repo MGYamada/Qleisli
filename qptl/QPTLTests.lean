@@ -22,6 +22,31 @@ example : ((⟨1, by decide⟩ : Fin (2 ^ 2)) + ⟨3, by decide⟩).val = 0 := r
 
 end SparsePhaseShift
 
+section UnitPhase
+open QPTL.RInfScalar QPTL.DyadicCyclotomic
+
+example : unitPhaseTest zero = false := rfl
+example : unitPhaseTest one = true := rfl
+
+private def reflectedPhase : Scalar :=
+  ofTerms [⟨⟨2 ^ 65 - 1, 66⟩, ⟨-1, 0⟩⟩] (by decide) (by simp)
+
+example : unitPhaseTest reflectedPhase = true := rfl
+
+example : scalarEvaluation reflectedPhase * star (scalarEvaluation reflectedPhase) = 1 :=
+  (unitPhaseTest_iff reflectedPhase (ofTerms_canonical _ _ _)).mp rfl
+
+private def halfScalar : Scalar := ofTerms [⟨⟨0, 0⟩, ⟨1, 1⟩⟩] (by decide) (by simp)
+
+example : unitPhaseTest halfScalar = false := rfl
+
+private def sumScalar : Scalar :=
+  ofTerms [⟨⟨0, 0⟩, ⟨1, 0⟩⟩, ⟨⟨1, 2⟩, ⟨1, 0⟩⟩] (by decide) (by decide)
+
+example : unitPhaseTest sumScalar = false := rfl
+
+end UnitPhase
+
 section Abstract
 variable {C : Type*} [Category C] [DaggerCategory C] {X Y Z : C}
 
