@@ -1,6 +1,7 @@
 import Lean
 import Protocol.ExecutionView.CheckedQmatch
 import Protocol.ExecutionView.QmatchV5
+import Protocol.VerificationRequest
 import QleisliKernel.Qirf.RuntimeNamedSelectionSurroundings
 import QleisliKernel.Qirf.RuntimeNamedCalls
 import QleisliKernel.Qirf.RuntimeNamedCallsComposition
@@ -2229,7 +2230,36 @@ private def appliedControls : IO Unit := do
 /-- Run the common source-origin association under native execution as well
 as the kernel guards. Both original arms are covered; the one original Meaning
 duty remains pending. Wrong phase and source order retain exact refusals. -/
+private def checkMeaningRefusalLocator : IO Unit := do
+  let limit := Protocol.NativeContext.Mode.qmatchSourceV5.workLimit
+  let original := packet artifactBytes requestBytes
+  let (.ok checked,left) := (CheckedQmatchV5.readOriginal original).run limit
+    | throw (IO.userError "could not read the original Qmatch fixture")
+  let (.ok view,_) := (CheckedQmatchV5.description checked).run left
+    | throw (IO.userError "could not describe the original Qmatch fixture")
+  let graph ← IO.ofExcept (encode view)
+  let parsed ← IO.ofExcept (Json.parse (String.fromUTF8! artifactBytes))
+  let sources ← IO.ofExcept (parsed.getObjVal? "sources" >>= Json.getArr?)
+  let #[row] := sources | throw (IO.userError "expected one original source row")
+  let source ← IO.ofExcept (row.getObjValAs? String "text")
+  let dormant := "unitary fn dormant(s:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){qmatch(s,q){0=>keep,1=>checked_op(keep,Identity)}}\n"
+  let updated := row.setObjVal! "text" (.str (source ++ dormant))
+  let body := (parsed.setObjVal! "sources" (.arr #[updated])).compress.toUTF8
+  let product := Protocol.productVersion.toUTF8
+  let mode := Protocol.NativeContext.Mode.qmatchSourceV5.name.toUTF8
+  let request := "QLR1".toUTF8 ++ u32 limit ++ u32 product.size ++ u32 mode.size ++ product ++ mode ++
+    envelope (packet body requestBytes) graph
+  let reply := Protocol.VerificationRequest.reply request
+  let sha := Protocol.RequestDigest.sha256
+  let snapshot := Protocol.SourceEvidence.snapshotDigest #[("main", source ++ dormant)]
+  unless !reply.success && reply.lines ==
+    ["qleisli.native-result 4",sha request,"error","contract","qleisli.source-evidence-locator 1",
+      sha requestBytes,sha body,snapshot,"missing_evidence","meaning","17:0:525:535"] do
+    throw (IO.userError s!"wrong original Meaning refusal: {repr reply.lines}")
+  IO.println "passed request-correlated original Meaning refusal at queue row 17, source bytes [525, 535)"
+
 def nativeSourceMarkerControls : IO Unit := do
+  checkMeaningRefusalLocator
   appliedControls
   for fault in [TailFault.correct,.crossedNativeLeaf,.crossedAncestry,.siblingRow,.unshiftedRow,
       .missingRow,.wrongFormal,.wrongHopChoice,.reversedUses] do

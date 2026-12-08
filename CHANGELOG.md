@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Retain the original source token of an uncovered Qmatch Meaning obligation
+  in the native refusal (#629).
 - Verify prospective QLV1 Raw/basis evidence beside the active continuity
   verifier using an exact candidate record and fixed Lean review (#833).
 - Restore the historical Raw programs and bases of accepted QLV1 artifacts

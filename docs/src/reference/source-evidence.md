@@ -169,6 +169,17 @@ cannot corroborate it. Malformed extension fields and mismatched request
 digests fail as protocol errors. This reply has a 365-byte wire limit,
 including the common header and full request digest.
 
+When a version-5 Qmatch selection leaves a required Meaning obligation
+uncovered after native reconciliation, Lean keeps the existing `contract`
+refusal. The optional locator uses the first uncovered row in original queue
+order. The row identifies the original invocation and duty. A colon-separated
+field records the queue row, source table row and half-open UTF-8 byte range.
+The range covers the first checked token of the original obligation.
+A row with no candidate reports `missing_evidence`, and a row with unusable
+candidates reports `invalid_evidence`. Rust keeps the diagnostic if the supplied
+source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
+including the common header and full request digest.
+
 The stage 1 diagnostic test uses an edition-2026 `.qli` project from
 `tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact
 retained `main.qirf`. The Lean fixture reads the original ordinary request

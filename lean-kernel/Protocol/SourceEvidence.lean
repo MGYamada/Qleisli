@@ -11,6 +11,15 @@ structure IdentityLocator where
   snapshot : String
   deriving BEq, DecidableEq, Repr
 
+structure MeaningLocator where
+  subject : IdentityLocator
+  queueRow : Nat
+  sourceRow : Nat
+  startByte : Nat
+  endByte : Nat
+  hasCandidate : Bool
+  deriving BEq, DecidableEq, Repr
+
 private def appendText (buffer : ByteArray) (value : String) : ByteArray := Id.run do
   let bytes := value.toUTF8
   let mut output := buffer
@@ -26,6 +35,12 @@ def snapshotDigest (sources : Array (String × String)) : String :=
 def IdentityLocator.fields (locator : IdentityLocator) : List String :=
   ["qleisli.source-evidence-locator 1",locator.request,locator.artifact,locator.snapshot,
     "invalid_evidence","identity","-"]
+
+def MeaningLocator.fields (locator : MeaningLocator) : List String :=
+  ["qleisli.source-evidence-locator 1",locator.subject.request,locator.subject.artifact,
+    locator.subject.snapshot,if locator.hasCandidate then "invalid_evidence" else "missing_evidence",
+    "meaning",String.intercalate ":" ([locator.queueRow,locator.sourceRow,
+      locator.startByte,locator.endByte].map toString)]
 
 def subjectFields (artifact request : ByteArray) : List ExecutionView.Value :=
   [.text (RequestDigest.sha256 artifact),.text (RequestDigest.sha256 request)]

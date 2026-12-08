@@ -149,6 +149,9 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
         | .ordinaryRoot | .runtimeRoot | .qmatchSourceV5 => locator.fields
         | _ => []
       ⟨false, resultLines bytes (["error", "decoded_view"] ++ fields)⟩
+    | .error (.sourceEvidenceMeaning locator) =>
+      let fields := if request.obligation == .qmatchSourceV5 then locator.fields else []
+      ⟨false, resultLines bytes (["error", "contract"] ++ fields)⟩
     | .error error =>
       let inner := NativeContext.reply request.obligation request.work (.error error) left
       ⟨false, resultLines bytes inner.lines.tail⟩
