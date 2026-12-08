@@ -69,37 +69,45 @@ private theorem trailingZeros_le_log2 (n : Int) (nonzero : n ≠ 0) : n.trailing
 
 private def midpoint (lo hi : Nat) : Nat := hi - (hi - lo) / 2
 
-private def bisect (keep : Nat → Bool) (lo hi : Nat) : Nat :=
-  if lo < hi then
-    let mid := midpoint lo hi
-    if keep mid then bisect keep mid hi else bisect keep lo (mid - 1)
-  else lo
-termination_by hi - lo
-decreasing_by all_goals unfold midpoint; omega
+private def bisect (keep : Nat → Bool) (fuel : Nat) : Nat → Nat → Nat :=
+  Nat.rec (motive := fun _ => Nat → Nat → Nat) (fun lo _ => lo)
+    (fun _ next lo hi =>
+      if lo < hi then
+        let mid := midpoint lo hi
+        if keep mid then next mid hi else next lo (mid - 1)
+      else lo) fuel
 
-private theorem bisect_eq (keep : Nat → Bool) (target lo hi : Nat)
+private theorem bisect_eq (keep : Nat → Bool) (target fuel lo hi : Nat)
+    (enough : hi - lo < 2 ^ fuel)
     (lower : lo ≤ target) (upper : target ≤ hi) (spec : ∀ i ≤ hi, keep i = true ↔ i ≤ target) :
-    bisect keep lo hi = target := by
-  rw [bisect]
-  split
-  · rename_i growing
-    dsimp only
+    bisect keep fuel lo hi = target := by
+  induction fuel generalizing lo hi with
+  | zero =>
+    change lo = target
+    simp only [Nat.pow_zero] at enough
+    omega
+  | succ fuel ih =>
+    change (if lo < hi then
+      if keep (midpoint lo hi) then bisect keep fuel (midpoint lo hi) hi
+      else bisect keep fuel lo (midpoint lo hi - 1)
+      else lo) = target
+    rw [Nat.pow_succ] at enough
     split
-    · rename_i kept
-      have midFits : midpoint lo hi ≤ hi := Nat.sub_le _ _
-      exact bisect_eq keep target (midpoint lo hi) hi ((spec _ midFits).mp kept) upper spec
-    · rename_i skipped
-      have midFits : midpoint lo hi ≤ hi := Nat.sub_le _ _
-      have before : ¬ midpoint lo hi ≤ target := fun right => skipped ((spec _ midFits).mpr right)
-      apply bisect_eq keep target lo (midpoint lo hi - 1) lower (by omega)
-      exact fun i bound => spec i (by omega)
-  · omega
-termination_by hi - lo
-decreasing_by all_goals unfold midpoint at *; omega
+    · rename_i growing
+      split
+      · rename_i kept
+        have midFits : midpoint lo hi ≤ hi := Nat.sub_le _ _
+        exact ih _ _ (by unfold midpoint; omega) ((spec _ midFits).mp kept) upper spec
+      · rename_i skipped
+        have midFits : midpoint lo hi ≤ hi := Nat.sub_le _ _
+        have before : ¬ midpoint lo hi ≤ target := fun right => skipped ((spec _ midFits).mpr right)
+        exact ih _ _ (by unfold midpoint; omega) lower (by omega) fun i bound => spec i (by omega)
+    · omega
 
 private def cancelledBits (n : Int) (exponent : Nat) : Nat :=
   if n % 2 = 1 then 0 else
-    bisect (fun width => decide (n >>> width <<< width = n)) 0 (min exponent n.natAbs.log2)
+    let upper := min exponent n.natAbs.log2
+    bisect (fun width => decide (n >>> width <<< width = n)) (upper.log2 + 1) 0 upper
 
 private theorem cancelledBits_eq (n : Int) (exponent : Nat) (nonzero : n ≠ 0) :
     cancelledBits n exponent = min exponent n.trailingZeros := by
@@ -108,7 +116,7 @@ private theorem cancelledBits_eq (n : Int) (exponent : Nat) (nonzero : n ≠ 0) 
   · rename_i odd
     simp [Int.trailingZeros_eq_zero_of_mod_eq odd]
   · have bound := trailingZeros_le_log2 n nonzero
-    apply bisect_eq _ _ _ _ (Nat.zero_le _) (by omega)
+    apply bisect_eq _ _ _ _ _ (by simpa only [Nat.sub_zero] using Nat.lt_log2_self) (Nat.zero_le _) (by omega)
     intro width fits
     have exponentBound : width ≤ exponent := Nat.le_trans fits (Nat.min_le_left _ _)
     have correct : (n >>> width <<< width = n) ↔ (2 : Int) ^ width ∣ n := by

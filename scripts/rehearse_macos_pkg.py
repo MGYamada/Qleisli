@@ -20,6 +20,7 @@ from check_qleisli_sources import file_digest
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT, SOURCE
+from check_v032_wide_package import check as check_wide_phase
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}
@@ -170,12 +171,16 @@ def rehearse(args):
         run("/usr/sbin/pkgutil", "--expand-full", package, expanded)
         installed = readback(expanded, expected, identifier, version, install_location)
         observations = first_use(installed)
+        wide_result = {}
+        if args.wide_phase:
+            wide_result["wide_phase"] = check_wide_phase(installed, expected[CLI]["sha256"],
+                                                       expected[CHECKER]["sha256"])
         require(inventory(installed) == expected, "first use changed the extracted payload")
         require(file_digest(package) == archive["sha256"], "rehearsal changed the package bytes")
         os.link(package, output)
     return dict(format="qleisli.macos-pkg-rehearsal", version=1, target=args.target, checkout_version=version,
                 archive=dict(filename=output.name, **archive), identifier=identifier,
-                install_location=install_location, payload=expected, first_use=observations)
+                install_location=install_location, payload=expected, first_use=observations, **wide_result)
 
 
 def main():
@@ -187,6 +192,7 @@ def main():
     parser.add_argument("--gmp", type=Path, help="optional bundled libgmp.10.dylib")
     parser.add_argument("--gmp-source", type=Path, help="GMP source directory with upstream license texts")
     parser.add_argument("--notice", type=Path, action="append", default=[], help="additional third-party notice")
+    parser.add_argument("--wide-phase", action="store_true", help="require the v0.3.2 wide-phase probes")
     args = parser.parse_args()
     try:
         print(json.dumps(rehearse(args), indent=2, sort_keys=True))

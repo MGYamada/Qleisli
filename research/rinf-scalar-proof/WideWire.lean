@@ -24,10 +24,12 @@ theorem WideScalar.eq_of_terms_eq {left right : WideScalar} (same : left.terms =
   rfl
 
 -- Divide large numerators by 10^18 per step and retain the zeroes in each low block.
-private def appendPadded : Nat → Nat → List Char → List Char
-  | 0, _, tail => tail
-  | width + 1, value, tail =>
-    appendPadded width (value / 10) ((value % 10).digitChar :: tail)
+private def appendDigit (next : Nat → List Char → List Char) (value : Nat)
+    (tail : List Char) : List Char :=
+  next (value / 10) ((value % 10).digitChar :: tail)
+
+private def appendPadded (width : Nat) : Nat → List Char → List Char :=
+  Nat.repeat appendDigit width (fun _ tail => tail)
 
 private theorem appendPadded_eq (width front value : Nat) (tail : List Char)
     (positive : 0 < front) (within : value < 10 ^ width) :
@@ -36,7 +38,7 @@ private theorem appendPadded_eq (width front value : Nat) (tail : List Char)
   induction width generalizing value tail with
   | zero =>
     have empty : value = 0 := by simpa using within
-    simp [empty, appendPadded]
+    simp [empty, appendPadded, Nat.repeat]
   | succ width ih =>
     let next := 10 ^ width * front + value / 10
     have euclidean : 10 * next + value % 10 = 10 ^ (width + 1) * front + value := by
@@ -54,29 +56,43 @@ private theorem appendPadded_eq (width front value : Nat) (tail : List Char)
 
 private def chunkBase := 10 ^ 18
 
-private def chunkDigits : Nat → Nat → List Char → List Char
-  | 0, n, tail => Nat.toDigits 10 n ++ tail
-  | fuel + 1, n, tail =>
-    if n < chunkBase then Nat.toDigits 10 n ++ tail
-    else chunkDigits fuel (n / chunkBase) (appendPadded 18 (n % chunkBase) tail)
+private def chunkStep (state : Nat × List Char) : Nat × List Char :=
+  let (n, tail) := state
+  if n < chunkBase then state
+  else (n / chunkBase, appendPadded 18 (n % chunkBase) tail)
+
+private def finishChunks (state : Nat × List Char) : List Char :=
+  Nat.toDigits 10 state.1 ++ state.2
+
+private theorem chunkStep_eq (state : Nat × List Char) :
+    finishChunks (chunkStep state) = finishChunks state := by
+  obtain ⟨n, tail⟩ := state
+  change finishChunks (if n < chunkBase then (n, tail)
+    else (n / chunkBase, appendPadded 18 (n % chunkBase) tail)) = finishChunks (n, tail)
+  split
+  · rfl
+  · rename_i large
+    have qpos : 0 < n / chunkBase := Nat.div_pos (Nat.le_of_not_gt large) (by decide)
+    have rbound : n % chunkBase < chunkBase := Nat.mod_lt _ (by decide)
+    simp only [finishChunks]
+    rw [← appendPadded_eq 18 (n / chunkBase) (n % chunkBase) tail qpos rbound]
+    change Nat.toDigits 10 (chunkBase * (n / chunkBase) + n % chunkBase) ++ tail = _
+    rw [Nat.div_add_mod]
+
+private def chunkDigits (fuel n : Nat) (tail : List Char) : List Char :=
+  finishChunks (Nat.repeat chunkStep fuel (n, tail))
 
 private theorem chunkDigits_eq (fuel n : Nat) (tail : List Char) :
     chunkDigits fuel n tail = Nat.toDigits 10 n ++ tail := by
-  induction fuel generalizing n tail with
+  induction fuel with
   | zero => rfl
   | succ fuel ih =>
-    unfold chunkDigits
-    split
-    · rfl
-    · rename_i large
-      have qpos : 0 < n / chunkBase := Nat.div_pos (Nat.le_of_not_gt large) (by decide)
-      have rbound : n % chunkBase < chunkBase := Nat.mod_lt _ (by decide)
-      rw [ih, ← appendPadded_eq 18 (n / chunkBase) (n % chunkBase) tail qpos rbound]
-      change Nat.toDigits 10 (chunkBase * (n / chunkBase) + n % chunkBase) ++ tail = _
-      rw [Nat.div_add_mod]
+    change finishChunks (chunkStep (Nat.repeat chunkStep fuel (n, tail))) = _
+    rw [chunkStep_eq]
+    exact ih
 
 private def fastDecimal (n : Nat) : String :=
-  if n < 2 ^ 64 then toString n else String.ofList (chunkDigits (n.log2 + 1) n [])
+  if n < 2 ^ 64 then toString n else String.ofList (chunkDigits (n.log2 / 59 + 1) n [])
 
 private theorem fastDecimal_eq (n : Nat) : fastDecimal n = toString n := by
   unfold fastDecimal
@@ -97,12 +113,14 @@ def encodeWideBytes (scalar : WideScalar) : ByteArray := (encodeText scalar).toU
 
 private def rowLine (term : Term) : String := renderRow term ++ "\n"
 
-private def boundedRows (remaining : Nat) : List Term → Except Error (List String)
-  | [] => .ok []
-  | term :: rest =>
-    let line := rowLine term
-    if line.utf8ByteSize > remaining then .error .capacity
-    else (boundedRows (remaining - line.utf8ByteSize) rest).map (line :: ·)
+private def boundedRow (term : Term) (next : Nat → Except Error (List String))
+    (remaining : Nat) : Except Error (List String) :=
+  let line := rowLine term
+  if line.utf8ByteSize > remaining then .error .capacity
+  else (next (remaining - line.utf8ByteSize)).map (line :: ·)
+
+private def boundedRows (remaining : Nat) (terms : List Term) : Except Error (List String) :=
+  terms.foldr boundedRow (fun _ => .ok []) remaining
 
 private def header (scalar : WideScalar) : String := (version ++ "\n") ++ (toString scalar.terms.length ++ "\n")
 
@@ -120,7 +138,8 @@ private theorem boundedRows_spec (remaining : Nat) (terms : List Term) :
   induction terms generalizing remaining with
   | nil => simp [boundedRows]
   | cons term rest ih =>
-    simp only [boundedRows, List.map_cons, String.join_cons, String.utf8ByteSize_append]
+    change boundedRow term (fun bytes => boundedRows bytes rest) remaining = _
+    simp only [boundedRow, List.map_cons, String.join_cons, String.utf8ByteSize_append]
     by_cases head : (rowLine term).utf8ByteSize > remaining
     · have over : (rowLine term).utf8ByteSize + (String.join (rest.map rowLine)).utf8ByteSize > remaining := by omega
       simp only [head, over, ite_true]
@@ -180,24 +199,33 @@ private def fields (text : String) (separator : Char) : List String :=
   (text.split separator).toList.map String.Slice.copy
 
 -- Fold each small block before multiplying the accumulated wide integer.
-private def accumulateDigits : Nat → List Char → Nat → Nat
-  | 0, digits, value => Nat.ofDigitChars 10 digits value
-  | _ + 1, [], value => value
-  | fuel + 1, first :: rest, value =>
-    let digits := first :: rest
-    let block := digits.take 18
-    accumulateDigits fuel (digits.drop 18) (10 ^ block.length * value + Nat.ofDigitChars 10 block 0)
+private def accumulateBlock (state : List Char × Nat) : List Char × Nat :=
+  let (digits, value) := state
+  let block := digits.take 18
+  (digits.drop 18, 10 ^ block.length * value + Nat.ofDigitChars 10 block 0)
+
+private def finishDigits (state : List Char × Nat) : Nat :=
+  Nat.ofDigitChars 10 state.1 state.2
+
+private theorem accumulateBlock_eq (state : List Char × Nat) :
+    finishDigits (accumulateBlock state) = finishDigits state := by
+  obtain ⟨digits, value⟩ := state
+  change Nat.ofDigitChars 10 (digits.drop 18)
+    (10 ^ (digits.take 18).length * value + Nat.ofDigitChars 10 (digits.take 18) 0) =
+    Nat.ofDigitChars 10 digits value
+  rw [← Nat.ofDigitChars_eq_ofDigitChars_zero, ← Nat.ofDigitChars_append, List.take_append_drop]
+
+private def accumulateDigits (fuel : Nat) (digits : List Char) (value : Nat) : Nat :=
+  finishDigits (Nat.repeat accumulateBlock fuel (digits, value))
 
 private theorem accumulateDigits_eq (fuel : Nat) (digits : List Char) (value : Nat) :
     accumulateDigits fuel digits value = Nat.ofDigitChars 10 digits value := by
-  induction fuel generalizing digits value with
+  induction fuel with
   | zero => rfl
   | succ fuel ih =>
-    cases digits with
-    | nil => rfl
-    | cons first rest =>
-      simp only [accumulateDigits, ih]
-      rw [← Nat.ofDigitChars_eq_ofDigitChars_zero, ← Nat.ofDigitChars_append, List.take_append_drop]
+    change finishDigits (accumulateBlock (Nat.repeat accumulateBlock fuel (digits, value))) = _
+    rw [accumulateBlock_eq]
+    exact ih
 
 private def readDigits (size : Nat) (digits : List Char) : Nat :=
   if size ≤ 20 then Nat.ofDigitChars 10 digits 0 else accumulateDigits ((size + 17) / 18) digits 0
@@ -242,10 +270,8 @@ private def exceedsCapacity (term : Term) : Bool :=
   max term.phase.exponent term.coefficient.exponent > maxExponent ||
     term.coefficient.numerator < -((2 : Int) ^ 63) || (2 : Int) ^ 63 ≤ term.coefficient.numerator
 
-private def strictlyIncreasing : List Term → Bool
-  | [] | [_] => true
-  | first :: second :: rest =>
-    phaseOrder first.phase second.phase == .lt && strictlyIncreasing (second :: rest)
+private def strictlyIncreasing (terms : List Term) : Bool :=
+  (terms.zip terms.tail).all fun (first, second) => phaseOrder first.phase second.phase == .lt
 
 private def canonicalTerms (terms : List Term) : Bool :=
   terms.all (fun term => term.phase.valid && term.coefficient.valid) && strictlyIncreasing terms
@@ -287,7 +313,8 @@ private theorem strictlyIncreasing_iff (terms : List Term) :
     cases remaining with
     | nil => simp [strictlyIncreasing]
     | cons second rest =>
-      simp only [strictlyIncreasing, Bool.and_eq_true, beq_iff_eq, ih]
+      change (phaseOrder first.phase second.phase == .lt && strictlyIncreasing (second :: rest)) = true ↔ _
+      simp only [Bool.and_eq_true, beq_iff_eq, ih]
       constructor
       · rintro ⟨adjacent, tail⟩
         refine List.pairwise_cons.mpr ⟨?_, tail⟩

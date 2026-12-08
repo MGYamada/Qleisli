@@ -22,17 +22,24 @@ private def rightTerms : Operation → List Term → Except Error (List Term)
   | .add => Except.ok
   | .sub => (·.mapM termNegReference)
 
-private def mergeLoop (op : Operation) : Nat → List Term → List Term → List Term → Except Error (List Term)
-  | 0, left, right, reversed => (rightTerms op right).map (fun tail => reversed.reverse ++ (left ++ tail))
-  | _ + 1, [], right, reversed => (rightTerms op right).map (reversed.reverse ++ ·)
-  | _ + 1, left, [], reversed => .ok (reversed.reverse ++ left)
-  | fuel + 1, a :: restA, b :: restB, reversed =>
+private def mergeTail (op : Operation) (left right reversed : List Term) : Except Error (List Term) :=
+  (rightTerms op right).map (fun tail => reversed.reverse ++ (left ++ tail))
+
+private def mergeStep (op : Operation) (next : List Term → List Term → List Term → Except Error (List Term)) :
+    List Term → List Term → List Term → Except Error (List Term)
+  | [], right, reversed => (rightTerms op right).map (reversed.reverse ++ ·)
+  | left, [], reversed => .ok (reversed.reverse ++ left)
+  | a :: restA, b :: restB, reversed =>
     match phaseOrder a.phase b.phase with
-    | .lt => mergeLoop op fuel restA (b :: restB) (a :: reversed)
-    | .gt => (rightTerm op b).bind fun value => mergeLoop op fuel (a :: restA) restB (value :: reversed)
+    | .lt => next restA (b :: restB) (a :: reversed)
+    | .gt => (rightTerm op b).bind fun value => next (a :: restA) restB (value :: reversed)
     | .eq => (combine op a.coefficient b.coefficient).bind fun coefficient =>
         let inserted := coefficient.toList.map (Term.mk a.phase)
-        mergeLoop op fuel restA restB (inserted.reverse ++ reversed)
+        next restA restB (inserted.reverse ++ reversed)
+
+private def mergeLoop (op : Operation) (fuel : Nat) :
+    List Term → List Term → List Term → Except Error (List Term) :=
+  Nat.repeat (mergeStep op) fuel (mergeTail op)
 
 private def specification : Operation → Nat → List Term → List Term → Except Error (List Term)
   | .add => mergeReference
@@ -63,9 +70,9 @@ private theorem mergeLoop_eq (op : Operation) (fuel : Nat) (left right reversed 
   induction fuel generalizing left right reversed with
   | zero =>
     cases op
-    · simp [mergeLoop, specification, mergeReference_zero, rightTerms, Except.map]
+    · simp [mergeLoop, mergeTail, Nat.repeat, specification, mergeReference_zero, rightTerms, Except.map]
     · cases negative : right.mapM termNegReference <;>
-        simp [mergeLoop, specification, subtractReference_zero, rightTerms, negative, Except.map]
+        simp [mergeLoop, mergeTail, Nat.repeat, specification, subtractReference_zero, rightTerms, negative, Except.map]
   | succ fuel ih =>
     rw [specification_succ]
     cases left with
@@ -74,7 +81,8 @@ private theorem mergeLoop_eq (op : Operation) (fuel : Nat) (left right reversed 
       cases right with
       | nil => rfl
       | cons b restB =>
-        simp only [mergeLoop]
+        change mergeStep op (mergeLoop op fuel) (a :: restA) (b :: restB) reversed = _
+        simp only [mergeStep]
         cases order : phaseOrder a.phase b.phase with
         | lt => exact (ih restA (b :: restB) (a :: reversed)).trans (append_map _ [a] reversed)
         | gt =>

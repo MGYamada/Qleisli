@@ -9,7 +9,7 @@ runs:
     - uses: ./.github/actions/rust-toolchain
       with:
         toolchain: '1.99.1'
-    - name: Build the pinned GMP archive for the Lean runtime
+    - name: Build the pinned GMP archive for the paired runtime
       shell: bash
       run: |
         . /etc/os-release
@@ -47,15 +47,29 @@ runs:
         python3 scripts/check_lean_kernel.py
         (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log" 2>&1 \
           || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log"; exit 1; }
-        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"
-        install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$QLEISLI_LINUX_REHEARSAL/stage/bin/"
+        (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt" 2>&1 \
+          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"; exit 1; }
         checker="$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel"
+        QLEISLI_GMP_PILOT_PREFIX="$QLEISLI_LINUX_REHEARSAL/gmp-install" \
+          bash research/rinf-scalar-proof/build-wide-kernel.sh "$checker" \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/wide-kernel-build.log" 2>&1 \
+          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/wide-kernel-build.log"; exit 1; }
         nm --defined-only "$checker" | awk '$NF ~ /^__gmpz_/ { print; seen = 1 } END { exit !seen }' \
           > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-checker-symbols.txt"
-        QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -c %s "$checker")" \
+        compiler="$QLEISLI_LINUX_REHEARSAL/compiler"
+        python3 scripts/stage_wide_cli.py --commit "$(git rev-parse HEAD)" "$compiler" \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/compiler-source.json"
+        QLEISLI_GMP_PILOT_PREFIX="$QLEISLI_LINUX_REHEARSAL/gmp-install" \
+          QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -c %s "$checker")" \
           QLEISLI_PACKAGED_KERNEL_SHA256="$(sha256sum "$checker" | cut -d ' ' -f 1)" \
-          cargo +1.99.1 build --locked --release --bin qleisli --features packaged-kernel
-        install -m 0755 target/release/qleisli "$QLEISLI_LINUX_REHEARSAL/stage/bin/"
+          cargo +1.99.1 build --manifest-path "$compiler/Cargo.toml" \
+            --target-dir "$compiler/target" --locked --release --bin qleisli --features wide-rinf-gmp \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/rust-build.log" 2>&1 \
+          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/rust-build.log"; exit 1; }
+        cli="$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli"
+        install -m 0755 "$compiler/target/release/qleisli" "$cli"
+        nm --defined-only "$cli" | awk '$NF ~ /^__gmpz_/ { print; seen = 1 } END { exit !seen }' \
+          > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-cli-symbols.txt"
         lean_prefix="$(cd lean-kernel && lean --print-prefix)"
         install -Dm 0644 LICENSE "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Qleisli/LICENSE"
         install -Dm 0644 NOTICE "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Qleisli/NOTICE"
@@ -90,6 +104,7 @@ runs:
           --policy "$baseline" --policy-sha256 "$(sha256sum "$baseline" | cut -d ' ' -f 1)" \
           --cli-sha256 "$(sha256sum "$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli" | cut -d ' ' -f 1)" \
           --checker-sha256 "$(sha256sum "$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel" | cut -d ' ' -f 1)" \
+          --wide-phase \
           > "$QLEISLI_LINUX_REHEARSAL/evidence/rehearsal.json"
         python3 - <<'PY'
         import json
