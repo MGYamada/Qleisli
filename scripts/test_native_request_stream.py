@@ -129,6 +129,28 @@ class NativeRequestStream(unittest.TestCase):
         self.assertEqual(beyond.returncode, 2)
         self.assertEqual(beyond.stdout, stream.stdout)
 
+    def test_flat_array_filling_the_largest_packet_is_walked_to_its_last_element(self):
+        # QLV3 header 28, QDV1 array header 9, then one byte per null element (#881).
+        count = (64 << 20) - 28 - len(self.original) - 9
+        elements = bytearray(count)
+
+        def packet(last):
+            elements[-1] = last
+            view = b"QDV1\x05" + struct.pack("<I", count) + elements
+            return verification_request(self.product, "--qirf-native", envelope("2026", self.original, view))
+
+        # A complete walk leaves only the byte comparison to refuse the view.
+        # An unknown tag in the last element is refused by the walk itself.
+        complete, unknown, small = packet(0), packet(0xFF), self.packet()
+        answers = [self.run_kernel("--verify-request", item) for item in (complete, unknown, small)]
+        self.assertEqual([row.returncode for row in answers], [1, 1, 0])
+        for item, row, code in ((complete, answers[0], b"decoded_view"), (unknown, answers[1], b"format")):
+            self.assertEqual(verification_projection(row.stdout, item),
+                             b"qleisli.native-result 3\nerror\n" + code + b"\n")
+        stream = self.run_kernel("--verify-request-stream", framed(complete) + framed(small))
+        self.assertEqual(stream.returncode, 0)
+        self.assertEqual(replies(stream.stdout), [(1, answers[0].stdout), (0, answers[2].stdout)])
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

@@ -443,6 +443,8 @@ development milestones from the scope of their evidence.
 - Specify shared exact coefficient semantics for human-facing and canonical
   generated source notation (#314).
 - Walk flat QDV1 arrays without recursive stack growth per element (#881).
+- Test that a flat QDV1 array filling the largest native packet is walked to
+  its last element and answered, alone and ahead of a later stream frame (#881).
 
 ## 0.3.0 — 2026-11-22
 
