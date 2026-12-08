@@ -10,6 +10,18 @@ namespace QPTLTests
 open CategoryTheory MonoidalCategory QPTL
 open scoped QPTL Matrix
 
+section SparsePhaseShift
+open QPTL.DyadicCyclotomic
+
+-- A sum strictly below the half turn keeps its sign.
+example : halfTurnSign 2 ⟨1, by decide⟩ ⟨2, by decide⟩ = 1 := rfl
+
+-- A sum exactly at the half turn wraps to the zero key and changes sign.
+example : halfTurnSign 2 ⟨1, by decide⟩ ⟨3, by decide⟩ = -1 := rfl
+example : ((⟨1, by decide⟩ : Fin (2 ^ 2)) + ⟨3, by decide⟩).val = 0 := rfl
+
+end SparsePhaseShift
+
 section Abstract
 variable {C : Type*} [Category C] [DaggerCategory C] {X Y Z : C}
 
