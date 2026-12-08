@@ -118,11 +118,30 @@ The frozen native replay matched all 799 pairs in each of `R_3` and `R_infty`,
 with 263 acceptances and 536 refusals in each domain. All 263 canonical
 inclusion checks passed.
 
+### v0.3.2 integrated capacity replay
+
+The integrated tree merged by [PR #1010](https://github.com/MGYamada/Qleisli/pull/1010)
+at `ce64c0f10c104d67d873fa525567f29e841f0925` was replayed on macOS
+arm64 with Rust 1.99.1 and an audited Lean 4.35.0 checker. The local replay
+ran at the identical tree on `6cb1444c0c4ab35a13f15cecfef477b8be453d3f`.
+The checker SHA-256 was
+`dca1e1ee645683680292381bb3f08b0fb42aee187c1f1d333ad90f4a1815157d`.
+Both `R_3` and `R_infty` matched the frozen decisions on all 799 pairs,
+with 263 acceptances and 536 refusals per profile. Each profile had one
+proposal-bound refusal and zero infrastructure failures. All 263 canonical
+inclusion checks passed.
+
+The same checker passed the Rust tests for shared checked dependencies and
+for a native arithmetic limit attributed to the contract call. The Lean
+tests for one-qubit QIRF graphs accept a 15-row evidence chain and report
+`limit` at 16 and 17 rows. They also check cycle rejection, work exhaustion
+and an over-limit component reached by complete graph traversal.
+
 | Historical case | Checked coverage | Remaining scope for #278 |
 | --- | --- | --- |
 | 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Measure duplicate-check scaling at the historical boundary. |
 | 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review the scaling boundary and the historical case. |
-| Evidence depth and expanded work | The all-targets run checks untrusted capacity refusal and shared work exhaustion. | Qualify the historical maximum-depth and shared-expansion expectations separately. |
+| Evidence depth and expanded work | Bounded native checks distinguish dependency depth from malformed cycles and work exhaustion. The shared dependency test counts both calls and retains one receipt for the shared child. | Qualify the historical maximum-depth and shared-expansion expectations separately. |
 | Export capacity | The all-targets run checks the terminal exporter width limit independently of raw acceptance. | Qualify the historical 4,097-gate case. |
 | Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Qualify the original long trajectory. |
 | Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Qualify the original 12,000-gate cases. |
