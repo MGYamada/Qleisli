@@ -73,6 +73,28 @@ def readArtifact (artifact : QleisliKernel.Qirf.Artifact) : Option (ArtifactBasi
   let rootInterface ← readInterface artifact.rootInterface
   return ⟨signatures.val,rootInterface.val,signatures.property,rootInterface.property⟩
 
+
+private theorem readInterface_embed (basis : Option (HistoricalAtoms × HistoricalAtoms)) :
+    (readInterface (basis.map (Prod.map embed embed))).isSome = true := by
+  cases basis with
+  | none => rfl
+  | some pair =>
+    rcases pair with ⟨input,output⟩
+    simp only [Option.map_some,Prod.map_apply,readInterface,recover_embed]
+    rfl
+
+theorem readArtifact_complete {artifact : QleisliKernel.Qirf.Artifact} (basis : ArtifactBasis artifact) :
+    (readArtifact artifact).isSome = true := by
+  have entries : (readList embed recover (artifact.entries.toList.map (·.signature))).isSome = true := by
+    rw [← basis.signaturesExact,readList_encode embed recover recover_embed]
+    rfl
+  have interface : (readInterface artifact.rootInterface).isSome = true := by
+    rw [← basis.rootInterfaceExact]
+    exact readInterface_embed basis.rootInterface
+  unfold readArtifact
+  cases selected : readList embed recover (artifact.entries.toList.map (·.signature)) <;>
+    cases recovered : readInterface artifact.rootInterface <;> simp_all
+
 open QleisliKernel.Protocol.Validity in
 /-- The basis witness and both protected properties concern the original
 artifact from one actual native success witness. -/
