@@ -38,14 +38,14 @@ class CoefficientProbeTests(unittest.TestCase):
                 "01 66 1 0": "format",
                 "1 1000001 1 0": "limit",
             }.get(row)
-            if row in ("36893488147419103231 66 -1 0", "1361129467683753853853498429727072845825 136 -1 0"):
-                if word_reader:
-                    error = "limit"
-                elif tag == b"\0":
-                    error = "coefficient_domain"
+            if row == "1 66 1 0" and tag == b"\0":
+                error = "coefficient_domain"
+            if (word_reader or tag == b"\0") and int(row.split()[0]) >= 2**64:
+                error = "limit"
             if error:
                 return subprocess.CompletedProcess(command, 1, (prefix + f"error\n{error}\n").encode(), b"")
-            self.assertIn(row, ("1 3 1 0", "1 66 1 0", "36893488147419103231 66 -1 0",
+            self.assertIn(row, ("1 3 1 0", "1 66 1 0", "18446744073709551615 66 1 0",
+                                "18446744073709551617 66 1 0", "36893488147419103231 66 -1 0",
                                 "1361129467683753853853498429727072845825 136 -1 0"))
             domain = "R_infty" if tag == b"\1" else "R_3"
             answer = f"coefficient-checked\n2026\n0.3.2\n--coefficient-check\ninspection\n{domain}\nmembership\n"
@@ -55,9 +55,10 @@ class CoefficientProbeTests(unittest.TestCase):
 
     def test_requires_the_exact_wide_admission_and_the_legacy_refusal(self):
         results = coefficient_probes(self.kernel, self.runner())
-        self.assertEqual(len(results), 7)
+        self.assertEqual(len(results), 10)
         self.assertEqual(results["reflected-65-bit"]["response"]["payload"], ("R_infty", "membership"))
-        self.assertEqual(results["reflected-outside-r3"]["response"]["payload"], ("coefficient_domain",))
+        self.assertEqual(results["word-outside-r3"]["response"]["payload"], ("coefficient_domain",))
+        self.assertEqual(results["reflected-r3-word-limit"]["response"]["payload"], ("limit",))
 
     def test_word_reader_does_not_qualify_by_passing_the_controls(self):
         with self.assertRaisesRegex(ValueError, "reflected-65-bit: exit 1, error.*limit"):

@@ -17,7 +17,7 @@ out=$(mktemp -d)
 trap 'rm -r -- "$out"' EXIT
 
 cd "$repo/lean-kernel"
-lake build QleisliKernel.RInfScalar +Protocol.Product
+lake build QleisliKernel.RInfScalar +Protocol.Product +Protocol.VerificationRequest
 lake env lean -DwarningAsError=true --root="$proof_dir" -o "$out/WideWire.olean" "$proof_dir/WideWire.lean"
 lake env bash -e -c '
   export LEAN_PATH="$1${LEAN_PATH:+:$LEAN_PATH}"
@@ -26,6 +26,8 @@ lake env bash -e -c '
   lean -DwarningAsError=true --root="$2" -o "$1/WideMerge.olean" "$2/WideMerge.lean"
   lean -DwarningAsError=true --run "$2/WideWireConformance.lean"
   lean -DwarningAsError=true --root="$2" -o "$1/PeerWire.olean" "$2/PeerWire.lean"
+  lean -DwarningAsError=true --root="$2" -o "$1/WideCoefficient.olean" "$2/WideCoefficient.lean"
+  python3 "$2/check-wide-coefficient.py"
   lean -DwarningAsError=true --root="$2" -o "$1/WideRequest.olean" "$2/WideRequest.lean"
   lean -DwarningAsError=true --run "$2/WidePhaseConformance.lean"
   if [[ -n "$3" ]]; then

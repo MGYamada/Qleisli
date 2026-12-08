@@ -268,6 +268,16 @@ positions through the compiled Rust/GMP and Lean sparse merges.
 
 ## Checked native arithmetic requests
 
+`WideCoefficient` exercises R∞ membership inside the actual QLR1 request
+and QLV3 inspection framing, using the production parsers and request digest.
+The candidate returns a typed membership witness whose bytes re-encode
+exactly and retains the existing result and remaining budget for R₃ and
+inclusion requests. The proof also preserves the exact terms of every
+admitted word-profile R∞ message. The replay uses the packaged preflight's
+coefficient cases, compares retained replies byte for byte and checks
+product, scope and work refusals. The probe is a Lean development executable
+for scalar inspection.
+
 The pilot's `--checked` path takes the native wide verifier path, its trusted
 SHA-256, the expected product version and the arithmetic arguments. It holds
 the same operands for the GMP calculation and for the verification message.
