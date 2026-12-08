@@ -18,7 +18,7 @@ BACKEND = "research/rinf-scalar-gmp/backend"
 ARITHMETIC_NAME = "qleisli-rinf-gmp"
 BACKEND_NAME = "qleisli-gmp"
 PATHS = ("Cargo.toml", "Cargo.lock", "build.rs", "README.crates.md", "LICENSE", "NOTICE",
-         "src", "stdlib", ARITHMETIC, BACKEND)
+         "src", "stdlib", "qcp/src/logical.rs", "qlt/src/permutation.rs", ARITHMETIC, BACKEND)
 
 
 def compiler_manifest(original):
