@@ -102,6 +102,47 @@ private theorem valueAt_present (term : Term) (terms : List Term)
     · have different := earlier_phase_ne (earlierThanTail term inTail)
       simpa only [valueAt, List.map_cons, List.sum_cons, ite_eq_right different, zero_add] using ih tailOrder inTail
 
+/-- The coordinate support counts precisely the stored canonical terms. -/
+theorem scalarCoordinates_support_card (scalar : Scalar) (canonical : scalar.Canonical) :
+    (scalarCoordinates scalar (fun term member => (canonical.validTerms term member).1)).support.card =
+      scalar.terms.length := by
+  classical
+  let valid (term : Term) (member : term ∈ scalar.terms) := (canonical.validTerms term member).1
+  let keys : List CanonicalPhase := scalar.terms.attach.map fun term => ⟨term.val.phase, valid term.val term.property⟩
+  have distinct : keys.Nodup := by
+    apply List.Nodup.of_map (f := Subtype.val)
+    change (keys.map (fun phase => phase.val)).Nodup
+    have phases : (scalar.terms.map Term.phase).Nodup :=
+      List.pairwise_map.mpr (canonical.increasing.imp fun earlier => earlier_phase_ne earlier)
+    simpa only [keys, List.map_map, Function.comp_def, List.attach_map_val] using phases
+  have support : (scalarCoordinates scalar valid).support = keys.toFinset := by
+    ext phase
+    rw [Finsupp.mem_support_iff, List.mem_toFinset, List.mem_map]
+    constructor
+    · intro nonzero
+      by_contra absent
+      apply nonzero
+      rw [scalarCoordinates_apply]
+      exact valueAt_absent phase.val scalar.terms
+        (fun term member same => absent ⟨⟨term, member⟩, by simp, Subtype.ext same⟩)
+    · rintro ⟨term, _, rfl⟩
+      rw [scalarCoordinates_apply, valueAt_present term.val _ canonical.increasing term.property]
+      exact coefficientValue_ne_zero term.val.coefficient (canonical.validTerms term.val term.property).2
+  rw [support, List.toFinset_card_of_nodup distinct]
+  simp [keys]
+
+/-- A canonical list for the factored QPE prefix has exactly the proved
+    coordinate support size. -/
+theorem qpeProduct_terms_length (scalar : Scalar) (canonical : scalar.Canonical)
+    (level count : Nat) (fits : count ≤ level)
+    (denotes : scalarEvaluation scalar =
+      ∏ index ∈ Finset.range count, (1 + complexRoot level ^ (2 ^ index))) :
+    scalar.terms.length = 2 ^ count := by
+  let valid (term : Term) (member : term ∈ scalar.terms) := (canonical.validTerms term member).1
+  rw [← scalarCoordinates_support_card scalar canonical]
+  exact qpeProduct_support_card level count fits (scalarCoordinates scalar valid)
+    ((scalarCoordinates_evaluate scalar valid).trans denotes)
+
 private theorem member_from_coordinates (left right : Scalar)
     (leftCanonical : left.Canonical) (rightCanonical : right.Canonical)
     (equal : scalarCoordinates left (fun term found => (leftCanonical.validTerms term found).1) =
@@ -150,6 +191,7 @@ theorem scalarEvaluation_eq_iff_terms (left right : Scalar)
     unfold scalarEvaluation
     rw [same]
 
+#print axioms qpeProduct_terms_length
 #print axioms scalarEvaluation_eq_iff_terms
 
 /-- Decide finite-level membership by testing the reduced denominator of every term. -/
