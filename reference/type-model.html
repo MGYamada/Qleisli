@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4e0514c2.js";
+            window.path_to_searchindex_js = "../searchindex-274fb32f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9254ce7e.js"></script>
@@ -350,6 +350,86 @@ ownership never implies that those subsystems are separable.</li>
 </ul>
 <p>The <a href="rust-boundary.html#conditional-teaching-diagnostics">ownership diagnostics</a>
 explain the linear obligation at the rejected source location.</p>
+<h3 id="live-wire-invariant"><a class="header" href="#live-wire-invariant">Live-wire invariant</a></h3>
+<p>At each checked program point, every live logical wire belongs to exactly
+one live quantum owner. The owner carries its complete type and basis tree
+and the ordered association between that tree’s axes and logical wire
+identities. Distinct live owners have disjoint wire identities and may
+share entanglement. The frame includes owners held by suspended callers
+and pending arguments. An exclusive loan delegates access to the same
+owner and its wires. A checked indexed access accounts for the selected
+subparts and the remainder until the parent is reassembled.</p>
+<p>Each transition uses only live wires covered by its ownership or access
+rights. A move transfers authority. Returning an access loan restores the
+owner’s operation rights and preserves the live wires. Explicit measurement
+consumes its input owner and preserves the ownership of any disjoint
+survivor. At every scope exit, each local owner must be transferred,
+returned, or discharged by an explicitly allowed checked operation.
+Cleanup, measurement, discard and reset require their own rules. Clean-state
+evidence supplies a premise for a permitted release operation. The operation
+itself discharges the owner. The existing clean-workspace and experimental
+qRAII rules govern their respective scopes. <a href="#history">History</a></p>
+<p>Every continuing edge of a join must account for each surviving owner and
+access obligation exactly once. The join checks the correspondence of the
+complete ordered interfaces, permitting the identity renaming justified by
+that correspondence. Wire counts and incidental allocation IDs cannot
+establish correspondence. A missing or unmatched owner fails the join.
+A zero-wire owner participates in that check and retains its exact
+semantics, including the phase of <code>Q&lt;Unit&gt;</code>.
+<a href="elaboration.html#runtime-classical-branches">Runtime classical branches</a> ·
+<a href="#unit-owners-retain-phase">Unit owners retain phase</a></p>
+<p>The following cases state the required results within a profile that
+supports the stated operations.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th>Required judgment</th></tr>
+</thead>
+<tbody>
+<tr><td>Move an owner, then use and return exclusive access to its destination</td><td>Accept when the destination accounts for the same ordered wires. Reject later use of the moved-from binding or use of the parent while access excludes it.</td></tr>
+<tr><td>Measure one owner with a distinct live owner in the frame</td><td>Accept the explicit measurement and continued use of the distinct survivor. Reject any later use of the consumed owner.</td></tr>
+<tr><td>Join two continuing edges</td><td>Accept matching typed owner and access frames with checked axis correspondence. Reject an edge that leaves an owner live while the other consumes it or returns an incompatible owner.</td></tr>
+<tr><td>Carry a live <code>Q&lt;Unit&gt;</code> through a return or join</td><td>Preserve the owner and exact phase. Reject its omission merely because it has no axes.</td></tr>
+<tr><td>Substitute <code>Q&lt;(Bit, Bit)&gt;</code> for <code>Q&lt;Bits&lt;2&gt;&gt;</code></td><td>Reject the substitution. Admission of a separate typed conversion requires its own checked axis and basis map.</td></tr>
+</tbody>
+</table>
+</div>
+<h4 id="enforcement-in-the-admitted-profiles"><a class="header" href="#enforcement-in-the-admitted-profiles">Enforcement in the admitted profiles</a></h4>
+<p>The frontend checks moves, access rights, scope exits, and complete type
+trees in the source judgment. On the ordinary Finite project route, the
+native checker independently checks the original QIRF root in its
+ordinary packet. The admitted ownership theorem relates success of that
+check to exclusive live wires, fresh identities, complete frames and
+quantum phis in the decoded root, including zero-width tokens. The source
+type and ordered-basis checks and the artifact ownership guarantee have
+their respective scopes.
+<a href="production-boundary.html#ordinary-qirf-root-requests">Ordinary QIRF root requests</a> ·
+<a href="../design/initial-guarantees.html">Initial scoped QS guarantees</a></p>
+<p>Selected Raw checks its ordered live frame, including supported exclusive
+split and reassembly and the full caller frame. The selected hierarchy
+additionally checks ordered typed ports and the call maps at each admitted
+node. Each route’s request and refusal rules determine the scope of its
+judgment.
+<a href="elaboration.html#static-ordered-axis-places">Static ordered-axis places</a> ·
+<a href="source-evidence.html#profiles-and-refusals">Profiles and refusals</a></p>
+<h4 id="capacity-and-the-core-handoff"><a class="header" href="#capacity-and-the-core-handoff">Capacity and the Core handoff</a></h4>
+<p>The invariant is independent of capacity. Raw and QIRF limits, including
+the selected profiles’ 16-live-wire frame bound, apply separately to the
+artifact and request. Exceeding a capacity or work bound gives the
+applicable profile refusal. Peak logical live
+width, physical placement and workspace including routing and reuse, and
+evaluation work are separate quantities. Reuse of a physical location
+requires the applicable target lifetime check. It conveys no authority
+over a former logical owner.
+<a href="#capacities">Profile capacities</a> ·
+<a href="realization.html#physical-live-width">Physical live width</a></p>
+<p>The successor Core must preserve the invariant for every admissible size
+valuation. It needs a proof of ownership partition and ordered-axis
+correspondence over typed symbolic domains without enumerating wires
+solely to establish those properties. Use the finite evidence path until
+the checked successor preserves the ledgered guarantees
+for the actual accepted artifacts, including specialization to the
+original scope and its basis mapping. <a href="#history">History</a></p>
 <h3 id="the-typing-judgment"><a class="header" href="#the-typing-judgment">The typing judgment</a></h3>
 <p>The conceptual typing judgment is <code>Γ ; Δ ⊢ e : T ! ε</code>. It says that the
 expression <code>e</code> has the type <code>T</code> and the effect <code>ε</code> under the environments <code>Γ</code>
@@ -2142,6 +2222,17 @@ proofs.</li>
 </ul>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <ul>
+<li>The <a href="#live-wire-invariant">live-wire invariant</a> records the v0.3.2 scope
+of <a href="https://github.com/MGYamada/Qleisli/issues/834">#834</a>. The Core and
+symbolic obligations are tracked in
+<a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a> and
+<a href="https://github.com/MGYamada/Qleisli/issues/202">#202</a>.
+<a href="https://github.com/MGYamada/Qleisli/issues/833">#833</a> tracks
+the finite evidence cutover.</li>
+<li>The clean-workspace and experimental release decisions are recorded in
+<a href="https://github.com/MGYamada/Qleisli/issues/157">#157</a>,
+<a href="https://github.com/MGYamada/Qleisli/issues/704">#704</a> and
+<a href="https://github.com/MGYamada/Qleisli/issues/747">#747</a>.</li>
 <li>The chapter specifies the 0.3.0 target contract under the adopted type
 boundary of <a href="https://github.com/MGYamada/Qleisli/issues/22">#22</a> and
 <a href="https://github.com/MGYamada/Qleisli/issues/27">#27</a>. The
