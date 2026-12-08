@@ -530,9 +530,11 @@ the current Pages mirror. The release-site artifact supplies the verified
 input for the separately qualified release promotion. Ordinary main pushes
 carry forward the retained releases alongside the moving root Book.
 
-Starting with 0.3.2, the stdlib reference producer stages the native qlidoc
-HTML with the search, source and verification pages. The producer binds the
-rendered inventory to the candidate, checked std and exact qlidoc executable.
+Starting with 0.3.2, `bash scripts/validate_local.sh site` stages the native
+qlidoc HTML with the search, source and verification pages. It renders the API
+with the same support-linked tools and audited checker used for the maintained
+source audit. The reference receipt binds the rendered inventory to the
+candidate, checked std and exact qlidoc executable.
 Its receipt records the original qlidoc index hash and the published index
 with the link back to the version's Book. The versioned Book links to the
 native reference and the existing QPTL API through its API Reference chapter.

@@ -115,14 +115,15 @@ distribution() {
   fi
 }
 site() {
+  local stdlib=${1:-"$out/stdlib"}
   group book
   bash scripts/build_qptl_docs.sh
   local html="$PWD/qptl/docbuild/.lake/build/doc"
   local version digest layout=markdown previous
   local retained=()
   version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
-  digest=$(shasum -a 256 "$out/stdlib/reference.json" | cut -d' ' -f1)
-  if [[ -d "$out/stdlib/html" ]]; then
+  digest=$(shasum -a 256 "$stdlib/reference.json" | cut -d' ' -f1)
+  if [[ -d "$stdlib/html" ]]; then
     layout=html
     previous=$(PYTHONPATH=scripts python3 -c 'from assemble_release_site import V031_PAGES_COMMIT; print(V031_PAGES_COMMIT)')
     if ! git cat-file -e "$previous^{commit}"; then
@@ -133,8 +134,8 @@ site() {
     retained=(--retained "$out/published-pages")
   fi
   python3 scripts/assemble_release_site.py record-qptl --input "$html" --output "$out/qptl.json"
-  python3 scripts/assemble_release_site.py assemble --stdlib "$out/stdlib/$layout" \
-    --stdlib-receipt "$out/stdlib/reference.json" --stdlib-sha256 "$digest" \
+  python3 scripts/assemble_release_site.py assemble --stdlib "$stdlib/$layout" \
+    --stdlib-receipt "$stdlib/reference.json" --stdlib-sha256 "$digest" \
     --qptl "$html" --qptl-record "$out/qptl.json" --theorem-page QPTL/RInfCanonical.html \
     --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
     --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$out/v$version"
@@ -170,7 +171,23 @@ case "$mode" in
     cargo fetch --locked
     python3 scripts/shadow_native_drivers.py --first shared --workers 4 --output "$out/shadow" ;;
   scalar) bash research/rinf-scalar-proof/run-local.sh ;;
-  site) group native-runtime; distribution; site ;;
+  site)
+    group native-runtime
+    layout=$(PYTHONPATH=scripts python3 -c '
+import tomllib
+from stdlib_site import reference_format
+
+with open("Cargo.toml", "rb") as manifest:
+    print(reference_format(tomllib.load(manifest)["package"]["version"]))
+')
+    if [[ $layout == html ]]; then
+      python3 scripts/check_maintained_support.py --commit "$head" --kernel "$QLEISLI_KERNEL" \
+        --kernel-report "$out/native-runtime/results.json" --work "$out/maintained-support" --stage-stdlib
+      site "$out/maintained-support/stdlib"
+    else
+      distribution
+      site
+    fi ;;
   native|interop|distribution) group native-runtime; "$mode" ;;
   proofs|rust|bundle) "$mode" ;;
 esac
