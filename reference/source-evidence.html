@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3df52089.js";
+            window.path_to_searchindex_js = "../searchindex-2af2453e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -338,6 +338,16 @@ little-endian 32-bit byte length.</p>
 <p>Rust discards the optional locator if the artifact or unique source table
 cannot corroborate it. Malformed extension fields and mismatched request
 digests fail as protocol errors. This reply has a 365-byte wire limit,
+including the common header and full request digest.</p>
+<p>When a version-5 Qmatch selection leaves a required Meaning obligation
+uncovered after native reconciliation, Lean keeps the existing <code>contract</code>
+refusal. The optional locator uses the first uncovered row in original queue
+order. The row identifies the original invocation and duty. A colon-separated
+field records the queue row, source table row and half-open UTF-8 byte range.
+The range covers the first checked token of the original obligation.
+A row with no candidate reports <code>missing_evidence</code>, and a row with unusable
+candidates reports <code>invalid_evidence</code>. Rust keeps the diagnostic if the supplied
+source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
 including the common header and full request digest.</p>
 <p>The stage 1 diagnostic test uses an edition-2026 <code>.qli</code> project from
 <code>tests/fixtures/source_evidence_v031/</code>. The current CLI must emit the exact
