@@ -232,5 +232,44 @@ theorem fitsLevel_iff_mem (scalar : Scalar) (level : Nat) (canonical : scalar.Ca
 
 #print axioms fitsLevel_iff_mem
 
+/-- At conductor one the ring is the dyadics and every canonical phase
+    must be the zero key. -/
+theorem zeroPhases_iff_mem_dyadics (scalar : Scalar) (canonical : scalar.Canonical) :
+    (scalar.terms.all fun term => term.phase.exponent == 0) = true ↔
+      scalarEvaluation scalar ∈ coefficientToComplex.range := by
+  have dyadicRange : (complexEvaluation 0).range = coefficientToComplex.range := by
+    rw [complexEvaluation_range]
+    have root : complexRoot 0 = -1 := by simpa using complexRoot_pow_half 0
+    rw [root]
+    apply le_antisymm
+    · apply Subring.closure_le.mpr
+      intro value member
+      rcases member with coeff | minusOne
+      · exact coeff
+      · obtain rfl : value = (-1 : ℂ) := Set.mem_singleton_iff.mp minusOne
+        exact Subring.neg_mem _ (Subring.one_mem _)
+    · intro value member
+      exact Subring.subset_closure (Set.mem_union_left _ member)
+  rw [← dyadicRange, ← fitsLevel_iff_mem scalar 0 canonical]
+  constructor
+  · intro accepts
+    apply List.all_eq_true.mpr
+    intro term member
+    have zero := beq_iff_eq.mp (List.all_eq_true.mp accepts term member)
+    simp [zero]
+  · intro fits
+    apply List.all_eq_true.mpr
+    intro term member
+    have within : term.phase.exponent ≤ 1 := of_decide_eq_true (List.all_eq_true.mp fits term member)
+    have valid := (Phase.valid_iff term.phase).mp (canonical.validTerms term member).1
+    apply beq_iff_eq.mpr
+    split at valid
+    · exact valid
+    · have zero : term.phase.exponent - 1 = 0 := by omega
+      rw [zero, pow_zero] at valid
+      omega
+
+#print axioms zeroPhases_iff_mem_dyadics
+
 end
 end QPTL.DyadicCyclotomic

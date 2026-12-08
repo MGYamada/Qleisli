@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Prove that finite-level membership of a canonical sparse scalar is
   equivalent to its reduced support fitting the requested level (#825).
+- Classify all unit-modulus dyadic cyclotomic scalars and prove that the
+  single-term coefficient test decides the property (#825).
 - Specify the live-wire ownership invariant, its enforcement and its
   continuity in Core separately from profile capacity limits (#834).
 - Document the separation of governing powers and the records that trace
