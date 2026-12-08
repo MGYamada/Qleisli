@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7e19801e.js";
+            window.path_to_searchindex_js = "searchindex-5fdf315c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-7c4c0a5e.js"></script>
@@ -16879,7 +16879,10 @@ input and of the output, and their complete logical Gram sum.</li>
 <li>Observation stays Observe, and a Unitary label requires equal logical
 dimensions.</li>
 <li>The six-bit dense component limit and the work limits apply.</li>
-<li>QLV3/QDV compares the complete request and the actual retained graph.</li>
+<li>QLV3 uses the <code>finite-runtime-root-evidence-v1</code> QDV view. In order, it
+compares a SHA-256 digest of the original QIRF bytes, a SHA-256 digest of
+the original request bytes, the actual retained graph and all typed request
+fields. Lean derives both digests from the independently checked bytes.</li>
 <li>The native decision is execution-only. Inspection and caller scopes refuse.</li>
 <li>Original parameters prevent closed execution even at zero physical width.</li>
 <li>Portable export cannot erase the metadata of
@@ -18200,6 +18203,13 @@ exact retained typed Raw or QIRF artifact, any execution view, request bytes and
 selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request’s digest identifies its exact
 bytes. A separate derivation establishes the source judgment.</p>
+<p>The mixed runtime root is the first route to use the stage 2 identity
+transport. Its <code>finite-runtime-root-evidence-v1</code> view binds the original QIRF
+and typed request bytes. The compared graph includes the exact source table
+and dependency evidence, and the request includes the selected declaration
+and ordered Basis and Nat actuals. Native rechecking uses the same view.
+The mixed runtime boundary refuses the previous view without the two digests.
+The full obligation DAG and typed refusal locator are pending.</p>
 <p>The required set is the union of the rows below that apply to the declared
 source and profile. It is derived from the original declarations, declared
 contracts and closed subjects, independently of the producer’s choice of
@@ -19628,7 +19638,7 @@ their records. For each one, the table names the file of
 <tr><th>Mode</th><th>View or packet</th><th>Lean definition</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--runtime-root-check</code></td><td><code>finite-runtime-root-v2</code></td><td><code>ExecutionView/CheckedRuntimeRoot.lean</code></td></tr>
+<tr><td><code>--runtime-root-check</code></td><td><code>finite-runtime-root-evidence-v1</code></td><td><code>ExecutionView/CheckedRuntimeRoot.lean</code></td></tr>
 <tr><td><code>--qmatch-source-v5-check</code></td><td>The version-5 <code>qleisli.qmatch-request</code> and its QDV records</td><td><code>QmatchV5.lean</code> and <code>ExecutionView/QmatchV5.lean</code></td></tr>
 <tr><td><code>--engineering-pure-check</code></td><td><code>engineering-pure</code></td><td><code>ExecutionView/EngineeringPure.lean</code></td></tr>
 <tr><td><code>--engineering-pure-tensor-check</code></td><td><code>engineering-pure-tensor</code></td><td><code>ExecutionView/EngineeringPureTensor.lean</code></td></tr>
