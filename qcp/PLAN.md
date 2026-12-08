@@ -35,23 +35,55 @@ The [development Cargo workspace](cli/Cargo.toml) follows the shared
 
 | Release | Deliverable | Evidence to record |
 | --- | --- | --- |
-| v0.3.2 | Specify the checked input, first metrics, work budgets and artifact identity. Prototype counts on one small circuit. | Match a hand count of operations, width and simple depth. Refuse a stale artifact and report an unavailable metric explicitly. Agree on the `cost(f)` metric shapes with QLT. |
+| v0.3.2 | Specify the checked input, first metrics, work budgets and artifact identity. Prototype logical counts and specify the offline target and its qualification cases. | Match a hand count of operations, width and simple depth. Refuse a stale artifact and report an unavailable metric explicitly. Agree on the `cost(f)` metric shapes with QLT. |
 | v0.3.3 | Add the first `qleisli profile` logical report with primitive, control, call and repetition counts. | Match hand counts for shared and repeated calls, empty and zero-repeat circuits and controlled operations. Profile a compact artifact with a large expanded count within the stated analysis budget. |
 | v0.3.4 | Implement lifetime, workspace and dependency-depth metrics. Specify branch-dependent results and work limits. | Compare measured peaks and depth with hand traces for ancilla reuse, parallel and serial gates, and compute/uncompute. Exercise overflow, unsupported branches and missing probability models. |
-| v0.3.5 | Define the offline target profile and add a reference decomposition and mapping path. | Rebuild the same target artifact from the same checked circuit and configuration. Check the resulting identities, emitted gate counts and explicit capability refusals. |
+| v0.3.5 | Implement the specified offline target and a reference decomposition and mapping path. | Rebuild the same target artifact from the same checked circuit and configuration. Check the resulting identities, emitted gate counts and explicit capability refusals. |
 | v0.3.6 | Connect QLT cost assertions to the shared API. Add target connectivity, routing and scheduling metrics where the model supplies them. | Compare both tools on the same artifact and profile. Replay a connectivity-constrained layout and account for live logical, synthesis and routing qubits. Check a resource-budget regression. |
 | v0.3.7 | Add versioned reports and QDB navigation through the same subject and expansion provenance. | Reproduce text and structured results. Check stale target revisions and mismatched lowering assumptions. Show value, estimate, bound and unsupported outcomes under their stated models. |
 | v0.3.8 | Qualify the bounded source-to-target workflow. Exercise generated QFT, reversible arithmetic and an ancilla/uncomputation tradeoff. | Validate logical and target results against independent small circuits. Run the packaged command with the matching verifier and verify reporting and work limits. |
 | v0.3.9 | Complete the agreed QCP scope and record the flagship evidence. | Re-run structural and offline target qualification, the large structural case, QLT cost assertions and QDB provenance from the same candidate. Tie each criterion to its report or test. |
 
+## Bounded offline reference target
+
+Use a versioned exact Clifford+T reference model for the scoped v0.3.x
+workflow. The initial mapping admits straight-line H, X, Z, T and CNOT
+on at most four logical wires, with up to 8,192 analyzed nodes. CNOT is
+the supported controlled form. Treat ownership-only regrouping as a wire
+layout step. Use the identity layout on a fully connected abstract target,
+with no ancillary workspace, routing or measurement. Place each emitted
+gate in the earliest unit-duration layer after earlier operations on any
+wire it uses. Count T operations directly from emitted bytes. Bind a target
+report to the accepted logical artifact, the lowered bytes, the model version
+and the exact mapping and scheduling inputs.
+
+| Logical case | Target qualification outcome |
+| --- | --- |
+| H on axis 0, CNOT from axis 0 to axis 1, then T on axis 1 | Identity mapping emits those three operations, with width 2, depth 3 and exact structural T count 1. |
+| `std::transform::qft[4]` on four logical wires | The supported logical profile reports the QFT4 circuit and its width. The offline target reports unsupported exact realization with no T count. With the positive Fourier convention, entry `(1,1)` is a primitive sixteenth root divided by four and lies outside the R₃ coefficient ring of exact Clifford+T circuits. |
+| Other controlled gates, gates outside the admitted mapping, workspace, dynamic branches or measurements | Explicit unsupported target outcome with the relevant capability. Retain any logical results supported by the selected logical profile. Unsupported mapping alone does not establish mathematical nonrepresentability. |
+
+Logical reporting for the second case needs a profile that can traverse the
+resolved controlled-phase operations. Keep structural measurements, stated
+bounds and estimates distinct. The scoped model counts emitted operations.
+Exact correspondence of those bytes to an independently requested realization
+and any checked PR or RS claim have separate evidence obligations. The first
+profile has no approximation route. Qualify these cases under
+[#103](https://github.com/MGYamada/Qleisli/issues/103),
+[#120](https://github.com/MGYamada/Qleisli/issues/120) and
+[#179](https://github.com/MGYamada/Qleisli/issues/179). Requalify under
+v0.4.0 Core and the canonical target pipeline
+[#382](https://github.com/MGYamada/Qleisli/issues/382).
+
 ## Flagship handoff
 
-The release candidate covers logical counts and depth, a replayable offline target,
-QLT resource tests and QDB provenance. The evidence binds the
-actual checked logical circuit and the derived target circuit to their own
-identities. Claims of physical
-realizability or resource safety require independently checked evidence for the
-actual artifact and explicit target assumptions.
+The release candidate covers logical counts and depth, a replayable offline
+target, QLT resource tests and QDB provenance. The
+[QFT2 fixture](../qlt/PLAN.md#exact-qft2-cross-tool-qualification) uses only
+logical metrics on the mutant's accepted artifact. Report its width under
+the same metric definition and with the same artifact and profile as QLT.
+Where the workflow emits a target circuit, bind the actual logical and target
+artifacts separately and retain the explicit target assumptions.
 
 Use [QCP #103](https://github.com/MGYamada/Qleisli/issues/103) for acceptance,
 [target workspace #120](https://github.com/MGYamada/Qleisli/issues/120) for

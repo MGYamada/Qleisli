@@ -10,7 +10,9 @@ uses that foundation from v0.3.5.
 QPTL is a standalone Lean 4 library with mathlib as its direct dependency.
 Start from the existing dagger, tensor and finite matrix laws. Reuse those
 laws to prove the circuit identities and compositional rules that the tactic
-needs. Use the repository's pinned Lean and mathlib 4.35.0 toolchain.
+needs. Use the selected release source's [QPTL Lean pin](../qptl/lean-toolchain)
+and [Lake dependency lock](../qptl/lake-manifest.json), including its resolved
+Mathlib revision.
 Use the exact coefficient representations and equality laws justified for
 the selected profile. Track broader R∞ bindings with the scalar work.
 
@@ -36,10 +38,18 @@ supplies the v0.3.2 equality and counterexample proofs.
 ## Handoff to QDB
 
 Supply a small versioned set of example propositions, the permitted tactic
-entry points and a compatibility record for the proof environment. QDB binds
-the QPTL result to its original proposition, assumptions and subject identity.
-The Lean kernel checks each claimed proof. Core checks any evidence offered
-for production acceptance through its independent Mathlib-free boundary.
+entry points and a compatibility record for the proof environment. Record the
+exact Lean build and toolchain, resolved Mathlib revision and manifest digest,
+QPTL release source commit and proof-module/build identity, plus the tactic
+entry point. Bind the proof to the independently reconstructed typed goal,
+ordered assumptions and subject identity described in the
+[QDB replay contract](PLAN.md#reconstructing-the-first-exact-obligation).
+
+In a fresh environment, resolve from those release pins and kernel-check the
+reconstructed proof. Exercise refusal with a different Lean build, Mathlib
+revision or QPTL module identity even when the same proof text elaborates.
+The optional proof worker carries these dependencies. The independent
+production acceptance boundary remains Mathlib-free.
 
 The first tactic and symbolic induction precede scalable compositional
 certificates and QFT formalization. QLT's independently computed finite

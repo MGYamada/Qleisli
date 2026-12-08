@@ -10,22 +10,37 @@ v0.4.0.
 
 ## Shared release decisions
 
-- Start on the checked interfaces of v0.3.x. Define shared subject identity and
-  a draft report envelope early, using [#105](https://github.com/MGYamada/Qleisli/issues/105)
-  and [#106](https://github.com/MGYamada/Qleisli/issues/106). Bind source,
-  dependencies, static arguments, independently requested contract, actual
-  artifact, toolchain, analysis profile and evidence.
+- Start on the checked interfaces of v0.3.x. The internal version-1 subject
+  and draft report use the accepted artifact and native request boundary in
+  [#622](https://github.com/MGYamada/Qleisli/issues/622) and carry forward the
+  evidence identities specified for [#629](https://github.com/MGYamada/Qleisli/issues/629)
+  when available. Keep the checked subject, independently requested claim,
+  analysis profile and observed evidence separately identified. The
+  [prototype encoding](../docs/src/reference/packages-and-artifacts.md#v032-analysis-prototypes)
+  defines what the current report actually captures. Identity alone supplies
+  no evidence of semantic correspondence.
 - Keep diagnostics attached to their actual artifact and evidence. Report a
   source span only when the source map is valid. The Mathlib-free Core verifier
   makes production acceptance decisions.
-- The [roadmap](../ROADMAP.md) follows this implementation sequence. The
-  [v0.3.2 report draft](../docs/src/reference/packages-and-artifacts.md#v032-analysis-prototypes)
-  records the shared prerequisites. The
-  [closed-program bridge](https://github.com/MGYamada/Qleisli/issues/442)
-  remains the shared dependency for distribution tests.
-  The [v0.4.0 umbrella #61](https://github.com/MGYamada/Qleisli/issues/61) owns
-  revalidation against the new Core in [#382](https://github.com/MGYamada/Qleisli/issues/382).
-  [#232](https://github.com/MGYamada/Qleisli/issues/232) owns the public CLI freeze.
+- The v0.3.5 numerical slice of [#442](https://github.com/MGYamada/Qleisli/issues/442)
+  builds a closed ordinary wrapper with an explicit preparation and terminal
+  observations, checks it, and passes the same `AcceptedProgram` to the existing
+  evaluator. This serves [QLT #50](https://github.com/MGYamada/Qleisli/issues/50)
+  distribution fixtures. Public REPL and additional execution capabilities
+  follow their own acceptance criteria.
+- The v0.3.9 [QFT2 fixture](../qlt/PLAN.md#exact-qft2-cross-tool-qualification)
+  uses an exact QLT evaluator and independent reference under #50. QDB
+  [#51](https://github.com/MGYamada/Qleisli/issues/51) owns obligation replay;
+  QCP [#103](https://github.com/MGYamada/Qleisli/issues/103) owns logical metrics.
+- Early commands, report envelopes and adapter interfaces are provisional.
+  v0.4.0 owns the public identity and protocol freeze
+  ([#105](https://github.com/MGYamada/Qleisli/issues/105),
+  [#106](https://github.com/MGYamada/Qleisli/issues/106)), canonical CLI and
+  qlirgo integration ([#232](https://github.com/MGYamada/Qleisli/issues/232),
+  [#107](https://github.com/MGYamada/Qleisli/issues/107)), and requalification
+  against the canonical Core ([#61](https://github.com/MGYamada/Qleisli/issues/61),
+  [#382](https://github.com/MGYamada/Qleisli/issues/382),
+  [#625](https://github.com/MGYamada/Qleisli/issues/625)).
 - Place these tools on the matching Qleisli release train. Verify the matching
   compiler, verifier, assembled artifacts and documented interfaces together.
   The optional proof environment uses release-bound dependencies.
@@ -63,14 +78,66 @@ witness. An invalid source or IR gets the ordinary rejection with diagnostic
 context. Missing evidence, blocked proof search and a checked counterexample
 have distinct outcomes.
 
+### Reconstructing the first exact obligation
+
+Start with closed static instances of transparent finite unitary bodies on
+the same ordered input and output basis, with at most two Bit leaves. Preserve
+Unit nodes, tuple grouping and written order. The first replay accepts identity,
+H, X, Z, sequential composition and tensor, using exact R₃ coefficients via
+their embedding in the [QPTL circuit model](QPTL-PLAN.md#scope-and-mathematical-contract).
+Reject graphs that cannot be decoded into that fragment and provisionally
+charge at most 8,192 expanded nodes per replay. Start with H; H compared with
+identity and X; Z; X; Z compared with that same identity.
+
+Independently decode the actual accepted bytes with the bound request and
+reconstruct the typed gate and wire graph. Check all used dependency and
+provider identities. Form the obligation by comparing the graph's exact
+denotation with the independently requested operator in that same basis.
+Each reconstructed goal includes its reviewed definitions, types and ordered
+assumptions. Check the returned proof against that reconstruction and the
+release-bound proof environment. Check a negative witness by evaluating both
+entries at its exact row and column. A source map identifies coordinates in
+the original inputs and may be absent for an artifact-level replay.
+
+| Replay case | Required outcome |
+| --- | --- |
+| H; H on the declared Bit basis, compared with identity | Accept the proof of the reconstructed equality. |
+| X; Z; X; Z on that basis, compared with identity | Replay an exact phase witness at row 0, column 0 (`-1` versus `1`). |
+| Valid proof for a substituted or weakened proposition | Refuse it for the requested claim. |
+| A different valid artifact or static instance, including identical entry spelling | Refuse the subject binding before crediting a proof. |
+| Stale dependency or contract evidence | Refuse the evidence binding, even if the supplied term checks on its own. |
+| Missing source map | Retain the artifact-level result with IR locations. |
+
+The report covers the accepted artifact. Source-level correspondence requires
+the separately checked obligations in [#356](https://github.com/MGYamada/Qleisli/issues/356),
+[#627](https://github.com/MGYamada/Qleisli/issues/627) and
+[#636](https://github.com/MGYamada/Qleisli/issues/636). An arbitrary-N QPTL
+theorem can be replayed in its own Lean model. Connecting it to a source
+`const N` family requires a checked mapping of instances and premises.
+
+### Optional Thinking replay
+
 Only explicit `qleisli debug --thinking` can call a configured model API.
 Give the model the minimal obligation data and let it propose allowlisted
 QPTL tactics. Use a bounded isolated worker and check the result against the
 original proposition, assumptions and artifact. Reject unapproved imports,
 worker I/O requests, new axioms, `sorry` and unsafe proof bypasses. Record the
-proof environment, attempt limits and checked result. Redact secrets and keep
-a deterministic offline replay path for captured attempts. A live model call
-has its own provenance. [Thinking experiment #457](https://github.com/MGYamada/Qleisli/issues/457)
+proof environment, attempt limits and checked result. Only the explicit debug
+experiment may generate these attempts. Build, test, ordinary debug and
+production checking follow their usual paths and never consume the model's
+proposal as authority or modify the program through this experiment.
+
+Automated integration and release qualification run the deterministic baseline
+and replay redacted captured attempts with networking disabled. Exercise an
+accepted attempt for the original goal, an unsupported tactic or worker
+capability, and a proof of an altered proposition that must be refused. Record
+live-attempt provenance and replay provenance separately. An offline run needs
+only the captured inputs and the pinned proof worker. QDB Thinking is
+[#457](https://github.com/MGYamada/Qleisli/issues/457). The v0.4.0 compiler
+experiment `qleisli think` [#746](https://github.com/MGYamada/Qleisli/issues/746)
+and deterministic certified qRAII
+[#747](https://github.com/MGYamada/Qleisli/issues/747) keep their own inputs,
+outputs and schedules.
 
 ## Release sequence
 
@@ -84,9 +151,12 @@ has its own provenance. [Thinking experiment #457](https://github.com/MGYamada/Q
 
 ## v0.4.0 flagship acceptance
 
-The v0.3.9 candidate records a replay that traces a failed QLT assertion
-into QDB and runs a QLT resource assertion against the same QCP metric and
-subject. It also records a separate replay of the opt-in Thinking experiment.
+The v0.3.9 candidate traces the phase-mutated QFT2 assertion into QDB. Rebuild
+the equality obligation from that mutant's accepted bytes and the original
+exact DFT reference, then replay the specific mismatched entry. Preserve the
+original QLT assurance and verify the candidate, instance, request, artifact,
+reference and profile identities. Replay the opt-in Thinking experiment
+separately.
 
 In v0.4.0, repeat the deterministic workflows against the integrated Core
 and the selected public contracts. Confirm that the obligation reports,

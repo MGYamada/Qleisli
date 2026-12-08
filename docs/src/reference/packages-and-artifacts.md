@@ -149,6 +149,29 @@ supplies the compiler release and checker compatibility decision. Portable
 replay and wire encoding require a versioned protocol that binds both actual
 executable images.
 
+For the remaining v0.3.x work, the provisional handoff keeps four distinct
+records:
+
+- The checked subject identifies the source, dependency closure and static
+  instance, and names the actual accepted artifact and native request as in
+  [#622](https://github.com/MGYamada/Qleisli/issues/622).
+- The requested claim has its own kind and identity. For an operator equation
+  it binds the relation, ordered basis and independent reference. Claims
+  remain explicit even when several reports share a subject.
+- The analysis profile binds the tool or evaluator, coefficient or metric
+  model, limits, and any inputs such as numerical tolerance.
+- Evidence records the outcome, its assurance, and the identities of
+  available witnesses, proof environment or source map. Source-evidence
+  handoff uses the immutable binding specified in
+  [#629](https://github.com/MGYamada/Qleisli/issues/629) when available.
+
+Bind each evidence record to its subject, claim and profile. An optional
+source map supports navigation. The deterministic QDB replay supplies the
+separate semantic link by reconstructing the requested goal from the actual
+accepted artifact. The current in-process report above is the implemented
+prototype. The portable handoff remains a design for later integration, with
+the public format scheduled for v0.4.0.
+
 ##### QLT discovery and first assertion
 
 The draft suite syntax is a separate UTF-8 `.qlt` language. A file starts

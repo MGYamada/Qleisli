@@ -115,13 +115,17 @@ adds an interval parity oracle, a coherent query and measured readout.
 
 ## v0.3.2–v0.4.0: analysis suite and proof library
 
-The [shared plan](qdb/PLAN.md) starts with an artifact identity and report
-draft, a finite exact [QLT](qlt/PLAN.md) assertion, and a structural
-[QCP](qcp/PLAN.md) profile in v0.3.2. The bounded CLI work begins in v0.3.3.
-[QPTL](qdb/QPTL-PLAN.md) develops its finite circuit proofs and tactics in
-v0.3.2–v0.3.4. [QDB](qdb/PLAN.md) connects its first Lean obligation in v0.3.5
-and reaches an integrated candidate in v0.3.9. The v0.4.0 review checks the
-integrated Core and the public workflow contracts.
+The [shared plan](qdb/PLAN.md) starts in v0.3.2 with internal subject identity
+and a provisional report on the accepted artifact boundary, a finite exact
+[QLT](qlt/PLAN.md) assertion, and a structural [QCP](qcp/PLAN.md) profile.
+The bounded CLI work begins in v0.3.3. [QPTL](qdb/QPTL-PLAN.md) develops its
+finite circuit proofs and tactics in v0.3.2–v0.3.4. In v0.3.5, QDB connects
+its first Lean obligation and QLT uses the
+[closed-program bridge](https://github.com/MGYamada/Qleisli/issues/442)
+for bounded numerical observations. The v0.3.9 candidate runs the separate
+[exact QFT2 case](qlt/PLAN.md#exact-qft2-cross-tool-qualification) across
+QLT, QDB and QCP. v0.4.0 freezes the public analysis contracts and CLI,
+integrates qlirgo and requalifies those workflows against the canonical Core.
 
 ## v0.5.0: Qleisli Soundness Theorem and community foundation
 

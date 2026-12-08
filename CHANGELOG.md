@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify analysis replay, release-bound QPTL, the offline QCP target, and
+  exact QFT2 and distribution qualification fixtures (#814–#820).
+
 - Check a paired v0.3.2 payload's selected inverse and exact wide coefficient
   admission before candidate qualification (#823).
 - Replay candidate wide R∞ inspection on the native request format and prove
