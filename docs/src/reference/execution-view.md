@@ -448,6 +448,15 @@ choices before sparse wire capacity limits apply. The Lean theorem
 interpretations on all coordinate tuples, including their global phase.
 Higher dyadic phases use the selected hierarchy profile.
 
+The checked conversion also preserves the full denotation after normalizing
+coefficients and removing zero terms. The executable finite addition,
+multiplication, conjugation and equality carry that denotation when the
+sparse conversions succeed. The legacy matrix reader admits an R₃ value
+with `b = d = 2^62`. Its second sparse-basis coefficient is `b + d = 2^63`,
+which exceeds signed sparse coefficient storage. This witness distinguishes
+level-3 admission from representability in the sparse wire. A replacement
+must cover the full legacy admission and refusal behavior.
+
 `native::Kernel::check_r3_inclusion` takes a live finite `R_3` execution
 handle. It submits the same artifact, complete original request and retained
 execution view with the `+R_3-inclusion` selector. Lean checks the original
