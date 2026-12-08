@@ -33,6 +33,8 @@ development milestones from the scope of their evidence.
   admission before candidate qualification. Exercise the shared bounded
   request stream with the wide development checker and replay its exact replies
   against standalone requests (#823).
+- Compare the packaged native checker with the released v0.3.1 reader on
+  canonical scalar wires, and verify wide-phase compatibility refusals (#700).
 - Replay candidate wide R∞ inspection on the native request format and prove
   exact byte binding and retained R₃ and inclusion behavior (#823, #458).
 - Prove that finite-level membership of a canonical sparse scalar is
