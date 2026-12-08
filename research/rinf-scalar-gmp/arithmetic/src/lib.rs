@@ -348,30 +348,44 @@ impl PhaseScalar {
     }
 }
 
-/// Convert a structural dyadic gate to numerical amplitudes after exact reduction.
-/// The original numerator is a structural word. An adjoint may widen the
-/// canonical key, then reduce it back to the short distance from a half turn.
+/// An exact structural dyadic gate or its adjoint, before numerical evaluation.
+pub struct DyadicRotation(PhaseScalar);
+
+impl DyadicRotation {
+    pub fn new(numerator: u32, exponent: u32, inverse: bool) -> Result<Self, Error> {
+        let (key, negative) = Phase::reduce_word(i128::from(numerator), exponent)?;
+        let value = PhaseScalar { key, negative };
+        Ok(Self(if inverse { value.conjugate()? } else { value }))
+    }
+
+    pub fn encode_bytes(&self) -> Result<Vec<u8>, Error> {
+        self.0.encode_bytes()
+    }
+
+    pub fn amplitudes(self) -> Result<[f64; 2], Error> {
+        let value = self.0;
+        // Evaluate on the near side of the half turn so a tiny residual angle
+        // survives conversion even when the canonical numerator is wide.
+        let reflected = value.key.exponent > 2
+            && value.key.numerator.bit_length() + 1 == value.key.exponent as usize;
+        let value = if reflected { value.conjugate()? } else { value };
+        let Numerator::Small(numerator) = value.key.numerator else {
+            return Err(Error::Capacity);
+        };
+        let first = value.key.exponent.min(1022);
+        let angle = std::f64::consts::TAU
+            * numerator as f64
+            * 2_f64.powi(-(first as i32))
+            * 2_f64.powi(-((value.key.exponent - first) as i32));
+        let (im, re) = angle.sin_cos();
+        let re = if value.negative { -re } else { re };
+        let im = if value.negative ^ reflected { -im } else { im };
+        Ok([re, im])
+    }
+}
+
 pub fn dyadic_rotation(numerator: u32, exponent: u32, inverse: bool) -> Result<[f64; 2], Error> {
-    let (key, negative) = Phase::reduce_word(i128::from(numerator), exponent)?;
-    let value = PhaseScalar { key, negative };
-    let value = if inverse { value.conjugate()? } else { value };
-    // Evaluate on the near side of the half turn so a tiny residual angle
-    // survives conversion even when the canonical numerator is wide.
-    let reflected = value.key.exponent > 2
-        && value.key.numerator.bit_length() + 1 == value.key.exponent as usize;
-    let value = if reflected { value.conjugate()? } else { value };
-    let Numerator::Small(numerator) = value.key.numerator else {
-        return Err(Error::Capacity);
-    };
-    let first = value.key.exponent.min(1022);
-    let angle = std::f64::consts::TAU
-        * numerator as f64
-        * 2_f64.powi(-(first as i32))
-        * 2_f64.powi(-((value.key.exponent - first) as i32));
-    let (im, re) = angle.sin_cos();
-    let re = if value.negative { -re } else { re };
-    let im = if value.negative ^ reflected { -im } else { im };
-    Ok([re, im])
+    DyadicRotation::new(numerator, exponent, inverse)?.amplitudes()
 }
 
 fn canonical_unsigned(digits: &str) -> bool {
@@ -523,7 +537,8 @@ mod tests {
 
     #[test]
     fn pilot_distinguishes_canonical_rejection_from_capacity() {
-        let historical = include_bytes!("../../../../tests/fixtures/rinf_scalar/phase-negative.wire");
+        let historical =
+            include_bytes!("../../../../tests/fixtures/rinf_scalar/phase-negative.wire");
         assert_eq!(
             PhaseScalar::decode_bytes(historical)
                 .unwrap()

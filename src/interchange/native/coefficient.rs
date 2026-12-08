@@ -110,7 +110,44 @@ impl Kernel {
             "membership"
         };
         payload.extend_from_slice(scalar);
-        let (packet, scope) = native_packet::encode(self.edition, &payload, None)?;
+        self.verify_coefficient_payload(paradigm, scalar, inclusion_source, obligation, &payload)
+    }
+
+    #[cfg(qleisli_wide_rinf_gmp)]
+    pub(crate) fn check_phase_computation(
+        &self,
+        numerator: u32,
+        exponent: u32,
+        inverse: bool,
+        scalar: &[u8],
+    ) -> Result<()> {
+        if scalar.len() > MAX_WIRE_BYTES {
+            return Err(Error::limit("phase result exceeds its byte limit"));
+        }
+        let mut payload = Vec::with_capacity(10 + scalar.len());
+        payload.extend_from_slice(&[3, u8::from(inverse)]);
+        payload.extend_from_slice(&numerator.to_le_bytes());
+        payload.extend_from_slice(&exponent.to_le_bytes());
+        payload.extend_from_slice(scalar);
+        self.verify_coefficient_payload(
+            CoefficientParadigm::RInfinity,
+            scalar,
+            None,
+            "phase-computation",
+            &payload,
+        )?;
+        Ok(())
+    }
+
+    fn verify_coefficient_payload(
+        &self,
+        paradigm: CoefficientParadigm,
+        scalar: &[u8],
+        inclusion_source: Option<&[u8]>,
+        obligation: &str,
+        payload: &[u8],
+    ) -> Result<CheckedCoefficient> {
+        let (packet, scope) = native_packet::encode(self.edition, payload, None)?;
         let mode = Mode::Coefficient;
         let checker = std::fs::canonicalize(&self.executable)
             .map_err(|error| Error::new("io", format!("cannot resolve Lean checker: {error}")))?;
@@ -141,10 +178,12 @@ impl Kernel {
                         }
                     ),
                 )),
-                Reply::Rejected("contract") => Err(Error::new(
-                    "contract",
-                    "Lean rejected the exact R_3 inclusion because the scalars differ",
-                )),
+                Reply::Rejected("contract") if obligation != "phase-computation" => {
+                    Err(Error::new(
+                        "contract",
+                        "Lean rejected the exact R_3 inclusion because the scalars differ",
+                    ))
+                }
                 Reply::Rejected(code) => {
                     Err(Error::new(code, "Lean rejected the coefficient request"))
                 }

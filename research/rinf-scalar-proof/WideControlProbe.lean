@@ -1,6 +1,7 @@
 import Protocol.VerificationRequest
 import WideControl
 import WideCoefficient
+import WidePhaseComputation
 import PeerWire
 
 /-! Replay the compiler's original hierarchy-control request with wide coefficients.
@@ -128,7 +129,9 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
         ((result.map Checked.decision).mapError wideError) left
       ⟨original.success,VerificationRequest.resultLines bytes original.lines.tail⟩
     else if request.obligation == .coefficient then
-      RInfScalar.WideCoefficient.reply bytes
+      if request.packet[28]? == some 3 then
+        RInfScalar.WidePhaseComputation.reply bytes
+      else RInfScalar.WideCoefficient.reply bytes
     else VerificationRequest.reply bytes
   | .error _ => VerificationRequest.reply bytes
 
