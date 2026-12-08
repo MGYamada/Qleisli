@@ -31,24 +31,28 @@ private def check (request : VerificationRequest.Request) : CheckM (List WideCon
 
 theorem check_binding (request : VerificationRequest.Request) (matrices : List WideControl.Matrix)
     (work left : Nat) (ok : (check request).run work = (.ok matrices,left)) :
-    ∃ input packet structural beforeControls afterControls description,
+    ∃ input packet structural beforeLeaves afterLeaves leaves beforeControls afterControls afterView description,
       Packet.read request.packet = .ok input ∧
       checkCore .controlRequest (input.original.extract 2 input.original.size) true =
         .ok (.request packet structural) ∧
+      (HierarchyView.reconstructLeaves (Core.request packet structural).requests).run beforeLeaves =
+        (.ok leaves,afterLeaves) ∧
       (packet.controls.toList.mapM (WideControl.check packet.artifact)).run beforeControls =
-        (.ok matrices,afterControls) ∧ encode description = .ok input.graph := by
+        (.ok matrices,afterControls) ∧
+      ((Core.request packet structural).plan leaves).run afterControls = (.ok description,afterView) ∧
+      encode description = .ok input.graph := by
   unfold check at ok
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨input,_,parsed,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
-  obtain ⟨core,_,checked,rest⟩ := bind_success _ _ _ _ _ rest
+  obtain ⟨core,beforeLeaves,checked,rest⟩ := bind_success _ _ _ _ _ rest
   cases core <;> try cases rest
   case request packet structural =>
-    obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
+    obtain ⟨leaves,afterLeaves,rebuilt,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨_,beforeControls,_,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨controls,afterControls,replayed,rest⟩ := bind_success _ _ _ _ _ rest
-    obtain ⟨description,_,_,rest⟩ := bind_success _ _ _ _ _ rest
+    obtain ⟨description,afterView,view,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨expected,_,encoded,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨_,_,equalView,rest⟩ := bind_success _ _ _ _ _ rest
     obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
@@ -67,9 +71,10 @@ theorem check_binding (request : VerificationRequest.Request) (matrices : List W
         have sameResult : result = expected := by
           simpa only [Except.mapError, Except.ok.injEq] using lifted
         rw [sameResult]
-    exact ⟨input,packet,structural,beforeControls,afterControls,description,
+    exact ⟨input,packet,structural,beforeLeaves,afterLeaves,leaves,beforeControls,afterControls,afterView,description,
       (lift_success _ _ _ _ parsed).1,(lift_success _ _ _ _ checked).1,
-      native_success _ _ _ _ replayed,encoder⟩
+      native_success _ _ _ _ rebuilt,native_success _ _ _ _ replayed,
+      native_success _ _ _ _ view,encoder⟩
 
 private def appendMatrix (bytes : ByteArray) (matrix : WideControl.Matrix) :
     Except RInfScalar.Error ByteArray := do
