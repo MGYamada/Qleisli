@@ -20,6 +20,7 @@ from check_ratification_packet import json_object
 from check_release_ready import COMMIT, SHA
 from ci_source_checks import describe, snapshot
 from stage_qlirgo_support import NAME, ROOT, support_files, verify_package
+from stage_stdlib_api import generate as generate_stdlib
 
 COMPANION = "https://github.com/MGYamada/qlirgo.git"
 RUST = "1.99.1"
@@ -112,7 +113,7 @@ def build_workspace(cwd, label, package, version, host, work, env, *, offline):
     return dict(metadata_sha256=file_digest(manifest), build_log_sha256=file_digest(log))
 
 
-def check(root, commit, kernel, kernel_report, work, *, companion_root=None, offline=False):
+def check(root, commit, kernel, kernel_report, work, *, companion_root=None, offline=False, stage_stdlib=False):
     candidate = clean_candidate(root)
     require(commit == candidate["commit"], "maintained source audit must use the exact checkout commit")
     require(kernel.is_file(), "same-source native checker is missing")
@@ -168,8 +169,16 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
     require(audit["kernel_sha256"] == kernel_sha
             and audit["tools"] == {name: tools[name] for name in audit["tools"]},
             "audit used a different kernel or companion build")
-    require(all(file_digest(binaries / name) == sha for name, sha in tools.items()),
-            "companion tools changed during the audit")
+    reference = None
+    if stage_stdlib and audit["status"] == "passed":
+        identity = dict(candidate=candidate, tools=tools, companion_commit=pin["commit"],
+                        companion_workspaces=workspaces, support_package_sha256=archive_sha,
+                        kernel_sha256=kernel_sha, native_runtime_report_sha256=native_report_sha)
+        reference = generate_stdlib(root, binaries, kernel, pin["version"], version, identity, work / "stdlib")
+        require(reference["effective_std"] == audit["effective_std"], "reference used a different checked stdlib")
+    require(file_digest(kernel) == kernel_sha
+            and all(file_digest(binaries / name) == sha for name, sha in tools.items()),
+            "companion tools or checker changed during the audit")
     verify_extracted_source(packaged, package)
     verify_extracted_source(sources, companion)
     require(file_digest(archive) == archive_sha, "support archive changed during the audit")
@@ -182,6 +191,9 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
                   toolchains=versions, workspaces=workspaces, audit=audit)
     (work / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     require(audit["status"] == "passed", "maintained Qleisli source did not pass both checks")
+    if reference is not None:
+        (work / "stdlib" / "reference.json").write_text(
+            json.dumps(reference, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return work / "report.json"
 
 
@@ -194,10 +206,12 @@ def main():
     parser.add_argument("--work", type=Path, required=True, help="new directory for logs and report")
     parser.add_argument("--companion-root", type=Path, help="local exact companion Git repository")
     parser.add_argument("--offline", action="store_true", help="use only cached dependencies and local Git")
+    parser.add_argument("--stage-stdlib", action="store_true", help="stage checked stdlib API for a local Pages rehearsal")
     args = parser.parse_args()
     try:
         report = check(args.root.resolve(), args.commit, args.kernel.resolve(), args.kernel_report.resolve(),
-                       args.work.resolve(), companion_root=args.companion_root, offline=args.offline)
+                       args.work.resolve(), companion_root=args.companion_root, offline=args.offline,
+                       stage_stdlib=args.stage_stdlib)
     except (DistributionError, OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"maintained support-linked source check failed: {error}\n")
     print(report)
