@@ -19,16 +19,25 @@ fi
 proof=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 output=$(mktemp -d)
 trap 'rm -r -- "$output"' EXIT
+modules=(WideWire WidePhase WideResult WideMerge PeerWire WideCoefficient
+  WidePhaseComputation WideControl WideControlProbe "$entry")
+python3 "$proof/prepare-wide-audit.py" "$output/WideAudit.lean" "${modules[@]}"
 cd "$proof/../../lean-kernel"
 archive=$(lake -q query QleisliKernel:static)
 lake env bash -euo pipefail -c '
-  export LEAN_PATH="$2${LEAN_PATH:+:$LEAN_PATH}"
+  proof=$1
+  output=$2
+  archive=$3
+  gmp=$4
+  shift 4
+  export LEAN_PATH="$output${LEAN_PATH:+:$LEAN_PATH}"
   sources=()
-  for module in WideWire WidePhase WideResult WideMerge PeerWire WideCoefficient \
-    WidePhaseComputation WideControl WideControlProbe "$5"; do
-    lean -DwarningAsError=true --root="$1" -o "$2/$module.olean" --c="$2/$module.c" "$1/$module.lean"
-    sources+=("$2/$module.c")
+  for module in "$@"; do
+    lean -DwarningAsError=true --root="$proof" -o "$output/$module.olean" \
+      --c="$output/$module.c" "$proof/$module.lean"
+    sources+=("$output/$module.c")
   done
-  leanc -O2 -o "$2/qleisli-kernel" "${sources[@]}" "$3" "$4"
-' bash "$proof" "$output" "$archive" "$gmp" "$entry"
+  lean -DwarningAsError=true --root="$output" "$output/WideAudit.lean"
+  leanc -O2 -o "$output/qleisli-kernel" "${sources[@]}" "$archive" "$gmp"
+' bash "$proof" "$output" "$archive" "$gmp" "${modules[@]}"
 install -m 0755 "$output/qleisli-kernel" "$destination"

@@ -57,6 +57,7 @@ runs:
       shell: bash
       run: |
         work="$QLEISLI_MAC_REHEARSAL"
+        python3 scripts/check_lean_kernel.py
         (cd lean-kernel && lake -v build QleisliKernel qleisli-kernel) > "$work/evidence/lean-build.log" 2>&1 \
           || { tail -80 "$work/evidence/lean-build.log"; exit 1; }
         (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) \
