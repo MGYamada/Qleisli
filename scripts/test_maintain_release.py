@@ -19,6 +19,10 @@ class ReleaseMaintenance(unittest.TestCase):
             header = '[' + section + ']\n' if section else ''
             self.write(name, header + 'name="qleisli"\nversion = "0.2.8"\n[dependencies.test]\nversion="9.8.7"\n')
         self.write('Cargo.lock', 'version=4\n\n[[package]]\nname="other"\nversion="0.2.8"\n\n[[package]]\nname="qleisli"\nversion="0.2.8"\n')
+        self.pilot_lock = 'research/rinf-scalar-gmp/Cargo.lock'
+        self.write(self.pilot_lock, 'version=4\n\n[[package]]\nname="qleisli"\nversion="0.2.8"\n'
+                   '\n[[package]]\nname="qleisli"\nversion="0.2.8"\nsource="registry+https://example.invalid"\n'
+                   '\n[[package]]\nname="qleisli-rinf-gmp-pilot"\nversion="0.2.8"\n')
         self.write('python/qleisli/__init__.py', '__version__ = "0.2.8"\n')
         inventory = dict(enums=[], boundaries=[], capacities=[], sources=[
             dict(path='python/qleisli/__init__.py', group='python',
@@ -50,12 +54,14 @@ class ReleaseMaintenance(unittest.TestCase):
     def test_plan_is_read_only_and_preserves_dependency_versions(self):
         before = (self.root/'Cargo.toml').read_bytes()
         changes = release.version_plan(self.root, '0.2.9')
-        self.assertEqual(len(changes), 9)
+        self.assertEqual(len(changes), 11)
         self.assertIn('qptl/lakefile.toml', changes)
         self.assertEqual((self.root/'Cargo.toml').read_bytes(), before)
         for name in release.MANIFESTS:
             self.assertIn('version="9.8.7"', changes[name])
         self.assertIn('name="other"\nversion="0.2.8"', changes['Cargo.lock'])
+        packages = tomllib.loads(changes[self.pilot_lock])['package']
+        self.assertEqual([package['version'] for package in packages], ['0.2.9', '0.2.8', '0.2.9'])
         data, rows = release.inventory_plan(self.root, changes, [])
         self.assertEqual(rows[0]['classification'], 'version-only')
         self.assertEqual(data['sources'][0]['sha256'], release.digest(changes['python/qleisli/__init__.py'].encode()))
@@ -144,7 +150,7 @@ class ReleaseMaintenance(unittest.TestCase):
         for version in ['0.3.0-alpha', '0.3.0-alpha.1', '0.3.0-beta.2', '0.3.0']:
             with self.subTest(version=version):
                 changes = release.version_plan(self.root, version)
-                self.assertEqual(len(changes), 14)
+                self.assertEqual(len(changes), 16)
                 for name, section in release.MANIFESTS.items():
                     manifest = tomllib.loads(changes[name])
                     product = manifest[section] if section else manifest

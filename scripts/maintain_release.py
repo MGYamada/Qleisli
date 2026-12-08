@@ -21,7 +21,12 @@ from current_metadata import COVERAGE, read_json, write_bytes as write_metadata_
 ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = {'Cargo.toml': 'package', 'lean/lakefile.toml': '',
              'lean-kernel/lakefile.toml': '', 'qptl/lakefile.toml': '', 'python/pyproject.toml': 'project',
-             'stdlib/Qlirgo.toml': 'qrate', 'research/semantic-kernel/Cargo.toml': 'package'}
+             'stdlib/Qlirgo.toml': 'qrate', 'research/semantic-kernel/Cargo.toml': 'package',
+             'research/rinf-scalar-gmp/Cargo.toml': 'package'}
+LOCK_PRODUCTS = {
+    'Cargo.lock': ('qleisli',),
+    'research/rinf-scalar-gmp/Cargo.lock': ('qleisli', 'qleisli-rinf-gmp-pilot'),
+}
 # Product versions must have the same ordering in SemVer and Python packaging.
 # An unnumbered stage normalizes to a0/b0/rc0, so numbered stages start at one.
 # Attached digits (alpha10), aliases and arbitrary SemVer identifiers are not
@@ -58,15 +63,19 @@ def version_plan(root, version):
         # Parse first: malformed TOML must not be repaired by textual replacement.
         tomllib.loads(text)
         changes[name] = replace_version(text, section, version)
-    text = (root / 'Cargo.lock').read_text()
-    tomllib.loads(text)
-    chunks = text.split('[[package]]')
-    matches = [i for i, chunk in enumerate(chunks[1:], 1)
-               if tomllib.loads(chunk).get('name') == 'qleisli' and 'source' not in tomllib.loads(chunk)]
-    if len(matches) != 1:
-        raise ValueError('expected one local qleisli package in Cargo.lock')
-    chunks[matches[0]] = replace_version(chunks[matches[0]], '', version)
-    changes['Cargo.lock'] = '[[package]]'.join(chunks)
+    for name, products in LOCK_PRODUCTS.items():
+        text = (root / name).read_text()
+        packages = tomllib.loads(text)['package']
+        chunks = text.split('[[package]]')
+        if len(chunks) != len(packages) + 1:
+            raise ValueError(f'cannot locate package tables in {name}')
+        for product in products:
+            matches = [i for i, package in enumerate(packages, 1)
+                       if package.get('name') == product and 'source' not in package]
+            if len(matches) != 1:
+                raise ValueError(f'expected one local {product} package in {name}')
+            chunks[matches[0]] = replace_version(chunks[matches[0]], '', version)
+        changes[name] = '[[package]]'.join(chunks)
     text = (root / 'python/qleisli/__init__.py').read_text()
     changes['python/qleisli/__init__.py'], count = re.subn(r'(?m)^__version__ = "[^"\n]+"', '__version__ = ' + json.dumps(version), text)
     if count != 1:

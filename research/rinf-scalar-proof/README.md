@@ -258,6 +258,14 @@ and repeats these checks on the final binaries.
 [#700](https://github.com/MGYamada/Qleisli/issues/700)
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
+The `WidePhase` comparison lemmas show that shifting only the coarser
+numerator gives the kernel's exact phase order. The same result holds
+when the caller swaps operands and reverses the comparison. When the
+leading positions tie, the exponent gap and shifted value fit within the
+bit length of the unshifted operand. The cross-check exercises both
+operand orders for a word key and a 131-bit key with equal leading
+positions through the compiled Rust/GMP and Lean sparse merges.
+
 ## Checked native arithmetic requests
 
 The pilot's `--checked` path takes the native wide verifier path, its trusted
