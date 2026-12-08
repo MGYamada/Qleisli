@@ -51,11 +51,11 @@ the implementation program, the circuit target program or the literal
 Meaning kind, and the ordered original source row indices. Lean derives both
 arrays from the artifact used by its existing acyclicity and reachability
 checks. Rust retains the original dependency rows alongside the decoded
-programs and receipts. The byte identities and full typed view still cover
+programs and receipts. The byte identities and full typed view cover
 source text, exact program bodies and Meaning tables.
 
-The original-source obligation DAG, including occurrence-level evidence for
-applicable contracts, remains pending.
+The original-source obligation DAG also requires evidence for each applicable
+contract occurrence. The obligation rules below define that evidence.
 
 ## Closed obligation set
 
@@ -147,19 +147,22 @@ prefix in innermost-first order and stop at the first unresolved edge or bound.
 Keep code and detail when optional provenance cannot be used. Rust presents
 Lean's refusal using structured keys.
 
-For an ordinary root, mixed runtime root or version-5 source context whose independently checked
-subject disagrees with a well-framed view, Lean appends a locator to the existing
-`decoded_view` refusal. The ordinary reply digest still identifies the
-complete QLR1 request. The extension carries the SHA-256 digests of the
-original typed request, QIRF artifact and source table. The source table digest
-starts with `qleisli.source-evidence-snapshot-v1` and a NUL. It then includes
-each module and original source in table order, with each UTF-8 field prefixed
-by its little-endian 32-bit byte length. The locator identifies the
+When the independently checked ordinary root, mixed runtime root or
+version-5 source context disagrees with a well-framed view, Lean adds a
+locator to the existing `decoded_view` refusal. The ordinary reply digest
+identifies the complete QLR1 request. The locator identifies the
 `invalid_evidence` class and the `identity` obligation at the request level.
-Rust discards the optional locator if the
-artifact or unique source table cannot corroborate it. Malformed extension
-fields and mismatched request digests fail as protocol errors. This reply has
-a 365-byte wire limit, including the common header and full request digest.
+
+The extension carries SHA-256 digests of the original typed request, QIRF
+artifact and source table. The source table digest starts with
+`qleisli.source-evidence-snapshot-v1` and a NUL. It then includes each module
+and original source in table order. Each UTF-8 field starts with its
+little-endian 32-bit byte length.
+
+Rust discards the optional locator if the artifact or unique source table
+cannot corroborate it. Malformed extension fields and mismatched request
+digests fail as protocol errors. This reply has a 365-byte wire limit,
+including the common header and full request digest.
 
 The stage 1 diagnostic test uses an edition-2026 `.qli` project from
 `tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact
