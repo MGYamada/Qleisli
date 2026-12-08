@@ -204,6 +204,40 @@ impl Work {
     }
 }
 
+#[cfg(not(qleisli_wide_rinf_gmp))]
+fn phase_rotation(_work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<[f64; 2]> {
+    let exponent = k as u32;
+    let numerator = 1u64
+        .checked_shl(exponent)
+        .map_or(j as u64, |denominator| j as u64 % denominator);
+    // Scale by a normal power first so a subnormal result can survive.
+    let first = exponent.min(1022);
+    let angle = std::f64::consts::TAU
+        * numerator as f64
+        * 2_f64.powi(-(first as i32))
+        * 2_f64.powi(-((exponent - first) as i32));
+    let (im, re) = angle.sin_cos();
+    Ok([re, if inverse { -im } else { im }])
+}
+
+#[cfg(qleisli_wide_rinf_gmp)]
+fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<[f64; 2]> {
+    use qleisli_rinf_gmp::Error as ScalarError;
+    let numerator =
+        u32::try_from(j).map_err(|_| invalid("phase numerator exceeds the structural word"))?;
+    let exponent = u32::try_from(k)
+        .map_err(|_| Error::limit("execution phase exponent exceeds the sparse bound"))?;
+    let reduced = exponent.saturating_sub(numerator.trailing_zeros());
+    if inverse && numerator != 0 && reduced > 65 {
+        // Charge both the exact adjoint and conversion back to a short angle.
+        work.charge(2 * (reduced as usize - 1))?;
+    }
+    qleisli_rinf_gmp::dyadic_rotation(numerator, exponent, inverse).map_err(|error| match error {
+        ScalarError::Capacity => Error::limit("wide execution phase exceeded its capacity"),
+        ScalarError::InvalidWire => invalid("wide execution phase failed exact reduction"),
+    })
+}
+
 mod plan;
 #[cfg(test)]
 use plan::Node;
@@ -367,19 +401,7 @@ impl Program {
                 }
                 Op::Phase { target, j, k } => {
                     work.charge(state.len())?;
-                    let exponent = *k as u32;
-                    let numerator = 1u64
-                        .checked_shl(exponent)
-                        .map_or(*j as u64, |denominator| *j as u64 % denominator);
-                    // Scale by a normal power first to avoid prematurely
-                    // losing a representable subnormal for a wide numerator.
-                    let first = exponent.min(1022);
-                    let angle = std::f64::consts::TAU
-                        * numerator as f64
-                        * 2_f64.powi(-(first as i32))
-                        * 2_f64.powi(-((exponent - first) as i32));
-                    let (im, re) = angle.sin_cos();
-                    let phase = [re, if task.inverse { -im } else { im }];
+                    let phase = phase_rotation(work, *j, *k, task.inverse)?;
                     for (i, amplitude) in state.iter_mut().enumerate() {
                         if task.active(i) && i & width_dimension(task.offset + target)? != 0 {
                             *amplitude = multiply(*amplitude, phase);

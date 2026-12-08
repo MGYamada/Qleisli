@@ -74,6 +74,9 @@ pub mod contract;
 pub mod edition;
 #[doc(hidden)]
 pub mod exact_scalar;
+#[cfg(qleisli_wide_rinf_gmp)]
+#[doc(hidden)]
+pub use qleisli_rinf_gmp as wide_scalar;
 pub mod frontend;
 pub mod host;
 pub mod interchange;

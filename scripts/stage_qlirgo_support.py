@@ -38,11 +38,14 @@ def dependency_lines(name, dependencies, expected):
     return lines
 
 
-def support_manifest(source, version):
+def support_manifest(source, version, *, declares_wide_cfg=False):
     require(source["target"].keys() == {"cfg(unix)"}, "review support crate target dependencies")
     dependencies = dependency_lines("dependencies", source["dependencies"], {"toml", "toml_edit"})
     unix = dependency_lines("cfg(unix)", source["target"]["cfg(unix)"]["dependencies"], {"rustix"})
     package = source["package"]
+    cfgs = ["cfg(qleisli_native_tests)"]
+    if declares_wide_cfg:
+        cfgs.append("cfg(qleisli_wide_rinf_gmp)")
     lines = [
         "[package]", f'name = "{NAME}"', f'version = "{version}"',
         f'edition = {json.dumps(package["edition"])}', f'rust-version = {json.dumps(package["rust-version"])}',
@@ -54,7 +57,7 @@ def support_manifest(source, version):
         "autolib = false", "build = false", "", "[lib]", 'name = "qleisli_tooling"',
         'path = "src/lib.rs"', "test = false", "doctest = false", "", "[dependencies]", *dependencies,
         "", "[target.'cfg(unix)'.dependencies]", *unix, "", "[lints.rust]", 'unsafe_code = "forbid"',
-        'unexpected_cfgs = { level = "warn", priority = 0, check-cfg = ["cfg(qleisli_native_tests)"] }', "",
+        f'unexpected_cfgs = {{ level = "warn", priority = 0, check-cfg = {json.dumps(cfgs)} }}', "",
     ]
     return "\n".join(lines).encode()
 
@@ -91,7 +94,10 @@ def support_files(root, commit):
                    inputs={name: dict(sha256=digest(item.data), mode=item.mode)
                            for name, item in sorted(captured.items())})
     files = {name: item for name, item in captured.items() if not name.startswith(f"{RECIPE}/")}
-    files.update({"Cargo.toml": File(support_manifest(manifest, version)),
+    execution = captured.get("src/interchange/hierarchical/execution.rs")
+    declares_wide_cfg = execution is not None and b"#[cfg(qleisli_wide_rinf_gmp)]" in execution.data
+    files.update({"Cargo.toml": File(support_manifest(
+                      manifest, version, declares_wide_cfg=declares_wide_cfg)),
                   "Cargo.lock": File(support_lock(captured["Cargo.lock"].data, version)),
                   "src/lib.rs": captured[f"{RECIPE}/lib.rs"], "README.md": captured[f"{RECIPE}/README.md"],
                   RECORD: File((json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode())})

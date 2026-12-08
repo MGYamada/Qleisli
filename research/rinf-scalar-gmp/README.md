@@ -73,12 +73,27 @@ mixed-version and legacy acceptance checks, and final package verification on
 the declared hosts. The stock Lean used by this reference has its own runtime
 provenance. The results cover the research pilot.
 
-The proposed compiler integration would link this in-tree crate only for the
-paired CLI profile. The compiler and generated `qleisli-tooling` library
-would retain their `unsafe_code = "forbid"` manifests, and the support
-library would retain its GMP-free Cargo graph. Review the Rust arithmetic
-callers and native request checks together, including the exact paired
-kernel, legacy R₃ inputs and the installed CLI's wide results.
+The candidate compiler integration stages the bound CLI build from a Git
+commit and gives that staged Cargo manifest the `wide-rinf-gmp` feature.
+The support crate uses the ordinary registry dependency graph. In the
+candidate CLI, the hierarchy interpreter uses the shared exact Rust phase
+operations before converting the reduced angle to numerical amplitudes.
+The native Lean checker independently checks the execution view and original
+control sectors. The scope of the simulation result is numerical.
+
+```sh
+python3 scripts/stage_wide_cli.py --commit "$candidate_commit" "$compiler_source"
+QLEISLI_GMP_PILOT_PREFIX="$verified_gmp_prefix" \
+QLEISLI_PACKAGED_KERNEL_SHA256="$kernel_sha256" \
+QLEISLI_PACKAGED_KERNEL_BYTES="$kernel_bytes" \
+  cargo build --manifest-path "$compiler_source/Cargo.toml" --offline --locked \
+    --release --bin qleisli --features wide-rinf-gmp
+```
+
+Use an independently built paired checker that supports wide coefficients.
+The staging receipt identifies the source tree and the exact generated Cargo
+files. The feature needs the same reviewed FFI and final-package qualification
+as the native wide phase path.
 
 ## Replay
 
