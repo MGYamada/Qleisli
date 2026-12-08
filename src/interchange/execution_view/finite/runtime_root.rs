@@ -3,6 +3,8 @@
 use super::*;
 use crate::interchange::runtime_root::{Atom, Request, Storage};
 
+const EVIDENCE_PROFILE: &str = "finite-runtime-root-evidence-v1";
+
 fn atom(view: &mut View<'_>, value: &Atom) -> Result<()> {
     match value {
         Atom::Finite(node) => view.record("finite", 1, |w| carrier::atom(w, node)),
@@ -21,16 +23,25 @@ fn storage(view: &mut View<'_>, value: &Storage) -> Result<()> {
     }
 }
 
-pub(in crate::interchange) fn complete(graph: Graph<'_>, request: &Request) -> Result<Vec<u8>> {
+/// Keep the actual source table, dependency graph and selected instance from
+/// the typed view, and bind them to both original encoded subjects.
+pub(in crate::interchange) fn complete_bound(
+    graph: Graph<'_>,
+    request: &Request,
+    artifact_bytes: &[u8],
+    request_bytes: &[u8],
+) -> Result<Vec<u8>> {
     request.preflight()?;
     let mut writer = Writer {
         bytes: b"QDV1".to_vec(),
         limit: MAX_BYTES,
         depth: 0,
     };
-    writer.sized(5, 13)?;
+    writer.sized(5, 15)?;
     writer.depth += 1;
-    writer.text("finite-runtime-root-v2")?;
+    writer.text(EVIDENCE_PROFILE)?;
+    writer.text(&crate::digest::sha256(artifact_bytes))?;
+    writer.text(&crate::digest::sha256(request_bytes))?;
     graph.write(&mut writer)?;
     let mut view = View {
         writer: &mut writer,

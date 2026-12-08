@@ -524,9 +524,13 @@ impl Kernel {
                         "runtime recheck requires the complete retained request",
                     ));
                 };
-                super::execution_view::finite::runtime_root::complete(
+                super::execution_view::finite::runtime_root::complete_bound(
                     program.execution_view_graph(),
                     request,
+                    program.artifact(),
+                    program.request().ok_or_else(|| {
+                        Error::format("runtime recheck requires the original request bytes")
+                    })?,
                 )?
             }
             "--qmatch-source-v5-check" => {

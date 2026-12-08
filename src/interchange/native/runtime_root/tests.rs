@@ -565,7 +565,13 @@ fn runtime_original_request_decoder_and_scope_cannot_be_bypassed_by_a_valid_view
     let original = accept(&kernel, SOURCE, &raw(SOURCE), &request)
         .unwrap()
         .into_program();
-    let graph = runtime_root::complete(original.execution_view_graph(), &request).unwrap();
+    let graph = runtime_root::complete_bound(
+        original.execution_view_graph(),
+        &request,
+        proposed.artifact(),
+        &bytes,
+    )
+    .unwrap();
     for changed in [
         String::from_utf8(bytes.clone())
             .unwrap()
@@ -608,4 +614,109 @@ fn runtime_original_request_decoder_and_scope_cannot_be_bypassed_by_a_valid_view
             .check_runtime_root(proposed.artifact(), &bytes)
             .is_err()
     );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn runtime_source_evidence_binds_exact_artifact_and_request_encodings() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let request = static_request(STATIC_SOURCE);
+    let original = accept(&kernel, STATIC_SOURCE, &raw(STATIC_SOURCE), &request)
+        .unwrap()
+        .into_program();
+    let artifact = original.artifact();
+    let encoded = original.request().unwrap();
+    let retained = original.execution_view_graph();
+    let bound = runtime_root::complete_bound(retained, &request, artifact, encoded).unwrap();
+    let check = |artifact: &[u8], request: &[u8], graph: &[u8]| {
+        Kernel::submit_subject(
+            kernel.subject(artifact, Some(request)).unwrap(),
+            "--runtime-root-check",
+            Some(View {
+                graph,
+                caller: None,
+            }),
+        )
+    };
+    check(artifact, encoded, &bound).unwrap();
+
+    // JSON whitespace preserves the decoded graph and typed request. A fresh
+    // view must bind the bytes actually checked, including that whitespace.
+    let mut other_artifact = artifact.to_vec();
+    other_artifact.push(b'\n');
+    let mut other_request = encoded.to_vec();
+    other_request.push(b'\n');
+    for (other_artifact, other_request) in [
+        (other_artifact.as_slice(), encoded),
+        (artifact, other_request.as_slice()),
+    ] {
+        assert_eq!(
+            check(other_artifact, other_request, &bound)
+                .unwrap_err()
+                .code,
+            "decoded_view"
+        );
+        let fresh = runtime_root::complete_bound(retained, &request, other_artifact, other_request)
+            .unwrap();
+        check(other_artifact, other_request, &fresh).unwrap();
+    }
+
+    // Changing only the source comment preserves semantics. Even with fresh
+    // digests and typed fields the original source table cannot be reused.
+    let changed_source = format!("{STATIC_SOURCE}\n// source identity");
+    let changed = accept(
+        &kernel,
+        &changed_source,
+        &raw(&changed_source),
+        &static_request(&changed_source),
+    )
+    .unwrap()
+    .into_program();
+    let stale_sources = runtime_root::complete_bound(
+        retained,
+        changed.runtime_result().unwrap(),
+        changed.artifact(),
+        changed.request().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        check(
+            changed.artifact(),
+            changed.request().unwrap(),
+            &stale_sources
+        )
+        .unwrap_err()
+        .code,
+        "decoded_view"
+    );
+
+    // Skip the tag and the two digest text atoms, then reuse the full graph
+    // and request fields to construct the formerly accepted pre-evidence view.
+    let digest_length = 5 + 64;
+    let field_start = 14 + "finite-runtime-root-evidence-v1".len() + 2 * digest_length;
+    let mut legacy = b"QDV1\x05\x0d\x00\x00\x00".to_vec();
+    let legacy_tag = b"finite-runtime-root-v2";
+    legacy.push(4);
+    legacy.extend_from_slice(&(legacy_tag.len() as u32).to_le_bytes());
+    legacy.extend_from_slice(legacy_tag);
+    legacy.extend_from_slice(&bound[field_start..]);
+    assert_eq!(
+        check(artifact, encoded, &legacy).unwrap_err().code,
+        "decoded_view"
+    );
+
+    let mut unknown_version = bound.clone();
+    unknown_version[14 + "finite-runtime-root-evidence-v".len()] = b'2';
+    assert!(check(artifact, encoded, &unknown_version).is_err());
+    let mut missing_digest = bound.clone();
+    missing_digest[5] -= 1;
+    missing_digest.drain(field_start - digest_length..field_start);
+    assert!(check(artifact, encoded, &missing_digest).is_err());
+    let mut extra_field = bound;
+    extra_field[5] += 1;
+    extra_field.push(0);
+    assert!(check(artifact, encoded, &extra_field).is_err());
 }
