@@ -163,6 +163,14 @@ def check_session(manifest: Path, *, repository: Path = REPOSITORY) -> tuple[int
             actual = hashlib.sha256(local_file(directory, name).read_bytes()).hexdigest()
             if digest != actual:
                 raise ValueError(f"snapshot hash mismatch: {attempt['id']}/{name}")
+        for name, digest in attempt.get("manifest_sha256", {}).items():
+            # Existing sessions use paths relative to either the attempt or the session.
+            relative = Path(name)
+            if relative.parts[:1] == (attempt["id"],):
+                relative = relative.relative_to(attempt["id"])
+            actual = hashlib.sha256(local_file(directory, str(relative)).read_bytes()).hexdigest()
+            if digest != actual:
+                raise ValueError(f"snapshot manifest hash mismatch: {attempt['id']}/{relative}")
         if not attempt["observations"]:
             raise ValueError("attempt has no recorded observation")
         check_reports(root, attempt)

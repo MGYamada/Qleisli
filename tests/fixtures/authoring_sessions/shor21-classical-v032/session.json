@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Use bounded ordinary arithmetic after Shor 21 measurement",
+  "author": "Codex",
+  "project_version": "0.3.2",
+  "baseline_commit": "744051fc530014b5b99267f446b4f9609d01000a",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "The first project combines the full five-bit exponent and the classical steps before splitting the working example.",
+      "sha256": {
+        "arithmetic.qli": "a04ec1b7de18a5031914d6c71a0fe85b50d5038568e47ef096c217af6a03bf93",
+        "main.qli": "de8e5fa06ae3933afe1b4f5a68567675167fdfe46e152428c1d120e3ef28c419"
+      },
+      "manifest_sha256": {
+        "attempt-01/Qlirgo.toml": "aa65142a0f09cdfdbab93bda0ca8736a259133fd6b3a85ed48a7c3d84204a1e2"
+      },
+      "reports": [
+        "attempt-01/check.json"
+      ],
+      "observations": [
+        "check-current.json"
+      ]
+    }
+  ]
+}

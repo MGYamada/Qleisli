@@ -10,7 +10,8 @@ matching native checker. The [observed response](attempt-01/check.json) comes
 from the live compiler staged at
 `744051fc530014b5b99267f446b4f9609d01000a`. It reaches the project-wide source
 work limit while expanding word construction. The native check never starts for
-the rejected project.
+the rejected project. The [candidate replay](check-current.json) hits the same
+budget during expansion of the next arithmetic helper.
 
 The worked exercise uses the existing finite profile in three successive
 projects for [measurement](../../../../examples/shor21/phase/main.qli),
