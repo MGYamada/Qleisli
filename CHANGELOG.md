@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Retain the original source token of an uncovered Qmatch Meaning obligation
   in the native refusal (#629).
+- Replay a real version-5 Qmatch Meaning refusal through Rust transport and
+  check that its optional locator stays bound to the original bytes (#629).
 - Verify prospective QLV1 Raw/basis evidence beside the active continuity
   verifier using an exact candidate record and fixed Lean review (#833).
 - Restore the historical Raw programs and bases of accepted QLV1 artifacts

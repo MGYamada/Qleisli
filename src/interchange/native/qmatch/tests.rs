@@ -374,6 +374,82 @@ fn v5_source_evidence_binds_both_encodings_and_ordered_provider_and_meaning_grou
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn v5_meaning_refusal_keeps_only_a_request_correlated_native_locator() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let artifact =
+        include_bytes!("../../../../tests/fixtures/qmatch_v030/general-meaning-artifact.json");
+    let request =
+        include_bytes!("../../../../tests/fixtures/qmatch_v030/general-meaning-request.json");
+    let graph = kernel.qmatch_context_view(artifact, request).unwrap();
+    kernel.check_qmatch_source_v5(artifact, request).unwrap();
+
+    // Add a genuine obligation in an unused original declaration. The
+    // selected programs and typed request still describe the former source.
+    let mut updated = json::parse(artifact).unwrap();
+    let json::Value::Object(fields) = &mut updated else {
+        panic!("Qmatch fixture artifact");
+    };
+    let json::Value::Array(sources) = fields.get_mut("sources").unwrap() else {
+        panic!("Qmatch fixture sources");
+    };
+    let [json::Value::Object(source)] = sources.as_mut_slice() else {
+        panic!("one original source row");
+    };
+    let json::Value::String(text) = source.get_mut("text").unwrap() else {
+        panic!("original source text");
+    };
+    text.push_str(
+        "unitary fn dormant(s:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){qmatch(s,q){0=>keep,1=>checked_op(keep,Outer)}}\n",
+    );
+    let updated = json::encode(&updated).unwrap();
+    let subject = kernel.subject(&updated, Some(request)).unwrap();
+    let (packet, scope) = Kernel::encode_subject(
+        &subject,
+        Some(View {
+            graph: &graph,
+            caller: None,
+        }),
+    )
+    .unwrap();
+    let mode = VerificationMode::new(Mode::QmatchSourceV5, subject.finite_selection).unwrap();
+    let invoke = |source_subject| {
+        runtime::invoke_mode_reply(
+            subject.checker(),
+            packet.clone(),
+            mode,
+            runtime::Invocation {
+                requested: true,
+                scope,
+                edition: subject.edition(),
+                work: subject.exact_work_limit,
+                source_subject,
+            },
+            crate::interchange::process::TransportLimits::FINITE,
+        )
+    };
+    let reject = |source_subject| match invoke(source_subject).unwrap() {
+        Err(rejection) => rejection,
+        Ok(_) => panic!("Lean accepted the original source with a missing Meaning obligation"),
+    };
+    let refusal = reject(Some((&updated, request)));
+    assert_eq!(refusal.code, "contract");
+    assert!(refusal.locator.is_some());
+    for source_subject in [None, Some((artifact.as_slice(), request.as_slice()))] {
+        let refusal_without_location = reject(source_subject);
+        assert_eq!(refusal_without_location.diagnostic, refusal.diagnostic);
+        assert!(refusal_without_location.locator.is_none());
+    }
+    assert!(matches!(
+        invoke(Some((&updated, b"different typed request"))),
+        Err(Error { code: "format", .. })
+    ));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn component_retains_the_same_fresh_native_mode_and_original_request() {
     let (kernel, log) = Kernel::selected(Edition::E2026).unwrap().recording();
     let rows = cases();
