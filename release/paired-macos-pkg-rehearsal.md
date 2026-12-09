@@ -136,6 +136,47 @@ take a profile name. Store certificates and credentials in the keychain.
    [Apple notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
    [Apple distribution signing](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac/)
 
+## Check GitHub runner credentials
+
+The `macOS signing readiness` workflow runs manually from protected `main`.
+The `macos-release-signing` GitHub Environment allows only the `main` branch
+and requires approval from the repository owner. Disable administrator
+bypass. Before granting access to the credentials, the workflow checks
+these protections through the GitHub API.
+
+Under `Settings → Environments → macos-release-signing`, set these
+environment variables and secrets. Use the full certificate names including
+the team ID in parentheses.
+
+| Environment variables | Value |
+| --- | --- |
+| `APPLE_TEAM_ID` | Apple Developer team ID |
+| `APPLE_APPLICATION_IDENTITY` | Developer ID Application certificate name |
+| `APPLE_INSTALLER_IDENTITY` | Developer ID Installer certificate name |
+
+| Environment secrets | Value |
+| --- | --- |
+| `DEVELOPER_ID_APPLICATION_P12_BASE64` | Base64 of the Application certificate and private key export |
+| `DEVELOPER_ID_APPLICATION_P12_PASSWORD` | Password for that PKCS#12 export |
+| `DEVELOPER_ID_INSTALLER_P12_BASE64` | Base64 of the Installer certificate and private key export |
+| `DEVELOPER_ID_INSTALLER_P12_PASSWORD` | Password for that PKCS#12 export |
+| `APPLE_NOTARY_KEY_P8_BASE64` | Base64 of the App Store Connect team API private key |
+| `APPLE_NOTARY_KEY_ID` | That API key's identifier |
+| `APPLE_NOTARY_ISSUER_ID` | The App Store Connect API issuer ID |
+
+Encode each file on a single line. Store these values directly as environment
+secrets. See [Apple's API key instructions](https://developer.apple.com/documentation/AppStoreConnectAPI/creating-api-keys-for-app-store-connect-api)
+and [GitHub's macOS certificate guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
+
+With the workflow on `main`, dispatch from the Actions tab or run
+`gh workflow run macos-signing-readiness.yml --ref main`. Review the run's
+commit, then approve its environment deployment. The macOS runner imports
+both identities into a temporary keychain, validates them, authenticates
+to Apple's notary service and removes the temporary keychain and files.
+A successful run records that the runner can use the configured credentials.
+Candidate signing, package submission and installation qualification remain
+separate release steps.
+
 ## Qualify installation on each native Mac
 
 Use a clean Apple Silicon Mac for the ARM package and a clean Intel Mac for
