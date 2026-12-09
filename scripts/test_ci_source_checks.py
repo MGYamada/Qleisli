@@ -245,7 +245,12 @@ class SourceChecksTests(unittest.TestCase):
         self.assertEqual(commands.count(legacy_r3), 1)
         self.assertEqual(commands[commands.index(legacy_r3) - 1],
                          ['python3', 'scripts/test_test_native_acceptance_replay.py'])
-        commands = [command for command in commands if command not in (codec, successor, legacy_r3)]
+        product_archive = ['python3', 'scripts/test_check_macos_product_archive.py']
+        self.assertEqual(commands.count(product_archive), 1)
+        signing = ['python3', 'scripts/test_macos_signing_notarization.py']
+        self.assertEqual(commands.count(signing), 1)
+        commands = [command for command in commands
+                    if command not in (codec, successor, legacy_r3, product_archive, signing)]
         # Keep the full release-policy suite local and one negative smoke test hosted.
         release = ['python3', 'scripts/test_check_release_ready.py']
         self.assertNotIn(release, commands)

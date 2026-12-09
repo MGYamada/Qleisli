@@ -10,6 +10,8 @@ development milestones from the scope of their evidence.
   verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation
   in the native refusal (#629).
+- Replay a real version-5 Qmatch Meaning refusal through Rust transport and
+  check that its optional locator stays bound to the original bytes (#629).
 - Verify prospective QLV1 Raw/basis evidence beside the active continuity
   verifier using an exact candidate record and fixed Lean review (#833).
 - Restore the historical Raw programs and bases of accepted QLV1 artifacts
@@ -67,6 +69,10 @@ development milestones from the scope of their evidence.
   Apple Silicon and Intel macOS rehearsal runners (#497, #858).
 - Refuse macOS rehearsal images that declare a newer minimum release than
   the host and record both versions in the package receipt (#860).
+- Compare a paired macOS product archive’s installer architecture and minimum
+  OS with the reviewed route and the exact bundled Mach-O images (#497, #860).
+- Automate paired macOS signing, resumable notarization, stapling, and
+  verification of the installed package and its native first use (#497).
 - Rehearse a v0.3.2 Linux archive built from the paired Rust CLI and Lean
   kernel on Ubuntu 24.04, including a pinned GMP 6.3.0 build (#858, #860).
 - Add a standalone Lean experiment for Shor order-finding probabilities and

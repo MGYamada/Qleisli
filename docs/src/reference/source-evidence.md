@@ -180,6 +180,13 @@ candidates reports `invalid_evidence`. Rust keeps the diagnostic if the supplied
 source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
 including the common header and full request digest.
 
+The version-5 transport regression starts from an accepted Qmatch case and adds
+an uncovered `checked_op` in an unused original declaration. Rust invokes Lean
+with that source and the existing typed request. It keeps the native locator
+for the corroborating subject, preserves the same refusal without a locator
+for an absent or stale artifact, and reports a protocol error for different
+typed request bytes.
+
 The stage 1 diagnostic test uses an edition-2026 `.qli` project from
 `tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact
 retained `main.qirf`. The Lean fixture reads the original ordinary request
