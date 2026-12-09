@@ -10,7 +10,7 @@ use std::cell::Cell;
 use std::process::Command;
 
 #[test]
-#[ignore = "historical large Rust trajectory; maximum-size runs are deferred during native cutover"]
+#[ignore = "#278: historical long source trajectory timed out in the v0.2.9 native cutover; maximum-size runs await maintainer authorization"]
 fn long_source_trajectory_samples_with_the_original_cli_budget() {
     let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
         .args([
@@ -60,7 +60,7 @@ fn bounded_source_trajectory_samples_through_the_project_cli() {
 }
 
 #[test]
-#[ignore = "historical large Rust trajectory; maximum-size runs are deferred during native cutover"]
+#[ignore = "#278: historical 12,000-gate identity trajectories timed out in the v0.2.9 native cutover; maximum-size runs await maintainer authorization"]
 fn long_identity_circuits_normalize_both_flat_and_compound_steps() {
     check_identity_trajectories(12_000);
 }
@@ -153,7 +153,7 @@ fn check_identity_trajectories(gates: u32) {
 }
 
 #[test]
-#[ignore = "historical many-receipt/300KB stress exceeds aggregate fresh-native work; batching is tracked in #274"]
+#[ignore = "#278: historical many-receipt/300KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization"]
 fn many_receipts_round_trip_shared_source_without_repeated_storage_work() {
     let original = include_str!(
         "fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/shared_identities/main.qli"
@@ -290,7 +290,7 @@ fn native_arithmetic_capacity_is_a_limit_at_the_contract_application() {
 }
 
 #[test]
-#[ignore = "historical large expansion exceeds native time/work bounds before the former Rust diagnostic"]
+#[ignore = "#278: historical large expansion hit native time/work bounds before the former Rust diagnostic; diagnostic ordering awaits maintainer review"]
 fn capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit() {
     let source = common::current_source_text(
         "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/expansion_limit/main.qli",

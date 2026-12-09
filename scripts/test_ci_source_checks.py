@@ -249,8 +249,15 @@ class SourceChecksTests(unittest.TestCase):
         self.assertEqual(commands.count(product_archive), 1)
         signing = ['python3', 'scripts/test_macos_signing_notarization.py']
         self.assertEqual(commands.count(signing), 1)
+        # The #278 capacity ledger follows the inventory freeze; its own tests run first.
+        ledger = [['python3', 'scripts/test_check_native_capacity_dispositions.py'],
+                  ['python3', 'scripts/check_native_capacity_dispositions.py']]
+        start = commands.index(ledger[0])
+        self.assertEqual(commands[start - 1:start + 2],
+                         [['python3', 'scripts/check_verification_inventory.py'], *ledger])
+        self.assertEqual([commands.count(command) for command in ledger], [1, 1])
         commands = [command for command in commands
-                    if command not in (codec, successor, legacy_r3, product_archive, signing)]
+                    if command not in (codec, successor, legacy_r3, product_archive, signing, *ledger)]
         # Keep the full release-policy suite local and one negative smoke test hosted.
         release = ['python3', 'scripts/test_check_release_ready.py']
         self.assertNotIn(release, commands)

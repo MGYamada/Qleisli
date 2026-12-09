@@ -12,6 +12,14 @@ development milestones from the scope of their evidence.
 - Require the native stdlib search to list each public declaration and
   reexport exactly once, opening the declaration it names, and each module
   page to give each one exactly one section (#882).
+- Cite #278 in the ignore reasons of the 11 historical native-capacity
+  stress tests and record their v0.3.2 status, without removing any ignore
+  or recording a capacity decision (#278).
+- Add a checked ledger of the 11 historical native-capacity cases, with
+  their exact ignore reasons, historical dimensions, active small-size tests
+  and dispositions pending a maintainer decision; the check rejects cfg,
+  should_panic and enclosing-module or file-level cfg on those tests and
+  size witnesses found only in comments (#278).
 - Evaluate checked wide adjoints from the original signed phase after
   verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation
