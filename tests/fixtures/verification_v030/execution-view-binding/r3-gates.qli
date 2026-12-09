@@ -1,0 +1,71 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+use std::gate::cnot;
+use std::gate::id;
+use std::gate::s;
+use std::gate::t;
+use std::gate::tdg;
+use std::gate::x;
+use std::gate::z;
+
+pub unitary fn identity_gate(q: Q<Bit>) -> Q<Bit> {
+    id[type(Bit)](q)
+}
+
+pub unitary fn hadamard_gate(q: Q<Bit>) -> Q<Bit> {
+    h(q)
+}
+
+pub unitary fn s_gate(q: Q<Bit>) -> Q<Bit> {
+    s(q)
+}
+
+pub unitary fn t_gate(q: Q<Bit>) -> Q<Bit> {
+    t(q)
+}
+
+pub unitary fn t_dagger_gate(q: Q<Bit>) -> Q<Bit> {
+    tdg(q)
+}
+
+pub unitary fn x_gate(q: Q<Bit>) -> Q<Bit> {
+    x(q)
+}
+
+pub unitary fn z_gate(q: Q<Bit>) -> Q<Bit> {
+    z(q)
+}
+
+pub unitary fn cnot_gate(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (control, target) = split(q);
+    let (control, target) = cnot(control, target);
+    join(control, target)
+}
+
+pub unitary fn composed_hzh(q: Q<Bit>) -> Q<Bit> {
+    h(z(h(q)))
+}
+
+pub unitary fn t_then_inverse(q: Q<Bit>) -> Q<Bit> {
+    adjoint(t)(t(q))
+}
+
+unitary fn eighth_scalar(u: Q<Unit>) -> Q<Unit> {
+    global_phase_eighth(u)
+}
+
+pub unitary fn controlled_scalar(q: Q<(Bit, Unit)>) -> Q<(Bit, Unit)> {
+    let (control, scalar) = split(q);
+    let (control, scalar) = controlled(eighth_scalar)(control, scalar);
+    join(control, scalar)
+}
+
+unitary fn hadamard_leaf(q: Q<Bit>) -> Q<Bit> {
+    h(q)
+}
+
+pub unitary fn controlled_h_with_reference(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, reference) = split(q);
+    let (control, target) = split(pair);
+    let (control, target) = controlled(hadamard_leaf)(control, target);
+    join(join(control, target), reference)
+}

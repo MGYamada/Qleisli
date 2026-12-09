@@ -84,18 +84,24 @@ def cases(raw):
         yield replace(pure, name=name, request=changed, payload=("invalid_ir",))
 
 
-def replay(kernel, product, mode, case, execute):
-    original = (b"QLV1" + struct.pack("<2I", len(case.artifact), len(case.request))
-                + case.artifact + case.request)
-    request = verification_request(product, mode, envelope(EDITION, original), budget=case.budget)
+def native_contract(kernel, product, mode, artifact, contract, budget, execute):
+    original = (b"QLV1" + struct.pack("<2I", len(artifact), len(contract))
+                + artifact + contract)
+    request = verification_request(product, mode, envelope(EDITION, original), budget=budget)
     result = execute([kernel, "--verify-request"], input=request)
     reply = parse_reply(verification_projection(result.stdout, request), edition=EDITION,
                         product=product, mode=mode, scope="inspection")
+    return result, reply, sha256(request).hexdigest()
+
+
+def replay(kernel, product, mode, case, execute):
+    result, reply, request_sha256 = native_contract(
+        kernel, product, mode, case.artifact, case.request, case.budget, execute)
     refusal = len(case.payload) == 1
     require(not result.stderr and result.returncode == int(refusal)
             and reply.claim == ("error" if refusal else "accepted") and reply.payload == case.payload,
             f"{product} {mode} {case.name}: expected {case.payload}, got exit {result.returncode} and {reply}")
-    return dict(request_sha256=sha256(request).hexdigest(), response=asdict(reply))
+    return dict(request_sha256=request_sha256, response=asdict(reply))
 
 
 def check(reference, candidate, *, runner=subprocess.run):

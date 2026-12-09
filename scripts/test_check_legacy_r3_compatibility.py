@@ -3,12 +3,15 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 """
 import hashlib
+import json
 from pathlib import Path
+import re
 import struct
 import subprocess
 import unittest
 
-from check_legacy_r3_compatibility import FIXTURE, ROOT, cases, replay
+from check_legacy_r3_compatibility import FIXTURE, ROOT, cases, encode, replay
+from check_r3_gate_compatibility import SOURCE, contract, controlled_h, matrices
 
 
 class LegacyR3ReplayTests(unittest.TestCase):
@@ -24,6 +27,27 @@ class LegacyR3ReplayTests(unittest.TestCase):
         digest = identity or hashlib.sha256(packet).hexdigest()
         frame = "\n".join(("qleisli.native-result 4", digest, *lines, "")).encode("ascii")
         return subprocess.CompletedProcess(command, code, frame, b"")
+
+    def test_gate_contracts_cover_the_retained_sources(self):
+        fixture = (ROOT / SOURCE).read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r"(?m)^pub unitary fn ([a-z_]+)\(", fixture)), set(matrices()))
+
+    def test_gate_wire_preserves_exact_phase_and_port_order(self):
+        bit = {"tag": "bit"}
+        unit = {"tag": "unit"}
+        signature = {"tag": "pair", "left": bit, "right": unit}
+        port = {"token": 1, "wires": [5], "shape": {"bits": 1}}
+        artifact = encode({"root": 0, "root_interface": {"input": signature, "output": signature},
+                           "programs": [{"quantum_inputs": [port], "quantum_outputs": [3],
+                                         "declared_effect": "unitary"}]})
+        result = json.loads(contract(artifact, matrices()["controlled_scalar"]))
+        self.assertEqual(result["signature"], signature)
+        self.assertEqual(result["input"], port)
+        self.assertEqual(result["output"], port | {"token": 3})
+        self.assertEqual(result["matrix"]["entries"][3],
+                         [{"numerator": "0", "denominator_bits": 0}, {"numerator": "1", "denominator_bits": 1},
+                          {"numerator": "0", "denominator_bits": 0}, {"numerator": "1", "denominator_bits": 1}])
+        self.assertNotEqual(controlled_h(2), controlled_h(4))
 
     def test_pins_the_fixture_to_the_published_reader(self):
         with self.assertRaisesRegex(ValueError, "legacy finite fixture differs"):
