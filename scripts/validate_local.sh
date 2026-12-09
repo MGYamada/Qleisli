@@ -120,11 +120,15 @@ site() {
   bash scripts/build_qptl_docs.sh
   local html="$PWD/qptl/docbuild/.lake/build/doc"
   local version digest layout=markdown previous
-  local retained=()
+  local retained=() support=()
   version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
   digest=$(shasum -a 256 "$stdlib/reference.json" | cut -d' ' -f1)
   if [[ -d "$stdlib/html" ]]; then
     layout=html
+    local maintained
+    maintained=$(dirname "$stdlib")
+    support=(--support-audit "$maintained/report.json"
+      --support-package "$maintained/package-target/package/qleisli-tooling-$version.crate")
     previous=$(PYTHONPATH=scripts python3 -c 'from assemble_release_site import V031_PAGES_COMMIT; print(V031_PAGES_COMMIT)')
     if ! git cat-file -e "$previous^{commit}"; then
       git fetch --no-tags --depth=1 origin "$previous"
@@ -136,6 +140,7 @@ site() {
   python3 scripts/assemble_release_site.py record-qptl --input "$html" --output "$out/qptl.json"
   python3 scripts/assemble_release_site.py assemble --stdlib "$stdlib/$layout" \
     --stdlib-receipt "$stdlib/reference.json" --stdlib-sha256 "$digest" \
+    ${support[@]+"${support[@]}"} \
     --qptl "$html" --qptl-record "$out/qptl.json" --theorem-page QPTL/RInfCanonical.html \
     --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
     --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$out/v$version"

@@ -12,12 +12,15 @@ import unittest
 from unittest.mock import patch
 
 from assemble_release_site import (
-    API_CHAPTER, QPTL_ENTRY, RECEIPT, STDLIB_ENTRY, build_book, check_release_payload, check_retained_release, compose,
+    API_CHAPTER, QPTL_ENTRY, RECEIPT, STDLIB_ENTRY, assemble, build_book, check_release_payload, check_retained_release, compose,
     check_stdlib_qualification, file_digest, inventory, read_qptl, rehearse, write_json,
 )
+from check_distribution import DistributionError, File
+from check_maintained_support import WORKSPACES, verify_stdlib_support
 from check_ratification_packet import PacketError
 from check_release_ready import Snapshot, digest
 from release_site_readiness import artifact_name, verify_site
+from stage_stdlib_api import source_id
 from stdlib_site import ASSETS, BOOK_LINK, EVIDENCE, HEADING, NATIVE_ROOT, SEARCH, TRANSFORM, TRANSFORM_SOURCE
 from test_check_release_ready import archive
 
@@ -362,6 +365,74 @@ class VersionedSite(unittest.TestCase):
                 qualification.unlink()
                 write_json(qualification, report | {key: None})
                 check_stdlib_qualification(qualification, file_digest(qualification), files, identity, None)
+
+    def test_native_assembly_requires_the_package_and_audit_before_staging(self):
+        checkout, stdlib, qptl = (self.root / name for name in ("checkout", "stdlib", "qptl"))
+        self.write(stdlib, "index.html", "<h1>stdlib</h1>")
+        identity = self.identity | {"product_version": "0.3.2"}
+        release = self.root / "v0.3.2"
+        with patch("assemble_release_site.candidate", return_value=identity), \
+                patch("assemble_release_site.check_stdlib_qualification", return_value={}), \
+                patch("assemble_release_site.build_book") as build:
+            with self.assertRaisesRegex(PacketError, "requires its maintained support audit"):
+                assemble(checkout, stdlib, self.root / "stdlib.json", "0" * 64,
+                         qptl, self.root / "qptl.json", self.witness, release)
+            build.assert_not_called()
+        self.assertFalse(release.exists())
+
+    def test_native_stdlib_input_joins_the_audit_to_the_exact_support_archive(self):
+        identity = self.identity | {"product_version": "0.3.2"}
+        candidate = {key: identity[key] for key in ("commit", "tree")} | {"clean": True}
+        context = dict(run_id="71", attempt="2")
+        manifest = b'[qrate]\nversion = "0.3.2"\n'
+        src = b"pub fn example() -> Bit { 0 }\n"
+        cargo = b'[package]\nname = "qleisli-tooling"\nversion = "0.3.2"\n'
+        files = {"stdlib/Qlirgo.toml": File(manifest), "stdlib/src/example.qli": File(src),
+                 "Cargo.toml": File(cargo)}
+        package = self.root / "support.crate"
+        raw = archive({name: item.data for name, item in files.items()} | {"Cargo.toml.orig": cargo},
+                      prefix="qleisli-tooling-0.3.2/")
+        package.write_bytes(raw)
+        package_sha = digest(raw)
+        std = dict(manifest_sha256="sha256:" + digest(manifest),
+                   modules=[dict(name="std::example", sha256="sha256:" + digest(src))])
+        pin = dict(commit="c" * 40, version="0.3.2", locks={name: "1" * 64 for name in WORKSPACES})
+        tools = {name: str(n) * 64 for n, name in enumerate(("qlidoc", "qlirgo", "qlilint", "qlifmt"), 1)}
+        workspaces = {name: dict(original_lock_sha256=sha) for name, sha in pin["locks"].items()}
+        workspaces["."]["tools"] = tools
+        common = dict(candidate=candidate, context=context, product_version="0.3.2",
+                      companion_commit=pin["commit"], support_package_sha256=package_sha,
+                      kernel_sha256="4" * 64, native_runtime_report_sha256="5" * 64)
+        audit = dict(status="passed", product_version="0.3.2", companion_version="0.3.2",
+                     effective_std=std, kernel_sha256="4" * 64, std_manifest_sha256=digest(manifest),
+                     tools={name: tools[name] for name in ("qlirgo", "qlilint", "qlifmt")})
+        report = dict(common, format="qleisli.maintained-support-source-check", version=1,
+                      workspaces=workspaces, audit=audit)
+        reference = dict(common, source_count=1, source_id=source_id({"std/example.qli": src}),
+                         effective_std=std, companion_version="0.3.2",
+                         companion_workspaces=workspaces, tools=tools)
+        path = self.root / "maintained.json"
+
+        def verify(overrides, **changes):
+            path.write_text(json.dumps(report | overrides), encoding="utf-8")
+            qualified = reference | {"support_audit_sha256": file_digest(path)} | changes
+            return verify_stdlib_support(self.root, qualified, identity, context, path, package)
+
+        with patch("check_maintained_support.selected_pin", return_value=pin), \
+                patch("check_maintained_support.support_files",
+                      return_value=(files, {"source_tree": identity["tree"]})):
+            self.assertEqual(verify({}), (file_digest(path), package_sha))
+            with self.assertRaisesRegex(DistributionError, "different maintained support audit"):
+                verify({}, support_audit_sha256="0" * 64)
+            with self.assertRaisesRegex(DistributionError, "same candidate or run"):
+                verify({"context": {"run_id": "71", "attempt": "1"}})
+            with self.assertRaisesRegex(DistributionError, "audited companion"):
+                verify({}, tools=tools | {"qlidoc": "0" * 64})
+            with self.assertRaisesRegex(DistributionError, "sources differ"):
+                verify({}, source_id="sha256:" + "0" * 64)
+            package.write_bytes(b"other crate")
+            with self.assertRaisesRegex(DistributionError, "different support package"):
+                verify({})
 
     def test_book_include_error_refuses_even_when_mdbook_returns_success(self):
         docs = self.root / "docs"

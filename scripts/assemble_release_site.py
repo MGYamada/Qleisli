@@ -23,6 +23,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from check_book import URLBase, check_book, resolve_local
 from check_distribution import clean_candidate
+from check_maintained_support import verify_stdlib_support
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, capture_context, envelope, require, write_json
 from stdlib_site import (
@@ -146,7 +147,7 @@ def read_stdlib_reference(raw, expected_digest, identity, context):
     require(report.get("product_version") == identity["product_version"]
             and report.get("candidate") == dict(commit=identity["commit"], tree=identity["tree"], clean=True)
             and report.get("context") == context, "stdlib API qualification is for a different candidate or run")
-    require(context is None or isinstance(report.get("package_report_sha256"), str)
+    require(context is None or layout == "html" or isinstance(report.get("package_report_sha256"), str)
             and SHA.fullmatch(report["package_report_sha256"]),
             "hosted stdlib API must identify its checked package report")
     if layout == "html":
@@ -331,7 +332,8 @@ def check_release_mount(site, identity, witness, staging, *, retained_v031=None)
             thread.join()
 
 
-def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, witness, output):
+def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, witness, output,
+             *, support_audit=None, support_package=None):
     root, output = root.resolve(), output.resolve()
     identity, context = candidate(root), current_context(root)
     require(not any(output.is_relative_to(path.resolve()) for path in (root, stdlib, qptl)),
@@ -341,6 +343,15 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
     stdlib_files = inventory(stdlib)
     report = check_stdlib_qualification(stdlib_receipt, stdlib_sha256, stdlib_files, identity, context)
     layout = reference_format(identity["product_version"])
+    support_inputs = ()
+    if layout == "html":
+        require(support_audit is not None and support_package is not None,
+                "native stdlib API requires its maintained support audit and exact support package")
+        support_inputs = (support_audit, support_package)
+        support_digests = verify_stdlib_support(root, report, identity, context, *support_inputs)
+    else:
+        require(support_audit is None and support_package is None,
+                "Markdown stdlib API uses the versioned compiler package qualification")
     qptl_files, qptl_sha256 = read_qptl(root, qptl, qptl_record, identity, context)
     with tempfile.TemporaryDirectory(prefix="qleisli-release-site-", dir=output.parent) as temporary:
         staging = Path(temporary).resolve()
@@ -366,6 +377,9 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
                 "candidate changed during Pages assembly")
         require(file_digest(stdlib_receipt) == stdlib_sha256 and file_digest(qptl_record) == qptl_sha256,
                 "API receipts changed during Pages assembly")
+        if support_inputs:
+            require(tuple(file_digest(path) for path in support_inputs) == support_digests,
+                    "maintained support inputs changed during Pages assembly")
         inputs = {f"stdlib-{layout}": stdlib_sha256, "qptl-html": qptl_sha256}
         write_json(site / RECEIPT, dict(format="qleisli.release-site", version=2 if layout == "html" else 1, candidate=identity,
                                         inputs=inputs, witness=witness, files=inventory(site)))
@@ -484,6 +498,8 @@ def main():
     for name in ("stdlib", "stdlib-receipt", "qptl", "qptl-record", "output"):
         release.add_argument("--" + name, type=Path, required=True)
     release.add_argument("--stdlib-sha256", required=True)
+    release.add_argument("--support-audit", type=Path)
+    release.add_argument("--support-package", type=Path)
     release.add_argument("--theorem-page", required=True)
     release.add_argument("--theorem", required=True)
     release.add_argument("--qptl-asset", required=True)
@@ -504,7 +520,8 @@ def main():
             record_qptl(args.root, args.input, args.output)
         elif args.command == "assemble":
             assemble(args.root, args.stdlib, args.stdlib_receipt, args.stdlib_sha256, args.qptl, args.qptl_record,
-                     dict(page=args.theorem_page, theorem=args.theorem, asset=args.qptl_asset), args.output)
+                     dict(page=args.theorem_page, theorem=args.theorem, asset=args.qptl_asset), args.output,
+                     support_audit=args.support_audit, support_package=args.support_package)
         elif args.command == "rehearse":
             rehearse(args.book, args.release, args.release_manifest_sha256, baseline=args.retained)
         else:

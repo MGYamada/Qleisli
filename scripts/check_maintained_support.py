@@ -17,10 +17,10 @@ from check_distribution import (
 from check_qleisli_sources import PIN, audit_maintained, file_digest
 from check_qlirgo_support import TOOLS, WORKSPACES, capture_companion, verify_resolution
 from check_ratification_packet import json_object
-from check_release_ready import COMMIT, SHA
+from check_release_ready import COMMIT, SHA, capture_context
 from ci_source_checks import describe, snapshot
 from stage_qlirgo_support import NAME, ROOT, support_files, verify_package
-from stage_stdlib_api import generate as generate_stdlib
+from stage_stdlib_api import generate as generate_stdlib, source_id
 
 COMPANION = "https://github.com/MGYamada/qlirgo.git"
 RUST = "1.99.1"
@@ -170,7 +170,10 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
             and audit["tools"] == {name: tools[name] for name in audit["tools"]},
             "audit used a different kernel or companion build")
     reference = None
+    context = None
     if stage_stdlib and audit["status"] == "passed":
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            context = capture_context(root, os.environ)
         identity = dict(candidate=candidate, tools=tools, companion_commit=pin["commit"],
                         companion_workspaces=workspaces, support_package_sha256=archive_sha,
                         kernel_sha256=kernel_sha, native_runtime_report_sha256=native_report_sha)
@@ -189,12 +192,74 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
                   support_package_sha256=archive_sha, kernel_sha256=kernel_sha,
                   native_runtime_report_sha256=native_report_sha,
                   toolchains=versions, workspaces=workspaces, audit=audit)
+    if reference is not None:
+        report["context"] = context
     (work / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     require(audit["status"] == "passed", "maintained Qleisli source did not pass both checks")
     if reference is not None:
+        reference.update(context=context, support_audit_sha256=file_digest(work / "report.json"))
         (work / "stdlib" / "reference.json").write_text(
             json.dumps(reference, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return work / "report.json"
+
+
+def verify_stdlib_support(root, reference, identity, context, audit_path, package_path):
+    audit_bytes = audit_path.read_bytes()
+    require(digest(audit_bytes) == reference.get("support_audit_sha256"),
+            "stdlib API used a different maintained support audit")
+    report = json_object(audit_bytes, "maintained support audit")
+    audit = report["audit"]
+    version = identity["product_version"]
+    candidate = dict(commit=identity["commit"], tree=identity["tree"], clean=True)
+    require(report.get("format") == "qleisli.maintained-support-source-check"
+            and type(report.get("version")) is int and report["version"] == 1
+            and report["candidate"] == reference["candidate"] == candidate
+            and report.get("context") == context
+            and report["product_version"] == audit["product_version"] == version
+            and audit["status"] == "passed",
+            "stdlib API requires a passing maintained support audit for the same candidate or run")
+    pin = selected_pin(root, version)
+    workspaces = report["workspaces"]
+    require(set(workspaces) == set(WORKSPACES), "support audit did not verify all companion workspaces")
+    verify_locks(workspaces, pin["locks"])
+    tools = reference["tools"]
+    require(set(tools) == set(TOOLS)
+            and all(isinstance(value, str) and SHA.fullmatch(value)
+                    for value in (*tools.values(), report["kernel_sha256"], report["native_runtime_report_sha256"])),
+            "stdlib API requires the four companion, checker and native audit identities")
+    require(report["companion_commit"] == reference["companion_commit"] == pin["commit"]
+            and audit["companion_version"] == reference["companion_version"] == pin["version"]
+            and workspaces == reference["companion_workspaces"]
+            and workspaces["."]["tools"] == tools
+            and audit["tools"] == {name: tools[name] for name in TOOLS if name != "qlidoc"}
+            and report["kernel_sha256"] == audit["kernel_sha256"] == reference["kernel_sha256"]
+            and report["native_runtime_report_sha256"] == reference["native_runtime_report_sha256"]
+            and audit["effective_std"] == reference["effective_std"],
+            "stdlib API differs from the audited companion, checker or bundled std")
+
+    package = package_path.read_bytes()
+    package_sha = digest(package)
+    require(package_sha == report["support_package_sha256"] == reference["support_package_sha256"],
+            "stdlib API used a different support package")
+    expected, source = support_files(root, identity["commit"])
+    require(source["source_tree"] == identity["tree"], "support package is for a different candidate tree")
+    packaged = verify_package(package, expected, version)
+    std = reference["effective_std"]
+    manifest_digest = digest(packaged["stdlib/Qlirgo.toml"].data)
+    sources = {path.removeprefix("stdlib/src/"): entry.data for path, entry in packaged.items()
+               if path.startswith("stdlib/src/") and path.endswith(".qli")}
+    qlidoc_sources = {"std/" + path: data for path, data in sources.items()}
+    modules = sorted(
+        (dict(name="std::" + path.removesuffix(".qli").replace("/", "::"),
+              sha256=f"sha256:{digest(data)}") for path, data in sources.items()),
+        key=lambda item: item["name"],
+    )
+    require(sources and std["manifest_sha256"] == f"sha256:{manifest_digest}"
+            and audit["std_manifest_sha256"] == manifest_digest
+            and std["modules"] == modules and reference["source_id"] == source_id(qlidoc_sources)
+            and reference["source_count"] == len(sources),
+            "stdlib API sources differ from the checked support package")
+    return digest(audit_bytes), package_sha
 
 
 def main():

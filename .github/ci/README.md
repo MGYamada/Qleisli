@@ -535,6 +535,10 @@ qlidoc HTML with the search, source and verification pages. It renders the API
 with the same support-linked tools and audited checker used for the maintained
 source audit. The reference receipt binds the rendered inventory to the
 candidate, checked std and exact qlidoc executable.
+Assembly also verifies the exact companion support crate against the
+candidate's Git tree. The stdlib reference receipt pins the maintained-source
+audit, and assembly compares the checked workspace locks, qlidoc, checker,
+bundled std and source identity against that audit and the actual crate.
 Its receipt records the original qlidoc index hash and the published index
 with the link back to the version's Book. The versioned Book links to the
 native reference and the existing QPTL API through its API Reference chapter.
