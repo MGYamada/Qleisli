@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a46341dc.js";
+            window.path_to_searchindex_js = "../searchindex-4012126e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -180,12 +180,13 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="source-evidence-obligations"><a class="header" href="#source-evidence-obligations">Source evidence obligations</a></h1>
-<p>This is the internal stage 1 contract for the Source Evidence Checker. The
-<a href="production-boundary.html">production boundary</a> continues to decide
-admission. The staged checker will establish correspondence between original
-<code>.qli</code> and a checked artifact under the supported source interpretation. It
-uses the existing Lean verifier and versioned typed request. Stage 1 specifies
-the obligations and exercises diagnostic handoff with a bounded fixture.</p>
+<p>The Source Evidence Checker uses the existing Lean verifier and versioned
+typed request. Stage 1 specifies the obligations and exercises diagnostic
+handoff with a bounded fixture. Stage 2 implements immutable evidence
+transport in the supported routes below. The
+<a href="production-boundary.html">production boundary</a> governs admission. The later
+stages establish correspondence between original <code>.qli</code> and a checked
+artifact under the supported source interpretation.</p>
 <h2 id="subject-and-scope"><a class="header" href="#subject-and-scope">Subject and scope</a></h2>
 <p>A source claim identifies the edition, qrate and dependency closure, exact
 original source bytes and paths, original declarations, closed instantiations,
@@ -391,6 +392,30 @@ columns.</p>
 </tbody>
 </table>
 </div>
+<h2 id="stage-2-regression-coverage"><a class="header" href="#stage-2-regression-coverage">Stage 2 regression coverage</a></h2>
+<p>With the matching audited native checker selected, the ordinary-root,
+runtime-root and version-5 Qmatch Rust tests submit a retained view to Lean.
+Lean reconstructs the expected view from the checked artifact and typed
+request and compares the encoded bytes. The regression cases exercise these
+specific boundaries.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Check</th><th>Covered cases</th></tr>
+</thead>
+<tbody>
+<tr><td>Framing and byte identity</td><td>An exact view passes. Re-encoding the same artifact or request changes its identity. An old view or unknown evidence version is refused, as are views with a missing required field or an extra field.</td></tr>
+<tr><td>Inputs and dependencies</td><td>Changes to intermediate source text, provider and Meaning order, contract entries, source links and dependency uses are refused even with the original typed request or a refreshed byte digest.</td></tr>
+<tr><td>Native refusal transport</td><td>The request-bound locator survives with the matching source and artifact. Absent, stale or ambiguous provenance leaves the original refusal intact. A malformed reply or wrong request identity yields a protocol error.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The first two rows are exercised by the Rust test modules
+<code>interchange::native::ordinary_root::tests</code>,
+<code>interchange::native::runtime_root::tests</code> and
+<code>interchange::native::qmatch::tests</code>. The third also uses the production
+locator decoder tests and the <code>source_evidence_diagnostics</code> integration
+suite. All three routes retain the existing native mode’s acceptance check.</p>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/628">Stage 1</a> and the
 <a href="https://github.com/MGYamada/Qleisli/issues/627">nine-stage decision</a> define
