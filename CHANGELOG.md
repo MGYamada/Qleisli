@@ -18,6 +18,8 @@ development milestones from the scope of their evidence.
   its original source queue position and unique discharge (#629).
 - Prove exact denotation preservation for successful legacy-to-sparse
   conversion and check a legacy matrix beyond the sparse coefficient cap (#458).
+- Replay the published `zeta8-dyadic-v1` contract fixtures across release
+  readers with exact budgets and typed refusals (#458).
 - Bind mixed runtime root views to the exact artifact and request bytes
   alongside the existing typed source and dependency graph (#629).
 - Carry a request-bound internal identity locator on mixed runtime evidence
