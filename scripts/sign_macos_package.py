@@ -82,7 +82,8 @@ def verify_image(path, team, *, hardened):
 def sign_image(path, identity, team, *, hardened, keychain=None):
     flags = ("--options", "runtime") if hardened else ()
     selection = ("--keychain", keychain) if keychain else ()
-    run("/usr/bin/codesign", "--force", "--timestamp", "--sign", identity, *selection, *flags, path, timeout=180)
+    run("/usr/bin/codesign", "--force", "--timestamp", "--sign", identity, *selection, *flags, path,
+        env={**INSTALLER_ENV, "HOME": str(Path.home())}, timeout=180)
     verify_image(path, team, hardened=hardened)
 
 
@@ -189,7 +190,8 @@ def prepare(args):
         product = root / "signed.pkg"
         selection = ("--keychain", args.keychain) if args.keychain else ()
         run("/usr/bin/productbuild", "--distribution", distribution, "--package-path", root,
-            "--sign", args.installer_identity, *selection, "--timestamp", product, timeout=180)
+            "--sign", args.installer_identity, *selection, "--timestamp", product,
+            env={**INSTALLER_ENV, "HOME": str(Path.home())}, timeout=180)
         report, readback_payload = checked_product(product, args.target, args.minimum_macos,
                                                   args.team, root / "signed")
         require(report["payload"] == signed and report["install_location"] == location,

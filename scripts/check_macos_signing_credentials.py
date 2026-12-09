@@ -10,16 +10,23 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import subprocess
 import sys
 import tempfile
 
+from check_qleisli_sources import file_digest
 from check_ratification_packet import PacketError
 from sign_macos_package import require_identity, require_team
 
 SECURITY = "/usr/bin/security"
 XCRUN = "/usr/bin/xcrun"
 IDENTITY_CATEGORIES = ("Application", "Installer")
+# Apple PKI publishes both Developer ID issuer generations.
+DEVELOPER_ID_ISSUERS = {
+    "DeveloperIDCA.cer": "7afc9d01a62f03a2de9637936d4afe68090d2de18d03f29c88cfb0b1ba63587f",
+    "DeveloperIDG2CA.cer": "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a",
+}
 NOTARY_PROFILE = "qleisli-actions-notary"
 NOTARY_INPUTS = ("APPLE_NOTARY_KEY_P8_BASE64", "APPLE_NOTARY_KEY_ID", "APPLE_NOTARY_ISSUER_ID")
 
@@ -82,12 +89,36 @@ def import_identities(root, keychain, inputs, categories, signing):
                  "-f", "pkcs12", "-x", "-P", inputs[secret], *tools)
         path.unlink()
 
-    identities = run_tool("Developer ID identity check", SECURITY, "find-identity", "-v", "-p", "basic", keychain)
+
+def import_developer_id_issuers(root, keychain):
+    certificates = run_tool("Temporary certificate inventory", SECURITY, "find-certificate", "-a", "-Z", keychain)
+    installed = {digest.lower() for digest in re.findall(r"(?m)^SHA-256 hash: ([0-9A-Fa-f]{64})$", certificates)}
+    for name, expected in DEVELOPER_ID_ISSUERS.items():
+        if expected in installed:
+            continue
+        path = root / name
+        run_tool("Apple Developer ID issuer download", "/usr/bin/curl", "--disable", "--fail", "--silent",
+                 "--show-error", "--proto", "=https", "--tlsv1.2", "--max-filesize", "65536",
+                 "--output", path, f"https://www.apple.com/certificateauthority/{name}")
+        if file_digest(path) != expected:
+            raise PacketError(f"Apple Developer ID issuer digest mismatch: {name}")
+        run_tool("Apple Developer ID issuer import", SECURITY, "add-certificates", "-k", keychain, path)
+        path.unlink()
+
+
+def verify_identities(keychain, inputs, categories, *, signing):
+    basic = run_tool("Developer ID identity check", SECURITY, "find-identity", "-v", "-p", "basic", keychain)
     for category in categories:
+        policy = "basic"
+        identities = basic
+        if signing and category == "Application":
+            policy = "codesigning"
+            identities = run_tool("Developer ID Application signing policy", SECURITY,
+                                  "find-identity", "-v", "-p", policy, keychain)
         name, _, _ = identity_inputs(category)
         identity = re.escape(inputs[name])
         if not re.search(rf'(?m)^[ \t]*\d+\) [0-9A-Fa-f]{{40}} "{identity}"[ \t]*$', identities):
-            raise PacketError(f"Temporary keychain is missing a valid Developer ID {category} identity")
+            raise PacketError(f"Temporary keychain is missing a valid Developer ID {category} identity ({policy})")
 
 
 def store_notary_profile(root, keychain, inputs):
@@ -108,6 +139,11 @@ def temporary_credentials(inputs, *, categories=IDENTITY_CATEGORIES, notary=True
         root = Path(directory)
         keychain = root / "signing.keychain-db"
         password = secrets.token_hex(32)
+        search_list = None
+        if signing:
+            search_list = shlex.split(run_tool(
+                "Runner keychain search list", SECURITY, "list-keychains", "-d", "user",
+            ))
         try:
             run_tool("Temporary keychain creation", SECURITY, "create-keychain", "-p", password, keychain)
             run_tool("Temporary keychain settings", SECURITY, "set-keychain-settings", "-lut", "7200", keychain)
@@ -115,14 +151,24 @@ def temporary_credentials(inputs, *, categories=IDENTITY_CATEGORIES, notary=True
             if categories:
                 import_identities(root, keychain, inputs, categories, signing)
             if signing:
+                import_developer_id_issuers(root, keychain)
+                run_tool("Temporary signing keychain search list", SECURITY, "list-keychains", "-d", "user",
+                         "-s", keychain, *search_list)
                 run_tool("Developer ID key permissions", SECURITY, "set-key-partition-list",
                          "-S", "apple-tool:,apple:", "-s", "-k", password, keychain)
+            if categories:
+                verify_identities(keychain, inputs, categories, signing=signing)
             if notary:
                 store_notary_profile(root, keychain, inputs)
             yield keychain
         finally:
-            if keychain.is_file():
-                run_tool("Temporary keychain deletion", SECURITY, "delete-keychain", keychain)
+            try:
+                if keychain.is_file():
+                    run_tool("Temporary keychain deletion", SECURITY, "delete-keychain", keychain)
+            finally:
+                if search_list is not None:
+                    run_tool("Restore runner keychain search list", SECURITY, "list-keychains", "-d", "user",
+                             "-s", *search_list)
 
 
 def check_credentials(inputs):
