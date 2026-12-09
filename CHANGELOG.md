@@ -20,6 +20,21 @@ development milestones from the scope of their evidence.
   and dispositions pending a maintainer decision; the check rejects cfg,
   should_panic and enclosing-module or file-level cfg on those tests and
   size witnesses found only in comments (#278).
+- Keep the retired `qleisli` CLI package and every in-tree Cargo package
+  unpublishable. Reject registry uploads in workflows, actions and release
+  scripts, whether Cargo is named directly, by path or through a variable,
+  and check that `qleisli-tooling` stays a library-only package (#858).
+- Run the ordinary support-audit lock regression on the v0.3.1 and v0.3.2
+  pins. Refuse companion commits given as a branch, a tag, a short or a
+  noncanonical SHA, and refuse incomplete or malformed lock pins (#858).
+- Mark v0.3.1 as the last crates.io release of the `qleisli` CLI in the
+  install guide, the package README and the Book, and describe the
+  support-crate companion route in the CI guide (#858, #284).
+- Add mocked negative regressions for the v0.3.1/v0.3.2 compatibility
+  matrix, its reader exit statuses, the empty retained corpus and the
+  mixed-install refusal (#700).
+- Document the aligned Qleisli/qlirgo product versions through v0.4.4 and
+  the `R_infty` wire profiles of a pairing in the Book (#700).
 - Evaluate checked wide adjoints from the original signed phase after
   verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation

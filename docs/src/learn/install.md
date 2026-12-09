@@ -84,7 +84,8 @@ Run [the first project](first-qubit.md#prepare-and-measure) in the same shell.
 
 ## Install v0.3.1
 
-On Linux x86_64 with glibc, install the CLI from crates.io.
+v0.3.1 is the last release of the `qleisli` CLI on crates.io. On Linux
+x86_64 with glibc, install that release with Cargo.
 
 ```sh
 cargo install qleisli --version '=0.3.1' --locked
@@ -117,7 +118,7 @@ Qleisli. It is selected separately from the companion commands.
 | macOS Intel | Build both tools from the v0.3.1 tag with Gatekeeper enabled. | `x86_64-apple-darwin` |
 
 The Linux companion target uses musl. The separately selected GNU checker
-requires a glibc host. The paired macOS installer is scheduled for v0.3.2.
+requires a glibc host. The v0.3.1 release has no macOS installer package.
 
 In a directory outside both source checkouts, save the
 [first-qubit program](first-qubit.md#prepare-and-measure) as `src/main.qli`.
@@ -154,6 +155,20 @@ The release checks record the compiler, bundled std and checker identities.
 They also confirm that both tools refuse a nonempty project when the checker
 is unavailable. A version banner or successful formatting does not exercise
 the checker.
+
+## Releases after v0.3.1
+
+Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
+on GitHub Releases. Each package holds the CLI together with its matching
+checker. Cargo does not install these packages, and `cargo install qleisli`
+cannot select a release after v0.3.1. This guide adds the steps for such a
+release only after its package passes qualification and the release becomes
+the default.
+
+qlirgo and qleisliup are separate products with their own routes. They
+publish their releases on crates.io, and Cargo installs them. To test an
+unreleased Qleisli checkout, build it from source as described in
+[Build from source](#build-from-source).
 
 ## Reproduce v0.3.0-beta
 
