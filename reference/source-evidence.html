@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2af2453e.js";
+            window.path_to_searchindex_js = "../searchindex-a46341dc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -349,6 +349,12 @@ A row with no candidate reports <code>missing_evidence</code>, and a row with un
 candidates reports <code>invalid_evidence</code>. Rust keeps the diagnostic if the supplied
 source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
 including the common header and full request digest.</p>
+<p>The version-5 transport regression starts from an accepted Qmatch case and adds
+an uncovered <code>checked_op</code> in an unused original declaration. Rust invokes Lean
+with that source and the existing typed request. It keeps the native locator
+for the corroborating subject, preserves the same refusal without a locator
+for an absent or stale artifact, and reports a protocol error for different
+typed request bytes.</p>
 <p>The stage 1 diagnostic test uses an edition-2026 <code>.qli</code> project from
 <code>tests/fixtures/source_evidence_v031/</code>. The current CLI must emit the exact
 retained <code>main.qirf</code>. The Lean fixture reads the original ordinary request
