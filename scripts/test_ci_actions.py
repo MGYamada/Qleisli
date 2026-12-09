@@ -55,7 +55,8 @@ class CIActions(unittest.TestCase):
 
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
-        self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')), ['ci.yml'])
+        self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
+                         ['ci.yml', 'macos-signing-readiness.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -89,6 +90,25 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_macos_signing_readiness_requires_manual_and_environment_approval(self):
+        workflow = (ROOT / '.github/workflows/macos-signing-readiness.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n', 1)
+        self.assertEqual(header.split('\non:\n', 1)[1].split('\n\n', 1)[0], '  workflow_dispatch:')
+        self.assertIn('\npermissions: {}\n', header)
+        policy, credentials = jobs.split('\n  check-credentials:\n', 1)
+        policy_guard = ("    if: github.repository == 'MGYamada/Qleisli' && "
+                        "github.ref == 'refs/heads/main' && github.ref_protected\n")
+        self.assertIn(policy_guard, policy)
+        self.assertIn('.can_admins_bypass == false', policy)
+        self.assertIn('"required_reviewers"', policy)
+        self.assertIn('{name: "main", type: "branch"}', policy)
+        self.assertNotIn('secrets.', policy)
+        self.assertIn('    needs: check-environment\n', credentials)
+        self.assertIn('    environment: macos-release-signing\n', credentials)
+        self.assertIn('          persist-credentials: false\n', credentials)
+        self.assertIn('run: python3 scripts/check_macos_signing_credentials.py', credentials)
+        self.assertNotIn('continue-on-error:', workflow)
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')
