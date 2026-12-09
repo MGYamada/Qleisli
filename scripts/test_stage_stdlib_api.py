@@ -11,9 +11,10 @@ from unittest.mock import patch
 from check_qleisli_sources import file_digest, inventory
 from check_ratification_packet import PacketError
 from stage_stdlib_api import (
-    document, public_declarations, signature, source_id, verify_stdlib_markdown, verify_v031_docproof,
+    CONSTRAINT_PROBES, document, generate, module_sections, public_declarations, search_inventory, signature,
+    source_id, verify_stdlib_markdown, verify_v031_docproof,
 )
-from stdlib_site import BOOK_LINK, add_book_link, verify_book_link
+from stdlib_site import BOOK_LINK, add_book_link, verify_book_link, verify_search_inventory
 
 
 class StdlibReference(unittest.TestCase):
@@ -107,6 +108,153 @@ class StdlibReference(unittest.TestCase):
         ):
             with self.subTest(field=field), self.assertRaisesRegex(PacketError, field):
                 verify(facts | {field: value})
+
+    def test_native_search_lists_exactly_the_public_declarations(self):
+        reexport = ("# Module std::prelude\n\n<a id=\"reexport-init0\"></a>\n\n## init0 (public reexport)\n\n"
+                    "[Source, line 6](../../source/std/prelude.md#L6)\n\n"
+                    "[Declaration: std::state::init0](../../modules/std/state.md#decl-init0)\n\n"
+                    "```qli\npub use std::state::init0;\n```\n")
+        self.write("modules/std/prelude.md", reexport)
+        stems = {"std/prelude", "std/state", "std/structure"}
+        expected = {
+            "std::prelude::init0": "modules/std/state.html#decl-init0",
+            "std::state::init0": "modules/std/state.html#decl-init0",
+            "std::structure::transpose_axes": "modules/std/structure.html#decl-transpose_axes",
+        }
+        self.assertEqual(search_inventory(self.output, stems), expected)
+        search = self.output / "search.html"
+
+        def results(entries):
+            items = "".join(f'<li class="result"><a href="{href}"><code>{path}</code></a>'
+                            f"<code>pub fn {path.rpartition('::')[2]}()</code></li>" for path, href in entries)
+            search.write_text('<a href="index.html">Qleisli std</a><a href="modules/std/state.html">std::state</a>'
+                              f'<input id="query"><ul class="results">{items}</ul>', encoding="utf-8")
+            verify_search_inventory(search, expected)
+
+        results(expected.items())
+        rows = list(expected.items())
+        for name, entries in (
+            ("missing declaration", rows[1:]),
+            ("missing reexport", [row for row in rows if row[0] != "std::prelude::init0"]),
+            ("reexport to itself", [("std::prelude::init0", "modules/std/prelude.html#reexport-init0"), *rows[1:]]),
+            ("wrong declaration", [*rows[:2], ("std::structure::transpose_axes", "modules/std/state.html#decl-init0")]),
+            ("unexpected declaration", [*rows, ("std::structure::hidden", "modules/std/structure.html#decl-hidden")]),
+            ("duplicate", [*rows, rows[1]]),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(PacketError, "does not list exactly the public"):
+                results(entries)
+
+        for name, page, failure in (
+            ("no original", reexport.replace("[Declaration: std::state::init0](../../modules/std/state.md#decl-init0)",
+                                             ""), "must name one original declaration"),
+            ("other label", reexport.replace("[Declaration: std::state::init0]", "[Declaration: std::gate::x]"),
+             "inconsistent original declaration"),
+            ("not a declaration", reexport.replace("state.md#decl-init0", "state.md#reexport-init0"),
+             "inconsistent original declaration"),
+            ("missing original", reexport.replace("std::state::init0](../../modules/std/state.md#decl-init0)",
+                                                  "std::state::reset](../../modules/std/state.md#decl-reset)"),
+             "does not resolve to a public declaration"),
+            ("private", reexport + "\n## hidden (private)\n", "private declaration std::prelude::hidden"),
+        ):
+            self.write("modules/std/prelude.md", page)
+            with self.subTest(name=name), self.assertRaisesRegex(PacketError, failure):
+                search_inventory(self.output, stems)
+
+    def test_generate_refuses_native_pages_that_omit_a_public_item(self):
+        modules = ("prelude", "state", "structure", "transform")
+        prelude = ("# Module std::prelude\n\n## init0 (public reexport)\n\n"
+                   "[Declaration: std::state::init0](../../modules/std/state.md#decl-init0)\n")
+        markdown = {
+            "index.md": "".join(f"- [std::{name}](modules/std/{name}.md)\n" for name in modules),
+            "modules/std/prelude.md": prelude,
+            "modules/std/transform.md": "# Module std::transform\n\n## qft (public)\n",
+            **{f"modules/std/{name}.md": (self.output / f"modules/std/{name}.md").read_text(encoding="utf-8")
+               for name in ("state", "structure")},
+            **{f"source/std/{name}.md": f"# Source std::{name}\n" for name in modules},
+        }
+        probe = {"modules/constraints.md": "# Module constraints\n\n" + "".join(
+            f"## {name} (public)\n\n```qli\n{contract}\n```\n\n" for name, (contract, _) in CONSTRAINT_PROBES.items())}
+        stems = {f"std/{name}" for name in modules}
+        self.write("modules/std/prelude.md", prelude)
+        self.write("modules/std/transform.md", markdown["modules/std/transform.md"])
+        self.assertEqual(module_sections(self.output, stems), {
+            "modules/std/prelude.html": {"reexport-init0"},
+            "modules/std/state.html": {"decl-init0"},
+            "modules/std/structure.html": {"decl-transpose_axes"},
+            "modules/std/transform.html": {"decl-qft"},
+        })
+        self.write("modules/std/prelude.md", prelude + "\n## hidden (private)\n")
+        with self.assertRaisesRegex(PacketError, "private declaration std::prelude::hidden"):
+            module_sections(self.output, stems)
+
+        def section(anchor, name):
+            return f'<section class="item" id="{anchor}"><h2><code>{name}</code></h2></section>'
+
+        results = {
+            "std::prelude::init0": "modules/std/state.html#decl-init0",
+            "std::state::init0": "modules/std/state.html#decl-init0",
+            "std::structure::transpose_axes": "modules/std/structure.html#decl-transpose_axes",
+            "std::transform::qft": "modules/std/transform.html#decl-qft",
+        }
+
+        def search(paths):
+            items = "".join(f'<li><a href="{results[path]}"><code>{path}</code></a></li>' for path in paths)
+            return f'<input id="query"><ul class="results">{items}</ul>'
+
+        html = {
+            "index.html": "<h1>Standard library</h1>\n",
+            "search.html": search(results),
+            "modules/std/prelude.html": section("reexport-init0", "init0"),
+            "modules/std/state.html": section("decl-init0", "init0"),
+            "modules/std/structure.html": section("decl-transpose_axes", "transpose_axes"),
+            "modules/std/transform.html": section("decl-qft", "qft"),
+            "evidence.html": "<h1>Verification records</h1>\n",
+            "assets/qlidoc.css": "main {}\n",
+            "assets/qlidoc.js": "'use strict';\n",
+            **{f"source/std/{name}.html": "<pre></pre>\n" for name in modules},
+        }
+        std = dict(version="0.3.2", edition="2026", manifest_sha256="sha256:" + "a" * 64)
+        root = self.output / "candidate"
+        for name in modules:
+            self.write(f"candidate/stdlib/src/{name}.qli", f"candidate {name}\n")
+        self.write("candidate/stdlib/Qlirgo.toml", "[qrate]\n")
+
+        def document(tool, args, out, sources, identity, compiler, companion, env, *, output_format="markdown"):
+            pages = html if output_format == "html" else markdown if args == ["--stdlib"] else probe
+            for name, text in pages.items():
+                path = out / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            return dict(source_id=source_id(sources), bundled_std=std), inventory(out)
+
+        def stage():
+            identity = dict(tools=dict(qlirgo="b" * 64, qlidoc="c" * 64), candidate=dict(commit="d" * 40))
+            with tempfile.TemporaryDirectory(dir=self.output) as directory:
+                return generate(root, root / "bin", root / "kernel", "0.3.2", "0.3.2", identity, Path(directory))
+
+        with (patch("stage_stdlib_api.document", side_effect=document),
+              patch("stage_stdlib_api.audit_embedded_std", return_value=std)):
+            receipt = stage()
+            self.assertEqual((receipt["version"], receipt["html"].keys()), (2, html.keys()))
+            for name, page, text, failure in (
+                ("missing reexport result", "search.html", search(results.keys() - {"std::prelude::init0"}),
+                 r"does not list exactly the public declarations: missing \['std::prelude::init0'\]"),
+                ("missing reexport section", "modules/std/prelude.html", "<h1>std::prelude</h1>",
+                 r"prelude.html does not document exactly its public declarations: missing \['reexport-init0'\]"),
+                ("missing declaration section", "modules/std/structure.html", "<h1>std::structure</h1>",
+                 r"structure.html does not document exactly .+ missing \['decl-transpose_axes'\]"),
+                ("unexpected section", "modules/std/state.html",
+                 section("decl-init0", "init0") + section("decl-hidden", "hidden"),
+                 r"state.html does not document exactly .+ unexpected \['decl-hidden'\]"),
+                ("not a section", "modules/std/state.html", '<div id="decl-init0"></div>',
+                 "unexpected or duplicate qlidoc anchor: decl-init0"),
+            ):
+                before = html[page]
+                html[page] = text
+                with self.subTest(name=name), self.assertRaisesRegex(PacketError, failure):
+                    stage()
+                html[page] = before
+            self.assertEqual(stage(), receipt)
 
     def test_report_must_bind_the_actual_input_and_output_bytes(self):
         files = inventory(self.output)

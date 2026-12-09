@@ -7,6 +7,7 @@ import hashlib
 from html import unescape
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import subprocess
@@ -18,7 +19,9 @@ from check_qleisli_sources import (
     qualified_tools, require_same_candidate, selected_pair, tool_result,
 )
 from check_release_ready import require, write_json
-from stdlib_site import NATIVE_PATHS, add_book_link, reference_format
+from stdlib_site import (
+    NATIVE_PATHS, SEARCH, add_book_link, reference_format, verify_module_sections, verify_search_inventory,
+)
 
 # Probe both grammar forms even when the bundled library has neither kind of
 # declaration. These sources are kept out of the staged public reference.
@@ -33,6 +36,9 @@ CONSTRAINT_PROBES = {
     ),
 }
 DECLARATION = re.compile(r"^## (.+) \((public|public reexport|private)\)$", re.MULTILINE)
+REEXPORT_TARGET = re.compile(r"^\[Declaration: ([^\]\n]+)\]\(([^)\s]+)\)$", re.MULTILINE)
+MODULE_PAGE = re.compile(r"modules/(.+)\.md")
+SECTION_KINDS = {"public": "decl", "public reexport": "reexport"}
 
 
 def source_id(sources):
@@ -110,6 +116,53 @@ def verify_stdlib_markdown(out, files, sources):
     return declarations
 
 
+def search_inventory(markdown, stems):
+    """Map each public item path to the native declaration its search result must open.
+
+    A public declaration opens its own section. A public reexport opens the
+    original declaration that its Markdown entry names.
+    """
+    declarations, reexports = {}, {}
+    for stem in sorted(stems):
+        page_path = f"modules/{stem}.md"
+        page = (markdown / page_path).read_text(encoding="utf-8")
+        headings = list(DECLARATION.finditer(page))
+        for number, heading in enumerate(headings):
+            name, kind = unescape(heading[1]), heading[2]
+            path = f"{stem.replace('/', '::')}::{name}"
+            if kind == "public":
+                declarations[path] = f"modules/{stem}.html#decl-{name}"
+                continue
+            require(kind == "public reexport", f"private declaration {path} in public Markdown")
+            end = headings[number + 1].start() if number + 1 < len(headings) else len(page)
+            targets = REEXPORT_TARGET.findall(page, heading.end(), end)
+            require(len(targets) == 1, f"reexport {path} must name one original declaration")
+            label, link = targets[0]
+            target, _, fragment = link.partition("#")
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(page_path), target))
+            original = MODULE_PAGE.fullmatch(target)
+            require(original is not None and fragment.startswith("decl-")
+                    and unescape(label) == f"{original[1].replace('/', '::')}::{fragment.removeprefix('decl-')}",
+                    f"reexport {path} names an inconsistent original declaration")
+            reexports[path] = f"modules/{original[1]}.html#{fragment}"
+    require(declarations and set(reexports.values()) <= set(declarations.values()),
+            "a public reexport does not resolve to a public declaration")
+    return declarations | reexports
+
+
+def module_sections(markdown, stems):
+    """Map each native module page to the declaration and reexport sections its Markdown inventory documents."""
+    sections = {}
+    for stem in sorted(stems):
+        page = (markdown / f"modules/{stem}.md").read_text(encoding="utf-8")
+        anchors = sections[f"modules/{stem}.html"] = set()
+        for name, kind in DECLARATION.findall(page):
+            name = unescape(name)
+            require(kind in SECTION_KINDS, f"private declaration {stem.replace('/', '::')}::{name} in public Markdown")
+            anchors.add(f"{SECTION_KINDS[kind]}-{name}")
+    return sections
+
+
 def verify_v031_docproof(root, markdown, files, commit, std_source_id, std_manifest_sha256):
     require("evidence.md" in files, "missing v0.3.1 qlidoc verification records")
     lines = (markdown / "evidence.md").read_text(encoding="utf-8").splitlines()
@@ -180,6 +233,8 @@ def generate(root, binaries, kernel, companion, compiler, identity, stage):
     stems = {name.removesuffix(".qli") for name in sources}
     required = {*NATIVE_PATHS, *(f"modules/{stem}.html" for stem in stems), *(f"source/{stem}.html" for stem in stems)}
     require(required <= files.keys(), "native stdlib reference is missing modules, source listings or assets")
+    verify_search_inventory(html / SEARCH, search_inventory(markdown, stems))
+    verify_module_sections(html, module_sections(markdown, stems))
     raw_index_digest = add_book_link(html / "index.html")
     require(raw_index_digest == files["index.html"], "qlidoc index changed before adding the Book link")
     published = files | {"index.html": file_digest(html / "index.html")}

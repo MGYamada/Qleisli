@@ -546,6 +546,11 @@ qlidoc HTML with the search, source and verification pages. It renders the API
 with the same support-linked tools and audited checker used for the maintained
 source audit. The reference receipt binds the rendered inventory to the
 candidate, checked std and exact qlidoc executable.
+Staging requires the search page to list each public declaration and
+reexport in the qlidoc Markdown inventory exactly once. Each result opens
+the declaration's own section; a reexport opens its original declaration.
+Each module page must have exactly one section for each public declaration
+and reexport in that module's inventory.
 Assembly also verifies the exact companion support crate against the
 candidate's Git tree. The stdlib reference receipt pins the maintained-source
 audit, and assembly compares the checked workspace locks, qlidoc, checker,
@@ -559,9 +564,12 @@ The version 2 site receipt uses the `stdlib-html` input. The published
 The mixed-site rehearsal reads the published 0.3.1 baseline from the fixed
 Pages commit and verifies its manifest and every retained file. It serves
 the assembled versions together under `/Qleisli/` and checks the native
-search assets, the source lines of `qft` and `qft2`, and the reciprocal
-link between `qft2` and its Lean verification record. The same run checks
-the existing 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+search assets. Every documented declaration links to one line of its own
+module source that declares it. A reexport lands on its `pub use` line and
+links to the original declaration. Declarations and verification records
+must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
+links to its Lean verification record. The same run checks the existing
+0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
 ## Native comparisons (#206)
 

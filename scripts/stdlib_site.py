@@ -6,6 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 import hashlib
 from html.parser import HTMLParser
 import re
+from typing import NamedTuple
 
 from check_book import BookHTMLParser, URLBase, resolve_local
 from check_release_ready import require
@@ -14,6 +15,8 @@ API_CHAPTER = "reference/api-reference.html"
 NATIVE_ROOT = "api/stdlib"
 INDEX = "index.html"
 SEARCH = "search.html"
+MODULES = "modules"
+SOURCES = "source"
 TRANSFORM = "modules/std/transform.html"
 TRANSFORM_SOURCE = "source/std/transform.html"
 EVIDENCE = "evidence.html"
@@ -21,6 +24,11 @@ ASSETS = ("assets/qlidoc.css", "assets/qlidoc.js")
 NATIVE_PATHS = (INDEX, SEARCH, TRANSFORM, TRANSFORM_SOURCE, EVIDENCE, *ASSETS)
 BOOK_LINK = b'<p><a href="../../reference/api-reference.html">Back to the Qleisli Book</a></p>'
 HEADING = b"<h1>Standard library</h1>"
+# qlidoc gives each public declaration a `decl-` section and each public
+# reexport a `reexport-` section on its module page.
+DECLARATION_ANCHOR = re.compile(r"(decl|reexport)-(.+)")
+SOURCE_LINE = re.compile(r"L[1-9][0-9]*")
+SEARCH_RESULT = re.compile(r"modules/[^#]+\.html#.+")
 
 
 def reference_format(version):
@@ -100,40 +108,157 @@ def elements(path, tag, anchors):
             for anchor, (scope, content) in parser.elements.items()}
 
 
-def verify_transform_navigation(site, module, source, proof, prefix):
-    declarations = ("qft", "qft2")
-    sections = elements(module, "section", {f"decl-{name}" for name in declarations})
-    targets = {name: links(site, module, sections[f"decl-{name}"][0], prefix) for name in declarations}
-    source_lines = {}
-    for name, destinations in targets.items():
-        anchors = [anchor for target, anchor in destinations if target == source]
-        require(len(anchors) == 1 and re.fullmatch(r"L[1-9][0-9]*", anchors[0]),
-                f"{name} must link to one source line from its own declaration")
-        source_lines[name] = anchors[0]
-    source_elements = elements(source, "span", set(source_lines.values()))
-    for name, anchor in source_lines.items():
-        line = source_elements[anchor][1]
-        require(re.match(rf"\s*pub\s+unitary\s+fn\s+{name}\s*(?:\[|\()", line) is not None,
-                f"{name} source link must land on its declaration")
+class TaggedIds(HTMLParser):
+    def __init__(self, tag):
+        super().__init__(convert_charrefs=True)
+        self.tag = tag
+        self.ids = set()
 
-    record = (proof, "lean-proof")
-    require(record in targets["qft2"] and record not in targets["qft"],
+    def handle_starttag(self, tag, attrs):
+        if tag == self.tag:
+            self.ids.update(value for key, value in attrs if key == "id" and value)
+
+
+def tagged_ids(path, tag):
+    parser = TaggedIds(tag)
+    parser.feed(path.read_text(encoding="utf-8"))
+    parser.close()
+    return parser.ids
+
+
+class Declaration(NamedTuple):
+    kind: str
+    name: str
+    line: str
+    records: frozenset
+
+
+def record_citations(site, native, prefix):
+    """Map each verification record to the declarations it links to."""
+    modules, proof = native / MODULES, native / EVIDENCE
+    return {
+        record: {(target, anchor) for target, anchor in links(site, proof, page, prefix)
+                 if target.is_relative_to(modules) and DECLARATION_ANCHOR.fullmatch(anchor)}
+        for record, (page, _) in elements(proof, "section", tagged_ids(proof, "section")).items()
+    }
+
+
+def declaration_navigation(site, native, records, prefix):
+    """Check the source line and verification record links of every documented declaration."""
+    modules, sources, proof = native / MODULES, native / SOURCES, native / EVIDENCE
+    declarations, originals = {}, {}
+    for module in sorted(modules.glob("**/*.html")):
+        source = sources / module.relative_to(modules)
+        require(source.is_file(), f"missing source listing for {module.relative_to(native)}")
+        anchors = {anchor for anchor in parse(module).anchors if DECLARATION_ANCHOR.fullmatch(anchor)}
+        pending = {}
+        for anchor, (page, _) in elements(module, "section", anchors).items():
+            kind, name = DECLARATION_ANCHOR.fullmatch(anchor).groups()
+            targets = links(site, module, page, prefix)
+            listed = [(target, line) for target, line in targets if target.is_relative_to(sources)]
+            require(len(listed) == 1 and listed[0][0] == source and SOURCE_LINE.fullmatch(listed[0][1]),
+                    f"{name} must link to one source line from its own declaration")
+            cited = frozenset(line for target, line in targets if target == proof)
+            require(cited <= set(records), f"{name} links to a missing verification record")
+            if kind == "reexport":
+                resolved = [(target, line) for target, line in targets
+                            if target != module and target.is_relative_to(modules) and line.startswith("decl-")]
+                require(len(resolved) == 1 and resolved[0][1] == f"decl-{name}",
+                        f"{name} reexport must link to its original declaration")
+                originals[name, module] = resolved[0]
+            pending[anchor] = kind, name, listed[0][1], cited
+        lines = elements(source, "span", {line for _, _, line, _ in pending.values()})
+        for anchor, (kind, name, line, cited) in pending.items():
+            text = lines[line][1]
+            pattern = (rf"\s*pub\s+use\s[^;]*(?<!\w){re.escape(name)}(?!\w)" if kind == "reexport"
+                       else rf"\s*pub\s+(?:[a-z]+\s+)*fn\s+{re.escape(name)}\s*[\[(]")
+            require(re.match(pattern, text) is not None, f"{name} source link must land on its declaration")
+            declarations[module, anchor] = Declaration(kind, name, text, cited)
+    require(declarations, "native stdlib reference documents no declarations")
+    for (name, _), original in originals.items():
+        require(original in declarations and declarations[original].kind == "decl",
+                f"{name} reexport must link to its original declaration")
+    return declarations
+
+
+def verify_transform_navigation(declarations, module):
+    """Keep the first-preview QFT declarations as named witnesses."""
+    qft, qft2 = (declarations.get((module, f"decl-{name}")) for name in ("qft", "qft2"))
+    require(qft is not None and qft2 is not None
+            and all(re.match(rf"\s*pub\s+unitary\s+fn\s+{entry.name}\s*[\[(]", entry.line) for entry in (qft, qft2)),
+            "the transform module must document the unitary qft and qft2 declarations")
+    require("lean-proof" in qft2.records and "lean-proof" not in qft.records,
             "qft2 must link to its own Lean verification record")
-    evidence_page, _ = elements(proof, "section", {"lean-proof"})["lean-proof"]
-    require((module, "decl-qft2") in links(site, proof, evidence_page, prefix),
-            "qft2 Lean verification record must link back to its declaration")
+
+
+def verify_record_links(declarations, records):
+    """Require declarations and verification records to link to each other."""
+    for record, cited in records.items():
+        citing = {key for key, entry in declarations.items() if record in entry.records}
+        unanswered = ", ".join(sorted(declarations[key].name for key in citing - cited))
+        require(not unanswered, f"{unanswered} verification record must link back to its declaration")
+        require(cited <= citing, f"verification record {record} cites a declaration that does not link to it")
+
+
+class SearchResults(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results = []
+        self.active = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            require(self.active is None, "nested link in native search")
+            self.active = dict(attrs).get("href"), []
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.active is not None:
+            href, text = self.active
+            self.results.append((href, "".join(text).strip()))
+            self.active = None
+
+    def handle_data(self, data):
+        if self.active is not None:
+            self.active[1].append(data)
+
+
+def verify_search_inventory(search, expected):
+    """Require exactly one search result per public item, each opening its expected declaration."""
+    parser = SearchResults()
+    parser.feed(search.read_text(encoding="utf-8"))
+    parser.close()
+    require(parser.active is None, "unclosed link in native search")
+    results = [(text, href) for href, text in parser.results if href and SEARCH_RESULT.fullmatch(href)]
+    found = dict(results)
+    missing = sorted(expected.keys() - found.keys())
+    unexpected = sorted(found.keys() - expected.keys())
+    wrong = sorted(path for path in expected.keys() & found.keys() if found[path] != expected[path])
+    require(len(found) == len(results) and not (missing or unexpected or wrong),
+            "native search does not list exactly the public declarations: "
+            f"missing {missing}, unexpected {unexpected}, wrong target {wrong}, "
+            f"duplicates {len(results) - len(found)}")
+
+
+def verify_module_sections(native, expected):
+    """Require each module page to give exactly its public declarations and reexports one section each."""
+    for page, anchors in sorted(expected.items()):
+        path = native / page
+        found = {anchor for anchor in parse(path).anchors if DECLARATION_ANCHOR.fullmatch(anchor)}
+        missing, unexpected = sorted(anchors - found), sorted(found - anchors)
+        require(not (missing or unexpected), f"native {page} does not document exactly its public declarations: "
+                f"missing {missing}, unexpected {unexpected}")
+        elements(path, "section", anchors)
 
 
 def verify_native_anchors(site, prefix):
     """Check search, declaration, source and evidence navigation in the mounted tree."""
+    site = site.resolve()
     native = site / NATIVE_ROOT
     require(all((native / name).is_file() and (native / name).stat().st_size for name in NATIVE_PATHS),
             "missing qlidoc native page or asset")
     index = native / INDEX
     search = native / SEARCH
     module = native / TRANSFORM
-    source = native / TRANSFORM_SOURCE
-    proof = native / EVIDENCE
     index_links = links(site, index, parse(index), prefix)
     require({(site / API_CHAPTER, ""), (search, ""), (module, "")} <= index_links,
             "native index must link to the same-version Book, search and transform module")
@@ -143,4 +268,7 @@ def verify_native_anchors(site, prefix):
             and (native / ASSETS[0], "") in links(site, search, search_page, prefix)
             and (native / ASSETS[1], "") in links(site, search, search_page, prefix, "src"),
             "native search is missing its QFT entry, input or assets")
-    verify_transform_navigation(site, module, source, proof, prefix)
+    records = record_citations(site, native, prefix)
+    declarations = declaration_navigation(site, native, records, prefix)
+    verify_transform_navigation(declarations, module)
+    verify_record_links(declarations, records)

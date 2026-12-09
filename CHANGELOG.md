@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Verify every native stdlib declaration links to its own source line, each
+  reexport to its original declaration, and declarations and verification
+  records to each other (#882).
+- Require the native stdlib search to list each public declaration and
+  reexport exactly once, opening the declaration it names, and each module
+  page to give each one exactly one section (#882).
 - Evaluate checked wide adjoints from the original signed phase after
   verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation
