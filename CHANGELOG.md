@@ -87,6 +87,8 @@ development milestones from the scope of their evidence.
   Pages payload (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
+- Record GMP heap requests for sparse benchmarks and compare their canonical
+  outputs across the ordinary and instrumented builds (#823).
 - Prove the GMP pilot's shifted comparison relation and bit-width bound,
   replay mixed-width merges and synchronize the pilot Cargo lock (#823).
 - Isolate the GMP pilot's C calls in an unpublished crate and check the

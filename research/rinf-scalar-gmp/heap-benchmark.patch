@@ -1,0 +1,51 @@
+--- a/research/rinf-scalar-gmp/backend/mpz.c
++++ b/research/rinf-scalar-gmp/backend/mpz.c
+@@ -15,0 +16,39 @@
++#include <stdio.h>
++
++/* Apply this probe only in a disposable research benchmark checkout. */
++static _Thread_local size_t allocations;
++static _Thread_local size_t reallocations;
++static _Thread_local size_t frees;
++static _Thread_local size_t requested_bytes;
++static _Thread_local size_t live_bytes;
++static _Thread_local size_t live_before_workload;
++
++static void *measure_allocate(size_t size) {
++    void *block = malloc(size == 0 ? 1 : size);
++    if (block == NULL) abort();
++    ++allocations;
++    requested_bytes += size;
++    live_bytes += size;
++    return block;
++}
++
++static void *measure_reallocate(void *block, size_t previous, size_t size) {
++    void *next = realloc(block, size == 0 ? 1 : size);
++    if (next == NULL) abort();
++    ++reallocations;
++    requested_bytes += size;
++    live_bytes -= previous;
++    live_bytes += size;
++    return next;
++}
++
++static void measure_free(void *block, size_t size) {
++    ++frees;
++    live_bytes -= size;
++    free(block);
++}
++
++__attribute__((constructor)) static void install_heap_measurement(void) {
++    mp_set_memory_functions(measure_allocate, measure_reallocate, measure_free);
++}
++
+@@ -21,0 +61,5 @@
++    allocations = 0;
++    reallocations = 0;
++    frees = 0;
++    requested_bytes = 0;
++    live_before_workload = live_bytes;
+@@ -26,0 +71,2 @@
++    fprintf(stderr, "gmp-heap %zu %zu %zu %zu %zu %zu\n", allocations,
++            reallocations, frees, requested_bytes, live_before_workload, live_bytes);
