@@ -61,6 +61,8 @@ development milestones from the scope of their evidence.
   Apple Silicon and Intel macOS rehearsal runners (#497, #858).
 - Refuse macOS rehearsal images that declare a newer minimum release than
   the host and record both versions in the package receipt (#860).
+- Compare a paired macOS product archive’s installer architecture and minimum
+  OS with the reviewed route and the exact bundled Mach-O images (#497, #860).
 - Rehearse a v0.3.2 Linux archive built from the paired Rust CLI and Lean
   kernel on Ubuntu 24.04, including a pinned GMP 6.3.0 build (#858, #860).
 - Add a standalone Lean experiment for Shor order-finding probabilities and

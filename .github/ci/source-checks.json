@@ -365,6 +365,10 @@
         ],
         [
           "python3",
+          "scripts/test_check_macos_product_archive.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_production_coverage.py"
         ],
         [

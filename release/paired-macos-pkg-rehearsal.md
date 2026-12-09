@@ -44,6 +44,37 @@ Use the paired CLI procedure for checker refusal controls.
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 
+## Check a manually built product archive
+
+For a per-target product archive, prepare a product requirements property list
+with a single `arch` array entry (`arm64` or `x86_64`) and a single `os` array
+entry for the reviewed minimum macOS version. Use the selected component as
+input to `productbuild` and keep the generated Distribution for review.
+
+```sh
+productbuild --synthesize --product "$product_requirements_plist" \
+  --package "$component_pkg" "$distribution_xml"
+productbuild --distribution "$distribution_xml" \
+  --package-path "$(dirname "$component_pkg")" "$product_pkg"
+```
+
+Check the unsigned product before manual signing, then repeat on the stapled
+package using its own recorded SHA-256. The verifier expands a temporary copy,
+checks the single architecture and reviewed minimum in the Distribution,
+and inspects the CLI, checker and any bundled GMP dylib. It records those
+minimum versions and the exact expanded payload inventory.
+
+```sh
+python3 scripts/check_macos_product_archive.py \
+  --archive "$product_pkg" --archive-sha256 "$recorded_archive_sha256" \
+  --target "$target" --minimum-macos "$reviewed_minimum_macos" > product-check.json
+```
+
+Use the final signed and stapled archive for the separate native installation,
+Gatekeeper, and online and offline first-use checks.
+[#497](https://github.com/MGYamada/Qleisli/issues/497)
+[#860](https://github.com/MGYamada/Qleisli/issues/860)
+
 ## Manual hosted rehearsal
 
 The paired-package rehearsal runs on `macos-15` (Apple Silicon),
