@@ -221,6 +221,10 @@ fn phase_rotation(_work: &mut Work, j: usize, k: usize, inverse: bool) -> Result
     let numerator = 1u64
         .checked_shl(exponent)
         .map_or(j as u64, |denominator| j as u64 % denominator);
+    Ok(word_phase_amplitudes(numerator, exponent, inverse))
+}
+
+fn word_phase_amplitudes(numerator: u64, exponent: u32, inverse: bool) -> [f64; 2] {
     // Scale by a normal power first so a subnormal result can survive.
     let first = exponent.min(1022);
     let angle = std::f64::consts::TAU
@@ -228,7 +232,7 @@ fn phase_rotation(_work: &mut Work, j: usize, k: usize, inverse: bool) -> Result
         * 2_f64.powi(-(first as i32))
         * 2_f64.powi(-((exponent - first) as i32));
     let (im, re) = angle.sin_cos();
-    Ok([re, if inverse { -im } else { im }])
+    [re, if inverse { -im } else { im }]
 }
 
 #[cfg(qleisli_wide_rinf_gmp)]
@@ -238,7 +242,8 @@ fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<
         u32::try_from(j).map_err(|_| invalid("phase numerator exceeds the structural word"))?;
     let exponent = u32::try_from(k)
         .map_err(|_| Error::limit("execution phase exponent exceeds the sparse bound"))?;
-    let reduced = exponent.saturating_sub(numerator.trailing_zeros());
+    let trailing = numerator.trailing_zeros();
+    let reduced = exponent.saturating_sub(trailing);
     let requires_wide_check = inverse && numerator != 0 && reduced > 65;
     let parameters = (numerator, exponent, inverse);
     if requires_wide_check {
@@ -247,7 +252,7 @@ fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<
                 return Ok(rotation);
             }
         }
-        // Charge both the exact adjoint and conversion back to a short angle.
+        // Keep the existing work allowance for a checked wide adjoint.
         work.charge(2 * (reduced as usize - 1))?;
     }
     let scalar_error = |error| match error {
@@ -255,17 +260,18 @@ fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<
         ScalarError::InvalidWire => invalid("wide execution phase failed exact reduction"),
     };
     let rotation = DyadicRotation::new(numerator, exponent, inverse).map_err(scalar_error)?;
-    if requires_wide_check {
-        let wire = rotation.encode_bytes().map_err(scalar_error)?;
-        let checker = crate::interchange::packaged::select(None)?
-            .ok_or_else(|| Error::new("kernel", "wide execution requires the bundled checker"))?;
-        crate::interchange::native::Kernel::new(checker, crate::edition::Edition::E2026)
-            .check_phase_computation(numerator, exponent, inverse, &wire)?;
+    if !requires_wide_check {
+        return rotation.amplitudes().map_err(scalar_error);
     }
-    let amplitudes = rotation.amplitudes().map_err(scalar_error)?;
-    if requires_wide_check {
-        work.last_verified_rotation = Some((parameters, amplitudes));
-    }
+    let wire = rotation.encode_bytes().map_err(scalar_error)?;
+    let checker = crate::interchange::packaged::select(None)?
+        .ok_or_else(|| Error::new("kernel", "wide execution requires the bundled checker"))?;
+    crate::interchange::native::Kernel::new(checker, crate::edition::Edition::E2026)
+        .check_phase_computation(numerator, exponent, inverse, &wire)?;
+    // The accepted packet binds the original signed coordinate to the GMP key.
+    // Cancel the factors of two before scaling the short angle.
+    let amplitudes = word_phase_amplitudes(u64::from(numerator >> trailing), reduced, inverse);
+    work.last_verified_rotation = Some((parameters, amplitudes));
     Ok(amplitudes)
 }
 
@@ -975,6 +981,15 @@ mod tests {
     fn h() -> Matrix {
         let r = Exact::inv_sqrt2();
         Matrix::new(2, 2, vec![r, r, r, r.neg().unwrap()]).unwrap()
+    }
+
+    #[test]
+    fn inverse_phase_keeps_a_subnormal_residual() {
+        // The angle has 192π units of the smallest positive subnormal.
+        assert_eq!(
+            word_phase_amplitudes(3, 1069, true),
+            [1.0, -f64::from_bits(603)]
+        );
     }
 
     #[test]

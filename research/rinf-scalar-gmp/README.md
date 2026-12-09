@@ -83,7 +83,9 @@ operations before converting the reduced angle to numerical amplitudes.
 The native Lean checker independently checks the execution view and original
 control sectors. Before an adjoint with a wide phase key is evaluated,
 the bound checker also recomputes its exact signed turn and checks the
-canonical Rust proposal. The scope of the simulation result is numerical.
+canonical Rust proposal. After that check, the interpreter normalizes the
+original word-sized numerator and uses the signed short angle for numerical
+simulation.
 
 ```sh
 python3 scripts/stage_wide_cli.py --commit "$candidate_commit" "$compiler_source"
