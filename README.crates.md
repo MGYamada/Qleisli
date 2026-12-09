@@ -13,8 +13,15 @@ frontend and independent native Lean verifier support small reference simulation
 Package version: **0.3.2**.
 Package, executable and Rust library name: **`qleisli`**.
 
-Follow the [v0.3.1 installation guide](https://mgyamada.github.io/Qleisli/v0.3.1/learn/install.html#install-v031).
-On Linux x86_64 with glibc, install `qleisli` with Cargo and select the
+This Cargo package is built from a Qleisli source checkout. It is not
+published to crates.io, so `cargo install qleisli` cannot select this
+version. Version 0.3.1 is the last `qleisli` release on crates.io. Official
+releases after 0.3.1 are distributed as prebuilt packages on GitHub
+Releases, which Cargo does not install.
+
+To install the released v0.3.1 tools, follow the
+[v0.3.1 installation guide](https://mgyamada.github.io/Qleisli/v0.3.1/learn/install.html#install-v031).
+On Linux x86_64 with glibc, install `qleisli` 0.3.1 with Cargo and select the
 matching v0.3.1 checker from the release archive. On Apple Silicon and
 Intel Mac, build both tools from the v0.3.1 source tag.
 

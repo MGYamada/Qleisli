@@ -162,6 +162,8 @@ class VersionedSite(unittest.TestCase):
             (EVIDENCE, (("#decl-qft2", "#decl-qft"),), "verification record must link back"),
             (TRANSFORM_SOURCE, (('<span id="L24">', '<span id="L24"></span><span id="L24">'),),
              "duplicate qlidoc anchor"),
+            (TRANSFORM_SOURCE, (("<span>pub unitary</span> fn qft2(", "<span>pub observe</span> fn qft2("),),
+             "must document the unitary qft and qft2 declarations"),
         )
         for name, replacements, failure in cases:
             with self.subTest(failure=failure):
@@ -177,6 +179,72 @@ class VersionedSite(unittest.TestCase):
                 with self.assertRaisesRegex(PacketError, failure):
                     check_retained_release(native)
                 page.write_text(before, encoding="utf-8")
+
+    def test_every_native_declaration_links_its_source_and_records(self):
+        native = self.native_release()
+        receipt = native / RECEIPT
+        original = json.loads(receipt.read_bytes())
+        api = native / NATIVE_ROOT
+        gate, gate_source = "modules/std/gate.html", "source/std/gate.html"
+        prelude, prelude_source = "modules/std/prelude.html", "source/std/prelude.html"
+        record = '<a href="../../evidence.html#bell-pair">Verification record</a>'
+        self.write(api, gate, '<section id="decl-x"><h2>x</h2>'
+                   f'<a href="../../{gate_source}#L3">Source</a></section>'
+                   '<section id="decl-cnot"><h2>cnot</h2>'
+                   f'<a href="../../{gate_source}#L7">Source</a>{record}</section>')
+        self.write(api, gate_source, '<span id="L3"><span>pub</span> <span>unitary</span> fn x(</span>'
+                   '<span id="L7"><span>pub unitary</span> fn cnot(control: Q&lt;Bit&gt;,</span>')
+        self.write(api, prelude, '<section id="reexport-cnot"><h2>cnot</h2>'
+                   f'<a href="../../{prelude_source}#L5">Source</a>'
+                   '<a href="gate.html#decl-cnot">std::gate::cnot</a></section>')
+        self.write(api, prelude_source, '<span id="L5"><span>pub use</span> std::gate::{x, cnot};</span>')
+        evidence = api / EVIDENCE
+        evidence.write_text(evidence.read_text(encoding="utf-8") + '<section id="bell-pair"><h2>bell-pair</h2>'
+                            f'<a href="{gate}#decl-cnot">std::gate::cnot</a></section>', encoding="utf-8")
+
+        def check():
+            receipt.unlink()
+            write_json(receipt, original | {"files": inventory(native, omit=RECEIPT)})
+            check_retained_release(native)
+
+        check()
+        cases = (
+            (gate, (("#L7", "#L3"),), "cnot source link must land on its declaration"),
+            (gate_source, (("<span>pub unitary</span> fn cnot", "<span>unitary</span> fn cnot"),),
+             "cnot source link must land on its declaration"),
+            (gate, ((f"{gate_source}#L7", f"{TRANSFORM_SOURCE}#L24"),),
+             "cnot must link to one source line from its own declaration"),
+            (gate, ((f'<a href="../../{gate_source}#L3">Source</a>', ""),),
+             "x must link to one source line from its own declaration"),
+            (gate, (("<h2>x</h2>", f'<h2>x</h2><a href="../../{gate_source}#L7">Source</a>'),),
+             "x must link to one source line from its own declaration"),
+            (gate, (('<section id="decl-x">', '<div id="decl-x">'),), "unexpected or duplicate qlidoc anchor"),
+            (gate, (("evidence.html#bell-pair", "evidence.html"),), "cnot links to a missing verification record"),
+            (EVIDENCE, ((f"{gate}#decl-cnot", f"{gate}#decl-x"),),
+             "cnot verification record must link back to its declaration"),
+            (gate, ((record, ""),), "verification record bell-pair cites a declaration that does not link to it"),
+            (prelude, (("gate.html#decl-cnot", "gate.html#decl-x"),),
+             "cnot reexport must link to its original declaration"),
+            (prelude, (("gate.html#decl-cnot", "../std/prelude.html#reexport-cnot"),),
+             "cnot reexport must link to its original declaration"),
+            (prelude_source, (("{x, cnot}", "{x}"),), "cnot source link must land on its declaration"),
+        )
+        for name, replacements, failure in cases:
+            with self.subTest(failure=failure, name=name):
+                page = api / name
+                before = page.read_text(encoding="utf-8")
+                mutated = before
+                for old, new in replacements:
+                    self.assertIn(old, mutated)
+                    mutated = mutated.replace(old, new, 1)
+                page.write_text(mutated, encoding="utf-8")
+                with self.assertRaisesRegex(PacketError, failure):
+                    check()
+                page.write_text(before, encoding="utf-8")
+        check()
+        self.write(api, "modules/std/unlisted.html", "<h1>std::unlisted</h1>")
+        with self.assertRaisesRegex(PacketError, "missing source listing for modules/std/unlisted.html"):
+            check()
 
     def test_main_changes_retain_the_checked_release_bytes(self):
         old_site = self.root / "old-site"

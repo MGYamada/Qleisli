@@ -502,22 +502,33 @@ remains separately requested; no corpus sharding is enabled.
 
 ## Companion tooling validation
 
-Extract the `qargo`, `qlippy`, `qlifmt` and `qlidoc` binaries into this
-repository's root `bin/` directory before testing the companion bundle.
-Run bundle and runtime validation using explicit paths to those four files,
-which must come from the same checked build.
+v0.3.1 is the last release of the `qleisli` CLI crate on crates.io; the root
+manifest sets `publish = false`. For later releases, the companion tools
+`qlirgo`, `qlilint`, `qlifmt` and `qlidoc` depend on the `qleisli-tooling`
+support crate rather than on a `qleisli` registry release. The ordinary audit,
+`scripts/check_maintained_support.py`, packages that crate from the
+candidate's Git tree and verifies the Cargo archive. It checks the four
+original workspace locks of the companion revision pinned by
+`[support-pair."<version>"]` in `qleisli-companion.toml`, then builds all four
+workspaces against the verified archive. A Cargo resolution that contains a
+`qleisli` crate fails. [Maintained Qleisli source](#maintained-qleisli-source)
+describes the evidence. This source-linked run is pre-publication evidence.
+Registry-companion qualification is a separate step: it needs the published
+`qleisli-tooling` crate and the published qlirgo release, used through qlirgo's
+normalized Cargo package with no checkout, dependency patch or source
+substitution. A passing source-linked run does not qualify the registry
+package.
 
-Before registry publication, validate the companion pairing against the
-Qleisli candidate's checked `.crate`. Verify its digest and commit against the
-distribution report. Use its extracted source as an explicit Cargo override
-for the isolated development build and pass that same source to the companion
-bundle verifier. Keep the exact dependency declaration and lockfile. Record
-the selected crate, companion revision, native checker and four binaries in
-the test evidence. The official distribution checks require the published
-registry dependency and supported-host installation.
+The v0.3.1 pairing used the registry route. Its checks built the companion
+against the Qleisli candidate's checked `.crate`, after verifying its digest
+and commit against the distribution report, through an explicit Cargo source
+override. The companion kept its exact dependency declaration and the
+lockfile that `[pair."0.3.1"]` pins by commit and SHA-256. Its
+official distribution required the published registry dependency and
+supported-host installation.
 
-When executable implementations are available, also extract `qlt`, `qdb` and
-`qcp` into this same repository-root `bin/` directory and validate them using
+When executable implementations are available, extract `qlt`, `qdb` and `qcp`
+into the Git-ignored repository-root `bin/` directory and validate them using
 explicit paths. QLT, QDB and QCP remain planned until those implementations and
 their checks are available.
 
@@ -546,6 +557,11 @@ qlidoc HTML with the search, source and verification pages. It renders the API
 with the same support-linked tools and audited checker used for the maintained
 source audit. The reference receipt binds the rendered inventory to the
 candidate, checked std and exact qlidoc executable.
+Staging requires the search page to list each public declaration and
+reexport in the qlidoc Markdown inventory exactly once. Each result opens
+the declaration's own section; a reexport opens its original declaration.
+Each module page must have exactly one section for each public declaration
+and reexport in that module's inventory.
 Assembly also verifies the exact companion support crate against the
 candidate's Git tree. The stdlib reference receipt pins the maintained-source
 audit, and assembly compares the checked workspace locks, qlidoc, checker,
@@ -559,9 +575,12 @@ The version 2 site receipt uses the `stdlib-html` input. The published
 The mixed-site rehearsal reads the published 0.3.1 baseline from the fixed
 Pages commit and verifies its manifest and every retained file. It serves
 the assembled versions together under `/Qleisli/` and checks the native
-search assets, the source lines of `qft` and `qft2`, and the reciprocal
-link between `qft2` and its Lean verification record. The same run checks
-the existing 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+search assets. Every documented declaration links to one line of its own
+module source that declares it. A reexport lands on its `pub use` line and
+links to the original declaration. Declarations and verification records
+must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
+links to its Lean verification record. The same run checks the existing
+0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
 ## Native comparisons (#206)
 
@@ -1052,14 +1071,14 @@ readiness result; the existing ordinary `required` contexts remain test gates.
 
 ## Local distribution work directories
 
-The crates.io package excludes historical fixture records, archived snapshots
+The Cargo package excludes historical fixture records, archived snapshots
 and experimental material, while retaining production sources, executable
 fixture inputs, migration maps and notices. All tracked records and experimental
 sources remain in the complete GitHub source archive, whose full tests and
 proof checks remain required. The distribution report records the compressed
 crate size for information only. Repository size budgets still apply.
 Use the complete source archive to reproduce historical validation and proof
-maintenance, rather than the reduced registry package.
+maintenance, rather than the reduced Cargo package.
 
 `scripts/check_distribution.py --report PATH` retains the report, command logs,
 crate and source archive beside the report. Extracted sources, the temporary

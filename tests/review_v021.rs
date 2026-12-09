@@ -17,7 +17,7 @@ fn th_repetition_matches_an_independent_numerical_recurrence_and_inline_source()
 }
 
 #[test]
-#[ignore = "#278 v0.3.1 stress: 1024 directly expanded TH pairs exceed the native timeout on Linux CI"]
+#[ignore = "#278: 1,024 directly expanded TH pairs exceeded the native timeout on Linux CI; maximum-size runs await maintainer authorization"]
 fn large_inline_th_repetition_matches_the_same_independent_recurrence() {
     th_repetition(&[1024], &[1024]);
 }

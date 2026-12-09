@@ -121,7 +121,7 @@ fn bounded_live_wires_keep_output_order_and_reject_reused_wire_ids() {
 }
 
 #[test]
-#[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
+#[ignore = "#278: historical 80,000-live-wire scaling case; maximum-size runs await maintainer authorization"]
 fn many_live_wires_do_not_require_quadratic_duplicate_checks() {
     let count = 80_000u32;
     let checked = accept(allocated_wires(count)).unwrap();
@@ -225,7 +225,7 @@ fn bounded_classical_branch_chain_preserves_freshness_and_scope() {
 }
 
 #[test]
-#[ignore = "historical Rust scaling experiment; maximum-size runs are deferred"]
+#[ignore = "#278: historical 8,000-branch scaling case; maximum-size runs await maintainer authorization"]
 fn many_branches_share_freshness_history_without_leaking_classical_scopes() {
     accept(classical_branch_chain(8_000)).unwrap();
 

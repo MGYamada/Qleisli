@@ -443,7 +443,10 @@ The report names the domain confirmed by Lean. Rechecks retain the original
 domain and the complete original typed request.
 
 Finite QIRF carries the legacy four-coordinate domain, which embeds in both
-choices before sparse wire capacity limits apply. The Lean theorem
+choices before sparse wire capacity limits apply. This domain is the level-3
+fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the canonical carrier. Exact
+matrices use the versioned
+[`zeta8-dyadic-v1` wire](#the-zeta8-dyadic-v1-matrix-reader). The Lean theorem
 `FiniteCoefficientEmbedding.legacy_basis_denotation` equates the two complex
 interpretations on all coordinate tuples, including their global phase.
 Higher dyadic phases use the selected hierarchy profile.
@@ -634,6 +637,80 @@ Rules:
 > bounded writer accounts for nesting and total storage across all three
 > fields. Production uses private unbound staging and moves the compared graph
 > into the accepted handle only after native success.
+
+### The `zeta8-dyadic-v1` matrix reader
+
+The required matrix of a `leaf` or `pure-leaf` request, and each map and
+logical matrix of an encoded contract, is a JSON value in the versioned
+`zeta8-dyadic-v1` wire. Lean reads it with `FiniteCodec.readMatrixValue` in
+`lean-kernel/Protocol/FiniteCodec.lean`. Each entry is one legacy R₃ scalar
+`a + b sqrt(2) + i(c + d sqrt(2))`.
+
+The value has exactly these fields:
+
+| Field | Value |
+| --- | --- |
+| `format`, `version` | `qleisli.finite-matrix`, `1` |
+| `domain` | `zeta8-dyadic-v1` |
+| `rows`, `cols` | JSON naturals within u64 |
+| `entries` | `rows * cols` entries in row-major order. Each entry is an array of four coefficients in `a,b,c,d` order. |
+
+A coefficient has exactly the fields `numerator` and `denominator_bits`. It
+denotes `numerator / 2^denominator_bits`.
+
+Rules:
+
+- `numerator` is a JSON string. It holds a canonical signed decimal of at
+  most 40 characters: an optional `-`, then ASCII digits with no leading zero.
+  `-0` is not canonical. The value lies in the `i128` range, from `-2^127` to
+  `2^127 - 1`.
+- `rows`, `cols` and `denominator_bits` are canonical JSON naturals within
+  u64: ASCII digits with no leading zero, at most `2^64 - 1`. The request
+  scanner rejects any other JSON number before the matrix is decoded.
+- `denominator_bits` is at most 126.
+- Zero has `denominator_bits` 0. A nonzero coefficient with positive
+  `denominator_bits` has an odd numerator. The reader never reduces a
+  coefficient. It rejects an unreduced one.
+- `rows` and `cols` each lie between 1 and 256.
+- The request scanner rejects duplicate fields, including escaped spellings,
+  and trailing JSON before the matrix is decoded.
+- Before it reads any coefficient, the reader charges four work units per
+  entry to the shared exact-work allowance of the request.
+- The reader admits every value within these bounds. This includes values
+  whose canonical sparse coefficients exceed signed 64-bit storage, such as
+  `b = d = 2^62`.
+- A `leaf` or `pure-leaf` check compares all four coordinates of every
+  required entry exactly with the checked result, including global phase.
+  An encoded contract also composes its matrices with the bounded legacy
+  arithmetic.
+
+Under `--qirf-contract` and its finite selectors, the
+[native reply](#the-native-reply) reports these refusals:
+
+| Code | Cause |
+| --- | --- |
+| `invalid_ir` | A missing, extra or duplicate field, a JSON number that is not a canonical natural within u64, another format, version or domain, a wrong entry or coefficient count, a noncanonical or out-of-range numerator, `denominator_bits` above 126, or an unreduced dyadic |
+| `limit` | `rows` or `cols` of 0 or from 257 to `2^64 - 1`, a charge that exceeds the unspent work allowance, or an arithmetic capacity failure |
+| `contract` | A well-formed matrix whose exact equation with the checked result fails |
+
+Hierarchy modes read the same wire with `FiniteCodec.readMatrix`. They report
+a malformed or noncanonical description as `format`, as the native reply
+states.
+
+The checker reads a matrix only under this exact format, version and domain.
+To verify a stored artifact again, a consumer sends its original bytes and
+matrix in a fresh request. The reply binds the SHA-256 of that complete
+request, and the request names the product version. The consumer interprets
+only the reply to the request that it has just sent. It rejects a reply with
+another reply version or request digest, and a successful reply that names
+another product version. A stored receipt therefore never stands in for the
+fresh decision.
+
+The [wire replay](https://github.com/MGYamada/Qleisli/blob/main/scripts/check_legacy_r3_compatibility.py)
+and the [gate replay](https://github.com/MGYamada/Qleisli/blob/main/scripts/check_r3_gate_compatibility.py)
+send the same requests to the v0.3.1 checker and to a candidate checker.
+They compare decisions, typed refusals and exact work. The wire replay
+includes in-profile boundary coefficients that must reach exact comparison.
 
 ## The caller view
 
@@ -1457,5 +1534,8 @@ does not show the items below.
   QLV2/QLV1 requests and old replies reject without compatibility retry.
 - The #255 migration requires complete helper, ecosystem, current-evidence and
   CI validation before completion.
+- [#458](https://github.com/MGYamada/Qleisli/issues/458) asks that the
+  `zeta8-dyadic-v1` read and reverification path stay unchanged, or that a
+  separate explicit compatibility decision precede any change to it.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

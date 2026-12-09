@@ -1,0 +1,158 @@
+{
+  "format": "qleisli.native-capacity-dispositions",
+  "version": 1,
+  "issue": "https://github.com/MGYamada/Qleisli/issues/278",
+  "note": "Facts only. Each case stays pending until the maintainer records a capacity or profile decision for it in #278. The active tests are the small-size coverage that exists today; this ledger does not claim that they are equivalent to the historical case, and it authorizes no maximum-size run. scripts/check_native_capacity_dispositions.py checks every row against the test sources and the cutover README.",
+  "cases": [
+    {
+      "historical": "tests/native_raw.rs::many_live_wires_do_not_require_quadratic_duplicate_checks",
+      "issue_name": "tests/native_raw.rs::many_live_wires_do_not_require_quadratic_duplicate_checks",
+      "readme_case": "80,000 live wire owners",
+      "dimensions": "80,000 allocated live wires in one Raw program",
+      "size_witnesses": ["80_000u32"],
+      "ignore_reason": "#278: historical 80,000-live-wire scaling case; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/native_raw.rs::bounded_live_wires_keep_output_order_and_reject_reused_wire_ids"
+      ],
+      "remaining_scope": "Measure duplicate-check scaling at the historical boundary.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/native_raw.rs::many_branches_share_freshness_history_without_leaking_classical_scopes",
+      "issue_name": "tests/native_raw.rs::many_branches_share_freshness_history_without_leaking_classical_scopes",
+      "readme_case": "8,000 branches",
+      "dimensions": "8,000-branch classical negation chain, then a one-branch program whose else arm reads the then arm's local ID",
+      "size_witnesses": ["classical_branch_chain(8_000)"],
+      "ignore_reason": "#278: historical 8,000-branch scaling case; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/native_raw.rs::bounded_classical_branch_chain_preserves_freshness_and_scope"
+      ],
+      "remaining_scope": "Review the scaling boundary and the historical case.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/function_evidence.rs::dependency_depth_and_expanded_execution_cost_are_bounded",
+      "issue_name": "tests/function_evidence.rs::dependency_depth_and_expanded_execution_cost_are_bounded",
+      "readme_case": "Evidence depth and expanded work",
+      "dimensions": "Zero-qubit evidence chain from depth 2 to MAX_FUNCTION_DEPTH (32), then one more level; shared doubling DAG to 2^19 expanded steps, then one more doubling past MAX_FUNCTION_EXPANDED_STEPS (1,000,000)",
+      "size_witnesses": ["2..=MAX_FUNCTION_DEPTH", "for exponent in 1..20"],
+      "ignore_reason": "#278: historical Rust maximum-depth/expansion stress; native combined-graph limits differ from the former Rust counters and await a maintainer profile decision",
+      "active_coverage": [
+        "tests/function_evidence.rs::shared_dependencies_count_both_calls_without_expanding_their_receipts",
+        "tests/function_evidence.rs::rejects_untrusted_capacity_and_exhausted_shared_work",
+        "lean-kernel/Tests.lean::QleisliKernel.Tests.QirfGraphLimits"
+      ],
+      "remaining_scope": "Qualify the historical maximum-depth and shared-expansion expectations separately.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/interop.rs::export_has_independent_capacity_checks",
+      "issue_name": "tests/interop.rs::export_has_independent_capacity_checks",
+      "readme_case": "Export capacity",
+      "dimensions": "4,097 H gates on one wire exported to OpenQASM 3; 13 allocated qubits exported to QIR base",
+      "size_witnesses": ["0..4097", "allocate_then_discard(13)"],
+      "ignore_reason": "#278: historical 4,097-gate export stress; native acceptance has independent work/time limits and maximum runs await maintainer authorization",
+      "active_coverage": [
+        "tests/interop.rs::terminal_export_width_limit_is_independent_of_native_raw_width",
+        "src/interop/profile.rs::terminal_gate_limit_keeps_the_last_admitted_gate"
+      ],
+      "remaining_scope": "Replay the historical native-to-export stress program on a separately approved lane.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/review_v020.rs::long_source_trajectory_samples_with_the_original_cli_budget",
+      "issue_name": "tests/review_v020.rs::long_source_trajectory_samples_with_the_original_cli_budget",
+      "readme_case": "Long source sampling",
+      "dimensions": "review_v020/long_trajectory fixture: measure_z(d12(d11(init0()))), 6,144 t(h(q)) pairs, three seeded shots through qleisli sample",
+      "size_witnesses": ["review_v020/long_trajectory", "--shots=3"],
+      "ignore_reason": "#278: historical long source trajectory timed out in the v0.2.9 native cutover; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/review_v020.rs::bounded_source_trajectory_samples_through_the_project_cli"
+      ],
+      "remaining_scope": "Qualify the original long trajectory.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/review_v020.rs::long_identity_circuits_normalize_both_flat_and_compound_steps",
+      "issue_name": "tests/review_v020.rs::long_identity_circuits_normalize_both_flat_and_compound_steps",
+      "readme_case": "Flat and compound identity",
+      "dimensions": "12,000 Hadamard gates, as flat gates and as one compound step, at the exact execution-step boundary",
+      "size_witnesses": ["check_identity_trajectories(12_000)"],
+      "ignore_reason": "#278: historical 12,000-gate identity trajectories timed out in the v0.2.9 native cutover; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/review_v020.rs::bounded_identity_trajectories_preserve_outcomes_and_execution_charges"
+      ],
+      "remaining_scope": "Qualify the original 12,000-gate cases.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/review_v020.rs::many_receipts_round_trip_shared_source_without_repeated_storage_work",
+      "issue_name": "tests/review_v020.rs::many_receipts_round_trip_shared_source_without_repeated_storage_work",
+      "readme_case": "Many shared-source receipts",
+      "dimensions": "review_v020/shared_identities fixture: 40 identity-contract pairs in a 24,595-byte source, followed by a block comment of 0 or 300,000 padding characters; QIRF1 and QIRF2 round trips, emit-ir and verify-ir",
+      "size_witnesses": ["review_v020/shared_identities", "300_000", "DEFAULT_EXACT_WORK"],
+      "ignore_reason": "#278: historical many-receipt/300KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/review_v020.rs::small_native_receipts_round_trip_shared_source"
+      ],
+      "remaining_scope": "Qualify the historical receipt and 300 KB case.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/review_v020.rs::capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit",
+      "issue_name": "tests/review_v020.rs::capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit",
+      "readme_case": "Localized capacity diagnostics",
+      "dimensions": "review_v020/expansion_limit fixture: measure_z(d13(init0())), 8,192 t(h(q)) pairs, expecting the project-wide work limit at main::main; repeat_300 and repeat_1000 fixtures; power(ht,512) under apply_contract",
+      "size_witnesses": ["review_v020/expansion_limit", "review_v020/repeat_300", "review_v020/repeat_1000", "power(ht,512)"],
+      "ignore_reason": "#278: historical large expansion hit native time/work bounds before the former Rust diagnostic; diagnostic ordering awaits maintainer review",
+      "active_coverage": [
+        "tests/review_v020.rs::native_arithmetic_capacity_is_a_limit_at_the_contract_application",
+        "tests/computed_derived_source.rs::expanded_unit_phase_chain_reports_its_source_work_limit",
+        "tests/review_v021.rs::th_repetition_matches_an_independent_numerical_recurrence_and_inline_source"
+      ],
+      "remaining_scope": "Review declaration attribution and diagnostic ordering for the historical expansion.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/source_snapshots.rs::full_256_specializations_survive_a_100kb_project_and_unrelated_comments",
+      "issue_name": "tests/source_snapshots.rs::full_256_specializations_survive_a_100kb_project_and_unrelated_comments",
+      "readme_case": "256 specializations with 100 KB of source",
+      "dimensions": "256 static specializations in a 100,000-byte project, with and without an unrelated file holding a 25,000-character comment; 257 specializations rejected",
+      "size_witnesses": ["providers(256, 100_000", "providers(257, 100_000", "25_000"],
+      "ignore_reason": "#278: historical 256-specialization/100KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/source_snapshots.rs::small_native_specializations_retain_exact_shared_sources",
+        "tests/operation_parameters.rs::static_basis_errors_and_concrete_step_instance_limits_reject_without_panics"
+      ],
+      "remaining_scope": "Qualify the historical source size and specialization count.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/source_snapshots.rs::distinct_contract_pairs_and_static_providers_share_original_source_rows",
+      "issue_name": "tests/source_snapshots.rs::distinct_contract_pairs_and_static_providers_share_one_project_snapshot",
+      "readme_case": "Distinct contract pairs and static providers",
+      "dimensions": "256 receipts in a 100,000-byte project beside an unrelated file holding a 25,000-character comment: all explicit contracts, then alternating contracts and static providers",
+      "size_witnesses": ["providers(256, 100_000", "25_000"],
+      "ignore_reason": "#278: historical 256-receipt/100KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/source_snapshots.rs::small_native_specializations_retain_exact_shared_sources",
+        "tests/source_snapshots.rs::shared_receipts_keep_exact_bindings_and_outlive_source_changes"
+      ],
+      "remaining_scope": "Qualify the historical pair and provider inventory.",
+      "disposition": "pending-maintainer-decision"
+    },
+    {
+      "historical": "tests/review_v021.rs::large_inline_th_repetition_matches_the_same_independent_recurrence",
+      "issue_name": "tests/review_v021.rs::large_inline_th_repetition_matches_the_same_independent_recurrence",
+      "readme_case": "1,024 directly expanded TH pairs",
+      "dimensions": "1,024 directly expanded t(h(q)) pairs compared with power(ht,1024) and an independent numerical recurrence",
+      "size_witnesses": ["th_repetition(&[1024], &[1024])"],
+      "ignore_reason": "#278: 1,024 directly expanded TH pairs exceeded the native timeout on Linux CI; maximum-size runs await maintainer authorization",
+      "active_coverage": [
+        "tests/review_v021.rs::th_repetition_matches_an_independent_numerical_recurrence_and_inline_source"
+      ],
+      "remaining_scope": "Review direct inline-1,024 capacity on Linux.",
+      "disposition": "pending-maintainer-decision"
+    }
+  ]
+}

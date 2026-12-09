@@ -151,4 +151,36 @@ and an over-limit component reached by complete graph traversal.
 | Distinct contract pairs and static providers | Eight static specializations, eight explicit contracts, and four of each retain distinct receipts and one original source row. QIRF1 and QIRF2 round trips preserve the deterministic outcome. | Qualify the historical pair and provider inventory. |
 | 1,024 directly expanded TH pairs | The recurrence agrees through 1,024 static repetitions and with 16 and 192 directly expanded pairs. | Review direct inline-1,024 capacity on Linux. |
 
+### v0.3.2 status of the historical cases
+
+The 2026-10-03 record above counts ten cases and targets v0.3.1.
+[#278](https://github.com/MGYamada/Qleisli/issues/278) now tracks eleven cases
+for v0.3.2. The eleventh is
+`tests/review_v021.rs::large_inline_th_repetition_matches_the_same_independent_recurrence`,
+which `b0fedc6bf3eb3723eec26e4e9e99e12ec6e059a8` moved out of the active test
+after it timed out on Linux CI. The test that the issue lists as
+`distinct_contract_pairs_and_static_providers_share_one_project_snapshot` was
+renamed `distinct_contract_pairs_and_static_providers_share_original_source_rows`
+in `145fc6edbc18bd5f7134e4c20d075ee3d4ff5ec8`. All eleven tests remain
+unconditionally ignored, and each ignore reason cites #278. No rerun at a
+historical size is recorded. No maintainer capacity or profile decision, and no
+authorization for a maximum-size run, is recorded for any case.
+
+The 10,000,000 work units per decision above are the v0.2.9 native limit.
+`f6696cd05fd41f0a660bc4d687cb61ac160e1e44` (#461) set both the native
+`QleisliKernel.exactWorkLimit` and the Rust `DEFAULT_EXACT_WORK` to 20,000,000.
+None of the historical cases has been rerun under the new limit. Process
+batching ([#274](https://github.com/MGYamada/Qleisli/issues/274)) was closed on
+2026-12-05. No rerun of the 256-receipt, 256-specialization or 300 KB cases
+followed, so the closure does not show that their aggregate fresh-native work
+now fits.
+
+The [disposition ledger](capacity-dispositions.json) records each historical
+test with its exact ignore reason, its historical dimensions, the active
+small-size tests that exist today and its remaining scope from the table above.
+Every disposition is pending a maintainer decision. The ledger does not claim
+that the small tests are equivalent to the historical cases.
+[`scripts/check_native_capacity_dispositions.py`](../../../../scripts/check_native_capacity_dispositions.py)
+checks the ledger against the test sources and this table.
+
 Copyright 2026 Masahiko G. Yamada. SPDX-License-Identifier: Apache-2.0.

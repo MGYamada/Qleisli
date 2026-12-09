@@ -423,6 +423,14 @@
         ],
         [
           "python3",
+          "scripts/test_check_native_capacity_dispositions.py"
+        ],
+        [
+          "python3",
+          "scripts/check_native_capacity_dispositions.py"
+        ],
+        [
+          "python3",
           "scripts/test_test_verification_baseline.py"
         ],
         [

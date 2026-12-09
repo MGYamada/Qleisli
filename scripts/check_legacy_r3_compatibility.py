@@ -26,6 +26,14 @@ PRODUCTS = ("0.3.1", "0.3.2")
 MODES = ("--qirf-contract", "--qirf-contract+R_3")
 EDITION = "2026"
 WORK = 20_000_000
+# In-profile coefficients at the edge of the zeta8-dyadic-v1 envelope. Each must
+# reach exact comparison in every reader, so a refactor cannot narrow them
+# (#458). The 2^62 entry and the i128 extremes exceed signed 64-bit sparse
+# coefficients.
+SPARSE_WITNESS = 2 ** 62
+I128_MAX = 2 ** 127 - 1
+I128_MIN = -(2 ** 127)
+MAX_DENOMINATOR_BITS = 126
 
 
 @dataclass(frozen=True)
@@ -65,10 +73,18 @@ def cases(raw):
         ("numerator-outside-i128", {"numerator": str(2 ** 127)}, "invalid_ir"),
         ("denominator-outside-profile", {"denominator_bits": 127}, "invalid_ir"),
         ("different-exact-coefficient", {"numerator": "1", "denominator_bits": 0}, "contract"),
+        ("numerator-i128-maximum", {"numerator": str(I128_MAX)}, "contract"),
+        ("numerator-i128-minimum", {"numerator": str(I128_MIN)}, "contract"),
+        ("denominator-profile-maximum", {"numerator": "1", "denominator_bits": MAX_DENOMINATOR_BITS}, "contract"),
     ):
         changed = deepcopy(request)
         changed["matrix"]["entries"][0][0].update(fields)
         yield replace(pure, name=name, request=encode(changed), payload=(code,))
+
+    witness = deepcopy(request)
+    witness["matrix"]["entries"][0] = [
+        {"numerator": str(value), "denominator_bits": 0} for value in (0, SPARSE_WITNESS, 0, SPARSE_WITNESS)]
+    yield replace(pure, name="sparse-capacity-witness", request=encode(witness), payload=("contract",))
 
     for name, fields in (("unsupported-matrix-domain", {"domain": "rinfty-sparse-v1"}),
                          ("wrong-entry-count", {"entries": []})):

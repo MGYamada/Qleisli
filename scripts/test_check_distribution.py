@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -27,6 +28,134 @@ from check_distribution import (
 from check_installation import (
     check_documentation, check_registry_links, native_decision_counts, check_native_decision_summary,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
+# Shell, YAML and Python argv spellings of a registry upload, plus the token or
+# trusted-publishing action that a publishing workflow would need. Cargo may be
+# named directly, by path or through a variable, and global options may take a
+# separate value before the subcommand. A false match fails closed.
+_SHELL_VALUE = r"""(?:"[^"\n]*"|'[^'\n]*'|[^-+\s\\"']\S*)"""
+_ARGV_ITEM = r"""(?:"[^"\n]*"|'[^'\n]*'|[\w.]+)"""
+REGISTRY_UPLOAD = (
+    re.compile(rf"(?:\bcargo\b|\bCARGO\b)(?:\s*\}}\}})?[^\s\\]*"
+               rf"(?:[\s\\]+[-+]\S*(?:[\s\\]+{_SHELL_VALUE})?)*[\s\\]+publish\b"),
+    re.compile(rf"""(?:["'][^"'\n]*\bcargo["']|\b[\w.]*(?i:cargo)\w*)\s*,\s*"""
+               rf"""(?:{_ARGV_ITEM}\s*,\s*)*["']publish["']"""),
+    re.compile(r"CARGO_REGISTRY_TOKEN|crates-io-auth-action"),
+)
+
+
+def release_automation(root):
+    """Workflows, composite actions and non-test release scripts, keyed by path."""
+    paths = [*root.glob(".github/workflows/*.yml"), *root.glob(".github/workflows/*.yaml"),
+             *root.glob(".github/actions/*/action.yml"), *root.glob(".github/actions/*/action.yaml"),
+             *root.glob("scripts/*.sh"),
+             *(path for path in root.glob("scripts/*.py") if not path.name.startswith("test_"))]
+    return {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in sorted(paths)}
+
+
+def tracked_cargo_manifests(root):
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*Cargo.toml"],
+                            check=True, capture_output=True).stdout
+    names = [name for name in listed.decode().split("\0") if Path(name).name == "Cargo.toml"]
+    return {name: (root / name).read_text(encoding="utf-8") for name in names}
+
+
+def registry_retirement_problems(manifests, automation):
+    """Reasons the retired qleisli CLI package or a sibling could reach a registry."""
+    problems = []
+    if tomllib.loads(manifests.get("Cargo.toml", "")).get("package", {}).get("name") != "qleisli":
+        problems.append("Cargo.toml: the root package must be the retired qleisli CLI")
+    for name, text in sorted(manifests.items()):
+        package = tomllib.loads(text).get("package")
+        if package is not None and package.get("publish") is not False:
+            problems.append(f"{name}: the package must declare publish = false")
+    problems += [f"{name}: uploads to a Cargo registry" for name, text in sorted(automation.items())
+                 if any(pattern.search(text) for pattern in REGISTRY_UPLOAD)]
+    return problems
+
+
+class RegistryRetirementTests(unittest.TestCase):
+    """v0.3.1 is the final crates.io release of the qleisli CLI (#858)."""
+
+    def test_the_cli_package_and_release_automation_stay_unpublishable(self):
+        manifests = tracked_cargo_manifests(ROOT)
+        automation = release_automation(ROOT)
+        self.assertIn("Cargo.toml", manifests)
+        self.assertIn("research/rinf-scalar-gmp/Cargo.toml", manifests)
+        for required in (".github/workflows/ci.yml", ".github/actions/rust-suite/action.yml",
+                         "scripts/validate_local.sh", "scripts/check_distribution.py"):
+            self.assertIn(required, automation)
+        self.assertEqual(registry_retirement_problems(manifests, automation), [])
+
+    def test_publishable_manifests_and_registry_uploads_reject(self):
+        manifest = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        sibling = '[package]\nname = "research"\nversion = "0.0.0"\npublish = false\n'
+        self.assertEqual(registry_retirement_problems({"Cargo.toml": manifest, "r/Cargo.toml": sibling}, {}), [])
+        self.assertEqual(manifest.count("\npublish = false\n"), 1)
+        for changed, problem in (
+            (manifest.replace("\npublish = false\n", "\npublish = true\n"), "Cargo.toml: the package"),
+            (manifest.replace("\npublish = false\n", "\n"), "Cargo.toml: the package"),
+            (manifest.replace("\npublish = false\n", '\npublish = ["crates-io"]\n'), "Cargo.toml: the package"),
+            (manifest.replace('\nname = "qleisli"\n', '\nname = "qleisli-cli"\n', 1), "Cargo.toml: the root"),
+        ):
+            with self.subTest(manifest=changed[:120]):
+                self.assertEqual([item[:len(problem)] for item in registry_retirement_problems(
+                    {"Cargo.toml": changed, "r/Cargo.toml": sibling}, {})], [problem])
+        for changed in (sibling.replace("publish = false\n", ""), sibling.replace("false", "true")):
+            with self.subTest(sibling=changed):
+                manifests = {"Cargo.toml": manifest, "r/Cargo.toml": changed}
+                self.assertEqual(registry_retirement_problems(manifests, {}),
+                                 ["r/Cargo.toml: the package must declare publish = false"])
+        self.assertEqual(registry_retirement_problems({}, {}),
+                         ["Cargo.toml: the root package must be the retired qleisli CLI"])
+        for name, text in (
+            ("ci.yml", "      - run: cargo publish --locked\n"),
+            ("ci.yml", "      - run: cargo +1.99.1 --locked publish --dry-run\n"),
+            ("action.yml", "      run: |\n        cargo \\\n          publish\n"),
+            ("release.yml", "        env:\n          CARGO_REGISTRY_TOKEN: ${{ secrets.TOKEN }}\n"),
+            ("release.yml", "      - uses: rust-lang/crates-io-auth-action@v1\n"),
+            ("ci.yml", "      - run: cargo --config net.retry=2 publish\n"),
+            ("ci.yml", "      - run: cargo -Z unstable-options --locked publish\n"),
+            ("ci.yml", "      - run: cargo --config 'net.retry = 2' \\\n          publish\n"),
+            ("ci.yml", "      - run: ${{ env.CARGO }} publish\n"),
+            ("action.yml", '      run: "$CARGO" publish --locked\n'),
+            ("action.yml", "      run: ${CARGO} -Z unstable-options publish\n"),
+            ("release.sh", "~/.cargo/bin/cargo +1.99.1 publish\n"),
+            ("release.sh", '"${CARGO:-cargo}" publish\n'),
+            ("release.py", 'run(["cargo", "--locked", "publish"], root)\n'),
+            ("release.py", "run(['cargo', 'publish', '--no-verify'], root)\n"),
+            ("release.py", 'run([CARGO, "publish"], root)\n'),
+            ("release.py", 'run([self.cargo, "--config", "net.retry=2", "publish"], root)\n'),
+            ("release.py", 'run(["/usr/local/bin/cargo", "-Z", "unstable-options", "publish"], root)\n'),
+        ):
+            with self.subTest(name=name, text=text):
+                self.assertEqual(registry_retirement_problems({"Cargo.toml": manifest}, {name: text}),
+                                 [f"{name}: uploads to a Cargo registry"])
+        for text in ('run(["cargo", "package", "--offline", "--list"], root)\n',
+                     "      - run: cargo package --locked --list\n",
+                     "      - run: cargo --config net.retry=2 package --list\n",
+                     '      run: "$CARGO" package --locked --list\n',
+                     'run([CARGO, "package", "--list"], root)\n',
+                     'require(cargo["package"]["publish"] is False, "publish")\n',
+                     "# qlirgo keeps its own cargo publishing approvals.\n"):
+            with self.subTest(text=text):
+                self.assertEqual(registry_retirement_problems({"Cargo.toml": manifest}, {"ok.yml": text}), [])
+
+    def test_the_support_crate_is_the_only_intended_registry_package(self):
+        from stage_qlirgo_support import NAME, support_manifest
+
+        source = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        version = source["package"]["version"]
+        manifest = tomllib.loads(support_manifest(source, version).decode())
+        package = manifest["package"]
+        self.assertEqual((package["name"], package["version"], package["license"]),
+                         (NAME, version, "Apache-2.0"))
+        self.assertNotIn("publish", package)
+        self.assertIs(package["autobins"], False)
+        self.assertNotIn("bin", manifest)
+        self.assertEqual(manifest["lib"], dict(name="qleisli_tooling", path="src/lib.rs",
+                                               test=False, doctest=False))
 
 
 class SupportCrateTests(unittest.TestCase):
@@ -65,16 +194,74 @@ class SupportCrateTests(unittest.TestCase):
         from check_qlirgo_support import WORKSPACES
 
         root = Path(__file__).resolve().parents[1]
-        pinned = selected_pin(root, "0.3.1")
-        self.assertEqual(set(pinned["locks"]), set(WORKSPACES))
-        original = {name: dict(original_lock_sha256=sha) for name, sha in pinned["locks"].items()}
-        verify_locks(original, pinned["locks"])
-        for workspace in WORKSPACES:
-            changed = original | {workspace: dict(original_lock_sha256="0" * 64)}
-            with self.subTest(workspace=workspace), self.assertRaisesRegex(DistributionError, "locks differ"):
-                verify_locks(changed, pinned["locks"])
-        with self.assertRaisesRegex(DistributionError, "pairing pin"):
-            verify_locks({".": original["."]}, pinned["locks"])
+        for version in ("0.3.1", "0.3.2"):
+            pinned = selected_pin(root, version)
+            self.assertEqual(pinned["version"], version)
+            self.assertEqual(set(pinned["locks"]), set(WORKSPACES))
+            original = {name: dict(original_lock_sha256=sha) for name, sha in pinned["locks"].items()}
+            verify_locks(original, pinned["locks"])
+            for workspace in WORKSPACES:
+                changed = original | {workspace: dict(original_lock_sha256="0" * 64)}
+                with (self.subTest(version=version, workspace=workspace),
+                      self.assertRaisesRegex(DistributionError, "locks differ")):
+                    verify_locks(changed, pinned["locks"])
+            with self.subTest(version=version), self.assertRaisesRegex(DistributionError, "pairing pin"):
+                verify_locks({".": original["."]}, pinned["locks"])
+
+    def test_support_pin_selection_refuses_mutable_or_incomplete_selectors(self):
+        from check_maintained_support import selected_pin
+        from check_qleisli_sources import PIN
+
+        pinned = selected_pin(ROOT, "0.3.2")
+
+        def selected(pin, *, version="0.3.2", table="support-pair", schema=1, requested="0.3.2"):
+            table = f"{table}.{json.dumps(version)}"
+            lines = [f"format = {json.dumps(schema)}", "", f"[{table}]"]
+            lines += [f"{key} = {json.dumps(value)}" for key, value in pin.items() if key != "locks"]
+            if "locks" in pin:
+                lines += ["", f"[{table}.locks]"]
+                lines += [f"{json.dumps(name)} = {json.dumps(sha)}" for name, sha in pin["locks"].items()]
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / PIN
+                path.parent.mkdir(parents=True)
+                path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                return selected_pin(Path(directory), requested)
+
+        self.assertEqual(selected(pinned), pinned)
+        commit, locks = pinned["commit"], pinned["locks"]
+        exact = "no exact support-linked companion pin"
+        all_locks = "must pin all four original companion locks"
+        for label, changes, message in (
+            ("branch", dict(commit="ci/v032-source-linked-qlidoc"), exact),
+            ("default branch", dict(commit="main"), exact),
+            ("tag", dict(commit="v0.3.2"), exact),
+            ("short SHA", dict(commit=commit[:7]), exact),
+            ("uppercase SHA", dict(commit=commit.upper()), exact),
+            ("SHA with newline", dict(commit=commit + "\n"), exact),
+            ("SHA-256 object name", dict(commit=commit + "0" * 24), exact),
+            ("integer commit", dict(commit=int(commit[:12], 16)), exact),
+            ("previous linter", dict(linter="qlinties"), exact),
+            ("version mismatch", dict(version="0.3.1"), exact),
+            ("extra selector", dict(branch="main"), exact),
+            ("missing lock table", dict(locks=None), exact),
+            ("missing workspace lock", dict(locks={k: v for k, v in locks.items() if k != "rust/qlidoc"}),
+             all_locks),
+            ("extra workspace lock", dict(locks=locks | {"rust/qliprf": "a" * 64}), all_locks),
+            ("non-hex lock", dict(locks=locks | {".": "g" * 64}), all_locks),
+            ("short lock", dict(locks=locks | {"rust/qlilint": locks["rust/qlilint"][:63]}), all_locks),
+            ("uppercase lock", dict(locks=locks | {"rust/qlifmt": locks["rust/qlifmt"].upper()}), all_locks),
+        ):
+            changed = {key: value for key, value in (pinned | changes).items() if value is not None}
+            with self.subTest(label), self.assertRaisesRegex(DistributionError, message):
+                selected(changed)
+        for label, options in (
+            ("unpinned version", dict(requested="0.3.3")),
+            ("release pin table", dict(table="pair")),
+            ("unknown format", dict(schema=2)),
+            ("string format", dict(schema="1")),
+        ):
+            with self.subTest(label), self.assertRaisesRegex(DistributionError, exact):
+                selected(pinned, **options)
 
     def test_archive_retains_the_exact_library_and_has_no_binary(self):
         from stage_qlirgo_support import NAME, verify_package

@@ -59,7 +59,7 @@ fn receipts(operations: &[RawOp]) -> Vec<&Arc<FunctionEvidence>> {
 }
 
 #[test]
-#[ignore = "historical 256-specialization stress exceeds aggregate fresh-native work; batching is tracked in #274"]
+#[ignore = "#278: historical 256-specialization/100KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization"]
 fn full_256_specializations_survive_a_100kb_project_and_unrelated_comments() {
     let source = providers(256, 100_000, |i| format!("apply[p{i}](q)"));
     let root = SourceRoot::new(&source);
@@ -97,7 +97,7 @@ fn full_256_specializations_survive_a_100kb_project_and_unrelated_comments() {
 }
 
 #[test]
-#[ignore = "historical 256-receipt stress exceeds aggregate fresh-native work; batching is tracked in #274"]
+#[ignore = "#278: historical 256-receipt/100KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization"]
 fn distinct_contract_pairs_and_static_providers_share_original_source_rows() {
     for contracts_only in [true, false] {
         let source = providers(256, 100_000, |i| {

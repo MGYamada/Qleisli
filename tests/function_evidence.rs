@@ -1260,7 +1260,7 @@ fn shared_dependencies_count_both_calls_without_expanding_their_receipts() {
 }
 
 #[test]
-#[ignore = "historical Rust maximum-depth/expansion stress; native transport bounds apply and maximum runs are deferred"]
+#[ignore = "#278: historical Rust maximum-depth/expansion stress; native combined-graph limits differ from the former Rust counters and await a maintainer profile decision"]
 fn dependency_depth_and_expanded_execution_cost_are_bounded() {
     let mut child = Arc::new(check(0, raw(0, vec![], 0), raw(0, vec![], 0)));
     for expected_depth in 2..=MAX_FUNCTION_DEPTH {

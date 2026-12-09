@@ -1158,7 +1158,7 @@ fn terminal_export_width_limit_is_independent_of_native_raw_width() {
 }
 
 #[test]
-#[ignore = "historical maximum-size export stress; native acceptance has independent work/time limits"]
+#[ignore = "#278: historical 4,097-gate export stress; native acceptance has independent work/time limits and maximum runs await maintainer authorization"]
 fn export_has_independent_capacity_checks() {
     let mut ops = vec![RawOp::Init0 {
         output: TokenId(0),

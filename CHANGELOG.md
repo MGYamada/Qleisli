@@ -6,6 +6,45 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Verify every native stdlib declaration links to its own source line, each
+  reexport to its original declaration, and declarations and verification
+  records to each other (#882).
+- Require the native stdlib search to list each public declaration and
+  reexport exactly once, opening the declaration it names, and each module
+  page to give each one exactly one section (#882).
+- Cite #278 in the ignore reasons of the 11 historical native-capacity
+  stress tests and record their v0.3.2 status, without removing any ignore
+  or recording a capacity decision (#278).
+- Add a checked ledger of the 11 historical native-capacity cases, with
+  their exact ignore reasons, historical dimensions, active small-size tests
+  and dispositions pending a maintainer decision; the check rejects cfg,
+  should_panic and enclosing-module or file-level cfg on those tests and
+  size witnesses found only in comments (#278).
+- Keep the retired `qleisli` CLI package and every in-tree Cargo package
+  unpublishable. Reject registry uploads in workflows, actions and release
+  scripts, whether Cargo is named directly, by path or through a variable,
+  and check that `qleisli-tooling` stays a library-only package (#858).
+- Run the ordinary support-audit lock regression on the v0.3.1 and v0.3.2
+  pins. Refuse companion commits given as a branch, a tag, a short or a
+  noncanonical SHA, and refuse incomplete or malformed lock pins (#858).
+- Mark v0.3.1 as the last crates.io release of the `qleisli` CLI in the
+  install guide, the package README and the Book, and describe the
+  support-crate companion route in the CI guide (#858, #284).
+- Add mocked negative regressions for the v0.3.1/v0.3.2 compatibility
+  matrix, its reader exit statuses, the empty retained corpus and the
+  mixed-install refusal (#700).
+- Document the aligned Qleisli/qlirgo product versions through v0.4.4 and
+  the `R_infty` wire profiles of a pairing in the Book (#700).
+- Replay in-profile `zeta8-dyadic-v1` boundary coefficients, including the
+  `b = d = 2^62` sparse capacity witness, and require both readers to refuse
+  them only at exact comparison (#458).
+- Specify the versioned `zeta8-dyadic-v1` matrix reader, its u64-bounded
+  naturals and its typed refusals, and identify the R8 carrier as the
+  level-3 fragment R₃ (#458).
+- Record a snapshot inventory of the active legacy four-coordinate scalar
+  paths and constant tables, and of those on the sparse carrier (#458).
+- Check in an advisory Rust test that the legacy eighth-root phases and
+  Hadamard coefficient equal their canonical sparse constructions (#458).
 - Evaluate checked wide adjoints from the original signed phase after
   verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation

@@ -762,6 +762,25 @@ incomplete or that mixes versions. The exact
 [canonical std pairing](#canonical-std-and-the-selected-toolchain) is one
 application of this rule.
 
+### Aligned product versions
+
+Official pairings of Qleisli and qlirgo use the same product version from
+v0.3.1 through v0.4.4, for example Qleisli 0.3.1 with qlirgo 0.3.1. A pairing
+that departs from this rule must carry an explicit, reviewed exception
+record. The rule coordinates two release trains. It does not merge their
+repositories, artifacts, release approvals or internal protocol versions,
+and a shared version creates no simultaneous or circular publication
+dependency. qleisliup keeps its own version schedule.
+
+Equal version strings are not evidence that two releases work together. The
+reviewed compatibility declaration of qlirgo states which Qleisli releases it
+supports, and checks of the actual artifacts qualify each official pairing.
+A tool must not silently select an unverified pairing or a prerelease; a
+prerelease must be selected explicitly and be supported. From v0.4.5,
+Qleisli and qlirgo may version and release independently. Reviewed
+compatibility metadata then determines their supported pairings, and
+independent versions do not imply that arbitrary versions work together.
+
 ### Declared pairing and exact identity
 
 One release may support a separately versioned release of the other product.
@@ -779,8 +798,38 @@ in a signed index, a distribution manifest or its referenced receipts.
 | Product and release | The product name, the complete version, and the component inventory with the exact version of each component |
 | Exact build | The source revision, the host or target, the SHA-256 and the size of each artifact, and the identities of the emitted compiler/checker build and of the bundled std |
 | Interfaces | The supported constitutional edition, the analysis protocol, the artifact schemas and the target/cost-model identities, recorded separately |
-| Compatibility | The other product and release that are explicitly supported, the applicable protocol/schema versions or supported ranges, and the availability of capabilities |
+| Compatibility | The other product and release that are explicitly supported, the applicable protocol/schema versions or supported ranges, the `R_infty` coefficient wire format with the profiles that each side reads and writes, and the availability of capabilities |
 | Required environment | The checker, proof/kernel environment and evidence identities for the validation the release claims |
+
+Exact `R_infty` coefficients cross the boundary between the compiler and the
+checker in the canonical `rinfty-sparse-v1` wire format. Its two profiles
+differ only in the range of the phase numerator. The word profile admits
+phase numerators that fit in 64 bits. The wide profile also admits larger
+phase numerators. Both profiles share the limits of 262,144 wire bytes,
+4,096 terms and exponents of at most 1,000,000.
+
+Rules:
+
+- A pairing record must name the wire format and the read and write
+  profiles of each side. The product version alone does not identify them.
+- A wide-profile reader must decode each word-profile message to the same
+  exact value, and re-encoding must reproduce the same bytes.
+- A qualified pairing whose checker reads the wide profile must accept a wide
+  message within the limits.
+- A reader without the wide profile must refuse a wide message. No component
+  may narrow or approximate that message, accept it unchecked or fall back to
+  another checker.
+- A refusal for an unsupported version or profile must stay distinct from a
+  typed capacity refusal by a reader that supports the profile.
+
+> **Implementation note.** `scripts/check_v032_wide_package.py` checks a
+> packaged 0.3.2 pair against the published 0.3.1 checker. Both checkers
+> accept the retained canonical wires in `tests/fixtures/rinf_scalar` and
+> refuse an `R_3` membership request outside that domain. The 0.3.1 reader
+> predates the wide profile and refuses the 65-bit reflected phase with
+> `limit`; the 0.3.2 checker accepts it. Each checker answers `version` to a
+> request that names the other product version. A 0.3.2 installation that
+> carries the 0.3.1 checker refuses before it sends a native request.
 
 Use the artifact identities to check the selected bytes before use. Where a
 result promises reproducibility, retain the exact identities of the source,
@@ -793,8 +842,11 @@ The bound std descriptor and native-result identities provide current
 Qleisli coordinates. A linked qlirgo build binds an exact Qleisli package
 version and verifies its actual std and checker. A distribution with both
 standalone and linked checking records the two Qleisli identities separately.
-The registry artifact and host checks control which linked pair may be
-described as an official distribution.
+For v0.3.1, the registry artifact and host checks controlled which linked
+pair could be described as an official distribution. After v0.3.1, an
+official linked pair requires the published `qleisli-tooling` crate and the
+published qlirgo release, checked on each supported host against the public
+Qleisli package on GitHub Releases.
 
 > **Implementation note.** The qleisliup toolchain manifest records
 > `qleisli`, `std`, `qargo` and `qargo_checker_qleisli` separately. Its
@@ -848,15 +900,28 @@ Limits of the implementation:
 - A source-root path, a module-import graph, a private source snapshot or a
   successful check does not establish a complete resolved qrate graph.
 - The embedded-manifest gate and the qargo records bind the linked pair of
-  toolchain and std. A prerelease candidate can exercise this pairing with
-  the exact checked Qleisli crate and the four locally built companion tools.
-  The official linked distribution requires the registry package and
-  supported-host installation evidence.
+  toolchain and std. For v0.3.1, a prerelease candidate could exercise this
+  pairing with the exact checked Qleisli crate and the four locally built
+  companion tools, and the official linked distribution required the
+  registry package and supported-host installation evidence. After v0.3.1,
+  the ordinary audit exercises the pairing with the same-run
+  `qleisli-tooling` archive built from the candidate. That run is
+  pre-publication evidence and does not qualify an official pair.
 - The finite source and QLV3 paths bind the declared edition. The
   companion qargo manifest gate uses the same explicit edition rule.
   The final release verification binds these checks to one candidate.
 - Product-version checks, source hashes and this chapter do not replace
   native checking. They do not implement QLT.
+- No resolver selects a Qleisli and qlirgo pairing. Version-topology
+  resolution is required before the first independently versioned pairing.
+- Qleisli distributions declare no machine-readable `R_infty` read or write
+  profile. In a packaged installation, the packaged checker identity
+  separates a word checker from a wide checker. A source or developer route
+  has only the product version, which does not distinguish a word checker
+  from a wide checker of the same version.
+- The `lean-kernel` checker reads the word profile only. The wide reader of
+  the packaged checker, and the Lean proofs of byte compatibility and of the
+  peer-profile check, are built from `research/rinf-scalar-proof`.
 
 Tests:
 
@@ -919,5 +984,12 @@ Proof status:
   records the linter naming decision.
 - The qargo contract that this chapter links is the beta development contract
   of that tool, pinned to one commit.
+- [#700](https://github.com/MGYamada/Qleisli/issues/700) adopts the aligned
+  product versions from v0.3.1 through v0.4.4, independent versions from
+  v0.4.5, and the recorded `R_infty` wire profiles of a pairing.
+  [#1040](https://github.com/MGYamada/Qleisli/issues/1040) governs the
+  transition to independent versions. The phase-numerator widening and its
+  compatibility refusals come from
+  [#823](https://github.com/MGYamada/Qleisli/issues/823).
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
