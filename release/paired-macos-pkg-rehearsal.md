@@ -75,6 +75,87 @@ Gatekeeper, and online and offline first-use checks.
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 [#860](https://github.com/MGYamada/Qleisli/issues/860)
 
+## Automate distribution signing and notarization
+
+Run the signing steps on a Mac with the reviewed Developer ID Application and
+Installer identities in the keychain and an existing `notarytool` profile.
+Use reviewed inputs for the selected target and minimum macOS. The commands
+take a profile name. Store certificates and credentials in the keychain.
+
+1. Sign the final checker before building the CLI. If bundling a GMP dylib,
+   sign it too with `sign-image --kind gmp` before staging the payload.
+
+   ```sh
+   python3 scripts/sign_macos_package.py sign-image \
+     --image "$unsigned_checker" --sha256 "$reviewed_checker_sha256" \
+     --output "$signed_checker" --application-identity "$application_identity" \
+     --team "$apple_team" --target "$target" --minimum-macos "$reviewed_minimum" > checker-signing.json
+   ```
+
+2. Use the signed checker in the [paired CLI build](paired-checker-build.md)
+   and in the reviewed, script-free component package. Build on the native
+   target. Keep all checker and GMP bytes unchanged from this point. Sign the
+   paired CLI and assemble the installer. The script reopens the signed
+   product and exercises first-qubit, Bell, and wide-phase requests through
+   the bundled checker before it saves the product.
+
+   ```sh
+   python3 scripts/sign_macos_package.py prepare \
+     --component "$paired_component" --sha256 "$reviewed_component_sha256" \
+     --output "$signed_product" --application-identity "$application_identity" \
+     --installer-identity "$installer_identity" --team "$apple_team" \
+     --target "$target" --minimum-macos "$reviewed_minimum" > signed-product.json
+   ```
+
+3. Submit the exact signed product after the operator authorizes submission.
+   Keep the signed product and the submission record. Supply its SHA-256
+   from the reviewed signing receipt.
+
+   ```sh
+   python3 scripts/notarize_macos_package.py submit \
+     --archive "$signed_product" --sha256 "$signed_product_sha256" \
+     --team "$apple_team" --target "$target" --minimum-macos "$reviewed_minimum" \
+     --notary-profile "$notary_profile" --submission "$submission_record"
+   ```
+
+4. Wait on that submission and staple to a new file. If the wait times out,
+   run `finish` again with the same submission record and signed bytes.
+   A pending record after an interrupted upload requires reconciliation with
+   Apple's submission history before another upload. An invalid submission
+   requires the Apple log for the recorded ID. Keep the original signed
+   archive, the stapled archive, and both receipts.
+
+   ```sh
+   python3 scripts/notarize_macos_package.py finish \
+     --archive "$signed_product" --sha256 "$signed_product_sha256" \
+     --team "$apple_team" --target "$target" --minimum-macos "$reviewed_minimum" \
+     --notary-profile "$notary_profile" --submission "$submission_record" \
+     --output "$stapled_product" > stapled-product.json
+   ```
+
+   [Apple notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+   [Apple distribution signing](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac/)
+
+## Qualify installation on each native Mac
+
+Use a clean Apple Silicon Mac for the ARM package and a clean Intel Mac for
+the Intel package. Bring the exact versioned stapled archive and its reviewed
+SHA-256. Leave Gatekeeper enabled and install using macOS Installer with its
+normal authorization. After installation, verify Gatekeeper, the Installer
+receipt, the installed files, and native first use.
+
+```sh
+python3 scripts/notarize_macos_package.py verify-installed \
+  --archive "$stapled_product" --sha256 "$stapled_product_sha256" \
+  --team "$apple_team" --target "$target" --minimum-macos "$reviewed_minimum" > native-installation.json
+```
+
+Retain separate records for clean online and offline installation. For the
+offline run, acquire the package and its authenticated evidence first, then
+disconnect a separate clean host or restore a clean image before installation.
+Record the network isolation and acquisition independently. Repeat on the
+public download once its separate publication is approved.
+
 ## Manual hosted rehearsal
 
 The paired-package rehearsal runs on `macos-15` (Apple Silicon),

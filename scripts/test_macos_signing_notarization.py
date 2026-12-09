@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Exercise macOS signing preconditions and resumable notarization without credentials.
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from check_ratification_packet import PacketError
+from notarize_macos_package import finish, load_submission, route, submit
+from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
+
+TEAM = "TESTTEAM01"
+ID = "f1cd10c4-a220-4146-8845-eb1fb38d55aa"
+
+
+class NotarizationTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        archive = self.root / "signed.pkg"
+        archive.write_bytes(b"signed package")
+        self.args = SimpleNamespace(archive=archive, sha256=identity_of(archive)["sha256"],
+                                    target="x86_64-apple-darwin", minimum_macos="15.7", team=TEAM,
+                                    notary_profile="test-only", submission=self.root / "submission.json",
+                                    output=self.root / "stapled.pkg", wait_seconds=2)
+        self.enterContext(patch("notarize_macos_package.checked_product", return_value=({"verified": True}, None)))
+        self.enterContext(patch("notarize_macos_package.verify_gatekeeper"))
+
+    def test_timeout_resumes_same_submission_and_preserves_signed_bytes(self):
+        def submit_reply(*command, **options):
+            pending = json.loads(self.args.submission.read_bytes())
+            self.assertEqual(pending["status"], "pending")
+            self.assertIn("--no-wait", command)
+            return json.dumps({"id": ID}).encode()
+
+        with patch("notarize_macos_package.run", side_effect=submit_reply) as apple:
+            receipt = submit(self.args)
+            self.assertEqual(receipt["id"], ID)
+            self.assertEqual(receipt["archive"], identity_of(self.args.archive))
+            with self.assertRaisesRegex(PacketError, "receipt already exists"):
+                submit(self.args)
+            apple.assert_called_once()
+
+        with patch("notarize_macos_package.run", side_effect=PacketError("timed out")):
+            with self.assertRaisesRegex(PacketError, "timed out"):
+                finish(self.args)
+        self.assertFalse(self.args.output.exists())
+        self.assertEqual(load_submission(self.args.submission, route(self.args), identity_of(self.args.archive)), ID)
+
+        def finish_reply(*command, **options):
+            if command[1:3] == ("notarytool", "wait"):
+                self.assertEqual(command[3], ID)
+                return json.dumps({"id": ID, "status": "Accepted"}).encode()
+            if command[1:3] == ("stapler", "staple"):
+                command[3].write_bytes(b"signed package with ticket")
+            return b""
+
+        with patch("notarize_macos_package.run", side_effect=finish_reply) as apple:
+            result = finish(self.args)
+            self.assertEqual([row.args[2] for row in apple.call_args_list], ["wait", "staple", "validate"])
+        self.assertEqual(result["submission_id"], ID)
+        self.assertEqual(self.args.archive.read_bytes(), b"signed package")
+        self.assertEqual(self.args.output.read_bytes(), b"signed package with ticket")
+
+    def test_ambiguous_upload_keeps_pending_receipt_and_disables_reupload(self):
+        with patch("notarize_macos_package.run", side_effect=PacketError("network failed")) as apple:
+            with self.assertRaisesRegex(PacketError, "network failed"):
+                submit(self.args)
+            with self.assertRaisesRegex(PacketError, "receipt already exists"):
+                submit(self.args)
+            apple.assert_called_once()
+        self.assertEqual(json.loads(self.args.submission.read_bytes())["status"], "pending")
+        with self.assertRaisesRegex(PacketError, "check Apple history"):
+            load_submission(self.args.submission, route(self.args), identity_of(self.args.archive))
+
+    def test_different_signed_archive_and_rejected_apple_reply_cannot_staple(self):
+        with patch("notarize_macos_package.run", return_value=json.dumps({"id": ID}).encode()):
+            submit(self.args)
+        with self.assertRaisesRegex(PacketError, "different signed archive"):
+            load_submission(self.args.submission, route(self.args), dict(sha256="0" * 64, size=10))
+        with patch("notarize_macos_package.run",
+                   return_value=json.dumps({"id": ID, "status": "Invalid"}).encode()) as apple:
+            with self.assertRaisesRegex(PacketError, "Apple did not accept"):
+                finish(self.args)
+            apple.assert_called_once()
+        self.assertFalse(self.args.output.exists())
+
+    def test_preflight_rejects_wrong_hash_before_contacting_apple(self):
+        self.args.sha256 = "0" * 64
+        with patch("notarize_macos_package.run") as apple:
+            with self.assertRaisesRegex(PacketError, "differs from its reviewed digest"):
+                submit(self.args)
+            apple.assert_not_called()
+        self.assertFalse(self.args.submission.exists())
+
+
+class SigningTests(unittest.TestCase):
+    def test_input_snapshot_rejects_symlink_and_changed_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "checker"
+            source.write_bytes(b"reviewed")
+            digest = identity_of(source)["sha256"]
+            link = root / "link"
+            link.symlink_to(source)
+            with self.assertRaisesRegex(PacketError, "regular input"):
+                checked_copy(link, digest, root / "copy")
+            source.write_bytes(b"changed!")
+            with self.assertRaisesRegex(PacketError, "reviewed digest"):
+                checked_copy(source, digest, root / "copy")
+
+    def test_application_identity_and_installer_identity_are_distinct(self):
+        require_identity(f"Developer ID Application: Test ({TEAM})", "Application", TEAM)
+        with self.assertRaisesRegex(PacketError, "Developer ID Installer"):
+            require_identity(f"Developer ID Application: Test ({TEAM})", "Installer", TEAM)
+        with self.assertRaisesRegex(PacketError, "selected team"):
+            require_identity("Developer ID Installer: Test (ABCDEFGHIJ)", "Installer", TEAM)
+
+    def test_rosetta_cannot_supply_native_intel_evidence(self):
+        with patch("sign_macos_package.platform.system", return_value="Darwin"), \
+                patch("sign_macos_package.platform.machine", return_value="x86_64"), \
+                patch("sign_macos_package.subprocess.run") as sysctl:
+            sysctl.return_value = subprocess.CompletedProcess([], 0, "\n", "")
+            require_native_target("x86_64-apple-darwin")
+            sysctl.return_value = subprocess.CompletedProcess([], 0, "1\n", "")
+            with self.assertRaisesRegex(PacketError, "without Rosetta"):
+                require_native_target("x86_64-apple-darwin")
+
+
+if __name__ == "__main__":
+    unittest.main()

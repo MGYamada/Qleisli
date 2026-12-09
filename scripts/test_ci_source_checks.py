@@ -242,7 +242,9 @@ class SourceChecksTests(unittest.TestCase):
                          ['python3', 'scripts/test_check_initial_guarantees.py'])
         product_archive = ['python3', 'scripts/test_check_macos_product_archive.py']
         self.assertEqual(commands.count(product_archive), 1)
-        commands = [command for command in commands if command not in (codec, successor, product_archive)]
+        signing = ['python3', 'scripts/test_macos_signing_notarization.py']
+        self.assertEqual(commands.count(signing), 1)
+        commands = [command for command in commands if command not in (codec, successor, product_archive, signing)]
         # Keep the full release-policy suite local and one negative smoke test hosted.
         release = ['python3', 'scripts/test_check_release_ready.py']
         self.assertNotIn(release, commands)
