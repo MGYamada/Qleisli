@@ -4,8 +4,10 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
 from fractions import Fraction
+from hashlib import sha256
 from pathlib import Path
 import random
+import re
 import subprocess
 import tempfile
 
@@ -214,7 +216,63 @@ def check(rust, lean, wire_file):
     check_sparse(rust, lean, wire_file)
 
 
-def benchmark(rust_benchmark, lean, scratch, rounds):
+BENCHMARK_ROW = re.compile(
+    r"([a-z0-9/-]+) [0-9]+ ns/op; ([0-9]+) owned GMP integers; "
+    r"([0-9]+) comparison temporaries; ([0-9]+) output bytes; ([0-9a-f]{64}) sha256"
+)
+
+
+def workload_outputs(left, right):
+    return {
+        "add": sparse_wire(accumulated([*left.items(), *right.items()])),
+        "multiply": sparse_wire(accumulated(
+            (a + b, c * d) for a, c in left.items() for b, d in right.items()
+        )),
+        "codec": sparse_wire(left),
+    }
+
+
+def benchmark_rows(data, expected, rounds):
+    header, *lines = data.decode("ascii").splitlines()
+    require_equal(header, f"{rounds} repetitions per workload", "benchmark repetitions")
+    rows = {}
+    for line in lines:
+        match = BENCHMARK_ROW.fullmatch(line)
+        if match is None:
+            raise RuntimeError(f"invalid benchmark row: {line!r}")
+        label, owners, temporaries, size, digest = match.groups()
+        if label in rows or label not in expected:
+            raise RuntimeError(f"unexpected benchmark workload: {label}")
+        wire = expected[label]
+        require_equal((int(size), digest), (len(wire), sha256(wire).hexdigest()),
+                      f"{label} canonical output")
+        rows[label] = (int(owners), int(temporaries))
+    require_equal(set(rows), set(expected), "benchmark workloads")
+    return rows
+
+
+def heap_benchmark(path, args, rows, expected, rounds):
+    result = subprocess.run([str(path), *args], capture_output=True, timeout=15, check=True)
+    measured_rows = benchmark_rows(result.stdout, expected, rounds)
+    require_equal(measured_rows, rows, "GMP object counts with heap instrumentation")
+    counters = result.stderr.decode("ascii").splitlines()
+    require_equal(len(counters), len(measured_rows), "GMP heap measurements")
+    for label, line in zip(measured_rows, counters, strict=True):
+        tag, *raw = line.split()
+        if tag != "gmp-heap" or len(raw) != 6 or any(not item.isdecimal() for item in raw):
+            raise RuntimeError(f"invalid GMP measurement for {label}: {line!r}")
+        allocated, reallocated, freed, requested, before, after = map(int, raw)
+        require_equal((allocated, before), (freed, after), f"{label} heap balance")
+        totals = (allocated, reallocated, requested)
+        if label.startswith("small/"):
+            require_equal(totals, (0, 0, 0), f"{label} GMP heap requests")
+        require_equal(tuple(value % rounds for value in totals), (0, 0, 0), f"{label} heap totals")
+        allocations, reallocations, requested_bytes = (value // rounds for value in totals)
+        print(f"{label} heap/op {allocations} allocate, {reallocations} reallocate, "
+              f"{requested_bytes} requested bytes")
+
+
+def benchmark(rust_benchmark, lean, scratch, rounds, *, heap=None):
     left = {
         phase(0, 0): Fraction(1),
         phase(1, 2048): Fraction(1, 2),
@@ -230,24 +288,41 @@ def benchmark(rust_benchmark, lean, scratch, rounds):
     paths = [scratch / "benchmark-left.wire", scratch / "benchmark-right.wire"]
     for path, value in zip(paths, (left, right), strict=True):
         path.write_bytes(sparse_wire(value))
-    print(run(rust_benchmark, [*map(str, paths), str(rounds)]).decode(), end="")
+    def small_terms(start, stop):
+        return {phase(2 * i + 1, 8): Fraction(-1 if i % 3 == 0 else 1, 2 ** (i % 4))
+                for i in range(start, stop)}
 
-    def lean_measure(label, operation, selected_left, expected_length):
+    small = workload_outputs(small_terms(0, 24), small_terms(16, 40))
+    mixed = workload_outputs(left, right)
+    outputs = {f"small/{name}/{backend}": wire for name, wire in small.items()
+               for backend in ("word", "hybrid")}
+    outputs.update({f"mixed/{name}/hybrid": wire for name, wire in mixed.items()})
+    outputs.update({f"{exponent}/conjugate/hybrid": expected(-1, exponent) for exponent in (66, 2048)})
+    args = [*map(str, paths), str(rounds)]
+    report = run(rust_benchmark, args)
+    rows = benchmark_rows(report, outputs, rounds)
+    print(report.decode(), end="")
+    if heap is not None:
+        heap_benchmark(heap, args, rows, outputs, rounds)
+
+    def lean_measure(label, operation, selected_left, wire):
+        reference_args = {
+            "codec": ["round-trip", str(selected_left)],
+            "conjugate": ["conjugate", str(selected_left)],
+        }.get(operation, [operation, str(selected_left), str(paths[1])])
+        require_equal(run(lean, reference_args), wire, f"Lean {label} canonical output")
         data = run(lean, ["measure", operation, str(selected_left), str(paths[1]), str(rounds)])
         nanos, total_bytes = map(int, data.split())
-        require_equal(total_bytes, expected_length * rounds, f"Lean {label} byte count")
-        print(f"{label}/lean {nanos} ns/op; {expected_length} output bytes")
+        require_equal(total_bytes, len(wire) * rounds, f"Lean {label} byte count")
+        print(f"{label}/lean {nanos} ns/op; {len(wire)} output bytes")
 
-    lean_measure("mixed/add", "add", paths[0],
-                 len(sparse_wire(accumulated([*left.items(), *right.items()]))))
-    lean_measure("mixed/multiply", "multiply", paths[0], len(sparse_wire(accumulated(
-        (a + b, c * d) for a, c in left.items() for b, d in right.items()
-    ))))
-    lean_measure("mixed/codec", "codec", paths[0], len(sparse_wire(left)))
+    for name, wire in mixed.items():
+        lean_measure(f"mixed/{name}", name, paths[0], wire)
     conjugate = scratch / "benchmark-conjugate.wire"
     for exponent in (66, 2048):
         conjugate.write_bytes(expected(1, exponent))
-        lean_measure(f"{exponent}/conjugate", "conjugate", conjugate, len(expected(-1, exponent)))
+        label = f"{exponent}/conjugate"
+        lean_measure(label, "conjugate", conjugate, outputs[f"{label}/hybrid"])
 
 
 def main():
@@ -255,14 +330,18 @@ def main():
     parser.add_argument("--rust", required=True, type=Path)
     parser.add_argument("--lean", required=True, type=Path)
     parser.add_argument("--benchmark", type=Path)
+    parser.add_argument("--heap-benchmark", type=Path, help="benchmark built with the isolated GMP heap patch")
     parser.add_argument("--repetitions", type=int, default=1000)
     args = parser.parse_args()
+    if args.heap_benchmark is not None and args.benchmark is None:
+        parser.error("--heap-benchmark requires --benchmark")
     with tempfile.TemporaryDirectory(prefix="qleisli-phase-pilot-") as tmp:
         check(args.rust.resolve(), args.lean.resolve(), Path(tmp) / "phase.wire")
         if args.benchmark is not None:
             if args.repetitions < 1:
                 parser.error("--repetitions must be positive")
-            benchmark(args.benchmark.resolve(), args.lean.resolve(), Path(tmp), args.repetitions)
+            heap = args.heap_benchmark.resolve() if args.heap_benchmark is not None else None
+            benchmark(args.benchmark.resolve(), args.lean.resolve(), Path(tmp), args.repetitions, heap=heap)
 
 
 if __name__ == "__main__":

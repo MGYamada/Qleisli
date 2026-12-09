@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Evaluate checked wide adjoints from the original signed phase after
+  verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation
   in the native refusal (#629).
 - Verify prospective QLV1 Raw/basis evidence beside the active continuity
@@ -16,8 +18,12 @@ development milestones from the scope of their evidence.
   preserve the protected properties of its original root (#833).
 - Prove that each required Qmatch occurrence in the checked scope retains
   its original source queue position and unique discharge (#629).
+- Compare exact Clifford+T gate matrices, coherent controls and the ζ₁₆
+  domain boundary against both native release readers (#458).
 - Prove exact denotation preservation for successful legacy-to-sparse
   conversion and check a legacy matrix beyond the sparse coefficient cap (#458).
+- Replay the published `zeta8-dyadic-v1` contract fixtures across release
+  readers with exact budgets and typed refusals (#458).
 - Bind mixed runtime root views to the exact artifact and request bytes
   alongside the existing typed source and dependency graph (#629).
 - Carry a request-bound internal identity locator on mixed runtime evidence
@@ -85,6 +91,8 @@ development milestones from the scope of their evidence.
   Pages payload (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
+- Record GMP heap requests for sparse benchmarks and compare their canonical
+  outputs across the ordinary and instrumented builds (#823).
 - Prove the GMP pilot's shifted comparison relation and bit-width bound,
   replay mixed-width merges and synchronize the pilot Cargo lock (#823).
 - Isolate the GMP pilot's C calls in an unpublished crate and check the
