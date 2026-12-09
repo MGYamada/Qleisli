@@ -4,6 +4,8 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
 import hashlib
+from html.parser import HTMLParser
+import re
 
 from check_book import BookHTMLParser, URLBase, resolve_local
 from check_release_ready import require
@@ -56,6 +58,72 @@ def links(site, path, page, prefix, attribute="href"):
     }
 
 
+class AnchoredElements(HTMLParser):
+    def __init__(self, tag, anchors):
+        super().__init__(convert_charrefs=True)
+        self.tag = tag
+        self.anchors = anchors
+        self.elements = {}
+        self.active = None
+        self.depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        anchor = next((value for key, value in attrs if key == "id"), None)
+        if anchor in self.anchors:
+            require(tag == self.tag and anchor not in self.elements and self.active is None,
+                    f"unexpected or duplicate qlidoc anchor: {anchor}")
+            self.active = BookHTMLParser(), []
+            self.elements[anchor] = self.active
+        if self.active is not None:
+            if tag == self.tag:
+                self.depth += 1
+            self.active[0].handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if self.active is not None and tag == self.tag:
+            self.depth -= 1
+            if self.depth == 0:
+                self.active = None
+
+    def handle_data(self, data):
+        if self.active is not None:
+            self.active[1].append(data)
+
+
+def elements(path, tag, anchors):
+    parser = AnchoredElements(tag, anchors)
+    parser.feed(path.read_text(encoding="utf-8"))
+    parser.close()
+    require(parser.active is None and parser.elements.keys() == anchors,
+            f"missing or unclosed qlidoc anchor in {path.name}")
+    return {anchor: (scope.page, "".join(content))
+            for anchor, (scope, content) in parser.elements.items()}
+
+
+def verify_transform_navigation(site, module, source, proof, prefix):
+    declarations = ("qft", "qft2")
+    sections = elements(module, "section", {f"decl-{name}" for name in declarations})
+    targets = {name: links(site, module, sections[f"decl-{name}"][0], prefix) for name in declarations}
+    source_lines = {}
+    for name, destinations in targets.items():
+        anchors = [anchor for target, anchor in destinations if target == source]
+        require(len(anchors) == 1 and re.fullmatch(r"L[1-9][0-9]*", anchors[0]),
+                f"{name} must link to one source line from its own declaration")
+        source_lines[name] = anchors[0]
+    source_elements = elements(source, "span", set(source_lines.values()))
+    for name, anchor in source_lines.items():
+        line = source_elements[anchor][1]
+        require(re.match(rf"\s*pub\s+unitary\s+fn\s+{name}\s*(?:\[|\()", line) is not None,
+                f"{name} source link must land on its declaration")
+
+    record = (proof, "lean-proof")
+    require(record in targets["qft2"] and record not in targets["qft"],
+            "qft2 must link to its own Lean verification record")
+    evidence_page, _ = elements(proof, "section", {"lean-proof"})["lean-proof"]
+    require((module, "decl-qft2") in links(site, proof, evidence_page, prefix),
+            "qft2 Lean verification record must link back to its declaration")
+
+
 def verify_native_anchors(site, prefix):
     """Check search, declaration, source and evidence navigation in the mounted tree."""
     native = site / NATIVE_ROOT
@@ -75,10 +143,4 @@ def verify_native_anchors(site, prefix):
             and (native / ASSETS[0], "") in links(site, search, search_page, prefix)
             and (native / ASSETS[1], "") in links(site, search, search_page, prefix, "src"),
             "native search is missing its QFT entry, input or assets")
-    module_page = parse(module)
-    module_links = links(site, module, module_page, prefix)
-    require({"decl-qft", "decl-qft2"} <= module_page.anchors
-            and any(target == source and anchor.startswith("L") for target, anchor in module_links)
-            and (proof, "lean-proof") in module_links
-            and "lean-proof" in parse(proof).anchors,
-            "missing QFT declaration, source or proof navigation")
+    verify_transform_navigation(site, module, source, proof, prefix)

@@ -12,12 +12,15 @@ import unittest
 from unittest.mock import patch
 
 from assemble_release_site import (
-    API_CHAPTER, QPTL_ENTRY, RECEIPT, STDLIB_ENTRY, build_book, check_release_payload, check_retained_release, compose,
+    API_CHAPTER, QPTL_ENTRY, RECEIPT, STDLIB_ENTRY, assemble, build_book, check_release_payload, check_retained_release, compose,
     check_stdlib_qualification, file_digest, inventory, read_qptl, rehearse, write_json,
 )
+from check_distribution import DistributionError, File
+from check_maintained_support import WORKSPACES, verify_stdlib_support
 from check_ratification_packet import PacketError
 from check_release_ready import Snapshot, digest
 from release_site_readiness import artifact_name, verify_site
+from stage_stdlib_api import source_id
 from stdlib_site import ASSETS, BOOK_LINK, EVIDENCE, HEADING, NATIVE_ROOT, SEARCH, TRANSFORM, TRANSFORM_SOURCE
 from test_check_release_ready import archive
 
@@ -84,11 +87,15 @@ class VersionedSite(unittest.TestCase):
                    + f'<a href="{SEARCH}">Search</a><a href="{TRANSFORM}">Transform</a>')
         self.write(api, SEARCH, f'<input id="query"><a href="{TRANSFORM}#decl-qft">std::transform::qft</a>'
                    f'<link rel="stylesheet" href="{ASSETS[0]}"><script src="{ASSETS[1]}"></script>')
-        self.write(api, TRANSFORM, '<h2 id="decl-qft">qft</h2><h2 id="decl-qft2">qft2</h2>'
-                   f'<a href="../../{TRANSFORM_SOURCE}#L24">Source</a>'
-                   f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a>')
-        self.write(api, TRANSFORM_SOURCE, '<span id="L24">pub unitary fn qft</span>')
-        self.write(api, EVIDENCE, '<h2 id="lean-proof">Lean theorem</h2>')
+        self.write(api, TRANSFORM, '<section id="decl-qft"><h2>qft</h2>'
+                   f'<a href="../../{TRANSFORM_SOURCE}#L24">Source</a></section>'
+                   '<section id="decl-qft2"><h2>qft2</h2>'
+                   f'<a href="../../{TRANSFORM_SOURCE}#L44">Source</a>'
+                   f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a></section>')
+        self.write(api, TRANSFORM_SOURCE, '<span id="L24"><span>pub unitary</span> fn qft[const n: Nat]('
+                   '</span><span id="L44"><span>pub unitary</span> fn qft2(</span>')
+        self.write(api, EVIDENCE, '<section id="lean-proof"><h2>Lean theorem</h2>'
+                   f'<a href="{TRANSFORM}#decl-qft2">std::transform::qft2</a></section>')
         for asset in ASSETS:
             self.write(api, asset, "/* qlidoc asset */")
         (site / RECEIPT).unlink()
@@ -141,6 +148,35 @@ class VersionedSite(unittest.TestCase):
         index.write_text(initial)
         self.write(native_dirs, SEARCH, '<input id="query">')
         check(original | {"files": inventory(native, omit=RECEIPT)}, "search is missing")
+
+    def test_native_qft_links_belong_to_their_declarations(self):
+        native = self.native_release()
+        receipt = native / RECEIPT
+        original = json.loads(receipt.read_bytes())
+        api = native / NATIVE_ROOT
+        proof_link = f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a>'
+        cases = (
+            (TRANSFORM, (("#L24", "#L44"),), "qft source link must land on its declaration"),
+            (TRANSFORM, ((proof_link, ""), ("<h2>qft</h2>", f"<h2>qft</h2>{proof_link}")),
+             "qft2 must link to its own Lean verification record"),
+            (EVIDENCE, (("#decl-qft2", "#decl-qft"),), "verification record must link back"),
+            (TRANSFORM_SOURCE, (('<span id="L24">', '<span id="L24"></span><span id="L24">'),),
+             "duplicate qlidoc anchor"),
+        )
+        for name, replacements, failure in cases:
+            with self.subTest(failure=failure):
+                page = api / name
+                before = page.read_text(encoding="utf-8")
+                mutated = before
+                for old, new in replacements:
+                    self.assertIn(old, mutated)
+                    mutated = mutated.replace(old, new, 1)
+                page.write_text(mutated, encoding="utf-8")
+                receipt.unlink()
+                write_json(receipt, original | {"files": inventory(native, omit=RECEIPT)})
+                with self.assertRaisesRegex(PacketError, failure):
+                    check_retained_release(native)
+                page.write_text(before, encoding="utf-8")
 
     def test_main_changes_retain_the_checked_release_bytes(self):
         old_site = self.root / "old-site"
@@ -362,6 +398,74 @@ class VersionedSite(unittest.TestCase):
                 qualification.unlink()
                 write_json(qualification, report | {key: None})
                 check_stdlib_qualification(qualification, file_digest(qualification), files, identity, None)
+
+    def test_native_assembly_requires_the_package_and_audit_before_staging(self):
+        checkout, stdlib, qptl = (self.root / name for name in ("checkout", "stdlib", "qptl"))
+        self.write(stdlib, "index.html", "<h1>stdlib</h1>")
+        identity = self.identity | {"product_version": "0.3.2"}
+        release = self.root / "v0.3.2"
+        with patch("assemble_release_site.candidate", return_value=identity), \
+                patch("assemble_release_site.check_stdlib_qualification", return_value={}), \
+                patch("assemble_release_site.build_book") as build:
+            with self.assertRaisesRegex(PacketError, "requires its maintained support audit"):
+                assemble(checkout, stdlib, self.root / "stdlib.json", "0" * 64,
+                         qptl, self.root / "qptl.json", self.witness, release)
+            build.assert_not_called()
+        self.assertFalse(release.exists())
+
+    def test_native_stdlib_input_joins_the_audit_to_the_exact_support_archive(self):
+        identity = self.identity | {"product_version": "0.3.2"}
+        candidate = {key: identity[key] for key in ("commit", "tree")} | {"clean": True}
+        context = dict(run_id="71", attempt="2")
+        manifest = b'[qrate]\nversion = "0.3.2"\n'
+        src = b"pub fn example() -> Bit { 0 }\n"
+        cargo = b'[package]\nname = "qleisli-tooling"\nversion = "0.3.2"\n'
+        files = {"stdlib/Qlirgo.toml": File(manifest), "stdlib/src/example.qli": File(src),
+                 "Cargo.toml": File(cargo)}
+        package = self.root / "support.crate"
+        raw = archive({name: item.data for name, item in files.items()} | {"Cargo.toml.orig": cargo},
+                      prefix="qleisli-tooling-0.3.2/")
+        package.write_bytes(raw)
+        package_sha = digest(raw)
+        std = dict(manifest_sha256="sha256:" + digest(manifest),
+                   modules=[dict(name="std::example", sha256="sha256:" + digest(src))])
+        pin = dict(commit="c" * 40, version="0.3.2", locks={name: "1" * 64 for name in WORKSPACES})
+        tools = {name: str(n) * 64 for n, name in enumerate(("qlidoc", "qlirgo", "qlilint", "qlifmt"), 1)}
+        workspaces = {name: dict(original_lock_sha256=sha) for name, sha in pin["locks"].items()}
+        workspaces["."]["tools"] = tools
+        common = dict(candidate=candidate, context=context, product_version="0.3.2",
+                      companion_commit=pin["commit"], support_package_sha256=package_sha,
+                      kernel_sha256="4" * 64, native_runtime_report_sha256="5" * 64)
+        audit = dict(status="passed", product_version="0.3.2", companion_version="0.3.2",
+                     effective_std=std, kernel_sha256="4" * 64, std_manifest_sha256=digest(manifest),
+                     tools={name: tools[name] for name in ("qlirgo", "qlilint", "qlifmt")})
+        report = dict(common, format="qleisli.maintained-support-source-check", version=1,
+                      workspaces=workspaces, audit=audit)
+        reference = dict(common, source_count=1, source_id=source_id({"std/example.qli": src}),
+                         effective_std=std, companion_version="0.3.2",
+                         companion_workspaces=workspaces, tools=tools)
+        path = self.root / "maintained.json"
+
+        def verify(overrides, **changes):
+            path.write_text(json.dumps(report | overrides), encoding="utf-8")
+            qualified = reference | {"support_audit_sha256": file_digest(path)} | changes
+            return verify_stdlib_support(self.root, qualified, identity, context, path, package)
+
+        with patch("check_maintained_support.selected_pin", return_value=pin), \
+                patch("check_maintained_support.support_files",
+                      return_value=(files, {"source_tree": identity["tree"]})):
+            self.assertEqual(verify({}), (file_digest(path), package_sha))
+            with self.assertRaisesRegex(DistributionError, "different maintained support audit"):
+                verify({}, support_audit_sha256="0" * 64)
+            with self.assertRaisesRegex(DistributionError, "same candidate or run"):
+                verify({"context": {"run_id": "71", "attempt": "1"}})
+            with self.assertRaisesRegex(DistributionError, "audited companion"):
+                verify({}, tools=tools | {"qlidoc": "0" * 64})
+            with self.assertRaisesRegex(DistributionError, "sources differ"):
+                verify({}, source_id="sha256:" + "0" * 64)
+            package.write_bytes(b"other crate")
+            with self.assertRaisesRegex(DistributionError, "different support package"):
+                verify({})
 
     def test_book_include_error_refuses_even_when_mdbook_returns_success(self):
         docs = self.root / "docs"

@@ -80,7 +80,18 @@ publish, change proof status or issue GitHub producer receipts.
 
 ```sh
 bash scripts/validate_local.sh full "$BASE_SHA"
-bash scripts/validate_local.sh release "$BASE_SHA"
+```
+
+For a v0.3.2 release rehearsal, use a trusted verifier checkout and pass the
+independently reviewed criteria and approval commits. The positional commit
+still selects the continuity comparison. The approval check precedes builds
+and records its receipt with the local results.
+
+```sh
+RELEASE_VERIFIER_ROOT="$TRUSTED_VERIFIER" \
+RELEASE_REQUIREMENTS_BASE="$REQUIREMENTS_SHA" \
+RELEASE_APPROVAL_COMMIT="$APPROVAL_SHA" \
+  bash scripts/validate_local.sh release "$BASE_SHA"
 ```
 
 Install Python 3.11+, Git, rustup with Rust 1.99.1 and 1.85.0 including
@@ -95,10 +106,10 @@ their locked dependencies. Run host-specific validation on each target host.
 | `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, check QPTL and applications |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
-| `distribution` | Package, source archive, installation and maintained-source audit with the pinned companion |
+| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2. The v0.3.1 path uses the compiler package and source archive. |
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
-| `release` | Full checks and site rehearsal using the approved v0.3.1 pairing. Set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base |
+| `release` | Full checks and versioned site rehearsal. v0.3.2 authenticates the approval as shown above and uses the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
 | `shadow`, `scalar` | Opt-in native driver comparison or Linux x86_64 Charon/Aeneas extraction experiment |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
 
@@ -535,6 +546,10 @@ qlidoc HTML with the search, source and verification pages. It renders the API
 with the same support-linked tools and audited checker used for the maintained
 source audit. The reference receipt binds the rendered inventory to the
 candidate, checked std and exact qlidoc executable.
+Assembly also verifies the exact companion support crate against the
+candidate's Git tree. The stdlib reference receipt pins the maintained-source
+audit, and assembly compares the checked workspace locks, qlidoc, checker,
+bundled std and source identity against that audit and the actual crate.
 Its receipt records the original qlidoc index hash and the published index
 with the link back to the version's Book. The versioned Book links to the
 native reference and the existing QPTL API through its API Reference chapter.
@@ -544,7 +559,8 @@ The version 2 site receipt uses the `stdlib-html` input. The published
 The mixed-site rehearsal reads the published 0.3.1 baseline from the fixed
 Pages commit and verifies its manifest and every retained file. It serves
 the assembled versions together under `/Qleisli/` and checks the native
-search assets, declaration links and source and proof targets, along with
+search assets, the source lines of `qft` and `qft2`, and the reciprocal
+link between `qft2` and its Lean verification record. The same run checks
 the existing 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
 ## Native comparisons (#206)

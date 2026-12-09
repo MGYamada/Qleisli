@@ -73,6 +73,10 @@ development milestones from the scope of their evidence.
   its English proof under `experimental/shor/`.
 - Propose the v0.3.2 package, public pair and Pages criteria, and verify that
   the owner approved the exact criteria for the specific candidate (#858).
+- Connect the v0.3.2 local release rehearsal to independent requirements
+  approval and the support-linked distribution and Pages checks (#858, #882).
+- Bind the native stdlib Pages input to the maintained-source audit and the
+  exact support crate, checking the qlidoc and bundled source identities (#882).
 - Run the maintained-source lint and format check on ordinary CI using an
   exact support-linked companion and the same-run native checker (#699).
 - Refresh the source-linked qlirgo 0.3.2 snapshot to include the corrected
@@ -89,6 +93,8 @@ development milestones from the scope of their evidence.
 - Assemble the versioned stdlib reference from native qlidoc HTML starting
   with 0.3.2. Verify its links and assets alongside the immutable 0.3.1
   Pages payload (#882).
+- Verify each QFT declaration links to its own source line and that `qft2`
+  links to its Lean verification record and back (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
 - Record GMP heap requests for sparse benchmarks and compare their canonical
