@@ -159,6 +159,7 @@ import Protocol.ExecutionView.CheckedQmatch
 import Protocol.ExecutionView.StructuralComputed
 import QleisliKernel.Tests.SourceMembers
 import QleisliKernel.Tests.OrdinaryInputs
+import QleisliKernel.Tests.WideScalar
 import QleisliKernel.Qirf.ControlAccess
 import Protocol.NativeContext.Bindings
 

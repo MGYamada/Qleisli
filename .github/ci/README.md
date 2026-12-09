@@ -15,7 +15,7 @@ The independent `check-qleisli` job also runs on the same checkout.
 | macos-source | Rust 1.85.0 descriptor-relative source tests | 7 |
 | interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
-| lean-kernel | Compile Lean library and Main, audit declarations, run scalar and diagnostic fixtures | 13 |
+| lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
 | check-qleisli | Same-run native checker, verified support crate and maintained-source audit | 20 |
 
@@ -38,6 +38,17 @@ It cannot qualify new release evidence.
 The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
 uses the explicit `paired_rehearsal_commit` input. Its native matrix retains the
 unsigned Ubuntu and macOS packages and rehearsal receipts.
+The `aeneas_word_replay_commit` input replays the pinned Charon and Aeneas word
+extraction and proofs of [run-local.sh](../../research/rinf-scalar-proof/run-local.sh)
+on Ubuntu 24.04 x86_64 at that exact commit. Only a passing replay retains its
+log, with the source commit and blob IDs, as `aeneas-word-replay-<commit>-<attempt>`.
+Dispatch from a ref whose head is that commit; the job refuses any other checkout.
+Set `SOURCE_REF` to that ref and `SOURCE_SHA` to its full commit ID:
+
+```sh
+gh workflow run ci.yml --repo MGYamada/Qleisli \
+  --ref "$SOURCE_REF" --field aeneas_word_replay_commit="$SOURCE_SHA"
+```
 
 ### Maintained Qleisli source
 

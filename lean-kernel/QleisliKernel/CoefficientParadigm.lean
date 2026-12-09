@@ -85,8 +85,6 @@ structure Inclusion (original candidate : ByteArray) where
   target : Member .rInfinity candidate
   sameScalar : source.scalar = target.scalar
 
-deriving instance DecidableEq for Phase, Coefficient, Term
-
 /-- Canonical inclusion retains the same scalar, including its exact phase. -/
 def checkInclusion (original candidate : ByteArray) : Except Error (Inclusion original candidate) := do
   let source ← check .r3 original

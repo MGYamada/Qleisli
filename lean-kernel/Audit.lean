@@ -156,6 +156,7 @@ import QleisliKernel.Tests.RuntimeCode
 import QleisliKernel.Tests.RuntimeFamily
 import QleisliKernel.Tests.SourceMembers
 import QleisliKernel.Tests.OrdinaryInputs
+import QleisliKernel.Tests.WideScalar
 import Main
 import Lean.Util.CollectAxioms
 import Lean.Compiler.ImplementedByAttr

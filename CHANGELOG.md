@@ -6,6 +6,21 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add an unused production wide R∞ library to `lean-kernel`: a checked
+  `Scalar` constructor, a row reader whose only width-specific field is the
+  phase numerator, `decodeWideBytes`, and the ported wide phase arithmetic
+  and phase-computation check. Prove that accepted bytes are exactly the
+  canonical encodings within the 256 KiB wire budget, that the wide decoder
+  keeps every word decoder result other than a capacity refusal, and that
+  the word decoder refuses wide keys with the capacity error (#823).
+- Move the scalar term equality derivation from `CoefficientParadigm.lean`
+  into the `Wide` block of `RInfScalar.lean`, so the inclusion check and the
+  wide library share one derivation (#823).
+- Run the wide scalar conformance fixture in the lean-kernel check (#823).
+- Add a dispatch-only `ci.yml` job that replays the pinned Charon and Aeneas
+  word extraction and proofs on Linux x86_64 at the exact commit given as
+  `aeneas_word_replay_commit`, and retains the replay log only when the
+  replay passes (#823).
 - Verify every native stdlib declaration links to its own source line, each
   reexport to its original declaration, and declarations and verification
   records to each other (#882).
