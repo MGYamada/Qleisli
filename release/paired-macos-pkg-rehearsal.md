@@ -184,13 +184,16 @@ Use the manually dispatched macOS signed package rehearsal with a successful
 run ID and attempt, the native target, and the SHA-256 of that target's ZIP
 as recorded in the artifact metadata. The workflow checks the selected run
 and artifact metadata before the operator approves the protected environment.
-Approval authorizes signing and submission of this rehearsal to Apple.
+The Linux preflight also stages the public GMP 6.3.0 source from the GNU
+archive or its mirror after verifying the pinned SHA-256. Approval authorizes
+signing and submission of this rehearsal to Apple.
 
-The macOS job verifies the ZIP and installer inventory, signs its checker, and
-rebuilds the paired CLI from the same source with the signed checker's SHA-256.
+The macOS job verifies the ZIP, installer inventory and staged GMP digest
+before it signs the checker. It rebuilds the paired CLI from the same source
+with the signed checker's SHA-256.
 It then signs the rebuilt CLI and installer, submits the rehearsal, verifies
-the ticket and assesses the stapled package using Gatekeeper. The files stay
-on the runner. The Actions artifact retains the source selection, signing,
+the ticket and assesses the stapled package using Gatekeeper. The signed and
+stapled installers stay on the runner. The Actions artifact retains the source selection, signing,
 submission and stapling receipts. Use the separate release qualification
 procedure for production packages and native installation evidence.
 

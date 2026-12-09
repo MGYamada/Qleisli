@@ -27,6 +27,9 @@ on:
 
 permissions: {}
 
+env:
+  GMP_SOURCE_SHA256: a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
+
 concurrency:
   group: macos-signed-rehearsal-${{ inputs.unsigned_run }}-${{ inputs.unsigned_attempt }}-${{ inputs.target }}
   cancel-in-progress: false
@@ -69,6 +72,29 @@ jobs:
           printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
           printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
             "$TARGET" "$SOURCE" "$UNSIGNED_RUN" "$UNSIGNED_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
+      - name: Stage the pinned GMP source
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/gmp-source"
+          mkdir -m 700 "$directory"
+          source="$directory/gmp-6.3.0.tar.xz"
+          for url in https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
+                     https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz; do
+            if curl --disable --fail --silent --show-error --location \
+              --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 60 \
+              --max-filesize 2094196 --output "$source" "$url" && \
+              printf '%s  %s\n' "$GMP_SOURCE_SHA256" "$source" | sha256sum -c -; then
+              exit 0
+            fi
+          done
+          echo "Could not acquire the pinned GMP source from either origin" >&2
+          exit 1
+      - name: Retain the verified public GMP source for this run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-signing-gmp-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gmp-source/gmp-6.3.0.tar.xz
+          if-no-files-found: error
 
   sign-and-notarize:
     needs: select-unsigned
@@ -106,6 +132,15 @@ jobs:
             --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged"
           mkdir "$work/receipts"
           cp "$work/staged/selection.json" "$work/receipts/source-selection.json"
+      - name: Download the pinned GMP source from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: macos-signing-gmp-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/macos-signed-rehearsal
+      - name: Verify the staged GMP source before signing
+        run: |
+          source="$RUNNER_TEMP/macos-signed-rehearsal/gmp-6.3.0.tar.xz"
+          printf '%s  %s\n' "$GMP_SOURCE_SHA256" "$source" | shasum -a 256 -c -
       - name: Sign the exact checker
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -125,10 +160,6 @@ jobs:
           test "$(git --no-replace-objects rev-parse "$source^{tree}")" = "$tree"
           MACOSX_DEPLOYMENT_TARGET="$(jq -er .minimum_macos "$work/staged/selection.json")"
           export MACOSX_DEPLOYMENT_TARGET
-          curl --disable --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
-            --output "$work/gmp-6.3.0.tar.xz" https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
-          printf '%s  %s\n' a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 \
-            "$work/gmp-6.3.0.tar.xz" | shasum -a 256 -c -
           tar -xJf "$work/gmp-6.3.0.tar.xz" -C "$work"
           mkdir "$work/gmp"
           (

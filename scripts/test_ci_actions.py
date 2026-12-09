@@ -2,6 +2,7 @@
 """Check shared workflow wiring and execute its actual shell adapters locally.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -122,16 +123,70 @@ class CIActions(unittest.TestCase):
         self.assertIn('scripts/check_macos_signing_environment.sh', preflight)
         self.assertIn('git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"', preflight)
         self.assertNotIn('secrets.', preflight)
+        source_artifact = 'name: macos-signing-gmp-${{ github.run_id }}-${{ github.run_attempt }}'
+        self.assertIn(source_artifact, preflight)
+        self.assertIn(source_artifact, protected)
+        self.assertNotIn('ftp.gnu.org', protected)
+        self.assertNotIn('mirrors.kernel.org', protected)
         self.assertIn('    needs: select-unsigned\n', protected)
         self.assertIn("    if: github.run_attempt == '1'\n", protected)
         self.assertIn('    environment: macos-release-signing\n', protected)
         positions = [protected.index(step) for step in (
-            'stage_github_macos_signing_input.py stage', 'sign-checker --work',
+            'stage_github_macos_signing_input.py stage', 'actions/download-artifact@',
+            'Verify the staged GMP source before signing', 'sign-checker --work',
             'QLEISLI_PACKAGED_KERNEL_SHA256', 'sign-product --work', 'notarize --work',
         )]
         self.assertEqual(positions, sorted(positions))
-        self.assertEqual(re.findall(r'(?m)^          path: (.+)$', protected),
+        self.assertEqual(protected.count('uses: actions/upload-artifact@'), 1)
+        upload = protected.split('uses: actions/upload-artifact@')[1]
+        self.assertEqual(re.findall(r'(?m)^          path: (.+)$', upload),
                          ['${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
+
+    def test_macos_signing_gmp_transfer_verifies_fallback_and_refuses_changed_bytes(self):
+        workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
+
+        def shell_for(name):
+            step = workflow.split(f'      - name: {name}\n', 1)[1].split('      - name: ', 1)[0]
+            return textwrap.dedent(step.split('        run: |\n', 1)[1])
+
+        stage = shell_for('Stage the pinned GMP source')
+        verify = shell_for('Verify the staged GMP source before signing')
+        content = b'pinned GMP archive fixture'
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            fixture = directory / 'mirror.tar.xz'
+            fixture.write_bytes(content)
+            downloader = directory / 'curl'
+            downloader.write_text('''#!/bin/bash
+set -eu
+while [ "$1" != --output ]; do shift; done
+if [ "$3" = https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz ]; then
+  printf 'partial' > "$2"
+  exit 28
+fi
+test "$3" = https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz
+cp "$TEST_GMP_MIRROR" "$2"
+''')
+            downloader.chmod(0o700)
+            env = dict(os.environ, RUNNER_TEMP=temporary, TEST_GMP_MIRROR=str(fixture),
+                       GMP_SOURCE_SHA256=sha256(content).hexdigest())
+            env['PATH'] = temporary + os.pathsep + env['PATH']
+            subprocess.run(['bash', '-c', stage], env=env, check=True, capture_output=True)
+            received = directory / 'macos-signed-rehearsal' / 'gmp-6.3.0.tar.xz'
+            received.parent.mkdir()
+            received.write_bytes((directory / 'gmp-source' / received.name).read_bytes())
+            subprocess.run(['bash', '-c', verify], env=env, check=True, capture_output=True)
+            received.write_bytes(b'changed staging artifact')
+            changed = subprocess.run(['bash', '-c', verify], env=env, capture_output=True)
+            self.assertNotEqual(changed.returncode, 0)
+
+            failed_run = directory / 'failed-run'
+            failed_run.mkdir()
+            fixture.write_bytes(b'wrong mirror archive')
+            env['RUNNER_TEMP'] = str(failed_run)
+            refused = subprocess.run(['bash', '-c', stage], env=env, capture_output=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn(b'Could not acquire the pinned GMP source', refused.stderr)
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')
