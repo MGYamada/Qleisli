@@ -3,6 +3,7 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -148,11 +149,26 @@ class RunnerCredentialTests(unittest.TestCase):
         )
         self.commands = []
         self.drop_installer = False
+        self.drop_application_signing = False
         self.apple_error = False
+        self.issuer_name = "DeveloperIDG2CA.cer"
+        self.issuer_bytes = b"sample developer ID issuer"
+        self.login_keychain = "/tmp/runner keychains/login.keychain-db"
+        self.enterContext(patch("check_macos_signing_credentials.DEVELOPER_ID_ISSUERS",
+                                {self.issuer_name: sha256(self.issuer_bytes).hexdigest()}))
 
     def apple_tool(self, label, *command, **options):
         self.commands.append(command)
-        if command[1] == "create-keychain":
+        if command[0] == "/usr/bin/curl":
+            destination = command[command.index("--output") + 1]
+            self.assertEqual(command[-1], f"https://www.apple.com/certificateauthority/{self.issuer_name}")
+            destination.write_bytes(self.issuer_bytes)
+        elif command[1] == "list-keychains" and "-s" not in command:
+            return f'    "{self.login_keychain}"\n'
+        elif command[1] == "add-certificates":
+            self.assertEqual(command[3], self.keychain)
+            self.assertEqual(command[4].read_bytes(), self.issuer_bytes)
+        elif command[1] == "create-keychain":
             self.keychain = command[-1]
             self.keychain.touch()
         elif command[1] == "import":
@@ -160,6 +176,8 @@ class RunnerCredentialTests(unittest.TestCase):
             self.assertEqual(command[2].stat().st_mode & 0o777, 0o600)
             self.assertEqual(command[4], self.keychain)
         elif command[1] == "find-identity":
+            if command[4] == "codesigning" and self.drop_application_signing:
+                return "    0 valid identities found"
             categories = ("APPLICATION",) if self.drop_installer else ("APPLICATION", "INSTALLER")
             return "\n".join(f'  {i}) {"A" * 40} "{self.inputs[f"APPLE_{category}_IDENTITY"]}"'
                              for i, category in enumerate(categories, 1))
@@ -211,9 +229,33 @@ class RunnerCredentialTests(unittest.TestCase):
         with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
             with temporary_credentials(inputs, categories=categories, notary=False, signing=True) as keychain:
                 self.assertEqual(list(keychain.parent.iterdir()), [keychain])
-        self.assertEqual([command[1] for command in self.commands],
-                         ["create-keychain", "set-keychain-settings", "unlock-keychain",
-                          "import", "find-identity", "set-key-partition-list", "delete-keychain"])
+        commands = [command[1] for command in self.commands if command[0] != "/usr/bin/curl"]
+        self.assertEqual(commands, ["list-keychains", "create-keychain", "set-keychain-settings", "unlock-keychain",
+                                    "import", "find-certificate", "add-certificates", "list-keychains",
+                                    "set-key-partition-list", "find-identity", "find-identity", "delete-keychain",
+                                    "list-keychains"])
+        search_updates = [command[-2:] for command in self.commands if command[1] == "list-keychains"
+                          and "-s" in command]
+        self.assertEqual(search_updates, [(self.keychain, self.login_keychain), ("-s", self.login_keychain)])
+        self.assertFalse(self.keychain.parent.exists())
+
+    def test_basic_identity_without_signing_trust_is_refused(self):
+        self.drop_application_signing = True
+        with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
+            with self.assertRaisesRegex(PacketError, r"valid Developer ID Application identity \(codesigning\)"):
+                with temporary_credentials(self.inputs, categories=("Application",), notary=False, signing=True):
+                    self.fail("An untrusted signing identity reached the signing stage")
+        self.assertEqual(self.commands[-2][1], "delete-keychain")
+        self.assertEqual(self.commands[-1][-2:], ("-s", self.login_keychain))
+        self.assertFalse(self.keychain.parent.exists())
+
+    def test_mismatched_issuer_is_never_imported(self):
+        self.issuer_bytes = b"changed certificate"
+        with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
+            with self.assertRaisesRegex(PacketError, "issuer digest mismatch"):
+                with temporary_credentials(self.inputs, categories=("Application",), notary=False, signing=True):
+                    self.fail("A mismatched issuer reached the signing stage")
+        self.assertNotIn("add-certificates", [command[1] for command in self.commands])
         self.assertFalse(self.keychain.parent.exists())
 
     def test_tool_failure_keeps_arguments_and_output_out_of_diagnostic(self):

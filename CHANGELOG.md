@@ -77,6 +77,8 @@ development milestones from the scope of their evidence.
   approved GitHub macOS runner (#497).
 - Rehearse signing and notarization of a verified native GitHub package,
   preserving the checker binding and retaining the Apple receipt (#497).
+- Supply Apple Developer ID issuer certificates and verify the Application
+  signing policy in the GitHub rehearsal's temporary keychain (#497).
 - Rehearse a v0.3.2 Linux archive built from the paired Rust CLI and Lean
   kernel on Ubuntu 24.04, including a pinned GMP 6.3.0 build (#858, #860).
 - Add a standalone Lean experiment for Shor order-finding probabilities and
