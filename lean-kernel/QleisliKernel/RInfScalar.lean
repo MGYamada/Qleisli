@@ -4475,4 +4475,685 @@ theorem checkedNormalize_idempotent (raw : List Term) (result : Scalar)
 #print axioms checkedNormalize_canonical
 #print axioms checkedNormalize_idempotent
 
+namespace Wide
+
+/-! Wide phase-numerator transport over the production scalar types (#823).
+This block is additive: it changes no earlier declaration and no earlier declaration sees
+it. No checker route calls it until a later #823 change wires it, except for the
+term-equality instances below, which `CoefficientParadigm.checkInclusion` already used
+before they moved here. Only the phase-numerator reader is width-specific: the framing,
+the other three field readers and the row validation are the word decoder's own
+definitions, and the row reader and fold are parameterized copies that equal the word
+ones by `rfl` at `unsigned`. -/
+
+-- The one derivation of term equality. `CoefficientParadigm.checkInclusion` uses these
+-- instances, so their names carry the `Wide` namespace.
+deriving instance DecidableEq for Phase, Coefficient, Term
+
+-- Fold each small block before multiplying the accumulated wide integer.
+private def accumulateBlock (state : List Char × Nat) : List Char × Nat :=
+  let (digits, value) := state
+  let block := digits.take 18
+  (digits.drop 18, 10 ^ block.length * value + Nat.ofDigitChars 10 block 0)
+
+private def finishDigits (state : List Char × Nat) : Nat :=
+  Nat.ofDigitChars 10 state.1 state.2
+
+private theorem accumulateBlock_eq (state : List Char × Nat) :
+    finishDigits (accumulateBlock state) = finishDigits state := by
+  obtain ⟨digits, value⟩ := state
+  change Nat.ofDigitChars 10 (digits.drop 18)
+    (10 ^ (digits.take 18).length * value + Nat.ofDigitChars 10 (digits.take 18) 0) =
+    Nat.ofDigitChars 10 digits value
+  rw [← Nat.ofDigitChars_eq_ofDigitChars_zero, ← Nat.ofDigitChars_append, List.take_append_drop]
+
+private def accumulateDigits (fuel : Nat) (digits : List Char) (value : Nat) : Nat :=
+  finishDigits (Nat.repeat accumulateBlock fuel (digits, value))
+
+private theorem accumulateDigits_eq (fuel : Nat) (digits : List Char) (value : Nat) :
+    accumulateDigits fuel digits value = Nat.ofDigitChars 10 digits value := by
+  induction fuel with
+  | zero => rfl
+  | succ fuel ih =>
+    change finishDigits (accumulateBlock (Nat.repeat accumulateBlock fuel (digits, value))) = _
+    rw [accumulateBlock_eq]
+    exact ih
+
+private def readDigits (size : Nat) (digits : List Char) : Nat :=
+  if size ≤ 20 then Nat.ofDigitChars 10 digits 0 else accumulateDigits ((size + 17) / 18) digits 0
+
+private theorem readDigits_eq (size : Nat) (digits : List Char) :
+    readDigits size digits = Nat.ofDigitChars 10 digits 0 := by
+  simp [readDigits, accumulateDigits_eq]
+
+/-- Read a canonical unsigned decimal phase numerator of any width; it never reports `capacity`. -/
+def wideUnsigned (field : String) : Except Error Nat :=
+  if field.isEmpty || !field.toList.all Char.isDigit || (field.startsWith "0" && field != "0") then
+    .error .invalidWire
+  else .ok (readDigits field.utf8ByteSize field.toList)
+
+private def exceedsCapacity (term : Term) : Bool :=
+  max term.phase.exponent term.coefficient.exponent > maxExponent ||
+    term.coefficient.numerator < -((2 : Int) ^ 63) || (2 : Int) ^ 63 ≤ term.coefficient.numerator
+
+private def strictlyIncreasing (terms : List Term) : Bool :=
+  (terms.zip terms.tail).all fun (first, second) => phaseOrder first.phase second.phase == .lt
+
+private def canonicalTerms (terms : List Term) : Bool :=
+  terms.all (fun term => term.phase.valid && term.coefficient.valid) && strictlyIncreasing terms
+
+/-- Admit an ordered canonical term list constructed by wide scalar arithmetic. -/
+def checkedTerms (terms : List Term) : Except Error Scalar :=
+  if terms.length > maxTerms ∨ terms.any exceedsCapacity = true then .error .capacity
+  else if !canonicalTerms terms then .error .invalidWire
+  else .ok ⟨terms⟩
+
+private theorem strictlyIncreasing_iff (terms : List Term) :
+    strictlyIncreasing terms = true ↔ terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt) := by
+  induction terms with
+  | nil => simp [strictlyIncreasing]
+  | cons first remaining ih =>
+    cases remaining with
+    | nil => simp [strictlyIncreasing]
+    | cons second rest =>
+      change (phaseOrder first.phase second.phase == .lt && strictlyIncreasing (second :: rest)) = true ↔ _
+      simp only [Bool.and_eq_true, beq_iff_eq, ih]
+      constructor
+      · rintro ⟨adjacent, tail⟩
+        refine List.pairwise_cons.mpr ⟨?_, tail⟩
+        intro later found
+        rcases List.mem_cons.mp found with rfl | member
+        · exact adjacent
+        · exact phaseOrder_lt_trans first.phase second.phase later.phase adjacent
+            (List.rel_of_pairwise_cons tail member)
+      · intro ordered
+        obtain ⟨before, tail⟩ := List.pairwise_cons.mp ordered
+        exact ⟨before second (by simp), tail⟩
+
+private theorem checkedTerms_coordinates (terms : List Term) (scalar : Scalar)
+    (accepted : checkedTerms terms = .ok scalar) :
+    scalar.terms = terms ∧ canonicalTerms scalar.terms = true := by
+  unfold checkedTerms at accepted
+  split at accepted
+  · cases accepted
+  · split at accepted
+    · cases accepted
+    · rename_i canonical
+      cases accepted
+      exact ⟨rfl, by simpa using canonical⟩
+
+private theorem canonical_iff (terms : List Term) : canonicalTerms terms = true ↔
+    (∀ term ∈ terms, term.phase.valid = true ∧ term.coefficient.valid = true) ∧
+      terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt) := by
+  simp [canonicalTerms, strictlyIncreasing_iff, Bool.and_eq_true, List.all_eq_true]
+
+/-- The checked constructor stores exactly the admitted term list. -/
+theorem checkedTerms_terms (terms : List Term) (scalar : Scalar)
+    (accepted : checkedTerms terms = .ok scalar) : scalar.terms = terms :=
+  (checkedTerms_coordinates terms scalar accepted).1
+
+/-- Every scalar admitted by the checked constructor is canonical. -/
+theorem checkedTerms_canonical (terms : List Term) (scalar : Scalar)
+    (accepted : checkedTerms terms = .ok scalar) : scalar.Canonical := by
+  obtain ⟨valid, ordered⟩ := (canonical_iff _).mp (checkedTerms_coordinates terms scalar accepted).2
+  exact ⟨valid, ordered⟩
+
+/-- The wire bounds on one term, without `WireTermValid`'s 64-bit phase-numerator bound. -/
+structure TermValid (term : Term) : Prop where
+  exponents : max term.phase.exponent term.coefficient.exponent ≤ 1000000
+  coefficient : -((2 : Int) ^ 63) ≤ term.coefficient.numerator ∧ term.coefficient.numerator < (2 : Int) ^ 63
+  phaseCanonical : term.phase.valid = true
+  coefficientCanonical : term.coefficient.valid = true
+
+/-- The word wire profile is exactly the wide profile plus the 64-bit phase-numerator bound. -/
+theorem wireTermValid_iff (term : Term) :
+    WireTermValid term ↔ TermValid term ∧ term.phase.numerator < 2 ^ 64 :=
+  ⟨fun v => ⟨⟨v.exponents, v.coefficient, v.phaseCanonical, v.coefficientCanonical⟩, v.phaseNumerator⟩,
+    fun ⟨v, p⟩ => ⟨p, v.exponents, v.coefficient, v.phaseCanonical, v.coefficientCanonical⟩⟩
+
+/-- Every scalar admitted by the checked constructor fits the term count and the wide term bounds. -/
+theorem checkedTerms_valid (terms : List Term) (scalar : Scalar)
+    (accepted : checkedTerms terms = .ok scalar) :
+    scalar.terms.length ≤ maxTerms ∧ ∀ term ∈ scalar.terms, TermValid term := by
+  have canonical := (checkedTerms_coordinates terms scalar accepted).2
+  unfold checkedTerms at accepted
+  split at accepted
+  · cases accepted
+  · rename_i notCap
+    split at accepted
+    · cases accepted
+    · cases accepted
+      have parts := not_or.mp notCap
+      refine ⟨Nat.le_of_not_gt parts.1, fun term member => ?_⟩
+      have fits : exceedsCapacity term = false :=
+        Bool.eq_false_iff.mpr fun bad => parts.2 (List.any_eq_true.mpr ⟨term, member, bad⟩)
+      simp only [exceedsCapacity, Bool.or_eq_false_iff, decide_eq_false_iff_not] at fits
+      have valid := ((canonical_iff _).mp canonical).1 term member
+      refine ⟨?_, ⟨?_, ?_⟩, valid.1, valid.2⟩
+      · have := fits.1.1; unfold maxExponent at this; omega
+      · omega
+      · omega
+
+/-- Read one row with a chosen phase-numerator reader; every other field uses the word readers. -/
+def parseTermWith (readPhase : String → Except Error Nat) (line : String) : Except Error Term := do
+  let [phaseNum, phaseExp, coeffNum, coeffExp] := splitWireFields line ' ' | throw .invalidWire
+  let phase := ⟨← readPhase phaseNum, ← unsigned phaseExp⟩
+  let coeff := ⟨← signed coeffNum, ← unsigned coeffExp⟩
+  validateWireTerm phase coeff
+
+private def parseTermsStepWith (readPhase : String → Except Error Nat) (reversed : List Term)
+    (line : String) : Except Error (List Term) :=
+  match parseTermWith readPhase line with
+  | .error error => .error error
+  | .ok term =>
+    if reversed.head?.any (fun previous => phaseOrder previous.phase term.phase != .lt)
+    then .error .invalidWire
+    else .ok (term :: reversed)
+
+private def parseTermsWith (readPhase : String → Except Error Nat) (lines : List String) :
+    Except Error (List Term) :=
+  (lines.foldlM (parseTermsStepWith readPhase) []).map List.reverse
+
+/-- Decode text with the word framing and row fold and a chosen phase-numerator reader. -/
+def decodeWith (readPhase : String → Except Error Nat) (wire : String) : Except Error Scalar := do
+  let lines ← decodeLines wire
+  return ⟨← parseTermsWith readPhase lines⟩
+
+/-- With the word reader, the parameterized row reader is the production `parseTerm`. -/
+theorem parseTermWith_unsigned : parseTermWith unsigned = parseTerm := rfl
+
+private theorem parseTermsStepWith_unsigned : parseTermsStepWith unsigned = parseTermsStep := rfl
+
+private theorem parseTermsWith_unsigned : parseTermsWith unsigned = parseTerms := rfl
+
+/-- With the word reader, the parameterized decoder is the production `decode`. -/
+theorem decodeWith_unsigned : decodeWith unsigned = decode := rfl
+
+/-- Decode canonical `rinfty-sparse-v1` bytes whose phase numerators may exceed 64 bits,
+checking length before UTF-8 and fields. -/
+def decodeWideBytes (wire : ByteArray) : Except Error Scalar :=
+  if wire.size > maxWireBytes then .error .capacity
+  else match String.fromUTF8? wire with
+    | some text => decodeWith wideUnsigned text
+    | none => .error .invalidWire
+
+/-- The wide field reader accepts precisely the printed natural numbers, without a width bound. -/
+theorem wideUnsigned_eq_ok_iff (field : String) (value : Nat) :
+    wideUnsigned field = .ok value ↔ field = toString value := by
+  constructor
+  · intro parsed
+    unfold wideUnsigned at parsed
+    split at parsed
+    · cases parsed
+    · rename_i good
+      have canonical := (WireDecimal.field_is_canonical_decimal field).mp (Bool.eq_false_iff.mpr good)
+      rw [readDigits_eq] at parsed
+      cases parsed
+      exact WireDecimal.canonical_decimal_reprints field canonical
+  · rintro rfl
+    have good := (WireDecimal.field_is_canonical_decimal (toString value)).mpr
+      (WireDecimal.print_is_canonical_decimal value)
+    have digits : Nat.ofDigitChars 10 (toString value).toList 0 = value := by
+      rw [Nat.toString_eq_ofList_toDigits, String.toList_ofList, Nat.ofDigitChars_ten_toDigits]
+    simp only [wideUnsigned, good, Bool.false_eq_true, ite_false, readDigits_eq, digits]
+
+/-- The wide field reader has no width bound, so it never reports `capacity`. -/
+theorem wideUnsigned_ne_capacity (field : String) : wideUnsigned field ≠ .error .capacity := by
+  unfold wideUnsigned
+  split <;> intro refused <;> cases refused
+
+private theorem wideUnsigned_of_unsigned (field : String) (word : unsigned field ≠ .error .capacity) :
+    wideUnsigned field = unsigned field := by
+  by_cases bad : (field.isEmpty || !field.toList.all Char.isDigit ||
+      (field.startsWith "0" && field != "0")) = true
+  · have left : unsigned field = .error .invalidWire := by
+      simp only [unsigned, bad, ite_true]
+      rfl
+    have right : wideUnsigned field = .error .invalidWire := by
+      simp only [wideUnsigned, bad, ite_true]
+    rw [left, right]
+  · have canonical := (WireDecimal.field_is_canonical_decimal field).mp (Bool.eq_false_iff.mpr bad)
+    rw [unsigned_of_canonical_decimal field canonical] at word ⊢
+    split at word
+    · exact absurd rfl word
+    · split at word
+      · exact absurd rfl word
+      · rename_i small fits
+        simp only [small, fits, ite_false, wideUnsigned, bad, Bool.false_eq_true, readDigits_eq]
+
+private theorem parseTermWith_wide_of_word (line : String)
+    (word : parseTermWith unsigned line ≠ .error .capacity) :
+    parseTermWith wideUnsigned line = parseTermWith unsigned line := by
+  unfold parseTermWith at word ⊢
+  split
+  · rename_i phaseNum phaseExp coeffNum coeffExp fields
+    by_cases cap : unsigned phaseNum = .error .capacity
+    · simp [fields, cap, bind, Except.bind] at word
+    · rw [wideUnsigned_of_unsigned _ cap]
+  · rfl
+
+private theorem foldWith_wide_of_word (lines : List String) (input : List Term)
+    (word : lines.foldlM (parseTermsStepWith unsigned) input ≠ .error .capacity) :
+    lines.foldlM (parseTermsStepWith wideUnsigned) input =
+      lines.foldlM (parseTermsStepWith unsigned) input := by
+  induction lines generalizing input with
+  | nil => rfl
+  | cons line rest ih =>
+    simp only [List.foldlM_cons] at word ⊢
+    by_cases cap : parseTermWith unsigned line = .error .capacity
+    · simp [parseTermsStepWith, cap, bind, Except.bind] at word
+    · have same : parseTermsStepWith wideUnsigned input line = parseTermsStepWith unsigned input line := by
+        unfold parseTermsStepWith
+        rw [parseTermWith_wide_of_word line cap]
+      rw [same]
+      cases step : parseTermsStepWith unsigned input line with
+      | error e => rfl
+      | ok next =>
+        simp only [step, bind, Except.bind] at word ⊢
+        exact ih next word
+
+/-- Wherever the word decoder does not report `capacity`, the wide reader gives its exact result. -/
+theorem decodeWith_wide_of_word (wire : String) (word : decode wire ≠ .error .capacity) :
+    decodeWith wideUnsigned wire = decode wire := by
+  rw [← decodeWith_unsigned] at word ⊢
+  cases framing : decodeLines wire with
+  | error e => simp [decodeWith, framing, bind, Except.bind]
+  | ok lines =>
+    have fold : lines.foldlM (parseTermsStepWith unsigned) [] ≠ .error .capacity := by
+      intro h
+      apply word
+      simp [decodeWith, framing, parseTermsWith, h, bind, Except.bind, Except.map]
+    simp only [decodeWith, framing, parseTermsWith, foldWith_wide_of_word lines [] fold, bind, Except.bind]
+
+/-- Wherever the word byte decoder does not report `capacity`, the wide decoder gives its exact result. -/
+theorem decodeWideBytes_eq_decodeBytes (wire : ByteArray) (word : decodeBytes wire ≠ .error .capacity) :
+    decodeWideBytes wire = decodeBytes wire := by
+  unfold decodeWideBytes decodeBytes at *
+  by_cases big : wire.size > maxWireBytes
+  · simp only [big, ite_true] at word
+    exact absurd rfl word
+  · simp only [big, ite_false] at word ⊢
+    cases utf8 : String.fromUTF8? wire with
+    | none => rfl
+    | some text =>
+      simp only [utf8] at word ⊢
+      exact decodeWith_wide_of_word text word
+
+/-- The wide decoder accepts every message the word decoder accepts, with the same scalar. -/
+theorem decodeWideBytes_of_decodeBytes (wire : ByteArray) (scalar : Scalar)
+    (decoded : decodeBytes wire = .ok scalar) : decodeWideBytes wire = .ok scalar := by
+  rw [decodeWideBytes_eq_decodeBytes wire (by rw [decoded]; intro h; cases h)]
+  exact decoded
+
+private theorem decodeBytes_wireTermValid (wire : ByteArray) (scalar : Scalar)
+    (decoded : decodeBytes wire = .ok scalar) : ∀ term ∈ scalar.terms, WireTermValid term := by
+  unfold decodeBytes at decoded
+  split at decoded
+  · cases decoded
+  · split at decoded
+    · exact ((decode_eq_ok_iff _ _).mp decoded).2.2.2
+    · cases decoded
+
+/-- The word decoder reports `capacity` for every wide message with a phase numerator of 2^64 or more. -/
+theorem decodeBytes_capacity_of_wide (wire : ByteArray) (scalar : Scalar)
+    (decoded : decodeWideBytes wire = .ok scalar)
+    (wide : ∃ term ∈ scalar.terms, 2 ^ 64 ≤ term.phase.numerator) :
+    decodeBytes wire = .error .capacity := by
+  cases word : decodeBytes wire with
+  | error e =>
+    cases e with
+    | capacity => rfl
+    | invalidWire =>
+      have same := decodeWideBytes_eq_decodeBytes wire (by rw [word]; intro h; cases h)
+      rw [same, word] at decoded
+      cases decoded
+  | ok s =>
+    have same := decodeWideBytes_eq_decodeBytes wire (by rw [word]; intro h; cases h)
+    rw [same, word] at decoded
+    cases decoded
+    obtain ⟨term, member, big⟩ := wide
+    have fits := (decodeBytes_wireTermValid wire _ word term member).phaseNumerator
+    omega
+
+-- Copy of `parseTerm_eq_ok_iff` with the wide phase-numerator reader and `TermValid`.
+private theorem parseTermWide_eq_ok_iff (line : String) (term : Term) :
+    parseTermWith wideUnsigned line = .ok term ↔ line = renderWireTerm term ∧ TermValid term := by
+  constructor
+  · intro parsed
+    unfold parseTermWith at parsed
+    split at parsed
+    · rename_i phaseNum phaseExp coeffNum coeffExp fields
+      cases numerator : wideUnsigned phaseNum with
+      | error error => simp [numerator, bind, Except.bind] at parsed
+      | ok p =>
+        cases exponent : unsigned phaseExp with
+        | error error => simp [numerator, exponent, bind, Except.bind] at parsed
+        | ok e =>
+          cases coefficient : signed coeffNum with
+          | error error => simp [numerator, exponent, coefficient, bind, Except.bind] at parsed
+          | ok n =>
+            cases scale : unsigned coeffExp with
+            | error error => simp [numerator, exponent, coefficient, scale, bind, Except.bind] at parsed
+            | ok k =>
+              simp only [numerator, exponent, coefficient, scale, bind, Except.bind] at parsed
+              obtain ⟨rfl, exponentLimit, validPhase, validCoefficient⟩ :=
+                (validateWireTerm_eq_ok_iff _ _ term).mp parsed
+              have pField := (wideUnsigned_eq_ok_iff _ _).mp numerator
+              have eField := ((unsigned_eq_ok_iff _ _).mp exponent).1
+              obtain ⟨nField, nFits⟩ := (signed_eq_ok_iff _ _).mp coefficient
+              have kField := ((unsigned_eq_ok_iff _ _).mp scale).1
+              refine ⟨?_, ⟨exponentLimit, nFits, validPhase, validCoefficient⟩⟩
+              have rebuilt := rejoin_wire_fields line ' '
+              rw [fields, pField, eField, nField, kField] at rebuilt
+              exact rebuilt.symm
+    · cases parsed
+  · rintro ⟨rfl, valid⟩
+    have numerator := (wideUnsigned_eq_ok_iff _ term.phase.numerator).mpr rfl
+    have pBound := Nat.le_trans (Nat.le_max_left _ _) valid.exponents
+    have exponent := (unsigned_eq_ok_iff _ _).mpr ⟨rfl, show term.phase.exponent < 2 ^ 64 by omega⟩
+    have coefficient := (signed_eq_ok_iff _ _).mpr ⟨rfl, valid.coefficient⟩
+    have kBound := Nat.le_trans (Nat.le_max_right _ _) valid.exponents
+    have scale := (unsigned_eq_ok_iff _ _).mpr ⟨rfl, show term.coefficient.exponent < 2 ^ 64 by omega⟩
+    unfold parseTermWith
+    rw [split_rendered_wire_term]
+    simp only [wireTermFields, numerator, exponent, coefficient, scale, bind, Except.bind]
+    exact (validateWireTerm_eq_ok_iff _ _ _).mpr ⟨by cases term; rfl, valid.exponents,
+      valid.phaseCanonical, valid.coefficientCanonical⟩
+
+private def WideReversed (terms : List Term) : Prop :=
+  (∀ term ∈ terms, TermValid term) ∧
+    terms.Pairwise (fun later earlier => phaseOrder earlier.phase later.phase = .lt)
+
+private theorem parseTermsStepWide_canonical (line : String) (input output : List Term)
+    (canonical : WideReversed input) (parsed : parseTermsStepWith wideUnsigned input line = .ok output) :
+    WideReversed output := by
+  unfold parseTermsStepWith at parsed
+  split at parsed
+  · cases parsed
+  · rename_i term actual
+    split at parsed
+    · cases parsed
+    · rename_i accepted
+      cases parsed
+      refine ⟨fun earlier found => ?_, List.pairwise_cons.mpr ⟨?_, canonical.2⟩⟩
+      · rcases List.mem_cons.mp found with rfl | member
+        · exact ((parseTermWide_eq_ok_iff line _).mp actual).2
+        · exact canonical.1 earlier member
+      · cases input with
+        | nil => simp
+        | cons previous tail =>
+          have ordered : phaseOrder previous.phase term.phase = .lt := by
+            simpa [bne_iff_ne] using accepted
+          intro earlier found
+          rcases List.mem_cons.mp found with rfl | member
+          · exact ordered
+          · exact phaseOrder_lt_trans earlier.phase previous.phase term.phase
+              (List.rel_of_pairwise_cons canonical.2 member) ordered
+
+private theorem parseTermsWide_fold_canonical (lines : List String) (input output : List Term)
+    (canonical : WideReversed input)
+    (parsed : lines.foldlM (parseTermsStepWith wideUnsigned) input = .ok output) : WideReversed output := by
+  induction lines generalizing input with
+  | nil =>
+    cases parsed
+    exact canonical
+  | cons line rest ih =>
+    rw [List.foldlM_cons] at parsed
+    cases step : parseTermsStepWith wideUnsigned input line with
+    | error error => simp [step, bind, Except.bind] at parsed
+    | ok next =>
+      simp only [step, bind, Except.bind] at parsed
+      exact ih next (parseTermsStepWide_canonical line input next canonical step) parsed
+
+private theorem parseTermsWide_checked (lines : List String) (terms : List Term)
+    (parsed : parseTermsWith wideUnsigned lines = .ok terms) :
+    (Scalar.mk terms).Canonical ∧ ∀ term ∈ terms, TermValid term := by
+  unfold parseTermsWith at parsed
+  cases folded : lines.foldlM (parseTermsStepWith wideUnsigned) [] with
+  | error error => simp [folded, Except.map] at parsed
+  | ok reversed =>
+    simp only [folded, Except.map] at parsed
+    cases parsed
+    have canonical := parseTermsWide_fold_canonical lines [] reversed (by simp [WideReversed]) folded
+    have valid term (found : term ∈ reversed.reverse) :=
+      canonical.1 term (List.mem_reverse.mp found)
+    exact ⟨⟨fun term found => ⟨(valid term found).phaseCanonical, (valid term found).coefficientCanonical⟩,
+      List.pairwise_reverse.mpr canonical.2⟩, valid⟩
+
+private theorem parseTermsWide_fold_rendered (lines : List String) (input output : List Term)
+    (parsed : lines.foldlM (parseTermsStepWith wideUnsigned) input = .ok output) :
+    output.reverse.map renderWireTerm = input.reverse.map renderWireTerm ++ lines := by
+  induction lines generalizing input with
+  | nil =>
+    cases parsed
+    simp
+  | cons line rest ih =>
+    rw [List.foldlM_cons] at parsed
+    cases one : parseTermWith wideUnsigned line with
+    | error failure => simp [parseTermsStepWith, one, bind, Except.bind] at parsed
+    | ok term =>
+      by_cases disorder : input.head?.any
+          (fun previous => phaseOrder previous.phase term.phase != .lt) = true
+      · simp [parseTermsStepWith, one, disorder, bind, Except.bind] at parsed
+      · simp only [parseTermsStepWith, one, disorder, bind, Except.bind] at parsed
+        have spelling := ((parseTermWide_eq_ok_iff line term).mp one).1
+        rw [ih (term :: input) parsed, List.reverse_cons, List.map_append]
+        simp [spelling]
+
+private theorem parseTermsWide_rendered (lines : List String) (terms : List Term)
+    (parsed : parseTermsWith wideUnsigned lines = .ok terms) :
+    terms.map renderWireTerm = lines := by
+  unfold parseTermsWith at parsed
+  cases folded : lines.foldlM (parseTermsStepWith wideUnsigned) [] with
+  | error failure => simp [folded, Except.map] at parsed
+  | ok reversed =>
+    simp only [folded, Except.map] at parsed
+    cases parsed
+    simpa using parseTermsWide_fold_rendered lines [] reversed folded
+
+private theorem decodeWide_parts (wire : String) (scalar : Scalar)
+    (decoded : decodeWith wideUnsigned wire = .ok scalar) :
+    ∃ lines, decodeLines wire = .ok lines ∧ parseTermsWith wideUnsigned lines = .ok scalar.terms := by
+  cases framing : decodeLines wire with
+  | error failure => simp [decodeWith, framing, bind, Except.bind] at decoded
+  | ok lines =>
+    cases payload : parseTermsWith wideUnsigned lines with
+    | error failure => simp [decodeWith, framing, payload, bind, Except.bind] at decoded
+    | ok terms =>
+      have result : Scalar.mk terms = scalar := by
+        simpa [decodeWith, framing, payload, bind, Except.bind, pure, Except.pure] using decoded
+      subst scalar
+      exact ⟨lines, rfl, payload⟩
+
+private theorem decodeLines_size (wire : String) (lines : List String)
+    (framed : decodeLines wire = .ok lines) : wire.utf8ByteSize ≤ maxWireBytes := by
+  unfold decodeLines at framed
+  split at framed
+  · cases framed
+  · exact Nat.le_of_not_gt ‹_›
+
+private theorem encode_of_decodeWide (wire : String) (scalar : Scalar)
+    (decoded : decodeWith wideUnsigned wire = .ok scalar) : encode scalar = wire := by
+  obtain ⟨lines, framing, payload⟩ := decodeWide_parts wire scalar decoded
+  have rendered := parseTermsWide_rendered lines scalar.terms payload
+  have lengthEq : scalar.terms.length = lines.length := by
+    simpa using congrArg List.length rendered
+  simp only [encode, wireFields, join_wire_lines]
+  rw [lengthEq, rendered]
+  exact (decodeLines_rendered wire lines framing).1.symm
+
+/-- Accepted wide bytes are exactly the encoding of the decoded scalar. -/
+theorem encodeBytes_of_decodeWideBytes (wire : ByteArray) (scalar : Scalar)
+    (decoded : decodeWideBytes wire = .ok scalar) : encodeBytes scalar = wire := by
+  unfold decodeWideBytes at decoded
+  split at decoded
+  · cases decoded
+  · split at decoded
+    · rename_i text utf8
+      have exactBytes : text.toUTF8 = wire := by
+        unfold String.fromUTF8? at utf8
+        split at utf8
+        · rw [← Option.some.inj utf8]
+          rfl
+        · cases utf8
+      rw [encodeBytes, encode_of_decodeWide text scalar decoded, exactBytes]
+    · cases decoded
+
+private theorem parseTermsWide_fold_encoded (terms input : List Term)
+    (valid : ∀ term ∈ terms, TermValid term)
+    (ordered : (input.reverse ++ terms).Pairwise (fun a b => phaseOrder a.phase b.phase = .lt)) :
+    (terms.map renderWireTerm).foldlM (parseTermsStepWith wideUnsigned) input =
+      .ok (terms.reverse ++ input) := by
+  induction terms generalizing input with
+  | nil => rfl
+  | cons term rest ih =>
+    have rendered : parseTermWith wideUnsigned (renderWireTerm term) = .ok term :=
+      (parseTermWide_eq_ok_iff _ _).mpr ⟨rfl, valid term (by simp)⟩
+    have step : parseTermsStepWith wideUnsigned input (renderWireTerm term) = .ok (term :: input) := by
+      cases input with
+      | nil => simp [parseTermsStepWith, rendered]
+      | cons previous tail =>
+        have before := (List.pairwise_append.mp ordered).2.2 previous (by simp) term (by simp)
+        simp [parseTermsStepWith, rendered, before]
+    have nextOrdered : ((term :: input).reverse ++ rest).Pairwise
+        (fun a b => phaseOrder a.phase b.phase = .lt) := by
+      simpa using ordered
+    have folded := ih (term :: input)
+      (fun later member => valid later (List.mem_cons_of_mem term member)) nextOrdered
+    simp only [List.map_cons, List.foldlM_cons, step, bind, Except.bind, folded, List.reverse_cons,
+      List.append_assoc, List.singleton_append]
+
+private theorem parseTermsWide_encoded (scalar : Scalar)
+    (valid : ∀ term ∈ scalar.terms, TermValid term)
+    (canonical : scalar.Canonical) :
+    parseTermsWith wideUnsigned (scalar.terms.map renderWireTerm) = .ok scalar.terms := by
+  have ordered : (([] : List Term).reverse ++ scalar.terms).Pairwise
+      (fun a b => phaseOrder a.phase b.phase = .lt) := by
+    simpa using canonical.2
+  simp [parseTermsWith, parseTermsWide_fold_encoded scalar.terms [] valid ordered, Except.map]
+
+-- Copy of `decodeLines_encoded` with the byte bound as a hypothesis: wide keys can exceed it.
+private theorem decodeLines_encoded_of_size (scalar : Scalar) (capacity : scalar.terms.length ≤ maxTerms)
+    (size : (encode scalar).utf8ByteSize ≤ maxWireBytes) :
+    decodeLines (encode scalar) = .ok (scalar.terms.map renderWireTerm) := by
+  have bytes := Nat.not_lt_of_ge size
+  have countFits : scalar.terms.length < 2 ^ 64 := by
+    have bound : scalar.terms.length ≤ 4096 := capacity
+    omega
+  have count := (unsigned_eq_ok_iff _ scalar.terms.length).mpr ⟨rfl, countFits⟩
+  have encoded : encode scalar =
+      String.intercalate (String.singleton '\n') (wireFields scalar) ++ String.singleton '\n' :=
+    join_wire_lines wireVersion _
+  have ending : (encode scalar).endsWith '\n' = true := by
+    rw [encoded]
+    exact wire_endsWith_singleton _ _
+  unfold decodeLines
+  rw [split_encoded_body]
+  simp only [bytes, ite_false, ending, Bool.not_true, Bool.false_eq_true, wireFields,
+    bne_self_eq_false, count, Except.bind, Nat.not_lt_of_ge capacity, List.length_map]
+
+/-- Wide text acceptance is exactly the canonical rendering of a scalar in the wide profile
+whose rendering fits the byte limit. -/
+theorem decodeWith_wideUnsigned_eq_ok_iff (wire : String) (scalar : Scalar) :
+    decodeWith wideUnsigned wire = .ok scalar ↔
+      wire = encode scalar ∧ (encode scalar).utf8ByteSize ≤ 256 * 1024 ∧ scalar.terms.length ≤ maxTerms ∧
+        scalar.Canonical ∧ ∀ term ∈ scalar.terms, TermValid term := by
+  constructor
+  · intro decoded
+    obtain ⟨lines, framing, payload⟩ := decodeWide_parts wire scalar decoded
+    have rendered := parseTermsWide_rendered lines scalar.terms payload
+    have lengthEq : scalar.terms.length = lines.length := by
+      simpa using congrArg List.length rendered
+    obtain ⟨canonical, valid⟩ := parseTermsWide_checked lines scalar.terms payload
+    have same := encode_of_decodeWide wire scalar decoded
+    have size := decodeLines_size wire lines framing
+    exact ⟨same.symm, same ▸ size,
+      lengthEq.symm ▸ (decodeLines_rendered wire lines framing).2, by simpa using canonical, valid⟩
+  · rintro ⟨rfl, size, capacity, canonical, valid⟩
+    have framing := decodeLines_encoded_of_size scalar capacity size
+    have payload := parseTermsWide_encoded scalar valid canonical
+    cases scalar
+    simp only [decodeWith, framing, payload, bind, Except.bind, pure, Except.pure]
+
+/-- Wide byte acceptance is exactly the canonical encoding of a scalar in the wide profile
+whose encoding fits the byte limit. -/
+theorem decodeWideBytes_eq_ok_iff (wire : ByteArray) (scalar : Scalar) :
+    decodeWideBytes wire = .ok scalar ↔
+      wire = encodeBytes scalar ∧ (encodeBytes scalar).size ≤ 256 * 1024 ∧ scalar.terms.length ≤ maxTerms ∧
+        scalar.Canonical ∧ ∀ term ∈ scalar.terms, TermValid term := by
+  have utf8 (text : String) : String.fromUTF8? text.toUTF8 = some text := by
+    simp only [String.toUTF8_eq_toByteArray, String.fromUTF8?]
+    split
+    · cases text
+      rfl
+    · exact False.elim (‹¬ _› text.isValidUTF8)
+  constructor
+  · intro decoded
+    have bytes := encodeBytes_of_decodeWideBytes wire scalar decoded
+    unfold decodeWideBytes at decoded
+    split at decoded
+    · cases decoded
+    · rename_i within
+      split at decoded
+      · rename_i text _
+        obtain ⟨_, _, capacity, canonical, valid⟩ :=
+          (decodeWith_wideUnsigned_eq_ok_iff text scalar).mp decoded
+        exact ⟨bytes.symm, bytes ▸ Nat.le_of_not_gt within, capacity, canonical, valid⟩
+      · cases decoded
+  · rintro ⟨rfl, size, capacity, canonical, valid⟩
+    unfold decodeWideBytes
+    split
+    · exact False.elim ((Nat.not_lt.mpr size) ‹_ < _›)
+    · have parsed : String.fromUTF8? (encodeBytes scalar) = some (encode scalar) := utf8 _
+      rw [parsed]
+      exact (decodeWith_wideUnsigned_eq_ok_iff _ _).mpr ⟨rfl, size, capacity, canonical, valid⟩
+
+/-- An accepted wide message is the exact byte encoding of a canonical scalar in the wide profile. -/
+theorem decodeWideBytes_sound (wire : ByteArray) (scalar : Scalar)
+    (decoded : decodeWideBytes wire = .ok scalar) :
+    encodeBytes scalar = wire ∧ scalar.terms.length ≤ maxTerms ∧ scalar.Canonical ∧
+      ∀ term ∈ scalar.terms, TermValid term := by
+  obtain ⟨same, _, capacity, canonical, valid⟩ := (decodeWideBytes_eq_ok_iff wire scalar).mp decoded
+  exact ⟨same.symm, capacity, canonical, valid⟩
+
+/-- Every scalar in the wide profile whose encoding fits the byte limit decodes from that encoding. -/
+theorem decodeWideBytes_encodeBytes (scalar : Scalar) (bytes : (encodeBytes scalar).size ≤ 256 * 1024)
+    (capacity : scalar.terms.length ≤ maxTerms) (valid : ∀ term ∈ scalar.terms, TermValid term)
+    (canonical : scalar.Canonical) : decodeWideBytes (encodeBytes scalar) = .ok scalar :=
+  (decodeWideBytes_eq_ok_iff _ _).mpr ⟨rfl, bytes, capacity, canonical, valid⟩
+
+/-- The wide text decoder refuses oversized input with `capacity` before reading any field. -/
+theorem decodeWith_refuses_oversized (readPhase : String → Except Error Nat) (wire : String)
+    (oversized : 256 * 1024 < wire.utf8ByteSize) : decodeWith readPhase wire = .error .capacity := by
+  have limit : maxWireBytes < wire.utf8ByteSize := oversized
+  simp [decodeWith, decodeLines, limit, bind, Except.bind] <;> rfl
+
+/-- The wide byte decoder refuses oversized input with `capacity` before UTF-8 and fields. -/
+theorem decodeWideBytes_refuses_oversized (wire : ByteArray) (oversized : 256 * 1024 < wire.size) :
+    decodeWideBytes wire = .error .capacity := by
+  have limit : wire.size > maxWireBytes := oversized
+  simp only [decodeWideBytes, limit, ite_true]
+
+#print axioms checkedTerms_terms
+#print axioms checkedTerms_canonical
+#print axioms wireTermValid_iff
+#print axioms checkedTerms_valid
+#print axioms parseTermWith_unsigned
+#print axioms decodeWith_unsigned
+#print axioms wideUnsigned_eq_ok_iff
+#print axioms wideUnsigned_ne_capacity
+#print axioms decodeWith_wide_of_word
+#print axioms decodeWideBytes_eq_decodeBytes
+#print axioms decodeWideBytes_of_decodeBytes
+#print axioms decodeBytes_capacity_of_wide
+#print axioms encodeBytes_of_decodeWideBytes
+#print axioms decodeWith_wideUnsigned_eq_ok_iff
+#print axioms decodeWideBytes_eq_ok_iff
+#print axioms decodeWideBytes_sound
+#print axioms decodeWideBytes_encodeBytes
+#print axioms decodeWith_refuses_oversized
+#print axioms decodeWideBytes_refuses_oversized
+
+end Wide
+
 end QleisliKernel.RInfScalar

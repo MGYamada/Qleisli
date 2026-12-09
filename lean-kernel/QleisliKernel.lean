@@ -4,6 +4,8 @@ import QleisliKernel.Raw.BranchFunction
 import QleisliKernel.PhaseWord
 import QleisliKernel.Exact
 import QleisliKernel.RInfScalar
+import QleisliKernel.RInfScalar.WidePhase
+import QleisliKernel.RInfScalar.PhaseComputation
 import QleisliKernel.ExactCapacity
 import QleisliKernel.ExactMatrix
 import QleisliKernel.Finite

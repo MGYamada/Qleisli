@@ -38,6 +38,38 @@ Run the candidate proof and conformance checks with
 `bash research/rinf-scalar-proof/check-wide-wire.sh`.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
+The production namespace `QleisliKernel.RInfScalar.Wide` adds `checkedTerms`,
+a checked constructor for the production `Scalar`, and `decodeWideBytes` to
+[RInfScalar.lean](QleisliKernel/RInfScalar.lean). The wide reader shares the
+word reader's framing, field readers and row checks, except that
+`wideUnsigned` reads the phase numerator at any width. Lean proves that
+`wideUnsigned` accepts exactly the printed natural numbers
+(`wideUnsigned_eq_ok_iff`). `decodeWideBytes_eq_ok_iff` states that
+`decodeWideBytes` accepts exactly the `encodeBytes` output of a canonical
+scalar with at most 4,096 terms, exponents through 1,000,000 and `i64`
+coefficient numerators, provided that this output fits in 256 KiB. The byte
+bound is an explicit condition because wide keys can make the encoding exceed
+256 KiB: a single key of more than 262,144 decimal digits, or many terms with
+moderately wide keys. Input over 256 KiB is refused with the capacity error
+before any field is read (`decodeWideBytes_refuses_oversized`), and
+`wideUnsigned` itself never returns that error (`wideUnsigned_ne_capacity`).
+Whenever the word reader does not return the capacity error, the wide reader
+returns the same value or refusal (`decodeWideBytes_eq_decodeBytes`), so
+every word acceptance is kept (`decodeWideBytes_of_decodeBytes`). The word
+reader refuses with the capacity error every message that the wide reader
+accepts with a key of at least `2^64` (`decodeBytes_capacity_of_wide`).
+[WidePhase.lean](QleisliKernel/RInfScalar/WidePhase.lean) ports the candidate
+phase construction, conjugation and multiplication to the production types.
+[PhaseComputation.lean](QleisliKernel/RInfScalar/PhaseComputation.lean)
+recomputes a requested phase and accepts a proposal only when its bytes decode
+to the recomputed terms, so an accepted proposal is the exact encoding. Lean
+also proves that the exact encoding is accepted when it fits in 256 KiB. No
+checker route calls this library yet; a later #823 change wires it to R∞
+membership (tag 1) and the phase-computation obligation (tag 3) of the
+coefficient check. The lean-kernel CI check runs the
+[wide conformance fixture](../tests/fixtures/rinf_scalar/WideConformance.lean).
+[#823](https://github.com/MGYamada/Qleisli/issues/823)
+
 The candidate `WidePhase` module constructs a unit scalar from an exact signed
 dyadic coordinate. Its binary search bounds divisibility probes by the input
 magnitude and cancels exactly the available powers of two. The reduced

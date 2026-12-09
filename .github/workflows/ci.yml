@@ -19,6 +19,9 @@ on:
       paired_rehearsal_commit:
         description: Rehearse the unsigned Linux and macOS packages at this exact commit
         type: string
+      aeneas_word_replay_commit:
+        description: Replay the Aeneas word extraction on Linux x86_64 at this exact commit
+        type: string
 
 permissions:
   contents: read
@@ -212,6 +215,7 @@ jobs:
         working-directory: lean-kernel
         run: |
           scalar="tests/fixtures/rinf_scalar/Conformance.lean"
+          wide="tests/fixtures/rinf_scalar/WideConformance.lean"
           producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
           fixture="../tests/fixtures/source_evidence_v031"
           product_version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
@@ -227,6 +231,7 @@ jobs:
             *) printf 'Missing source-evidence diagnostic fixture for Qleisli %s\n' "$product_version" >&2; exit 1 ;;
           esac
           lake env lean -DwarningAsError=true --run "../$scalar"
+          lake env lean -DwarningAsError=true --run "../$wide"
           lake env lean -DwarningAsError=true --run "../$producer" "$fixture" | cmp - "$fixture/refusal.txt"
           bash ../research/rinf-scalar-proof/check-wide-wire.sh
         shell: bash
@@ -327,6 +332,43 @@ jobs:
         uses: ./.github/actions/macos-paired-rehearsal
         with:
           target: ${{ matrix.target }}
+
+  aeneas-word-replay:
+    if: >-
+      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&
+      inputs.aeneas_word_replay_commit != ''
+    name: Replay the Aeneas word extraction
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the selected source commit
+        env:
+          EXPECTED_COMMIT: ${{ inputs.aeneas_word_replay_commit }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+        shell: bash
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+        with:
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+          build: 'false'
+          test: 'false'
+      - name: Replay the pinned Charon and Aeneas word extraction and proofs
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/aeneas-word-replay"
+          bash research/rinf-scalar-proof/run-local.sh 2>&1 | tee "$RUNNER_TEMP/aeneas-word-replay/replay.log"
+      - name: Retain the replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aeneas-word-replay-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aeneas-word-replay/
+          if-no-files-found: error
 
   deploy-pages:
     if: >-

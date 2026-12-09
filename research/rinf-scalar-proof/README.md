@@ -23,6 +23,9 @@ bash research/rinf-scalar-proof/check.sh
 
 On Linux x86_64, `bash scripts/validate_local.sh scalar` prepares the pinned
 tools, verifies the Aeneas archive digest and runs the experiment locally.
+To replay `run-local.sh` on a hosted Ubuntu 24.04 runner, dispatch `ci.yml`
+from a ref whose head is the commit, with `aeneas_word_replay_commit` set to its
+full ID.
 The hosted kernel check exercises the Mathlib-free production scalar.
 
 The script records the checkout, source blob IDs and tool versions. It extracts
