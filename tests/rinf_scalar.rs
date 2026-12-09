@@ -198,6 +198,38 @@ fn legacy_phase_corpus_preserves_exact_operations() {
     }
 }
 
+// Advisory mirror only: Rust is not an acceptance authority, and Lean remains
+// the sole acceptance authority for the legacy gate constants (#458). This
+// pins the Rust legacy table against the canonical sparse constructors.
+#[test]
+fn legacy_gate_constants_equal_canonical_sparse_constructions() {
+    for k in -16..=16 {
+        assert_eq!(
+            SparseScalar::checked_phase(i128::from(k), 3)
+                .unwrap()
+                .checked_to_legacy(),
+            Ok(Some(Exact::phase(k))),
+            "eighth-turn phase {k}"
+        );
+    }
+    let half = |phase_numerator, coefficient_numerator| RawTerm {
+        phase_numerator,
+        phase_exponent: 3,
+        coefficient_numerator,
+        coefficient_exponent: 1,
+    };
+    let hadamard = SparseScalar::checked_from_legacy(Exact::inv_sqrt2()).unwrap();
+    assert_eq!(
+        hadamard.encode(),
+        "rinfty-sparse-v1\n2\n1 3 1 1\n3 3 -1 1\n"
+    );
+    assert_eq!(
+        SparseScalar::checked_normalize(&[half(1, 1), half(3, -1)]),
+        Ok(Some(hadamard.clone()))
+    );
+    assert_eq!(hadamard.checked_to_legacy(), Ok(Some(Exact::inv_sqrt2())));
+}
+
 #[test]
 fn legacy_bridge_checks_capacity_after_normalization() {
     let reduced = Exact::new([2, 0, 0, 0], 127).unwrap();

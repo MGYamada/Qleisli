@@ -35,6 +35,16 @@ development milestones from the scope of their evidence.
   mixed-install refusal (#700).
 - Document the aligned Qleisli/qlirgo product versions through v0.4.4 and
   the `R_infty` wire profiles of a pairing in the Book (#700).
+- Replay in-profile `zeta8-dyadic-v1` boundary coefficients, including the
+  `b = d = 2^62` sparse capacity witness, and require both readers to refuse
+  them only at exact comparison (#458).
+- Specify the versioned `zeta8-dyadic-v1` matrix reader, its u64-bounded
+  naturals and its typed refusals, and identify the R8 carrier as the
+  level-3 fragment R₃ (#458).
+- Record a snapshot inventory of the active legacy four-coordinate scalar
+  paths and constant tables, and of those on the sparse carrier (#458).
+- Check in an advisory Rust test that the legacy eighth-root phases and
+  Hadamard coefficient equal their canonical sparse constructions (#458).
 - Evaluate checked wide adjoints from the original signed phase after
   verifying the canonical GMP proposal (#823).
 - Retain the original source token of an uncovered Qmatch Meaning obligation

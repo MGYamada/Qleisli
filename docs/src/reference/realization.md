@@ -554,8 +554,11 @@ The request has exactly these fields:
 Rules:
 
 - Ports and matrices use the native pure-leaf request encodings.
-- The exact finite-matrix carrier is R8. The profile adds no arbitrary-angle
-  syntax and no coefficient extension.
+- The exact finite-matrix carrier is R8, the four-coordinate
+  [`zeta8-dyadic-v1`](execution-view.md#the-zeta8-dyadic-v1-matrix-reader)
+  domain. R8 is the level-3 fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the
+  canonical cyclotomic carrier. The profile identifiers keep their R8 names.
+  The profile adds no arbitrary-angle syntax and no coefficient extension.
 - The comparison refuses a malformed or open budget, a false body matrix, and
   insufficient arithmetic or work capacity.
 - Hidden observation, reset or discard must not acquire a pure label through
@@ -1485,6 +1488,9 @@ Rules:
   to its profile. It includes the required workspace and routing.
 - An exponent, an operation name or a normalized phase word supplies no bound
   for a different target and no optimal cost claim.
+- A T count is a resource of a Clifford+T realization profile and of its
+  actual emitted word. Membership of a coefficient or a matrix in R₃ supplies
+  no T count, gate synthesis or workspace contract.
 
 ## Small obstruction examples
 

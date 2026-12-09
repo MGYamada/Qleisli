@@ -319,3 +319,126 @@ domain before returning an immutable scalar decision. Malformed wires,
 domain mismatches and unequal inclusion candidates fail before a decision
 can be issued. Program admission continues to require its complete IR and
 request checks. [Issue #309](https://github.com/MGYamada/Qleisli/issues/309)
+
+## Active legacy scalar inventory
+
+This inventory is a snapshot of the source tree at commit `3f4199d8e`. It
+was produced by searching the source, and later commits can change it.
+The Lean lists match `Exact\.Scalar\.(add|mul|neg|conjugate|phase)\b` and
+`Exact\.Matrix\.(compose|tensor|adjoint|isometry)(Work)?\b` in `.lean` files
+outside `.lake`, `QleisliKernel/Tests/` and `Tests.lean`.
+These lists name the modules that call the legacy four-coordinate arithmetic
+`a + b√2 + i(c + d√2)`. That carrier is the level-3 fragment R₃ = D[ζ₈],
+with D = ℤ[1/2], of the canonical carrier. A call-site search cannot find
+constants built as literal coordinates, so a separate paragraph lists the
+legacy constant tables. The inventory is cleanup evidence for
+[#458](https://github.com/MGYamada/Qleisli/issues/458). It is not a check and
+admits nothing.
+
+The legacy arithmetic and its exact-work accounting are defined in
+`QleisliKernel/Exact.lean`, `ExactMatrix.lean`, `ExactSparse.lean`,
+`ExactCapacity.lean` and `WorkLimit.lean`. `Protocol/FiniteCodec.lean`
+reads the `zeta8-dyadic-v1` matrix wire into that representation.
+
+Lean modules outside the test tree that call `Exact.Scalar.add`, `mul`, `neg`,
+`conjugate` or `phase` (14):
+
+- `Protocol/HierarchicalFinite.lean`
+- `QleisliKernel/Engineering/Pure.lean`
+- `QleisliKernel/Finite.lean`
+- `QleisliKernel/FiniteRestriction/Contributions.lean` and `Vector.lean`
+- `QleisliKernel/Qirf/StructuralXor.lean`
+- `QleisliKernel/Raw/Coefficient.lean`, `Instrument.lean`,
+  `InstrumentEquality.lean`, `ProtectedEvaluation.lean` and
+  `StreamedInstrument.lean`
+- `QleisliKernel/SourceTypes/PhaseCoefficient.lean`
+- `QleisliKernel/Target/CanonicalOpenQasmGates.lean` and `Routing.lean`
+
+Lean modules outside the test tree that call `Exact.Matrix.compose`,
+`tensor`, `adjoint` or `isometry`, or their `Work` forms (25):
+
+- `QleisliKernel/CodeSpace.lean`, `Finite.lean` and `FiniteCarrier.lean`
+- `QleisliKernel/FiniteRestriction/Check.lean`
+- `QleisliKernel/Hierarchical/ControlAccess.lean`
+- `QleisliKernel/Qirf/Carrier.lean`, `EngineeringOpenQasmGate.lean`,
+  `EngineeringPureTensor.lean`, `NominalSector.lean`,
+  `OperationIRMeaning.lean`, `PureLeaf.lean`, `PureProviderSubject.lean`,
+  `RuntimeComputedUse.lean`, `RuntimeForestCode.lean`,
+  `RuntimeMaterialization.lean`, `RuntimeTransformAction.lean`,
+  `SectorArm.lean` and `SourceMeaningAction.lean`
+- `QleisliKernel/Raw/BranchFunction.lean`, `Finite.lean`, `Instrument.lean`,
+  `ProtectedEvaluation.lean` and `Workspace.lean`
+- `QleisliKernel/Target/CanonicalOpenQasmPlacement.lean` and
+  `CanonicalOpenQasmWorkspace.lean`
+
+These legacy constant tables build Clifford+T constants as literal
+coordinates. Checks multiply by these constants or compare against them with
+exact equality:
+
+- `QleisliKernel/Semantics/PrimitiveOperator.lean` defines `halfRoot`,
+  `negativeHalfRoot` and the eighth-root `phase` table. It builds the H,
+  phase and global eighth phase matrices from them.
+  `QleisliKernel/Qirf/RuntimePrimitiveAction.lean` requires a reconstructed
+  logical action to equal one of these matrices. `RuntimePureBody.lean` and
+  `RuntimeStaticPrimitive.lean` call that check, and
+  `RuntimePrimitiveSource.lean` retains its result. `OperationIRMeaning.lean`,
+  `RuntimeComputedUse.lean` and `SourceMeaningOrdinary.lean` in the same
+  directory read the same table.
+- `QleisliKernel/Finite.lean` defines `Finite.halfRoot`. `Finite.contributions`,
+  `QleisliKernel/Raw/ProtectedEvaluation.lean` and the fixed Hadamard check
+  in `Protocol/HierarchicalFinite.lean` scale by it.
+- `QleisliKernel/Target/CanonicalOpenQasmGates.lean` builds its expected H
+  matrix from a literal root-half constant.
+- `QleisliKernel/Semantics/Exact.lean` defines the legacy `Coefficient`,
+  `Scalar` and `Matrix` data and the constants `Scalar.zero` and `Scalar.one`.
+
+The `+R_3`, `+R_infty` and `+R_3-inclusion` finite selectors in
+`Protocol/VerificationRequest.lean` label these same legacy checks. Each
+selection carries a proof that its domain admits every legacy scalar. The
+selectors do not reroute the arithmetic through the sparse carrier.
+
+These paths already compute on the canonical sparse carrier:
+
+- `QleisliKernel/RInfScalar.lean` defines the carrier and the checked
+  conversion `checkedFromLegacy`.
+- `QleisliKernel/CoefficientParadigm.lean` and
+  `Protocol/ExecutionView/CheckedCoefficient.lean` admit sparse coefficient
+  wires and check R₃ inclusion.
+- `QleisliKernel/Hierarchical/SparseControlAccess.lean` converts each finite
+  leaf with `checkedFromLegacy` and combines coefficients with sparse
+  arithmetic. The leaves themselves are still read and reconstructed with
+  the legacy arithmetic.
+- `Protocol/ExecutionView/CheckedHierarchyCoefficient.lean` builds structural
+  phases with `RInfScalar.checkedPhase`.
+
+Rust is not an acceptance authority, but its host paths also use the legacy
+representation. `src/contract/exact.rs` defines the legacy `Exact`, `Matrix`
+and `Budget` types. Seventy-one other files under `src/` import that module
+through `contract::exact`, a `contract::{…}` group or, inside `src/contract/`,
+`super::exact` or a relative `exact::` path. `src/exact_scalar.rs` is the
+sparse carrier and imports `Exact` only for its legacy conversion. The other
+54 files outside test modules are:
+
+- `src/analysis.rs`
+- `src/bin/qleisli/source_plan.rs`
+- `src/contract/`: `function.rs`, `instrument.rs`, `meaning.rs`, `mod.rs`
+- `src/frontend/`: `instrument.rs`, `meaning.rs`, `pure.rs`, `raw_splice.rs`
+- `src/frontend/compile/`: `mod.rs`, `operations.rs`, `selected.rs`
+- `src/frontend/compile/lower/`: `computed_phase.rs`, `function_contract.rs`,
+  `quantum_match.rs`, `transforms.rs`, `value.rs`
+- `src/frontend/specialize/`: `elaborate.rs`, `lower.rs`, `meaning.rs`, `raw.rs`
+- `src/frontend/specialize/lower/`: `control_access.rs`, `preservation.rs`,
+  `zero_basis/native_source.rs`
+- `src/frontend/specialize/raw/`: `carrier.rs`, `contracts.rs`, `meanings.rs`,
+  `preservation.rs`, `preservation/access_meaning.rs`, `source_witness.rs`
+- `src/interchange/`: `carrier.rs`, `codec.rs`, `engineering_instrument.rs`,
+  `engineering_openqasm_gate.rs`, `engineering_pure.rs`,
+  `engineering_pure_tensor.rs`, `execution_view/finite.rs`, `finite_leaf.rs`,
+  `finite_matrix.rs`, `hierarchical.rs`, `hierarchical/execution.rs`,
+  `mod.rs`, `native.rs`, `pure_leaf.rs`
+- `src/interchange/native/`: `contracts.rs`, `ordinary_root.rs`, `qmatch.rs`,
+  `reporting.rs`, `runtime_root.rs`
+- `src/interop/`: `profile.rs`, `export/contracts.rs`, `export/normalization.rs`
+- `src/sim/exact_zero.rs`
+
+The remaining 16 are test modules.
