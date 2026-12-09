@@ -84,11 +84,15 @@ class VersionedSite(unittest.TestCase):
                    + f'<a href="{SEARCH}">Search</a><a href="{TRANSFORM}">Transform</a>')
         self.write(api, SEARCH, f'<input id="query"><a href="{TRANSFORM}#decl-qft">std::transform::qft</a>'
                    f'<link rel="stylesheet" href="{ASSETS[0]}"><script src="{ASSETS[1]}"></script>')
-        self.write(api, TRANSFORM, '<h2 id="decl-qft">qft</h2><h2 id="decl-qft2">qft2</h2>'
-                   f'<a href="../../{TRANSFORM_SOURCE}#L24">Source</a>'
-                   f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a>')
-        self.write(api, TRANSFORM_SOURCE, '<span id="L24">pub unitary fn qft</span>')
-        self.write(api, EVIDENCE, '<h2 id="lean-proof">Lean theorem</h2>')
+        self.write(api, TRANSFORM, '<section id="decl-qft"><h2>qft</h2>'
+                   f'<a href="../../{TRANSFORM_SOURCE}#L24">Source</a></section>'
+                   '<section id="decl-qft2"><h2>qft2</h2>'
+                   f'<a href="../../{TRANSFORM_SOURCE}#L44">Source</a>'
+                   f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a></section>')
+        self.write(api, TRANSFORM_SOURCE, '<span id="L24"><span>pub unitary</span> fn qft[const n: Nat]('
+                   '</span><span id="L44"><span>pub unitary</span> fn qft2(</span>')
+        self.write(api, EVIDENCE, '<section id="lean-proof"><h2>Lean theorem</h2>'
+                   f'<a href="{TRANSFORM}#decl-qft2">std::transform::qft2</a></section>')
         for asset in ASSETS:
             self.write(api, asset, "/* qlidoc asset */")
         (site / RECEIPT).unlink()
@@ -141,6 +145,35 @@ class VersionedSite(unittest.TestCase):
         index.write_text(initial)
         self.write(native_dirs, SEARCH, '<input id="query">')
         check(original | {"files": inventory(native, omit=RECEIPT)}, "search is missing")
+
+    def test_native_qft_links_belong_to_their_declarations(self):
+        native = self.native_release()
+        receipt = native / RECEIPT
+        original = json.loads(receipt.read_bytes())
+        api = native / NATIVE_ROOT
+        proof_link = f'<a href="../../{EVIDENCE}#lean-proof">Verification record</a>'
+        cases = (
+            (TRANSFORM, (("#L24", "#L44"),), "qft source link must land on its declaration"),
+            (TRANSFORM, ((proof_link, ""), ("<h2>qft</h2>", f"<h2>qft</h2>{proof_link}")),
+             "qft2 must link to its own Lean verification record"),
+            (EVIDENCE, (("#decl-qft2", "#decl-qft"),), "verification record must link back"),
+            (TRANSFORM_SOURCE, (('<span id="L24">', '<span id="L24"></span><span id="L24">'),),
+             "duplicate qlidoc anchor"),
+        )
+        for name, replacements, failure in cases:
+            with self.subTest(failure=failure):
+                page = api / name
+                before = page.read_text(encoding="utf-8")
+                mutated = before
+                for old, new in replacements:
+                    self.assertIn(old, mutated)
+                    mutated = mutated.replace(old, new, 1)
+                page.write_text(mutated, encoding="utf-8")
+                receipt.unlink()
+                write_json(receipt, original | {"files": inventory(native, omit=RECEIPT)})
+                with self.assertRaisesRegex(PacketError, failure):
+                    check_retained_release(native)
+                page.write_text(before, encoding="utf-8")
 
     def test_main_changes_retain_the_checked_release_bytes(self):
         old_site = self.root / "old-site"

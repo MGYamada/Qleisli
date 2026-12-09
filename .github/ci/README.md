@@ -544,7 +544,8 @@ The version 2 site receipt uses the `stdlib-html` input. The published
 The mixed-site rehearsal reads the published 0.3.1 baseline from the fixed
 Pages commit and verifies its manifest and every retained file. It serves
 the assembled versions together under `/Qleisli/` and checks the native
-search assets, declaration links and source and proof targets, along with
+search assets, the source lines of `qft` and `qft2`, and the reciprocal
+link between `qft2` and its Lean verification record. The same run checks
 the existing 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
 ## Native comparisons (#206)
