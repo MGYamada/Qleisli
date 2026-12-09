@@ -51,6 +51,12 @@ def load_submission(path, expected_route, archive):
     return submission_id(record.get("id"))
 
 
+def notary_identity_args(args):
+    keychain = getattr(args, "keychain", None)
+    selection = ("--keychain", keychain) if keychain else ()
+    return ("--keychain-profile", args.notary_profile, *selection)
+
+
 def submit(args):
     # Reserve the receipt before contacting Apple. A network failure can be
     # ambiguous, so an existing pending receipt never triggers another upload.
@@ -64,7 +70,7 @@ def submit(args):
         record = dict(format=FORMAT, version=1, route=route(args), archive=identity_of(archive), status="pending")
         write_record(record_path, record)
         reply = json_object(run("/usr/bin/xcrun", "notarytool", "submit", archive,
-                                "--keychain-profile", args.notary_profile, "--no-wait",
+                                *notary_identity_args(args), "--no-wait",
                                 "--output-format", "json", timeout=900), "Apple submission")
         record.update(status="submitted", id=submission_id(reply.get("id")))
         result = root / "submission.json"
@@ -73,10 +79,10 @@ def submit(args):
         return record
 
 
-def accepted_submission(id_, profile, wait_seconds):
-    args = ["--timeout", f"{wait_seconds}s", "--output-format", "json"]
-    reply = json_object(run("/usr/bin/xcrun", "notarytool", "wait", id_, "--keychain-profile",
-                            profile, *args, timeout=wait_seconds + 30), "Apple notarization result")
+def accepted_submission(id_, args):
+    reply = json_object(run("/usr/bin/xcrun", "notarytool", "wait", id_, *notary_identity_args(args),
+                            "--timeout", f"{args.wait_seconds}s", "--output-format", "json",
+                            timeout=args.wait_seconds + 30), "Apple notarization result")
     require(reply.get("id") == id_ and reply.get("status") == "Accepted",
             f"Apple did not accept submission {id_}: {reply.get('status', 'missing status')}")
     return reply
@@ -92,7 +98,7 @@ def finish(args):
         checked_copy(args.archive, args.sha256, archive)
         submitted = identity_of(archive)
         id_ = load_submission(args.submission, route(args), submitted)
-        accepted_submission(id_, args.notary_profile, args.wait_seconds)
+        accepted_submission(id_, args)
         run("/usr/bin/xcrun", "stapler", "staple", archive)
         run("/usr/bin/xcrun", "stapler", "validate", archive)
         verify_gatekeeper(archive)
@@ -142,6 +148,7 @@ def main():
         command.add_argument("--sha256", required=True)
     for command in (upload, staple):
         command.add_argument("--notary-profile", required=True)
+        command.add_argument("--keychain", type=Path)
         command.add_argument("--submission", required=True, type=Path)
     staple.add_argument("--output", required=True, type=Path)
     staple.add_argument("--wait-seconds", type=int, default=300)

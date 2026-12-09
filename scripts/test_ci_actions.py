@@ -56,7 +56,7 @@ class CIActions(unittest.TestCase):
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
-                         ['ci.yml', 'macos-signing-readiness.yml'])
+                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -100,15 +100,38 @@ class CIActions(unittest.TestCase):
         policy_guard = ("    if: github.repository == 'MGYamada/Qleisli' && "
                         "github.ref == 'refs/heads/main' && github.ref_protected\n")
         self.assertIn(policy_guard, policy)
-        self.assertIn('.can_admins_bypass == false', policy)
-        self.assertIn('"required_reviewers"', policy)
-        self.assertIn('{name: "main", type: "branch"}', policy)
+        self.assertIn('run: bash scripts/check_macos_signing_environment.sh', policy)
+        rules = (ROOT / 'scripts/check_macos_signing_environment.sh').read_text()
+        self.assertIn('.can_admins_bypass == false', rules)
+        self.assertIn('"required_reviewers"', rules)
+        self.assertIn('{name: "main", type: "branch"}', rules)
         self.assertNotIn('secrets.', policy)
         self.assertIn('    needs: check-environment\n', credentials)
         self.assertIn('    environment: macos-release-signing\n', credentials)
         self.assertIn('          persist-credentials: false\n', credentials)
         self.assertIn('run: python3 scripts/check_macos_signing_credentials.py', credentials)
         self.assertNotIn('continue-on-error:', workflow)
+
+    def test_macos_signing_rehearsal_checks_source_and_cannot_resubmit_on_rerun(self):
+        workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n', 1)
+        triggers = header.split('\non:\n', 1)[1].split('\n\n', 1)[0]
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', triggers), ['workflow_dispatch'])
+        preflight, protected = jobs.split('\n  sign-and-notarize:\n', 1)
+        self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", preflight)
+        self.assertIn('scripts/check_macos_signing_environment.sh', preflight)
+        self.assertIn('git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"', preflight)
+        self.assertNotIn('secrets.', preflight)
+        self.assertIn('    needs: select-unsigned\n', protected)
+        self.assertIn("    if: github.run_attempt == '1'\n", protected)
+        self.assertIn('    environment: macos-release-signing\n', protected)
+        positions = [protected.index(step) for step in (
+            'stage_github_macos_signing_input.py stage', 'sign-checker --work',
+            'QLEISLI_PACKAGED_KERNEL_SHA256', 'sign-product --work', 'notarize --work',
+        )]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(re.findall(r'(?m)^          path: (.+)$', protected),
+                         ['${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')

@@ -11,10 +11,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool
+from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool, temporary_credentials
 from check_ratification_packet import PacketError
 from notarize_macos_package import finish, load_submission, route, submit
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
+from stage_github_macos_signing_input import API, read_component, select_artifact
 
 TEAM = "TESTTEAM01"
 ID = "f1cd10c4-a220-4146-8845-eb1fb38d55aa"
@@ -33,7 +34,10 @@ class NotarizationTests(unittest.TestCase):
         self.enterContext(patch("notarize_macos_package.verify_gatekeeper"))
 
     def test_timeout_resumes_same_submission_and_preserves_signed_bytes(self):
+        self.args.keychain = self.root / "notary.keychain-db"
+
         def submit_reply(*command, **options):
+            self.assertEqual(command[command.index("--keychain") + 1], self.args.keychain)
             pending = json.loads(self.args.submission.read_bytes())
             self.assertEqual(pending["status"], "pending")
             self.assertIn("--no-wait", command)
@@ -56,6 +60,7 @@ class NotarizationTests(unittest.TestCase):
         def finish_reply(*command, **options):
             if command[1:3] == ("notarytool", "wait"):
                 self.assertEqual(command[3], ID)
+                self.assertEqual(command[command.index("--keychain") + 1], self.args.keychain)
                 return json.dumps({"id": ID, "status": "Accepted"}).encode()
             if command[1:3] == ("stapler", "staple"):
                 command[3].write_bytes(b"signed package with ticket")
@@ -198,12 +203,73 @@ class RunnerCredentialTests(unittest.TestCase):
         self.assertEqual(self.commands[-1][1], "delete-keychain")
         self.assertFalse(self.keychain.parent.exists())
 
+    def test_signing_stage_only_imports_requested_identity(self):
+        categories = ("Application",)
+        inputs = read_inputs(self.inputs, categories=categories, notary=False)
+        self.assertEqual(set(inputs), {"APPLE_TEAM_ID", "APPLE_APPLICATION_IDENTITY",
+                                       "DEVELOPER_ID_APPLICATION_P12_BASE64", "DEVELOPER_ID_APPLICATION_P12_PASSWORD"})
+        with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
+            with temporary_credentials(inputs, categories=categories, notary=False, signing=True) as keychain:
+                self.assertEqual(list(keychain.parent.iterdir()), [keychain])
+        self.assertEqual([command[1] for command in self.commands],
+                         ["create-keychain", "set-keychain-settings", "unlock-keychain",
+                          "import", "find-identity", "set-key-partition-list", "delete-keychain"])
+        self.assertFalse(self.keychain.parent.exists())
+
     def test_tool_failure_keeps_arguments_and_output_out_of_diagnostic(self):
         failed = subprocess.CompletedProcess([], 9, "private stdout", "private stderr")
         with patch("check_macos_signing_credentials.subprocess.run", return_value=failed):
             with self.assertRaises(PacketError) as raised:
                 run_tool("Authentication", "example", "private argument")
         self.assertEqual(str(raised.exception), "Authentication failed (exit 9)")
+
+
+class HostedSigningInputTests(unittest.TestCase):
+    def setUp(self):
+        self.source = "a" * 40
+        self.digest = "b" * 64
+        self.target = "x86_64-apple-darwin"
+        self.routes = {
+            f"{API}/runs/32/attempts/2": dict(
+                id=32, run_attempt=2, head_sha=self.source, head_branch="main", event="workflow_dispatch",
+                path=".github/workflows/ci.yml", head_repository=dict(full_name="MGYamada/Qleisli"),
+                status="completed", conclusion="success",
+            ),
+            f"{API}/runs/32/attempts/2/jobs?per_page=100": dict(jobs=[
+                dict(name=f"Rehearse unsigned package ({self.target})", status="completed", conclusion="success"),
+            ]),
+            f"{API}/runs/32/artifacts?name=development-macos-pair-{self.target}-{self.source}-2&per_page=100":
+                dict(artifacts=[dict(
+                    id=19, name=f"development-macos-pair-{self.target}-{self.source}-2",
+                    expired=False, size_in_bytes=40, digest=f"sha256:{self.digest}",
+                    workflow_run=dict(id=32, head_sha=self.source),
+                )]),
+        }
+
+    def select(self, digest=None):
+        return select_artifact(self.source, "32", "2", self.target, digest or self.digest,
+                               api=lambda path: json.dumps(self.routes[path]).encode())
+
+    def test_authenticated_producer_and_artifact_are_bound_to_exact_approval(self):
+        selection = self.select()
+        self.assertEqual(selection["artifact_id"], 19)
+        self.assertEqual(selection["source_commit"], self.source)
+        self.assertEqual(selection["artifact"], dict(size=40, sha256=self.digest))
+        with self.assertRaisesRegex(PacketError, "metadata differs"):
+            self.select("c" * 64)
+        self.routes[f"{API}/runs/32/attempts/2"]["head_branch"] = "unreviewed"
+        with self.assertRaisesRegex(PacketError, "selected main commit"):
+            self.select()
+
+    def test_wrong_digest_stops_before_opening_zip_or_writing_component(self):
+        selection = self.select()
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "unverified.zip"
+            component = Path(directory) / "component.pkg"
+            archive.write_bytes(b"not an archive")
+            with self.assertRaisesRegex(PacketError, "downloaded archive differs"):
+                read_component(archive, selection, component)
+            self.assertFalse(component.exists())
 
 
 if __name__ == "__main__":
