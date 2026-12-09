@@ -5,6 +5,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import base64
 import binascii
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
@@ -14,31 +15,37 @@ import sys
 import tempfile
 
 from check_ratification_packet import PacketError
-from sign_macos_package import require_identity
+from sign_macos_package import require_identity, require_team
 
 SECURITY = "/usr/bin/security"
 XCRUN = "/usr/bin/xcrun"
-INPUT_NAMES = (
-    "APPLE_TEAM_ID",
-    "APPLE_APPLICATION_IDENTITY",
-    "APPLE_INSTALLER_IDENTITY",
-    "DEVELOPER_ID_APPLICATION_P12_BASE64",
-    "DEVELOPER_ID_APPLICATION_P12_PASSWORD",
-    "DEVELOPER_ID_INSTALLER_P12_BASE64",
-    "DEVELOPER_ID_INSTALLER_P12_PASSWORD",
-    "APPLE_NOTARY_KEY_P8_BASE64",
-    "APPLE_NOTARY_KEY_ID",
-    "APPLE_NOTARY_ISSUER_ID",
-)
+IDENTITY_CATEGORIES = ("Application", "Installer")
+NOTARY_PROFILE = "qleisli-actions-notary"
+NOTARY_INPUTS = ("APPLE_NOTARY_KEY_P8_BASE64", "APPLE_NOTARY_KEY_ID", "APPLE_NOTARY_ISSUER_ID")
 
 
-def read_inputs(environ):
-    missing = [name for name in INPUT_NAMES if not environ.get(name)]
+def identity_inputs(category):
+    name = category.upper()
+    return (f"APPLE_{name}_IDENTITY", f"DEVELOPER_ID_{name}_P12_BASE64", f"DEVELOPER_ID_{name}_P12_PASSWORD")
+
+
+INPUT_NAMES = ("APPLE_TEAM_ID", *identity_inputs("Application"), *identity_inputs("Installer"), *NOTARY_INPUTS)
+
+
+def read_inputs(environ, *, categories=IDENTITY_CATEGORIES, notary=True):
+    names = ["APPLE_TEAM_ID"]
+    for category in categories:
+        names.extend(identity_inputs(category))
+    if notary:
+        names.extend(NOTARY_INPUTS)
+    missing = [name for name in names if not environ.get(name)]
     if missing:
         raise PacketError(f"Missing signing configuration: {', '.join(missing)}")
-    inputs = {name: environ[name] for name in INPUT_NAMES}
-    require_identity(inputs["APPLE_APPLICATION_IDENTITY"], "Application", inputs["APPLE_TEAM_ID"])
-    require_identity(inputs["APPLE_INSTALLER_IDENTITY"], "Installer", inputs["APPLE_TEAM_ID"])
+    inputs = {name: environ[name] for name in names}
+    require_team(inputs["APPLE_TEAM_ID"])
+    for category in categories:
+        identity, _, _ = identity_inputs(category)
+        require_identity(inputs[identity], category, inputs["APPLE_TEAM_ID"])
     return inputs
 
 
@@ -65,45 +72,62 @@ def run_tool(label, *command, timeout=30):
     return result.stdout
 
 
-def check_credentials(inputs):
+def import_identities(root, keychain, inputs, categories, signing):
+    for category in categories:
+        _, data, secret = identity_inputs(category)
+        path = root / f"{category.lower()}.p12"
+        write_credential(path, data, inputs[data])
+        tools = ("-T", "/usr/bin/codesign", "-T", "/usr/bin/productbuild") if signing else ()
+        run_tool(f"Developer ID {category} import", SECURITY, "import", path, "-k", keychain,
+                 "-f", "pkcs12", "-x", "-P", inputs[secret], *tools)
+        path.unlink()
+
+    identities = run_tool("Developer ID identity check", SECURITY, "find-identity", "-v", "-p", "basic", keychain)
+    for category in categories:
+        name, _, _ = identity_inputs(category)
+        identity = re.escape(inputs[name])
+        if not re.search(rf'(?m)^[ \t]*\d+\) [0-9A-Fa-f]{{40}} "{identity}"[ \t]*$', identities):
+            raise PacketError(f"Temporary keychain is missing a valid Developer ID {category} identity")
+
+
+def store_notary_profile(root, keychain, inputs):
+    path = root / "notary.p8"
+    write_credential(path, "APPLE_NOTARY_KEY_P8_BASE64", inputs["APPLE_NOTARY_KEY_P8_BASE64"])
+    run_tool(
+        "Apple notary credential validation", XCRUN, "notarytool", "store-credentials",
+        NOTARY_PROFILE, "--key", path, "--key-id", inputs["APPLE_NOTARY_KEY_ID"],
+        "--issuer", inputs["APPLE_NOTARY_ISSUER_ID"], "--keychain", keychain, "--validate",
+        timeout=90,
+    )
+    path.unlink()
+
+
+@contextmanager
+def temporary_credentials(inputs, *, categories=IDENTITY_CATEGORIES, notary=True, signing=False):
     with tempfile.TemporaryDirectory(prefix="qleisli-signing-") as directory:
         root = Path(directory)
-        keychain = root / "readiness.keychain-db"
+        keychain = root / "signing.keychain-db"
         password = secrets.token_hex(32)
-        application = root / "application.p12"
-        installer = root / "installer.p12"
-        notary_key = root / "notary.p8"
-        for path, name in (
-            (application, "DEVELOPER_ID_APPLICATION_P12_BASE64"),
-            (installer, "DEVELOPER_ID_INSTALLER_P12_BASE64"),
-            (notary_key, "APPLE_NOTARY_KEY_P8_BASE64"),
-        ):
-            write_credential(path, name, inputs[name])
-
         try:
             run_tool("Temporary keychain creation", SECURITY, "create-keychain", "-p", password, keychain)
-            run_tool("Temporary keychain settings", SECURITY, "set-keychain-settings", "-lut", "300", keychain)
+            run_tool("Temporary keychain settings", SECURITY, "set-keychain-settings", "-lut", "7200", keychain)
             run_tool("Temporary keychain unlock", SECURITY, "unlock-keychain", "-p", password, keychain)
-            run_tool("Developer ID Application import", SECURITY, "import", application,
-                     "-k", keychain, "-f", "pkcs12", "-x", "-P", inputs["DEVELOPER_ID_APPLICATION_P12_PASSWORD"])
-            run_tool("Developer ID Installer import", SECURITY, "import", installer,
-                     "-k", keychain, "-f", "pkcs12", "-x", "-P", inputs["DEVELOPER_ID_INSTALLER_P12_PASSWORD"])
-
-            identities = run_tool("Developer ID identity check", SECURITY, "find-identity",
-                                  "-v", "-p", "basic", keychain)
-            for category in ("APPLICATION", "INSTALLER"):
-                identity = re.escape(inputs[f"APPLE_{category}_IDENTITY"])
-                if not re.search(rf'(?m)^[ \t]*\d+\) [0-9A-Fa-f]{{40}} "{identity}"[ \t]*$', identities):
-                    raise PacketError(f"Temporary keychain is missing a valid Developer ID {category.title()} identity")
-            run_tool(
-                "Apple notary credential validation", XCRUN, "notarytool", "store-credentials",
-                "qleisli-actions-readiness", "--key", notary_key, "--key-id", inputs["APPLE_NOTARY_KEY_ID"],
-                "--issuer", inputs["APPLE_NOTARY_ISSUER_ID"], "--keychain", keychain, "--validate",
-                timeout=90,
-            )
+            if categories:
+                import_identities(root, keychain, inputs, categories, signing)
+            if signing:
+                run_tool("Developer ID key permissions", SECURITY, "set-key-partition-list",
+                         "-S", "apple-tool:,apple:", "-s", "-k", password, keychain)
+            if notary:
+                store_notary_profile(root, keychain, inputs)
+            yield keychain
         finally:
             if keychain.is_file():
                 run_tool("Temporary keychain deletion", SECURITY, "delete-keychain", keychain)
+
+
+def check_credentials(inputs):
+    with temporary_credentials(inputs):
+        pass
 
 
 def main():

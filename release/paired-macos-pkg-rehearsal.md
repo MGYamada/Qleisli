@@ -177,6 +177,28 @@ A successful run records that the runner can use the configured credentials.
 Candidate signing, package submission and installation qualification remain
 separate release steps.
 
+## Rehearse signing and notarization on GitHub
+
+Use the manually dispatched macOS signed package rehearsal with a successful
+[unsigned run](#manual-hosted-rehearsal). Supply the full source commit, the
+run ID and attempt, the native target, and the SHA-256 of that target's ZIP
+as recorded in the artifact metadata. The workflow checks the selected run
+and artifact metadata before the operator approves the protected environment.
+Approval authorizes signing and submission of this rehearsal to Apple.
+
+The macOS job verifies the ZIP and installer inventory, signs its checker, and
+rebuilds the paired CLI from the same source with the signed checker's SHA-256.
+It then signs the rebuilt CLI and installer, submits the rehearsal, verifies
+the ticket and assesses the stapled package using Gatekeeper. The files stay
+on the runner. The Actions artifact retains the source selection, signing,
+submission and stapling receipts. Use the separate release qualification
+procedure for production packages and native installation evidence.
+
+If Apple's wait expires, consult the saved submission receipt and Apple
+history before dispatching another rehearsal. GitHub job reruns skip the
+signing and submission job. Choose a new dispatch after reconciling an
+interrupted submission.
+
 ## Qualify installation on each native Mac
 
 Use a clean Apple Silicon Mac for the ARM package and a clean Intel Mac for

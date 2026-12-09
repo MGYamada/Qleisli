@@ -1,0 +1,173 @@
+name: macOS signed package rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full source commit of the reviewed unsigned main rehearsal
+        required: true
+        type: string
+      unsigned_run:
+        description: GitHub Actions run ID of the reviewed unsigned rehearsal
+        required: true
+        type: string
+      unsigned_attempt:
+        description: Attempt number of that run
+        required: true
+        type: string
+      target:
+        description: Native target to sign and submit to Apple
+        required: true
+        type: choice
+        options: [aarch64-apple-darwin, x86_64-apple-darwin]
+      artifact_sha256:
+        description: SHA-256 of the reviewed GitHub Actions ZIP
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: macos-signed-rehearsal-${{ inputs.unsigned_run }}-${{ inputs.unsigned_attempt }}-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  select-unsigned:
+    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      evidence: ${{ steps.unsigned.outputs.evidence }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the signing environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check_macos_signing_environment.sh
+      - name: Authenticate the reviewed unsigned build
+        id: unsigned
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source_commit }}
+          UNSIGNED_RUN: ${{ inputs.unsigned_run }}
+          UNSIGNED_ATTEMPT: ${{ inputs.unsigned_attempt }}
+          TARGET: ${{ inputs.target }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"
+          evidence="$(python3 scripts/stage_github_macos_signing_input.py select \
+            --source-commit "$SOURCE" --run "$UNSIGNED_RUN" --attempt "$UNSIGNED_ATTEMPT" \
+            --target "$TARGET" --sha256 "$ARTIFACT_SHA256")"
+          printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
+          printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
+            "$TARGET" "$SOURCE" "$UNSIGNED_RUN" "$UNSIGNED_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
+
+  sign-and-notarize:
+    needs: select-unsigned
+    if: github.run_attempt == '1'
+    name: Sign and submit the reviewed macOS rehearsal to Apple
+    environment: macos-release-signing
+    runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 100
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify and unpack the exact unsigned package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECTION: ${{ needs.select-unsigned.outputs.evidence }}
+        run: |
+          work="$RUNNER_TEMP/macos-signed-rehearsal"
+          mkdir -m 700 "$work"
+          printf '%s\n' "$SELECTION" > "$work/selection.json"
+          artifact="$(jq -er .artifact_id "$work/selection.json")"
+          [[ "$artifact" =~ ^[0-9]+$ ]]
+          maximum="$(jq -er .artifact.size "$work/selection.json")"
+          [[ "$maximum" =~ ^[0-9]+$ ]]
+          curl --disable --fail --silent --show-error --location --max-filesize "$maximum" \
+            --proto '=https' --proto-redir '=https' --max-time 180 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/MGYamada/Qleisli/actions/artifacts/$artifact/zip" \
+            --output "$work/unsigned.zip"
+          python3 scripts/stage_github_macos_signing_input.py stage \
+            --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged"
+          mkdir "$work/receipts"
+          cp "$work/staged/selection.json" "$work/receipts/source-selection.json"
+      - name: Sign the exact checker
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_APPLICATION_IDENTITY: ${{ vars.APPLE_APPLICATION_IDENTITY }}
+          DEVELOPER_ID_APPLICATION_P12_BASE64: ${{ secrets.DEVELOPER_ID_APPLICATION_P12_BASE64 }}
+          DEVELOPER_ID_APPLICATION_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_APPLICATION_P12_PASSWORD }}
+        run: python3 scripts/github_macos_signing_rehearsal.py sign-checker --work "$RUNNER_TEMP/macos-signed-rehearsal"
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - name: Bind the CLI to the signed checker
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/macos-signed-rehearsal"
+          source="$(jq -er .source_commit "$work/staged/selection.json")"
+          tree="$(jq -er .source_tree "$work/staged/selection.json")"
+          test "$(git --no-replace-objects rev-parse "$source^{tree}")" = "$tree"
+          MACOSX_DEPLOYMENT_TARGET="$(jq -er .minimum_macos "$work/staged/selection.json")"
+          export MACOSX_DEPLOYMENT_TARGET
+          curl --disable --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
+            --output "$work/gmp-6.3.0.tar.xz" https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+          printf '%s  %s\n' a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 \
+            "$work/gmp-6.3.0.tar.xz" | shasum -a 256 -c -
+          tar -xJf "$work/gmp-6.3.0.tar.xz" -C "$work"
+          mkdir "$work/gmp"
+          (
+            cd "$work/gmp"
+            ../gmp-6.3.0/configure --disable-shared --enable-static --with-pic --prefix="$work/gmp-install"
+            make -j"$(sysctl -n hw.ncpu)"
+            make check -j"$(sysctl -n hw.ncpu)"
+            make install
+          ) > "$work/gmp-build.log" 2>&1 || { tail -80 "$work/gmp-build.log"; exit 1; }
+          python3 scripts/stage_wide_cli.py --commit "$source" "$work/compiler" > "$work/receipts/compiler-source.json"
+          QLEISLI_GMP_PILOT_PREFIX="$work/gmp-install" \
+          QLEISLI_PACKAGED_KERNEL_BYTES="$(jq -er .image.size "$work/receipts/checker-signing.json")" \
+          QLEISLI_PACKAGED_KERNEL_SHA256="$(jq -er .image.sha256 "$work/receipts/checker-signing.json")" \
+          cargo +1.99.1 build --manifest-path "$work/compiler/Cargo.toml" \
+            --target-dir "$work/compiler/target" --locked --release --bin qleisli --features wide-rinf-gmp
+          cli="$work/compiler/target/release/qleisli"
+          nm -U "$cli" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }'
+          if otool -L "$cli" | grep -E 'libgmp.*\.dylib'; then exit 1; fi
+      - name: Sign the paired CLI and installer
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_APPLICATION_IDENTITY: ${{ vars.APPLE_APPLICATION_IDENTITY }}
+          APPLE_INSTALLER_IDENTITY: ${{ vars.APPLE_INSTALLER_IDENTITY }}
+          DEVELOPER_ID_APPLICATION_P12_BASE64: ${{ secrets.DEVELOPER_ID_APPLICATION_P12_BASE64 }}
+          DEVELOPER_ID_APPLICATION_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_APPLICATION_P12_PASSWORD }}
+          DEVELOPER_ID_INSTALLER_P12_BASE64: ${{ secrets.DEVELOPER_ID_INSTALLER_P12_BASE64 }}
+          DEVELOPER_ID_INSTALLER_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_INSTALLER_P12_PASSWORD }}
+        run: python3 scripts/github_macos_signing_rehearsal.py sign-product --work "$RUNNER_TEMP/macos-signed-rehearsal"
+      - name: Submit, wait and staple
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: python3 scripts/github_macos_signing_rehearsal.py notarize --work "$RUNNER_TEMP/macos-signed-rehearsal"
+      - name: Retain the signing and Apple submission receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-signed-rehearsal-receipts-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json
+          if-no-files-found: warn

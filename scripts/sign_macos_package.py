@@ -79,9 +79,10 @@ def verify_image(path, team, *, hardened):
                 f"missing hardened runtime: {path.name}")
 
 
-def sign_image(path, identity, team, *, hardened):
+def sign_image(path, identity, team, *, hardened, keychain=None):
     flags = ("--options", "runtime") if hardened else ()
-    run("/usr/bin/codesign", "--force", "--timestamp", "--sign", identity, *flags, path, timeout=180)
+    selection = ("--keychain", keychain) if keychain else ()
+    run("/usr/bin/codesign", "--force", "--timestamp", "--sign", identity, *selection, *flags, path, timeout=180)
     verify_image(path, team, hardened=hardened)
 
 
@@ -141,7 +142,7 @@ def sign_prebuild_image(args):
         deployment = inspect(image, args.target, kind)["deployment"]["minimum"]
         require(version_number(deployment) <= version_number(args.minimum_macos),
                 f"image requires macOS {deployment}, above the selected floor")
-        sign_image(image, args.application_identity, args.team, hardened=kind == "EXECUTE")
+        sign_image(image, args.application_identity, args.team, hardened=kind == "EXECUTE", keychain=args.keychain)
         os.link(image, output)
         return dict(input_sha256=args.sha256, target=args.target, minimum_macos=deployment,
                     team=args.team, image=identity_of(image))
@@ -172,7 +173,7 @@ def prepare(args):
         verify_image(payload / CHECKER, args.team, hardened=True)
         if GMP in original:
             verify_image(payload / GMP, args.team, hardened=False)
-        sign_image(payload / CLI, args.application_identity, args.team, hardened=True)
+        sign_image(payload / CLI, args.application_identity, args.team, hardened=True, keychain=args.keychain)
         signed = inventory(payload)
         require({name: entry for name, entry in original.items() if name != CLI} ==
                 {name: entry for name, entry in signed.items() if name != CLI},
@@ -186,8 +187,9 @@ def prepare(args):
         distribution = root / "Distribution.xml"
         run("/usr/bin/productbuild", "--synthesize", "--product", requirements, "--package", component, distribution)
         product = root / "signed.pkg"
+        selection = ("--keychain", args.keychain) if args.keychain else ()
         run("/usr/bin/productbuild", "--distribution", distribution, "--package-path", root,
-            "--sign", args.installer_identity, "--timestamp", product, timeout=180)
+            "--sign", args.installer_identity, *selection, "--timestamp", product, timeout=180)
         report, readback_payload = checked_product(product, args.target, args.minimum_macos,
                                                   args.team, root / "signed")
         require(report["payload"] == signed and report["install_location"] == location,
@@ -220,6 +222,7 @@ def main():
         command.add_argument("--application-identity", required=True)
         command.add_argument("--sha256", required=True)
         command.add_argument("--output", required=True, type=Path)
+        command.add_argument("--keychain", type=Path)
     args = parser.parse_args()
     try:
         value = sign_prebuild_image(args) if args.command == "sign-image" else prepare(args)
