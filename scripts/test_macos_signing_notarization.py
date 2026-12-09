@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool
 from check_ratification_packet import PacketError
 from notarize_macos_package import finish, load_submission, route, submit
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
@@ -130,6 +131,79 @@ class SigningTests(unittest.TestCase):
             sysctl.return_value = subprocess.CompletedProcess([], 0, "1\n", "")
             with self.assertRaisesRegex(PacketError, "without Rosetta"):
                 require_native_target("x86_64-apple-darwin")
+
+
+class RunnerCredentialTests(unittest.TestCase):
+    def setUp(self):
+        self.inputs = dict.fromkeys(INPUT_NAMES, "c2FtcGxl")
+        self.inputs.update(
+            APPLE_TEAM_ID=TEAM,
+            APPLE_APPLICATION_IDENTITY=f"Developer ID Application: Test ({TEAM})",
+            APPLE_INSTALLER_IDENTITY=f"Developer ID Installer: Test ({TEAM})",
+        )
+        self.commands = []
+        self.drop_installer = False
+        self.apple_error = False
+
+    def apple_tool(self, label, *command, **options):
+        self.commands.append(command)
+        if command[1] == "create-keychain":
+            self.keychain = command[-1]
+            self.keychain.touch()
+        elif command[1] == "import":
+            self.assertEqual(command[2].read_bytes(), b"sample")
+            self.assertEqual(command[2].stat().st_mode & 0o777, 0o600)
+            self.assertEqual(command[4], self.keychain)
+        elif command[1] == "find-identity":
+            categories = ("APPLICATION",) if self.drop_installer else ("APPLICATION", "INSTALLER")
+            return "\n".join(f'  {i}) {"A" * 40} "{self.inputs[f"APPLE_{category}_IDENTITY"]}"'
+                             for i, category in enumerate(categories, 1))
+        elif command[1] == "notarytool":
+            self.assertEqual(command[2], "store-credentials")
+            self.assertEqual(command[-2:], (self.keychain, "--validate"))
+            self.assertEqual(command[5].read_bytes(), b"sample")
+            if self.apple_error:
+                raise PacketError(label)
+        return ""
+
+    def test_configuration_requires_complete_inputs_and_the_selected_team(self):
+        with self.assertRaisesRegex(PacketError, "APPLE_NOTARY_KEY_P8_BASE64"):
+            read_inputs({})
+        self.inputs["APPLE_INSTALLER_IDENTITY"] = "Developer ID Installer: Test (OTHERTEAM1)"
+        with self.assertRaisesRegex(PacketError, "selected team"):
+            read_inputs(self.inputs)
+
+    def test_ephemeral_keychain_validates_both_identities_and_authenticates(self):
+        with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
+            check_credentials(read_inputs(self.inputs))
+        self.assertEqual([command[1] for command in self.commands],
+                         ["create-keychain", "set-keychain-settings", "unlock-keychain",
+                          "import", "import", "find-identity", "notarytool", "delete-keychain"])
+        self.assertFalse(self.keychain.parent.exists())
+
+    def test_missing_installer_identity_stops_before_contacting_apple(self):
+        self.drop_installer = True
+        with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
+            with self.assertRaisesRegex(PacketError, "valid Developer ID Installer"):
+                check_credentials(self.inputs)
+        self.assertEqual(self.commands[-2][1], "find-identity")
+        self.assertEqual(self.commands[-1][1], "delete-keychain")
+        self.assertFalse(self.keychain.parent.exists())
+
+    def test_apple_authentication_failure_still_cleans_up(self):
+        self.apple_error = True
+        with patch("check_macos_signing_credentials.run_tool", side_effect=self.apple_tool):
+            with self.assertRaisesRegex(PacketError, "Apple notary credential validation"):
+                check_credentials(self.inputs)
+        self.assertEqual(self.commands[-1][1], "delete-keychain")
+        self.assertFalse(self.keychain.parent.exists())
+
+    def test_tool_failure_keeps_arguments_and_output_out_of_diagnostic(self):
+        failed = subprocess.CompletedProcess([], 9, "private stdout", "private stderr")
+        with patch("check_macos_signing_credentials.subprocess.run", return_value=failed):
+            with self.assertRaises(PacketError) as raised:
+                run_tool("Authentication", "example", "private argument")
+        self.assertEqual(str(raised.exception), "Authentication failed (exit 9)")
 
 
 if __name__ == "__main__":

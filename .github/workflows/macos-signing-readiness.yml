@@ -1,0 +1,58 @@
+name: macOS signing readiness
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check-environment:
+    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    steps:
+      - name: Verify the signing environment's protection rules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          route="repos/MGYamada/Qleisli/environments/macos-release-signing"
+
+          gh api "$route" | jq -e '
+            .name == "macos-release-signing"
+            and .can_admins_bypass == false
+            and .deployment_branch_policy == {protected_branches: false, custom_branch_policies: true}
+            and ([.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]
+                  | {type, id: .reviewer.id}] == [{type: "User", id: 26708589}])
+          ' >/dev/null
+
+          gh api "$route/deployment-branch-policies?per_page=100" | jq -e '
+            .total_count == 1 and ([.branch_policies[] | {name, type}] == [{name: "main", type: "branch"}])
+          ' >/dev/null
+
+  check-credentials:
+    needs: check-environment
+    environment: macos-release-signing
+    runs-on: macos-15
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate Developer ID identities and Apple notary credentials
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_APPLICATION_IDENTITY: ${{ vars.APPLE_APPLICATION_IDENTITY }}
+          APPLE_INSTALLER_IDENTITY: ${{ vars.APPLE_INSTALLER_IDENTITY }}
+          DEVELOPER_ID_APPLICATION_P12_BASE64: ${{ secrets.DEVELOPER_ID_APPLICATION_P12_BASE64 }}
+          DEVELOPER_ID_APPLICATION_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_APPLICATION_P12_PASSWORD }}
+          DEVELOPER_ID_INSTALLER_P12_BASE64: ${{ secrets.DEVELOPER_ID_INSTALLER_P12_BASE64 }}
+          DEVELOPER_ID_INSTALLER_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_INSTALLER_P12_PASSWORD }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: python3 scripts/check_macos_signing_credentials.py
