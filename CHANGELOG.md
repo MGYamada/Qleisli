@@ -38,6 +38,8 @@ development milestones from the scope of their evidence.
   links in typed source evidence (#629).
 - Report QIRF dependency traversal depth exhaustion as a limit and test
   shared evidence accounting with bounded one-qubit graphs (#278).
+- Check the terminal exporter's 4,096-gate boundary independently of native
+  admission and verify that refusing a gate preserves the accepted prefix (#278).
 - Add bounded classical word arithmetic and the checked Shor 21
   order-finding and factor recovery examples (#853).
 - Add the intermediate Shor lesson, checked Shor 15 readout, and a

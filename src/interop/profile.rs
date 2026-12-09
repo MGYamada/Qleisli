@@ -694,6 +694,29 @@ mod tests {
     }
 
     #[test]
+    fn terminal_gate_limit_keeps_the_last_admitted_gate() {
+        let mut circuit = TerminalCircuit {
+            qubits: 1,
+            gates: vec![],
+            measurements: vec![],
+        };
+        // Exercise the exporter's accounting without constructing a native stress program.
+        for _ in 0..4095 {
+            circuit.push(Gate::H, vec![0]).unwrap();
+        }
+        circuit.push(Gate::T, vec![0]).unwrap();
+        assert_eq!(circuit.gates.len(), 4096);
+
+        let error = circuit.push(Gate::X, vec![0]).unwrap_err();
+        assert_eq!(error.kind, InteropErrorKind::Limit);
+        assert_eq!(error.message, "at most 4096 gates");
+        assert_eq!(circuit.gates.len(), 4096);
+        let last = circuit.gates.last().unwrap();
+        assert_eq!(last.gate, Gate::T);
+        assert_eq!(last.wires.as_slice(), &[0]);
+    }
+
+    #[test]
     fn gate_columns_match_independent_exact_definitions_including_phase() {
         for name in [
             "h", "x", "y", "z", "s", "sdg", "t", "tdg", "cx", "cz", "swap", "ccx",
