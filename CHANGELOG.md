@@ -18,8 +18,12 @@ development milestones from the scope of their evidence.
   preserve the protected properties of its original root (#833).
 - Prove that each required Qmatch occurrence in the checked scope retains
   its original source queue position and unique discharge (#629).
+- Compare exact Clifford+T gate matrices, coherent controls and the ζ₁₆
+  domain boundary against both native release readers (#458).
 - Prove exact denotation preservation for successful legacy-to-sparse
   conversion and check a legacy matrix beyond the sparse coefficient cap (#458).
+- Replay the published `zeta8-dyadic-v1` contract fixtures across release
+  readers with exact budgets and typed refusals (#458).
 - Bind mixed runtime root views to the exact artifact and request bytes
   alongside the existing typed source and dependency graph (#629).
 - Carry a request-bound internal identity locator on mixed runtime evidence
