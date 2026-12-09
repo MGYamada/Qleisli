@@ -1,11 +1,12 @@
 # Source evidence obligations
 
-This is the internal stage 1 contract for the Source Evidence Checker. The
-[production boundary](production-boundary.md) continues to decide
-admission. The staged checker will establish correspondence between original
-`.qli` and a checked artifact under the supported source interpretation. It
-uses the existing Lean verifier and versioned typed request. Stage 1 specifies
-the obligations and exercises diagnostic handoff with a bounded fixture.
+The Source Evidence Checker uses the existing Lean verifier and versioned
+typed request. Stage 1 specifies the obligations and exercises diagnostic
+handoff with a bounded fixture. Stage 2 implements immutable evidence
+transport in the supported routes below. The
+[production boundary](production-boundary.md) governs admission. The later
+stages establish correspondence between original `.qli` and a checked
+artifact under the supported source interpretation.
 
 ## Subject and scope
 
@@ -219,6 +220,27 @@ columns.
 | Logical wide source or unavailable dense profile | Diagnose the actual profile or budget. Use the recorded limits for the bounded dense checks. |
 | Cross-file refusal with two calls to one callee | Recover the selected occurrence and its immediate caller chain, preserving exact source coordinates. |
 | Missing, stale, invalid or ambiguous optional provenance | Preserve refusal details and retain only an anchored, unambiguous prefix. Invalid framing is a protocol error. |
+
+## Stage 2 regression coverage
+
+With the matching audited native checker selected, the ordinary-root,
+runtime-root and version-5 Qmatch Rust tests submit a retained view to Lean.
+Lean reconstructs the expected view from the checked artifact and typed
+request and compares the encoded bytes. The regression cases exercise these
+specific boundaries.
+
+| Check | Covered cases |
+| --- | --- |
+| Framing and byte identity | An exact view passes. Re-encoding the same artifact or request changes its identity. An old view or unknown evidence version is refused, as are views with a missing required field or an extra field. |
+| Inputs and dependencies | Changes to intermediate source text, provider and Meaning order, contract entries, source links and dependency uses are refused even with the original typed request or a refreshed byte digest. |
+| Native refusal transport | The request-bound locator survives with the matching source and artifact. Absent, stale or ambiguous provenance leaves the original refusal intact. A malformed reply or wrong request identity yields a protocol error. |
+
+The first two rows are exercised by the Rust test modules
+`interchange::native::ordinary_root::tests`,
+`interchange::native::runtime_root::tests` and
+`interchange::native::qmatch::tests`. The third also uses the production
+locator decoder tests and the `source_evidence_diagnostics` integration
+suite. All three routes retain the existing native mode's acceptance check.
 
 ## History
 
