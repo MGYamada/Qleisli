@@ -10,6 +10,7 @@ case "$mode" in
     echo 'Usage: bash scripts/validate_local.sh MODE [EXACT_BASE]'
     echo 'Modes: full release records proofs rust native interop bundle distribution shadow site scalar'
     echo 'full, release and records require an exact comparison commit.'
+    echo 'v0.3.2 release also requires RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
     exit 0 ;;
   *) echo "Unknown validation mode: $mode" >&2; exit 2 ;;
 esac
@@ -22,7 +23,31 @@ case "$mode" in
     git cat-file -e "$base^{commit}"
     [[ -z $(git status --porcelain) ]] || { echo 'Use a clean checkout' >&2; exit 2; } ;;
 esac
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+stdlib_layout=$(PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python3 -c '
+import sys
+from stdlib_site import reference_format
+print(reference_format(sys.argv[1]))
+' "$version")
+if [[ $mode == release && $version != 0.3.1 && $version != 0.3.2 ]]; then
+  echo "No reviewed local release lane for Qleisli $version" >&2
+  exit 2
+fi
+approval=
+if [[ $mode == release && $version == 0.3.2 ]]; then
+  : "${RELEASE_VERIFIER_ROOT:?Supply a trusted verifier checkout for v0.3.2}"
+  : "${RELEASE_REQUIREMENTS_BASE:?Supply the independently reviewed v0.3.2 requirements commit}"
+  : "${RELEASE_APPROVAL_COMMIT:?Supply the independently reviewed v0.3.2 approval commit}"
+  verifier=$(cd "$RELEASE_VERIFIER_ROOT" && pwd -P)
+  [[ $verifier != "$(pwd -P)" ]] || { echo 'Use a verifier checkout outside the candidate' >&2; exit 2; }
+  approval=$(python3 "$verifier/scripts/check_v032_requirements.py" --root "$PWD" \
+    --base-ref "$RELEASE_REQUIREMENTS_BASE" --approval-commit "$RELEASE_APPROVAL_COMMIT")
+fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/qleisli-validation.XXXXXXXX")
+out=$(cd "$out" && pwd -P)
+if [[ -n $approval ]]; then
+  printf '%s\n' "$approval" > "$out/v032-requirements-approval.json"
+fi
 echo "Local validation of $head in $out"
 unset QLEISLI_KERNEL
 kernel_path="$PWD/lean-kernel/.lake/build/bin/qleisli-kernel"
@@ -94,6 +119,18 @@ bundle() {
   python3 scripts/archive_lean_kernel.py --bundle "$out/bundle" --output "$out/native-distribution"
 }
 distribution() {
+  if [[ $stdlib_layout == html ]]; then
+    group native-runtime
+    local reference=()
+    if [[ $mode == release || $mode == site ]]; then
+      reference=(--stage-stdlib)
+    fi
+    python3 scripts/check_maintained_support.py --commit "$head" --kernel "$QLEISLI_KERNEL" \
+      --kernel-report "$out/native-runtime/results.json" --work "$out/maintained-support" \
+      ${reference[@]+"${reference[@]}"}
+    return
+  fi
+  if [[ -z ${QLEISLI_KERNEL:-} ]]; then group native-runtime; fi
   cargo fetch --locked
   cargo fetch --locked --manifest-path research/semantic-kernel/Cargo.toml
   python3 scripts/check_distribution.py --report "$out/distribution.json"
@@ -115,13 +152,15 @@ distribution() {
   fi
 }
 site() {
-  local stdlib=${1:-"$out/stdlib"}
+  local stdlib="$out/stdlib"
+  if [[ $stdlib_layout == html ]]; then
+    stdlib="$out/maintained-support/stdlib"
+  fi
   group book
   bash scripts/build_qptl_docs.sh
   local html="$PWD/qptl/docbuild/.lake/build/doc"
-  local version digest layout=markdown previous
+  local digest layout=markdown previous
   local retained=() support=()
-  version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
   digest=$(shasum -a 256 "$stdlib/reference.json" | cut -d' ' -f1)
   if [[ -d "$stdlib/html" ]]; then
     layout=html
@@ -176,24 +215,9 @@ case "$mode" in
     cargo fetch --locked
     python3 scripts/shadow_native_drivers.py --first shared --workers 4 --output "$out/shadow" ;;
   scalar) bash research/rinf-scalar-proof/run-local.sh ;;
-  site)
-    group native-runtime
-    layout=$(PYTHONPATH=scripts python3 -c '
-import tomllib
-from stdlib_site import reference_format
-
-with open("Cargo.toml", "rb") as manifest:
-    print(reference_format(tomllib.load(manifest)["package"]["version"]))
-')
-    if [[ $layout == html ]]; then
-      python3 scripts/check_maintained_support.py --commit "$head" --kernel "$QLEISLI_KERNEL" \
-        --kernel-report "$out/native-runtime/results.json" --work "$out/maintained-support" --stage-stdlib
-      site "$out/maintained-support/stdlib"
-    else
-      distribution
-      site
-    fi ;;
-  native|interop|distribution) group native-runtime; "$mode" ;;
+  site) distribution; site ;;
+  distribution) distribution ;;
+  native|interop) group native-runtime; "$mode" ;;
   proofs|rust|bundle) "$mode" ;;
 esac
-echo "Local $mode checks passed for $head. Results in $out. No release approval."
+echo "Local $mode checks passed for $head. Results in $out."

@@ -67,6 +67,8 @@ development milestones from the scope of their evidence.
   its English proof under `experimental/shor/`.
 - Propose the v0.3.2 package, public pair and Pages criteria, and verify that
   the owner approved the exact criteria for the specific candidate (#858).
+- Connect the v0.3.2 local release rehearsal to independent requirements
+  approval and the support-linked distribution and Pages checks (#858, #882).
 - Bind the native stdlib Pages input to the maintained-source audit and the
   exact support crate, checking the qlidoc and bundled source identities (#882).
 - Run the maintained-source lint and format check on ordinary CI using an

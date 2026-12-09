@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -257,6 +258,122 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('group repository-integrity', (checks.ROOT / 'scripts/validate_local.sh').read_text())
         self.assertIn('uses: ./.github/actions/source-check', workflow)
         self.assertIn('scripts/check_constitution.py "${base_args[@]}"', workflow)
+
+    def test_v032_local_modes_select_the_support_route_and_authenticate_before_builds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            candidate = root / "candidate"
+            scripts = candidate / "scripts"
+            scripts.mkdir(parents=True)
+            validate = scripts / "validate_local.sh"
+            validate.write_bytes((checks.ROOT / "scripts/validate_local.sh").read_bytes())
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+                    cwd=candidate, text=True, stderr=subprocess.PIPE,
+                ).strip()
+
+            git("init", "--quiet")
+            manifest = candidate / "Cargo.toml"
+            manifest.write_text('[package]\nversion = "0.3.1"\n', encoding="utf-8")
+            git("add", ".")
+            git("commit", "--quiet", "-m", "baseline fixture")
+            base = git("rev-parse", "HEAD")
+            manifest.write_text('[package]\nversion = "0.3.2"\n', encoding="utf-8")
+            git("commit", "--quiet", "-am", "candidate fixture")
+            head = git("rev-parse", "HEAD")
+
+            verifier = root / "reviewer checkout"
+            (verifier / "scripts").mkdir(parents=True)
+            trace = root / "trace.jsonl"
+            dispatcher = root / "dispatcher.py"
+            dispatcher.write_text(r"""
+import json
+import os
+import sys
+from pathlib import Path
+
+with Path(os.environ["QLEISLI_ROUTE_TEST_TRACE"]).open("a", encoding="utf-8") as stream:
+    stream.write(json.dumps(sys.argv[1:]) + "\n")
+script = Path(sys.argv[1]).name
+if script == "check_v032_requirements.py":
+    if os.environ.get("QLEISLI_ROUTE_TEST_APPROVAL_FAILURE") == "1":
+        raise SystemExit(82)
+    print(json.dumps({"status": "fixture approval"}))
+elif script == "check_pr_size.py":
+    raise SystemExit(81)
+elif script not in {"ci_profiles.py", "check_maintained_support.py"}:
+    raise SystemExit(f"unexpected validation command {sys.argv[1]}")
+""", encoding="utf-8")
+            bash_env = root / "environment.sh"
+            bash_env.write_text("""
+python3() {
+  if [[ "$1" == -c ]]; then
+    command python3 "$@"
+  else
+    command python3 "$QLEISLI_ROUTE_TEST_DISPATCHER" "$@"
+  fi
+}
+""", encoding="utf-8")
+            env = {key: value for key, value in os.environ.items()
+                   if key not in {"RELEASE_VERIFIER_ROOT", "RELEASE_REQUIREMENTS_BASE", "RELEASE_APPROVAL_COMMIT"}}
+            env.update(GITHUB_ACTIONS="false", BASH_ENV=str(bash_env), TMPDIR=str(root),
+                       QLEISLI_ROUTE_TEST_TRACE=str(trace), QLEISLI_ROUTE_TEST_DISPATCHER=str(dispatcher),
+                       PYTHONPATH=str(checks.ROOT / "scripts"))
+
+            def run(mode, updates=None):
+                trace.unlink(missing_ok=True)
+                completed = subprocess.run(
+                    ["bash", str(validate), mode, base], cwd=candidate, text=True, capture_output=True,
+                    env=env | (updates or {}), timeout=30,
+                )
+                calls = [json.loads(line) for line in trace.read_text().splitlines()] if trace.exists() else []
+                return completed, calls
+
+            missing, calls = run("release")
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("trusted verifier checkout", missing.stderr)
+            self.assertFalse(calls)
+
+            requirements, approval = "a" * 40, "b" * 40
+            variables = dict(RELEASE_VERIFIER_ROOT=str(verifier), RELEASE_REQUIREMENTS_BASE=requirements,
+                             RELEASE_APPROVAL_COMMIT=approval)
+            same_checkout, calls = run("release", variables | {"RELEASE_VERIFIER_ROOT": str(candidate)})
+            self.assertEqual(same_checkout.returncode, 2)
+            self.assertIn("outside the candidate", same_checkout.stderr)
+            self.assertFalse(calls)
+            refused, calls = run("release", variables | {"QLEISLI_ROUTE_TEST_APPROVAL_FAILURE": "1"})
+            self.assertEqual(refused.returncode, 82, refused.stderr)
+            self.assertEqual(len(calls), 1)
+            self.assertFalse(list(root.glob("qleisli-validation.*/v032-requirements-approval.json")))
+            release, calls = run("release", variables)
+            self.assertEqual(release.returncode, 81, release.stderr)
+            self.assertEqual(calls, [[str(verifier / "scripts/check_v032_requirements.py"),
+                                      "--root", str(candidate), "--base-ref", requirements,
+                                      "--approval-commit", approval],
+                                     ["scripts/check_pr_size.py", "--base", base, "--head", head]])
+            receipts = list(root.glob("qleisli-validation.*/v032-requirements-approval.json"))
+            self.assertEqual(len(receipts), 1)
+            self.assertEqual(json.loads(receipts[0].read_text()), {"status": "fixture approval"})
+
+            distribution, calls = run("distribution")
+            self.assertEqual(distribution.returncode, 0, distribution.stderr)
+            self.assertEqual(calls[0][:4], ["scripts/ci_profiles.py", "--checks", "native-runtime", "--output"])
+            output = Path(calls[0][4]).parent
+            self.assertEqual(calls[1:], [
+                ["scripts/check_maintained_support.py", "--commit", head, "--kernel",
+                 str(candidate / "lean-kernel/.lake/build/bin/qleisli-kernel"), "--kernel-report",
+                 str(output / "native-runtime/results.json"), "--work", str(output / "maintained-support")],
+            ])
+
+            manifest.write_text('[package]\nversion = "0.3.3"\n', encoding="utf-8")
+            git("commit", "--quiet", "-am", "future release fixture")
+            unknown, calls = run("release")
+            self.assertEqual(unknown.returncode, 2)
+            self.assertIn("No reviewed local release lane", unknown.stderr)
+            self.assertFalse(calls)
 
     def test_shared_contract_commands_preserve_both_existing_consumers(self):
         commands = checks.plan('source-contracts', Path('/selected/qleisli'))

@@ -80,7 +80,18 @@ publish, change proof status or issue GitHub producer receipts.
 
 ```sh
 bash scripts/validate_local.sh full "$BASE_SHA"
-bash scripts/validate_local.sh release "$BASE_SHA"
+```
+
+For a v0.3.2 release rehearsal, use a trusted verifier checkout and pass the
+independently reviewed criteria and approval commits. The positional commit
+still selects the continuity comparison. The approval check precedes builds
+and records its receipt with the local results.
+
+```sh
+RELEASE_VERIFIER_ROOT="$TRUSTED_VERIFIER" \
+RELEASE_REQUIREMENTS_BASE="$REQUIREMENTS_SHA" \
+RELEASE_APPROVAL_COMMIT="$APPROVAL_SHA" \
+  bash scripts/validate_local.sh release "$BASE_SHA"
 ```
 
 Install Python 3.11+, Git, rustup with Rust 1.99.1 and 1.85.0 including
@@ -95,10 +106,10 @@ their locked dependencies. Run host-specific validation on each target host.
 | `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, check QPTL and applications |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
-| `distribution` | Package, source archive, installation and maintained-source audit with the pinned companion |
+| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2. The v0.3.1 path uses the compiler package and source archive. |
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
-| `release` | Full checks and site rehearsal using the approved v0.3.1 pairing. Set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base |
+| `release` | Full checks and versioned site rehearsal. v0.3.2 authenticates the approval as shown above and uses the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
 | `shadow`, `scalar` | Opt-in native driver comparison or Linux x86_64 Charon/Aeneas extraction experiment |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
 
