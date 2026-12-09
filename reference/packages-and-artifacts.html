@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4012126e.js";
+            window.path_to_searchindex_js = "../searchindex-6c0248bf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -921,6 +921,22 @@ the product, including the prerelease identifier. Reject a snapshot that is
 incomplete or that mixes versions. The exact
 <a href="#canonical-std-and-the-selected-toolchain">canonical std pairing</a> is one
 application of this rule.</p>
+<h3 id="aligned-product-versions"><a class="header" href="#aligned-product-versions">Aligned product versions</a></h3>
+<p>Official pairings of Qleisli and qlirgo use the same product version from
+v0.3.1 through v0.4.4, for example Qleisli 0.3.1 with qlirgo 0.3.1. A pairing
+that departs from this rule must carry an explicit, reviewed exception
+record. The rule coordinates two release trains. It does not merge their
+repositories, artifacts, release approvals or internal protocol versions,
+and a shared version creates no simultaneous or circular publication
+dependency. qleisliup keeps its own version schedule.</p>
+<p>Equal version strings are not evidence that two releases work together. The
+reviewed compatibility declaration of qlirgo states which Qleisli releases it
+supports, and checks of the actual artifacts qualify each official pairing.
+A tool must not silently select an unverified pairing or a prerelease; a
+prerelease must be selected explicitly and be supported. From v0.4.5,
+Qleisli and qlirgo may version and release independently. Reviewed
+compatibility metadata then determines their supported pairings, and
+independent versions do not imply that arbitrary versions work together.</p>
 <h3 id="declared-pairing-and-exact-identity"><a class="header" href="#declared-pairing-and-exact-identity">Declared pairing and exact identity</a></h3>
 <p>One release may support a separately versioned release of the other product.
 Resolve that pairing from the machine-readable metadata that the
@@ -939,11 +955,41 @@ in a signed index, a distribution manifest or its referenced receipts.</p>
 <tr><td>Product and release</td><td>The product name, the complete version, and the component inventory with the exact version of each component</td></tr>
 <tr><td>Exact build</td><td>The source revision, the host or target, the SHA-256 and the size of each artifact, and the identities of the emitted compiler/checker build and of the bundled std</td></tr>
 <tr><td>Interfaces</td><td>The supported constitutional edition, the analysis protocol, the artifact schemas and the target/cost-model identities, recorded separately</td></tr>
-<tr><td>Compatibility</td><td>The other product and release that are explicitly supported, the applicable protocol/schema versions or supported ranges, and the availability of capabilities</td></tr>
+<tr><td>Compatibility</td><td>The other product and release that are explicitly supported, the applicable protocol/schema versions or supported ranges, the <code>R_infty</code> coefficient wire format with the profiles that each side reads and writes, and the availability of capabilities</td></tr>
 <tr><td>Required environment</td><td>The checker, proof/kernel environment and evidence identities for the validation the release claims</td></tr>
 </tbody>
 </table>
 </div>
+<p>Exact <code>R_infty</code> coefficients cross the boundary between the compiler and the
+checker in the canonical <code>rinfty-sparse-v1</code> wire format. Its two profiles
+differ only in the range of the phase numerator. The word profile admits
+phase numerators that fit in 64 bits. The wide profile also admits larger
+phase numerators. Both profiles share the limits of 262,144 wire bytes,
+4,096 terms and exponents of at most 1,000,000.</p>
+<p>Rules:</p>
+<ul>
+<li>A pairing record must name the wire format and the read and write
+profiles of each side. The product version alone does not identify them.</li>
+<li>A wide-profile reader must decode each word-profile message to the same
+exact value, and re-encoding must reproduce the same bytes.</li>
+<li>A qualified pairing whose checker reads the wide profile must accept a wide
+message within the limits.</li>
+<li>A reader without the wide profile must refuse a wide message. No component
+may narrow or approximate that message, accept it unchecked or fall back to
+another checker.</li>
+<li>A refusal for an unsupported version or profile must stay distinct from a
+typed capacity refusal by a reader that supports the profile.</li>
+</ul>
+<blockquote>
+<p><strong>Implementation note.</strong> <code>scripts/check_v032_wide_package.py</code> checks a
+packaged 0.3.2 pair against the published 0.3.1 checker. Both checkers
+accept the retained canonical wires in <code>tests/fixtures/rinf_scalar</code> and
+refuse an <code>R_3</code> membership request outside that domain. The 0.3.1 reader
+predates the wide profile and refuses the 65-bit reflected phase with
+<code>limit</code>; the 0.3.2 checker accepts it. Each checker answers <code>version</code> to a
+request that names the other product version. A 0.3.2 installation that
+carries the 0.3.1 checker refuses before it sends a native request.</p>
+</blockquote>
 <p>Use the artifact identities to check the selected bytes before use. Where a
 result promises reproducibility, retain the exact identities of the source,
 the checker and the artifacts that produced it. A human-facing version
@@ -954,8 +1000,11 @@ The bound std descriptor and native-result identities provide current
 Qleisli coordinates. A linked qlirgo build binds an exact Qleisli package
 version and verifies its actual std and checker. A distribution with both
 standalone and linked checking records the two Qleisli identities separately.
-The registry artifact and host checks control which linked pair may be
-described as an official distribution.</p>
+For v0.3.1, the registry artifact and host checks controlled which linked
+pair could be described as an official distribution. After v0.3.1, an
+official linked pair requires the published <code>qleisli-tooling</code> crate and the
+published qlirgo release, checked on each supported host against the public
+Qleisli package on GitHub Releases.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> The qleisliup toolchain manifest records
 <code>qleisli</code>, <code>std</code>, <code>qargo</code> and <code>qargo_checker_qleisli</code> separately. Its
@@ -1006,15 +1055,28 @@ from the directory selection.</li>
 <li>A source-root path, a module-import graph, a private source snapshot or a
 successful check does not establish a complete resolved qrate graph.</li>
 <li>The embedded-manifest gate and the qargo records bind the linked pair of
-toolchain and std. A prerelease candidate can exercise this pairing with
-the exact checked Qleisli crate and the four locally built companion tools.
-The official linked distribution requires the registry package and
-supported-host installation evidence.</li>
+toolchain and std. For v0.3.1, a prerelease candidate could exercise this
+pairing with the exact checked Qleisli crate and the four locally built
+companion tools, and the official linked distribution required the
+registry package and supported-host installation evidence. After v0.3.1,
+the ordinary audit exercises the pairing with the same-run
+<code>qleisli-tooling</code> archive built from the candidate. That run is
+pre-publication evidence and does not qualify an official pair.</li>
 <li>The finite source and QLV3 paths bind the declared edition. The
 companion qargo manifest gate uses the same explicit edition rule.
 The final release verification binds these checks to one candidate.</li>
 <li>Product-version checks, source hashes and this chapter do not replace
 native checking. They do not implement QLT.</li>
+<li>No resolver selects a Qleisli and qlirgo pairing. Version-topology
+resolution is required before the first independently versioned pairing.</li>
+<li>Qleisli distributions declare no machine-readable <code>R_infty</code> read or write
+profile. In a packaged installation, the packaged checker identity
+separates a word checker from a wide checker. A source or developer route
+has only the product version, which does not distinguish a word checker
+from a wide checker of the same version.</li>
+<li>The <code>lean-kernel</code> checker reads the word profile only. The wide reader of
+the packaged checker, and the Lean proofs of byte compatibility and of the
+peer-profile check, are built from <code>research/rinf-scalar-proof</code>.</li>
 </ul>
 <p>Tests:</p>
 <ul>
@@ -1077,6 +1139,13 @@ interface versions. <a href="https://github.com/MGYamada/Qleisli/issues/615">#61
 records the linter naming decision.</li>
 <li>The qargo contract that this chapter links is the beta development contract
 of that tool, pinned to one commit.</li>
+<li><a href="https://github.com/MGYamada/Qleisli/issues/700">#700</a> adopts the aligned
+product versions from v0.3.1 through v0.4.4, independent versions from
+v0.4.5, and the recorded <code>R_infty</code> wire profiles of a pairing.
+<a href="https://github.com/MGYamada/Qleisli/issues/1040">#1040</a> governs the
+transition to independent versions. The phase-numerator widening and its
+compatibility refusals come from
+<a href="https://github.com/MGYamada/Qleisli/issues/823">#823</a>.</li>
 </ul>
 <p>Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.</p>
 

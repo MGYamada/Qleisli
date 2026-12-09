@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4012126e.js";
+            window.path_to_searchindex_js = "../searchindex-6c0248bf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -258,7 +258,8 @@ checkout root.</p>
 </code></pre>
 <p>Run <a href="first-qubit.html#prepare-and-measure">the first project</a> in the same shell.</p>
 <h2 id="install-v031"><a class="header" href="#install-v031">Install v0.3.1</a></h2>
-<p>On Linux x86_64 with glibc, install the CLI from crates.io.</p>
+<p>v0.3.1 is the last release of the <code>qleisli</code> CLI on crates.io. On Linux
+x86_64 with glibc, install that release with Cargo.</p>
 <pre><code class="language-sh">cargo install qleisli --version '=0.3.1' --locked
 </code></pre>
 <p>Download the GNU/Linux checker and its SHA-256 file from
@@ -288,7 +289,7 @@ Qleisli. It is selected separately from the companion commands.</p>
 </table>
 </div>
 <p>The Linux companion target uses musl. The separately selected GNU checker
-requires a glibc host. The paired macOS installer is scheduled for v0.3.2.</p>
+requires a glibc host. The v0.3.1 release has no macOS installer package.</p>
 <p>In a directory outside both source checkouts, save the
 <a href="first-qubit.html#prepare-and-measure">first-qubit program</a> as <code>src/main.qli</code>.
 Create empty <code>tests</code> and <code>docs</code> directories and save this <code>Qlirgo.toml</code>
@@ -318,6 +319,17 @@ qlirgo check --manifest-path Qlirgo.toml
 They also confirm that both tools refuse a nonempty project when the checker
 is unavailable. A version banner or successful formatting does not exercise
 the checker.</p>
+<h2 id="releases-after-v031"><a class="header" href="#releases-after-v031">Releases after v0.3.1</a></h2>
+<p>Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
+on GitHub Releases. Each package holds the CLI together with its matching
+checker. Cargo does not install these packages, and <code>cargo install qleisli</code>
+cannot select a release after v0.3.1. This guide adds the steps for such a
+release only after its package passes qualification and the release becomes
+the default.</p>
+<p>qlirgo and qleisliup are separate products with their own routes. They
+publish their releases on crates.io, and Cargo installs them. To test an
+unreleased Qleisli checkout, build it from source as described in
+<a href="#build-from-source">Build from source</a>.</p>
 <h2 id="reproduce-v030-beta"><a class="header" href="#reproduce-v030-beta">Reproduce v0.3.0-beta</a></h2>
 <p>Use this route for examples pinned to the
 <a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0-beta">v0.3.0-beta prerelease</a>.</p>
