@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-150b0703.js";
+            window.path_to_searchindex_js = "../searchindex-dada5f56.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -1078,8 +1078,8 @@ from a wide checker of the same version.</li>
 uses it after a word capacity refusal, and the coefficient check also
 checks the <code>phase-computation</code> obligation. The packaged checker and a
 source-built checker are the same <code>lean-kernel</code> program. The paired
-rehearsals build it with <code>lake</code> after replacing the toolchain’s GMP archive
-with the pinned one.</li>
+rehearsals build it with <code>lake</code> from a copy of the Lean toolchain whose GMP
+archive is the pinned one, and link the CLI against the same archive.</li>
 </ul>
 <p>Tests:</p>
 <ul>
