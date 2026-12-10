@@ -27,9 +27,6 @@ on:
 
 permissions: {}
 
-env:
-  GMP_SOURCE_SHA256: a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
-
 concurrency:
   group: macos-signed-rehearsal-${{ inputs.unsigned_run }}-${{ inputs.unsigned_attempt }}-${{ inputs.target }}
   cancel-in-progress: false
@@ -72,29 +69,6 @@ jobs:
           printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
           printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
             "$TARGET" "$SOURCE" "$UNSIGNED_RUN" "$UNSIGNED_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
-      - name: Stage the pinned GMP source
-        run: |
-          set -euo pipefail
-          directory="$RUNNER_TEMP/gmp-source"
-          mkdir -m 700 "$directory"
-          source="$directory/gmp-6.3.0.tar.xz"
-          for url in https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz \
-                     https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz; do
-            if curl --disable --fail --silent --show-error --location \
-              --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 60 \
-              --max-filesize 2094196 --output "$source" "$url" && \
-              printf '%s  %s\n' "$GMP_SOURCE_SHA256" "$source" | sha256sum -c -; then
-              exit 0
-            fi
-          done
-          echo "Could not acquire the pinned GMP source from either origin" >&2
-          exit 1
-      - name: Retain the verified public GMP source for this run
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: macos-signing-gmp-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/gmp-source/gmp-6.3.0.tar.xz
-          if-no-files-found: error
 
   sign-and-notarize:
     needs: select-unsigned
@@ -132,15 +106,6 @@ jobs:
             --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged"
           mkdir "$work/receipts"
           cp "$work/staged/selection.json" "$work/receipts/source-selection.json"
-      - name: Download the pinned GMP source from this run
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: macos-signing-gmp-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/macos-signed-rehearsal
-      - name: Verify the staged GMP source before signing
-        run: |
-          source="$RUNNER_TEMP/macos-signed-rehearsal/gmp-6.3.0.tar.xz"
-          printf '%s  %s\n' "$GMP_SOURCE_SHA256" "$source" | shasum -a 256 -c -
       - name: Sign the exact checker
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -160,24 +125,13 @@ jobs:
           test "$(git --no-replace-objects rev-parse "$source^{tree}")" = "$tree"
           MACOSX_DEPLOYMENT_TARGET="$(jq -er .minimum_macos "$work/staged/selection.json")"
           export MACOSX_DEPLOYMENT_TARGET
-          tar -xJf "$work/gmp-6.3.0.tar.xz" -C "$work"
-          mkdir "$work/gmp"
-          (
-            cd "$work/gmp"
-            ../gmp-6.3.0/configure --disable-shared --enable-static --with-pic --prefix="$work/gmp-install"
-            make -j"$(sysctl -n hw.ncpu)"
-            make check -j"$(sysctl -n hw.ncpu)"
-            make install
-          ) > "$work/gmp-build.log" 2>&1 || { tail -80 "$work/gmp-build.log"; exit 1; }
-          python3 scripts/stage_wide_cli.py --commit "$source" "$work/compiler" > "$work/receipts/compiler-source.json"
-          QLEISLI_GMP_PILOT_PREFIX="$work/gmp-install" \
-          QLEISLI_PACKAGED_KERNEL_BYTES="$(jq -er .image.size "$work/receipts/checker-signing.json")" \
-          QLEISLI_PACKAGED_KERNEL_SHA256="$(jq -er .image.sha256 "$work/receipts/checker-signing.json")" \
-          cargo +1.99.1 build --manifest-path "$work/compiler/Cargo.toml" \
-            --target-dir "$work/compiler/target" --locked --release --bin qleisli --features wide-rinf-gmp
-          cli="$work/compiler/target/release/qleisli"
-          nm -U "$cli" | awk '$NF ~ /^___gmpz_/ { print; found = 1 } END { exit !found }'
-          if otool -L "$cli" | grep -E 'libgmp.*\.dylib'; then exit 1; fi
+          python3 scripts/build_paired_native.py cli --target "$(jq -er .target "$work/staged/selection.json")" \
+            --commit "$source" --gmp-prefix "$work/staged/gmp-install" --gmp-receipt "$work/staged/gmp-build.json" \
+            --checker-sha256 "$(jq -er .image.sha256 "$work/receipts/checker-signing.json")" \
+            --checker-size "$(jq -er .image.size "$work/receipts/checker-signing.json")" \
+            --work "$work" --evidence "$work/receipts"
+          test "$(jq -er .cli.link_map.gmp_archive_sha256 "$work/receipts/cli-build.json")" = \
+            "$(jq -er .gmp.library_sha256 "$work/staged/selection.json")"
       - name: Sign the paired CLI and installer
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}

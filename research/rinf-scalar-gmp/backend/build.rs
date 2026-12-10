@@ -55,5 +55,7 @@ fn main() {
         prefix.join("lib").display()
     );
     println!("cargo:rustc-link-lib=static=qleisli_gmp_shim");
-    println!("cargo:rustc-link-lib=static=gmp");
+    // Keep GMP out of this crate's rlib so the executable's own link reads the
+    // pinned archive, and its link map can name it.
+    println!("cargo:rustc-link-lib=static:-bundle=gmp");
 }

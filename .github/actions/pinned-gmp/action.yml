@@ -1,0 +1,50 @@
+name: Pinned GMP
+description: Fetch, verify, build and test the pinned static GMP archive for this runner's target
+inputs:
+  target:
+    description: Native Rust target triple of this runner
+    required: true
+  directory:
+    description: Work directory that receives the GMP source, build, install prefix and evidence
+    required: true
+outputs:
+  prefix:
+    description: Install prefix holding include/gmp.h and lib/libgmp.a
+    value: ${{ steps.build.outputs.prefix }}
+  receipt:
+    description: The qleisli.gmp-build receipt for that prefix
+    value: ${{ steps.build.outputs.receipt }}
+runs:
+  using: composite
+  steps:
+    - name: Fetch the pinned GMP source
+      shell: bash
+      env:
+        GMP_DIRECTORY: ${{ inputs.directory }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$GMP_DIRECTORY"
+        source="$GMP_DIRECTORY/gmp-6.3.0.tar.xz"
+        size="$(python3 scripts/build_pinned_gmp.py baseline size)"
+        while read -r url; do
+          if curl --disable --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 120 --max-filesize "$size" \
+            --output "$source" "$url" && python3 scripts/build_pinned_gmp.py verify-source --tarball "$source"; then
+            exit 0
+          fi
+        done < <(python3 scripts/build_pinned_gmp.py baseline urls)
+        echo 'Could not acquire the pinned GMP source from any reviewed origin.' >&2
+        exit 1
+    - name: Build and test the pinned GMP archive
+      id: build
+      shell: bash
+      env:
+        GMP_DIRECTORY: ${{ inputs.directory }}
+        GMP_TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        python3 scripts/build_pinned_gmp.py build --target "$GMP_TARGET" \
+          --tarball "$GMP_DIRECTORY/gmp-6.3.0.tar.xz" --work "$GMP_DIRECTORY" \
+          || { tail -80 "$GMP_DIRECTORY/evidence/gmp-build.log" 2>/dev/null; exit 1; }
+        printf 'prefix=%s\nreceipt=%s\n' "$GMP_DIRECTORY/gmp-install" "$GMP_DIRECTORY/evidence/gmp-build.json" \
+          >> "$GITHUB_OUTPUT"

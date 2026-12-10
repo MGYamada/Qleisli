@@ -923,8 +923,8 @@ Limits of the implementation:
   uses it after a word capacity refusal, and the coefficient check also
   checks the `phase-computation` obligation. The packaged checker and a
   source-built checker are the same `lean-kernel` program. The paired
-  rehearsals build it with `lake` after replacing the toolchain's GMP archive
-  with the pinned one.
+  rehearsals build it with `lake` from a copy of the Lean toolchain whose GMP
+  archive is the pinned one, and link the CLI against the same archive.
 
 Tests:
 

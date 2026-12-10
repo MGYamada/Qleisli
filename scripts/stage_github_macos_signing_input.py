@@ -4,6 +4,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ from xml.etree import ElementTree
 import zipfile
 
 from audit_macos_native import version_number
+from build_pinned_gmp import BuildError, load_baselines, verify_receipt
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, require
 from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, run
@@ -25,6 +27,8 @@ API = f"repos/{REPOSITORY}/actions"
 VERSION = "0.3.2"
 MAX_COMPONENT = 256 * 1024 * 1024
 MAX_RECEIPT = 1024 * 1024
+# The unsigned run's GMP prefix; the signing job relinks the CLI against these bytes.
+GMP_PREFIX = {"gmp-install/include/gmp.h": 1024 * 1024, "gmp-install/lib/libgmp.a": 64 * 1024 * 1024}
 
 
 def select_artifact(source, run_id, attempt, target, expected_sha256, *, api=github):
@@ -65,7 +69,40 @@ def member(bundle, name, limit):
     return matches[0]
 
 
-def read_component(archive, selection, component):
+def read_gmp(bundle, report, source, target, directory):
+    """Stage the unsigned run's GMP prefix after binding it to both build receipts."""
+    gmp_bytes = bundle.read(member(bundle, "evidence/gmp-build.json", MAX_RECEIPT))
+    paired = json_object(bundle.read(member(bundle, "evidence/paired-native-build.json", MAX_RECEIPT)),
+                         "paired native build receipt")
+    for name, limit in GMP_PREFIX.items():
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with bundle.open(member(bundle, name, limit)) as data, path.open("xb") as output:
+            shutil.copyfileobj(data, output)
+    (directory / "gmp-build.json").write_bytes(gmp_bytes)
+    gmp = json_object(gmp_bytes, "GMP build receipt")
+    try:
+        floor = verify_receipt(gmp, directory / "gmp-install", target, load_baselines())["minimum_macos"]
+    except BuildError as error:
+        raise PacketError(str(error)) from error
+    library = gmp["library"]["sha256"]
+    binding = dict(receipt_sha256=hashlib.sha256(gmp_bytes).hexdigest(), library_sha256=library,
+                   header_sha256=gmp["header"]["sha256"])
+    require(paired["format"] == "qleisli.paired-native-build" and paired["version"] == 1
+            and paired["target"] == target and paired["source_commit"] == source and paired["gmp"] == binding
+            and paired["checker"]["sha256"] == report["payload"][CHECKER]["sha256"]
+            and paired["cli"]["sha256"] == report["payload"][CLI]["sha256"]
+            and paired["cli"]["link_map"]["gmp_archive_sha256"] == library,
+            "the paired build receipt does not bind this package to its GMP prefix")
+    deployment = report["deployment"]
+    require(deployment.get("minimum_macos") == floor
+            and all(version_number(value) == version_number(floor)
+                    for value in deployment["image_minimum_macos"].values()),
+            f"the unsigned package does not declare the reviewed macOS floor {floor}")
+    return floor, binding
+
+
+def read_component(archive, selection, component, gmp_directory):
     require(identity_of(archive) == selection["artifact"], "downloaded archive differs from the selected artifact")
     source, target = selection["source_commit"], selection["target"]
     filename = f"qleisli-{VERSION}-{target}-rehearsal.pkg"
@@ -90,13 +127,13 @@ def read_component(archive, selection, component):
                 and report["archive"]["filename"] == filename and CLI in report["payload"]
                 and CHECKER in report["payload"] and GMP not in report["payload"]
                 and bool(report["wide_phase"]), "unexpected unsigned package route, contents or first use")
-        minimum = report["deployment"]["host_macos"]
-        version_number(minimum)
+        version_number(report["deployment"]["host_macos"])
+        floor, gmp = read_gmp(bundle, report, source, target, gmp_directory)
         with bundle.open(member(bundle, f"output/{filename}", MAX_COMPONENT)) as data, component.open("xb") as output:
             shutil.copyfileobj(data, output)
     require(identity_of(component) == {name: report["archive"][name] for name in ("size", "sha256")},
             "component bytes differ from the rehearsal receipt")
-    return report, source_report["source_tree"]
+    return report, source_report["source_tree"], floor, gmp
 
 
 def stage_input(archive, selection, destination):
@@ -104,16 +141,16 @@ def stage_input(archive, selection, destination):
     with tempfile.TemporaryDirectory(prefix=".qleisli-gh-signing-", dir=destination.parent) as directory:
         root = Path(directory)
         component = root / "component.pkg"
-        report, tree = read_component(archive, selection, component)
+        stage = root / "input"
+        stage.mkdir()
+        report, tree, floor, gmp = read_component(archive, selection, component, stage)
         expanded = root / "expanded"
         run("/usr/sbin/pkgutil", "--expand-full", component, expanded)
         payload = readback(expanded, report["payload"], report["identifier"], VERSION, report["install_location"])
-        stage = root / "input"
-        stage.mkdir()
         payload.rename(stage / "payload")
         verified = selection | dict(source_tree=tree, identifier=report["identifier"], product_version=VERSION,
                                     install_location=report["install_location"], checker=report["payload"][CHECKER],
-                                    minimum_macos=report["deployment"]["host_macos"])
+                                    minimum_macos=floor, gmp=gmp)
         (stage / "selection.json").write_text(json.dumps(verified, indent=2, sort_keys=True) + "\n")
         stage.rename(destination)
 

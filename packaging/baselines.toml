@@ -1,0 +1,42 @@
+# Reviewed native baselines for the paired v0.3.2 CLI and checker (#823, D11).
+# Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#
+# scripts/build_pinned_gmp.py builds one static GMP archive per target from this
+# table, and scripts/build_paired_native.py links both executables against it.
+# Change a value only with a review of the target's runtime floor.
+
+format = "qleisli.native-baselines"
+version = 1
+
+[gmp]
+version = "6.3.0"
+tarball = "gmp-6.3.0.tar.xz"
+sha256 = "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+size = 2094196
+urls = [
+  "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
+  "https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz",
+]
+
+# `gmp_triple` is passed as both --build and --host, so configure selects the
+# generic code for the architecture instead of the runner's CPU. `gmp_path` is
+# the mpn search path that configure must report for that triple.
+
+[targets.aarch64-apple-darwin]
+runner = "macos-15"
+gmp_triple = "aarch64-apple-darwin"
+gmp_path = ["arm64", "generic"]
+minimum_macos = "15.0"
+
+[targets.x86_64-apple-darwin]
+runner = "macos-15-intel"
+gmp_triple = "x86_64-apple-darwin"
+gmp_path = ["x86_64/k8", "x86_64", "generic"]
+minimum_macos = "15.0"
+
+[targets.x86_64-unknown-linux-gnu]
+runner = "ubuntu-24.04"
+gmp_triple = "x86_64-pc-linux-gnu"
+gmp_path = ["x86_64/k8", "x86_64", "generic"]
+os_release = "ubuntu:24.04"
+glibc = "2.39"

@@ -11,12 +11,16 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import zipfile
+
+from build_pinned_gmp import load_baselines
 
 from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool, temporary_credentials
 from check_ratification_packet import PacketError
 from notarize_macos_package import finish, load_submission, route, submit
+from rehearse_macos_pkg import CHECKER, CLI
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
-from stage_github_macos_signing_input import API, read_component, select_artifact
+from stage_github_macos_signing_input import API, read_component, read_gmp, select_artifact
 
 TEAM = "TESTTEAM01"
 ID = "f1cd10c4-a220-4146-8845-eb1fb38d55aa"
@@ -310,8 +314,65 @@ class HostedSigningInputTests(unittest.TestCase):
             component = Path(directory) / "component.pkg"
             archive.write_bytes(b"not an archive")
             with self.assertRaisesRegex(PacketError, "downloaded archive differs"):
-                read_component(archive, selection, component)
+                read_component(archive, selection, component, Path(directory) / "staged")
             self.assertFalse(component.exists())
+            self.assertFalse((Path(directory) / "staged").exists())
+
+    def gmp_bundle(self, directory, shipped=b"pinned archive"):
+        header, library = b"#define __GNU_MP_VERSION 6\n", b"pinned archive"
+        gmp = load_baselines()["gmp"]
+        receipt = dict(
+            format="qleisli.gmp-build", version=1, target=self.target,
+            source=dict(name=gmp["tarball"], sha256=gmp["sha256"], size=gmp["size"]),
+            configure=dict(host=self.target, build=self.target, path=["x86_64/k8", "x86_64", "generic"]),
+            environment=dict(MACOSX_DEPLOYMENT_TARGET="15.0"),
+            header=dict(sha256=sha256(header).hexdigest(), version="6.3.0", limb_bits=64, nail_bits=0),
+            library=dict(sha256=sha256(library).hexdigest(), minimum_macos="15.0"),
+        )
+        receipt_bytes = json.dumps(receipt).encode()
+        binding = dict(receipt_sha256=sha256(receipt_bytes).hexdigest(),
+                       library_sha256=receipt["library"]["sha256"], header_sha256=receipt["header"]["sha256"])
+        paired = dict(format="qleisli.paired-native-build", version=1, target=self.target,
+                                source_commit=self.source, gmp=binding, checker=dict(sha256="c" * 64),
+                                cli=dict(sha256="d" * 64, link_map=dict(gmp_archive_sha256=binding["library_sha256"])))
+        archive = Path(directory) / "unsigned.zip"
+        with zipfile.ZipFile(archive, "w") as bundle:
+            bundle.writestr("evidence/gmp-build.json", receipt_bytes)
+            bundle.writestr("evidence/paired-native-build.json", json.dumps(paired))
+            bundle.writestr("gmp-install/include/gmp.h", header)
+            bundle.writestr("gmp-install/lib/libgmp.a", shipped)
+        report = dict(payload={CHECKER: dict(sha256="c" * 64), CLI: dict(sha256="d" * 64)},
+                      deployment=dict(minimum_macos="15.0", image_minimum_macos={CHECKER: "15.0", CLI: "15.0"}))
+        return archive, report, binding, paired
+
+    def test_signing_reuses_the_unsigned_gmp_prefix_bound_by_both_receipts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive, report, binding, _ = self.gmp_bundle(directory)
+            staged = Path(directory) / "staged"
+            with zipfile.ZipFile(archive) as bundle:
+                self.assertEqual(read_gmp(bundle, report, self.source, self.target, staged), ("15.0", binding))
+            self.assertEqual((staged / "gmp-install/lib/libgmp.a").read_bytes(), b"pinned archive")
+            self.assertEqual(sha256((staged / "gmp-build.json").read_bytes()).hexdigest(),
+                             binding["receipt_sha256"])
+
+    def test_signing_refuses_gmp_bytes_another_link_or_floor_did_not_use(self):
+        cases = (
+            ("prefix", "the GMP prefix differs"),
+            ("cli", "does not bind this package"),
+            ("floor", "reviewed macOS floor"),
+        )
+        for case, message in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                archive, report, _, paired = self.gmp_bundle(directory)
+                if case == "prefix":
+                    archive.unlink()
+                    archive, report, _, paired = self.gmp_bundle(directory, shipped=b"rebuilt archive")
+                elif case == "cli":
+                    report["payload"][CLI]["sha256"] = "e" * 64
+                else:
+                    report["deployment"]["image_minimum_macos"][CLI] = "15.7.9"
+                with zipfile.ZipFile(archive) as bundle, self.assertRaisesRegex(PacketError, message):
+                    read_gmp(bundle, report, self.source, self.target, Path(directory) / "staged")
 
 
 if __name__ == "__main__":

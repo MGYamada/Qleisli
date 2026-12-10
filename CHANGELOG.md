@@ -161,8 +161,14 @@ development milestones from the scope of their evidence.
   preserving the checker binding and retaining the Apple receipt (#497).
 - Supply Apple Developer ID issuer certificates and verify the Application
   signing policy in the GitHub rehearsal's temporary keychain (#497).
-- Stage the pinned GMP archive before requesting GitHub signing approval and
-  verify it again on the native macOS runner (#497, #860).
+- Build GMP 6.3.0 for each paired rehearsal target from the reviewed
+  `packaging/baselines.toml` table: the generic mpn path, a 15.0 macOS floor
+  for GMP, the checker and the CLI, and a `make check` summary in the build
+  receipt. Link the checker from a disposable Lean toolchain copy and the CLI
+  against the same archive, and record both links (#823).
+- Relink the signed rehearsal's CLI against the unsigned run's GMP bytes after
+  checking both build receipts, in place of downloading and rebuilding GMP on
+  the signing runner (#497, #823).
 - Rehearse a v0.3.2 Linux archive built from the paired Rust CLI and Lean
   kernel on Ubuntu 24.04, including a pinned GMP 6.3.0 build (#858, #860).
 - Add a standalone Lean experiment for Shor order-finding probabilities and

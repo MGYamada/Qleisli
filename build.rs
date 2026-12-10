@@ -42,4 +42,20 @@ fn main() {
     };
     println!("cargo:rustc-env=QLEISLI_BUILTIN_KERNEL_SHA256={digest}");
     println!("cargo:rustc-env=QLEISLI_BUILTIN_KERNEL_BYTES={size}");
+    // The paired packaging build asks the linker for a map of the `qleisli`
+    // executable, so the same cargo invocation records which GMP archive it read.
+    println!("cargo:rerun-if-env-changed=QLEISLI_LINK_MAP");
+    if let Some(map) = std::env::var_os("QLEISLI_LINK_MAP").filter(|path| !path.is_empty()) {
+        let map = map.into_string().expect("QLEISLI_LINK_MAP must be UTF-8");
+        assert!(
+            std::path::Path::new(&map).is_absolute() && !map.contains(','),
+            "QLEISLI_LINK_MAP must be an absolute path without commas"
+        );
+        let argument = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+            Ok("macos") => format!("-Wl,-map,{map}"),
+            Ok("linux") => format!("-Wl,-Map={map}"),
+            _ => panic!("QLEISLI_LINK_MAP supports only macOS and Linux targets"),
+        };
+        println!("cargo:rustc-link-arg-bin=qleisli={argument}");
+    }
 }

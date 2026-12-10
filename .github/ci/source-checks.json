@@ -79,6 +79,14 @@
         ],
         [
           "python3",
+          "scripts/test_build_pinned_gmp.py"
+        ],
+        [
+          "python3",
+          "scripts/test_build_paired_native.py"
+        ],
+        [
+          "python3",
           "scripts/test_refresh_current_proof_records.py"
         ],
         [

@@ -72,7 +72,7 @@ def readback(expanded, expected, identifier, version, install_location):
     return payload
 
 
-def stage(payload, files, target, host_macos):
+def stage(payload, files, target, host_macos, minimum_macos=None):
     host_version = version_number(host_macos)
     minimum_versions = {}
     payload.mkdir(mode=0o755)
@@ -87,6 +87,8 @@ def stage(payload, files, target, host_macos):
             minimum = inspect_macho(path, target, kind)["deployment"]["minimum"]
             require(version_number(minimum) <= host_version,
                     f"{name} declares minimum macOS {minimum}, newer than the rehearsal host {host_macos}")
+            require(minimum_macos is None or name == GMP or version_number(minimum) == version_number(minimum_macos),
+                    f"{name} declares minimum macOS {minimum}, not the reviewed floor {minimum_macos}")
             minimum_versions[name] = minimum
     for directory in (payload, *payload.rglob("*")):
         if directory.is_dir():
@@ -168,7 +170,7 @@ def rehearse(args):
         payload = root / "stage"
         package = root / output.name
         expanded = root / "expanded"
-        minimum_versions = stage(payload, files, args.target, host_macos)
+        minimum_versions = stage(payload, files, args.target, host_macos, args.minimum_macos)
         expected = inventory(payload)
         run("/usr/bin/pkgbuild", "--root", payload, "--identifier", identifier, "--version", version,
             "--install-location", install_location, "--ownership", "recommended", package)
@@ -186,7 +188,9 @@ def rehearse(args):
     return dict(format="qleisli.macos-pkg-rehearsal", version=1, target=args.target, checkout_version=version,
                 archive=dict(filename=output.name, **archive), identifier=identifier,
                 install_location=install_location, payload=expected, first_use=observations,
-                deployment=dict(host_macos=host_macos, image_minimum_macos=minimum_versions), **wide_result)
+                deployment=dict(host_macos=host_macos, image_minimum_macos=minimum_versions,
+                                **({"minimum_macos": args.minimum_macos} if args.minimum_macos else {})),
+                **wide_result)
 
 
 def main():
@@ -199,6 +203,7 @@ def main():
     parser.add_argument("--gmp-source", type=Path, help="GMP source directory with upstream license texts")
     parser.add_argument("--notice", type=Path, action="append", default=[], help="additional third-party notice")
     parser.add_argument("--wide-phase", action="store_true", help="require the v0.3.2 wide-phase probes")
+    parser.add_argument("--minimum-macos", help="reviewed deployment floor that both executables must declare")
     args = parser.parse_args()
     try:
         print(json.dumps(rehearse(args), indent=2, sort_keys=True))
