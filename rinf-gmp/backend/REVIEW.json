@@ -1,0 +1,44 @@
+{
+  "format": "qleisli.gmp-boundary-review",
+  "version": 1,
+  "decision": "https://github.com/MGYamada/Qleisli/issues/823#issuecomment-7556238229",
+  "scope": "The C shim, the Rust FFI module and their build inputs. D7: untrusted, excluded from proof obligations; memory safety is a review and test duty.",
+  "status": "pending",
+  "reviewer": null,
+  "externs": [
+    "ql_gmp_reset_counts",
+    "ql_gmp_counts",
+    "ql_gmp_free",
+    "ql_gmp_canonical_digits",
+    "ql_gmp_negate",
+    "ql_gmp_word",
+    "ql_gmp_copy",
+    "ql_gmp_compare_shifted",
+    "ql_gmp_add_shifted",
+    "ql_gmp_linked_version",
+    "ql_gmp_bit_length",
+    "ql_gmp_export_word",
+    "ql_gmp_decimal_capacity",
+    "ql_gmp_write_decimal",
+    "ql_gmp_cancel_twos",
+    "ql_gmp_reduce_half_turn"
+  ],
+  "execution_subset": [
+    "ql_gmp_linked_version",
+    "ql_gmp_canonical_digits",
+    "ql_gmp_cancel_twos",
+    "ql_gmp_reduce_half_turn",
+    "ql_gmp_export_word",
+    "ql_gmp_decimal_capacity",
+    "ql_gmp_write_decimal",
+    "ql_gmp_free"
+  ],
+  "execution_subset_note": "Reached from DyadicRotation::new and encode_bytes for a checked wide adjoint; the counters are test-only.",
+  "files": {
+    "rinf-gmp/backend/src/ffi.rs": "214c1e64e0a02cd7680ac8b4c9a40b396f7abc5126519fd2181ec49009871523",
+    "rinf-gmp/backend/src/lib.rs": "881ec0144f109ca784597bbf6fddfa3c8597150e9e144c9921cb14931e2dde39",
+    "rinf-gmp/backend/mpz.c": "c5a96f79c2af16f129e511fa09c8a32de8780f8fc90a1e6552efe740999db664",
+    "rinf-gmp/backend/build.rs": "503029a0bb2a19c0634a609dc91a0146ccc7df0109a7e9bfa3ccfdce5d1529f2",
+    "rinf-gmp/backend/Cargo.toml": "6d36fa26a55012cc35580db6c9515f77d6b5b1b2945b1de3347578730627c8bd"
+  }
+}

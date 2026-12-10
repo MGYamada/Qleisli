@@ -1,0 +1,21 @@
+[package]
+name = "qleisli-gmp"
+version = "0.3.2"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
+links = "gmp"
+
+[features]
+# Thread-local object counters for tests and the research benchmark only;
+# release builds leave them out.
+allocation-counts = []
+
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

@@ -6,6 +6,39 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Move the GMP crates `qleisli-gmp` and `qleisli-rinf-gmp` from the research
+  pilot into their own `rinf-gmp/` workspace. Harden the FFI boundary:
+  - an opaque handle type;
+  - GMP parses only canonical decimal digits, checked in Rust and again in
+    the shim;
+  - a once-per-process version check;
+  - `SAFETY` comments on every `unsafe` block, which the crate's lints require;
+  - `links = "gmp"`;
+  - `ql_gmp_*` shim names;
+  - a build that requires the pinned GMP's receipt (`QLEISLI_GMP_PREFIX`,
+    `QLEISLI_GMP_RECEIPT`).
+
+  `check_gmp_boundary.py` keeps `unsafe`, `extern` and `#[link]` in the one
+  reviewed module and binds the reviewed files to `rinf-gmp/backend/REVIEW.json`,
+  pending the D7 code review (#823).
+- In `wide-rinf-gmp` builds, compute every phase amplitude on the word path
+  and enter GMP only for an adjoint key that `u64` cannot hold. That key is
+  used only after the bundled checker accepts it, through a `VerifiedPhase`
+  token that only an accepted reply produces; only verified phases are
+  cached. A wide build no longer refuses a phase numerator beyond 32 bits
+  unless the phase is such an adjoint (#823).
+- Check that the R∞ limits agree across the word codec, the GMP crate and the
+  Lean kernel (`check_rinf_limits.py`). Pin the word reader's capacity refusal
+  of a 65-bit key. Port the Rust/GMP-to-Lean cross differential as
+  `check_wide_phase_cross.py`: it checks the codec against exact rationals and
+  a built checker's phase-computation and membership decisions (#823).
+- Add the independent `wide-linux` CI job (40 minutes). It builds the pinned
+  GMP and the paired executables, then runs:
+  - the crate lints and tests on Rust 1.99.1 and 1.85.0, and under Valgrind;
+  - the wide build's lints and tests;
+  - the boundary, limits and cross checks;
+  - the staged payload against the published v0.3.1 checker (#823).
+
 - Admit R∞ membership wires with canonical phase keys of any width within the
   wire limits. The coefficient check runs the word reader first and the wide
   reader only after its capacity refusal, so every other word decision is

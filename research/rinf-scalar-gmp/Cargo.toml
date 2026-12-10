@@ -7,11 +7,10 @@ license = "Apache-2.0"
 publish = false
 
 [workspace]
-members = ["arithmetic", "backend"]
 resolver = "3"
 
 [dependencies]
-qleisli-rinf-gmp = { path = "arithmetic", features = ["allocation-counts"] }
+qleisli-rinf-gmp = { path = "../../rinf-gmp/arithmetic", features = ["allocation-counts"] }
 qleisli = { path = "../.." }
 
 [lints.rust]

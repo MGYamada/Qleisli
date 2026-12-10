@@ -23,8 +23,10 @@ MANIFESTS = {'Cargo.toml': 'package', 'lean/lakefile.toml': '',
              'lean-kernel/lakefile.toml': '', 'qptl/lakefile.toml': '', 'python/pyproject.toml': 'project',
              'stdlib/Qlirgo.toml': 'qrate', 'research/semantic-kernel/Cargo.toml': 'package'}
 GMP_PILOT = 'research/rinf-scalar-gmp'
-GMP_BACKEND = f'{GMP_PILOT}/backend'
-GMP_ARITHMETIC = f'{GMP_PILOT}/arithmetic'
+# The production GMP crates (#823) moved out of the pilot into their own workspace.
+GMP_CRATES = 'rinf-gmp'
+GMP_BACKEND = f'{GMP_CRATES}/backend'
+GMP_ARITHMETIC = f'{GMP_CRATES}/arithmetic'
 # Product versions must have the same ordering in SemVer and Python packaging.
 # An unnumbered stage normalizes to a0/b0/rc0, so numbered stages start at one.
 # Attached digits (alpha10), aliases and arbitrary SemVer identifiers are not
@@ -57,17 +59,18 @@ def version_plan(root, version):
                          'product versions must share SemVer/Python ordering')
     manifests = dict(MANIFESTS)
     lock_products = {'Cargo.lock': ('qleisli',)}
-    # The v0.3.1 source predates the isolated GMP pilot.
+    # The v0.3.1 source predates the isolated GMP pilot and crates.
+    crates = ()
+    for directory, name in ((GMP_BACKEND, 'qleisli-gmp'), (GMP_ARITHMETIC, 'qleisli-rinf-gmp')):
+        if (root / directory).exists():
+            manifests[f'{directory}/Cargo.toml'] = 'package'
+            crates += (name,)
+    if crates:
+        lock_products[f'{GMP_CRATES}/Cargo.lock'] = crates
     if (root / GMP_PILOT).exists():
         manifests[f'{GMP_PILOT}/Cargo.toml'] = 'package'
-        pilot_products = ('qleisli', 'qleisli-rinf-gmp-pilot')
-        if (root / GMP_BACKEND).exists():
-            manifests[f'{GMP_BACKEND}/Cargo.toml'] = 'package'
-            pilot_products += ('qleisli-gmp',)
-        if (root / GMP_ARITHMETIC).exists():
-            manifests[f'{GMP_ARITHMETIC}/Cargo.toml'] = 'package'
-            pilot_products += ('qleisli-rinf-gmp',)
-        lock_products[f'{GMP_PILOT}/Cargo.lock'] = pilot_products
+        # The pilot path-depends on the crates, so its lock carries their versions too.
+        lock_products[f'{GMP_PILOT}/Cargo.lock'] = ('qleisli', 'qleisli-rinf-gmp-pilot', *crates)
     changes = {}
     for name, section in manifests.items():
         text = (root / name).read_text()

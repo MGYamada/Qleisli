@@ -24,6 +24,19 @@ fn byte_transport_matches_the_scalar_wire_fixtures() {
 }
 
 #[test]
+fn the_word_reader_refuses_wide_keys_with_capacity() {
+    // 2^64 + 1 over 2^66 is canonical (odd and below the half turn), but its key needs
+    // 65 bits. The word codec never reads it; only the bundled checker's wide reader may.
+    let wide = b"rinfty-sparse-v1\n1\n18446744073709551617 66 1 0\n";
+    assert_eq!(SparseScalar::decode_bytes(wide), Err(ScalarError::Capacity));
+    let word = b"rinfty-sparse-v1\n1\n18446744073709551615 66 1 0\n";
+    assert_eq!(
+        SparseScalar::decode_bytes(word).unwrap().encode_bytes(),
+        word
+    );
+}
+
+#[test]
 fn raw_support_normalization_matches_canonical_bytes() {
     let raw =
         |phase_numerator, phase_exponent, coefficient_numerator, coefficient_exponent| RawTerm {

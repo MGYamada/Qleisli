@@ -3,7 +3,7 @@
 
 mod sparse;
 
-use qleisli_gmp::Integer;
+use qleisli_gmp::{CanonicalDigits, Integer};
 pub use sparse::SparseScalar;
 use std::cmp::Ordering;
 use std::io::Write;
@@ -389,19 +389,11 @@ pub fn dyadic_rotation(numerator: u32, exponent: u32, inverse: bool) -> Result<[
 }
 
 fn canonical_unsigned(digits: &str) -> bool {
-    digits == "0"
-        || digits
-            .as_bytes()
-            .first()
-            .is_some_and(|digit| (b'1'..=b'9').contains(digit))
-            && digits.bytes().all(|digit| digit.is_ascii_digit())
+    !digits.starts_with('-') && canonical_signed(digits)
 }
 
 fn canonical_signed(digits: &str) -> bool {
-    canonical_unsigned(digits)
-        || digits
-            .strip_prefix('-')
-            .is_some_and(|magnitude| magnitude != "0" && canonical_unsigned(magnitude))
+    CanonicalDigits::new(digits).is_some()
 }
 
 fn check_exponent(exponent: u32) -> Result<(), Error> {
@@ -411,8 +403,11 @@ fn check_exponent(exponent: u32) -> Result<(), Error> {
     Ok(())
 }
 
+/// Callers bound `digits` by the wire limit first (GMP aborts if allocation fails).
 fn gmp_decimal(digits: &str) -> Result<Integer, Error> {
-    Integer::from_decimal(digits).ok_or(Error::InvalidWire)
+    CanonicalDigits::new(digits)
+        .and_then(Integer::from_canonical_digits)
+        .ok_or(Error::InvalidWire)
 }
 
 #[cfg(test)]
@@ -537,8 +532,7 @@ mod tests {
 
     #[test]
     fn pilot_distinguishes_canonical_rejection_from_capacity() {
-        let historical =
-            include_bytes!("../../../../tests/fixtures/rinf_scalar/phase-negative.wire");
+        let historical = include_bytes!("../../../tests/fixtures/rinf_scalar/phase-negative.wire");
         assert_eq!(
             PhaseScalar::decode_bytes(historical)
                 .unwrap()

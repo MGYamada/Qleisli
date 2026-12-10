@@ -295,6 +295,141 @@ jobs:
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
           if-no-files-found: error
 
+  # The GMP crates, the confined wide path and the paired checker on every PR (#823).
+  # Until the root wide-rinf-gmp feature lands, the wide build uses the staged
+  # manifest projection (scripts/stage_wide_cli.py). timeout-minutes follows the
+  # first measured runs.
+  wide-linux:
+    name: wide-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # The published v0.3.1 Linux checker archive, pinned by its release digest.
+      LEGACY_KERNEL_ARCHIVE: qleisli-kernel-0.3.1-x86_64-unknown-linux-gnu.tar.gz
+      LEGACY_KERNEL_ARCHIVE_SHA256: a4150713708824b2b85f945ca910c5812aa5a2ea8da451a8ffee75818dbd9eab
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+        with:
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+          build: 'false'
+          test: 'false'
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+          components: 'clippy rustfmt'
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.85.0'
+      - name: Set the wide lane directory
+        shell: bash
+        run: |
+          wide="$RUNNER_TEMP/wide-linux"
+          mkdir -p "$wide"/{build,evidence,stage/bin,legacy}
+          printf 'QLEISLI_WIDE=%s\n' "$wide" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ env.QLEISLI_WIDE }}
+      - name: Check the FFI boundary and the R∞ limits
+        run: |
+          python3 scripts/check_gmp_boundary.py
+          python3 scripts/check_rinf_limits.py
+      - name: Build the paired checker and CLI against the pinned GMP
+        shell: bash
+        run: |
+          python3 scripts/build_paired_native.py pair --target x86_64-unknown-linux-gnu \
+            --gmp-prefix "$QLEISLI_WIDE/gmp-install" --gmp-receipt "$QLEISLI_WIDE/evidence/gmp-build.json" \
+            --work "$QLEISLI_WIDE/build" --evidence "$QLEISLI_WIDE/evidence" \
+            --checker-output "$QLEISLI_WIDE/stage/bin/qleisli-kernel" --cli-output "$QLEISLI_WIDE/stage/bin/qleisli"
+          # The allocation counters are test-only: the release CLI must not contain them.
+          if nm "$QLEISLI_WIDE/stage/bin/qleisli" | grep -E 'ql_gmp_(reset_)?counts'; then
+            echo 'The release CLI contains the GMP allocation counters.' >&2
+            exit 1
+          fi
+          nm "$QLEISLI_WIDE/stage/bin/qleisli" | grep -q ' T ql_gmp_canonical_digits$'
+      - name: Lint and test the GMP crates, with MSRV and Valgrind
+        shell: bash
+        run: |
+          export QLEISLI_GMP_PREFIX="$QLEISLI_WIDE/gmp-install" QLEISLI_GMP_RECEIPT="$QLEISLI_WIDE/evidence/gmp-build.json"
+          crates=(--locked --manifest-path rinf-gmp/Cargo.toml --workspace)
+          cargo +1.99.1 fmt --manifest-path rinf-gmp/Cargo.toml --all --check
+          cargo +1.99.1 clippy "${crates[@]}" --all-targets --features qleisli-rinf-gmp/allocation-counts -- -D warnings
+          cargo +1.99.1 test "${crates[@]}" --features qleisli-rinf-gmp/allocation-counts
+          cargo +1.85.0 test "${crates[@]}"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind
+          cargo +1.99.1 test "${crates[@]}" --features qleisli-rinf-gmp/allocation-counts --no-run \
+            --message-format=json > "$QLEISLI_WIDE/build/crate-tests.json"
+          python3 - "$QLEISLI_WIDE/build/crate-tests.json" > "$QLEISLI_WIDE/build/crate-tests.txt" <<'PY'
+          import json, sys
+          for line in open(sys.argv[1]):
+              message = json.loads(line)
+              if message.get("reason") == "compiler-artifact" and message.get("profile", {}).get("test") \
+                      and message.get("executable"):
+                  print(message["executable"])
+          PY
+          test -s "$QLEISLI_WIDE/build/crate-tests.txt"
+          while read -r binary; do
+            valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite "$binary"
+          done < "$QLEISLI_WIDE/build/crate-tests.txt"
+      - name: Lint and test the compiler with the wide feature
+        shell: bash
+        run: |
+          export QLEISLI_GMP_PREFIX="$QLEISLI_WIDE/gmp-install" QLEISLI_GMP_RECEIPT="$QLEISLI_WIDE/evidence/gmp-build.json"
+          export QLEISLI_PACKAGED_KERNEL_SHA256="$(sha256sum "$QLEISLI_WIDE/stage/bin/qleisli-kernel" | cut -d ' ' -f 1)"
+          export QLEISLI_PACKAGED_KERNEL_BYTES="$(stat -c %s "$QLEISLI_WIDE/stage/bin/qleisli-kernel")"
+          python3 scripts/stage_wide_cli.py --commit "$(git rev-parse HEAD)" --full-tree "$QLEISLI_WIDE/tree" \
+            > "$QLEISLI_WIDE/evidence/wide-tree.json"
+          manifest=(--locked --manifest-path "$QLEISLI_WIDE/tree/Cargo.toml" --features wide-rinf-gmp)
+          cargo +1.99.1 clippy "${manifest[@]}" --lib --tests -- -D warnings
+          # The wide-specific tests: the library's other tests pass explicit checkers, which a
+          # bundled-checker build refuses by design, and run in the default-feature partitions.
+          cargo +1.99.1 test "${manifest[@]}" --lib hierarchical::execution::tests
+          cargo +1.99.1 test "${manifest[@]}" --test rinf_scalar
+          cargo +1.85.0 check "${manifest[@]}" --lib
+      - name: Cross-check the wide codec against exact arithmetic and the checker
+        shell: bash
+        run: |
+          export QLEISLI_GMP_PREFIX="$QLEISLI_WIDE/gmp-install" QLEISLI_GMP_RECEIPT="$QLEISLI_WIDE/evidence/gmp-build.json"
+          cargo +1.99.1 build --locked --release --manifest-path rinf-gmp/Cargo.toml -p qleisli-rinf-gmp \
+            --example wire_tool --target-dir "$QLEISLI_WIDE/build/crates"
+          python3 scripts/check_wide_phase_cross.py --tool "$QLEISLI_WIDE/build/crates/release/examples/wire_tool" \
+            --checker "$QLEISLI_WIDE/stage/bin/qleisli-kernel" > "$QLEISLI_WIDE/evidence/wide-phase-cross.json"
+      - name: Check the staged payload against the published v0.3.1 checker
+        shell: bash
+        run: |
+          legacy="$QLEISLI_WIDE/legacy"
+          curl --disable --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            --max-filesize 100000000 --output "$legacy/$LEGACY_KERNEL_ARCHIVE" \
+            "https://github.com/MGYamada/Qleisli/releases/download/v0.3.1/$LEGACY_KERNEL_ARCHIVE"
+          printf '%s  %s\n' "$LEGACY_KERNEL_ARCHIVE_SHA256" "$legacy/$LEGACY_KERNEL_ARCHIVE" | sha256sum --check --strict
+          mkdir "$legacy/extract"
+          tar -xzf "$legacy/$LEGACY_KERNEL_ARCHIVE" -C "$legacy/extract"
+          mapfile -t checkers < <(find "$legacy/extract" -type f -name qleisli-kernel)
+          if [[ ${#checkers[@]} -ne 1 ]]; then
+            echo "Expected one qleisli-kernel in $LEGACY_KERNEL_ARCHIVE" >&2
+            exit 1
+          fi
+          python3 scripts/check_v032_wide_package.py --payload "$QLEISLI_WIDE/stage" \
+            --cli-sha256 "$(sha256sum "$QLEISLI_WIDE/stage/bin/qleisli" | cut -d ' ' -f 1)" \
+            --kernel-sha256 "$(sha256sum "$QLEISLI_WIDE/stage/bin/qleisli-kernel" | cut -d ' ' -f 1)" \
+            --legacy-kernel "${checkers[0]}" \
+            --legacy-kernel-sha256 "$(sha256sum "${checkers[0]}" | cut -d ' ' -f 1)" \
+            > "$QLEISLI_WIDE/evidence/wide-package.json"
+      - name: Retain wide lane evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wide-linux-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.QLEISLI_WIDE }}/evidence/
+          if-no-files-found: warn
+
   paired-package-rehearsal:
     if: >-
       github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&

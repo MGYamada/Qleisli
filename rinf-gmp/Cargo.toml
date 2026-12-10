@@ -1,0 +1,6 @@
+# The production GMP crates (#823). They stay outside the root package's
+# dependency graph until the wide-rinf-gmp feature lands; this workspace only
+# gives them one lock for their own tests.
+[workspace]
+members = ["arithmetic", "backend"]
+resolver = "3"

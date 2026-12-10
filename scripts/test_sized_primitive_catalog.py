@@ -24,6 +24,10 @@ def main():
             shutil.copy2(ROOT / name, copy / name)
         for name in ('src', 'stdlib'):
             shutil.copytree(ROOT / name, copy / name)
+        # src/analysis.rs includes these tool modules by #[path].
+        for name in ('qcp/src/logical.rs', 'qlt/src/permutation.rs'):
+            (copy / name).parent.mkdir(parents=True)
+            shutil.copy2(ROOT / name, copy / name)
         language = copy / 'src/frontend/primitive.rs'
         original_language = language.read_text()
         assert original_language.count('pub enum PrimitiveId {') == 1
