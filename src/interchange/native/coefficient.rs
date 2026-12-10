@@ -34,6 +34,25 @@ impl CoefficientParadigm {
     }
 }
 
+/// A dyadic phase gate whose exact result the bundled checker accepted.
+///
+/// Its fields are private to this module, so only an accepted
+/// `check_phase_computation` reply can make one.
+#[cfg(qleisli_wide_rinf_gmp)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct VerifiedPhase {
+    numerator: u32,
+    exponent: u32,
+    inverse: bool,
+}
+
+#[cfg(qleisli_wide_rinf_gmp)]
+impl VerifiedPhase {
+    pub(crate) fn parameters(self) -> (u32, u32, bool) {
+        (self.numerator, self.exponent, self.inverse)
+    }
+}
+
 /// Immutable scalar decision from a fresh native request. Program acceptance
 /// separately checks the complete IR, execution view and request.
 #[derive(Clone, Debug)]
@@ -113,6 +132,8 @@ impl Kernel {
         self.verify_coefficient_payload(paradigm, scalar, inclusion_source, obligation, &payload)
     }
 
+    /// Ask the checker to recompute a dyadic phase gate's exact result and compare it with
+    /// `scalar`. Only an accepted reply yields a [`VerifiedPhase`].
     #[cfg(qleisli_wide_rinf_gmp)]
     pub(crate) fn check_phase_computation(
         &self,
@@ -120,7 +141,7 @@ impl Kernel {
         exponent: u32,
         inverse: bool,
         scalar: &[u8],
-    ) -> Result<()> {
+    ) -> Result<VerifiedPhase> {
         if scalar.len() > MAX_WIRE_BYTES {
             return Err(Error::limit("phase result exceeds its byte limit"));
         }
@@ -136,7 +157,11 @@ impl Kernel {
             "phase-computation",
             &payload,
         )?;
-        Ok(())
+        Ok(VerifiedPhase {
+            numerator,
+            exponent,
+            inverse,
+        })
     }
 
     fn verify_coefficient_payload(

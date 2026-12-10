@@ -140,6 +140,14 @@ class PartitionTests(unittest.TestCase):
             else: value['version'] = 2
             with self.assertRaises(ValueError): guard.validate('rust-latest', commands(), value, ROOT)
 
+    def test_metadata_may_list_only_the_reviewed_opt_in_feature(self):
+        value = metadata()
+        value['packages'][0]['features'] = {'packaged-kernel': []}
+        guard.validate('rust-latest', commands(), value, ROOT)
+        for features in ({'packaged-kernel': [], 'optional': []}, {'packaged-kernel': ['dependency/feature']}):
+            value['packages'][0]['features'] = features
+            with self.assertRaises(ValueError): guard.validate('rust-latest', commands(), value, ROOT)
+
     def test_selection_omission_addition_duplicate_overlap_and_filters_refuse(self):
         for tail in [[], ['--test', 'unknown'], ['--test', 'alpha', '--test', 'alpha'],
                      ['--test', 'alpha', '--test', 'source_ir_correspondence'],

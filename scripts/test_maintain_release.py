@@ -83,15 +83,29 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertNotIn(self.pilot_lock, changes)
         self.assertIn('version = "0.2.9"', changes['Cargo.toml'])
 
-    def test_gmp_backend_shares_the_pilot_version_and_lock(self):
+    def test_gmp_crates_share_the_product_version_in_their_lock_and_the_pilot_lock(self):
         backend = f'{release.GMP_BACKEND}/Cargo.toml'
+        arithmetic = f'{release.GMP_ARITHMETIC}/Cargo.toml'
+        crates_lock = f'{release.GMP_CRATES}/Cargo.lock'
         self.write(backend, '[package]\nname="qleisli-gmp"\nversion="0.2.8"\n')
-        lock = (self.root / self.pilot_lock).read_text()
-        self.write(self.pilot_lock, lock + '\n[[package]]\nname="qleisli-gmp"\nversion="0.2.8"\n')
+        self.write(arithmetic, '[package]\nname="qleisli-rinf-gmp"\nversion="0.2.8"\n')
+        entries = '\n[[package]]\nname="qleisli-gmp"\nversion="0.2.8"\n' \
+                  '\n[[package]]\nname="qleisli-rinf-gmp"\nversion="0.2.8"\ndependencies=["qleisli-gmp"]\n'
+        self.write(crates_lock, 'version=4\n' + entries)
+        self.write(self.pilot_lock, (self.root / self.pilot_lock).read_text() + entries)
         changes = release.version_plan(self.root, '0.2.9')
-        self.assertEqual(tomllib.loads(changes[backend])['package']['version'], '0.2.9')
-        entry = tomllib.loads(changes[self.pilot_lock])['package'][-1]
-        self.assertEqual(entry, {'name': 'qleisli-gmp', 'version': '0.2.9'})
+        for manifest in (backend, arithmetic):
+            self.assertEqual(tomllib.loads(changes[manifest])['package']['version'], '0.2.9')
+        for lock in (crates_lock, self.pilot_lock):
+            versions = {entry['name']: entry['version'] for entry in tomllib.loads(changes[lock])['package']
+                        if entry['name'].startswith('qleisli-') and 'pilot' not in entry['name']}
+            self.assertEqual(versions, {'qleisli-gmp': '0.2.9', 'qleisli-rinf-gmp': '0.2.9'})
+
+    def test_a_gmp_crate_missing_from_its_lock_is_refused(self):
+        self.write(f'{release.GMP_BACKEND}/Cargo.toml', '[package]\nname="qleisli-gmp"\nversion="0.2.8"\n')
+        self.write(f'{release.GMP_CRATES}/Cargo.lock', 'version=4\n\n[[package]]\nname="other"\nversion="0.2.8"\n')
+        with self.assertRaisesRegex(ValueError, 'expected one local qleisli-gmp package'):
+            release.version_plan(self.root, '0.2.9')
 
     def test_preexisting_edits_are_not_disguised_as_version_only(self):
         self.write('python/qleisli/__init__.py', '__version__ = "0.2.8"\nraise RuntimeError("changed behavior")\n')

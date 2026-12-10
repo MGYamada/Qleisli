@@ -779,7 +779,9 @@ fn json_command_identity_is_independent_of_leading_options() {
 
 #[test]
 fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
-    // Preserve the historical golden; apply the reviewed current help changes.
+    // JSON usage errors name the specific problem; text usage errors follow it with
+    // the full help (#891). Preserve the historical help golden; apply the reviewed
+    // current help changes.
     let historical = include_str!("fixtures/frontend_v030/basis-polymorphism/current-usage.txt");
     let retired = "  qleisli sized <check|run|sample|emit-proposal> --entry=MODULE::FUNCTION [sized-options]\n";
     assert_eq!(historical.matches(retired).count(), 1);
@@ -800,6 +802,11 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     assert_eq!(historical.matches("Qargo.toml").count(), 1);
     let project_shots = "  Project --shots: 1..1000000; --seed: 0..18446744073709551615 (decimal, no leading zeros).\n";
     assert_eq!(historical.matches(project_shots).count(), 1);
+    let verifier =
+        "  Use an explicitly built/audited native kernel. No automatic download or fallback.\n";
+    assert_eq!(historical.matches(verifier).count(), 1);
+    let kernel_alias = "  --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL\n";
+    assert_eq!(historical.matches(kernel_alias).count(), 1);
     let usage = historical
         .replace(
             project_shots,
@@ -822,6 +829,20 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
                 "  --request=PATH or --qpe-provider=PATH lock the hierarchy route.\n",
                 "  --target-openqasm=PATH --max-gates=N --max-t-gates=N check an exact selected hierarchy gate realization.\n"
             ),
+        )
+        .replace(
+            concat!(
+                "  --lean-kernel=PATH selects the required native Lean verifier (or set QLEISLI_KERNEL).\n",
+                "  Use an explicitly built/audited native kernel. No automatic download or fallback.\n"
+            ),
+            concat!(
+                "  Packaged builds select their bundled native Lean verifier automatically.\n",
+                "  Source builds select an audited verifier with --lean-kernel=PATH or QLEISLI_KERNEL.\n"
+            ),
+        )
+        .replace(
+            "  --lean-kernel=PATH (alias --kernel=PATH), or QLEISLI_KERNEL\n",
+            "  Source builds accept --lean-kernel=PATH (alias --kernel=PATH) or QLEISLI_KERNEL.\n",
         )
         .replace(external_tools, "qlirgo/qlilint/qlifmt/qlidoc")
         .replace("Qargo.toml", "Qlirgo.toml")
@@ -866,17 +887,42 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
             "  These analysis commands are planned for future releases.\n",
         )
         .trim_end()
-        .replace('\n', "\\u000a");
-    for args in [
-        vec!["check", "--format=json"],
-        vec!["check", ".", "--format=json", "--format=json"],
-        vec!["check", ".", "--unknown", "--format=json"],
-        vec!["check", ".", "--format", "--format=json"],
-        vec!["check", ".", "--format=xml", "--format=json"],
-        vec!["check", "--unknown", "--format=json"],
-        vec!["--source-bytes=0", "check", ".", "--format=json"],
-        vec!["--unknown", "check", ".", "--format=json"],
-        vec!["--format=json", "--shots=01", "check", "."],
+        .to_owned();
+    let missing = "expected a source command and one path operand";
+    for (args, message) in [
+        (vec!["check", "--format=json"], missing),
+        (
+            vec!["check", ".", "--format=json", "--format=json"],
+            "--format was specified more than once (\"--format=json\")",
+        ),
+        (
+            vec!["check", ".", "--unknown", "--format=json"],
+            "invalid or unsupported argument \"--unknown\"",
+        ),
+        (
+            vec!["check", ".", "--format", "--format=json"],
+            "invalid or unsupported argument \"--format\"",
+        ),
+        (
+            vec!["check", ".", "--format=xml", "--format=json"],
+            "invalid or unsupported argument \"--format=xml\"",
+        ),
+        (
+            vec!["check", "--unknown", "--format=json"],
+            "invalid or unsupported argument \"--unknown\"",
+        ),
+        (
+            vec!["--source-bytes=0", "check", ".", "--format=json"],
+            "--source-bytes must be positive",
+        ),
+        (
+            vec!["--unknown", "check", ".", "--format=json"],
+            "invalid or unsupported argument \"--unknown\"",
+        ),
+        (
+            vec!["--format=json", "--shots=01", "check", "."],
+            "invalid or unsupported argument \"--shots=01\"",
+        ),
     ] {
         let args: Vec<_> = args.iter().map(std::ffi::OsStr::new).collect();
         let output = cli(&args);
@@ -887,11 +933,19 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
             concat!(
                 "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",",
                 "\"diagnostics\":[{\"code\":\"usage\",\"severity\":\"error\",",
-                "\"message\":\"USAGE\",",
+                "\"message\":\"MESSAGE\",",
                 "\"primary\":null,\"related\":[]}],\"result\":null}\n"
-            ).replace("USAGE", &usage)
+            )
+            .replace("MESSAGE", &message.replace('"', "\\\""))
         );
     }
+    let output = cli(&[std::ffi::OsStr::new("check")]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        format!("error: {missing}\n{usage}\n")
+    );
 }
 
 #[cfg_attr(

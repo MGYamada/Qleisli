@@ -225,7 +225,7 @@ def build_checker(work, evidence, library, darwin, floor, environment):
     return lean, dict(link_command=command, link_search=searches), stock
 
 
-def build_cli(commit, work, evidence, prefix, library, checker, darwin, floor, environment):
+def build_cli(commit, work, evidence, prefix, receipt, library, checker, darwin, floor, environment):
     """Stage the compiler at `commit`, link it against the prefix and read its link map."""
     compiler = work / "compiler"
     source = output(["python3", str(ROOT / "scripts/stage_wide_cli.py"), "--commit", commit, str(compiler)],
@@ -235,7 +235,8 @@ def build_cli(commit, work, evidence, prefix, library, checker, darwin, floor, e
     link_map = work / "cli-link-map.txt"
     require(not link_map.exists(), f"choose a work directory without an earlier link map: {link_map}")
     cargo_environment = dict(environment, PATH=f"{rust}{os.pathsep}{environment['PATH']}",
-                             QLEISLI_GMP_PILOT_PREFIX=str(prefix), QLEISLI_LINK_MAP=str(link_map),
+                             QLEISLI_GMP_PREFIX=str(prefix), QLEISLI_GMP_RECEIPT=str(receipt.resolve()),
+                             QLEISLI_LINK_MAP=str(link_map),
                              QLEISLI_PACKAGED_KERNEL_BYTES=str(checker["size"]),
                              QLEISLI_PACKAGED_KERNEL_SHA256=checker["sha256"])
     if darwin:
@@ -278,7 +279,8 @@ def build_pair(args, baselines, environment=os.environ):
         checker["gmp_symbol_sizes"] = compare_symbol_sizes(args.checker_output, library, stock / "lib/libgmp.a")
     require(file_digest(stock / "lib/libgmp.a") == lean["stock_gmp_sha256"], "the runner's Lean toolchain changed")
     commit = output(["git", "rev-parse", "HEAD"], cwd=ROOT).strip()
-    built, cli, rust = build_cli(commit, work, evidence, prefix, library, checker, darwin, floor, environment)
+    built, cli, rust = build_cli(commit, work, evidence, prefix, args.gmp_receipt, library, checker, darwin, floor,
+                                environment)
     cli.update(install(built, args.cli_output))
     receipt = dict(format="qleisli.paired-native-build", version=1, target=args.target, source_commit=commit,
                    gmp=gmp, lean=lean, rust=rust, checker=checker, cli=cli)
@@ -293,7 +295,7 @@ def build_signed_cli(args, baselines, environment=os.environ):
             and args.checker_size > 0, "supply the exact source commit and signed checker identity")
     work, evidence = args.work.resolve(strict=True), args.evidence.resolve(strict=True)
     checker = dict(sha256=args.checker_sha256, size=args.checker_size)
-    _, cli, rust = build_cli(args.commit, work, evidence, prefix, prefix / "lib/libgmp.a", checker,
+    _, cli, rust = build_cli(args.commit, work, evidence, prefix, args.gmp_receipt, prefix / "lib/libgmp.a", checker,
                              darwin, floor, environment)
     receipt = dict(format="qleisli.paired-cli-build", version=1, target=args.target, source_commit=args.commit,
                    gmp=gmp, rust=rust, checker=checker, cli=cli)

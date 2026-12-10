@@ -14,8 +14,10 @@ backend.
 
 ## FFI contract
 
-The unpublished [`qleisli-gmp` crate](backend/Cargo.toml) owns the C shim
-and the only [Rust module](backend/src/ffi.rs) with an unsafe-code allowance.
+The production crates now live in [`rinf-gmp`](../../rinf-gmp/README.md),
+which states their current FFI contract, and this pilot path-depends on them.
+The unpublished [`qleisli-gmp` crate](../../rinf-gmp/backend/Cargo.toml) owns the C shim
+and the only [Rust module](../../rinf-gmp/backend/src/ffi.rs) with an unsafe-code allowance.
 The pilot calls its safe API under `unsafe_code = "forbid"`. The C shim owns
 `mpz_t` and uses the installed GMP header for its ABI. Each Rust
 `Integer` owns one pointer, read-only calls borrow it, and mutable calls
@@ -89,7 +91,7 @@ simulation.
 
 ```sh
 python3 scripts/stage_wide_cli.py --commit "$candidate_commit" "$compiler_source"
-QLEISLI_GMP_PILOT_PREFIX="$verified_gmp_prefix" \
+QLEISLI_GMP_PREFIX="$verified_gmp_prefix" QLEISLI_GMP_RECEIPT="$verified_gmp_receipt" \
 QLEISLI_PACKAGED_KERNEL_SHA256="$kernel_sha256" \
 QLEISLI_PACKAGED_KERNEL_BYTES="$kernel_bytes" \
   cargo build --manifest-path "$compiler_source/Cargo.toml" --offline --locked \
@@ -103,31 +105,31 @@ as the native wide phase path.
 
 ## Replay
 
-Build GMP 6.3.0 from the [GNU source archive](https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz)
-in a temporary directory, checking its SHA-256 before extraction. The static
-archive below is for local pilot runs. The release's linkage and redistribution
-policy require their own review. [GMP license](https://gmplib.org/manual/Copying.html)
+Build the pinned GMP 6.3.0 with [`build_pinned_gmp.py`](../../scripts/build_pinned_gmp.py)
+in a temporary directory. It checks the [GNU source archive](https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz)
+against its pinned SHA-256 and writes the receipt that the crates' build script
+requires. The release's linkage and redistribution policy require their own
+review. [GMP license](https://gmplib.org/manual/Copying.html)
 
 ```bash
 pilot_dir=$(mktemp -d)
 curl --fail --location --output "$pilot_dir/gmp-6.3.0.tar.xz" \
   https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
-(cd "$pilot_dir" &&
-  printf '%s  gmp-6.3.0.tar.xz\n' a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 | shasum -a 256 -c - &&
-  tar -xf gmp-6.3.0.tar.xz && mkdir native && cd native &&
-  ../gmp-6.3.0/configure --disable-shared --enable-static --without-readline --prefix="$pilot_dir/install" &&
-  make && make check && make install)
+python3 scripts/build_pinned_gmp.py verify-source --tarball "$pilot_dir/gmp-6.3.0.tar.xz"
+python3 scripts/build_pinned_gmp.py build --target "$(rustc -vV | sed -n 's/^host: //p')" \
+  --tarball "$pilot_dir/gmp-6.3.0.tar.xz" --work "$pilot_dir"
 ```
 
 From the repository root, use the installed GMP archive for Rust and the
 repository's Lean toolchain to compile and execute the independent reference.
 
 ```bash
-export QLEISLI_GMP_PILOT_PREFIX="$pilot_dir/install"
+export QLEISLI_GMP_PREFIX="$pilot_dir/gmp-install" QLEISLI_GMP_RECEIPT="$pilot_dir/evidence/gmp-build.json"
+export MACOSX_DEPLOYMENT_TARGET=15.0  # macOS only
 export PATH="$(dirname "$(rustup which --toolchain 1.99.1 rustc)"):$PATH"
 export CARGO_PROFILE_RELEASE_STRIP=none
 cargo test --offline --locked --workspace --all-targets --manifest-path research/rinf-scalar-gmp/Cargo.toml
-cargo test --offline --locked -p qleisli-gmp --no-default-features --manifest-path research/rinf-scalar-gmp/Cargo.toml
+cargo test --offline --locked --workspace --manifest-path rinf-gmp/Cargo.toml
 cargo build --release --offline --locked --bins --example benchmark \
   --manifest-path research/rinf-scalar-gmp/Cargo.toml
 (cd lean-kernel &&
@@ -203,12 +205,12 @@ directory so the instrumented and ordinary builds have independent objects.
 heap_source="$pilot_dir/heap-source"
 mkdir "$heap_source"
 git archive HEAD Cargo.toml Cargo.lock build.rs README.crates.md LICENSE NOTICE \
-  src stdlib qcp/src/logical.rs qlt/src/permutation.rs research/rinf-scalar-gmp \
+  src stdlib qcp/src/logical.rs qlt/src/permutation.rs research/rinf-scalar-gmp rinf-gmp \
   | tar -xf - -C "$heap_source"
 (cd "$heap_source" &&
   printf '%s  %s\n' \
-    249c285f061714838369517f7a70fe415eaf3322ba916422df40cb0c93eb789f \
-    research/rinf-scalar-gmp/backend/mpz.c | shasum -a 256 -c - &&
+    c5a96f79c2af16f129e511fa09c8a32de8780f8fc90a1e6552efe740999db664 \
+    rinf-gmp/backend/mpz.c | shasum -a 256 -c - &&
   git apply --unidiff-zero research/rinf-scalar-gmp/heap-benchmark.patch)
 CARGO_TARGET_DIR="$pilot_dir/heap-target" cargo build --release --offline --locked \
   --example benchmark --manifest-path "$heap_source/research/rinf-scalar-gmp/Cargo.toml"

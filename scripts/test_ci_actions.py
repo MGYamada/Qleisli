@@ -21,6 +21,10 @@ def action(name):
     return (ROOT / '.github/actions' / name / 'action.yml').read_text()
 
 
+# Lanes outside the eight smoke checks, with their own minute budgets.
+INDEPENDENT_LANES = {'check-qleisli': 20, 'wide-linux': 40}
+
+
 def job(name):
     workflow = (ROOT / '.github/workflows/ci.yml').read_text()
     return re.split(r'(?m)^  [a-z][a-z-]*:\n', workflow.split(f'  {name}:\n')[1])[0]
@@ -69,7 +73,7 @@ class CIActions(unittest.TestCase):
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
         jobs.remove('paired-package-rehearsal')
         jobs.remove('aeneas-word-replay')
-        self.assertEqual(len(jobs), 10)
+        self.assertEqual(len(jobs), 11)
         paths = {}
         checks = set()
         for name in jobs:
@@ -84,11 +88,11 @@ class CIActions(unittest.TestCase):
                 self.assertNotIn('    needs:', block)
                 self.assertNotRegex(block, r'(?m)^    if:')
                 display = re.search(r'(?m)^    name: (.+)$', block)[1]
-                if name == 'check-qleisli':
+                if name in INDEPENDENT_LANES:
                     self.assertEqual(display, name)
                 else:
                     checks.add(display)
-            self.assertLessEqual(timeout, 20 if name == 'check-qleisli' else 15, name)
+            self.assertLessEqual(timeout, INDEPENDENT_LANES.get(name, 15), name)
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})

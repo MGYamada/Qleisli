@@ -83,6 +83,7 @@ class RegistryRetirementTests(unittest.TestCase):
         automation = release_automation(ROOT)
         self.assertIn("Cargo.toml", manifests)
         self.assertIn("research/rinf-scalar-gmp/Cargo.toml", manifests)
+        self.assertIn("rinf-gmp/backend/Cargo.toml", manifests)
         for required in (".github/workflows/ci.yml", ".github/actions/rust-suite/action.yml",
                          "scripts/validate_local.sh", "scripts/check_distribution.py"):
             self.assertIn(required, automation)

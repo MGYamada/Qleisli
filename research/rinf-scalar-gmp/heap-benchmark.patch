@@ -1,5 +1,5 @@
---- a/research/rinf-scalar-gmp/backend/mpz.c
-+++ b/research/rinf-scalar-gmp/backend/mpz.c
+--- a/rinf-gmp/backend/mpz.c
++++ b/rinf-gmp/backend/mpz.c
 @@ -15,0 +16,39 @@
 +#include <stdio.h>
 +

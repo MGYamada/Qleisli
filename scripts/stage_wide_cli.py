@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Stage the private GMP-enabled compiler from an exact Git commit.
 
+The default stages only the compiler's build inputs. `--full-tree` stages every
+tracked file, so the wide build's tests can read their fixtures.
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
@@ -13,8 +16,8 @@ import tomllib
 from check_distribution import File, digest, extract_checked, git, require, tracked_files
 
 ROOT = Path(__file__).resolve().parents[1]
-ARITHMETIC = "research/rinf-scalar-gmp/arithmetic"
-BACKEND = "research/rinf-scalar-gmp/backend"
+ARITHMETIC = "rinf-gmp/arithmetic"
+BACKEND = "rinf-gmp/backend"
 ARITHMETIC_NAME = "qleisli-rinf-gmp"
 BACKEND_NAME = "qleisli-gmp"
 PATHS = ("Cargo.toml", "Cargo.lock", "build.rs", "README.crates.md", "LICENSE", "NOTICE",
@@ -71,11 +74,11 @@ def compiler_lock(original, version):
     return result.encode()
 
 
-def stage(root, commit, destination):
+def stage(root, commit, destination, *, full_tree=False):
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "supply an exact Qleisli commit SHA")
     resolved = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}")
     require(resolved.strip().decode() == commit, "compiler source selector must name a commit")
-    files = tracked_files(root, commit, paths=PATHS)
+    files = tracked_files(root, commit, paths=() if full_tree else PATHS)
     for path in PATHS:
         require(path in files or any(name.startswith(path + "/") for name in files),
                 f"missing compiler input: {path}")
@@ -92,17 +95,19 @@ def stage(root, commit, destination):
     files["Cargo.lock"] = File(lock)
     extract_checked(files, destination)
     return dict(format="qleisli.wide-cli-source", version=1, product_version=version,
-                source_commit=commit, source_tree=tree, manifest_sha256=digest(manifest), lock_sha256=digest(lock))
+                source_commit=commit, source_tree=tree, manifest_sha256=digest(manifest), lock_sha256=digest(lock),
+                full_tree=full_tree)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--full-tree", action="store_true", help="stage every tracked file, for tests")
     parser.add_argument("path", type=Path, help="new compiler build directory")
     args = parser.parse_args()
     try:
-        result = stage(args.root.resolve(), args.commit, args.path)
+        result = stage(args.root.resolve(), args.commit, args.path, full_tree=args.full_tree)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"wide CLI staging failed: {error}\n")
     print(json.dumps(result, sort_keys=True))

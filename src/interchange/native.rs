@@ -19,6 +19,8 @@ pub(super) mod source_evidence;
 mod recheck_tests;
 
 pub use carrier::CarrierChecked;
+#[cfg(qleisli_wide_rinf_gmp)]
+pub(crate) use coefficient::VerifiedPhase;
 pub use coefficient::{CheckedCoefficient, CoefficientParadigm};
 pub use qmatch::QmatchChecked;
 pub(crate) use reporting::DecisionLog;

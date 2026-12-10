@@ -89,6 +89,10 @@ def command_indices(group, commands, partition):
         index for index in range(len(commands)) if index not in indices]
 
 
+# The paired CLI's opt-in feature. Every test partition still uses default features.
+OPT_IN_FEATURES = {'packaged-kernel': []}
+
+
 def inventory(metadata, root):
     """Reject unreviewed target conventions or feature/workspace selection."""
     if metadata.get('version') != 1 or metadata.get('workspace_root') != str(root):
@@ -102,7 +106,7 @@ def inventory(metadata, root):
             or package.get('name') != 'qleisli'
             or package.get('manifest_path') != str(root / 'Cargo.toml')
             or package.get('edition') != '2024'
-            or package.get('features') != {}
+            or package.get('features') not in ({}, OPT_IN_FEATURES)
             or metadata.get('workspace_members') != [package_id]
             or metadata.get('workspace_default_members') != [package_id]):
         raise ValueError('changed package, features or workspace selection')
@@ -165,7 +169,7 @@ def manifest_conventions(root, contents):
     features = manifest.pop('features', None)
     if (set(manifest) != {'package', 'lib', 'dependencies', 'target', 'lints'}
             or manifest['lib'] != {'name': 'qleisli', 'path': 'src/lib.rs'}
-            or (features is not None and features != {'packaged-kernel': []})
+            or (features is not None and features != OPT_IN_FEATURES)
             or any(key in manifest['package'] for key in
                    ('autolib', 'autobins', 'autotests', 'autoexamples', 'autobenches', 'build', 'default-run'))):
         raise ValueError('changed Cargo target conventions; explicit review required')

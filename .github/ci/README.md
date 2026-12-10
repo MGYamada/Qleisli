@@ -5,7 +5,7 @@ pushes except the generated `gh-pages` mirror, pull requests, manual runs
 and `v*` tags. A newer push or PR update cancels obsolete work on that ref.
 Tags and manual runs are independent. The eight public check names now report
 their own results. Require all eight when configuring branch protection.
-The independent `check-qleisli` job also runs on the same checkout.
+The independent `check-qleisli` and `wide-linux` jobs also run on the same checkout.
 
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
@@ -18,10 +18,12 @@ The independent `check-qleisli` job also runs on the same checkout.
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
 | check-qleisli | Same-run native checker, native R∞ scalar and selected-source tests, verified support crate and maintained-source audit | 20 |
+| wide-linux | Pinned GMP and the paired checker and CLI; GMP crate lints, tests, MSRV and Valgrind; FFI boundary and R∞ limit checks; the wide build's tests; codec/checker cross check; staged payload against the published v0.3.1 checker | 40 |
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has four minutes to deploy the checked Book. The longest smoke and Pages
-paths have 13 minutes. The independently scheduled source audit has 20 minutes.
+paths have 13 minutes. The independently scheduled source audit has 20 minutes,
+and the wide lane has 40 until its measured runs set a tighter limit (#823).
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
