@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6c0248bf.js";
+            window.path_to_searchindex_js = "searchindex-150b0703.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-7c4c0a5e.js"></script>
@@ -4942,9 +4942,12 @@ profile. In a packaged installation, the packaged checker identity
 separates a word checker from a wide checker. A source or developer route
 has only the product version, which does not distinguish a word checker
 from a wide checker of the same version.</li>
-<li>The <code>lean-kernel</code> checker reads the word profile only. The wide reader of
-the packaged checker, and the Lean proofs of byte compatibility and of the
-peer-profile check, are built from <code>research/rinf-scalar-proof</code>.</li>
+<li>The <code>lean-kernel</code> checker contains the wide reader. <code>R_infty</code> membership
+uses it after a word capacity refusal, and the coefficient check also
+checks the <code>phase-computation</code> obligation. The packaged checker and a
+source-built checker are the same <code>lean-kernel</code> program. The paired
+rehearsals build it with <code>lake</code> after replacing the toolchain’s GMP archive
+with the pinned one.</li>
 </ul>
 <p>Tests:</p>
 <ul>
@@ -19411,6 +19414,12 @@ every entry connecting distinct values of the original control axes to be
 zero. Matrix evaluation covers up to six qubits per interface and
 charges the shared exact-work allowance for traversing and combining
 coefficient supports.</p>
+<p>Under R∞ membership, Lean retries a product or conjugation that word arithmetic
+refuses for capacity with exact wide phase keys, after charging a declared
+surcharge, the work that <code>WidePhase</code> meters for that operation, from the same
+exact-work allowance. R₃, R₃ inclusion, both equivalence checks and OpenQASM
+realization keep word arithmetic, so a wide adjoint or product phase there
+ends in <code>limit</code>.</p>
 <p>For a composed instrument, coefficient admission covers the actual pre-readout
 circuit and the independently supplied circuit meaning. The same native
 decision checks preparation, circuit correspondence, and ordered readout,
