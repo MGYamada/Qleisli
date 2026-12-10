@@ -6,7 +6,33 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
-- Add an unused production wide R∞ library to `lean-kernel`: a checked
+- Admit R∞ membership wires with canonical phase keys of any width within the
+  wire limits. The coefficient check runs the word reader first and the wide
+  reader only after its capacity refusal, so every other word decision is
+  kept. A wire that v0.3.1 refused with `limit` can now be accepted or refused
+  with `format`; for example, the even key `18446744073709551616 66 1 0` is
+  now refused with `format`. R₃ membership and R₃ inclusion keep `limit`
+  (#823).
+- Add the check-only `phase-computation` obligation, tag 3 of the coefficient
+  check, under the existing `phase[j,k]` meaning. Lean charges the exponent
+  after the original size, recomputes the phase or its adjoint, and accepts
+  only its canonical encoding. Only `wide-rinf-gmp` builds send it (#823).
+- Let R∞ membership control checks retry a product or conjugation that word
+  arithmetic refuses for capacity with exact wide phase keys, after charging
+  the declared `WidePhase` surcharge from the same exact-work allowance. R₃,
+  R₃ inclusion, the equivalence checks and OpenQASM realization keep word
+  arithmetic. An R∞ control request that v0.3.1 refused with `limit` can now
+  be accepted or meet a later refusal, such as `decoded_view` for a request
+  whose supplied view does not match (#823).
+- Package the `lake`-built `lean-kernel` checker in the paired rehearsals
+  instead of the research wide build, and record GMP identity evidence for
+  it. Remove the research wide dispatcher, its Lean modules and its scripts,
+  including the Rust/GMP-to-Lean cross differential, which #823 is to port
+  when the GMP crates move. Retarget the QPTL wide denotation proof to the
+  `lean-kernel` modules (#823).
+- Run the native R∞ scalar and selected-source CLI tests against the same-run
+  checker in the hosted `check-qleisli` job (#823).
+- Add a production wide R∞ library to `lean-kernel`: a checked
   `Scalar` constructor, a row reader whose only width-specific field is the
   phase numerator, `decodeWideBytes`, and the ported wide phase arithmetic
   and phase-computation check. Prove that accepted bytes are exactly the

@@ -623,6 +623,14 @@ theorem checkedConj_terms (scalar result : Scalar) (accepted : checkedConj scala
   · cases accepted
   · exact checkedTerms_terms _ _ accepted
 
+/-- A successful sparse conjugation is canonical. -/
+theorem checkedConj_canonical (scalar result : Scalar)
+    (accepted : checkedConj scalar = .ok result) : result.Canonical := by
+  unfold checkedConj at accepted
+  split at accepted
+  · cases accepted
+  · exact checkedTerms_canonical _ _ accepted
+
 /-- Two successful sparse conjugations preserve every term of a canonical input. -/
 theorem checkedConj_involutive (input intermediate result : Scalar)
     (valid : ∀ term ∈ input.terms, term.phase.valid = true)
@@ -632,8 +640,8 @@ theorem checkedConj_involutive (input intermediate result : Scalar)
   rw [checkedConj_terms _ _ second, checkedConj_terms _ _ first]
   exact conjugateTerms_involutive _ valid ordered
 
-/-- The work charged for one phase product: zero when both keys and their aligned sum stay
-    on the word path, otherwise a bit bound for the wide operand or the aligned sum. -/
+/-- The work charged for one phase product: zero when both keys fit 64 bits and their aligned
+    sum is below 2^128, otherwise a bit bound for the wide operand or the aligned sum. -/
 def phaseProductWork (left right : Phase) : Nat :=
   let leftBits := left.numerator.log2 + 1
   let rightBits := right.numerator.log2 + 1
@@ -741,6 +749,7 @@ theorem checkedPhase_profile (n : Int) (exponent : Nat) (scalar : Scalar)
 #print axioms reflect_involutive
 #print axioms reflect_negated_turn
 #print axioms checkedConj_terms
+#print axioms checkedConj_canonical
 #print axioms checkedConj_involutive
 #print axioms checkedMul_canonical
 #print axioms checkedPhase_profile

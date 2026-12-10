@@ -1,12 +1,16 @@
 import QleisliKernel.RInfScalar
 import QleisliKernel.RInfScalar.WidePhase
 import QleisliKernel.RInfScalar.PhaseComputation
+import QleisliKernel.CoefficientParadigm
+import QleisliKernel.Hierarchical.SparseControlAccess
 
 /-! Wide scalar regressions (#823): the `RInfScalar.Wide` theorems restated with their exact
 statements, and small accepted and refused values of the checked constructor, the decoders,
 the wide phase arithmetic and the phase-computation check. The reader identities
 `parseTermWith_unsigned` and `decodeWith_unsigned` are not restated: they name the private word
 readers `unsigned` and `parseTerm`, which only `RInfScalar.lean` can name.
+The R∞ admission and the sparse control arithmetic are restated too. `check_bound` (C1) is
+restated through its public projection, because its statement names the private `readLeaf`.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Tests.WideScalar
 open QleisliKernel.RInfScalar
@@ -16,7 +20,7 @@ private def termsOf (result : Except Error Scalar) : Option (List Term) :=
   | .ok scalar => some scalar.terms
   | .error _ => none
 
-private def errorOf {α : Type} (result : Except Error α) : Option Error :=
+private def errorOf {ε α : Type} (result : Except ε α) : Option ε :=
   match result with
   | .ok _ => none
   | .error error => some error
@@ -193,6 +197,9 @@ example (terms : List Term) (valid : ∀ term ∈ terms, term.phase.valid = true
 example (scalar result : Scalar) (accepted : Wide.checkedConj scalar = .ok result) :
     result.terms = Wide.conjugateTerms scalar.terms :=
   Wide.checkedConj_terms scalar result accepted
+example (scalar result : Scalar) (accepted : Wide.checkedConj scalar = .ok result) :
+    result.Canonical :=
+  Wide.checkedConj_canonical scalar result accepted
 example (input intermediate result : Scalar)
     (valid : ∀ term ∈ input.terms, term.phase.valid = true)
     (ordered : input.terms.Pairwise (fun a b => phaseOrder a.phase b.phase = .lt))
@@ -291,5 +298,94 @@ private def refusesPhaseForConjugate : Bool :=
 -- Then the proposal is decoded, which checks its length before UTF-8: these bytes are not UTF-8.
 #guard errorOf (Wide.PhaseComputation.verify ⟨false, 1, 66, ⟨Array.replicate (256 * 1024 + 1) 255⟩⟩) ==
   some .capacity
+
+-- R∞ admission (`CoefficientParadigm`): the word check first, the wide reader only after its
+-- capacity refusal.
+open QleisliKernel.CoefficientParadigm (RInfinityAdmission admitRInfinity)
+
+example (wire : ByteArray) (member : CoefficientParadigm.Member .rInfinity wire)
+    (word : CoefficientParadigm.check .rInfinity wire = .ok member) :
+    admitRInfinity wire = .ok (.word member) :=
+  CoefficientParadigm.admitRInfinity_retained wire member word
+example (wire : ByteArray) (error : CoefficientParadigm.Error)
+    (word : CoefficientParadigm.check .rInfinity wire = .error error)
+    (retained : error ≠ .capacity) : admitRInfinity wire = .error error :=
+  CoefficientParadigm.admitRInfinity_refusal wire error word retained
+example (wire : ByteArray) (admitted : RInfinityAdmission wire) :
+    Wide.decodeWideBytes wire = .ok admitted.scalar :=
+  CoefficientParadigm.admitRInfinity_scalar wire admitted
+example (wire : ByteArray) (scalar : Scalar) (decoded : Wide.decodeWideBytes wire = .ok scalar) :
+    ∃ admitted, admitRInfinity wire = .ok admitted ∧ admitted.scalar = scalar :=
+  CoefficientParadigm.admitRInfinity_complete wire scalar decoded
+
+/-- Whether an admission is wide, and its terms; `none` for a refusal. -/
+private def admissionKind {wire : ByteArray}
+    (result : Except CoefficientParadigm.Error (RInfinityAdmission wire)) :
+    Option (Bool × List Term) :=
+  match result with
+  | .ok (.word member) => some (false, member.scalar.terms)
+  | .ok (.wide member) => some (true, member.scalar.terms)
+  | .error _ => none
+
+-- 2^64 + 1 is admitted wide; 2^64 - 1 stays a word member.
+#guard admissionKind (admitRInfinity (oneRow "18446744073709551617 66 1 0\n")) ==
+  some (true, [⟨⟨2 ^ 64 + 1, 66⟩, ⟨1, 0⟩⟩])
+#guard admissionKind (admitRInfinity (oneRow "18446744073709551615 66 1 0\n")) ==
+  some (false, [⟨⟨2 ^ 64 - 1, 66⟩, ⟨1, 0⟩⟩])
+-- The even key 2^64 is malformed after the word capacity refusal. The counterexample's even
+-- first row is malformed for the word check already. A wide exponent keeps capacity.
+#guard errorOf (admitRInfinity (oneRow "18446744073709551616 66 1 0\n")) == some .malformed
+#guard errorOf (admitRInfinity (twoRows "2 66 1 0\n" "1 1000001 1 0\n")) == some .malformed
+#guard errorOf (admitRInfinity (oneRow "18446744073709551617 1000001 1 0\n")) == some .capacity
+
+-- The sparse control arithmetic (`Hierarchical.SparseControlAccess`, #823 C1 and C2).
+section
+open QleisliKernel.Hierarchical QleisliKernel.Hierarchical.Artifact
+open QleisliKernel.Hierarchical.ControlAccess (LeafReader Request controlledAxes)
+
+-- C1, restated through its public projection at an arbitrary arithmetic.
+example {arithmetic : SparseControlAccess.Arithmetic} (leaf : LeafReader) (artifact : Artifact)
+    (request : Request) (actual : SparseControlAccess.Matrix) (work left : Nat)
+    (ok : (SparseControlAccess.check leaf arithmetic artifact request).run work =
+      (.ok actual,left)) :
+    ∃ root middle, artifact.definitions[request.root]? = some root ∧
+      request.matches root.interface = true ∧
+      (SparseControlAccess.checkMatrix (Ports.wireCount root.interface.inputs) actual
+        (controlledAxes request.controls root.interface.inputs)).run middle = (.ok (),left) ∧
+      SparseControlAccess.PreservesSectors actual
+        (controlledAxes request.controls root.interface.inputs) := by
+  obtain ⟨root,_,middle,present,matched,_,sector,preserved⟩ :=
+    SparseControlAccess.check_bound leaf artifact request actual work left ok
+  exact ⟨root,middle,present,matched,sector,preserved⟩
+-- C2.
+example (leaf : LeafReader) (artifact : Artifact) (request : Request) (work : Nat)
+    (word : ((SparseControlAccess.check leaf .word artifact request).run work).1 ≠
+      .error .limit) :
+    (SparseControlAccess.check leaf .wideFallback artifact request).run work =
+      (SparseControlAccess.check leaf .word artifact request).run work :=
+  SparseControlAccess.wideFallback_retains_word leaf artifact request work word
+
+private def ph (j : Int) (k : Nat) : Scalar :=
+  match checkedPhase j k with | .ok s => s | .error _ => zero
+private def wph (j : Int) (k : Nat) : Scalar :=
+  match Wide.checkedPhase j k with | .ok s => s | .error _ => zero
+
+-- Word arithmetic refuses i times the 2^-100 turn; the fallback computes it exactly and keeps
+-- every word result.
+#guard errorOf (SparseControlAccess.Arithmetic.multiply .word (ph 1 2) (ph 1 100)) ==
+  some .capacity
+#guard termsOf (SparseControlAccess.Arithmetic.multiply .wideFallback (ph 1 2) (ph 1 100)) ==
+  termsOf (Wide.checkedMul (ph 1 2) (ph 1 100))
+#guard termsOf (SparseControlAccess.Arithmetic.multiply .wideFallback (ph 1 2) (ph 1 100)) ==
+  some [⟨⟨2 ^ 98 + 1, 100⟩, ⟨1, 0⟩⟩]
+#guard termsOf (SparseControlAccess.Arithmetic.multiply .wideFallback (ph 1 2) (ph 1 3)) ==
+  termsOf (checkedMul (ph 1 2) (ph 1 3))
+-- The declared surcharges are `WidePhase`'s metered work.
+#guard SparseControlAccess.conjugateSurcharge (ph 1 66).terms == 65
+#guard SparseControlAccess.productSurcharge (wph (-1) 66).terms (ph 1 2).terms ==
+  Wide.phaseProductWork ⟨2 ^ 65 - 1, 66⟩ ⟨1, 2⟩
+#guard SparseControlAccess.productSurcharge (wph (-1) 66).terms (ph 1 2).terms == 66
+
+end
 
 end QleisliKernel.Tests.WideScalar

@@ -2,12 +2,13 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 -/
 import CanonicalRuntime
-import WideMerge
-import WideResult
+import QleisliKernel.RInfScalar.PhaseComputation
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 
-/-! Complex evaluation of the executable wide scalar candidate. -/
+/-! Complex evaluation of the production wide scalar operations in `lean-kernel`
+(`QleisliKernel.RInfScalar.Wide`). Addition and subtraction are the width-agnostic production
+`checkedAdd` and `checkedSub`, whose evaluation theorems are in `CanonicalRuntime`. -/
 namespace RInfScalarWideDenotation
 
 set_option autoImplicit false
@@ -25,7 +26,7 @@ private theorem alignedEvaluation (phase : Phase) (exponent : Nat) (fits : phase
 
 private theorem turnEvaluation (phase : Phase) (negative : Bool) (exponent : Nat)
     (fits : phase.exponent ≤ exponent) (nonzero : negative = true → exponent ≠ 0) :
-    dyadicPhase (WidePhase.turnNumeratorAt (phase, negative) exponent) exponent =
+    dyadicPhase (Wide.turnNumeratorAt (phase, negative) exponent) exponent =
       (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
   change dyadicPhase (alignedNumerator phase exponent +
     (if negative then (2 : Int) ^ (exponent - 1) else 0)) exponent = _
@@ -36,31 +37,31 @@ private theorem turnEvaluation (phase : Phase) (negative : Bool) (exponent : Nat
 
 private theorem reductionEvaluation (numerator : Int) (exponent : Nat) (phase : Phase) (negative : Bool)
     (fits : phase.exponent ≤ exponent)
-    (residue : WidePhase.turnNumeratorAt (phase, negative) exponent = numerator % (2 : Int) ^ exponent) :
+    (residue : Wide.turnNumeratorAt (phase, negative) exponent = numerator % (2 : Int) ^ exponent) :
     dyadicPhase numerator exponent = (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
   have nonzero : negative = true → exponent ≠ 0 := by
     intro sign integer
     subst negative
     subst exponent
-    simp [WidePhase.turnNumeratorAt] at residue
+    simp [Wide.turnNumeratorAt] at residue
     omega
   rw [← dyadicPhase_mod numerator exponent, ← residue, turnEvaluation _ _ _ fits nonzero]
 
 private theorem phaseProduct_evaluation (left right phase : Phase) (negative : Bool)
-    (computed : WidePhase.phaseProduct left right = .ok (phase, negative)) :
+    (computed : Wide.phaseProduct left right = .ok (phase, negative)) :
     phaseEvaluation (asPhase left) * phaseEvaluation (asPhase right) =
       (if negative then -1 else 1) * phaseEvaluation (asPhase phase) := by
   let exponent := max left.exponent right.exponent
-  obtain ⟨_, fits, residue⟩ := WidePhase.phaseProduct_sound left right (phase, negative) computed
+  obtain ⟨_, fits, residue⟩ := Wide.phaseProduct_sound left right (phase, negative) computed
   rw [← alignedEvaluation left exponent (Nat.le_max_left _ _),
     ← alignedEvaluation right exponent (Nat.le_max_right _ _), ← dyadicPhase_add]
   exact reductionEvaluation _ _ _ _ fits residue
 
 private theorem termProduct_evaluation (left right : Term) (result : Option Term)
-    (computed : WidePhase.termProduct left right = .ok result) :
+    (computed : Wide.termProduct left right = .ok result) :
     evaluateTerms result.toList = termEvaluation left * termEvaluation right := by
-  unfold WidePhase.termProduct at computed
-  cases phases : WidePhase.phaseProduct left.phase right.phase with
+  unfold Wide.termProduct at computed
+  cases phases : Wide.phaseProduct left.phase right.phase with
   | error error => simp [phases, bind, Except.bind] at computed
   | ok key =>
     obtain ⟨phase, negative⟩ := key
@@ -69,13 +70,13 @@ private theorem termProduct_evaluation (left right : Term) (result : Option Term
       (phaseProduct_evaluation _ _ _ _ phases) computed
 
 private theorem accumulatePair_evaluation (left right : Term) (before after : Array Term × Nat)
-    (computed : WidePhase.accumulatePair left before right = .ok after) :
+    (computed : Wide.accumulatePair left before right = .ok after) :
     evaluateTerms after.1.toList = evaluateTerms before.1.toList + termEvaluation left * termEvaluation right := by
-  unfold WidePhase.accumulatePair at computed
+  unfold Wide.accumulatePair at computed
   simp only [bind, Except.bind] at computed
   split at computed
   · contradiction
-  · cases product : WidePhase.termProduct left right with
+  · cases product : Wide.termProduct left right with
     | error error => simp [product] at computed
     | ok candidate =>
       have meaning := termProduct_evaluation _ _ _ product
@@ -93,14 +94,14 @@ private theorem accumulatePair_evaluation (left right : Term) (before after : Ar
           simp [evaluateTerms]
 
 private theorem multiplyRow_evaluation (left : Term) (right : List Term) (before after : Array Term × Nat)
-    (computed : right.foldlM (WidePhase.accumulatePair left) before = .ok after) :
+    (computed : right.foldlM (Wide.accumulatePair left) before = .ok after) :
     evaluateTerms after.1.toList = evaluateTerms before.1.toList + termEvaluation left * evaluateTerms right := by
   induction right generalizing before with
   | nil =>
     have same : before = after := Except.ok.inj computed
     simp [← same, evaluateTerms]
   | cons first rest ih =>
-    cases pair : WidePhase.accumulatePair left before first with
+    cases pair : Wide.accumulatePair left before first with
     | error error => simp [List.foldlM_cons, pair, bind, Except.bind] at computed
     | ok next =>
       simp only [List.foldlM_cons, pair, bind, Except.bind] at computed
@@ -108,63 +109,60 @@ private theorem multiplyRow_evaluation (left : Term) (right : List Term) (before
       ring
 
 private theorem multiplyFold_evaluation (left right : List Term) (before after : Array Term × Nat)
-    (computed : left.foldlM (fun state term => right.foldlM (WidePhase.accumulatePair term) state) before = .ok after) :
+    (computed : left.foldlM (fun state term => right.foldlM (Wide.accumulatePair term) state) before = .ok after) :
     evaluateTerms after.1.toList = evaluateTerms before.1.toList + evaluateTerms left * evaluateTerms right := by
   induction left generalizing before with
   | nil =>
     have same : before = after := Except.ok.inj computed
     simp [← same, evaluateTerms]
   | cons first rest ih =>
-    cases row : right.foldlM (WidePhase.accumulatePair first) before with
+    cases row : right.foldlM (Wide.accumulatePair first) before with
     | error error => simp [List.foldlM_cons, row, bind, Except.bind] at computed
     | ok next =>
       simp only [List.foldlM_cons, row, bind, Except.bind] at computed
       rw [ih _ computed, multiplyRow_evaluation _ _ _ _ row, evaluateTerms_cons]
       ring
 
-/-- Evaluate the exact dyadic coefficients and phase keys carried by the wide scalar. -/
-noncomputable def evaluation (scalar : WideWire.WideScalar) : ℂ := evaluateTerms scalar.terms
-
 /-- Successful wide signed construction denotes the exact complex root. -/
-theorem checkedPhase_evaluation (numerator : Int) (exponent : Nat) (result : WideWire.WideScalar)
-    (computed : WidePhase.checkedPhase numerator exponent = .ok result) :
+theorem checkedPhase_evaluation (numerator : Int) (exponent : Nat) (result : Scalar)
+    (computed : Wide.checkedPhase numerator exponent = .ok result) :
     evaluation result = dyadicPhase numerator exponent := by
-  unfold WidePhase.checkedPhase at computed
-  cases reduced : WidePhase.reduceSigned numerator exponent with
+  unfold Wide.checkedPhase at computed
+  cases reduced : Wide.reduceSigned numerator exponent with
   | error error => simp [reduced, bind, Except.bind] at computed
   | ok key =>
     obtain ⟨phase, negative⟩ := key
     simp only [reduced, bind, Except.bind] at computed
-    have terms := WideWire.checkedTerms_terms _ _ computed
+    have terms := Wide.checkedTerms_terms _ _ computed
     have value := reductionEvaluation numerator exponent phase negative
-      (WidePhase.reduceSigned_exponent_le _ _ _ reduced) (WidePhase.reduceSigned_at_input_exponent _ _ _ reduced)
+      (Wide.reduceSigned_exponent_le _ _ _ reduced) (Wide.reduceSigned_at_input_exponent _ _ _ reduced)
     rw [evaluation, terms, value]
     cases negative <;> simp [evaluateTerms, termEvaluation, coefficientEvaluation_eq]
 
 private theorem reflectedPhase_evaluation (phase : Phase) (valid : phase.valid = true)
     (nonzero : phase.numerator ≠ 0) :
-    (starRingEnd ℂ) (phaseEvaluation (asPhase phase)) = -phaseEvaluation (asPhase (WidePhase.reflect phase)) := by
-  have exponent := (WidePhase.reflect_coordinates phase valid nonzero).1
-  have residue := WidePhase.reflect_negated_turn phase valid nonzero
-  have aligned : WidePhase.turnNumeratorAt (WidePhase.reflect phase, true) phase.exponent =
+    (starRingEnd ℂ) (phaseEvaluation (asPhase phase)) = -phaseEvaluation (asPhase (Wide.reflect phase)) := by
+  have exponent := (Wide.reflect_coordinates phase valid nonzero).1
+  have residue := Wide.reflect_negated_turn phase valid nonzero
+  have aligned : Wide.turnNumeratorAt (Wide.reflect phase, true) phase.exponent =
       (-(phase.numerator : Int)) % (2 : Int) ^ phase.exponent := by
-    simpa only [WidePhase.turnNumeratorAt, WidePhase.turnNumerator, exponent, Nat.sub_self, Int.pow_zero,
+    simpa only [Wide.turnNumeratorAt, Wide.turnNumerator, exponent, Nat.sub_self, Int.pow_zero,
       Int.mul_one, ite_true] using residue
   have value := reductionEvaluation _ _ _ _ exponent.le aligned
   rw [← conjugate_dyadicPhase] at value
   simpa only [phaseEvaluation, asPhase, dyadicPhase, Int.cast_natCast, ite_true, neg_one_mul] using value
 
 private theorem conjugateTerm_evaluation (term : Term) (valid : term.phase.valid = true) :
-    termEvaluation (WidePhase.conjugateTerm term) = (starRingEnd ℂ) (termEvaluation term) := by
+    termEvaluation (Wide.conjugateTerm term) = (starRingEnd ℂ) (termEvaluation term) := by
   by_cases zero : term.phase.numerator = 0
-  · simp [WidePhase.conjugateTerm, zero, termEvaluation, phaseEvaluation, asPhase, conjugate_coefficientEvaluation]
-  · simp only [WidePhase.conjugateTerm, zero, ite_false, termEvaluation, map_mul,
+  · simp [Wide.conjugateTerm, zero, termEvaluation, phaseEvaluation, asPhase, conjugate_coefficientEvaluation]
+  · simp only [Wide.conjugateTerm, zero, ite_false, termEvaluation, map_mul,
       conjugate_coefficientEvaluation, reflectedPhase_evaluation term.phase valid zero]
     simp [coefficientEvaluation_eq, neg_div]
 
 private theorem mapConjugate_evaluation (terms : List Term)
     (valid : ∀ term ∈ terms, term.phase.valid = true) :
-    evaluateTerms (terms.map WidePhase.conjugateTerm) = (starRingEnd ℂ) (evaluateTerms terms) := by
+    evaluateTerms (terms.map Wide.conjugateTerm) = (starRingEnd ℂ) (evaluateTerms terms) := by
   induction terms with
   | nil => simp [evaluateTerms]
   | cons first rest ih =>
@@ -174,124 +172,98 @@ private theorem mapConjugate_evaluation (terms : List Term)
     exact valid term (List.mem_cons_of_mem first member)
 
 private theorem conjugateTerms_evaluation (terms : List Term) (valid : ∀ term ∈ terms, term.phase.valid = true) :
-    evaluateTerms (WidePhase.conjugateTerms terms) = (starRingEnd ℂ) (evaluateTerms terms) := by
+    evaluateTerms (Wide.conjugateTerms terms) = (starRingEnd ℂ) (evaluateTerms terms) := by
   cases terms with
-  | nil => simp [WidePhase.conjugateTerms, evaluateTerms]
+  | nil => simp [Wide.conjugateTerms, evaluateTerms]
   | cons first rest =>
     by_cases zero : first.phase.numerator = 0
-    · simp only [WidePhase.conjugateTerms, zero, ite_true, evaluateTerms_cons, map_add]
+    · simp only [Wide.conjugateTerms, zero, ite_true, evaluateTerms_cons, map_add]
       have head := conjugateTerm_evaluation first (valid first (by simp))
-      rw [show WidePhase.conjugateTerm first = first by simp [WidePhase.conjugateTerm, zero]] at head
+      rw [show Wide.conjugateTerm first = first by simp [Wide.conjugateTerm, zero]] at head
       rw [← head, mapConjugate_evaluation, evaluateTerms_reverse]
       exact fun term member => valid term (List.mem_cons_of_mem first (List.mem_reverse.mp member))
-    · simp only [WidePhase.conjugateTerms, zero, ite_false]
+    · simp only [Wide.conjugateTerms, zero, ite_false]
       rw [mapConjugate_evaluation, evaluateTerms_reverse]
       exact fun term member => valid term (List.mem_reverse.mp member)
 
 /-- Successful conjugation on valid wide phases denotes complex conjugation. -/
-theorem checkedConj_evaluation (input result : WideWire.WideScalar)
+theorem checkedConj_evaluation (input result : Scalar)
     (valid : ∀ term ∈ input.terms, term.phase.valid = true)
-    (computed : WidePhase.checkedConj input = .ok result) :
+    (computed : Wide.checkedConj input = .ok result) :
     evaluation result = (starRingEnd ℂ) (evaluation input) := by
   unfold evaluation
-  rw [WidePhase.checkedConj_terms _ _ computed]
+  rw [Wide.checkedConj_terms _ _ computed]
   exact conjugateTerms_evaluation input.terms valid
 
-/-- Every accepted byte input provides the validity needed by conjugation. -/
-theorem decoded_checkedConj_evaluation (wire : ByteArray) (input result : WideWire.WideScalar)
-    (decoded : WideWire.decodeWideBytes wire = .ok input)
-    (computed : WidePhase.checkedConj input = .ok result) :
+/-- Every accepted wide byte input provides the validity needed by conjugation. -/
+theorem decoded_checkedConj_evaluation (wire : ByteArray) (input result : Scalar)
+    (decoded : Wide.decodeWideBytes wire = .ok input)
+    (computed : Wide.checkedConj input = .ok result) :
     evaluation result = (starRingEnd ℂ) (evaluation input) :=
   checkedConj_evaluation input result
-    (fun term member => ((WideWire.decodeWideBytes_sound _ _ decoded).2.1 term member).1) computed
+    (fun term member => ((Wide.decodeWideBytes_sound _ _ decoded).2.2.2 term member).phaseCanonical) computed
 
 /-- Successful wide decodes represent the same exact value exactly when their canonical bytes match. -/
-theorem decoded_evaluation_eq_iff_bytes (leftWire rightWire : ByteArray) (left right : WideWire.WideScalar)
-    (leftDecoded : WideWire.decodeWideBytes leftWire = .ok left)
-    (rightDecoded : WideWire.decodeWideBytes rightWire = .ok right) :
+theorem decoded_evaluation_eq_iff_bytes (leftWire rightWire : ByteArray) (left right : Scalar)
+    (leftDecoded : Wide.decodeWideBytes leftWire = .ok left)
+    (rightDecoded : Wide.decodeWideBytes rightWire = .ok right) :
     evaluation left = evaluation right ↔ leftWire = rightWire := by
-  obtain ⟨leftBytes, leftValid, leftOrdered⟩ := WideWire.decodeWideBytes_sound _ _ leftDecoded
-  obtain ⟨rightBytes, rightValid, rightOrdered⟩ := WideWire.decodeWideBytes_sound _ _ rightDecoded
-  simp only [evaluation, evaluateTerms_eq_iff left.terms right.terms leftValid rightValid leftOrdered rightOrdered]
+  obtain ⟨leftBytes, _, leftCanonical, _⟩ := Wide.decodeWideBytes_sound _ _ leftDecoded
+  obtain ⟨rightBytes, _, rightCanonical, _⟩ := Wide.decodeWideBytes_sound _ _ rightDecoded
+  rw [evaluation_eq_iff_terms left right leftCanonical rightCanonical]
   constructor
   · intro same
-    simpa only [leftBytes, rightBytes] using congrArg WideWire.encodeWideBytes (WideWire.WideScalar.eq_of_terms_eq same)
+    simpa only [leftBytes, rightBytes] using congrArg encodeBytes (Scalar.eq_of_terms_eq same)
   · intro same
     rw [← same] at rightDecoded
-    exact congrArg WideWire.WideScalar.terms (Except.ok.inj (leftDecoded.symm.trans rightDecoded))
+    exact congrArg Scalar.terms (Except.ok.inj (leftDecoded.symm.trans rightDecoded))
 
 /-- Successful wide multiplication, including all intermediate merges, denotes complex multiplication. -/
-theorem checkedMul_evaluation (left right result : WideWire.WideScalar)
-    (computed : WidePhase.checkedMul left right = .ok result) :
+theorem checkedMul_evaluation (left right result : Scalar)
+    (computed : Wide.checkedMul left right = .ok result) :
     evaluation result = evaluation left * evaluation right := by
-  unfold WidePhase.checkedMul at computed
+  unfold Wide.checkedMul at computed
   simp only [bind, Except.bind] at computed
   split at computed
   · contradiction
-  · cases folded : WidePhase.multiplySupports left.terms right.terms with
+  · cases folded : Wide.multiplySupports left.terms right.terms with
     | error error => simp [folded] at computed
     | ok state =>
       simp only [folded] at computed
-      have terms := WideWire.checkedTerms_terms _ _ computed
-      unfold WidePhase.multiplySupports at folded
+      have terms := Wide.checkedTerms_terms _ _ computed
+      unfold Wide.multiplySupports at folded
       have value := multiplyFold_evaluation _ _ _ _ folded
       simpa [evaluation, terms, evaluateTerms, termEvaluation] using value
 
-/-- Successful wide addition denotes complex addition. -/
-theorem checkedAdd_evaluation (left right result : WideWire.WideScalar)
-    (computed : WideMerge.checkedAdd left right = .ok result) :
-    evaluation result = evaluation left + evaluation right :=
-  mergedTerms_evaluation _ _ _ _ (WideMerge.checkedAdd_terms _ _ _ computed)
+/-- A verified tag-3 phase proposal is the canonical encoding of the exact complex root
+    that the request names. -/
+theorem verifiedPhase_evaluation (request : Wide.PhaseComputation.Request)
+    (result : Wide.PhaseComputation.Verified request) :
+    encodeBytes result.scalar = request.proposed ∧
+      evaluation result.scalar =
+        dyadicPhase (if request.inverse then -(request.numerator : Int) else request.numerator)
+          request.exponent :=
+  ⟨result.canonicalProposal, checkedPhase_evaluation _ _ _ result.exact⟩
 
-/-- Successful wide subtraction denotes complex subtraction. -/
-theorem checkedSub_evaluation (left right result : WideWire.WideScalar)
-    (computed : WideMerge.checkedSub left right = .ok result) :
-    evaluation result = evaluation left - evaluation right :=
-  subtractedTerms_evaluation _ _ _ _ (WideMerge.checkedSub_terms _ _ _ computed)
-
-/-- An accepted external phase reply reproduces the exact input root and canonical bytes. -/
-theorem verifiedPhase_evaluation (numerator : Int) (exponent : Nat) (proposed : ByteArray)
-    (result : WideWire.WideScalar)
-    (verified : WideResult.checkOutput (WidePhase.checkedPhase numerator exponent) proposed = .ok result) :
-    WideWire.encodeWideBytes result = proposed ∧ evaluation result = dyadicPhase numerator exponent := by
-  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
-  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedPhase_evaluation _ _ _ computed⟩
-
-/-- An accepted external conjugation of a wire input reproduces complex conjugation and canonical bytes. -/
-theorem verifiedConj_evaluation (input proposed : ByteArray) (scalar result : WideWire.WideScalar)
-    (decoded : WideWire.decodeWideBytes input = .ok scalar)
-    (verified : WideResult.checkOutput (WidePhase.checkedConj scalar) proposed = .ok result) :
-    WideWire.encodeWideBytes result = proposed ∧ evaluation result = (starRingEnd ℂ) (evaluation scalar) := by
-  obtain ⟨computed, decodedOutput⟩ := WideResult.checkOutput_sound _ _ _ verified
-  exact ⟨(WideWire.decodeWideBytes_sound _ _ decodedOutput).1, decoded_checkedConj_evaluation _ _ _ decoded computed⟩
-
-/-- An accepted external product reproduces the exact complex product and canonical bytes. -/
-theorem verifiedMul_evaluation (left right result : WideWire.WideScalar) (proposed : ByteArray)
-    (verified : WideResult.checkOutput (WidePhase.checkedMul left right) proposed = .ok result) :
-    WideWire.encodeWideBytes result = proposed ∧ evaluation result = evaluation left * evaluation right := by
-  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
-  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedMul_evaluation _ _ _ computed⟩
-
-/-- An accepted external sum reproduces the exact complex sum and canonical bytes. -/
-theorem verifiedAdd_evaluation (left right result : WideWire.WideScalar) (proposed : ByteArray)
-    (verified : WideResult.checkOutput (WideMerge.checkedAdd left right) proposed = .ok result) :
-    WideWire.encodeWideBytes result = proposed ∧ evaluation result = evaluation left + evaluation right := by
-  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
-  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedAdd_evaluation _ _ _ computed⟩
-
-/-- An accepted external difference reproduces the exact complex difference and canonical bytes. -/
-theorem verifiedSub_evaluation (left right result : WideWire.WideScalar) (proposed : ByteArray)
-    (verified : WideResult.checkOutput (WideMerge.checkedSub left right) proposed = .ok result) :
-    WideWire.encodeWideBytes result = proposed ∧ evaluation result = evaluation left - evaluation right := by
-  obtain ⟨computed, decoded⟩ := WideResult.checkOutput_sound _ _ _ verified
-  exact ⟨(WideWire.decodeWideBytes_sound _ _ decoded).1, checkedSub_evaluation _ _ _ computed⟩
+/-- `PhaseComputation.verify` accepts the canonical encoding of the exact phase whenever it fits
+    the wire byte limit, and the scalar it returns denotes the exact complex root. Every result it
+    accepts is covered by `verifiedPhase_evaluation`. -/
+theorem verify_evaluation (request : Wide.PhaseComputation.Request) (scalar : Scalar)
+    (computed : request.exact = .ok scalar) (proposal : request.proposed = encodeBytes scalar)
+    (bytes : (encodeBytes scalar).size ≤ 256 * 1024) :
+    ∃ result, Wide.PhaseComputation.verify request = .ok result ∧ result.scalar = scalar ∧
+      evaluation scalar =
+        dyadicPhase (if request.inverse then -(request.numerator : Int) else request.numerator)
+          request.exponent :=
+  let ⟨result, accepted, same⟩ :=
+    Wide.PhaseComputation.verify_complete request scalar computed proposal bytes
+  ⟨result, accepted, same, checkedPhase_evaluation _ _ _ computed⟩
 
 open Lean Elab.Command in
 run_cmd do
   let theorems := #[``checkedPhase_evaluation, ``checkedConj_evaluation, ``decoded_checkedConj_evaluation,
     ``decoded_evaluation_eq_iff_bytes, ``checkedMul_evaluation, ``verifiedPhase_evaluation,
-    ``verifiedConj_evaluation, ``verifiedMul_evaluation, ``checkedAdd_evaluation, ``checkedSub_evaluation,
-    ``verifiedAdd_evaluation, ``verifiedSub_evaluation]
+    ``verify_evaluation]
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
   for theoremName in theorems do
     for axiomName in ← collectAxioms theoremName do

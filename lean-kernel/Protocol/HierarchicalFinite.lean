@@ -56,9 +56,14 @@ theorem checkControl_bound (artifact : Artifact.Artifact) (request : ControlAcce
         (ControlAccess.controlledAxes request.controls root.interface.inputs) :=
   ControlAccess.check_bound readLeaf artifact request actual work left ok
 
-def checkSparseControl : Artifact.Artifact → ControlAccess.Request →
+def checkSparseControl (artifact : Artifact.Artifact) (request : ControlAccess.Request)
+    (arithmetic : SparseControlAccess.Arithmetic := .word) :
     QleisliKernel.Finite.WorkM SparseControlAccess.Matrix :=
-  SparseControlAccess.check readLeaf
+  SparseControlAccess.check readLeaf arithmetic artifact request
+
+-- Callers that omit the arithmetic keep word arithmetic.
+example (artifact : Artifact.Artifact) (request : ControlAccess.Request) :
+    checkSparseControl artifact request = checkSparseControl artifact request .word := rfl
 
 private def checkControlRequest {matrix : Type}
     (check : ControlAccess.Request → QleisliKernel.Finite.WorkM matrix)
@@ -67,11 +72,17 @@ private def checkControlRequest {matrix : Type}
   pure ()
 
 def checkControls (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request)
-    (sparse : Bool := false) : QleisliKernel.Finite.WorkM Unit :=
+    (sparse : Bool := false) (arithmetic : SparseControlAccess.Arithmetic := .word) :
+    QleisliKernel.Finite.WorkM Unit :=
   if sparse then
-    requests.toList.foldlM (fun _ request => checkControlRequest (checkSparseControl artifact) request) ()
+    requests.toList.foldlM (fun _ request =>
+      checkControlRequest (checkSparseControl artifact · arithmetic) request) ()
   else
     requests.toList.foldlM (fun _ request => checkControlRequest (checkControl artifact) request) ()
+
+-- Callers that omit the arithmetic keep word arithmetic.
+example (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request) (sparse : Bool) :
+    checkControls artifact requests sparse = checkControls artifact requests sparse .word := rfl
 
 def matrix (bytes : ByteArray) : QleisliKernel.Finite.WorkM Semantics.Exact.Matrix := do
   let text ← QleisliKernel.Finite.lift (match String.fromUTF8? bytes with
@@ -157,10 +168,11 @@ theorem checkControls_each (artifact : Artifact.Artifact) (requests : Array Cont
   checkControlRequests_each requests (checkControl artifact) work left ok
 
 theorem checkSparseControls_each (artifact : Artifact.Artifact) (requests : Array ControlAccess.Request)
-    (work left : Nat) (ok : (checkControls artifact requests true).run work = (.ok (),left)) :
+    {arithmetic : SparseControlAccess.Arithmetic} (work left : Nat)
+    (ok : (checkControls artifact requests true arithmetic).run work = (.ok (),left)) :
     ∀ request ∈ requests.toList, ∃ actual a b,
-      (checkSparseControl artifact request).run a = (.ok actual,b) :=
-  checkControlRequests_each requests (checkSparseControl artifact) work left ok
+      (checkSparseControl artifact request arithmetic).run a = (.ok actual,b) :=
+  checkControlRequests_each requests (checkSparseControl artifact · arithmetic) work left ok
 
 theorem checkLeaves_each (requests : Array Finite.Request) (work left : Nat)
     (ok : (checkLeaves requests).run work = (.ok (),left)) :

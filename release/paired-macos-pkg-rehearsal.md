@@ -236,16 +236,16 @@ gh workflow run ci.yml --repo MGYamada/Qleisli \
 
 The action verifies the GNU GMP 6.3.0 source digest, builds and tests GMP for
 the runner, and links both the Lean checker and the staged Rust CLI to the
-resulting static archive. It checks the wide Lean dispatcher's source and
-compiled declarations before linking, binds the Rust CLI to the resulting
-checker, and verifies first use and the wide-phase probes from the expanded
+resulting static archive. It builds the lean-kernel checker with `lake`,
+audits it with the stock `Audit.lean`, stages that executable, binds the Rust
+CLI to it, and verifies first use and the wide-phase probes from the expanded
 package. Each runner builds for its installed macOS release and records the
 images' minimum OS versions. Each successful run retains a versioned unsigned
 package together with the source and workflow identities, toolchain versions,
-Mach-O load commands, GMP inputs and symbols for both executables, build logs,
-and package receipt. Use the reviewed build
-and installer inputs for the separate manual signing and notarization
-rehearsal.
+Mach-O load commands, GMP inputs and symbols for both executables, the
+checker's GMP identity checks, build logs, and package receipt. Use the
+reviewed build and installer inputs for the separate manual signing and
+notarization rehearsal.
 [GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 

@@ -108,6 +108,46 @@ fn selected_coefficient_refusals_distinguish_a_phase_from_entry_context() {
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_rinf_control_falls_back_to_wide_keys_only_for_membership() {
+    // The controlled adjoint of the 2^-66 turn conjugates it to the key 2^65 - 1, beyond the
+    // word range. R_infty membership retries that step with exact wide keys; R_3 keeps word
+    // arithmetic and refuses with limit (#823, D3). At 2^-65 the key still fits a word.
+    let source = |exponent: u32| {
+        format!(
+            "unitary fn phase_gate(q: Q<Bit>) -> Q<Bit> {{\n    phase[1,{exponent}](q)\n}}\n\
+             unitary fn turn(q: Q<Bit>) -> Q<Bit> {{ adjoint(phase_gate)(q) }}\n\n\
+             pub unitary fn route(q: Q<Bit>) -> Q<Bit> {{\n    turn(ctrl q);\n    q\n}}\n"
+        )
+    };
+    for (exponent, r3) in [(66, "limit"), (65, "coefficient_domain")] {
+        let files = SourceRoot::new(&source(exponent));
+        let invoke = |paradigm: &str| {
+            selected("check", &files.0.join("main.qli"), "main::route")
+                .arg("--ir-profile=hierarchy")
+                .arg(format!("--paradigm={paradigm}"))
+                .arg(format!("--lean-kernel={}", kernel().display()))
+                .output()
+                .unwrap()
+        };
+        let report = result(invoke("R_infty"), "check", true);
+        assert!(
+            report.contains("\"source_control_checked\":true"),
+            "{report}"
+        );
+        assert!(
+            report.contains("\"coefficient_paradigm\":\"R_infty\""),
+            "{report}"
+        );
+        let refusal = result(invoke("R_3"), "check", false);
+        assert!(refusal.contains(&format!("\"code\":\"{r3}\"")), "{refusal}");
+    }
+}
+
 #[test]
 fn selected_openqasm_target_options_reject_incomplete_or_incompatible_requests() {
     let missing = Path::new("missing-realization-source.qli");

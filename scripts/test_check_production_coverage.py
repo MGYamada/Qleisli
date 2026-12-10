@@ -23,7 +23,7 @@ class ProductionCoverage(unittest.TestCase):
         self.assertEqual(result['authority'], 'Lean')
         self.assertEqual(result['target_authority'], 'Lean')
         self.assertEqual(result['migration'], 'single-lean-acceptance-implemented')
-        self.assertEqual(result['production_paths'], 48)
+        self.assertEqual(result['production_paths'], 51)
         self.assertEqual(result['native_modes'], 28)
         self.assertEqual(result['published_baseline'], '0.2.9')
         product = tomllib.loads((coverage.ROOT / 'Cargo.toml').read_text())['package']
@@ -626,6 +626,25 @@ class ProductionCoverage(unittest.TestCase):
         ]:
             with self.subTest(path=path, test=name), self.assertRaisesRegex(ValueError, 'missing production path regression'):
                 self.check_changed_source(path, 'fn ' + name + '(', 'fn omitted_original_transport_test(')
+
+    def test_wide_rinf_routes_keep_word_first_selection_and_the_declared_surcharge(self):
+        control = 'lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean'
+        for path, marker in [
+            ('lean-kernel/QleisliKernel/CoefficientParadigm.lean', 'match decoded : Wide.decodeWideBytes wire with'),
+            ('lean-kernel/QleisliKernel/CoefficientParadigm.lean', 'theorem admitRInfinity_retained '),
+            ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean',
+             'if input.original[0]! == 3 then runPhase input.original'),
+            ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean', 'theorem phaseComputation_exact '),
+            ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean',
+             '| .membership .rInfinity => .wideFallback'),
+            (control, 'theorem wideFallback_retains_word '),
+            (control, 'exactWork (Exact.charge (surcharge ()))'),
+            (control, '(fun _ => productSurcharge left right)'),
+            (control, '(fun _ => conjugateSurcharge value.val.terms)'),
+        ]:
+            self.assertEqual((coverage.ROOT/path).read_text().count(marker), 1)
+            with self.subTest(path=path, marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
+                self.check_changed_source(path, marker, 'removed wide binding')
 
     def test_prepared_hierarchy_requires_indexed_equivalence_and_paid_full_fallback(self):
         for path, marker in [('lean-kernel/QleisliKernel/Hierarchical/Artifact.lean', 'theorem prepare_proofEndpoints'),

@@ -207,4 +207,150 @@ theorem check_bound (leaf : LeafReader) (artifact : Artifact) (request : Request
   exact ⟨root,start,middle,present,matched,reconstructed,sector,
     QleisliKernel.Qirf.ControlAccess.checkMatrix_sectors _ _ _ _ _ sector⟩
 
+/-- `fallback` retains `word` if every word run that does not end in `bad` is reproduced
+exactly, value or error and remaining work. -/
+def Retains {ε α : Type} (bad : ε) (fallback word : ExceptT ε (StateM Nat) α) : Prop :=
+  ∀ work, (word.run work).1 ≠ .error bad → fallback.run work = word.run work
+
+/-- Every action retains itself. -/
+theorem Retains.refl {ε α : Type} (bad : ε) (action : ExceptT ε (StateM Nat) α) :
+    Retains bad action action := fun _ _ => rfl
+
+private theorem run_bind {ε α β : Type} (first : ExceptT ε (StateM Nat) α)
+    (next : α → ExceptT ε (StateM Nat) β) (work : Nat) :
+    (first >>= next).run work =
+      match first.run work with
+      | (.error error, left) => (.error error, left)
+      | (.ok value, left) => (next value).run left := by
+  simp only [ExceptT.run, bind, ExceptT.bind, ExceptT.mk, StateT.bind]
+  cases first work with
+  | mk result middle => cases result <;> rfl
+
+/-- Retention passes through a bind whose first action and every continuation retain. -/
+theorem Retains.bind {ε α β : Type} {bad : ε} {first first' : ExceptT ε (StateM Nat) α}
+    {next next' : α → ExceptT ε (StateM Nat) β}
+    (head : Retains bad first first') (tail : ∀ value, Retains bad (next value) (next' value)) :
+    Retains bad (first >>= next) (first' >>= next') := by
+  intro work premise
+  rw [run_bind] at premise
+  rw [run_bind, run_bind]
+  cases word : first'.run work with
+  | mk result middle =>
+    rw [word] at premise
+    cases result with
+    | error error =>
+      dsimp only at premise
+      have same := head work (by
+        rw [word]; intro h; injection h with h; subst h; exact premise rfl)
+      rw [same, word]
+    | ok value =>
+      have same := head work (by rw [word]; intro h; cases h)
+      rw [same, word]
+      exact tail value middle premise
+
+/-- Retention passes through `List.mapM` when every cell retains. -/
+theorem Retains.mapM {ε α β : Type} {bad : ε} (items : List α)
+    {cell cell' : α → ExceptT ε (StateM Nat) β}
+    (each : ∀ item, Retains bad (cell item) (cell' item)) :
+    Retains bad (items.mapM cell) (items.mapM cell') := by
+  induction items with
+  | nil => exact Retains.refl _ _
+  | cons item rest ih =>
+    simp only [List.mapM_cons]
+    exact Retains.bind (each item) fun _ => Retains.bind ih fun _ => Retains.refl _ _
+
+/-- Retention passes through `List.foldlM` when every step retains. -/
+theorem Retains.foldlM {ε α β : Type} {bad : ε} (items : List α)
+    {step step' : β → α → ExceptT ε (StateM Nat) β}
+    (each : ∀ state item, Retains bad (step state item) (step' state item)) (init : β) :
+    Retains bad (items.foldlM step init) (items.foldlM step' init) := by
+  induction items generalizing init with
+  | nil => exact Retains.refl _ _
+  | cons item rest ih =>
+    simp only [List.foldlM_cons]
+    exact Retains.bind (each init item) ih
+
+/-- Retention passes through `Array.foldlM` when every step retains. -/
+theorem Retains.arrayFoldlM {ε α β : Type} {bad : ε} (items : Array α)
+    {step step' : β → α → ExceptT ε (StateM Nat) β}
+    (each : ∀ state item, Retains bad (step state item) (step' state item)) (init : β) :
+    Retains bad (items.foldlM step init) (items.foldlM step' init) := by
+  rw [← Array.foldlM_toList, ← Array.foldlM_toList]
+  exact Retains.foldlM _ each init
+
+/-- Pointwise retention of two evaluations over the same matrix type. -/
+structure EvaluationRetains {matrix : Type} (fallback word : Evaluation matrix) : Prop where
+  dimensions : fallback.dimensions = word.dimensions
+  identity : ∀ bits, Retains Finite.Error.limit (fallback.identity bits) (word.identity bits)
+  route : ∀ bits axes, Retains Finite.Error.limit (fallback.route bits axes) (word.route bits axes)
+  controlled : ∀ child polarity,
+    Retains Finite.Error.limit (fallback.controlled child polarity) (word.controlled child polarity)
+  phase : ∀ interface target j k bits,
+    Retains Finite.Error.limit (fallback.phase interface target j k bits)
+      (word.phase interface target j k bits)
+  compose : ∀ x y, Retains Finite.Error.limit (fallback.compose x y) (word.compose x y)
+  tensor : ∀ x y, Retains Finite.Error.limit (fallback.tensor x y) (word.tensor x y)
+  adjoint : ∀ x, Retains Finite.Error.limit (fallback.adjoint x) (word.adjoint x)
+
+private theorem bodyAction_retains {matrix : Type} {fallback word : Evaluation matrix}
+    (ops : EvaluationRetains fallback word) (leaf : Reader matrix) (definition : Definition)
+    {child child' : Nat → WorkM matrix}
+    (children : ∀ index, Retains Finite.Error.limit (child index) (child' index)) (bits : Nat) :
+    Retains Finite.Error.limit (bodyAction fallback leaf definition child bits)
+      (bodyAction word leaf definition child' bits) := by
+  unfold bodyAction
+  split
+  · exact Retains.refl _ _
+  · exact ops.route _ _
+  · exact ops.route _ _
+  · exact Retains.bind (ops.identity bits) fun start =>
+      Retains.arrayFoldlM _ (fun actual index =>
+        Retains.bind (children index) fun value => ops.compose value actual) start
+  · exact Retains.bind (children _) fun x => Retains.bind (children _) fun y => ops.tensor x y
+  · exact Retains.bind (children _) fun x => Retains.bind (ops.route _ _) fun y =>
+      Retains.bind (ops.compose x y) fun entered => Retains.bind (ops.route _ _) fun z =>
+        ops.compose z entered
+  · exact Retains.bind (children _) fun value => Retains.bind (Retains.refl _ _) fun _ =>
+      Retains.bind (ops.identity bits) fun start =>
+        Retains.foldlM _ (fun actual _ => ops.compose value actual) start
+  · exact Retains.bind (children _) fun value => ops.adjoint value
+  · exact Retains.bind (children _) fun value => ops.controlled value _
+  · exact ops.phase _ _ _ _ _
+  · exact Retains.refl _ _
+  · exact Retains.refl _ _
+  · exact Retains.refl _ _
+
+/-- The shared traversal retains the word evaluation when every operation retains it. -/
+theorem evaluate_retains {matrix : Type} {fallback word : Evaluation matrix}
+    (ops : EvaluationRetains fallback word) (leaf : Reader matrix) (artifact : Artifact)
+    (fuel index : Nat) :
+    Retains Finite.Error.limit (evaluate fallback leaf artifact fuel index)
+      (evaluate word leaf artifact fuel index) := by
+  induction fuel generalizing index with
+  | zero => exact Retains.refl _ _
+  | succ fuel ih =>
+    refine Retains.bind (Retains.refl _ _) fun definition => ?_
+    refine Retains.bind (Retains.refl _ _) fun _ => ?_
+    refine Retains.bind (Retains.refl _ _) fun _ => ?_
+    refine Retains.bind (Retains.refl _ _) fun _ => ?_
+    refine Retains.bind (Retains.refl _ _) fun _ => ?_
+    refine Retains.bind (bodyAction_retains ops leaf definition (fun index => ih index) _)
+      fun actual => ?_
+    rw [ops.dimensions]
+    exact Retains.refl _ _
+
+/-- The control-sector check retains the word evaluation when every operation retains it. -/
+theorem checkWith_retains {matrix : Type} {fallback word : Evaluation matrix}
+    (ops : EvaluationRetains fallback word) (leaf : Reader matrix)
+    (checkMatrix : Nat → matrix → List Nat → WorkM Unit) (artifact : Artifact)
+    (request : Request) :
+    Retains Finite.Error.limit (checkWith fallback leaf checkMatrix artifact request)
+      (checkWith word leaf checkMatrix artifact request) := by
+  refine Retains.bind (Retains.refl _ _) fun root => ?_
+  refine Retains.bind (Retains.refl _ _) fun _ => ?_
+  refine Retains.bind (Retains.refl _ _) fun _ => ?_
+  refine Retains.bind (Retains.refl _ _) fun _ => ?_
+  refine Retains.bind (Retains.refl _ _) fun _ => ?_
+  exact Retains.bind (evaluate_retains ops leaf artifact _ _) fun _ => Retains.refl _ _
+
 end QleisliKernel.Hierarchical.ControlAccess

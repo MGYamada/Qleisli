@@ -34,7 +34,7 @@ def check_runtime_scalar_denotation(kernel: Path):
     with tempfile.TemporaryDirectory(prefix="qptl-runtime-scalar-") as directory:
         scratch = Path(directory)
         compiled = scratch / "QleisliKernel/RInfScalar.olean"
-        compiled.parent.mkdir()
+        compiled.with_suffix("").mkdir(parents=True)
         subprocess.run(
             [*LEAN, "-R", "lean-kernel", "-o", str(compiled), str(kernel.relative_to(repository))],
             cwd=repository, check=True,
@@ -43,8 +43,16 @@ def check_runtime_scalar_denotation(kernel: Path):
         if existing := os.environ.get("LEAN_PATH"):
             search.append(existing)
         environment = os.environ | {"LEAN_PATH": os.pathsep.join(search)}
+        for module in ("WidePhase", "PhaseComputation"):
+            source = kernel.with_suffix("") / f"{module}.lean"
+            output = compiled.with_suffix("") / f"{module}.olean"
+            subprocess.run(
+                [*LEAN, "-R", "lean-kernel", "-o", str(output),
+                 str(source.relative_to(repository))],
+                cwd=repository, env=environment, check=True,
+            )
         model_dir = Path("research/rinf-scalar-proof")
-        for module in ("ScalarModel", "WideWire", "WidePhase", "WideResult", "WideMerge"):
+        for module in ("ScalarModel",):
             subprocess.run(
                 [*LEAN, "-R", str(model_dir), "-o", str(scratch / f"{module}.olean"),
                  str(model_dir / f"{module}.lean")],

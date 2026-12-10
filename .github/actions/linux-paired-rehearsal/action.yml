@@ -36,6 +36,13 @@ runs:
         ) > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-build.log" 2>&1 || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-build.log"; exit 1; }
         lean_prefix="$(cd lean-kernel && lean --print-prefix)"
         test -f "$lean_prefix/lib/libgmp.a"
+        stock="$QLEISLI_LINUX_REHEARSAL/gmp/stock-libgmp.a"
+        cp "$lean_prefix/lib/libgmp.a" "$stock"
+        if cmp -s "$stock" "$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a"; then
+          echo 'The pinned GMP archive must differ from the stock Lean archive that it replaces.' >&2
+          exit 1
+        fi
+        sha256sum "$stock" > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-checker-identity.txt"
         cp "$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
         {
           sha256sum "$QLEISLI_LINUX_REHEARSAL/gmp-6.3.0.tar.xz" "$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a" "$lean_prefix/lib/libgmp.a"
@@ -50,12 +57,52 @@ runs:
         (cd lean-kernel && lake env lean -DwarningAsError=true Audit.lean) > "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt" 2>&1 \
           || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/lean-audit.txt"; exit 1; }
         checker="$QLEISLI_LINUX_REHEARSAL/stage/bin/qleisli-kernel"
-        QLEISLI_GMP_PILOT_PREFIX="$QLEISLI_LINUX_REHEARSAL/gmp-install" \
-          bash research/rinf-scalar-proof/build-wide-kernel.sh "$checker" \
-          > "$QLEISLI_LINUX_REHEARSAL/evidence/wide-kernel-build.log" 2>&1 \
-          || { tail -80 "$QLEISLI_LINUX_REHEARSAL/evidence/wide-kernel-build.log"; exit 1; }
+        install -m 0755 lean-kernel/.lake/build/bin/qleisli-kernel "$checker"
+        sha256sum lean-kernel/.lake/build/bin/qleisli-kernel "$checker" > "$QLEISLI_LINUX_REHEARSAL/evidence/checker-install.txt"
         nm --defined-only "$checker" | awk '$NF ~ /^__gmpz_/ { print; seen = 1 } END { exit !seen }' \
           > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-checker-symbols.txt"
+        lean_prefix="$(cd lean-kernel && lean --print-prefix)"
+        pinned="$QLEISLI_LINUX_REHEARSAL/gmp-install/lib/libgmp.a"
+        identity="$QLEISLI_LINUX_REHEARSAL/evidence/gmp-checker-identity.txt"
+        toolchain_gmp="$(find -H "$lean_prefix" -name 'libgmp*')"
+        printf 'Toolchain GMP libraries after the build:\n%s\n' "$toolchain_gmp" >> "$identity"
+        if [[ "$toolchain_gmp" != "$lean_prefix/lib/libgmp.a" ]] || ! cmp "$pinned" "$lean_prefix/lib/libgmp.a" >> "$identity"; then
+          echo 'The toolchain must hold only the pinned GMP archive when the checker is linked.' >&2
+          exit 1
+        fi
+        sha256sum "$pinned" "$lean_prefix/lib/libgmp.a" >> "$identity"
+        link="$(grep -E -e '-o [^ ]*/\.lake/build/bin/qleisli-kernel( |$)' "$QLEISLI_LINUX_REHEARSAL/evidence/lean-build.log")" \
+          || { echo 'The Lean build log has no checker link command.' >&2; exit 1; }
+        printf 'Checker link command:\n%s\n' "$link" >> "$identity"
+        if [[ -f lean-kernel/.lake/build/bin/qleisli-kernel.rsp ]]; then
+          grep -v -E '\.o(\.export)?"$' lean-kernel/.lake/build/bin/qleisli-kernel.rsp >> "$identity"
+        fi
+        sizes="$QLEISLI_LINUX_REHEARSAL/gmp/symbol-sizes"
+        mkdir -p "$sizes"
+        gmp_sizes() { nm -S --defined-only "$1" | awk 'NF == 4 && $4 ~ /^__gmp[nz]_/ { print $4, $2 }' | LC_ALL=C sort -u; }
+        gmp_sizes "$checker" > "$sizes/checker"
+        gmp_sizes "$pinned" > "$sizes/pinned"
+        gmp_sizes "$QLEISLI_LINUX_REHEARSAL/gmp/stock-libgmp.a" > "$sizes/stock"
+        LC_ALL=C comm -23 "$sizes/checker" "$sizes/pinned" > "$sizes/pinned-mismatches"
+        compared=$(wc -l < "$sizes/checker")
+        mismatches=$(wc -l < "$sizes/pinned-mismatches")
+        stock_differences=$(LC_ALL=C comm -23 "$sizes/checker" "$sizes/stock" | wc -l)
+        {
+          printf 'Sized __gmpn_/__gmpz_ checker symbols: %d; pinned-archive mismatches: %d; stock-archive differences: %d\n' \
+            "$compared" "$mismatches" "$stock_differences"
+          if ((compared > 0 && stock_differences == 0)); then
+            if ((mismatches == 0)); then
+              echo 'Inconclusive: no compared symbol size differs from the stock archive.'
+            else
+              echo 'Every compared checker symbol size matches the stock archive.'
+            fi
+          fi
+          cat "$sizes/pinned-mismatches"
+        } >> "$identity"
+        if ((compared == 0 || mismatches != 0)); then
+          echo 'Every sized GMP symbol in the checker must match the pinned archive.' >&2
+          exit 1
+        fi
         compiler="$QLEISLI_LINUX_REHEARSAL/compiler"
         python3 scripts/stage_wide_cli.py --commit "$(git rev-parse HEAD)" "$compiler" \
           > "$QLEISLI_LINUX_REHEARSAL/evidence/compiler-source.json"
@@ -70,7 +117,6 @@ runs:
         install -m 0755 "$compiler/target/release/qleisli" "$cli"
         nm --defined-only "$cli" | awk '$NF ~ /^__gmpz_/ { print; seen = 1 } END { exit !seen }' \
           > "$QLEISLI_LINUX_REHEARSAL/evidence/gmp-cli-symbols.txt"
-        lean_prefix="$(cd lean-kernel && lean --print-prefix)"
         install -Dm 0644 LICENSE "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Qleisli/LICENSE"
         install -Dm 0644 NOTICE "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Qleisli/NOTICE"
         install -Dm 0644 "$lean_prefix/LICENSE" "$QLEISLI_LINUX_REHEARSAL/stage/share/licenses/Lean/LICENSE"

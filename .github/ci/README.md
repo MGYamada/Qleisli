@@ -17,7 +17,7 @@ The independent `check-qleisli` job also runs on the same checkout.
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
-| check-qleisli | Same-run native checker, verified support crate and maintained-source audit | 20 |
+| check-qleisli | Same-run native checker, native R∞ scalar and selected-source tests, verified support crate and maintained-source audit | 20 |
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has four minutes to deploy the checked Book. The longest smoke and Pages
@@ -53,8 +53,11 @@ gh workflow run ci.yml --repo MGYamada/Qleisli \
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's
-checkout. The audit checks the saved native build report against the exact
-checkout, reviewed commands and selected checker bytes. It packages
+checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
+Rust tests against that checker through `scripts/run_kernel_tests.py`, which
+fails on a conditional native skip or when no test passes. The audit checks
+the saved native build report against the exact checkout, reviewed commands
+and selected checker bytes. It packages
 `qleisli-tooling` from the same Git tree and verifies
 the Cargo archive against the captured source, manifests and locks. The
 ordinary `support-pair` pin records the exact companion revision and original

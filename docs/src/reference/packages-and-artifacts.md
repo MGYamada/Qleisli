@@ -919,9 +919,12 @@ Limits of the implementation:
   separates a word checker from a wide checker. A source or developer route
   has only the product version, which does not distinguish a word checker
   from a wide checker of the same version.
-- The `lean-kernel` checker reads the word profile only. The wide reader of
-  the packaged checker, and the Lean proofs of byte compatibility and of the
-  peer-profile check, are built from `research/rinf-scalar-proof`.
+- The `lean-kernel` checker contains the wide reader. `R_infty` membership
+  uses it after a word capacity refusal, and the coefficient check also
+  checks the `phase-computation` obligation. The packaged checker and a
+  source-built checker are the same `lean-kernel` program. The paired
+  rehearsals build it with `lake` after replacing the toolchain's GMP archive
+  with the pinned one.
 
 Tests:
 
