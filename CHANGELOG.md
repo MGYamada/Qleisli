@@ -38,6 +38,10 @@ development milestones from the scope of their evidence.
   - the wide build's lints and tests;
   - the boundary, limits and cross checks;
   - the staged payload against the published v0.3.1 checker (#823).
+- Inspect a forced push whose previous commit is gone from the checkout like a
+  new ref in the hosted fixture-reference check. It failed with a Git error
+  on every push after a rebase. Other pushes without their previous commit
+  still fail closed.
 
 - Admit R∞ membership wires with canonical phase keys of any width within the
   wire limits. The coefficient check runs the word reader first and the wide
