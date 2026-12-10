@@ -107,6 +107,14 @@
         ],
         [
           "python3",
+          "scripts/test_check_wide_dependencies.py"
+        ],
+        [
+          "python3",
+          "scripts/test_check_wide_differential.py"
+        ],
+        [
+          "python3",
           "scripts/test_refresh_current_proof_records.py"
         ],
         [

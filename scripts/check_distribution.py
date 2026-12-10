@@ -22,6 +22,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import tomllib
 
 
 class DistributionError(ValueError):
@@ -505,6 +506,18 @@ def main():
     parser.add_argument("--keep-work", action="store_true",
                         help="retain extracted sources, installation and owned Cargo build work")
     args = parser.parse_args()
+    # Product 0.3.2 and later depend on the unpublished GMP crates through a path, which
+    # `cargo package` refuses (#823 D8). scripts/check_maintained_support.py audits them.
+    from stdlib_site import reference_format
+    try:
+        version = tomllib.loads((args.root / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+        retired = reference_format(version) == "html"
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError, ValueError):
+        retired = False  # validate() reports an unreadable manifest through Cargo.
+    if retired:
+        print(f"Qleisli {version} has no root cargo package route; "
+              "use scripts/check_maintained_support.py", file=sys.stderr)
+        return 2
     try:
         report = validate(args.root.resolve(), args.report.resolve(), args.target_dir,
                           keep_work=args.keep_work, package_only=args.package_only)

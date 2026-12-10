@@ -115,7 +115,7 @@ def read_component(archive, selection, component, gmp_directory):
         require(context == expected_context, "archive run context differs from the authenticated attempt")
         source_report = json_object(bundle.read(member(bundle, "evidence/compiler-source.json", 16384)),
                                     "compiler source receipt")
-        require(source_report["format"] == "qleisli.wide-cli-source" and source_report["version"] == 1
+        require(source_report["format"] == "qleisli.cli-source" and source_report["version"] == 1
                 and source_report["source_commit"] == source and source_report["product_version"] == VERSION
                 and COMMIT.fullmatch(source_report["source_tree"]), "compiler source receipt differs")
         report = json_object(bundle.read(member(bundle, "evidence/rehearsal.json", MAX_RECEIPT)),

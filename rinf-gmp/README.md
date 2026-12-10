@@ -11,11 +11,11 @@ unpublished crates:
   are `u64` when they fit and GMP integers otherwise, in the existing
   `rinfty-sparse-v1` wire format. It forbids `unsafe`.
 
-The compiler does not depend on them yet. Until the root `wide-rinf-gmp`
-feature lands, the paired CLI is built from a staged manifest projection
-([`stage_wide_cli.py`](../scripts/stage_wide_cli.py)), and the compiler uses
-GMP only for an adjoint phase key that `u64` cannot hold, after the bundled
-checker accepts the result. The research pilot in
+The compiler's opt-in `wide-rinf-gmp` feature depends on `qleisli-rinf-gmp`
+by path; the default build resolves neither crate. With the feature, the
+compiler uses GMP only for an adjoint phase key that `u64` cannot hold, after
+the bundled checker accepts the result. The `qleisli-tooling` support crate
+that qlirgo links never includes them. The research pilot in
 [`research/rinf-scalar-gmp`](../research/rinf-scalar-gmp/README.md)
 path-depends on these crates.
 

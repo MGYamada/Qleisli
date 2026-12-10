@@ -17,9 +17,11 @@ import re
 import shlex
 import shutil
 import subprocess
+import tomllib
 
 from build_pinned_gmp import (BuildError, ROOT, file_digest, host_target, load_baselines, output, require,
                               verify_receipt)
+from check_distribution import digest, extract_checked, git, tracked_files
 
 LEAN = ROOT / "lean-kernel"
 CHECKER_BUILD = LEAN / ".lake/build/bin/qleisli-kernel"
@@ -29,6 +31,11 @@ SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 REFUSED = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER",
            "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "LEAN_CC", "LEAN_SYSROOT", "LEAN_PATH")
 REFUSED_PATTERN = re.compile(r"CARGO_TARGET_[A-Z0-9_]+_(?:RUSTFLAGS|LINKER)")
+# The compiler's build inputs, staged from the exact commit: the root manifest's
+# wide-rinf-gmp feature selects the GMP crates (#823 D8).
+COMPILER_INPUTS = ("Cargo.toml", "Cargo.lock", "build.rs", "README.crates.md", "LICENSE", "NOTICE",
+                   "src", "stdlib", "qcp/src/logical.rs", "qlt/src/permutation.rs",
+                   "rinf-gmp/arithmetic", "rinf-gmp/backend")
 
 
 def refuse_ambient(environment):
@@ -225,12 +232,32 @@ def build_checker(work, evidence, library, darwin, floor, environment):
     return lean, dict(link_command=command, link_search=searches), stock
 
 
+def stage_compiler(root, commit, destination):
+    """Extract the compiler's build inputs at an exact commit, unchanged."""
+    require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None, "supply an exact Qleisli commit SHA")
+    resolved = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}")
+    require(resolved.strip().decode() == commit, "compiler source selector must name a commit")
+    files = tracked_files(root, commit, paths=COMPILER_INPUTS)
+    for path in COMPILER_INPUTS:
+        require(path in files or any(name.startswith(path + "/") for name in files),
+                f"missing compiler input: {path}")
+    manifest = files["Cargo.toml"].data
+    cargo = tomllib.loads(manifest.decode())
+    require(cargo["package"]["name"] == "qleisli"
+            and cargo["features"].get("wide-rinf-gmp") == ["packaged-kernel", "dep:qleisli-rinf-gmp"],
+            "the compiler manifest at this commit has no reviewed wide-rinf-gmp feature")
+    tree = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{tree}}").strip().decode()
+    extract_checked(files, destination)
+    return dict(format="qleisli.cli-source", version=1, product_version=cargo["package"]["version"],
+                source_commit=commit, source_tree=tree, manifest_sha256=digest(manifest),
+                lock_sha256=digest(files["Cargo.lock"].data))
+
+
 def build_cli(commit, work, evidence, prefix, receipt, library, checker, darwin, floor, environment):
     """Stage the compiler at `commit`, link it against the prefix and read its link map."""
     compiler = work / "compiler"
-    source = output(["python3", str(ROOT / "scripts/stage_wide_cli.py"), "--commit", commit, str(compiler)],
-                    cwd=ROOT)
-    (evidence / "compiler-source.json").write_text(source)
+    source = stage_compiler(ROOT, commit, compiler)
+    (evidence / "compiler-source.json").write_text(json.dumps(source, sort_keys=True) + "\n")
     rust = rust_toolchain_bin()
     link_map = work / "cli-link-map.txt"
     require(not link_map.exists(), f"choose a work directory without an earlier link map: {link_map}")

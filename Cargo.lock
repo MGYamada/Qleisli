@@ -71,9 +71,21 @@ dependencies = [
 name = "qleisli"
 version = "0.3.2"
 dependencies = [
+ "qleisli-rinf-gmp",
  "rustix",
  "toml",
  "toml_edit",
+]
+
+[[package]]
+name = "qleisli-gmp"
+version = "0.3.2"
+
+[[package]]
+name = "qleisli-rinf-gmp"
+version = "0.3.2"
+dependencies = [
+ "qleisli-gmp",
 ]
 
 [[package]]

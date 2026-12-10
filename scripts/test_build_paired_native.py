@@ -5,13 +5,16 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (CHECKER_BUILD, compare_symbol_sizes, copy_toolchain, link_command, link_search,
-                                 link_tokens, map_archives, refuse_ambient, runtime_gmp_imports)
+from build_paired_native import (CHECKER_BUILD, COMPILER_INPUTS, compare_symbol_sizes, copy_toolchain, link_command,
+                                 link_search, link_tokens, map_archives, refuse_ambient, runtime_gmp_imports,
+                                 stage_compiler)
 from build_pinned_gmp import BuildError
+from check_distribution import DistributionError
 
 PINNED = "/work/gmp-install/lib/libgmp.a"
 
@@ -142,6 +145,53 @@ class Environment(unittest.TestCase):
                      "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS"):
             with self.subTest(name=name), self.assertRaisesRegex(BuildError, name):
                 refuse_ambient({name: "set"})
+
+
+class CompilerSource(unittest.TestCase):
+    MANIFEST = ('[package]\nname = "qleisli"\nversion = "0.3.2"\n\n[features]\npackaged-kernel = []\n'
+                'wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]\n')
+    DIRECTORIES = {"src", "stdlib", "rinf-gmp/arithmetic", "rinf-gmp/backend"}
+
+    def commit(self, root, manifest, omit=()):
+        for name in COMPILER_INPUTS:
+            if name in omit:
+                continue
+            path = root / name / "input" if name in self.DIRECTORIES else root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(manifest if name == "Cargo.toml" else name + "\n")
+        (root / "unrelated.txt").write_text("not a compiler input\n")
+        for args in (("init", "-q"), ("add", "-A"),
+                     ("-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                      "commit", "-qm", "fixture")):
+            subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+        return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_stages_the_exact_commit_inputs_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            commit = self.commit(root, self.MANIFEST)
+            (root / "Cargo.toml").write_text("uncommitted\n")
+            receipt = stage_compiler(root, commit, Path(directory) / "compiler")
+            staged = Path(directory) / "compiler"
+            self.assertEqual((staged / "Cargo.toml").read_text(), self.MANIFEST)
+            self.assertTrue((staged / "rinf-gmp/backend/input").is_file())
+            self.assertFalse((staged / "unrelated.txt").exists())
+            self.assertEqual((receipt["format"], receipt["version"], receipt["product_version"],
+                              receipt["source_commit"]), ("qleisli.cli-source", 1, "0.3.2", commit))
+
+    def test_refuses_a_commit_without_the_wide_feature_or_an_input(self):
+        for manifest, omit, message in (
+                (self.MANIFEST.replace('"packaged-kernel", ', ""), (), "wide-rinf-gmp"),
+                (self.MANIFEST, ("rinf-gmp/backend",), "missing compiler input: rinf-gmp/backend")):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory) / "repository"
+                commit = self.commit(root, manifest, omit)
+                with self.assertRaisesRegex((BuildError, DistributionError), message):
+                    stage_compiler(root, commit, Path(directory) / "compiler")
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(BuildError, "exact Qleisli commit"):
+                stage_compiler(Path(directory), "HEAD", Path(directory) / "compiler")
 
 
 if __name__ == "__main__":

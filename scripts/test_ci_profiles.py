@@ -40,6 +40,41 @@ class CIProfiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown profile"):
             check_needs(self.needs("smoke"), head)
 
+    def test_a_forced_push_without_its_previous_commit_has_no_continuity_base(self):
+        from ci_profiles import smoke_plan
+
+        with tempfile.TemporaryDirectory() as directory, patch("check_pr_size.hosted_context", return_value={}):
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+            git("init", "--quiet")
+            git("config", "user.email", "ci-fixture@example.invalid")
+            git("config", "user.name", "CI fixture")
+            git("config", "commit.gpgsign", "false")
+            git("commit", "--quiet", "--allow-empty", "-m", "previous push")
+            present = git("rev-parse", "HEAD")
+            git("commit", "--quiet", "--allow-empty", "-m", "rewritten head")
+            head = git("rev-parse", "HEAD")
+            absent = "c" * 40
+            event = {"repository": {"full_name": "MGYamada/Qleisli"}}
+
+            def base(before, forced):
+                return smoke_plan(root, "push", dict(event, before=before, forced=forced), head,
+                                  "refs/heads/topic")["base"]
+
+            self.assertIsNone(base(absent, True))
+            # A forced push whose previous commit is present keeps that exact base.
+            self.assertEqual(base(present, True), present)
+            # Any other push keeps its previous commit, so a missing one fails closed later.
+            self.assertEqual(base(absent, False), absent)
+            self.assertEqual(base(absent, "true"), absent)
+            self.assertEqual(base(absent, None), absent)
+            for invalid in ("--help", "C" * 40):
+                with self.subTest(before=invalid), self.assertRaisesRegex(ValueError, "invalid comparison base"):
+                    base(invalid, True)
+
     def test_source_push_followed_by_changelog_push_keeps_executable_checks(self):
         from ci_profiles import smoke_plan
 

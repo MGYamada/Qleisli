@@ -554,6 +554,9 @@ def checking_source_paths(root):
              for p in (root / base).rglob('*') if p.suffix in {'.rs', '.py', '.qli'}}
     paths |= {p.relative_to(root).as_posix() for p in (root / 'lean-kernel').rglob('*.lean')
               if '.lake' not in p.parts}
+    # The production GMP crates the wide build links (#823 D7): sources, build scripts, C shim.
+    paths |= {p.relative_to(root).as_posix() for pattern in ('*/src/**/*.rs', '*/build.rs', '*/*.c')
+              for p in (root / 'rinf-gmp').glob(pattern)}
     return paths
 
 

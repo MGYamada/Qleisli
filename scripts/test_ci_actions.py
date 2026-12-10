@@ -61,7 +61,7 @@ class CIActions(unittest.TestCase):
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
-                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml'])
+                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml', 'wide-macos.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -188,6 +188,34 @@ printf 'unreviewed archive' > "$2"
                       macos)
         self.assertNotIn('$(sw_vers -productVersion)', macos)
         self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', macos)
+
+    def test_wide_lanes_share_one_action_on_the_real_feature(self):
+        lane = action('wide-lane')
+        order = ['uses: ./.github/actions/pinned-gmp', 'scripts/check_wide_dependencies.py',
+                 'scripts/stage_qlirgo_support.py stage', 'naming other archive bytes was accepted',
+                 'scripts/build_paired_native.py pair', '--features wide-rinf-gmp --target-dir',
+                 'scripts/check_wide_differential.py', 'scripts/check_wide_phase_cross.py',
+                 'scripts/check_v032_wide_package.py']
+        self.assertEqual(sorted(order, key=lane.index), order)
+        self.assertNotIn('stage_wide_cli', lane)
+        self.assertIn("      if: inputs.valgrind == 'true'\n", lane)
+        self.assertIn('cargo +1.85.0 check "${wide[@]}" --lib', lane)
+        self.assertIn("grep -q '__gmpz_'", lane)
+        linux = job('wide-linux')
+        self.assertIn('uses: ./.github/actions/wide-lane', linux)
+        self.assertIn("valgrind: 'true'", linux)
+        self.assertIn('legacy-archive-sha256: a4150713708824b2b85f945ca910c5812aa5a2ea8da451a8ffee75818dbd9eab', linux)
+        macos = (ROOT / '.github/workflows/wide-macos.yml').read_text()
+        trigger = macos.split('\non:\n')[1].split('\npermissions:')[0]
+        self.assertIn('  push:\n    branches: [main]\n', trigger)
+        for path in ('rinf-gmp/**', 'src/interchange/**', 'Cargo.lock', 'lean-kernel/**',
+                     '.github/actions/wide-lane/**', '.github/workflows/wide-macos.yml'):
+            self.assertIn(f"      - '{path}'\n", trigger)
+        self.assertEqual(re.findall(r'(?m)^          - runner: (.+)$', macos), ['macos-15', 'macos-15-intel'])
+        self.assertIn('uses: ./.github/actions/wide-lane', macos)
+        self.assertNotIn('valgrind', macos)
+        self.assertEqual(re.findall(r'(?m)^            legacy-archive-sha256: (.*)$', macos),
+                         ['fb7beffe2bc4a49f14babdf71650c16b8533df7ba06a78da19f90d0b5d73eff2', "''"])
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')

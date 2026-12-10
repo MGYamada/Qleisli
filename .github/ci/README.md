@@ -6,6 +6,11 @@ and `v*` tags. A newer push or PR update cancels obsolete work on that ref.
 Tags and manual runs are independent. The eight public check names now report
 their own results. Require all eight when configuring branch protection.
 The independent `check-qleisli` and `wide-linux` jobs also run on the same checkout.
+[wide-macos.yml](../workflows/wide-macos.yml) runs the wide lane on
+`aarch64-apple-darwin` and `x86_64-apple-darwin` for every `main` push and for
+pull requests that change the wide surface: the GMP crates, the compiler's
+interchange code and manifest, the Lean kernel, the pinned GMP inputs and the
+wide checks. It has 60 minutes per target and no Valgrind run.
 
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
@@ -18,7 +23,7 @@ The independent `check-qleisli` and `wide-linux` jobs also run on the same check
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
 | check-qleisli | Same-run native checker, native R∞ scalar and selected-source tests, verified support crate and maintained-source audit | 20 |
-| wide-linux | Pinned GMP and the paired checker and CLI; GMP crate lints, tests, MSRV and Valgrind; FFI boundary and R∞ limit checks; the wide build's tests; codec/checker cross check; staged payload against the published v0.3.1 checker | 40 |
+| wide-linux | Pinned GMP and the paired checker and CLI; FFI boundary, R∞ limit, dependency-graph and support-crate checks; a refused GMP receipt mismatch; GMP crate lints, tests, MSRV and Valgrind; `wide-rinf-gmp` lints, tests and MSRV; the default/wide differential; codec/checker cross check; staged payload against the published v0.3.1 checker | 40 |
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has four minutes to deploy the checked Book. The longest smoke and Pages
@@ -739,6 +744,9 @@ Python 3.11+ and Git, with full history for the historical archive check; no
 Rust or Lean build is required. Constitutional continuity against the reviewed
 base is a separate `check_constitution.py --base-ref COMMIT` invocation because
 the base is supplied by the review or event, not chosen by a command manifest.
+A hosted push uses its previous commit. A new ref, or a forced push whose
+previous commit is absent from the checkout, has no continuity base, as in the
+fixture-reference rule; other pushes without their previous commit fail closed.
 Results bind tracked and untracked working inputs, observed tool versions, the
 chosen compiler/kernel bytes and commands, including explicit unexecuted
 commands after a failure. Versions are checked before and after execution;

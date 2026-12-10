@@ -90,13 +90,15 @@ original word-sized numerator and uses the signed short angle for numerical
 simulation.
 
 ```sh
-python3 scripts/stage_wide_cli.py --commit "$candidate_commit" "$compiler_source"
 QLEISLI_GMP_PREFIX="$verified_gmp_prefix" QLEISLI_GMP_RECEIPT="$verified_gmp_receipt" \
 QLEISLI_PACKAGED_KERNEL_SHA256="$kernel_sha256" \
 QLEISLI_PACKAGED_KERNEL_BYTES="$kernel_bytes" \
-  cargo build --manifest-path "$compiler_source/Cargo.toml" --offline --locked \
-    --release --bin qleisli --features wide-rinf-gmp
+  cargo build --offline --locked --release --bin qleisli --features wide-rinf-gmp
 ```
+
+[`build_paired_native.py`](../../scripts/build_paired_native.py) runs the same
+build from the exact commit's files, after building the checker against the
+same GMP prefix.
 
 Use an independently built paired checker that supports wide coefficients.
 The staging receipt identifies the source tree and the exact generated Cargo

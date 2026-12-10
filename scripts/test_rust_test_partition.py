@@ -140,11 +140,15 @@ class PartitionTests(unittest.TestCase):
             else: value['version'] = 2
             with self.assertRaises(ValueError): guard.validate('rust-latest', commands(), value, ROOT)
 
-    def test_metadata_may_list_only_the_reviewed_opt_in_feature(self):
+    def test_metadata_may_list_only_the_reviewed_opt_in_features(self):
         value = metadata()
-        value['packages'][0]['features'] = {'packaged-kernel': []}
+        wide = ['packaged-kernel', 'dep:qleisli-rinf-gmp']
+        value['packages'][0]['features'] = {'packaged-kernel': [], 'wide-rinf-gmp': wide}
         guard.validate('rust-latest', commands(), value, ROOT)
-        for features in ({'packaged-kernel': [], 'optional': []}, {'packaged-kernel': ['dependency/feature']}):
+        for features in ({'packaged-kernel': [], 'wide-rinf-gmp': wide, 'optional': []},
+                         {'packaged-kernel': ['dependency/feature'], 'wide-rinf-gmp': wide},
+                         {'packaged-kernel': [], 'wide-rinf-gmp': ['dep:qleisli-rinf-gmp']},
+                         {'packaged-kernel': []}, {'wide-rinf-gmp': wide}):
             value['packages'][0]['features'] = features
             with self.assertRaises(ValueError): guard.validate('rust-latest', commands(), value, ROOT)
 
@@ -186,18 +190,23 @@ class PartitionTests(unittest.TestCase):
             (root / '.cargo').mkdir(); (root / '.cargo/config.toml').write_text('[build]\ntarget="other"\n')
             with self.assertRaises(ValueError): guard.manifest_conventions(root, baseline)
 
-    def test_only_the_reviewed_opt_in_feature_is_allowed(self):
-        feature = b'[features]\npackaged-kernel = []\n'
-        baseline = (guard.ROOT / 'Cargo.toml').read_bytes().replace(feature, b'')
+    def test_only_the_reviewed_opt_in_features_are_allowed(self):
+        wide = b'wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]\n'
+        feature = b'[features]\npackaged-kernel = []\n' + wide
+        original = (guard.ROOT / 'Cargo.toml').read_bytes()
+        self.assertEqual(original.count(feature), 1)
+        baseline = original.replace(feature, b'')
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             guard.manifest_conventions(root, baseline)
             guard.manifest_conventions(root, baseline + b'\n' + feature)
             for features in (
                 b'[features]\noptional = []\n',
+                b'[features]\npackaged-kernel = []\n',
                 feature + b'optional = []\n',
-                feature + b'default = ["packaged-kernel"]\n',
-                b'[features]\npackaged-kernel = ["some-dependency/feature"]\n',
+                feature + b'default = ["wide-rinf-gmp"]\n',
+                b'[features]\npackaged-kernel = ["some-dependency/feature"]\n' + wide,
+                b'[features]\npackaged-kernel = []\nwide-rinf-gmp = ["dep:qleisli-rinf-gmp"]\n',
             ):
                 with self.assertRaisesRegex(ValueError, 'changed Cargo target conventions'):
                     guard.manifest_conventions(root, baseline + b'\n' + features)
