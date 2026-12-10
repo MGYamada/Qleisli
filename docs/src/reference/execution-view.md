@@ -858,7 +858,7 @@ refuses for capacity with exact wide phase keys, after charging a declared
 surcharge, the work that `WidePhase` meters for that operation, from the same
 exact-work allowance. R₃, R₃ inclusion, both equivalence checks and OpenQASM
 realization keep word arithmetic, so a wide adjoint or product phase there
-still ends in `limit`.
+ends in `limit`.
 
 For a composed instrument, coefficient admission covers the actual pre-readout
 circuit and the independently supplied circuit meaning. The same native
