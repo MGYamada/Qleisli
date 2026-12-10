@@ -107,7 +107,13 @@ fn sized_check_rejects_execution_basis_before_loading() {
             .unwrap();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         assert!(output.stdout.is_empty());
-        assert!(String::from_utf8_lossy(&output.stderr).starts_with("usage:"));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let (reason, usage) = stderr.split_once('\n').unwrap();
+        assert_eq!(
+            reason,
+            r#"error: --basis is unavailable for this "check" invocation"#
+        );
+        assert!(usage.starts_with("usage:"), "{stderr}");
     }
 }
 

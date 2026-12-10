@@ -230,37 +230,44 @@ fn small_native_receipts_round_trip_shared_source() {
 }
 
 #[test]
-fn usage_in_both_formats_lists_every_command_and_option() {
-    for args in [vec![], vec!["--format=json"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
-            .args(&args)
-            .output()
-            .unwrap();
-        assert_eq!(output.status.code(), Some(2));
-        let text = String::from_utf8(if args.is_empty() {
-            output.stderr
-        } else {
-            output.stdout
-        })
+fn usage_lists_every_command_and_option_in_text_and_the_reason_in_json() {
+    // JSON usage diagnostics carry only the specific reason (#891).
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .arg("--format=json")
+        .output()
         .unwrap();
-        for required in [
-            "check",
-            "run",
-            "sample",
-            "emit-ir",
-            "verify-ir",
-            "doc",
-            "--shots=",
-            "--seed=",
-            "--output=",
-            "--against=",
-            "--format=json",
-            "--source-bytes=",
-            "--project-bytes=",
-            "--legacy-source-limits",
-        ] {
-            assert!(text.contains(required), "missing {required}: {text}");
-        }
+    assert_eq!(output.status.code(), Some(2));
+    let json = String::from_utf8(output.stdout).unwrap();
+    assert!(json.contains(r#""code":"usage""#), "{json}");
+    assert!(
+        json.contains(r#""message":"expected a source command and one path operand""#),
+        "{json}"
+    );
+    assert!(!json.contains("usage:"), "{json}");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(text.starts_with("error: expected a source command and one path operand\nusage:"));
+    for required in [
+        "check",
+        "run",
+        "sample",
+        "emit-ir",
+        "verify-ir",
+        "doc",
+        "--shots=",
+        "--seed=",
+        "--output=",
+        "--against=",
+        "--format=json",
+        "--source-bytes=",
+        "--project-bytes=",
+        "--legacy-source-limits",
+    ] {
+        assert!(text.contains(required), "missing {required}: {text}");
     }
 }
 

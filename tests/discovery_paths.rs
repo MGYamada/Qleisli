@@ -81,20 +81,43 @@ fn unavailable_tools_and_invalid_help_keep_usage_failures_and_discovery() {
         let output = run(&args);
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         let text = String::from_utf8([output.stdout, output.stderr].concat()).unwrap();
-        assert!(text.contains("qleisli help ecosystem"), "{args:?}: {text}");
         assert!(!text.contains("could not start"));
-        if args.contains(&"--format=json") || args[0] == "interop" {
+        let json = args.contains(&"--format=json") || args[0] == "interop";
+        if json {
             assert!(text.contains("\"code\":\"usage\""), "{text}");
             assert!(text.contains("\"outcome\":\"error\""), "{text}");
+        }
+        // Project-route JSON usage diagnostics carry only the rejected
+        // argument (#891); text usage and interop keep the discovery help.
+        if json && args[0] == "--help" {
+            assert!(
+                text.contains(r#"unsupported argument \"--help\""#),
+                "{text}"
+            );
+        } else if json && args[0] == "help" {
+            assert!(
+                text.contains(r#"unknown source command \"help\""#),
+                "{text}"
+            );
+        } else {
+            assert!(text.contains("qleisli help ecosystem"), "{args:?}: {text}");
         }
     }
 }
 
 #[test]
 fn selected_source_usage_reports_analysis_command_availability() {
+    // The selected-source help follows the text diagnostic; the JSON
+    // diagnostic names only the missing module map (#891).
+    let output = run(&["check", "--entry=main::main"]);
+    assert_eq!(output.status.code(), Some(2));
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(text.starts_with("error: selected-source commands require --module="));
+    assert!(text.contains("These analysis commands are planned for future releases."));
     let output = run(&["check", "--entry=main::main", "--format=json"]);
     assert_eq!(output.status.code(), Some(2));
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("\"code\":\"usage\""));
-    assert!(text.contains("These analysis commands are planned for future releases."));
+    assert!(text.contains("selected-source commands require --module="));
+    assert!(!text.contains("These analysis commands"), "{text}");
 }
