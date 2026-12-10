@@ -184,14 +184,16 @@ Use the manually dispatched macOS signed package rehearsal with a successful
 run ID and attempt, the native target, and the SHA-256 of that target's ZIP
 as recorded in the artifact metadata. The workflow checks the selected run
 and artifact metadata before the operator approves the protected environment.
-The Linux preflight also stages the public GMP 6.3.0 source from the GNU
-archive or its mirror after verifying the pinned SHA-256. Approval authorizes
-signing and submission of this rehearsal to Apple.
+Approval authorizes signing and submission of this rehearsal to Apple.
 
-The macOS job verifies the ZIP, installer inventory and staged GMP digest
-before it signs the checker. It rebuilds the paired CLI from the same source
-with the signed checker's SHA-256.
-It then signs the rebuilt CLI and installer, submits the rehearsal, verifies
+The macOS job verifies the ZIP and installer inventory before it signs the
+checker. It also checks the unsigned run's `gmp.h` and `libgmp.a` against that
+run's GMP build receipt, its paired build receipt and `packaging/baselines.toml`,
+and requires the package images to declare the reviewed macOS floor. It
+relinks the paired CLI from the same source against those GMP bytes with the
+signed checker's SHA-256 and records the link in `cli-build.json`. The signing
+job builds no GMP of its own.
+It then signs the relinked CLI and installer, submits the rehearsal, verifies
 the ticket and assesses the stapled package using Gatekeeper. The signed and
 stapled installers stay on the runner. The Actions artifact retains the source selection, signing,
 submission and stapling receipts. Use the separate release qualification
@@ -234,18 +236,31 @@ gh workflow run ci.yml --repo MGYamada/Qleisli \
   --ref "$SOURCE_REF" --field paired_rehearsal_commit="$SOURCE_SHA"
 ```
 
-The action verifies the GNU GMP 6.3.0 source digest, builds and tests GMP for
-the runner, and links both the Lean checker and the staged Rust CLI to the
-resulting static archive. It builds the lean-kernel checker with `lake`,
-audits it with the stock `Audit.lean`, stages that executable, binds the Rust
-CLI to it, and verifies first use and the wide-phase probes from the expanded
-package. Each runner builds for its installed macOS release and records the
-images' minimum OS versions. Each successful run retains a versioned unsigned
-package together with the source and workflow identities, toolchain versions,
-Mach-O load commands, GMP inputs and symbols for both executables, the
-checker's GMP identity checks, build logs, and package receipt. Use the
-reviewed build and installer inputs for the separate manual signing and
-notarization rehearsal.
+`packaging/baselines.toml` names the GMP 6.3.0 source digest and, for each
+target, its runner, the GMP triple, the fixed mpn path that configure must
+select and the minimum macOS release (15.0) or Linux baseline. Intel macOS uses
+the core2 path, because the x86_64/k8 code that `x86_64-apple-darwin` selects
+fails GMP's own tests on macOS.
+`scripts/build_pinned_gmp.py` verifies the source digest, builds GMP once for
+the target with that triple, runs `make check`, and writes
+`evidence/gmp-build.json` with the selected configuration, test summary and
+archive and header digests. It refuses ambient compiler flags, an mpn path
+other than the table's and, on macOS, an object whose minimum OS differs from
+the floor. Each configure, build, test and install step has a time limit.
+
+`scripts/build_paired_native.py pair` then builds the lean-kernel checker with
+`lake` from a disposable copy of the Lean toolchain in which only
+`lib/libgmp.a` is replaced. The runner's own toolchain stays unchanged. It
+audits the checker with the stock `Audit.lean`, binds the Rust CLI to the
+checker's digest, and links the CLI against the same archive with a linker
+map. `evidence/paired-native-build.json` records the checker link command and
+search paths, the GMP archive that the CLI map names, the GMP symbols and
+minimum OS of both executables, and the Lean and Rust toolchains. The action
+then verifies first use and the wide-phase probes from the expanded package.
+Each successful run retains a versioned unsigned package together with the
+source and workflow identities, both build receipts, `gmp.h` and `libgmp.a`,
+Mach-O load commands, build logs, and package receipt. The signing rehearsal
+reuses those GMP bytes.
 [GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 

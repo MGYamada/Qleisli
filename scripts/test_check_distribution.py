@@ -742,6 +742,28 @@ class MacNativeAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(PacketError, r"qleisli-kernel declares minimum macOS 99\.0"):
                 stage(self.root / "incompatible", files, target, "27.2.1")
 
+    def test_macos_rehearsal_requires_both_executables_at_the_reviewed_floor(self):
+        from check_ratification_packet import PacketError
+        from audit_macos_native import EXECUTABLES
+        from rehearse_macos_pkg import stage
+
+        files = {name: self.root / name for name in self.entries}
+        target = self.policy["target"]
+        minimums = {Path(name).name: "15.0" for name in EXECUTABLES}
+
+        def inspect_fixture(path, target, kind):
+            result = self.inspect_fixture(path, target, kind)
+            result["deployment"]["minimum"] = minimums.get(path.name, "14.0")
+            return result
+
+        with patch("rehearse_macos_pkg.inspect_macho", side_effect=inspect_fixture):
+            self.assertEqual(stage(self.root / "reviewed", files, target, "15.7.9", "15.0"),
+                             dict(zip(self.entries, ("15.0", "15.0", "14.0"))))
+            minimums[Path(EXECUTABLES[0]).name] = "14.0"
+            with self.assertRaisesRegex(PacketError, rf"{EXECUTABLES[0]} declares minimum macOS 14\.0, "
+                                                     r"not the reviewed floor 15\.0"):
+                stage(self.root / "host-floor", files, target, "15.7.9", "15.0")
+
     def test_refuses_an_os_baseline_gmp_or_a_different_policy_digest(self):
         from audit_macos_native import read_policy
 

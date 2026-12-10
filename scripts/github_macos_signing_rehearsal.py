@@ -51,7 +51,13 @@ def sign_product(work, selection, records):
             and checker["input_sha256"] == selection["checker"]["sha256"]
             and identity_of(payload / CHECKER) == checker["image"],
             "staged checker differs from the signed checker receipt")
-    shutil.copyfile(work / "compiler/target/release/qleisli", payload / CLI)
+    built, cli = work / "compiler/target/release/qleisli", receipt(records / "cli-build.json")
+    require(cli["format"] == "qleisli.paired-cli-build" and cli["version"] == 1 and cli["target"] == route["target"]
+            and cli["source_commit"] == selection["source_commit"] and cli["gmp"] == selection["gmp"]
+            and cli["checker"] == checker["image"]
+            and identity_of(built) == {name: cli["cli"][name] for name in ("size", "sha256")},
+            "the paired CLI differs from its build receipt")
+    shutil.copyfile(built, payload / CLI)
     component = work / "paired-component.pkg"
     run("/usr/bin/pkgbuild", "--root", payload, "--identifier", selection["identifier"],
         "--version", selection["product_version"], "--install-location", selection["install_location"],

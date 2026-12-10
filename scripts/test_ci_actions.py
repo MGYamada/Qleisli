@@ -124,18 +124,15 @@ class CIActions(unittest.TestCase):
         self.assertIn('scripts/check_macos_signing_environment.sh', preflight)
         self.assertIn('git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"', preflight)
         self.assertNotIn('secrets.', preflight)
-        source_artifact = 'name: macos-signing-gmp-${{ github.run_id }}-${{ github.run_attempt }}'
-        self.assertIn(source_artifact, preflight)
-        self.assertIn(source_artifact, protected)
-        self.assertNotIn('ftp.gnu.org', protected)
-        self.assertNotIn('mirrors.kernel.org', protected)
+        for fetch in ('ftp.gnu.org', 'mirrors.kernel.org', 'actions/download-artifact@', 'configure', 'make check'):
+            self.assertNotIn(fetch, workflow)
         self.assertIn('    needs: select-unsigned\n', protected)
         self.assertIn("    if: github.run_attempt == '1'\n", protected)
         self.assertIn('    environment: macos-release-signing\n', protected)
+        self.assertIn('--gmp-prefix "$work/staged/gmp-install" --gmp-receipt "$work/staged/gmp-build.json"', protected)
         positions = [protected.index(step) for step in (
-            'stage_github_macos_signing_input.py stage', 'actions/download-artifact@',
-            'Verify the staged GMP source before signing', 'sign-checker --work',
-            'QLEISLI_PACKAGED_KERNEL_SHA256', 'sign-product --work', 'notarize --work',
+            'stage_github_macos_signing_input.py stage', 'sign-checker --work',
+            'build_paired_native.py cli', '.cli.link_map.gmp_archive_sha256', 'sign-product --work', 'notarize --work',
         )]
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(protected.count('uses: actions/upload-artifact@'), 1)
@@ -143,51 +140,50 @@ class CIActions(unittest.TestCase):
         self.assertEqual(re.findall(r'(?m)^          path: (.+)$', upload),
                          ['${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
 
-    def test_macos_signing_gmp_transfer_verifies_fallback_and_refuses_changed_bytes(self):
-        workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
-
-        def shell_for(name):
-            step = workflow.split(f'      - name: {name}\n', 1)[1].split('      - name: ', 1)[0]
-            return textwrap.dedent(step.split('        run: |\n', 1)[1])
-
-        stage = shell_for('Stage the pinned GMP source')
-        verify = shell_for('Verify the staged GMP source before signing')
-        content = b'pinned GMP archive fixture'
+    def test_pinned_gmp_tries_each_reviewed_origin_and_refuses_unverified_bytes(self):
+        fetch = action('pinned-gmp').split('    - name: Fetch the pinned GMP source\n', 1)[1]
+        fetch = textwrap.dedent(fetch.split('      run: |\n', 1)[1].split('    - name: ', 1)[0])
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
-            fixture = directory / 'mirror.tar.xz'
-            fixture.write_bytes(content)
             downloader = directory / 'curl'
             downloader.write_text('''#!/bin/bash
 set -eu
+printf '%s\\n' "${@: -1}" >> "$TEST_CURL_LOG"
 while [ "$1" != --output ]; do shift; done
 if [ "$3" = https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz ]; then
   printf 'partial' > "$2"
   exit 28
 fi
-test "$3" = https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz
-cp "$TEST_GMP_MIRROR" "$2"
+printf 'unreviewed archive' > "$2"
 ''')
             downloader.chmod(0o700)
-            env = dict(os.environ, RUNNER_TEMP=temporary, TEST_GMP_MIRROR=str(fixture),
-                       GMP_SOURCE_SHA256=sha256(content).hexdigest())
+            log = directory / 'curl.log'
+            env = dict(os.environ, GMP_DIRECTORY=str(directory / 'gmp'), TEST_CURL_LOG=str(log))
             env['PATH'] = temporary + os.pathsep + env['PATH']
-            subprocess.run(['bash', '-c', stage], env=env, check=True, capture_output=True)
-            received = directory / 'macos-signed-rehearsal' / 'gmp-6.3.0.tar.xz'
-            received.parent.mkdir()
-            received.write_bytes((directory / 'gmp-source' / received.name).read_bytes())
-            subprocess.run(['bash', '-c', verify], env=env, check=True, capture_output=True)
-            received.write_bytes(b'changed staging artifact')
-            changed = subprocess.run(['bash', '-c', verify], env=env, capture_output=True)
-            self.assertNotEqual(changed.returncode, 0)
-
-            failed_run = directory / 'failed-run'
-            failed_run.mkdir()
-            fixture.write_bytes(b'wrong mirror archive')
-            env['RUNNER_TEMP'] = str(failed_run)
-            refused = subprocess.run(['bash', '-c', stage], env=env, capture_output=True)
+            refused = subprocess.run(['bash', '-c', fetch], cwd=ROOT, env=env, capture_output=True)
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn(b'Could not acquire the pinned GMP source', refused.stderr)
+            self.assertEqual(log.read_text().split(), ['https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz',
+                                                       'https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz'])
+        build = action('pinned-gmp').split('    - name: Build and test the pinned GMP archive\n', 1)[1]
+        self.assertIn('python3 scripts/build_pinned_gmp.py build --target "$GMP_TARGET"', build)
+
+    def test_paired_rehearsals_link_both_executables_from_one_pinned_prefix(self):
+        for name in ('linux', 'macos'):
+            text = action(f'{name}-paired-rehearsal')
+            with self.subTest(host=name):
+                self.assertLess(text.index('uses: ./.github/actions/pinned-gmp'),
+                                text.index('python3 scripts/build_paired_native.py pair'))
+                # The runner's Lean toolchain is never written, and GMP is configured only from the table.
+                for removed in ('$lean_prefix/lib/libgmp.a', 'configure', 'lake -v build', 'cargo +1.99.1 build'):
+                    self.assertNotIn(removed, text)
+                for retained in ('/gmp-install/include/gmp.h\n', '/gmp-install/lib/libgmp.a\n'):
+                    self.assertIn(retained, text.split('uses: actions/upload-artifact@')[1])
+        macos = action('macos-paired-rehearsal')
+        self.assertIn('deployment="$(python3 scripts/build_pinned_gmp.py baseline --target "$target" minimum_macos)"',
+                      macos)
+        self.assertNotIn('$(sw_vers -productVersion)', macos)
+        self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', macos)
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')

@@ -131,7 +131,10 @@ the authenticated snapshot used for official offline qualification.
 
 Use the [paired-package workflow dispatch](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
 to build and exercise the Linux archive on Ubuntu 24.04 x86_64 at the reviewed
-commit. The job retains the archive, ELF metadata, GMP build records, and
-the result of running the extracted pair inside a separate network namespace.
+commit. The job builds GMP from the Linux entry of `packaging/baselines.toml`
+and links the checker and the CLI against that one archive. It retains the
+archive, ELF metadata, the GMP and paired build receipts, the pinned `gmp.h`
+and `libgmp.a`, and the result of running the extracted pair inside a separate
+network namespace.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

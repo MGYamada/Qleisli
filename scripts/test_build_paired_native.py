@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Tests for the paired native build: the toolchain copy, both link records and the map reader.
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from build_paired_native import (CHECKER_BUILD, compare_symbol_sizes, copy_toolchain, link_command, link_search,
+                                 link_tokens, map_archives, refuse_ambient, runtime_gmp_imports)
+from build_pinned_gmp import BuildError
+
+PINNED = "/work/gmp-install/lib/libgmp.a"
+
+
+class LinkMap(unittest.TestCase):
+    def test_reads_the_archive_from_apple_lld_and_gnu_maps(self):
+        maps = {
+            "ld64": ("# Object files:\n[  0] linker synthesized\n"
+                     "[  5] /work/compiler/target/release/deps/libqleisli_gmp-1.rlib(mpz.o)\n"
+                     f"[  6] {PINNED}[12](add.o)\n[  7] {PINNED}[13](mul.o)\n"),
+            "lld": f"       0        0     0     1         {PINNED}(add.o):(.text.__gmpz_add)\n",
+            "bfd": f"Archive member included to satisfy reference by file (symbol)\n\n{PINNED}(add.o)\n"
+                   "                              /work/qleisli.o (__gmpz_add)\n",
+        }
+        for linker, text in maps.items():
+            with self.subTest(linker=linker):
+                self.assertEqual(map_archives(text), [PINNED])
+
+    def test_names_every_other_gmp_library(self):
+        text = (f"[  6] {PINNED}[12](add.o)\n[  7] /opt/homebrew/lib/libgmp.10.dylib\n"
+                "/usr/lib/x86_64-linux-gnu/libgmp.so.10\n/stock/lib/libgmp.a(mul.o)\n")
+        self.assertEqual(map_archives(text), sorted([PINNED, "/opt/homebrew/lib/libgmp.10.dylib",
+                                                     "/usr/lib/x86_64-linux-gnu/libgmp.so.10",
+                                                     "/stock/lib/libgmp.a"]))
+        self.assertEqual(map_archives("[  5] /work/deps/libqleisli_gmp_shim.a(mpz.o)\n"), [])
+
+
+class CheckerLink(unittest.TestCase):
+    copy = Path("/work/lean-toolchain")
+
+    def test_requires_one_link_by_the_copy(self):
+        line = f"trace: .> MACOSX_DEPLOYMENT_TARGET=15.0 {self.copy}/bin/clang -o {CHECKER_BUILD} @{CHECKER_BUILD}.rsp"
+        self.assertEqual(link_command(f"info\n{line}\n", self.copy), line)
+        with self.assertRaisesRegex(BuildError, "one checker link"):
+            link_command("info\n", self.copy)
+        with self.assertRaisesRegex(BuildError, "not linked by the toolchain copy"):
+            link_command(line.replace(str(self.copy), "/home/runner/.elan/toolchains/lean"), self.copy)
+
+    def test_search_paths_stay_inside_the_copy(self):
+        tokens = ["-L", f"{self.copy}/lib/lean", "--sysroot", str(self.copy), f"-L{self.copy}/lib", "-lleanrt",
+                  "-lgmp"]
+        self.assertEqual(link_search(tokens, self.copy),
+                         dict(paths=[f"{self.copy}/lib/lean", f"{self.copy}/lib"], sysroots=[str(self.copy)],
+                              gmp_flags=1))
+        # Lean's Linux release flags name -lgmp in both its internal and extra linker flags.
+        linux = tokens[:-1] + ["-Wl,-Bstatic", "-lgmp", "-lunwind", "-Wl,-Bdynamic", "-Wl,--as-needed", "-lgmp"]
+        self.assertEqual(link_search(linux, self.copy)["gmp_flags"], 2)
+        for extra in (["-L", "/usr/local/lib"], ["--sysroot", "/"], ["--sysroot=/opt/lean"]):
+            with self.subTest(extra=extra), self.assertRaisesRegex(BuildError, "outside the toolchain copy"):
+                link_search(tokens + extra, self.copy)
+        for other in ("/usr/lib/x86_64-linux-gnu/libgmp.a", "-l:libgmp.so.10", "-lgmpxx"):
+            with self.subTest(other=other), self.assertRaisesRegex(BuildError, "GMP only as -lgmp"):
+                link_search(tokens + [other], self.copy)
+        with self.assertRaisesRegex(BuildError, "GMP only as -lgmp"):
+            link_search(tokens[:-1], self.copy)
+        with self.assertRaisesRegex(BuildError, "outside the toolchain copy"):
+            link_search(["-lgmp"], self.copy)
+
+    def test_reads_the_link_arguments_from_the_response_file_or_the_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            response = Path(directory) / "qleisli-kernel.rsp"
+            response.write_text(f'"-L"\n"{self.copy}/lib/lean"\n"-lgmp"\n')
+            linked = f"trace: .> {self.copy}/bin/clang -o {CHECKER_BUILD} @{response}"
+            self.assertEqual(link_tokens(linked, response), ["-L", f"{self.copy}/lib/lean", "-lgmp"])
+            direct = f"trace: .> {self.copy}/bin/clang -o {CHECKER_BUILD} main.o -L {self.copy}/lib -lgmp"
+            self.assertEqual(link_tokens(direct, response)[-3:], ["-L", f"{self.copy}/lib", "-lgmp"])
+
+    def test_runtime_may_import_only_mpz_functions(self):
+        listing = "U __gmpz_add\nU __gmpz_init\n                 U malloc\n"
+        with patch("build_paired_native.output", return_value=listing):
+            self.assertEqual(runtime_gmp_imports(self.copy, darwin=False), ["__gmpz_add", "__gmpz_init"])
+        with patch("build_paired_native.output", return_value=listing + "U __gmpn_add_n\n"):
+            with self.assertRaisesRegex(BuildError, "only mpz"):
+                runtime_gmp_imports(self.copy, darwin=False)
+        with patch("build_paired_native.output", return_value="U ___gmpz_add\n"):
+            self.assertEqual(runtime_gmp_imports(self.copy, darwin=True), ["___gmpz_add"])
+
+    def test_every_sized_symbol_comes_from_the_pinned_archive(self):
+        pinned = {("__gmpz_add", "40"), ("__gmpn_add_n", "60")}
+        stock = {("__gmpz_add", "48"), ("__gmpn_add_n", "60")}
+        sizes = {"checker": pinned, "pinned": pinned, "stock": stock}
+        with patch("build_paired_native.symbol_sizes", side_effect=lambda path: sizes[path]):
+            self.assertEqual(compare_symbol_sizes("checker", "pinned", "stock"),
+                             dict(compared=2, pinned_mismatches=0, stock_differences=1, conclusive=True))
+            sizes["checker"] = stock
+            with self.assertRaisesRegex(BuildError, "differ from the pinned archive"):
+                compare_symbol_sizes("checker", "pinned", "stock")
+
+
+class ToolchainCopy(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        self.stock, self.copy, self.pinned = root / "stock", root / "work/lean-toolchain", root / "libgmp.a"
+        for name, data in (("bin/lake", b"lake"), ("lib/libgmp.a", b"stock gmp"),
+                           ("lib/lean/libleanrt.a", b"runtime")):
+            (self.stock / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.stock / name).write_bytes(data)
+        os.symlink("lake", self.stock / "bin/lake-alias")
+        self.copy.parent.mkdir()
+        self.pinned.write_bytes(b"pinned gmp")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_replaces_only_the_copy_archive(self):
+        self.assertEqual(copy_toolchain(self.stock, self.copy, self.pinned, darwin=False), ["lib/libgmp.a"])
+        self.assertEqual((self.copy / "lib/libgmp.a").read_bytes(), b"pinned gmp")
+        self.assertEqual((self.stock / "lib/libgmp.a").read_bytes(), b"stock gmp")
+        with self.assertRaisesRegex(BuildError, "new toolchain copy"):
+            copy_toolchain(self.stock, self.copy, self.pinned, darwin=False)
+
+    def test_refuses_a_second_gmp_or_a_link_out_of_the_copy(self):
+        (self.stock / "lib/libgmp.so.10").write_bytes(b"shared")
+        with self.assertRaisesRegex(BuildError, "only the pinned GMP archive"):
+            copy_toolchain(self.stock, self.copy, self.pinned, darwin=False)
+        (self.stock / "lib/libgmp.so.10").unlink()
+        os.symlink(self.pinned, self.stock / "bin/outside")
+        other = self.copy.with_name("second")
+        with self.assertRaisesRegex(BuildError, "leaves the copy"):
+            copy_toolchain(self.stock, other, self.pinned, darwin=False)
+
+
+class Environment(unittest.TestCase):
+    def test_refuses_flags_wrappers_and_linkers_that_bypass_the_receipt(self):
+        refuse_ambient({"PATH": "/usr/bin", "RUSTFLAGS": ""})
+        for name in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "RUSTC_WRAPPER", "LEAN_CC",
+                     "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS"):
+            with self.subTest(name=name), self.assertRaisesRegex(BuildError, name):
+                refuse_ambient({name: "set"})
+
+
+if __name__ == "__main__":
+    unittest.main()
