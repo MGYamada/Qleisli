@@ -101,6 +101,26 @@ class ReleaseMaintenance(unittest.TestCase):
                         if entry['name'].startswith('qleisli-') and 'pilot' not in entry['name']}
             self.assertEqual(versions, {'qleisli-gmp': '0.2.9', 'qleisli-rinf-gmp': '0.2.9'})
 
+    def test_the_root_lock_carries_the_gmp_crates_once_the_wide_feature_depends_on_them(self):
+        backend = f'{release.GMP_BACKEND}/Cargo.toml'
+        arithmetic = f'{release.GMP_ARITHMETIC}/Cargo.toml'
+        self.write(backend, '[package]\nname="qleisli-gmp"\nversion="0.2.8"\n')
+        self.write(arithmetic, '[package]\nname="qleisli-rinf-gmp"\nversion="0.2.8"\n')
+        entries = '\n[[package]]\nname="qleisli-gmp"\nversion="0.2.8"\n' \
+                  '\n[[package]]\nname="qleisli-rinf-gmp"\nversion="0.2.8"\ndependencies=["qleisli-gmp"]\n'
+        self.write(f'{release.GMP_CRATES}/Cargo.lock', 'version=4\n' + entries)
+        self.write(self.pilot_lock, (self.root / self.pilot_lock).read_text() + entries)
+        root_lock = (self.root / 'Cargo.lock').read_text()
+        self.write('Cargo.toml', (self.root / 'Cargo.toml').read_text()
+                   + '[dependencies.qleisli-rinf-gmp]\npath="rinf-gmp/arithmetic"\noptional=true\n')
+        with self.assertRaisesRegex(ValueError, 'expected one local qleisli-gmp package in Cargo.lock'):
+            release.version_plan(self.root, '0.2.9')
+        self.write('Cargo.lock', root_lock + entries)
+        changes = release.version_plan(self.root, '0.2.9')
+        versions = {entry['name']: entry['version'] for entry in tomllib.loads(changes['Cargo.lock'])['package']}
+        self.assertEqual(versions, {'other': '0.2.8', 'qleisli': '0.2.9',
+                                    'qleisli-gmp': '0.2.9', 'qleisli-rinf-gmp': '0.2.9'})
+
     def test_a_gmp_crate_missing_from_its_lock_is_refused(self):
         self.write(f'{release.GMP_BACKEND}/Cargo.toml', '[package]\nname="qleisli-gmp"\nversion="0.2.8"\n')
         self.write(f'{release.GMP_CRATES}/Cargo.lock', 'version=4\n\n[[package]]\nname="other"\nversion="0.2.8"\n')

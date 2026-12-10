@@ -160,6 +160,78 @@ class RegistryRetirementTests(unittest.TestCase):
 
 
 class SupportCrateTests(unittest.TestCase):
+    def test_the_support_crate_is_staged_as_if_the_compiler_had_no_wide_build(self):
+        from stage_qlirgo_support import support_lock, support_manifest
+
+        manifest_text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        lock = (ROOT / "Cargo.lock").read_bytes()
+        source = tomllib.loads(manifest_text)
+        version = source["package"]["version"]
+        self.assertIn("qleisli-rinf-gmp", source["dependencies"])
+        # Remove the wide build by hand, independently of the stager's TOML-based pruning.
+        plain_text = manifest_text
+        for line in ('wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]\n',
+                     'qleisli-rinf-gmp = { path = "rinf-gmp/arithmetic", optional = true }\n'):
+            self.assertEqual(plain_text.count(line), 1, line)
+            plain_text = plain_text.replace(line, "")
+        plain_lock = lock.decode()
+        for text in (' "qleisli-rinf-gmp",\n', '[[package]]\nname = "qleisli-gmp"\nversion = "VERSION"\n\n',
+                     '[[package]]\nname = "qleisli-rinf-gmp"\nversion = "VERSION"\ndependencies = [\n'
+                     ' "qleisli-gmp",\n]\n\n'):
+            text = text.replace("VERSION", version)
+            self.assertEqual(plain_lock.count(text), 1, text)
+            plain_lock = plain_lock.replace(text, "")
+        plain = tomllib.loads(plain_text)
+        for wide_cfg in (False, True):
+            self.assertEqual(support_manifest(source, version, declares_wide_cfg=wide_cfg),
+                             support_manifest(plain, version, declares_wide_cfg=wide_cfg))
+        self.assertEqual(support_lock(lock, version), support_lock(plain_lock.encode(), version))
+        for generated in (support_manifest(source, version), support_lock(lock, version)):
+            for marker in ("qleisli-gmp", "qleisli-rinf-gmp", 'links = "gmp"', "rinf-gmp/"):
+                self.assertNotIn(marker.encode(), generated)
+
+    def test_the_root_package_route_is_retired_from_0_3_2(self):
+        from contextlib import redirect_stderr
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for version, validated in (("0.3.2", False), ("0.4.0", False), ("0.3.1", True)):
+                (root / "Cargo.toml").write_text(f'[package]\nname = "qleisli"\nversion = "{version}"\n')
+                argv = ["check_distribution.py", "--root", str(root), "--report", str(root / "report.json")]
+                with self.subTest(version=version), patch.object(sys, "argv", argv), \
+                        patch("check_distribution.validate", side_effect=DistributionError("ran")) as run, \
+                        redirect_stderr(io.StringIO()) as stderr:
+                    self.assertEqual(check_distribution.main(), 1 if validated else 2)
+                    self.assertIs(run.called, validated)
+                    if not validated:
+                        self.assertIn("check_maintained_support.py", stderr.getvalue())
+
+    def test_the_support_crate_refuses_an_unreviewed_wide_build(self):
+        from stage_qlirgo_support import support_lock, support_manifest
+
+        source = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        version = source["package"]["version"]
+        lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
+        manifests = []
+        for edit in (lambda m: m["dependencies"]["qleisli-rinf-gmp"].update(path="research/rinf-scalar-gmp"),
+                     lambda m: m["dependencies"]["qleisli-rinf-gmp"].pop("optional"),
+                     lambda m: m["features"]["wide-rinf-gmp"].remove("packaged-kernel"),
+                     lambda m: m["features"].update(default=["wide-rinf-gmp"]),
+                     lambda m: m["dependencies"].pop("qleisli-rinf-gmp")):
+            changed = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+            edit(changed)
+            manifests.append(changed)
+        for changed in manifests:
+            with self.subTest(manifest=changed.get("features")), \
+                    self.assertRaisesRegex(DistributionError, "wide dependency"):
+                support_manifest(changed, version)
+        dependency = '[[package]]\nname = "qleisli-gmp"\nversion = "VERSION"\n'.replace("VERSION", version)
+        self.assertEqual(lock.count(dependency), 1)
+        for changed in (lock.replace(dependency, dependency + 'dependencies = [\n "toml",\n]\n'),
+                        lock.replace(' "qleisli-rinf-gmp",\n', ' "qleisli-gmp",\n "qleisli-rinf-gmp",\n', 1)):
+            with self.subTest(lock=changed[:0]), self.assertRaisesRegex(DistributionError, "local lock graph"):
+                support_lock(changed.encode(), version)
+
     def test_ordinary_support_audit_binds_the_audited_native_build(self):
         from check_maintained_support import verify_native_runtime
         from ci_source_checks import describe

@@ -89,8 +89,9 @@ def command_indices(group, commands, partition):
         index for index in range(len(commands)) if index not in indices]
 
 
-# The paired CLI's opt-in feature. Every test partition still uses default features.
-OPT_IN_FEATURES = {'packaged-kernel': []}
+# The paired CLI's opt-in features: the bundled checker and the private GMP build (#823).
+# Every test partition still uses default features.
+OPT_IN_FEATURES = {'packaged-kernel': [], 'wide-rinf-gmp': ['packaged-kernel', 'dep:qleisli-rinf-gmp']}
 
 
 def inventory(metadata, root):

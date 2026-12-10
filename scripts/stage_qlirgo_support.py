@@ -4,6 +4,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
+import copy
 import io
 import json
 from pathlib import Path
@@ -23,6 +24,13 @@ SHARED = (
     "stdlib/Qlirgo.toml", "stdlib/src", "LICENSE", "NOTICE",
 )
 PATHS = ("Cargo.toml", "Cargo.lock", f"{RECIPE}/lib.rs", f"{RECIPE}/README.md", *SHARED)
+# The compiler's private wide build (#823). The support crate never builds or locks GMP.
+WIDE_FEATURE = "wide-rinf-gmp"
+WIDE_CRATE = "qleisli-rinf-gmp"
+GMP_CRATE = "qleisli-gmp"
+WIDE_DEPENDENCY = {"path": "rinf-gmp/arithmetic", "optional": True}
+WIDE_CFG = b"qleisli_wide_rinf_gmp"
+GMP_MARKERS = (WIDE_CRATE, GMP_CRATE, 'links = "gmp"', "rinf-gmp/")
 
 
 def dependency_lines(name, dependencies, expected):
@@ -38,7 +46,21 @@ def dependency_lines(name, dependencies, expected):
     return lines
 
 
+def without_wide_build(source):
+    """Drop the compiler's optional GMP dependency and the feature that selects it."""
+    source = copy.deepcopy(source)
+    features = source.pop("features", {})
+    dependencies = source["dependencies"]
+    wide = dependencies.pop(WIDE_CRATE, None)
+    require(features in ({}, {"packaged-kernel": []}) if wide is None else
+            wide == WIDE_DEPENDENCY and features == {"packaged-kernel": [],
+                                                     WIDE_FEATURE: ["packaged-kernel", f"dep:{WIDE_CRATE}"]},
+            "review the compiler's features and wide dependency before staging the support crate")
+    return source
+
+
 def support_manifest(source, version, *, declares_wide_cfg=False):
+    source = without_wide_build(source)
     require(source["target"].keys() == {"cfg(unix)"}, "review support crate target dependencies")
     dependencies = dependency_lines("dependencies", source["dependencies"], {"toml", "toml_edit"})
     unix = dependency_lines("cfg(unix)", source["target"]["cfg(unix)"]["dependencies"], {"rustix"})
@@ -62,8 +84,34 @@ def support_manifest(source, version, *, declares_wide_cfg=False):
     return "\n".join(lines).encode()
 
 
+def without_wide_lock(text, version):
+    """Remove the two local GMP lock blocks and the compiler's dependency on them."""
+    tables = tomllib.loads(text)["package"]
+    if not any(entry["name"] in {WIDE_CRATE, GMP_CRATE} for entry in tables):
+        return text
+    local = [entry for entry in tables if "source" not in entry]
+    require(local == [dict(name="qleisli", version=version, dependencies=[WIDE_CRATE, "rustix", "toml", "toml_edit"]),
+                      dict(name=GMP_CRATE, version=version),
+                      dict(name=WIDE_CRATE, version=version, dependencies=[GMP_CRATE])],
+            "review the compiler's local lock graph before staging the support crate")
+    header, *blocks = text.split("[[package]]\n")
+    kept = [block for block in blocks
+            if not block.startswith((f'name = "{GMP_CRATE}"\n', f'name = "{WIDE_CRATE}"\n'))]
+    require(len(kept) == len(blocks) - 2 and kept[-1] == blocks[-1], "expected Cargo-generated GMP lock blocks")
+    text = header + "".join("[[package]]\n" + block for block in kept)
+    dependency = f'\n "{WIDE_CRATE}",'
+    require(text.count(dependency) == 1, "expected one compiler dependency on the wide crate")
+    text = text.replace(dependency, "")
+    expected = [dict(entry) for entry in tables if entry["name"] not in {WIDE_CRATE, GMP_CRATE}]
+    for entry in expected:
+        if entry["name"] == "qleisli" and "source" not in entry:
+            entry["dependencies"] = [name for name in entry["dependencies"] if name != WIDE_CRATE]
+    require(tomllib.loads(text)["package"] == expected, "removing the GMP lock entries changed another entry")
+    return text
+
+
 def support_lock(lock, version):
-    text = lock.decode()
+    text = without_wide_lock(lock.decode(), version)
     tables = tomllib.loads(text)["package"]
     local = [entry for entry in tables if "source" not in entry]
     require(len(local) == 1 and local[0].get("name") == "qleisli" and local[0].get("version") == version
@@ -94,13 +142,18 @@ def support_files(root, commit):
                    inputs={name: dict(sha256=digest(item.data), mode=item.mode)
                            for name, item in sorted(captured.items())})
     files = {name: item for name, item in captured.items() if not name.startswith(f"{RECIPE}/")}
-    execution = captured.get("src/interchange/hierarchical/execution.rs")
-    declares_wide_cfg = execution is not None and b"#[cfg(qleisli_wide_rinf_gmp)]" in execution.data
+    # src/lib.rs is not shared: the recipe's lib.rs replaces it and must not select the wide build.
+    require(WIDE_CFG not in captured[f"{RECIPE}/lib.rs"].data, "the support crate root names the wide build")
+    declares_wide_cfg = any(WIDE_CFG in item.data for name, item in files.items()
+                            if name.endswith(".rs") and name != "src/lib.rs")
     files.update({"Cargo.toml": File(support_manifest(
                       manifest, version, declares_wide_cfg=declares_wide_cfg)),
                   "Cargo.lock": File(support_lock(captured["Cargo.lock"].data, version)),
                   "src/lib.rs": captured[f"{RECIPE}/lib.rs"], "README.md": captured[f"{RECIPE}/README.md"],
                   RECORD: File((json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode())})
+    for name in ("Cargo.toml", "Cargo.lock"):
+        text = files[name].data.decode()
+        require(not any(marker in text for marker in GMP_MARKERS), f"the support crate's {name} names GMP")
     return files, receipt
 
 

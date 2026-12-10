@@ -6,6 +6,26 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add the opt-in `wide-rinf-gmp` feature to the compiler manifest. It selects
+  `packaged-kernel` and path-depends on `qleisli-rinf-gmp`; the default build
+  resolves no GMP crate and its dependency versions are unchanged. The staged
+  manifest projection (`stage_wide_cli.py`) is retired: the paired build stages
+  the exact commit's files unchanged. Product 0.3.2 and later have no root
+  `cargo package` route, which refuses the unpublished path dependency;
+  `check_maintained_support.py` audits them (#823 D8).
+- Stage the `qleisli-tooling` support crate without the wide feature, the
+  optional dependency or the GMP lock entries, so its manifest and lock are
+  byte-identical to the build without them. Its staging refuses any GMP
+  crate, `links = "gmp"` or `rinf-gmp/` path (#823 D9, #858).
+- Add the GMP crate sources, build script and C shim to the VM-22 checking
+  sources, with the arithmetic crate's `Error` constructors (#823).
+- Check the dependency graphs (`check_wide_dependencies.py`) and compare a
+  default CLI with the paired wide CLI on phase programs across the
+  escalation boundary (`check_wide_differential.py`): equal results, and a
+  checked phase computation exactly for adjoint keys beyond `u64` (#823).
+- Run the wide lane through one shared action: `wide-linux` on every PR, now
+  on the real feature, and the new `wide-macos` workflow on both macOS
+  targets for `main` pushes and wide-surface pull requests (#823).
 - Move the GMP crates `qleisli-gmp` and `qleisli-rinf-gmp` from the research
   pilot into their own `rinf-gmp/` workspace. Harden the FFI boundary:
   - an opaque handle type;
