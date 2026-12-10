@@ -84,13 +84,13 @@ fn compiled_project_discovery_selects_current_sources() {
     let roots = compiled_projects(manifest);
     let selected: BTreeSet<_> = roots.iter().cloned().collect();
     assert_eq!(selected.len(), roots.len(), "duplicate compiled project");
-    assert_eq!(roots.len(), 102, "logical compilation coverage changed");
+    assert_eq!(roots.len(), 108, "logical compilation coverage changed");
     assert_eq!(
         roots
             .iter()
             .filter(|path| path.starts_with(manifest.join("examples")))
             .count(),
-        14,
+        18,
         "example compilation coverage changed"
     );
 
@@ -107,7 +107,7 @@ fn compiled_project_discovery_selects_current_sources() {
         assert!(!provider.is_empty(), "missing corpus provider {source}");
         expected.extend(provider);
     }
-    assert_eq!(expected.len(), 88, "logical corpus coverage changed");
+    assert_eq!(expected.len(), 90, "logical corpus coverage changed");
     let logical: Vec<_> = expected.iter().cloned().collect();
     let current = current_corpus_projects(&logical);
     let snapshots: BTreeSet<_> = logical
@@ -179,14 +179,14 @@ fn compiled_examples_reencode_exactly_and_caches_match_implementations() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut roots = Vec::new();
     projects(&manifest.join("examples"), &mut roots);
-    assert_eq!(roots.len(), 14, "example compilation coverage changed");
+    assert_eq!(roots.len(), 18, "example compilation coverage changed");
     let mut evidence = 0;
     for root in &roots {
         let context = root.display().to_string();
         let compiled = qleisli::frontend::compile::compile_project(root).unwrap();
         evidence += assert_roundtrip(&compiled, &kernel, &context);
     }
-    // All 88 corpus round trips run alongside their execution checks in
+    // All 90 corpus round trips run alongside their execution checks in
     // input_corpus, using the same helper and one compilation per project.
     // These examples must still exercise their five existing receipts.
     assert!(

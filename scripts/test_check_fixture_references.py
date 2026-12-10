@@ -335,6 +335,59 @@ class GitInspection(unittest.TestCase):
             git("add", "."); git("commit", "--quiet", "-m", "retained consumer")
             self.assertEqual(check.inspect(root, base, git("rev-parse", "HEAD"))["status"], "allowed")
 
+    def test_forced_push_without_its_previous_commit_is_inspected_like_a_new_ref(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root,
+                                               stderr=subprocess.DEVNULL).decode().strip()
+            git("init", "--quiet")
+            git("config", "user.name", "Fixture test")
+            git("config", "user.email", "fixture@example.invalid")
+            fixture = root / "tests/fixtures/probe/old.log"
+            fixture.parent.mkdir(parents=True)
+            fixture.write_text("historical log")
+            git("add", "."); git("commit", "--quiet", "-m", "reviewed baseline")
+            base = git("rev-parse", "HEAD")
+            fixture.unlink()
+            git("add", "."); git("commit", "--quiet", "-m", "removed history")
+            removed = git("rev-parse", "HEAD")
+            fixture.write_text("historical log")
+            git("add", "."); git("commit", "--quiet", "-m", "reintroduced orphan")
+            head = git("rev-parse", "HEAD")
+            discarded = "1" * 40  # the rewritten previous tip is absent from the checkout
+            event = root / "event.json"
+            environment = dict(GITHUB_ACTIONS="true", GITHUB_EVENT_PATH=str(event),
+                               GITHUB_EVENT_NAME="push", GITHUB_SHA=head,
+                               GITHUB_REF="refs/heads/topic", GITHUB_REPOSITORY="owner/repo")
+            def run(before, **fields):
+                event.write_text(json.dumps({"before": before, **fields,
+                                             "repository": {"full_name": "owner/repo"}}))
+                output = io.StringIO()
+                with (patch.object(check, "ROOT", root), patch.object(check, "BASELINE", base),
+                      patch.dict(os.environ, environment), contextlib.redirect_stdout(output)):
+                    code = check.main(["--hosted"])
+                return code, json.loads(output.getvalue())
+            # The forced push is still inspected, and its reintroduction still rejects.
+            code, report = run(discarded, forced=True)
+            self.assertEqual((code, report["status"]), (1, "forbidden"))
+            self.assertEqual(report["unreferenced"], ["tests/fixtures/probe/old.log"])
+            self.assertIsNone(report["change_base"])
+            # Only a forced push may lose its previous commit; anything else fails closed.
+            for fields in ({}, {"forced": False}, {"forced": "true"}, {"forced": 1}):
+                with self.subTest(fields=fields):
+                    code, report = run(discarded, **fields)
+                    self.assertEqual((code, report["status"]), (1, "error"))
+            # A forced push whose previous commit is present keeps that exact change base.
+            code, report = run(removed, forced=True)
+            self.assertEqual((report["status"], report["change_base"]), ("forbidden", removed))
+            (root / "scripts").mkdir()
+            (root / "scripts/read.py").write_text('read("tests/fixtures/probe/old.log")\n')
+            git("add", "."); git("commit", "--quiet", "-m", "retained consumer")
+            environment["GITHUB_SHA"] = git("rev-parse", "HEAD")
+            code, report = run(discarded, forced=True)
+            self.assertEqual((code, report["status"]), (0, "allowed"))
+
     def test_merge_does_not_reclassify_unchanged_baseline_files_as_additions(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

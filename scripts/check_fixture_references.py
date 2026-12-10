@@ -272,6 +272,11 @@ def snapshot(root, commit):
     return contents, paths
 
 
+def has_commit(root, value):
+    return subprocess.run(["git", "--no-replace-objects", "cat-file", "-e", f"{value}^{{commit}}"],
+                          cwd=root, capture_output=True).returncode == 0
+
+
 def inspect(root, base, head, changed_since=None):
     base, head = exact_commit(root, base), exact_commit(root, head)
     if git(root, "merge-base", "--is-ancestor", base, head):
@@ -333,7 +338,13 @@ def main(argv=None):
                 previous = event.get("before")
                 if not isinstance(previous, str) or not re.fullmatch(r"[0-9a-f]{40}", previous):
                     raise ValueError("push reference inspection requires the exact previous commit")
-                changed_since = None if previous == "0" * 40 else previous
+                # A forced push can discard its previous commit from every ref.
+                # Inspect it like a new ref: every addition after the reviewed
+                # baseline in the head's history. An ordinary push still needs it.
+                if previous == "0" * 40 or event.get("forced") is True and not has_commit(ROOT, previous):
+                    changed_since = None
+                else:
+                    changed_since = previous
             elif changed_since is None and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
                 changed_since = event_inputs(event).get("release_base") or None
         else:
