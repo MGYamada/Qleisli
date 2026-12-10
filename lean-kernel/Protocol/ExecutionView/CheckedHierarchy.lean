@@ -154,11 +154,13 @@ def checkCore (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := fa
     return .qpeInstrument p checked
 
 /-- Independent pair and phase-fixed H checks keep their original obligations.
-They share the same remaining budget as the actual-leaf reconstruction. -/
-def Core.extra (sparseCoefficients : Bool) : Core → Finite.WorkM Unit
+They share the same remaining budget as the actual-leaf reconstruction.
+Sparse control checks use `arithmetic`, which is word arithmetic by default. -/
+def Core.extra (sparseCoefficients : Bool)
+    (arithmetic : SparseControlAccess.Arithmetic := .word) : Core → Finite.WorkM Unit
   | .request p c => do
     HierarchicalFinite.checkPairs p.artifact p.request p.pairs c.binding.requests
-    HierarchicalFinite.checkControls p.artifact p.controls sparseCoefficients
+    HierarchicalFinite.checkControls p.artifact p.controls sparseCoefficients arithmetic
   | .fourier p c => HierarchicalFinite.checkHadamards p.artifact
       (c.binding.hadamards)
   | .instrument p c => HierarchicalFinite.checkPairs p.packet.artifact
@@ -279,27 +281,29 @@ def Core.legacyPhaseBounds : Core → Bool
       legacyMeanings p.request.circuit.provider.meanings
 
 /-- Inspection remains available independently of execution capability. -/
-def inspectMode (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := false) : CheckM Inspected := do
+def inspectMode (mode : Mode) (bytes : ByteArray) (sparseCoefficients : Bool := false)
+    (arithmetic : SparseControlAccess.Arithmetic := .word) : CheckM Inspected := do
   let core ← lift (checkCore mode bytes sparseCoefficients)
   guard (sparseCoefficients || core.legacyPhaseBounds) (.hierarchy .invalidIr none)
   let matrices ← native (HierarchyView.reconstructLeaves core.requests)
-  native (core.extra sparseCoefficients)
+  native (core.extra sparseCoefficients arithmetic)
   return ⟨core,matrices⟩
 
 structure InspectionBinding (mode : Mode) (bytes : ByteArray) (checked : Inspected)
-    (work left : Nat) (sparseCoefficients : Bool := false) where
+    (work left : Nat) (sparseCoefficients : Bool := false)
+    (arithmetic : SparseControlAccess.Arithmetic := .word) where
   afterLeaves : Nat
   original : CoreBound mode bytes sparseCoefficients checked.core
   coreBound : checkCore mode bytes sparseCoefficients = .ok checked.core
   phaseBounds : (sparseCoefficients || checked.core.legacyPhaseBounds) = true
   leavesBound : (HierarchyView.reconstructLeaves checked.core.requests).run work =
     (.ok checked.matrices,afterLeaves)
-  extraBound : (checked.core.extra sparseCoefficients).run afterLeaves = (.ok (),left)
+  extraBound : (checked.core.extra sparseCoefficients arithmetic).run afterLeaves = (.ok (),left)
 
 theorem inspectMode_binding (mode : Mode) (bytes : ByteArray) (checked : Inspected) (work left : Nat)
-    (sparseCoefficients : Bool := false)
-    (ok : (inspectMode mode bytes sparseCoefficients).run work = (.ok checked,left)) :
-    Nonempty (InspectionBinding mode bytes checked work left sparseCoefficients) := by
+    (sparseCoefficients : Bool := false) {arithmetic : SparseControlAccess.Arithmetic}
+    (ok : (inspectMode mode bytes sparseCoefficients arithmetic).run work = (.ok checked,left)) :
+    Nonempty (InspectionBinding mode bytes checked work left sparseCoefficients arithmetic) := by
   unfold inspectMode at ok
   obtain ⟨core,w₀,hc,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨_,w₁,hp,h⟩ := bind_success _ _ _ _ _ h
@@ -317,14 +321,15 @@ theorem inspectMode_binding (mode : Mode) (bytes : ByteArray) (checked : Inspect
     native_success _ _ _ _ hm,nativeExtra⟩⟩
 
 private theorem inspectMode_controlWork (bytes : ByteArray) (checked : Inspected)
-    (work left : Nat) (sparseCoefficients : Bool)
-    (binding : InspectionBinding .controlRequest bytes checked work left sparseCoefficients) :
+    (work left : Nat) (sparseCoefficients : Bool) {arithmetic : SparseControlAccess.Arithmetic}
+    (binding :
+      InspectionBinding .controlRequest bytes checked work left sparseCoefficients arithmetic) :
     ∃ packet structural middle,
       checked.core = .request packet structural ∧
       Protocol.Hierarchical.parseRequest bytes = .ok packet ∧
       packet.controls.isEmpty = false ∧
-      (HierarchicalFinite.checkControls packet.artifact packet.controls sparseCoefficients).run
-        middle = (.ok (),left) := by
+      (HierarchicalFinite.checkControls packet.artifact packet.controls sparseCoefficients
+        arithmetic).run middle = (.ok (),left) := by
   have original := binding.original
   have extra := binding.extraBound
   cases h : checked.core with
@@ -353,40 +358,47 @@ theorem inspectMode_controls (bytes : ByteArray) (checked : Inspected) (work lef
     HierarchicalFinite.checkControls_each _ _ _ left controls⟩
 
 theorem inspection_sparse_controls (bytes : ByteArray) (checked : Inspected) (work left : Nat)
-    (binding : InspectionBinding .controlRequest bytes checked work left true) :
+    {arithmetic : SparseControlAccess.Arithmetic}
+    (binding : InspectionBinding .controlRequest bytes checked work left true arithmetic) :
     ∃ packet structural,
       checked.core = .request packet structural ∧
       Protocol.Hierarchical.parseRequest bytes = .ok packet ∧
       packet.controls.isEmpty = false ∧
       ∀ request ∈ packet.controls.toList, ∃ actual a b,
-        (HierarchicalFinite.checkSparseControl packet.artifact request).run a = (.ok actual,b) := by
+        (HierarchicalFinite.checkSparseControl packet.artifact request arithmetic).run a =
+          (.ok actual,b) := by
   obtain ⟨packet,structural,_,same,parsed,present,controls⟩ :=
     inspectMode_controlWork bytes checked work left true binding
   exact ⟨packet,structural,same,parsed,present,
     HierarchicalFinite.checkSparseControls_each _ _ _ left controls⟩
 
 /-- Compare a plan derived from this call's exact original checks. -/
-def checkMode (mode : Mode) (bytes supplied : ByteArray) (sparseCoefficients : Bool := false) : CheckM Inspected := do
+def checkMode (mode : Mode) (bytes supplied : ByteArray) (sparseCoefficients : Bool := false)
+    (arithmetic : SparseControlAccess.Arithmetic := .word) : CheckM Inspected := do
   guard (framed supplied) .invalidView
-  let checked ← inspectMode mode bytes sparseCoefficients
+  let checked ← inspectMode mode bytes sparseCoefficients arithmetic
   let description ← native (checked.core.plan checked.matrices)
   let expected ← lift ((encode description).mapError fun _ => .encoding)
   guard (supplied.data == expected.data) .decodedView
   return checked
 
 structure ComparisonBinding (mode : Mode) (bytes supplied : ByteArray) (checked : Inspected)
-    (work left : Nat) (sparseCoefficients : Bool := false) where
+    (work left : Nat) (sparseCoefficients : Bool := false)
+    (arithmetic : SparseControlAccess.Arithmetic := .word) where
   afterInspection : Nat
   description : Value
   framedView : framed supplied = true
-  inspection : InspectionBinding mode bytes checked work afterInspection sparseCoefficients
+  inspection :
+    InspectionBinding mode bytes checked work afterInspection sparseCoefficients arithmetic
   viewBound : (checked.core.plan checked.matrices).run afterInspection = (.ok description,left)
   compared : encode description = .ok supplied
 
 theorem checkMode_binding (mode : Mode) (bytes supplied : ByteArray) (checked : Inspected) (work left : Nat)
-    (sparseCoefficients : Bool := false)
-    (ok : (checkMode mode bytes supplied sparseCoefficients).run work = (.ok checked,left)) :
-    Nonempty (ComparisonBinding mode bytes supplied checked work left sparseCoefficients) := by
+    (sparseCoefficients : Bool := false) {arithmetic : SparseControlAccess.Arithmetic}
+    (ok : (checkMode mode bytes supplied sparseCoefficients arithmetic).run work =
+      (.ok checked,left)) :
+    Nonempty
+      (ComparisonBinding mode bytes supplied checked work left sparseCoefficients arithmetic) := by
   unfold checkMode at ok
   obtain ⟨_,w₀,hf,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨inspected,w₁,hi,h⟩ := bind_success _ _ _ _ _ h

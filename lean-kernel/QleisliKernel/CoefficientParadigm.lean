@@ -93,4 +93,119 @@ def checkInclusion (original candidate : ByteArray) : Except Error (Inclusion or
     return ⟨source, target, Scalar.eq_of_terms_eq same⟩
   else throw .unequal
 
+/-- A wide R∞ member: the word check refused only for capacity, and the wide reader decoded it. -/
+structure WideMember (wire : ByteArray) where
+  scalar : Scalar
+  decoded : Wide.decodeWideBytes wire = .ok scalar
+  escalated : check .rInfinity wire = .error .capacity
+
+/-- R∞ admission: the word check's member, or a wide member after its capacity refusal. -/
+inductive RInfinityAdmission (wire : ByteArray) where
+  | word (member : Member .rInfinity wire)
+  | wide (member : WideMember wire)
+
+/-- The admitted scalar, whichever reader decoded it. -/
+def RInfinityAdmission.scalar {wire : ByteArray} : RInfinityAdmission wire → Scalar
+  | .word member => member.scalar
+  | .wide member => member.scalar
+
+/-- Word check first; the wide reader runs only after its capacity refusal. -/
+def admitRInfinity (wire : ByteArray) : Except Error (RInfinityAdmission wire) :=
+  match word : check .rInfinity wire with
+  | .ok member => .ok (.word member)
+  | .error .capacity =>
+    match decoded : Wide.decodeWideBytes wire with
+    | .ok scalar => .ok (.wide ⟨scalar, decoded, word⟩)
+    | .error .invalidWire => .error .malformed
+    | .error .capacity => .error .capacity
+  | .error error => .error error
+
+/-- A word member is admitted unchanged; the wide reader does not run. -/
+theorem admitRInfinity_retained (wire : ByteArray) (member : Member .rInfinity wire)
+    (word : check .rInfinity wire = .ok member) : admitRInfinity wire = .ok (.word member) := by
+  unfold admitRInfinity
+  split
+  · rename_i result same
+    rw [word] at same
+    cases same
+    rfl
+  · rename_i same
+    rw [word] at same
+    cases same
+  · rename_i error _ same
+    rw [word] at same
+    cases same
+
+/-- Every word refusal other than capacity is kept; the wide reader does not run. -/
+theorem admitRInfinity_refusal (wire : ByteArray) (error : Error)
+    (word : check .rInfinity wire = .error error) (retained : error ≠ .capacity) :
+    admitRInfinity wire = .error error := by
+  unfold admitRInfinity
+  split
+  · rename_i result same
+    rw [word] at same
+    cases same
+  · rename_i same
+    rw [word] at same
+    cases same
+    exact absurd rfl retained
+  · rename_i failure _ same
+    rw [word] at same
+    cases same
+    rfl
+
+/-- Every admission value, word or wide, carries the wide decoder's exact scalar
+(`Wide.decodeWideBytes_of_decodeBytes` for the word case), so this holds for whatever
+`admitRInfinity` returns. -/
+theorem admitRInfinity_scalar (wire : ByteArray) (admitted : RInfinityAdmission wire) :
+    Wide.decodeWideBytes wire = .ok admitted.scalar := by
+  cases admitted with
+  | word member => exact Wide.decodeWideBytes_of_decodeBytes _ _ member.decoded
+  | wide member => exact member.decoded
+
+/-- Every wire the wide decoder accepts is admitted with that scalar. The word check never
+refuses it except with capacity (`Wide.decodeWideBytes_eq_decodeBytes`), and after that
+refusal the wide reader runs. -/
+theorem admitRInfinity_complete (wire : ByteArray) (scalar : Scalar)
+    (decoded : Wide.decodeWideBytes wire = .ok scalar) :
+    ∃ admitted, admitRInfinity wire = .ok admitted ∧ admitted.scalar = scalar := by
+  cases admission : admitRInfinity wire with
+  | ok admitted =>
+    refine ⟨admitted, rfl, ?_⟩
+    have same := admitRInfinity_scalar wire admitted
+    rw [decoded] at same
+    cases same
+    rfl
+  | error failure =>
+    exfalso
+    unfold admitRInfinity at admission
+    split at admission
+    · cases admission
+    · split at admission
+      · cases admission
+      · rename_i refused
+        rw [decoded] at refused
+        cases refused
+      · rename_i refused
+        rw [decoded] at refused
+        cases refused
+    · rename_i error notCapacity word
+      unfold check at word
+      split at word
+      · rename_i refused
+        rw [Wide.decodeWideBytes_eq_decodeBytes wire (by rw [refused]; intro same; cases same),
+          refused] at decoded
+        cases decoded
+      · cases word
+        exact notCapacity rfl
+      · split at word
+        · cases word
+        · rename_i outside
+          exact outside rfl
+
+#print axioms admitRInfinity_retained
+#print axioms admitRInfinity_refusal
+#print axioms admitRInfinity_scalar
+#print axioms admitRInfinity_complete
+
 end QleisliKernel.CoefficientParadigm

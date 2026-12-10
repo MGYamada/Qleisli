@@ -670,6 +670,278 @@ fn native_coefficient_inclusion_binds_both_exact_operands() {
     );
 }
 
+fn one_row(numerator: &str, exponent: u32, coefficient: i64) -> String {
+    format!("rinfty-sparse-v1\n1\n{numerator} {exponent} {coefficient} 0\n")
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_wide_rinf_membership_escalates_only_on_word_capacity() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let first_wide = ((1u128 << 64) + 1).to_string();
+    let reflected = ((1u128 << 65) - 1).to_string();
+    let last_word = u64::MAX.to_string();
+    // 2^130 + 1 does not fit a u128.
+    let beyond = "1361129467683753853853498429727072845825";
+    for wire in [
+        one_row(&first_wide, 66, 1),
+        one_row(&reflected, 66, -1),
+        one_row(beyond, 136, -1),
+        one_row(&last_word, 66, 1),
+    ] {
+        let checked = kernel
+            .check_coefficient(Domain::RInfinity, wire.as_bytes())
+            .unwrap();
+        assert_eq!(checked.paradigm(), Domain::RInfinity);
+        assert_eq!(checked.scalar(), wire.as_bytes());
+        assert_eq!(checked.inclusion_source(), None);
+    }
+    // The word reader refuses the even key 2^64 for capacity, then the wide reader refuses it as
+    // malformed (limit before #823, D5). The section 2 counterexample pins refusal precedence:
+    // the word reader stops at its even first row, so its second row (exponent above maxExponent,
+    // which the research reader refused first with limit) is never read, and the outcome stays
+    // format.
+    for wire in [
+        &include_bytes!("fixtures/rinf_scalar/refusals/even-wide-key.wire")[..],
+        &include_bytes!("fixtures/rinf_scalar/refusals/section-2-counterexample.wire")[..],
+    ] {
+        assert_eq!(
+            kernel
+                .check_coefficient(Domain::RInfinity, wire)
+                .unwrap_err()
+                .code,
+            "format"
+        );
+    }
+    let wide_exponent = one_row(&first_wide, 1_000_001, 1);
+    assert_eq!(
+        kernel
+            .check_coefficient(Domain::RInfinity, wide_exponent.as_bytes())
+            .unwrap_err()
+            .code,
+        "limit"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_r3_and_inclusion_keep_the_word_limit_for_wide_keys() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let wide = one_row(&((1u128 << 64) + 1).to_string(), 66, 1);
+    assert_eq!(
+        kernel
+            .check_coefficient(Domain::R3, wide.as_bytes())
+            .unwrap_err()
+            .code,
+        "limit"
+    );
+    assert_eq!(
+        kernel
+            .check_coefficient(Domain::R3, one_row(&u64::MAX.to_string(), 66, 1).as_bytes())
+            .unwrap_err()
+            .code,
+        "coefficient_domain"
+    );
+    let legacy = include_bytes!("fixtures/rinf_scalar/legacy-r3.wire");
+    kernel.check_coefficient(Domain::R3, legacy).unwrap();
+    assert_eq!(
+        kernel
+            .check_coefficient_inclusion(legacy, wide.as_bytes())
+            .unwrap_err()
+            .code,
+        "limit"
+    );
+}
+
+/// Send `original` to `checker` in an inspection-scope QLV3 envelope inside a QLR1 request, as
+/// `tests/pure_leaf.rs` builds one, and return the exit code and the reply.
+fn verify_original(
+    checker: &std::path::Path,
+    original: &[u8],
+    work: usize,
+) -> (Option<i32>, String) {
+    let mut packet = b"QLV3".to_vec();
+    for field in [
+        qleisli::edition::Edition::E2026.as_u32(),
+        0,
+        original.len() as u32,
+        0,
+        0,
+        0,
+    ] {
+        packet.extend_from_slice(&field.to_le_bytes());
+    }
+    packet.extend_from_slice(original);
+    verify_request(checker, b"--coefficient-check", &packet, work)
+}
+
+/// Send one QLR1 request with this product version and return the exit code and the reply.
+fn verify_request(
+    checker: &std::path::Path,
+    selector: &[u8],
+    packet: &[u8],
+    work: usize,
+) -> (Option<i32>, String) {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    let product = env!("CARGO_PKG_VERSION").as_bytes();
+    let mut request = b"QLR1".to_vec();
+    for field in [
+        u32::try_from(work).unwrap(),
+        product.len() as u32,
+        selector.len() as u32,
+    ] {
+        request.extend_from_slice(&field.to_le_bytes());
+    }
+    request.extend_from_slice(product);
+    request.extend_from_slice(selector);
+    request.extend_from_slice(packet);
+    let mut child = Command::new(checker)
+        .arg("--verify-request")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&request).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.stderr.is_empty(), "{output:?}");
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).unwrap(),
+    )
+}
+
+/// The tag-3 original: `[3, inverse, u32 LE numerator, u32 LE exponent, proposal]`.
+fn phase_original(inverse: u8, numerator: u32, exponent: u32, proposal: &[u8]) -> Vec<u8> {
+    let mut original = vec![3, inverse];
+    original.extend_from_slice(&numerator.to_le_bytes());
+    original.extend_from_slice(&exponent.to_le_bytes());
+    original.extend_from_slice(proposal);
+    original
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_phase_computation_admits_the_exact_adjoint() {
+    use qleisli::contract::DEFAULT_EXACT_WORK;
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let checked = kernel
+        .check_coefficient(Domain::RInfinity, b"rinfty-sparse-v1\n0\n")
+        .unwrap();
+    // The inverse of the 2^-66 turn is the reflected key 2^65 - 1, beyond the word range.
+    let reflected = one_row(&((1u128 << 65) - 1).to_string(), 66, -1);
+    let forward = SparseScalar::checked_phase(1, 66).unwrap().encode_bytes();
+    for original in [
+        phase_original(1, 1, 66, reflected.as_bytes()),
+        phase_original(0, 1, 66, &forward),
+    ] {
+        let (status, reply) = verify_original(checked.checker(), &original, DEFAULT_EXACT_WORK);
+        let lines: Vec<_> = reply.lines().collect();
+        assert_eq!(status, Some(0), "{reply}");
+        assert_eq!(lines.get(2), Some(&"coefficient-checked"), "{reply}");
+        assert_eq!(
+            lines.get(7..9),
+            Some(&["R_infty", "phase-computation"][..]),
+            "{reply}"
+        );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_phase_computation_refuses_wrong_or_oversized_requests() {
+    use qleisli::contract::DEFAULT_EXACT_WORK;
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let checked = kernel
+        .check_coefficient(Domain::RInfinity, b"rinfty-sparse-v1\n0\n")
+        .unwrap();
+    let key = ((1u128 << 65) - 1).to_string();
+    let reflected = one_row(&key, 66, -1);
+    let proposal = reflected.as_bytes();
+    let positive = one_row(&key, 66, 1).into_bytes();
+    let beyond = one_row("1", 1_000_001, 1).into_bytes();
+    let adjoint = phase_original(1, 1, 66, proposal);
+    let work = DEFAULT_EXACT_WORK;
+    let cases = [
+        // A changed numerator, direction or result, a malformed direction, and j.log2 >= k.
+        (phase_original(1, 3, 66, proposal), work, "format"),
+        (phase_original(0, 1, 66, proposal), work, "format"),
+        (phase_original(1, 1, 66, &positive), work, "format"),
+        (phase_original(2, 1, 66, proposal), work, "format"),
+        (phase_original(1, 5, 2, proposal), work, "format"),
+        // An exponent beyond maxExponent, a proposal that the wide reader refuses for capacity
+        // (a row exponent beyond maxExponent), and less work than the original size.
+        (phase_original(1, 1, 1_000_001, proposal), work, "limit"),
+        (phase_original(1, 1, 66, &beyond), work, "limit"),
+        (adjoint.clone(), adjoint.len() - 1, "limit"),
+    ];
+    for (original, work, code) in cases {
+        let (status, reply) = verify_original(checked.checker(), &original, work);
+        let lines: Vec<_> = reply.lines().collect();
+        assert_eq!(status, Some(1), "{reply}");
+        assert_eq!(lines.get(2..4), Some(&["error", code][..]), "{reply}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn native_rinf_control_wide_step_reaches_the_later_view_comparison() {
+    use qleisli::contract::DEFAULT_EXACT_WORK;
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
+
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    let checked = kernel
+        .check_coefficient(Domain::RInfinity, b"rinfty-sparse-v1\n0\n")
+        .unwrap();
+    // An R_infty control request for turn(ctrl q) with adjoint(phase[1,66]), whose supplied
+    // view has one changed byte. Word arithmetic refused it with limit before the view was
+    // compared; the wide fallback reaches the comparison (#823, D5).
+    let envelope = include_bytes!("fixtures/rinf_scalar/refusals/rinf-control-mismatched-view.bin");
+    let (status, reply) = verify_request(
+        checked.checker(),
+        b"--hierarchy-coefficient-check",
+        envelope,
+        DEFAULT_EXACT_WORK,
+    );
+    let lines: Vec<_> = reply.lines().collect();
+    assert_eq!(status, Some(1), "{reply}");
+    assert_eq!(
+        lines.get(2..4),
+        Some(&["error", "decoded_view"][..]),
+        "{reply}"
+    );
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"

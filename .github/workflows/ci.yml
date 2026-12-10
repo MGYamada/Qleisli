@@ -233,7 +233,6 @@ jobs:
           lake env lean -DwarningAsError=true --run "../$scalar"
           lake env lean -DwarningAsError=true --run "../$wide"
           lake env lean -DwarningAsError=true --run "../$producer" "$fixture" | cmp - "$fixture/refusal.txt"
-          bash ../research/rinf-scalar-proof/check-wide-wire.sh
         shell: bash
 
   check-docs:
@@ -272,6 +271,11 @@ jobs:
         with:
           toolchain: '1.99.1'
       - uses: ./.github/actions/native-runtime
+      - name: Run the native R_infty scalar and selected-source tests with the same checker
+        shell: bash
+        run: |
+          python3 scripts/run_kernel_tests.py -- \
+            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli
       - name: Audit maintained source with the verified support package
         shell: bash
         run: |

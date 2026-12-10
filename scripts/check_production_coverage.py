@@ -1415,7 +1415,7 @@ for _id, _boundaries, _mode, _method, _cli, _check, _test in [
         ('src/interchange/hierarchical/runtime.rs', [f'"{_mode}"']),
         ('lean-kernel/Cli/Hierarchical.lean', [f'def {_cli} ', 'Native.hierarchy mode bytes']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def hierarchy ', 'theorem hierarchy_binding']),
-        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [_check.removeprefix('Hierarchical.'), 'HierarchyView.reconstructLeaves', 'native (core.extra sparseCoefficients)']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [_check.removeprefix('Hierarchical.'), 'HierarchyView.reconstructLeaves', 'native (core.extra sparseCoefficients arithmetic)']),
         ('lean/Qleisli/NativeHierarchy.lean', ['theorem checkLeaves_semantics']),
     ], [_test])
 
@@ -1428,7 +1428,7 @@ PATHS['hierarchy-control'] = path_rule(
         ('src/interchange/hierarchical.rs', ['Mode::ControlRequest', 'view.is_none()']),
         ('lean-kernel/Protocol/Hierarchical.lean', ['"QLR2"', 'readControlRequests']),
         ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean',
-         ['HierarchicalFinite.checkControls p.artifact p.controls', 'native (core.extra sparseCoefficients)']),
+         ['HierarchicalFinite.checkControls p.artifact p.controls', 'native (core.extra sparseCoefficients arithmetic)']),
         ('lean-kernel/QleisliKernel/Hierarchical/ControlAccess.lean',
          ['request.matches root.interface', 'ControlAccess.checkMatrix', 'theorem check_bound']),
     ], [('tests/selected_source_cli.rs',
@@ -2328,6 +2328,36 @@ PATHS['coefficient-membership'] = path_rule(
     ], [ROUTES['coefficient-paradigm'],
         ('tests/rinf_scalar.rs', 'native_coefficient_inclusion_binds_both_exact_operands')])
 
+# R_infty membership (tag 1) runs the word reader first and the wide reader only after its
+# capacity refusal (#823 D5).
+PATHS['rinf-membership-wide'] = path_rule(
+    'lean-component', 'coefficient-paradigm', '--coefficient-check', [
+        ('src/interchange/native/coefficient.rs', ['pub fn check_coefficient(']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean', [
+            'admitRInfinity wire', 'theorem read_rInfinity_word ', 'theorem read_rInfinity_refusal ']),
+        ('lean-kernel/QleisliKernel/CoefficientParadigm.lean', [
+            'def admitRInfinity ', 'match decoded : Wide.decodeWideBytes wire with',
+            'theorem admitRInfinity_retained ', 'theorem admitRInfinity_refusal ']),
+        ('lean-kernel/QleisliKernel/RInfScalar.lean', [
+            'def decodeWideBytes ', 'theorem decodeWideBytes_eq_decodeBytes ',
+            'theorem decodeBytes_capacity_of_wide ', 'theorem decodeWideBytes_eq_ok_iff ']),
+    ], [('tests/rinf_scalar.rs', 'native_wide_rinf_membership_escalates_only_on_word_capacity'),
+        ('tests/rinf_scalar.rs', 'native_r3_and_inclusion_keep_the_word_limit_for_wide_keys')])
+
+# Tag 3 is the check-only phase-computation obligation under the existing phase meaning
+# (#823 D2, D17). Only wide-rinf-gmp builds send it.
+PATHS['phase-computation'] = path_rule(
+    'lean-component', 'coefficient-paradigm', '--coefficient-check', [
+        ('src/interchange/native/coefficient.rs', ['pub(crate) fn check_phase_computation(']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean', [
+            'def readPhase ', 'if input.original[0]! == 3 then runPhase input.original',
+            '"phase-computation"', 'theorem phaseComputation_exact ']),
+        ('lean-kernel/QleisliKernel/RInfScalar/PhaseComputation.lean', [
+            'def verify ', 'theorem verify_ok ', 'theorem verify_complete ']),
+        ('lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean', ['def checkedPhase ']),
+    ], [('tests/rinf_scalar.rs', 'native_phase_computation_admits_the_exact_adjoint'),
+        ('tests/rinf_scalar.rs', 'native_phase_computation_refuses_wrong_or_oversized_requests')])
+
 PATHS['hierarchy-coefficient-admission'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-coefficient-check', [
         ('src/interchange/hierarchical.rs', [
@@ -2409,6 +2439,29 @@ PATHS['hierarchy-openqasm-realization'] = path_rule(
          'exact_openqasm_realization_binds_the_actual_gate_word_and_counts'),
         ('tests/selected_source_cli.rs',
          'selected_openqasm_target_checks_exact_action_and_the_actual_target_costs')])
+
+# Only R_infty membership selects the wide fallback (#823 D3). C1 and C3 cannot be restated
+# outside their module (private readLeaf and compose), so their statement text is bound here.
+PATHS['rinf-control-wide'] = path_rule(
+    'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-coefficient-check', [
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean', [
+            'def Obligation.arithmetic ', '| .membership .rInfinity => .wideFallback',
+            'input.graph true obligation.arithmetic']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [
+            'native (core.extra sparseCoefficients arithmetic)']),
+        ('lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean', [
+            'inductive Arithmetic ', 'if isCapacity word then do',
+            'exactWork (Exact.charge (surcharge ()))', '(fun _ => productSurcharge left right)',
+            '(fun _ => conjugateSurcharge value.val.terms)', 'theorem wideFallback_retains_word ',
+            'theorem compose_reference ', 'theorem check_bound {arithmetic : Arithmetic}',
+            '(evaluate (evaluation arithmetic) (readLeaf leaf) artifact Limits.maxDepth request.root)',
+            'referenceEntry left right (index / right.cols) (index % right.cols) arithmetic']),
+        ('lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean', [
+            'def reflectionWork ', 'def phaseProductWork ']),
+    ], [('tests/selected_source_cli.rs',
+         'selected_rinf_control_falls_back_to_wide_keys_only_for_membership'),
+        ('tests/rinf_scalar.rs', 'native_rinf_control_wide_step_reaches_the_later_view_comparison'),
+        ('tests/rinf_scalar.rs', 'native_large_phases_require_the_explicit_sparse_scope')])
 
 PATHS['finite-coefficient-selection'] = path_rule(
     'native-acceptance', 'qirf source sized-source-proposal',

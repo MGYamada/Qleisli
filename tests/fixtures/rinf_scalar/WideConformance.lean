@@ -1,8 +1,13 @@
 import QleisliKernel.RInfScalar.PhaseComputation
+import Protocol.ExecutionView.CheckedCoefficient
+import Protocol.ExecutionView.CheckedHierarchyCoefficient
 
 /-! Wide scalar conformance (#823): the production `RInfScalar.Wide` decoder, phase arithmetic and
-phase-computation check against the historical wires and the research wide-wire and wide-phase
-expectations. Nothing here adds a wire fixture.
+phase-computation check against the historical wires and the wide-wire and wide-phase expectations
+of the research conformance checks at commit a69d1ea34 (since removed). Nothing here adds a wire
+fixture. The native coefficient obligation is run on tag-1 and tag-3 originals, and its
+`run_binding` and `phaseComputation_exact` are restated, because the pure `Tests` modules cannot
+import `Protocol`.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 
 open QleisliKernel.RInfScalar
@@ -217,6 +222,95 @@ private def checkWordMerge : IO Unit := do
   let replaced ← requireOk (checkedAdd full cancelOne)
   require (replaced.terms == term 0 0 1 :: full.terms.drop 1) "Term limit was applied before cancellation"
 
+section Protocol
+open QleisliKernel.Protocol.ExecutionView
+
+private def u32 (value : Nat) : ByteArray :=
+  ⟨#[(value % 256).toUInt8, (value / 256 % 256).toUInt8, (value / 65536 % 256).toUInt8,
+    (value / 16777216 % 256).toUInt8]⟩
+
+/-- `QLV3`, edition 2026, the inspection scope 0 and the original's length, with no graph,
+caller or indices (`Packet.read`). -/
+private def envelope (original : ByteArray) : ByteArray :=
+  [2026, 0, original.size, 0, 0, 0].foldl (fun bytes field => bytes ++ u32 field) "QLV3".toUTF8 ++
+    original
+
+/-- The scalar a wide admission or a phase computation decides; `none` for the other decisions. -/
+private def decided : CheckedCoefficient.Checked → Option (List Term)
+  | .wideAdmission _ member => some member.scalar.terms
+  | .phaseComputation _ verified => some verified.scalar.terms
+  | _ => none
+
+/-- An accepted original's fields, decided scalar and spent work; `none` for a refusal. -/
+private def accepted (original : ByteArray) (work : Nat) :
+    Option (List String × Option (List Term) × Nat) :=
+  match (CheckedCoefficient.run (envelope original)).run work with
+  | (.ok checked, left) => some (checked.fields, decided checked, work - left)
+  | (.error _, _) => none
+
+private def refused (original : ByteArray) (work : Nat) : Option Gate.Error :=
+  match (CheckedCoefficient.run (envelope original)).run work with
+  | (.ok _, _) => none
+  | (.error error, _) => some error
+
+private def checkCoefficientDispatch : IO Unit := do
+  let budget := 20000000
+  let tagged (tag : UInt8) (wire : ByteArray) : ByteArray := ⟨#[tag]⟩ ++ wire
+  -- Tag 1 admits a wide key after the word capacity refusal and keeps the word charge.
+  let wide := tagged 1 (oneRow (row (2 ^ 64 + 1) 66 1))
+  require (accepted wide budget ==
+      some (["R_infty", "membership"], some [term (2 ^ 64 + 1) 66 1], wide.size))
+    "Tag 1 did not admit the first wide key"
+  let word := tagged 1 (oneRow (row (2 ^ 64 - 1) 66 1))
+  require (accepted word budget == some (["R_infty", "membership"], none, word.size))
+    "Tag 1 did not keep the last word key a word member"
+  require (refused (tagged 1 (oneRow (row (2 ^ 64) 66 1))) budget == some .packet)
+    "Tag 1 admitted the even key 2^64"
+  require (refused (tagged 1 (twoRows "2 66 1 0\n" "1 1000001 1 0\n")) budget == some .packet)
+    "Tag 1 did not refuse the section 2 counterexample as malformed"
+  require (refused (tagged 0 (oneRow (row (2 ^ 64 + 1) 66 1))) budget == some (.native .limit))
+    "Tag 0 did not keep the word limit for a wide key"
+  -- Tag 3 recomputes the named phase and charges its exponent after the original size.
+  let reflected := oneRow (row (2 ^ 65 - 1) 66 (-1))
+  let phase (inverse : UInt8) (numerator exponent : Nat) : ByteArray :=
+    ⟨#[3, inverse]⟩ ++ u32 numerator ++ u32 exponent ++ reflected
+  let adjoint := phase 1 1 66
+  require (accepted adjoint budget ==
+      some (["R_infty", "phase-computation"], some [term (2 ^ 65 - 1) 66 (-1)], adjoint.size + 66))
+    "Tag 3 did not accept the exact adjoint"
+  require (refused (phase 2 1 66) budget == some .packet) "Tag 3 accepted inverse = 2"
+  require (refused (phase 1 1 1000001) budget == some (.native .limit))
+    "Tag 3 did not refuse an exponent beyond maxExponent with limit"
+  require (refused adjoint adjoint.size == some (.native (.arithmetic .workLimit)))
+    "Tag 3 accepted without work for its exponent"
+
+-- R∞ membership selects the wide fallback; R₃ and R₃ inclusion keep word arithmetic.
+#guard CheckedHierarchyCoefficient.Obligation.arithmetic (.membership .rInfinity) == .wideFallback
+#guard CheckedHierarchyCoefficient.Obligation.arithmetic (.membership .r3) == .word
+#guard CheckedHierarchyCoefficient.Obligation.arithmetic .includeR3 == .word
+
+example (bytes : ByteArray) (checked : CheckedCoefficient.Checked) (work left : Nat)
+    (ok : (CheckedCoefficient.run bytes).run work = (.ok checked, left)) :
+    ∃ input, Packet.read bytes = .ok input ∧ input.scope = .inspection ∧
+      ((input.original[0]! ≠ 3 ∧ CheckedCoefficient.read input.original = .ok checked ∧
+          left + input.original.size = work) ∨
+       (input.original[0]! = 3 ∧ ∃ request verified,
+          CheckedCoefficient.readPhase input.original = .ok request ∧
+          checked = .phaseComputation request verified ∧
+          left + input.original.size + request.exponent = work)) :=
+  CheckedCoefficient.run_binding bytes checked work left ok
+example (bytes : ByteArray) (request : Wide.PhaseComputation.Request)
+    (verified : Wide.PhaseComputation.Verified request) (work left : Nat)
+    (ok : (CheckedCoefficient.run bytes).run work =
+      (.ok (.phaseComputation request verified), left)) :
+    ∃ input, Packet.read bytes = .ok input ∧ input.scope = .inspection ∧
+      CheckedCoefficient.readPhase input.original = .ok request ∧
+      request.exact = .ok verified.scalar ∧
+      request.proposed = encodeBytes verified.scalar :=
+  CheckedCoefficient.phaseComputation_exact bytes request verified work left ok
+
+end Protocol
+
 def main : IO Unit := do
   let fixtures : System.FilePath := "../tests/fixtures/rinf_scalar"
   checkHistoricalWires fixtures
@@ -224,3 +318,4 @@ def main : IO Unit := do
   checkPhaseComputation
   checkPhaseArithmetic
   checkWordMerge
+  checkCoefficientDispatch

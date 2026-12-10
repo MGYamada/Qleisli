@@ -22,22 +22,6 @@ accepts `&[u8]`. The Lean `encodeBytes` and `decodeBytes` functions use
 checks UTF-8 before applying the independent scalar parser. The Rust string
 methods remain convenience APIs.
 
-The candidate Lean `WideWire.decodeWideBytes` API for #823 reads the phase
-numerator directly as a `Nat` within the wire byte budget. It uses the existing
-wire version, phase and coefficient coordinate types and exact phase order.
-Lean proves both byte round trips within the wide bounds. Every accepted
-word-profile message produces the same ordered terms and bytes through this
-API. Wide decimal conversion processes blocks of up to 18 digits. The
-conversion proofs relate those operations to Lean's ordinary decimal fold and
-printer, including zero padding inside a wide numeral. The native protocol and
-the Rust extraction proofs currently use the
-word-profile `decodeBytes` entry point. The release gate also covers wide
-arithmetic, native capability selection and checked correspondence to the
-executed GMP implementation.
-Run the candidate proof and conformance checks with
-`bash research/rinf-scalar-proof/check-wide-wire.sh`.
-[#823](https://github.com/MGYamada/Qleisli/issues/823)
-
 The production namespace `QleisliKernel.RInfScalar.Wide` adds `checkedTerms`,
 a checked constructor for the production `Scalar`, and `decodeWideBytes` to
 [RInfScalar.lean](QleisliKernel/RInfScalar.lean). The wide reader shares the
@@ -58,75 +42,65 @@ returns the same value or refusal (`decodeWideBytes_eq_decodeBytes`), so
 every word acceptance is kept (`decodeWideBytes_of_decodeBytes`). The word
 reader refuses with the capacity error every message that the wide reader
 accepts with a key of at least `2^64` (`decodeBytes_capacity_of_wide`).
-[WidePhase.lean](QleisliKernel/RInfScalar/WidePhase.lean) ports the candidate
+[WidePhase.lean](QleisliKernel/RInfScalar/WidePhase.lean) ports the research
 phase construction, conjugation and multiplication to the production types.
 [PhaseComputation.lean](QleisliKernel/RInfScalar/PhaseComputation.lean)
 recomputes a requested phase and accepts a proposal only when its bytes decode
 to the recomputed terms, so an accepted proposal is the exact encoding. Lean
-also proves that the exact encoding is accepted when it fits in 256 KiB. No
-checker route calls this library yet; a later #823 change wires it to R∞
-membership (tag 1) and the phase-computation obligation (tag 3) of the
-coefficient check. The lean-kernel CI check runs the
+also proves that the exact encoding is accepted when it fits in 256 KiB. The
+coefficient check uses this library for R∞ membership (tag 1) and for the
+phase-computation obligation (tag 3). The R∞ control check uses its arithmetic
+after a word capacity refusal. [Native coefficient admission](#native-coefficient-admission)
+states these contracts. The lean-kernel CI check runs the
 [wide conformance fixture](../tests/fixtures/rinf_scalar/WideConformance.lean).
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
-The candidate `WidePhase` module constructs a unit scalar from an exact signed
-dyadic coordinate. Its binary search bounds divisibility probes by the input
+`Wide.checkedPhase` constructs a unit scalar from an exact signed dyadic
+coordinate. Its binary search bounds divisibility probes by the input
 magnitude and cancels exactly the available powers of two. The reduced
 exponent is checked before forming a half turn. Lean proves the exact
 whole-turn residue, validity of the returned key, and agreement with every
 successful word reduction for signed 128-bit inputs. Reflection of a nonzero
-key represents the negated turn and is involutive. Two successful sparse
-conjugations restore the entire canonical term list. The operation keeps the
-zero-phase coefficient and checks the provisional wide work budget before
-reflecting any keys. The checked wire writer enforces the byte budget on the
-result and has the same canonical output as the wide writer.
-Pass the locally built `phase_pilot` executable from the GMP pilot as the
-optional argument to `check-wide-wire.sh` to replay both native executables
-against exact rational test coordinates. The replay includes the historical
-sparse fixtures and emits the tested binary hashes.
+key represents the negated turn and is involutive. `Wide.checkedConj` keeps
+the zero-phase coefficient and checks the provisional wide work bound before
+reflecting any keys. A successful conjugation is canonical, and two
+successful conjugations restore the entire canonical term list.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
-The wide product aligns the keys at their common exponent. Lean proves that
-each successful phase product represents the exact sum modulo one turn at
-that denominator. It proves that a successful term product preserves the
-exact signed coefficient after cancellation. Sparse multiplication checks the
-pair count and charges the provisional wide work budget before alignment. It
-reuses the ordinary sparse insertion and cancellation, then checks validity
-and order on the returned terms. The optional native replay compares both
-operand orders with independent rational arithmetic, including equal-key
-cancellation, half-turn sign changes and typed capacity refusals.
-[#823](https://github.com/MGYamada/Qleisli/issues/823)
-
-Wide addition and subtraction merge ordered supports using `phaseOrder`.
-This comparison uses leading binary positions and avoids a cross-product
-whose size depends on both exponents. The merge combines coefficients at an
-equal phase before narrowing and checks the support limit after cancellation.
-Lean proves that each operation returns the same value or typed refusal as the
-corresponding exact reference followed by wide validation. The optional native
-replay compares the GMP pilot's direct additions and subtractions with
-independent rational arithmetic and verifies their proposed bytes in Lean.
-Minimum signed coefficients can cancel at an equal phase. An unmatched minimum
-right coefficient overflows on negation and both implementations refuse it.
+The wide product `Wide.checkedMul` aligns the keys at their common exponent.
+Lean proves that each successful phase product represents the exact sum
+modulo one turn at that denominator. It proves that a successful term product
+preserves the exact signed coefficient after cancellation. Sparse
+multiplication checks the pair count and charges the provisional wide work
+budget before alignment. It reuses the ordinary sparse insertion and
+cancellation, then checks validity and order on the returned terms. Addition
+and subtraction need no wide form. `checkedAdd` and `checkedSub` merge
+ordered supports with `phaseOrder`, which compares leading binary positions,
+so they place no bound on the key width.
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
 
 The [wide denotation proof](../research/rinf-scalar-denotation/WideRuntime.lean)
-connects the executable signed constructor, conjugation of valid phases and
-sparse arithmetic to the same fixed complex field as the production
-proof. The multiplication theorem follows both accumulator loops through
-insertion, coefficient replacement and cancellation. Two accepted wide byte
-messages denote the same value exactly when their bytes match. The QPTL audit
-compiles the new proofs and checks their transitive axiom dependencies.
+connects the lean-kernel `Wide` operations to the same fixed complex field as
+the production proof. It gives the complex value of every successful
+`Wide.checkedPhase`, `Wide.checkedConj` and `Wide.checkedMul`. The
+multiplication theorem follows both accumulator loops through insertion,
+coefficient replacement and cancellation. Two accepted wide byte messages
+denote the same value exactly when their bytes match. Every scalar that
+`PhaseComputation.verify` accepts denotes the requested phase or its
+conjugate, and the canonical encoding of that phase is accepted when it fits
+in 256 KiB. The QPTL audit compiles these seven theorems and checks their
+transitive axiom dependencies. The research version audited twelve theorems.
+This version keeps six of them, adds `verify_evaluation` (completeness of
+`PhaseComputation.verify`), and removes six with the research code they
+described. `checkedAdd_evaluation` and `checkedSub_evaluation` covered the
+research merge; the production `checkedAdd` and `checkedSub` accept wide keys
+and keep their theorems in the
+[production denotation proof](../research/rinf-scalar-denotation/CanonicalRuntime.lean).
+`verifiedConj_evaluation`, `verifiedMul_evaluation`, `verifiedAdd_evaluation`
+and `verifiedSub_evaluation` covered a research check of proposed arithmetic
+replies. The checker checks a proposal only for the phase computation.
 
-The candidate `WideResult.checkOutput` accepts a proposed native response only
-after decoding its canonical bytes and matching the independently computed
-Lean terms. The denotation proof connects every accepted phase or arithmetic
-reply to the exact complex result. The optional GMP replay submits the
-actual Rust replies to this comparison and exercises incorrect, malformed and
-over-budget cases. The comparison recomputes the operation and runs in the
-research harness.
-
-The executable profile admits at most 4,096 terms and 256 KiB of wire data.
+The word profile admits at most 4,096 terms and 256 KiB of wire data.
 It admits phase numerators in `u64`, coefficient numerators in `i64` and
 exponents through 1,000,000. Alignment in addition and subtraction is bounded
 by 63 bits for nonzero inputs at the same phase. An unequal exponent gives
@@ -333,10 +307,11 @@ claim under QS, PR, RS or EXACT.
 
 The [coefficient paradigm](QleisliKernel/CoefficientParadigm.lean) check reads
 the existing canonical sparse wire. R₃ admits terms whose reduced phase
-exponents are at most three. R∞ admits every phase supported by the bounded
-wire. Both allow the same dyadic coefficients. The
-[legacy conversion theorem](QleisliKernel/RInfScalar.lean) gives the R₃
-support bound for every successful conversion of the legacy representation.
+exponents are at most three. R∞ membership admits every canonical phase key
+within the wire limits, as described below. Both allow the same dyadic
+coefficients. The [legacy conversion theorem](QleisliKernel/RInfScalar.lean)
+gives the R₃ support bound for every successful conversion of the legacy
+representation.
 
 An inclusion request supplies an R₃ scalar and a proposed R∞ scalar. Lean
 decodes both and checks exact equality of the canonical terms, including
@@ -351,6 +326,104 @@ domain before returning an immutable scalar decision. Malformed wires,
 domain mismatches and unequal inclusion candidates fail before a decision
 can be issued. Program admission continues to require its complete IR and
 request checks. [Issue #309](https://github.com/MGYamada/Qleisli/issues/309)
+
+### Wide R∞ membership
+
+R∞ membership (tag 1) runs the word check first. Only when the word reader
+refuses with the capacity error does `admitRInfinity` run `decodeWideBytes`.
+`admitRInfinity_retained` and `admitRInfinity_refusal` keep every other word
+decision, and `read_rInfinity_word` and `read_rInfinity_refusal` state the same
+for the tag-1 reader. A wide member records that word refusal. Its reply
+fields stay `R_infty membership`, and it is charged the same original size.
+Only a wire that v0.3.1 refused with `limit` can change outcome (#823 D5). It
+is accepted when it is a canonical encoding within the wire limits, and
+otherwise the wide reader refuses it with `format` or `limit`.
+`admitRInfinity_complete` and `admitRInfinity_scalar` state that tag 1 admits
+exactly the wires `decodeWideBytes` accepts, each with that decoder's scalar. The key
+`18446744073709551616` of [even-wide-key.wire](../tests/fixtures/rinf_scalar/refusals/even-wide-key.wire)
+is now refused with `format` instead of `limit`, because an even nonzero key
+is not a valid phase. [section-2-counterexample.wire](../tests/fixtures/rinf_scalar/refusals/section-2-counterexample.wire)
+keeps `format`: the word reader refuses its even first row before it reads the
+second row, whose exponent is above 1,000,000. R₃ membership and both
+operands of R₃ inclusion keep the word reader and its `limit` refusal.
+
+### Phase computation
+
+Tag 3 is the `phase-computation` obligation of the coefficient check. It is a
+check-only obligation under the existing meaning of `phase[j,k]`, which
+applies `diag(1,exp(2*pi*i*j/2^k))`. #823 adopted it with its frame (D2 and
+[D17](https://github.com/MGYamada/Qleisli/issues/823#issuecomment-7556354805)).
+The original is `[3, inverse, u32 LE j, u32 LE k, proposal]`. The proposal is
+the claimed canonical wire of `exp(2*pi*i*j/2^k)`, or of its conjugate when
+`inverse` is 1. As for every tag, `run` first charges the original size.
+`readPhase` then refuses with `format` a frame of at most 10 bytes, an
+`inverse` byte above 1, or a nonzero `j` with `j.log2 >= k`. It refuses with
+`limit` a `k` above 1,000,000 or a proposal above 256 KiB. The check charges
+`k`, recomputes the phase with `Wide.checkedPhase`, and accepts only a
+proposal that decodes to the same terms. A proposal that the wide reader
+refuses as malformed, or that decodes to other terms, is refused with
+`format`. A proposal that the wide reader refuses for capacity, for example
+one with a row exponent above 1,000,000, is refused with `limit`.
+`phaseComputation_exact` states that an accepted decision is the exact phase
+that the operands of the same packet name, and that the proposal is its
+canonical encoding. `run_binding` states both charges. The reply fields are
+`R_infty phase-computation`. The producer's value grants no acceptance
+authority.
+
+Only a `wide-rinf-gmp` build sends tag 3. v0.3.1 refused every tag-3 request
+with `format`, or with `limit` when its original exceeded the work or the
+524,293-byte bound. The new accepted and `limit` outcomes belong to the
+adopted obligation, not to the D5 refusal changes. No Rust/GMP-to-Lean cross
+differential runs at this point: the research cross check was removed with
+the research checker, and #823 is to port it when the GMP crates move. Until
+then the paired rehearsal's `--wide-phase` probes are the only route from a
+Rust/GMP proposal to this check.
+
+### Wide R∞ control
+
+The hierarchy coefficient check selects its sparse arithmetic from the
+obligation (`Obligation.arithmetic`). R∞ membership uses `wideFallback`. R₃,
+R₃ inclusion, the equivalence modes and OpenQASM realization keep `word`
+(#823 D3). Under `wideFallback`, each product and conjugation of the
+control-sector evaluation first charges and runs the word operation exactly
+as `word` does. Only after a word capacity refusal does it charge a declared
+surcharge from the same exact-work allowance and run `Wide.checkedMul` or
+`Wide.checkedConj` on the same canonical operands. The surcharge is the work
+that `WidePhase` meters, read from the stored keys before any wide value
+exists: `reflectionWork` for a conjugation, and the sum of `phaseProductWork`
+over the operand pairs for a product. `wideFallback_retains_word` states that,
+unless the word evaluation of a control request ends in `limit`, the fallback
+returns the same matrix or error and leaves the same work. `check_bound` and
+`compose_reference` hold for both arithmetics.
+
+Word arithmetic refuses a wide adjoint or product with `limit` before the
+execution view is encoded and compared. An R∞ control request that v0.3.1
+refused with `limit` can therefore now be accepted, or meet a later check in
+the unchanged order (#823 D5): the rest of the control evaluation, including a
+wide capacity refusal, and its sector check (`limit`, `contract` or `format`),
+further controls, the view encoding (`format`), the view comparison
+(`decoded_view`), or the remaining work (`limit`). The R∞ control request
+for a controlled `adjoint(phase[1,66])` is now accepted, and the same request
+under R₃ keeps `limit`.
+[rinf-control-mismatched-view.bin](../tests/fixtures/rinf_scalar/refusals/rinf-control-mismatched-view.bin)
+is that R∞ request with one byte of its supplied view changed. v0.3.1 refused
+it with `limit`, and it is now refused with `decoded_view`.
+
+### Provisional wide limits
+
+The wide limits are provisional (#823 D4). They are the wide work bound
+`maxWideWorkBits = 33,554,432` bits, equal to the Rust `MAX_WIDE_BITS`, the
+surcharge formula above, and the size of a one-term adjoint proposal. The
+formula charges nothing for a product when both keys fit 64 bits and their
+aligned sum is below 2^128. That region is wider than the word path, which
+refuses some of these products with `capacity`, for example one whose
+alignment shift is above 63, so such an escalated product can produce a key
+of up to 128 bits without a surcharge. The reflected key `2^(k-1) - j` has
+about `0.301 k` decimal digits, so near `k = 870,700` a one-term proposal
+exceeds 256 KiB. Tag 3 then refuses it with `limit`, although the Lean
+control check, which never encodes the phase, can accept a program that uses
+it. #823 seals these values, including the zero-surcharge region, after its
+release timings, and this change does not seal them.
 
 ## Active legacy scalar inventory
 

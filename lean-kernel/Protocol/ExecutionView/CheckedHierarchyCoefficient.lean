@@ -118,6 +118,12 @@ def Obligation.input : Obligation → Paradigm
   | .membership paradigm => paradigm
   | .includeR3 => .r3
 
+/-- R∞ membership retries a capacity-refused product or conjugation with exact wide keys.
+R₃ and R₃ inclusion keep word arithmetic (#823, D3). -/
+def Obligation.arithmetic : Obligation → Hierarchical.SparseControlAccess.Arithmetic
+  | .membership .rInfinity => .wideFallback
+  | _ => .word
+
 def Obligation.output : Obligation → Paradigm
   | .membership paradigm => paradigm
   | .includeR3 => .rInfinity
@@ -182,7 +188,7 @@ def run (bytes : ByteArray) : CheckM Checked := do
   guard (decide (input.scope = .execution) && input.original.size > 2) .packet
   let (obligation, profile) ← lift (selection input.original)
   let hierarchy ← CheckedHierarchy.Modes.checkMode profile.mode
-    (input.original.extract 2 input.original.size) input.graph true
+    (input.original.extract 2 input.original.size) input.graph true obligation.arithmetic
   native (Finite.exactWork (Exact.charge (visits hierarchy.core)))
   if admitted : coreAdmitted obligation.input hierarchy.core = true then
     return ⟨obligation, profile, hierarchy, admitted⟩
@@ -194,7 +200,8 @@ theorem run_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
       Packet.read bytes = .ok input ∧ input.scope = .execution ∧
       selection input.original = .ok (checked.obligation, checked.profile) ∧
       (CheckedHierarchy.Modes.checkMode checked.profile.mode
-        (input.original.extract 2 input.original.size) input.graph true).run beforeHierarchy =
+        (input.original.extract 2 input.original.size) input.graph true
+        checked.obligation.arithmetic).run beforeHierarchy =
           (.ok checked.hierarchy, afterHierarchy) := by
   unfold run at ok
   obtain ⟨input, _, hp, rest⟩ := bind_success _ _ _ _ _ ok
@@ -266,7 +273,8 @@ theorem run_control_sectors (bytes : ByteArray) (checked : Checked) (work left :
       Protocol.Hierarchical.parseRequest (input.original.extract 2 input.original.size) = .ok packet ∧
       checked.hierarchy.core = .request packet structural ∧ packet.controls.isEmpty = false ∧
       ∀ request ∈ packet.controls.toList, ∃ actual root a b,
-        (HierarchicalFinite.checkSparseControl packet.artifact request).run a = (.ok actual,b) ∧
+        (HierarchicalFinite.checkSparseControl packet.artifact request
+          checked.obligation.arithmetic).run a = (.ok actual,b) ∧
         packet.artifact.definitions[request.root]? = some root ∧ request.matches root.interface = true ∧
         SparseControlAccess.PreservesSectors actual
           (ControlAccess.controlledAxes request.controls root.interface.inputs) := by
@@ -294,6 +302,7 @@ theorem run_inclusion (bytes : ByteArray) (checked : Checked) (work left : Nat)
       Nonempty (Inclusion checked.hierarchy checked.hierarchy) := by
   obtain ⟨input,beforeCheck,afterCheck,parsed,scope,selected,matched⟩ :=
     run_binding bytes checked work left ok
+  rw [chosen] at matched
   exact ⟨input,beforeCheck,afterCheck,parsed,scope,chosen ▸ selected,matched,checked.inclusion chosen⟩
 
 #print axioms run_binding
