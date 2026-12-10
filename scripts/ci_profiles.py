@@ -70,6 +70,11 @@ def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True).stdout.decode("utf-8")
 
 
+def has_commit(root: Path, value: str) -> bool:
+    return subprocess.run(["git", "--no-replace-objects", "cat-file", "-e", f"{value}^{{commit}}"],
+                          cwd=root, capture_output=True).returncode == 0
+
+
 def proof_lane(paths: list[str], policy: dict | None = None,
                registry_source_only: bool = False) -> str:
     """Kernel proofs compile with the executable; Mathlib proofs need their own build."""
@@ -236,7 +241,10 @@ def smoke_plan(root, event_name, event, expected_sha, ref):
         base = base or inputs.get("release_base") or None
     elif event_name == "push":
         base = event["before"]
-        if base == "0" * 40:
+        # A forced push can discard its previous commit from every ref. Check it
+        # like a new ref, without a continuity base; an ordinary push still needs it.
+        if base == "0" * 40 or (event.get("forced") is True and isinstance(base, str) and SHA.fullmatch(base)
+                                and not has_commit(root, base)):
             base = None
     if base is not None and (not SHA.fullmatch(base) or base == "0" * 40):
         raise ValueError("invalid comparison base")

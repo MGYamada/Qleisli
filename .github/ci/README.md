@@ -744,6 +744,9 @@ Python 3.11+ and Git, with full history for the historical archive check; no
 Rust or Lean build is required. Constitutional continuity against the reviewed
 base is a separate `check_constitution.py --base-ref COMMIT` invocation because
 the base is supplied by the review or event, not chosen by a command manifest.
+A hosted push uses its previous commit. A new ref, or a forced push whose
+previous commit is absent from the checkout, has no continuity base, as in the
+fixture-reference rule; other pushes without their previous commit fail closed.
 Results bind tracked and untracked working inputs, observed tool versions, the
 chosen compiler/kernel bytes and commands, including explicit unexecuted
 commands after a failure. Versions are checked before and after execution;

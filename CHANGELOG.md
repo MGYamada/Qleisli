@@ -62,6 +62,10 @@ development milestones from the scope of their evidence.
   new ref in the hosted fixture-reference check. It failed with a Git error
   on every push after a rebase. Other pushes without their previous commit
   still fail closed.
+- Apply the same rule to the hosted constitutional continuity base: a forced
+  push whose previous commit is absent from the checkout is checked without
+  one, like a new ref. Its `distribution` run failed with "the base must be
+  an available commit" after every rebase.
 
 - Admit R∞ membership wires with canonical phase keys of any width within the
   wire limits. The coefficient check runs the word reader first and the wide
