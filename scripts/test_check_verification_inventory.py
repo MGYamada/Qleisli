@@ -41,6 +41,20 @@ class InventoryTests(unittest.TestCase):
     def test_frozen_repository_is_covered(self):
         self.assertEqual(check(self.root,self.data),[])
 
+    def test_unsorted_sources_and_pinned_tables_are_refused(self):
+        sources = self.data['sources']
+        sources[0], sources[1] = sources[1], sources[0]
+        self.bad('noncanonical inventory order: sources must be strictly sorted by path')
+        self.data = copy.deepcopy(self.baseline)
+        self.data['sources'].insert(1, copy.deepcopy(self.data['sources'][0]))
+        self.bad('strictly sorted by path')
+        for section in ('corpus', 'comparison'):
+            with self.subTest(section=section):
+                self.data = copy.deepcopy(self.baseline)
+                pinned = self.data[section]['pinned_files']
+                self.data[section]['pinned_files'] = dict(reversed(list(pinned.items())))
+                self.bad(section + '.pinned_files keys must be sorted')
+
     def test_native_exact_work_keeps_sample_and_historical_budgets_separate(self):
         limits = {row['id']: row['limits'] for row in self.data['boundaries']}
         current = ('finite-leaf', 'hierarchy-inspect', 'qirf-native-v028', 'engineering-pure',

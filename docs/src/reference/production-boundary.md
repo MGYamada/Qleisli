@@ -1965,7 +1965,7 @@ annotation of exact zeros.
 A coverage record holds the inventory of this boundary, and a script checks
 the repository against it.
 
-- `tests/fixtures/verification_v029/coverage.json.xz` records the current
+- `tests/fixtures/verification_v029/coverage.json` records the current
   coverage groups, boundary entry lists, constructor variants and classified
   paths. Its validation section uses the published 0.2.9 release as its
   baseline and lists the pre-publication beta checks and open proof obligations.

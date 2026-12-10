@@ -16,7 +16,7 @@ import tomllib
 
 from check_production_coverage import surface_identity
 from check_verification_inventory import INVENTORY, checking_source_paths, public_surface
-from current_metadata import COVERAGE, read_json, write_bytes as write_metadata_bytes
+from current_metadata import COVERAGE, read_json, write_json as write_metadata_json
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = {'Cargo.toml': 'package', 'lean/lakefile.toml': '',
@@ -238,51 +238,6 @@ def coverage_plan(root, version, inventory, review):
                           before_surface_sha256=bound_surface, after_surface_sha256=new_surface)
 
 
-def current_metadata_json(data):
-    """Readable current inventory/coverage rows without changing data or order.
-
-    Keep top-level sections indented. Compact nested rows/cells up to 480
-    UTF-8 bytes and wrap larger records between complete child entries.
-    Source rows retain their established single line layout; individual JSON
-    strings are never split. This is not used for reports or historical records.
-    """
-    def render(value, path=(), depth=0):
-        compact = json.dumps(value, separators=(',', ':'), ensure_ascii=False)
-        if not isinstance(value, (dict, list)) or not value:
-            return compact
-        source_row = len(path) == 2 and path[0] == 'sources'
-        if source_row or (depth >= 2 and len(compact.encode('utf-8')) <= 480):
-            return compact
-        indent = '  ' * depth
-        if isinstance(value, list):
-            opening, closing = '[', ']'
-            rows = [render(item, path + (index,), depth + 1)
-                    for index, item in enumerate(value)]
-        else:
-            opening, closing = '{', '}'
-            separator = ':' if depth >= 2 else ': '
-            rows = [json.dumps(key, ensure_ascii=False) + separator +
-                    render(item, path + (key,), depth + 1) for key, item in value.items()]
-        lines = []
-        for row in rows:
-            # Reserve two bytes for a closing delimiter and the parent comma.
-            # Multiline children and indivisible long strings stay separate.
-            if (depth >= 2 and lines and '\n' not in lines[-1] and '\n' not in row
-                    and len((lines[-1] + ',' + row).encode('utf-8')) <= 478):
-                lines[-1] += ',' + row
-            else:
-                lines.append(indent + '  ' + row)
-        if depth >= 2:
-            lines[0] = opening + lines[0].lstrip()
-            lines[-1] += closing
-            return ',\n'.join(lines)
-        return opening + '\n' + ',\n'.join(lines) + '\n' + indent + closing
-    return render(data) + '\n'
-
-def inventory_json(data):
-    return current_metadata_json(data)
-
-
 def command(argv, root, report):
     result = subprocess.run(argv, cwd=root, capture_output=True, text=True)
     report['commands'].append(dict(command=argv, exit_code=result.returncode, stdout=result.stdout, stderr=result.stderr))
@@ -333,9 +288,9 @@ def main(argv=None):
             for name, text in replacements.items():
                 (root / name).write_text(text)
             if review:
-                write_metadata_bytes(root, INVENTORY, inventory_json(inventory).encode('utf-8'))
+                write_metadata_json(root, INVENTORY, inventory)
             if coverage_update:
-                write_metadata_bytes(root, COVERAGE, current_metadata_json(coverage).encode('utf-8'))
+                write_metadata_json(root, COVERAGE, coverage)
             if args.refresh_registry:
                 command([sys.executable, 'scripts/check_schema_registry.py', '--write'], root, report)
             command([sys.executable, 'scripts/check_verification_inventory.py'], root, report)

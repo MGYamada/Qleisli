@@ -1,15 +1,20 @@
 # VM-22: frozen verification boundaries
 
-The maintained current JSON view uses an explicit single-stream XZ container with CRC64.
-The [bounded codec](../../../scripts/current_metadata.py) preserves every decoded
-byte, including the existing readable formatting. Current schema, source/surface
-checks, authority and proof-status fields are unchanged. Only this current view
-moves; historical reports, original snapshots and their old path/hash mentions
-remain byte-identical. No published evidence is recompressed or rebaselined.
-Stored and decoded bytes retain the 16 MiB limits; decoder memory is bounded to
-64 MiB. The writer uses preset 6 and a 4 MiB dictionary. Obsolete plain/gzip
-siblings are rejected. The prior gzip view remains in
-[Git at 871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v022).
+The maintained current view is plain line-oriented JSON. The
+[canonical codec](../../../scripts/current_metadata.py) accepts exactly one text
+per value: one entry per line, nested containers compact up to 480 UTF-8 bytes;
+source rows stay on one line and are sorted by path, and the `corpus` and
+`comparison` `pinned_files` tables are sorted by key. A re-pin is a one-line
+diff, and re-pins of rows at least one line apart merge without conflicts.
+Rewrite a hand edit with `python3 scripts/current_metadata.py --write`. Version
+and source synchronization (`scripts/maintain_release.py`) writes through the
+same codec; there is no legacy-path fallback. The conversion from XZ moved six
+`rinf-gmp/` source rows into path order and sorted the keys of the two
+`pinned_files` tables; every other decoded value is identical.
+Historical reports, original snapshots, released records and their old
+path/hash mentions remain byte-identical. The prior views remain in Git: gzip at
+[871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v022)
+and XZ at [f5a9268f](https://github.com/MGYamada/Qleisli/tree/f5a9268fa392af651c817b0ae321813a6d51c4fc/tests/fixtures/verification_v022).
 
 The baseline timeout-diagnostic repair refreshes only the current
 `scripts/test_verification_baseline.py` comparison-source pin. Its invocation
@@ -54,7 +59,7 @@ Implemented for unreleased 0.2.2 on 2026-09-30. Rust remains the production
 authority. These development fixtures add no public format, dependency,
 acceptance rule or proof. The original baseline comparisons use at most three qubits.
 
-[current inventory](inventory.json.xz) freezes 232 public enum constructors (including
+[current inventory](inventory.json) freezes 232 public enum constructors (including
 all 19 `RawOp` forms), public signatures and capacity constants in 155 reviewed
 source snapshots at that checkpoint, including VM-23 arithmetic and the VM-24 finite component.
 Thirty-six coverage groups give producers, consumers, obligations,

@@ -50,7 +50,7 @@ class ReleaseMaintenance(unittest.TestCase):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         if name in current_metadata.CURRENT_PATHS:
-            current_metadata.write_bytes(self.root, name, text.encode('utf-8'))
+            current_metadata.write_json(self.root, name, json.loads(text))
         else:
             path.write_text(text)
 
@@ -322,7 +322,7 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual({path: path.read_bytes() for path in before}, before)
 
 
-    def test_write_compact_inventory_rows_keeps_data_order_and_report_format(self):
+    def test_write_keeps_rows_and_member_order_in_canonical_text_and_report_format(self):
         runtime = 'python/qleisli/__init__.py'
         unchanged = 'python/aaa_metadata.py'
         old_runtime = '__version__ = "0.2.8"\n# ζ ≤ [quoted] and \\escaped\n'
@@ -334,20 +334,19 @@ class ReleaseMaintenance(unittest.TestCase):
             'enums': [], 'boundaries': [], 'capacities': [],
             'before': {'sources': [], 'note': 'ζ ≤ [brackets] "quoted"\n literal \\u03b6'},
             'sources': [
-                {'path': runtime, 'sha256': release.digest(old_runtime.encode()),
-                 'surface': None, 'group': 'source-config'},
                 {'surface': None, 'group': 'source \"ζ\"\n[config]', 'path': unchanged,
                  'sha256': release.digest((self.root / unchanged).read_bytes())},
+                {'path': runtime, 'sha256': release.digest(old_runtime.encode()),
+                 'surface': None, 'group': 'source-config'},
             ],
             'after': {'note': '雪\nnewline\ttab\\backslash', 'nested': [{}, []]},
         }
-        # The source order is deliberately not lexical, and each row has a
-        # different key order. Nested sources and escaped text are not markers.
-        original = json.dumps(inventory, indent=2, ensure_ascii=False) + '\n'
-        self.write(release.INVENTORY, original)
+        # Source rows are sorted by path, and each row has a different member
+        # order. Nested sources and escaped text are not markers.
+        self.write(release.INVENTORY, json.dumps(inventory))
         self.write_coverage(inventory)
-        expected = json.loads(original)
-        expected['sources'][0]['sha256'] = release.digest(new_runtime.encode())
+        expected = json.loads(json.dumps(inventory))
+        expected['sources'][1]['sha256'] = release.digest(new_runtime.encode())
         report = self.root / 'report.json'
         with patch.object(release, 'command') as command:
             code = release.main(['--root', str(self.root), '--version', '0.2.9',
@@ -364,28 +363,20 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual((self.root / runtime).read_text(), new_runtime)
         self.assertEqual((self.root / unchanged).read_text(), 'LABEL = "unchanged"\n')
         actual = current_metadata.read_bytes(self.root, release.INVENTORY).decode('utf-8')
+        self.assertEqual(actual, current_metadata.render(expected))
         parsed = json.loads(actual)
         self.assertEqual(parsed, expected)
         self.assertEqual(list(parsed), list(inventory))
         self.assertEqual([list(row) for row in parsed['sources']],
                          [list(row) for row in inventory['sources']])
-        self.assertEqual([row['path'] for row in parsed['sources']], [runtime, unchanged])
-        marker = '\n  "sources": '
-        old_prefix, old_tail = original.split(marker, 1)
-        new_prefix, new_tail = actual.split(marker, 1)
-        _, old_end = json.JSONDecoder().raw_decode(old_tail)
-        _, new_end = json.JSONDecoder().raw_decode(new_tail)
-        self.assertEqual(new_prefix, old_prefix)
-        self.assertIn('    \"nested\": [{},[]]', new_tail[new_end:])
-        self.assertNotEqual(new_tail[new_end:], old_tail[old_end:])
-        source_lines = new_tail[:new_end].splitlines()
-        self.assertEqual(source_lines, [
-            '[',
+        lines = actual.splitlines()
+        start = lines.index('  "sources": [')
+        self.assertEqual(lines[start + 1:start + 4], [
             '    ' + json.dumps(expected['sources'][0], separators=(',', ':'), ensure_ascii=False) + ',',
             '    ' + json.dumps(expected['sources'][1], separators=(',', ':'), ensure_ascii=False),
-            '  ]',
+            '  ],',
         ])
-        self.assertTrue(actual.endswith('\n'))
+        self.assertIn('    "nested": [{},[]]', lines)
         raw_report = report.read_bytes()
         result = json.loads(raw_report)
         self.assertEqual(result['status'], 'passed')
@@ -396,63 +387,17 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual(raw_report, (json.dumps(result, indent=2) + '\n').encode())
         self.assertIn(b'\\u03b6', raw_report)
 
-
-    def test_current_metadata_small_rows_and_large_records_are_readable(self):
-        long = 'x' * 500
-        value = {'format': 'row format', 'rows': [
-            {'b': 2, 'a': [True, None, 'ζ']},
-            {'long': long, 'nested': {'z': 0, 'a': False}},
-        ], 'empty': {}}
-        actual = release.current_metadata_json(value)
-        expected = ('{\n  "format": "row format",\n  "rows": [\n'
-                    '    {"b":2,"a":[true,null,"ζ"]},\n'
-                    '    {"long":"' + long + '",\n'
-                    '      "nested":{"z":0,"a":false}}\n'
-                    '  ],\n  "empty": {}\n}\n')
-        self.assertEqual(actual, expected)
-        self.assertEqual(release.current_metadata_json(json.loads(actual)), actual)
-
-    def test_current_metadata_preserves_recursive_pairs_escapes_and_source_rows(self):
-        value = {'groups': [{'two': 2, 'one': 1, 'cells': [-3, 0.25, False, None]}],
-                 'sources': [{'path': '雪/"quoted"\nline\t\\literal', 'long': 'x' * 600,
-                              'surface': {'z': [3, 2], 'a': []}}],
-                 'other': {'sources': [{'long': 'y' * 600, 'value': 1}],
-                           'key': 'literal \\u03b6'}}
-        expected = json.dumps(value, ensure_ascii=False)
-        actual = release.current_metadata_json(value)
-        self.assertEqual(json.loads(actual, object_pairs_hook=list),
-                         json.loads(expected, object_pairs_hook=list))
-        source = '    ' + json.dumps(value['sources'][0], separators=(',', ':'), ensure_ascii=False)
-        self.assertIn(source, actual.splitlines())
-        self.assertIn('{"long":"' + 'y' * 600 + '",\n', actual)
-        nested_row = json.dumps(value['other']['sources'][0], separators=(',', ':'))
-        self.assertNotIn(nested_row, actual)
-        self.assertEqual(release.inventory_json(value), actual)
-        self.assertTrue(actual.endswith('\n'))
-
-    def test_current_metadata_limit_counts_utf8_bytes(self):
-        # These rows fit 480 characters but exceed 480 UTF-8 bytes.
-        value = {'rows': [{'text': '雪' * 170, 'tail': 0}]}
-        actual = release.current_metadata_json(value)
-        self.assertIn('    {"text":"' + '雪' * 170 + '",\n', actual)
-        self.assertEqual(json.loads(actual), value)
-
-
-    def test_current_metadata_wraps_complete_utf8_entries_and_keeps_json_kinds(self):
-        value = {'rows': [['雪' * 70 + str(i) for i in range(7)]],
-                 'kinds': {'object': {}, 'array': [], 'bool': False, 'integer': 0,
-                           'float': 0.0, 'null': None, 'text': '[\"a\", true]'}}
-        actual = release.current_metadata_json(value)
-        def tagged(item):
-            if isinstance(item, dict):
-                return ('object', tuple((key, tagged(child)) for key, child in item.items()))
-            if isinstance(item, list):
-                return ('array', tuple(tagged(child) for child in item))
-            return (type(item).__name__, item)
-        self.assertEqual(tagged(json.loads(actual)), tagged(value))
-        self.assertTrue(all(len(line.encode('utf-8')) <= 480 for line in actual.splitlines()))
-        self.assertEqual(actual.count('雪' * 70), 7)
-        self.assertEqual(release.current_metadata_json(json.loads(actual)), actual)
+    def test_noncanonical_inventory_order_is_refused_before_any_write(self):
+        inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        inventory['sources'].append(dict(path='python/a.py', group='python', sha256='0' * 64, surface=None))
+        # Bypass the writer: a hand edit appended the row out of path order.
+        (self.root / release.INVENTORY).write_text(current_metadata.render(inventory))
+        before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
+        report = self.root / 'report.json'
+        code = release.main(['--root', str(self.root), '--version', '0.2.9', '--write', '--report', str(report)])
+        self.assertEqual(code, 1)
+        self.assertIn('strictly sorted by path', json.loads(report.read_text())['error'])
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
 
 
 if __name__ == '__main__':

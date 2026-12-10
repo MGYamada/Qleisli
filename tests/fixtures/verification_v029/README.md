@@ -1,21 +1,23 @@
 # VM29 selected public paths and boundary migration
 
-The maintained current JSON view uses an explicit single-stream XZ container with CRC64.
-For deliberate reviewed updates, serialize with `maintain_release.current_metadata_json`
-and store those UTF-8 bytes with `current_metadata.write_bytes(ROOT, COVERAGE, bytes)`;
-there is no legacy-path fallback. Version/source synchronization of the inventory
-uses the same codec through `scripts/maintain_release.py`.
-The [bounded codec](../../../scripts/current_metadata.py) preserves every decoded
-byte, including the existing readable formatting. Current schema, source/surface
-checks, authority and proof-status fields are unchanged. Only this current view
-moves; historical reports, original snapshots and their old path/hash mentions
-remain byte-identical. No published evidence is recompressed or rebaselined.
-Stored and decoded bytes retain the 16 MiB limits; decoder memory is bounded to
-64 MiB. The writer uses preset 6 and a 4 MiB dictionary. Obsolete plain/gzip
-siblings are rejected. The prior gzip view remains in
-[Git at 871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v029).
+The maintained current view is plain line-oriented JSON. The
+[canonical codec](../../../scripts/current_metadata.py) accepts exactly one text
+per value: one entry per line, nested containers compact up to 480 UTF-8 bytes.
+The surface identity includes the full digest of every non-Rust source and of
+every Rust source without public functions, so most re-pins change the one
+`surface_sha256` line here. Two such changes still conflict on that readable
+line; whoever merges second recomputes it after reviewing the coverage.
+Rewrite a hand edit with `python3 scripts/current_metadata.py --write`. Version
+and source synchronization (`scripts/maintain_release.py`) writes through the
+same codec; there is no legacy-path fallback. `surface_sha256` hashes the
+inventory source rows in order, so the conversion rebound it once for the
+sorted rows; every other decoded value is identical.
+Historical reports, original snapshots, released records and their old
+path/hash mentions remain byte-identical. The prior views remain in Git: gzip at
+[871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v029)
+and XZ at [f5a9268f](https://github.com/MGYamada/Qleisli/tree/f5a9268fa392af651c817b0ae321813a6d51c4fc/tests/fixtures/verification_v029).
 
-[Coverage](coverage.json.xz) accounts for 36 VM22 groups, 20 public boundaries,
+[Coverage](coverage.json) accounts for 36 VM22 groups, 20 public boundaries,
 82 inventoried Rust source surfaces and 232 constructor variants. The checker
 binds the reviewed APIs, constructors, capacities and non-Rust/CLI sources to
 that inventory; changed surfaces or omitted/duplicate rows fail CI. Each row

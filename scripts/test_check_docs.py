@@ -95,6 +95,21 @@ class DocumentationReferences(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("corpus/source/case/README.md:1: missing target deleted.qli", errors[0])
 
+    def test_released_records_may_keep_links_to_retired_compressed_current_views(self):
+        coverage = "tests/fixtures/verification_v029/coverage.json"
+        link = "[exact inventory](../" + coverage + ".xz)\n"
+        released = self.write("release/beta-scope.md", link)
+        current = self.write("docs/current.md", "[inventory](../" + coverage + ".xz)\n")
+        other = self.write("release/other.md", "[other](../tests/fixtures/verification_v029/other.json.xz)\n")
+        errors, counts = check_links(self.root, [released, current, other])
+        self.assertEqual(counts["links"], 3)
+        # The successor is missing, so even the released record fails.
+        self.assertEqual(len(errors), 3)
+        self.write(coverage, "{}\n")
+        errors, _ = check_links(self.root, [released, current, other])
+        self.assertEqual([error.split(":")[0] for error in errors], ["docs/current.md", "release/other.md"])
+        self.assertTrue(all("missing target" in error for error in errors))
+
     def test_corpus_inventory_is_derived_and_stale_views_reject(self):
         self.write("corpus/manifest.json", json.dumps({"cases": [{"kind": "unitary"}, {"kind": "observe"}]}))
         self.write("corpus/semantic_faults/manifest.json", json.dumps({"cases": [{}]}))

@@ -14,6 +14,8 @@ import sys
 import tomllib
 from urllib.parse import unquote, urlsplit
 
+from current_metadata import RETIRED_PATHS
+
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
@@ -157,6 +159,23 @@ def rust_references(text: str) -> tuple[set[str], set[str]]:
     return names, tests
 
 
+def retired_release_link(root: Path, document: Path, destination: Path) -> bool:
+    """A released record may keep linking a retired compressed current view.
+
+    Only Markdown under release/ qualifies, only for the former VM-22/VM-29
+    container paths, and only while their plain successor exists. The tagged
+    record stays byte-identical; its link resolves in that tag's tree.
+    """
+    base = root.resolve()
+    try:
+        source = document.resolve().relative_to(base).as_posix()
+        target = destination.relative_to(base).as_posix()
+    except ValueError:
+        return False
+    successor = RETIRED_PATHS.get(target)
+    return source.startswith("release/") and successor is not None and (base / successor).is_file()
+
+
 def check_links(root: Path, docs: list[Path], *, text_overrides: dict[Path, str] | None = None) -> tuple[list[str], dict[str, int]]:
     errors = []
     counts = dict(links=0, anchors=0, symbols=0, tests=0)
@@ -174,7 +193,8 @@ def check_links(root: Path, docs: list[Path], *, text_overrides: dict[Path, str]
             location = f"{path.relative_to(root)}:{prose.count(chr(10), 0, match.start()) + 1}"
             destination = (path.parent / unquote(url.path)).resolve() if url.path else path
             if not destination.exists():
-                errors.append(f"{location}: missing target {target}")
+                if not retired_release_link(root, path, destination):
+                    errors.append(f"{location}: missing target {target}")
                 continue
             if destination.suffix == ".md" and url.fragment:
                 counts["anchors"] += 1
