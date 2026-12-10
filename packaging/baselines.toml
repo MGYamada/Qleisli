@@ -18,9 +18,12 @@ urls = [
   "https://mirrors.kernel.org/gnu/gmp/gmp-6.3.0.tar.xz",
 ]
 
-# `gmp_triple` is passed as both --build and --host, so configure selects the
-# generic code for the architecture instead of the runner's CPU. `gmp_path` is
-# the mpn search path that configure must report for that triple.
+# `gmp_triple` is passed as both --build and --host, so configure selects a
+# fixed code path instead of the runner's CPU (D11: generic, not fat).
+# `gmp_path` is the mpn search path that configure must report for that triple.
+# Intel macOS uses the core2 baseline: with `x86_64-apple-darwin` configure
+# selects the x86_64/k8 code, which failed GMP's own tests on macOS 15
+# (t-toom32, t-mulmod_bnm1 and t-bdiv aborted; another test hung).
 
 [targets.aarch64-apple-darwin]
 runner = "macos-15"
@@ -30,8 +33,8 @@ minimum_macos = "15.0"
 
 [targets.x86_64-apple-darwin]
 runner = "macos-15-intel"
-gmp_triple = "x86_64-apple-darwin"
-gmp_path = ["x86_64/k8", "x86_64", "generic"]
+gmp_triple = "core2-apple-darwin"
+gmp_path = ["x86_64/core2", "x86_64", "generic"]
 minimum_macos = "15.0"
 
 [targets.x86_64-unknown-linux-gnu]

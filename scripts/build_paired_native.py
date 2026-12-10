@@ -107,12 +107,20 @@ def link_tokens(command, response):
 
 
 def link_search(tokens, copy):
-    searches = [tokens[index + 1] for index, token in enumerate(tokens[:-1]) if token == "-L"]
-    searches += [token[2:] for token in tokens if token.startswith("-L") and len(token) > 2]
-    require(searches and all(Path(path).is_relative_to(copy) for path in searches),
+    """Every search path and sysroot lies in the copy, and GMP is named only as `-lgmp`.
+
+    Lean's Linux release names `-lgmp` twice (its internal and extra linker
+    flags); both resolve in the copy, which holds no other GMP library.
+    """
+    def following(flag):
+        return [tokens[index + 1] for index, token in enumerate(tokens[:-1]) if token == flag]
+    searches = following("-L") + [token[2:] for token in tokens if token.startswith("-L") and len(token) > 2]
+    roots = following("--sysroot") + [token.split("=", 1)[1] for token in tokens if token.startswith("--sysroot=")]
+    require(searches and all(Path(path).is_relative_to(copy) for path in searches + roots),
             "the checker link searched outside the toolchain copy")
-    require(tokens.count("-lgmp") == 1, "the checker link must name -lgmp once")
-    return searches
+    references = [token for token in tokens if "gmp" in token.lower()]
+    require(references and set(references) == {"-lgmp"}, "the checker link must name GMP only as -lgmp")
+    return dict(paths=searches, sysroots=roots, gmp_flags=len(references))
 
 
 def defined_gmp_symbols(image, darwin):

@@ -162,7 +162,8 @@ development milestones from the scope of their evidence.
 - Supply Apple Developer ID issuer certificates and verify the Application
   signing policy in the GitHub rehearsal's temporary keychain (#497).
 - Build GMP 6.3.0 for each paired rehearsal target from the reviewed
-  `packaging/baselines.toml` table: the generic mpn path, a 15.0 macOS floor
+  `packaging/baselines.toml` table: a fixed mpn path (core2 on Intel macOS,
+  where the k8 code fails GMP's tests), a 15.0 macOS floor
   for GMP, the checker and the CLI, and a `make check` summary in the build
   receipt. Link the checker from a disposable Lean toolchain copy and the CLI
   against the same archive, and record both links (#823).

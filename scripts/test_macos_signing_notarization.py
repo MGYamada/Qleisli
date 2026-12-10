@@ -324,7 +324,8 @@ class HostedSigningInputTests(unittest.TestCase):
         receipt = dict(
             format="qleisli.gmp-build", version=1, target=self.target,
             source=dict(name=gmp["tarball"], sha256=gmp["sha256"], size=gmp["size"]),
-            configure=dict(host=self.target, build=self.target, path=["x86_64/k8", "x86_64", "generic"]),
+            configure=dict(host="core2-apple-darwin", build="core2-apple-darwin",
+                           path=["x86_64/core2", "x86_64", "generic"]),
             environment=dict(MACOSX_DEPLOYMENT_TARGET="15.0"),
             header=dict(sha256=sha256(header).hexdigest(), version="6.3.0", limb_bits=64, nail_bits=0),
             library=dict(sha256=sha256(library).hexdigest(), minimum_macos="15.0"),

@@ -237,13 +237,16 @@ gh workflow run ci.yml --repo MGYamada/Qleisli \
 ```
 
 `packaging/baselines.toml` names the GMP 6.3.0 source digest and, for each
-target, its runner, the GMP triple, the generic mpn path that configure must
-select and the minimum macOS release (15.0) or Linux baseline.
+target, its runner, the GMP triple, the fixed mpn path that configure must
+select and the minimum macOS release (15.0) or Linux baseline. Intel macOS uses
+the core2 path, because the x86_64/k8 code that `x86_64-apple-darwin` selects
+fails GMP's own tests on macOS.
 `scripts/build_pinned_gmp.py` verifies the source digest, builds GMP once for
 the target with that triple, runs `make check`, and writes
 `evidence/gmp-build.json` with the selected configuration, test summary and
-archive and header digests. It refuses ambient compiler flags, a CPU-specific
-mpn path and, on macOS, an object whose minimum OS differs from the floor.
+archive and header digests. It refuses ambient compiler flags, an mpn path
+other than the table's and, on macOS, an object whose minimum OS differs from
+the floor. Each configure, build, test and install step has a time limit.
 
 `scripts/build_paired_native.py pair` then builds the lean-kernel checker with
 `lake` from a disposable copy of the Lean toolchain in which only

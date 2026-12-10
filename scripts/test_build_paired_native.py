@@ -51,12 +51,22 @@ class CheckerLink(unittest.TestCase):
             link_command(line.replace(str(self.copy), "/home/runner/.elan/toolchains/lean"), self.copy)
 
     def test_search_paths_stay_inside_the_copy(self):
-        tokens = ["-L", f"{self.copy}/lib/lean", f"-L{self.copy}/lib", "-lleanrt", "-lgmp"]
-        self.assertEqual(link_search(tokens, self.copy), [f"{self.copy}/lib/lean", f"{self.copy}/lib"])
-        with self.assertRaisesRegex(BuildError, "outside the toolchain copy"):
-            link_search(tokens + ["-L", "/usr/local/lib"], self.copy)
-        with self.assertRaisesRegex(BuildError, "-lgmp once"):
-            link_search(tokens + ["-lgmp"], self.copy)
+        tokens = ["-L", f"{self.copy}/lib/lean", "--sysroot", str(self.copy), f"-L{self.copy}/lib", "-lleanrt",
+                  "-lgmp"]
+        self.assertEqual(link_search(tokens, self.copy),
+                         dict(paths=[f"{self.copy}/lib/lean", f"{self.copy}/lib"], sysroots=[str(self.copy)],
+                              gmp_flags=1))
+        # Lean's Linux release flags name -lgmp in both its internal and extra linker flags.
+        linux = tokens[:-1] + ["-Wl,-Bstatic", "-lgmp", "-lunwind", "-Wl,-Bdynamic", "-Wl,--as-needed", "-lgmp"]
+        self.assertEqual(link_search(linux, self.copy)["gmp_flags"], 2)
+        for extra in (["-L", "/usr/local/lib"], ["--sysroot", "/"], ["--sysroot=/opt/lean"]):
+            with self.subTest(extra=extra), self.assertRaisesRegex(BuildError, "outside the toolchain copy"):
+                link_search(tokens + extra, self.copy)
+        for other in ("/usr/lib/x86_64-linux-gnu/libgmp.a", "-l:libgmp.so.10", "-lgmpxx"):
+            with self.subTest(other=other), self.assertRaisesRegex(BuildError, "GMP only as -lgmp"):
+                link_search(tokens + [other], self.copy)
+        with self.assertRaisesRegex(BuildError, "GMP only as -lgmp"):
+            link_search(tokens[:-1], self.copy)
         with self.assertRaisesRegex(BuildError, "outside the toolchain copy"):
             link_search(["-lgmp"], self.copy)
 

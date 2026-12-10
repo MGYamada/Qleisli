@@ -8,10 +8,12 @@ import hashlib
 from pathlib import Path
 import re
 import tempfile
+import time
 import unittest
 
 from build_pinned_gmp import (ROOT, BuildError, build_environment, check_selection, configure_argv, load_baselines,
-                              parse_check_log, parse_config_log, parse_header, verify_receipt, verify_source)
+                              parse_check_log, parse_config_log, parse_header, run_step, verify_receipt,
+                              verify_source)
 
 ARM = "aarch64-apple-darwin"
 INTEL = "x86_64-apple-darwin"
@@ -52,7 +54,9 @@ class ReviewedTable(unittest.TestCase):
         targets = self.baselines["targets"]
         self.assertEqual(sorted(targets), [ARM, INTEL, LINUX])
         self.assertEqual(targets[ARM]["gmp_path"], ["arm64", "generic"])
-        self.assertEqual(targets[INTEL]["gmp_path"], ["x86_64/k8", "x86_64", "generic"])
+        # configure's x86_64/k8 code failed GMP's own tests on macOS, so Intel macOS uses core2.
+        self.assertEqual((targets[INTEL]["gmp_triple"], targets[INTEL]["gmp_path"]),
+                         ("core2-apple-darwin", ["x86_64/core2", "x86_64", "generic"]))
         self.assertEqual(targets[LINUX]["gmp_path"], ["x86_64/k8", "x86_64", "generic"])
         self.assertEqual({targets[name]["minimum_macos"] for name in (ARM, INTEL)}, {"15.0"})
         self.assertEqual((targets[LINUX]["os_release"], targets[LINUX]["glibc"]), ("ubuntu:24.04", "2.39"))
@@ -71,7 +75,7 @@ class ReviewedTable(unittest.TestCase):
 
     def test_configure_names_the_triple_for_both_build_and_host(self):
         argv = configure_argv(Path("/src"), self.baselines["targets"][INTEL], Path("/prefix"))
-        self.assertEqual(argv, ["/src/configure", "--build=x86_64-apple-darwin", "--host=x86_64-apple-darwin",
+        self.assertEqual(argv, ["/src/configure", "--build=core2-apple-darwin", "--host=core2-apple-darwin",
                                 "--disable-shared", "--enable-static", "--with-pic", "--prefix=/prefix"])
 
     def test_environment_refuses_ambient_compiler_settings_and_other_floors(self):
@@ -124,6 +128,20 @@ class ConfigureReadout(unittest.TestCase):
                 parse_check_log(broken)
 
 
+class BuildSteps(unittest.TestCase):
+    def test_a_hung_step_and_its_children_stop_at_the_limit(self):
+        with tempfile.TemporaryDirectory() as directory, open(Path(directory) / "log", "wb") as stream:
+            marker = Path(directory) / "child-survived"
+            command = ["/bin/sh", "-c", f"(sleep 3; touch {marker}) & wait"]
+            with self.assertRaisesRegex(BuildError, "did not finish within"):
+                run_step(command, directory, {"PATH": "/usr/bin:/bin"}, stream, 0.01, "log")
+            time.sleep(3.5)
+            self.assertFalse(marker.exists())
+            with self.assertRaisesRegex(BuildError, "failed; see log"):
+                run_step(["/bin/sh", "-c", "exit 2"], directory, {"PATH": "/usr/bin:/bin"}, stream, 1, "log")
+            run_step(["/bin/sh", "-c", "exit 0"], directory, {"PATH": "/usr/bin:/bin"}, stream, 1, "log")
+
+
 class Receipt(unittest.TestCase):
     def setUp(self):
         self.baselines = load_baselines()
@@ -138,7 +156,8 @@ class Receipt(unittest.TestCase):
         self.receipt = dict(
             format="qleisli.gmp-build", version=1, target=INTEL,
             source=dict(name=gmp["tarball"], sha256=gmp["sha256"], size=gmp["size"]),
-            configure=dict(host=INTEL, build=INTEL, path=["x86_64/k8", "x86_64", "generic"]),
+            configure=dict(host="core2-apple-darwin", build="core2-apple-darwin",
+                           path=["x86_64/core2", "x86_64", "generic"]),
             environment=dict(MACOSX_DEPLOYMENT_TARGET="15.0", ZERO_AR_DATE="1"),
             header=dict(sha256=digest("include/gmp.h"), version="6.3.0", limb_bits=64, nail_bits=0),
             library=dict(sha256=digest("lib/libgmp.a"), minimum_macos="15.0"),

@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import signal
 import subprocess
 import tarfile
 import tomllib
@@ -195,6 +196,19 @@ def check_selection(selected, header, entry):
     require(header["limb_bits"] == 64 and header["nail_bits"] == 0, "expected 64-bit limbs without nails")
 
 
+def run_step(command, directory, environment, stream, minutes, log):
+    """Run one build step in its own process group; a hung test fails the step instead of the job."""
+    process = subprocess.Popen(command, cwd=directory, env=environment, stdout=stream, stderr=subprocess.STDOUT,
+                               start_new_session=True)
+    try:
+        code = process.wait(timeout=minutes * 60)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        raise BuildError(f"{' '.join(command[:2])} did not finish within {minutes} minutes; see {log}") from None
+    require(code == 0, f"{' '.join(command[:2])} failed; see {log}")
+
+
 def build(target, tarball, work, baselines, *, environment=os.environ, jobs=None):
     entry = target_entry(baselines, target)
     require(host_target() == target, f"build the {target} archive on a native {target} host")
@@ -215,13 +229,12 @@ def build(target, tarball, work, baselines, *, environment=os.environ, jobs=None
     jobs = str(jobs or os.cpu_count() or 1)
     argv = configure_argv(source, entry, prefix)
     log = evidence / "gmp-build.log"
+    steps = ((argv, 15), (["make", f"-j{jobs}"], 30), (["make", f"-j{jobs}", "check"], 20), (["make", "install"], 10))
     with open(log, "wb") as stream:
-        for command in (argv, ["make", f"-j{jobs}"], ["make", f"-j{jobs}", "check"], ["make", "install"]):
+        for command, minutes in steps:
             stream.write(f"$ {' '.join(command)}\n".encode())
             stream.flush()
-            completed = subprocess.run(command, cwd=build_directory, env=environment,
-                                       stdout=stream, stderr=subprocess.STDOUT)
-            require(completed.returncode == 0, f"{Path(command[0]).name} failed; see {log}")
+            run_step(command, build_directory, environment, stream, minutes, log)
     selected = parse_config_log((build_directory / "config.log").read_text(errors="replace"))
     header_path, library = prefix / "include/gmp.h", prefix / "lib/libgmp.a"
     header = parse_header(header_path.read_text())
