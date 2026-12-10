@@ -1,10 +1,12 @@
 //! Small exact classical arithmetic for two-bit order-finding measurements.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
+/// Return 1 exactly when some bit of the five-bit word is 1.
 classical fn nonzero((a, b, c, d, e): (Bit, Bit, Bit, Bit, Bit)) -> Bit {
     not (not a and not b and not c and not d and not e)
 }
 
+/// Return yes when take is 1 and no when take is 0.
 fn select_word(take: Bit, yes: (Bit, Bit, Bit, Bit, Bit), no: (Bit, Bit, Bit, Bit, Bit))
         -> (Bit, Bit, Bit, Bit, Bit) {
     let (y0, y1, y2, y3, y4) = yes;
@@ -13,6 +15,7 @@ fn select_word(take: Bit, yes: (Bit, Bit, Bit, Bit, Bit), no: (Bit, Bit, Bit, Bi
         xor (take and (y3 xor n3)), n4 xor (take and (y4 xor n4)))
 }
 
+/// Add two five-bit words and a carry Bit. Return the five-bit sum and the carry out.
 fn add_with_carry(a: (Bit, Bit, Bit, Bit, Bit), b: (Bit, Bit, Bit, Bit, Bit), carry: Bit)
         -> ((Bit, Bit, Bit, Bit, Bit), Bit) {
     let (a0, a1, a2, a3, a4) = a;
@@ -35,12 +38,16 @@ fn add_with_carry(a: (Bit, Bit, Bit, Bit, Bit), b: (Bit, Bit, Bit, Bit, Bit), ca
     ((s0, s1, s2, s3, s4), c5)
 }
 
+/// Return a - b mod 32 and a Bit that is 1 exactly when a >= b.
 fn subtract(a: (Bit, Bit, Bit, Bit, Bit), b: (Bit, Bit, Bit, Bit, Bit))
         -> ((Bit, Bit, Bit, Bit, Bit), Bit) {
     let (b0, b1, b2, b3, b4) = b;
     add_with_carry(a, (not b0, not b1, not b2, not b3, not b4), 1)
 }
 
+/// Shift bit into the low end of remainder. Subtract divisor when the shifted
+/// value, including the bit shifted out, is at least divisor. Return the new
+/// remainder and that quotient Bit.
 fn divide_step(remainder: (Bit, Bit, Bit, Bit, Bit), bit: Bit, divisor: (Bit, Bit, Bit, Bit, Bit))
         -> ((Bit, Bit, Bit, Bit, Bit), Bit) {
     let (r0, r1, r2, r3, r4) = remainder;
@@ -50,6 +57,8 @@ fn divide_step(remainder: (Bit, Bit, Bit, Bit, Bit), bit: Bit, divisor: (Bit, Bi
     (select_word(take, reduced, shifted), take)
 }
 
+/// Divide by a nonzero divisor in five restoring steps, high bit first.
+/// Return the quotient and the remainder.
 fn quotient_remainder(dividend: (Bit, Bit, Bit, Bit, Bit), divisor: (Bit, Bit, Bit, Bit, Bit))
         -> ((Bit, Bit, Bit, Bit, Bit), (Bit, Bit, Bit, Bit, Bit)) {
     let (a0, a1, a2, a3, a4) = dividend;
@@ -61,6 +70,7 @@ fn quotient_remainder(dividend: (Bit, Bit, Bit, Bit, Bit), divisor: (Bit, Bit, B
     ((q0, q1, q2, q3, q4), remainder)
 }
 
+/// Return (a + b) mod modulus for residues a and b below modulus.
 fn add_mod(
         a: (Bit, Bit, Bit, Bit, Bit),
         b: (Bit, Bit, Bit, Bit, Bit),
@@ -78,6 +88,7 @@ pub unitary fn decode_le_bits((low, high): (Bit, Bit)) -> (Bit, Bit, Bit, Bit, B
     (low, high, 0, 0, 0)
 }
 
+/// Return candidate when it is at most bound, and zero otherwise.
 fn bounded(candidate: (Bit, Bit, Bit, Bit, Bit), bound: (Bit, Bit, Bit, Bit, Bit))
         -> (Bit, Bit, Bit, Bit, Bit) {
     let (_, fits) = subtract(bound, candidate);
@@ -115,6 +126,7 @@ pub unitary fn continued_fraction_candidates(
     }
 }
 
+/// Return the static n as a five-bit word.
 fn to_word[const n: Nat]() -> (Bit, Bit, Bit, Bit, Bit) requires n <= 31 {
     if static n >= 16 {
         let (a, b, c, d, _) = to_word[n - 16]();
@@ -143,22 +155,26 @@ fn to_word[const n: Nat]() -> (Bit, Bit, Bit, Bit, Bit) requires n <= 31 {
     }
 }
 
-fn doubled[const shifts: Nat](value: (Bit, Bit, Bit, Bit, Bit), modulus: (Bit, Bit, Bit, Bit, Bit))
-        -> (Bit, Bit, Bit, Bit, Bit) requires shifts <= 4 {
-    for static i in 0..shifts carry value = value {
-        let (r0, r1, r2, r3, carry) = value;
-        let shifted = (0, r0, r1, r2, r3);
-        let (reduced, enough) = subtract(shifted, modulus);
-        yield select_word(not (not carry and not enough), reduced, shifted);
-    }
+/// Return 2 * value mod modulus for a residue value below modulus.
+fn double_mod(value: (Bit, Bit, Bit, Bit, Bit), modulus: (Bit, Bit, Bit, Bit, Bit))
+        -> (Bit, Bit, Bit, Bit, Bit) {
+    let (r0, r1, r2, r3, carry) = value;
+    let shifted = (0, r0, r1, r2, r3);
+    let (reduced, enough) = subtract(shifted, modulus);
+    select_word(not (not carry and not enough), reduced, shifted)
 }
 
+/// Return multiplier * value mod modulus for a residue value below modulus.
+/// The static multiplier is split into powers of two.
 fn multiply_by[const multiplier: Nat](
         value: (Bit, Bit, Bit, Bit, Bit),
         modulus: (Bit, Bit, Bit, Bit, Bit)
 ) -> (Bit, Bit, Bit, Bit, Bit) requires multiplier <= 31 {
     if static multiplier >= 16 {
-        let term = doubled[4](value, modulus);
+        let term = double_mod(
+            double_mod(double_mod(double_mod(value, modulus), modulus), modulus),
+            modulus
+        );
         if static multiplier == 16 {
             term
         } else {
@@ -166,7 +182,7 @@ fn multiply_by[const multiplier: Nat](
         }
     } else {
         if static multiplier >= 8 {
-            let term = doubled[3](value, modulus);
+            let term = double_mod(double_mod(double_mod(value, modulus), modulus), modulus);
             if static multiplier == 8 {
                 term
             } else {
@@ -174,7 +190,7 @@ fn multiply_by[const multiplier: Nat](
             }
         } else {
             if static multiplier >= 4 {
-                let term = doubled[2](value, modulus);
+                let term = double_mod(double_mod(value, modulus), modulus);
                 if static multiplier == 4 {
                     term
                 } else {
@@ -182,7 +198,7 @@ fn multiply_by[const multiplier: Nat](
                 }
             } else {
                 if static multiplier >= 2 {
-                    let term = doubled[1](value, modulus);
+                    let term = double_mod(value, modulus);
                     if static multiplier == 2 {
                         term
                     } else {
@@ -200,6 +216,7 @@ fn multiply_by[const multiplier: Nat](
     }
 }
 
+/// Return dividend mod divisor for static operands as a five-bit word.
 fn constant_remainder[const dividend: Nat, const divisor: Nat]() -> (Bit, Bit, Bit, Bit, Bit)
         requires dividend <= 31,
         1 <= divisor,

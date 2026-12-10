@@ -155,6 +155,10 @@ development milestones from the scope of their evidence.
   admission and verify that refusing a gate preserves the accepted prefix (#278).
 - Add bounded classical word arithmetic and the checked Shor 21
   order-finding and factor recovery examples (#853).
+- Double residues in `std::classical` with an ordinary helper instead of
+  closed static calls in a generic body. Every project checks the module, and
+  it now costs no operation specializations and about 30,000 fewer work units.
+  Document its private helpers (#853).
 - Add the intermediate Shor lesson, checked Shor 15 readout, and a
   dedicated Reference part in the Book (#846).
 
