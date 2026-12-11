@@ -194,6 +194,8 @@ class CompatibilityMatrixTests(unittest.TestCase):
         self.assertEqual(report["legacy_kernel_sha256"], hashlib.sha256(self.legacy.read_bytes()).hexdigest())
         self.assertEqual((report["native_protocol"], report["wire_profile"]),
                          ("qleisli.native-result 4", "rinfty-sparse-v1"))
+        self.assertEqual(report["observed_read_profiles"],
+                         {LEGACY_VERSION: ["word_u64"], VERSION: ["word_u64", "wide_gmp"]})
         self.assertEqual(set(report["readers"]), {LEGACY_VERSION, VERSION})
         for product, wide in ((LEGACY_VERSION, ("limit",)), (VERSION, ("R_infty", "membership"))):
             reader = report["readers"][product]

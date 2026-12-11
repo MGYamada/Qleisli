@@ -14,6 +14,22 @@ development milestones from the scope of their evidence.
   leading positions reach it; `reduce_half_turn` can grow a negative value to
   `bit` bits, behind the exponent check. The VM-22 `ffi.rs` row is re-pinned
   as a reviewed source; VM-29 coverage is unchanged.
+- Check every paired host against a pinned v0.3.1 checker (#823, D14 and
+  D15). `packaging/legacy-kernels.toml` pins the published Linux and
+  `aarch64-apple-darwin` archives by their release digests. v0.3.1 published
+  no Intel macOS checker, so `scripts/legacy_kernel.py` rebuilds it from the
+  tagged commit with the pinned Lean toolchain, outside the paired deployment
+  floor, and requires a pinned checker digest, here that of the first hosted
+  rebuild on `macos-15-intel`. A rebuild of the `aarch64-apple-darwin` checker
+  reproduced the published binary byte for byte. The wide lanes and the
+  paired package rehearsals on all three hosts run the compatibility matrix
+  against that checker; a rehearsal binds the matrix to its receipt's
+  executable digests. The matrix report records
+  `observed_read_profiles`: the word reader alone for 0.3.1, and the word and
+  GMP readers for 0.3.2. The Intel rebuild is cached under its pinned digest;
+  a restored copy is used only if it matches the pin. Pull requests run
+  `wide-macos` on `aarch64-apple-darwin` alone; `main` pushes and manual runs
+  add the Intel lane, which takes about twice as long.
 - Bind VM-29 coverage per row to public structure (coverage format 3). A
   group row binds its VM-22 group record and its sources' paths and Rust
   public surfaces, constructors and capacities; a boundary row binds its

@@ -115,6 +115,10 @@
         ],
         [
           "python3",
+          "scripts/test_legacy_kernel.py"
+        ],
+        [
+          "python3",
           "scripts/test_refresh_current_proof_records.py"
         ],
         [

@@ -1,0 +1,63 @@
+name: Legacy v0.3.1 checker
+description: Obtain this runner's pinned v0.3.1 checker for the compatibility matrix (#823, D14 and D15)
+inputs:
+  target:
+    description: Native Rust target triple of this runner
+    required: true
+  directory:
+    description: Empty work directory for the release archive or the tag build
+    required: true
+  report:
+    description: Where to write the qleisli.legacy-kernel report
+    required: true
+outputs:
+  checker:
+    description: The v0.3.1 checker, matching its pinned digest
+    value: ${{ steps.prepare.outputs.checker }}
+  sha256:
+    description: The checker's SHA-256
+    value: ${{ steps.prepare.outputs.sha256 }}
+  cache:
+    description: hit, miss or stale for a pinned tag build; empty otherwise
+    value: ${{ steps.prepare.outputs.cache }}
+runs:
+  using: composite
+  steps:
+    - name: Plan the v0.3.1 checker route
+      id: plan
+      shell: bash
+      env:
+        LEGACY_TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        key="$(python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --plan | jq -r '.cache_key // ""')"
+        printf 'cache-key=%s\ncache=%s\n' "$key" "$RUNNER_TEMP/legacy-kernel-cache" >> "$GITHUB_OUTPUT"
+    # Only a pinned tag build is cached, by its pinned digest. The restored file is a
+    # candidate: legacy_kernel.py uses it only if it matches the pin and rebuilds otherwise.
+    - name: Restore the tag-built checker
+      if: steps.plan.outputs.cache-key != ''
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ steps.plan.outputs.cache }}
+        key: ${{ steps.plan.outputs.cache-key }}
+    - name: Fetch or rebuild the pinned v0.3.1 checker
+      id: prepare
+      shell: bash
+      env:
+        LEGACY_TARGET: ${{ inputs.target }}
+        LEGACY_DIRECTORY: ${{ inputs.directory }}
+        LEGACY_REPORT: ${{ inputs.report }}
+        LEGACY_CACHED: ${{ steps.plan.outputs.cache-key != '' && format('{0}/qleisli-kernel', steps.plan.outputs.cache) || '' }}
+      run: |
+        set -euo pipefail
+        python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --work "$LEGACY_DIRECTORY" \
+          ${LEGACY_CACHED:+--cached "$LEGACY_CACHED"} > "$LEGACY_REPORT" \
+          || { tail -80 "$LEGACY_DIRECTORY/lake-build.log" 2>/dev/null; exit 1; }
+        printf 'checker=%s\nsha256=%s\ncache=%s\n' "$(jq -er .checker "$LEGACY_REPORT")" \
+          "$(jq -er .checker_sha256 "$LEGACY_REPORT")" "$(jq -r '.cache // ""' "$LEGACY_REPORT")" >> "$GITHUB_OUTPUT"
+    - name: Cache the tag-built checker
+      if: steps.plan.outputs.cache-key != '' && steps.prepare.outputs.cache != 'hit'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ steps.plan.outputs.cache }}
+        key: ${{ steps.plan.outputs.cache-key }}

@@ -289,8 +289,14 @@ def compatibility_probes(payload, kernel, legacy, work, execute):
         wide = compatibility_reply(reader, membership_request(REFLECTED, product), product, expected_wide, execute)
         readers[product] = dict(retained=retained, r3_domain_refusal=r3_refusal, reflected_phase=wide,
                                 wrong_product=wrong_version)
+    # What each reader was seen to admit: every retained word wire, and the wide key only in 0.3.2.
+    observed = {product: ["word_u64", *(["wide_gmp"] if reader["reflected_phase"]["response"]["claim"]
+                                        == "coefficient-checked" else [])]
+                for product, reader in readers.items()}
+    require(observed == {LEGACY_VERSION: ["word_u64"], VERSION: ["word_u64", "wide_gmp"]},
+            f"unexpected observed read profiles: {observed}")
     return dict(legacy_kernel_sha256=file_digest(legacy), native_protocol="qleisli.native-result 4",
-                wire_profile="rinfty-sparse-v1", readers=readers,
+                wire_profile="rinfty-sparse-v1", observed_read_profiles=observed, readers=readers,
                 mixed_checker=mixed_checker_refusals(payload, legacy, work, execute))
 
 
