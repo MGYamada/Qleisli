@@ -24,6 +24,10 @@ on:
         description: SHA-256 of the reviewed GitHub Actions ZIP
         required: true
         type: string
+      verify_installed:
+        description: Install the stapled Intel rehearsal and verify native first use
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -59,8 +63,13 @@ jobs:
           UNSIGNED_ATTEMPT: ${{ inputs.unsigned_attempt }}
           TARGET: ${{ inputs.target }}
           ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+          VERIFY_INSTALLED: ${{ inputs.verify_installed }}
         run: |
           test "$GITHUB_RUN_ATTEMPT" = 1
+          if [[ "$VERIFY_INSTALLED" == true && "$TARGET" != x86_64-apple-darwin ]]; then
+            echo "The hosted installation rehearsal requires the Intel target." >&2
+            exit 1
+          fi
           [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"
           evidence="$(python3 scripts/stage_github_macos_signing_input.py select \
@@ -149,6 +158,22 @@ jobs:
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: python3 scripts/github_macos_signing_rehearsal.py notarize --work "$RUNNER_TEMP/macos-signed-rehearsal"
+      - name: Install the stapled Intel package and verify first use
+        if: inputs.verify_installed && inputs.target == 'x86_64-apple-darwin'
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/macos-signed-rehearsal"
+          receipt="$work/receipts/stapled-product.json"
+          test "$(jq -er .route.target "$receipt")" = x86_64-apple-darwin
+          python3 scripts/notarize_macos_package.py verify-installed --install-rehearsal \
+            --archive "$work/stapled-rehearsal.pkg" \
+            --sha256 "$(jq -er .archive.sha256 "$receipt")" \
+            --team "$(jq -er .route.team "$receipt")" --target x86_64-apple-darwin \
+            --minimum-macos "$(jq -er .route.minimum_macos "$receipt")" \
+            > "$work/native-installation.json"
+          mv "$work/native-installation.json" "$work/receipts/native-installation.json"
+          printf 'Verified the stapled package installation and first use on native Intel macOS.\n' \
+            >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the signing and Apple submission receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

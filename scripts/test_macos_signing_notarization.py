@@ -6,6 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 from hashlib import sha256
 import json
 from pathlib import Path
+import plistlib
 import subprocess
 import tempfile
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from build_pinned_gmp import load_baselines
 
 from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool, temporary_credentials
 from check_ratification_packet import PacketError
-from notarize_macos_package import finish, load_submission, route, submit
+from notarize_macos_package import finish, load_submission, route, submit, verify_installation
 from rehearse_macos_pkg import CHECKER, CLI
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
 from stage_github_macos_signing_input import API, read_component, read_gmp, select_artifact
@@ -108,6 +109,72 @@ class NotarizationTests(unittest.TestCase):
                 submit(self.args)
             apple.assert_not_called()
         self.assertFalse(self.args.submission.exists())
+
+
+class InstallationTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        archive = root / "stapled.pkg"
+        archive.write_bytes(b"stapled package")
+        self.args = SimpleNamespace(archive=archive, sha256=identity_of(archive)["sha256"],
+                                    target="x86_64-apple-darwin", minimum_macos="15.0",
+                                    team=TEAM, install_rehearsal=True)
+        self.product = dict(component=dict(identifier="io.github.mgyamada.qleisli.rehearsal.x86-64",
+                                           version="0.3.2"),
+                            install_location="/Library/Qleisli-Rehearsal/0.3.2",
+                            payload={CLI: {"sha256": "0" * 64}, CHECKER: {"sha256": "1" * 64}})
+        self.enterContext(patch("notarize_macos_package.require_native_target"))
+        self.enterContext(patch.object(Path, "resolve", autospec=True, side_effect=lambda path, **_: path))
+        self.enterContext(patch("notarize_macos_package.os.path.lexists", return_value=False))
+
+    def test_installer_uses_the_same_snapshot_after_checks_and_runs_first_use(self):
+        commands = []
+        observations = {"bell": {"check": {"outcome": "ok"}}}
+
+        def installer(*command, **_):
+            commands.append(command[0])
+            if command[0] == "/usr/bin/sudo":
+                self.assertEqual(command[1:4], ("-n", "/usr/sbin/installer", "-pkg"))
+                self.assertEqual(command[4], checked.call_args.args[0])
+                self.assertEqual(identity_of(command[4])["sha256"], self.args.sha256)
+                self.assertEqual(command[5:], ("-target", "/"))
+            if command[1:2] == ("--pkg-info-plist",):
+                return plistlib.dumps({"pkg-version": "0.3.2", "volume": "/",
+                                       "install-location": self.product["install_location"]})
+            return b""
+
+        def check_product(*_):
+            commands.append("checked-product")
+            return self.product, None
+
+        def require_first_use(_):
+            commands.append("first-use")
+            return observations
+
+        with patch("notarize_macos_package.run", side_effect=installer), \
+                patch("notarize_macos_package.verify_gatekeeper", side_effect=lambda _: commands.append("Gatekeeper")), \
+                patch("notarize_macos_package.checked_product", side_effect=check_product) as checked, \
+                patch("notarize_macos_package.inventory", return_value=self.product["payload"]), \
+                patch("notarize_macos_package.first_use", side_effect=require_first_use), \
+                patch("notarize_macos_package.check_wide_phase", return_value={"checked": True}):
+            result = verify_installation(self.args)
+        self.assertEqual(commands, ["/usr/bin/xcrun", "Gatekeeper", "checked-product",
+                                    "/usr/sbin/pkgutil", "/usr/bin/sudo", "/usr/sbin/pkgutil",
+                                    "first-use", "/usr/bin/sw_vers"])
+        self.assertEqual(result["first_use"], observations)
+        self.assertTrue(result["wide_phase"]["checked"])
+
+    def test_existing_receipt_and_other_package_routes_refuse_automatic_installation(self):
+        existing = self.product["component"]["identifier"].encode()
+        with patch("notarize_macos_package.run", return_value=existing + b"\n") as commands, \
+                patch("notarize_macos_package.verify_gatekeeper"), \
+                patch("notarize_macos_package.checked_product", return_value=(self.product, None)):
+            with self.assertRaisesRegex(PacketError, "package receipt already exists"):
+                verify_installation(self.args)
+            self.product["install_location"] = "/Library/Qleisli/0.3.2"
+            with self.assertRaisesRegex(PacketError, "requires the isolated Intel rehearsal package"):
+                verify_installation(self.args)
+        self.assertNotIn("/usr/bin/sudo", [call.args[0] for call in commands.call_args_list])
 
 
 class SigningTests(unittest.TestCase):
