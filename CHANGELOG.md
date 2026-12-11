@@ -12,7 +12,8 @@ development milestones from the scope of their evidence.
   the v0.3.1 proof record. Replace the unsigned matrix with separate manual
   Ubuntu, Apple Silicon and Intel workflows. Check the repaired AC5 lock
   before the paired build and link the Lean benchmark with the same pinned
-  GMP as the package.
+  GMP as the package. The Lean conformance fixture checks direct wide membership
+  on both sides of the word limit.
 
 - Include wide R∞ phase support in the ordinary Qleisli CLI. The source and
   packaged builds use one execution path and submit wide adjoints to the
