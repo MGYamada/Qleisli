@@ -79,6 +79,7 @@ class SourceChecksTests(unittest.TestCase):
             'test_build_pinned_gmp', 'test_build_paired_native',
             'test_check_gmp_boundary', 'check_gmp_boundary', 'test_check_rinf_limits', 'check_rinf_limits',
             'test_check_wide_phase_cross', 'test_check_wide_dependencies', 'test_check_wide_differential',
+            'test_legacy_kernel',
             'test_refresh_current_proof_records', 'test_check_release_ready',
             'test_measure_ci', 'test_run_native_ci', 'test_native_driver_bundle', 'test_package_lean_kernel',
             'test_archive_lean_kernel', 'test_run_kernel_tests')]

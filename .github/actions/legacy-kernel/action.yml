@@ -1,0 +1,35 @@
+name: Legacy v0.3.1 checker
+description: Obtain this runner's pinned v0.3.1 checker for the compatibility matrix (#823, D14 and D15)
+inputs:
+  target:
+    description: Native Rust target triple of this runner
+    required: true
+  directory:
+    description: Empty work directory for the release archive or the tag build
+    required: true
+  report:
+    description: Where to write the qleisli.legacy-kernel report
+    required: true
+outputs:
+  checker:
+    description: The v0.3.1 checker, matching its pinned digest
+    value: ${{ steps.prepare.outputs.checker }}
+  sha256:
+    description: The checker's SHA-256
+    value: ${{ steps.prepare.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: Fetch or rebuild the pinned v0.3.1 checker
+      id: prepare
+      shell: bash
+      env:
+        LEGACY_TARGET: ${{ inputs.target }}
+        LEGACY_DIRECTORY: ${{ inputs.directory }}
+        LEGACY_REPORT: ${{ inputs.report }}
+      run: |
+        set -euo pipefail
+        python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --work "$LEGACY_DIRECTORY" > "$LEGACY_REPORT" \
+          || { tail -80 "$LEGACY_DIRECTORY/lake-build.log" 2>/dev/null; exit 1; }
+        printf 'checker=%s\nsha256=%s\n' "$(jq -er .checker "$LEGACY_REPORT")" \
+          "$(jq -er .checker_sha256 "$LEGACY_REPORT")" >> "$GITHUB_OUTPUT"

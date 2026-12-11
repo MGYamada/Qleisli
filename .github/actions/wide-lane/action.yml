@@ -7,12 +7,6 @@ inputs:
   valgrind:
     description: Also run the GMP crate tests under Valgrind ('true' on Linux)
     default: 'false'
-  legacy-archive:
-    description: Published v0.3.1 checker archive for this target; empty where none was published
-    default: ''
-  legacy-archive-sha256:
-    description: The release SHA-256 of that archive
-    default: ''
 runs:
   using: composite
   steps:
@@ -23,7 +17,7 @@ runs:
       run: |
         set -euo pipefail
         wide="$RUNNER_TEMP/wide-lane"
-        mkdir -p "$wide"/{build,evidence,stage/bin,legacy}
+        mkdir -p "$wide"/{build,evidence,stage/bin}
         {
           printf 'QLEISLI_WIDE=%s\n' "$wide"
           printf 'QLEISLI_GMP_PREFIX=%s\n' "$wide/gmp-install"
@@ -156,32 +150,22 @@ runs:
           --example wire_tool --target-dir "$QLEISLI_WIDE/build/crates"
         python3 scripts/check_wide_phase_cross.py --tool "$QLEISLI_WIDE/build/crates/release/examples/wire_tool" \
           --checker "$QLEISLI_WIDE/stage/bin/qleisli-kernel" > "$QLEISLI_WIDE/evidence/wide-phase-cross.json"
-    - name: Check the staged payload, against the published v0.3.1 checker where one exists
+    - id: legacy
+      uses: ./.github/actions/legacy-kernel
+      with:
+        target: ${{ inputs.target }}
+        directory: ${{ env.QLEISLI_WIDE }}/legacy
+        report: ${{ env.QLEISLI_WIDE }}/evidence/legacy-kernel.json
+    - name: Check the staged payload against the pinned v0.3.1 checker
       shell: bash
       env:
-        LEGACY_KERNEL_ARCHIVE: ${{ inputs.legacy-archive }}
-        LEGACY_KERNEL_ARCHIVE_SHA256: ${{ inputs.legacy-archive-sha256 }}
+        LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}
+        LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}
       run: |
         set -euo pipefail
         digest() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
-        legacy=()
-        if [[ -n $LEGACY_KERNEL_ARCHIVE ]]; then
-          archive="$QLEISLI_WIDE/legacy/$LEGACY_KERNEL_ARCHIVE"
-          curl --disable --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
-            --max-filesize 100000000 --output "$archive" \
-            "https://github.com/MGYamada/Qleisli/releases/download/v0.3.1/$LEGACY_KERNEL_ARCHIVE"
-          test "$(digest "$archive")" = "$LEGACY_KERNEL_ARCHIVE_SHA256"
-          mkdir "$QLEISLI_WIDE/legacy/extract"
-          tar -xzf "$archive" -C "$QLEISLI_WIDE/legacy/extract"
-          find "$QLEISLI_WIDE/legacy/extract" -type f -name qleisli-kernel > "$QLEISLI_WIDE/legacy/checkers.txt"
-          if [[ $(wc -l < "$QLEISLI_WIDE/legacy/checkers.txt") -ne 1 ]]; then
-            echo "Expected one qleisli-kernel in $LEGACY_KERNEL_ARCHIVE" >&2
-            exit 1
-          fi
-          checker="$(cat "$QLEISLI_WIDE/legacy/checkers.txt")"
-          legacy=(--legacy-kernel "$checker" --legacy-kernel-sha256 "$(digest "$checker")")
-        fi
         python3 scripts/check_v032_wide_package.py --payload "$QLEISLI_WIDE/stage" \
           --cli-sha256 "$(digest "$QLEISLI_WIDE/stage/bin/qleisli")" \
           --kernel-sha256 "$(digest "$QLEISLI_WIDE/stage/bin/qleisli-kernel")" \
-          ${legacy[@]+"${legacy[@]}"} > "$QLEISLI_WIDE/evidence/wide-package.json"
+          --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
+          > "$QLEISLI_WIDE/evidence/wide-package.json"
