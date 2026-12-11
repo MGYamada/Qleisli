@@ -61,7 +61,7 @@ class CIActions(unittest.TestCase):
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
-                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml'])
+                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml', 'paired-package-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -71,8 +71,6 @@ class CIActions(unittest.TestCase):
         self.assertIn('--smoke', job('changes'))
         self.assertNotIn('continue-on-error:', workflow)
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
-        jobs.remove('paired-package-rehearsal')
-        jobs.remove('aeneas-word-replay')
         self.assertEqual(len(jobs), 10)
         paths = {}
         checks = set()
@@ -249,37 +247,18 @@ printf 'unreviewed archive' > "$2"
                 self.assertIn('/evidence/', text.split('uses: actions/upload-artifact@')[1])
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
-        block = job('paired-package-rehearsal')
-        self.assertIn(
-            "    if: >-\n"
-            "      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&\n"
-            "      inputs.paired_rehearsal_commit != ''\n",
-            block,
-        )
+        workflow = (ROOT / '.github/workflows/paired-package-rehearsal.yml').read_text()
+        header, block = workflow.split('\njobs:\n', 1)
+        triggers = header.split('\non:\n', 1)[1].split('\n\n', 1)[0]
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', triggers), ['workflow_dispatch'])
+        self.assertIn('      paired_rehearsal_commit:\n', triggers)
+        self.assertIn('        required: true', triggers.splitlines())
+        self.assertIn("    if: github.repository == 'MGYamada/Qleisli'\n", block)
         self.assertIn('run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"', block)
         self.assertEqual(re.findall(r'(?m)^          - os: (.+)$', block),
                          ['ubuntu-24.04', 'macos-15', 'macos-15-intel'])
         for name in ('linux', 'macos'):
             self.assertLess(block.index('run: test'), block.index(f'uses: ./.github/actions/{name}-paired-rehearsal'))
-
-    def test_aeneas_word_replay_runs_only_on_the_requested_commit(self):
-        block = job('aeneas-word-replay')
-        self.assertIn(
-            "    if: >-\n"
-            "      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&\n"
-            "      inputs.aeneas_word_replay_commit != ''\n",
-            block,
-        )
-        self.assertIn('    runs-on: ubuntu-24.04\n', block)
-        self.assertIn('EXPECTED_COMMIT: ${{ inputs.aeneas_word_replay_commit }}', block)
-        verify = block.index('run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"')
-        replay = block.index('research/rinf-scalar-proof/run-local.sh')
-        self.assertLess(verify, replay)
-        self.assertLess(replay, block.index('uses: actions/upload-artifact@'))
-        self.assertIn('if-no-files-found: error', block)
-        self.assertIn('    timeout-minutes: 45\n', block)
-        self.assertIn('          persist-credentials: false\n', block)
-        self.assertNotRegex(block, r'(?m)^      (- |  )if:')  # A failed replay cannot publish a receipt.
 
     def test_ordinary_support_audit_binds_a_fresh_checker_and_keeps_evidence(self):
         block = job('check-qleisli')

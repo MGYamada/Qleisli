@@ -818,7 +818,7 @@ handle. The first byte of the original payload is a tag:
 | Tag | Original | Checks | Reply fields |
 | ---: | --- | --- | --- |
 | 0 | `[0, wire]` | R₃ membership with the word reader | `R_3 membership` |
-| 1 | `[1, wire]` | R∞ membership: the word reader, then the wide reader after a word capacity refusal | `R_infty membership` |
+| 1 | `[1, wire]` | R∞ membership via the wide reader | `R_infty membership` |
 | 2 | `[2, u32 LE source length, R₃ wire, R∞ wire]` | Canonical R₃ inclusion into R∞: equal canonical terms | `R_infty R_3-inclusion` |
 | 3 | `[3, inverse, u32 LE j, u32 LE k, proposal]` | The `phase-computation` obligation for `phase[j,k]`, or its adjoint when `inverse` is 1 | `R_infty phase-computation` |
 

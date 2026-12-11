@@ -64,8 +64,7 @@ class ReviewedTable(unittest.TestCase):
                          "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898")
 
     def test_runners_match_the_rehearsal_and_signing_workflows(self):
-        ci = (ROOT / ".github/workflows/ci.yml").read_text()
-        rehearsal = ci.split("\n  paired-package-rehearsal:\n", 1)[1].split("\n  aeneas-word-replay:\n", 1)[0]
+        rehearsal = (ROOT / ".github/workflows/paired-package-rehearsal.yml").read_text()
         matrix = dict((target, os) for os, target in
                       re.findall(r"(?m)^          - os: (\S+)\n            target: (\S+)$", rehearsal))
         self.assertEqual(matrix, {name: entry["runner"] for name, entry in self.baselines["targets"].items()})

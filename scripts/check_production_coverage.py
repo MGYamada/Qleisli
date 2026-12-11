@@ -2328,27 +2328,29 @@ PATHS['coefficient-membership'] = path_rule(
     ], [ROUTES['coefficient-paradigm'],
         ('tests/rinf_scalar.rs', 'native_coefficient_inclusion_binds_both_exact_operands')])
 
-# R_infty membership (tag 1) runs the word reader first and the wide reader only after its
-# capacity refusal (#823 D5).
+# R_infty membership (tag 1) uses the wide reader and retains every valid legacy member.
 PATHS['rinf-membership-wide'] = path_rule(
     'lean-component', 'coefficient-paradigm', '--coefficient-check', [
         ('src/interchange/native/coefficient.rs', ['pub fn check_coefficient(']),
         ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean', [
-            'admitRInfinity wire', 'theorem read_rInfinity_word ', 'theorem read_rInfinity_refusal ']),
+            'return .wideAdmission wire (← (admitRInfinity wire).mapError scalarError)']),
         ('lean-kernel/QleisliKernel/CoefficientParadigm.lean', [
             'def admitRInfinity ', 'match decoded : Wide.decodeWideBytes wire with',
-            'theorem admitRInfinity_retained ', 'theorem admitRInfinity_refusal ']),
+            'theorem admitRInfinity_retained ', 'theorem admitRInfinity_complete ']),
         ('lean-kernel/QleisliKernel/RInfScalar.lean', [
             'def decodeWideBytes ', 'theorem decodeWideBytes_eq_decodeBytes ',
             'theorem decodeBytes_capacity_of_wide ', 'theorem decodeWideBytes_eq_ok_iff ']),
-    ], [('tests/rinf_scalar.rs', 'native_wide_rinf_membership_escalates_only_on_word_capacity'),
+    ], [('tests/rinf_scalar.rs', 'native_rinf_membership_uses_the_wide_profile_directly'),
         ('tests/rinf_scalar.rs', 'native_r3_and_inclusion_keep_the_word_limit_for_wide_keys')])
 
 # Tag 3 is the check-only phase-computation obligation under the existing phase meaning
-# (#823 D2, D17). The compiler sends it before executing wide adjoints.
+# (#823 D2, D17). The compiler sends it before executing R_infty phases.
 PATHS['phase-computation'] = path_rule(
     'lean-component', 'coefficient-paradigm', '--coefficient-check', [
         ('src/interchange/native/coefficient.rs', ['pub(crate) fn check_phase_computation(']),
+        ('src/interchange/hierarchical/execution.rs', [
+            'work.paradigm == Some(CoefficientParadigm::RInfinity)', 'fn check_exact_phase(',
+            'checker.check_phase_computation(numerator, exponent, inverse, &wire)?']),
         ('lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean', [
             'def readPhase ', 'if input.original[0]! == 3 then runPhase input.original',
             '"phase-computation"', 'theorem phaseComputation_exact ']),
@@ -2440,26 +2442,27 @@ PATHS['hierarchy-openqasm-realization'] = path_rule(
         ('tests/selected_source_cli.rs',
          'selected_openqasm_target_checks_exact_action_and_the_actual_target_costs')])
 
-# Only R_infty membership selects the wide fallback (#823 D3). C1 and C3 cannot be restated
+# R_infty membership selects the metered wide arithmetic. C1 and C3 cannot be restated
 # outside their module (private readLeaf and compose), so their statement text is bound here.
 PATHS['rinf-control-wide'] = path_rule(
     'native-hierarchy-check', 'hierarchy-coefficient', '--hierarchy-coefficient-check', [
         ('lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean', [
-            'def Obligation.arithmetic ', '| .membership .rInfinity => .wideFallback',
+            'def Obligation.arithmetic ', '| .membership .rInfinity => .wide',
             'input.graph true obligation.arithmetic']),
         ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [
             'native (core.extra sparseCoefficients arithmetic)']),
         ('lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean', [
-            'inductive Arithmetic ', 'if isCapacity word then do',
-            'exactWork (Exact.charge (surcharge ()))', '(fun _ => productSurcharge left right)',
-            '(fun _ => conjugateSurcharge value.val.terms)', 'theorem wideFallback_retains_word ',
+            'inductive Arithmetic ', 'else RInfScalar.Wide.checkedMul a b',
+            'exactWork (Exact.charge (productSurcharge left right))',
+            'exactWork (Exact.charge (conjugateSurcharge value.val.terms))',
+            'checked (RInfScalar.Wide.checkedConj value.val)',
             'theorem compose_reference ', 'theorem check_bound {arithmetic : Arithmetic}',
             '(evaluate (evaluation arithmetic) (readLeaf leaf) artifact Limits.maxDepth request.root)',
             'referenceEntry left right (index / right.cols) (index % right.cols) arithmetic']),
         ('lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean', [
             'def reflectionWork ', 'def phaseProductWork ']),
     ], [('tests/selected_source_cli.rs',
-         'selected_rinf_control_falls_back_to_wide_keys_only_for_membership'),
+         'selected_rinf_control_uses_wide_keys_for_membership'),
         ('tests/rinf_scalar.rs', 'native_rinf_control_wide_step_reaches_the_later_view_comparison'),
         ('tests/rinf_scalar.rs', 'native_large_phases_require_the_explicit_sparse_scope')])
 

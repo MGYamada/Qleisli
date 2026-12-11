@@ -21,12 +21,10 @@ Run from a Qleisli checkout with committed production sources.
 bash research/rinf-scalar-proof/check.sh
 ```
 
-On Linux x86_64, `bash scripts/validate_local.sh scalar` prepares the pinned
-tools, verifies the Aeneas archive digest and runs the experiment locally.
-To replay `run-local.sh` on a hosted Ubuntu 24.04 runner, dispatch `ci.yml`
-from a ref whose head is the commit, with `aeneas_word_replay_commit` set to its
-full ID.
-The hosted kernel check exercises the Mathlib-free production scalar.
+The Linux x86_64 replay tools and instructions here document the fixed-width
+proof record for v0.3.1. Reproduce it from the [archived source at the reviewed
+commit](https://github.com/MGYamada/Qleisli/tree/7f284d30d9a660ef9c01648fa655bfc7b5aae7db/research/rinf-scalar-proof).
+The current hosted kernel check exercises the Mathlib-free production scalar.
 
 The script records the checkout, source blob IDs and tool versions. It extracts
 the production Rust `exact_scalar` module, including the public `checked_add`

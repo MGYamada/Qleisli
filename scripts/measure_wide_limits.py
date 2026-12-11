@@ -4,8 +4,8 @@
 Each workload sits at a limit of the provisional wide profile, and at one step past it:
 
 - the largest one-term wire (256 KiB of dense digits at the exponent limit) and
-  one byte more, through the checker's R∞ membership frame (tag 1), which reads
-  wide only after the word reader refuses with capacity;
+  one byte more, through the checker's R∞ membership frame (tag 1), using the
+  canonical wide reader;
 - the adjoint of phase[1, k] at the largest k whose reflected key fits the wire,
   and at k + 1, through the phase-computation frame (tag 3);
 - the CLI's selected `check` of a controlled adjoint at both exponents, which

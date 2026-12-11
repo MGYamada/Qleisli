@@ -16,12 +16,6 @@ on:
       pages_release:
         description: Promote an already qualified site on main (RUN_ID:ATTEMPT)
         type: string
-      paired_rehearsal_commit:
-        description: Rehearse the unsigned Linux and macOS packages at this exact commit
-        type: string
-      aeneas_word_replay_commit:
-        description: Replay the Aeneas word extraction on Linux x86_64 at this exact commit
-        type: string
 
 permissions:
   contents: read
@@ -324,90 +318,6 @@ jobs:
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
             ${{ runner.temp }}/native-runtime/phase-execution.json
-          if-no-files-found: error
-
-  paired-package-rehearsal:
-    if: >-
-      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&
-      inputs.paired_rehearsal_commit != ''
-    name: Rehearse unsigned package (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
-    # The Intel host also rebuilds its v0.3.1 checker from the tag (D15).
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-          - os: macos-15
-            target: aarch64-apple-darwin
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Verify the selected source commit
-        env:
-          EXPECTED_COMMIT: ${{ inputs.paired_rehearsal_commit }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
-        shell: bash
-      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
-        with:
-          lake-package-directory: lean-kernel
-          auto-config: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'false'
-          build: 'false'
-          test: 'false'
-      - if: runner.os == 'Linux'
-        uses: ./.github/actions/linux-paired-rehearsal
-      - if: runner.os == 'macOS'
-        uses: ./.github/actions/macos-paired-rehearsal
-        with:
-          target: ${{ matrix.target }}
-
-  aeneas-word-replay:
-    if: >-
-      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&
-      inputs.aeneas_word_replay_commit != ''
-    name: Replay the Aeneas word extraction
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Verify the selected source commit
-        env:
-          EXPECTED_COMMIT: ${{ inputs.aeneas_word_replay_commit }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
-        shell: bash
-      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
-        with:
-          lake-package-directory: lean-kernel
-          auto-config: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'false'
-          build: 'false'
-          test: 'false'
-      - uses: ./.github/actions/pinned-gmp
-        with:
-          target: x86_64-unknown-linux-gnu
-          directory: ${{ runner.temp }}/compiler-gmp
-      - name: Replay the pinned Charon and Aeneas word extraction and proofs
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/aeneas-word-replay"
-          bash research/rinf-scalar-proof/run-local.sh 2>&1 | tee "$RUNNER_TEMP/aeneas-word-replay/replay.log"
-      - name: Retain the replay receipt
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: aeneas-word-replay-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/aeneas-word-replay/
           if-no-files-found: error
 
   deploy-pages:

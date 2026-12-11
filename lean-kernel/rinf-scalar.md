@@ -50,7 +50,7 @@ to the recomputed terms, so an accepted proposal is the exact encoding. Lean
 also proves that the exact encoding is accepted when it fits in 256 KiB. The
 coefficient check uses this library for R∞ membership (tag 1) and for the
 phase-computation obligation (tag 3). The R∞ control check uses its arithmetic
-after a word capacity refusal. [Native coefficient admission](#native-coefficient-admission)
+in the wide profile. [Native coefficient admission](#native-coefficient-admission)
 states these contracts. The lean-kernel CI check runs the
 [wide conformance fixture](../tests/fixtures/rinf_scalar/WideConformance.lean).
 [#823](https://github.com/MGYamada/Qleisli/issues/823)
@@ -264,8 +264,8 @@ multiplication model uses the coordinate indices and sign rules of Rust
 `Exact::mul`. Evaluation injectivity connects the legacy operations to
 successful production Lean operations on canonical terms in the four-phase basis.
 
-The Rust extraction experiment uses the actual Cargo library with its locked
-default features and extracts its `exact_scalar` module. Aeneas
+The v0.3.1 Rust extraction record used the Cargo library with its locked
+default features and extracted its `exact_scalar` module. Aeneas
 `nightly-2026.11.08-c5eb4a2` pins Charon commit
 `8cae8fd1905946de61147a65ecdd7122cc6b491b`. Charon uses Rust
 `nightly-2026-09-17`. The Aeneas proof environment and the production
@@ -286,8 +286,8 @@ from each other's output throughout the common executable profile. The
 Rust decimal field proofs cover writing, reading and typed field refusals.
 [Proof and reproduction](../research/rinf-scalar-proof/README.md).
 
-The extraction workflow records the checked commit, build configuration,
-and tool versions. The experiment checks the behavior of the extracted Rust
+The archived extraction record identifies the checked commit, build
+configuration and tool versions. The experiment checks the behavior of the extracted Rust
 functions and the compiled Lean scalar at this scope. The verification owner and checked
 operation coverage are recorded in #339. The type-level
 equivalence preserves and reflects the canonical terms and complex
@@ -329,23 +329,15 @@ request checks. [Issue #309](https://github.com/MGYamada/Qleisli/issues/309)
 
 ### Wide R∞ membership
 
-R∞ membership (tag 1) runs the word check first. Only when the word reader
-refuses with the capacity error does `admitRInfinity` run `decodeWideBytes`.
-`admitRInfinity_retained` and `admitRInfinity_refusal` keep every other word
-decision, and `read_rInfinity_word` and `read_rInfinity_refusal` state the same
-for the tag-1 reader. A wide member records that word refusal. Its reply
-fields stay `R_infty membership`, and it is charged the same original size.
-Only a wire that v0.3.1 refused with `limit` can change outcome (#823 D5). It
-is accepted when it is a canonical encoding within the wire limits, and
-otherwise the wide reader refuses it with `format` or `limit`.
-`admitRInfinity_complete` and `admitRInfinity_scalar` state that tag 1 admits
-exactly the wires `decodeWideBytes` accepts, each with that decoder's scalar. The key
-`18446744073709551616` of [even-wide-key.wire](../tests/fixtures/rinf_scalar/refusals/even-wide-key.wire)
-is now refused with `format` instead of `limit`, because an even nonzero key
-is not a valid phase. [section-2-counterexample.wire](../tests/fixtures/rinf_scalar/refusals/section-2-counterexample.wire)
-keeps `format`: the word reader refuses its even first row before it reads the
-second row, whose exponent is above 1,000,000. R₃ membership and both
-operands of R₃ inclusion keep the word reader and its `limit` refusal.
+R∞ membership (tag 1) calls `decodeWideBytes` directly.
+`admitRInfinity_complete` binds each accepted message to the decoded scalar.
+The equality theorem `decodeWideBytes_eq_decodeBytes` preserves every legacy
+result outside the word reader's capacity refusal. The reply remains
+`R_infty membership` and charges the original size. An even nonzero key such
+as `18446744073709551616` is malformed. The
+[section 2 counterexample](../tests/fixtures/rinf_scalar/refusals/section-2-counterexample.wire)
+keeps `format` because its malformed first row precedes its out-of-range
+exponent. R₃ membership and both operands of R₃ inclusion use the word reader.
 
 ### Phase computation
 
@@ -370,8 +362,8 @@ canonical encoding. `run_binding` states both charges. The reply fields are
 `R_infty phase-computation`. The producer's value grants no acceptance
 authority.
 
-The compiler sends tag 3 for a wide adjoint using the checker that accepted
-the program. v0.3.1 refused every tag-3 request
+The compiler sends tag 3 for each R∞ forward phase and adjoint using the
+checker that accepted the program. v0.3.1 refused every tag-3 request
 with `format`, or with `limit` when its original exceeded the work or the
 524,293-byte bound. The new accepted and `limit` outcomes belong to the
 adopted obligation. The ordinary CLI phase checks verify exact tag-3 request
@@ -383,19 +375,13 @@ GMP crate's phase computations against exact arithmetic.
 ### Wide R∞ control
 
 The hierarchy coefficient check selects its sparse arithmetic from the
-obligation (`Obligation.arithmetic`). R∞ membership uses `wideFallback`. R₃,
-R₃ inclusion, the equivalence modes and OpenQASM realization keep `word`
-(#823 D3). Under `wideFallback`, each product and conjugation of the
-control-sector evaluation first charges and runs the word operation exactly
-as `word` does. Only after a word capacity refusal does it charge a declared
-surcharge from the same exact-work allowance and run `Wide.checkedMul` or
-`Wide.checkedConj` on the same canonical operands. The surcharge is the work
-that `WidePhase` meters, read from the stored keys before any wide value
-exists: `reflectionWork` for a conjugation, and the sum of `phaseProductWork`
-over the operand pairs for a product. `wideFallback_retains_word` states that,
-unless the word evaluation of a control request ends in `limit`, the fallback
-returns the same matrix or error and leaves the same work. `check_bound` and
-`compose_reference` hold for both arithmetics.
+obligation (`Obligation.arithmetic`). R∞ membership uses `wide` for phase
+construction, multiplication and conjugation. R₃, R₃ inclusion, equivalence
+and OpenQASM realization use `word`. The wide control evaluator charges the
+wide work surcharge before the operation. It reads `reflectionWork` for
+conjugation and sums `phaseProductWork` over the operand pairs for
+multiplication. `check_bound` connects the chosen evaluation to the sector
+check, and `compose_reference` relates computed cells to the scalar fold.
 
 Word arithmetic refuses a wide adjoint or product with `limit` before the
 execution view is encoded and compared. An R∞ control request that v0.3.1
@@ -447,9 +433,8 @@ The evidence classes are:
 - **K** a kernel theorem on an executed, audited `lean-kernel` definition;
 - **QPTL** a denotation theorem that the QPTL audit compiles and checks for axioms;
 - **V** a per-invocation Lean check of a Rust proposal;
-- **X** the Aeneas extraction of the Rust word path;
 - **T** a test, replay or oracle, which is a regression check only and does not discharge #339;
-- **A** an explicit assumption: the Lean compiler and runtime including GMP, `rustc`, `cc` and the Aeneas models ([trust boundary](../TRUSTBOUNDARY.md)).
+- **A** an explicit assumption: the Lean compiler and runtime including GMP, `rustc`, and `cc` ([trust boundary](../TRUSTBOUNDARY.md)).
 
 | # | Obligation | Executed definition | Evidence |
 | --- | --- | --- | --- |
@@ -458,14 +443,14 @@ The evidence classes are:
 | E3 | AC1: phase, conjugate and recovery | `QleisliKernel.RInfScalar.Wide.checkedPhase`, `QleisliKernel.RInfScalar.Wide.checkedConj` | K `QleisliKernel.RInfScalar.Wide.reduceSigned_sound`, `QleisliKernel.RInfScalar.Wide.reflect_involutive`, `QleisliKernel.RInfScalar.Wide.checkedConj_involutive`, `QleisliKernel.RInfScalar.Wide.checkedPhase_profile`; QPTL `RInfScalarWideDenotation.checkedPhase_evaluation`, `RInfScalarWideDenotation.checkedConj_evaluation`; T `tests/rinf_scalar.rs::signed_phase_reduces_before_applying_capacity`, `rinf-gmp/arithmetic/src/lib.rs::conjugation_crosses_the_word_boundary_in_both_directions` |
 | E4 | AC2: byte round trips | `QleisliKernel.RInfScalar.Wide.decodeWideBytes`, `rinf-gmp/arithmetic/src/lib.rs` | K `QleisliKernel.RInfScalar.Wide.wideUnsigned_eq_ok_iff`, `QleisliKernel.RInfScalar.Wide.decodeWideBytes_eq_ok_iff`, `QleisliKernel.RInfScalar.Wide.decodeWideBytes_encodeBytes`; QPTL `RInfScalarWideDenotation.decoded_evaluation_eq_iff_bytes`; T the independent oracle `scripts/check_wide_phase_cross.py`, `tests/fixtures/rinf_scalar/WideConformance.lean` in `job:lean-kernel`, the goldens `tests/fixtures/rinf_scalar/wide-goldens.txt` replayed with Julia BigInt by `julia/test/test_rinf_scalar.jl` in `job:interop` |
 | E5 | AC3: keys above 128 bits and typed refusals | `QleisliKernel.RInfScalar.Wide.reduceSigned` | K `QleisliKernel.RInfScalar.Wide.reduceSigned_sound`, `QleisliKernel.RInfScalar.Wide.reduceSigned_exponent_le`; T `rinf-gmp/arithmetic/src/lib.rs::both_cutoff_values_and_wide_input_are_canonical`, the 131-bit probe of `scripts/check_v032_wide_package.py` |
-| E6 | AC4: cutoff, promotion, demotion and no GMP on the word path | `rinf-gmp/arithmetic/src/lib.rs` | T `rinf-gmp/arithmetic/src/lib.rs::representable_sparse_word_path_never_calls_gmp`, `rinf-gmp/arithmetic/src/lib.rs::gate_rotation_keeps_the_residual_through_widening_and_demotion`, `scripts/check_wide_differential.py` in `job:check-qleisli` |
+| E6 | AC4: compact keys, promotion and demotion within the wide backend | `rinf-gmp/arithmetic/src/lib.rs` | T `rinf-gmp/arithmetic/src/lib.rs::representable_sparse_word_path_never_calls_gmp`, `rinf-gmp/arithmetic/src/lib.rs::gate_rotation_keeps_the_residual_through_widening_and_demotion`, `scripts/check_wide_differential.py` in `job:check-qleisli` |
 | E7 | AC5: benchmarks | `rinf-gmp/arithmetic/src/lib.rs` | T `research/rinf-scalar-gmp/examples/benchmark.rs`, `research/rinf-scalar-gmp/check.py`, run three times by `.github/actions/wide-timings/action.yml` on each host's pinned GMP in `job:paired-package-rehearsal`; the local table in `research/rinf-scalar-gmp/README.md` predates the pinned build |
-| E8 | Old bytes, meanings and refusals | `QleisliKernel.CoefficientParadigm.admitRInfinity` | K `QleisliKernel.CoefficientParadigm.admitRInfinity_retained`, `QleisliKernel.CoefficientParadigm.admitRInfinity_refusal`, `QleisliKernel.CoefficientParadigm.admitRInfinity_complete`, `QleisliKernel.RInfScalar.Wide.decodeWideBytes_eq_decodeBytes`; T `scripts/legacy_kernel.py` and `scripts/check_v032_wide_package.py` against the pinned v0.3.1 checker in `job:paired-package-rehearsal` |
+| E8 | Old bytes, meanings and refusals | `QleisliKernel.CoefficientParadigm.admitRInfinity` | K `QleisliKernel.CoefficientParadigm.admitRInfinity_retained`, `QleisliKernel.CoefficientParadigm.admitRInfinity_complete`, `QleisliKernel.RInfScalar.Wide.decodeWideBytes_eq_decodeBytes`; T `scripts/legacy_kernel.py` and `scripts/check_v032_wide_package.py` against the pinned v0.3.1 checker in `job:paired-package-rehearsal` |
 | E9 | R₃ and inclusion unchanged (#458) | `QleisliKernel.CoefficientParadigm.check`, `QleisliKernel.CoefficientParadigm.checkInclusion` | K `QleisliKernel.CoefficientParadigm.r3_admits_iff`; T `tests/rinf_scalar.rs::native_r3_and_inclusion_keep_the_word_limit_for_wide_keys`, `scripts/check_legacy_r3_compatibility.py`, `scripts/check_r3_gate_compatibility.py` |
-| E10 | Control retention and soundness | `QleisliKernel.Hierarchical.SparseControlAccess.check` | K `QleisliKernel.Hierarchical.SparseControlAccess.wideFallback_retains_word`, `QleisliKernel.Hierarchical.SparseControlAccess.compose_reference`, `QleisliKernel.RInfScalar.Wide.checkedMul_canonical`; QPTL `RInfScalarWideDenotation.checkedMul_evaluation`; T `tests/rinf_scalar.rs::native_rinf_control_wide_step_reaches_the_later_view_comparison` |
+| E10 | Control metering and soundness | `QleisliKernel.Hierarchical.SparseControlAccess.check` | K `QleisliKernel.Hierarchical.SparseControlAccess.check_bound`, `QleisliKernel.Hierarchical.SparseControlAccess.compose_reference`, `QleisliKernel.RInfScalar.Wide.checkedMul_canonical`; QPTL `RInfScalarWideDenotation.checkedMul_evaluation`; T `tests/rinf_scalar.rs::native_rinf_control_wide_step_reaches_the_later_view_comparison` |
 | E11 | Limits apart from precision; refusal before allocation | `QleisliKernel.RInfScalar.Wide.decodeWideBytes`, `rinf-gmp/arithmetic/src/lib.rs` | K `QleisliKernel.RInfScalar.Wide.decodeWideBytes_refuses_oversized`, `QleisliKernel.RInfScalar.Wide.wideUnsigned_ne_capacity`; T `scripts/check_rinf_limits.py`, `rinf-gmp/arithmetic/src/lib.rs::sparse_phase_work_refuses_before_wide_construction`; timings at each limit and one step past it by `scripts/measure_wide_limits.py` in `job:paired-package-rehearsal` |
 | E12 | The word reader refuses wide input (#700) | `QleisliKernel.RInfScalar.decodeBytes`, `src/exact_scalar.rs` | K `QleisliKernel.RInfScalar.Wide.decodeBytes_capacity_of_wide`; T `tests/rinf_scalar.rs::the_word_reader_refuses_wide_keys_with_capacity`, the v0.3.1 limit replies in `scripts/check_v032_wide_package.py` |
-| E13 | #339 for the Rust word path | `src/exact_scalar.rs` | X `research/rinf-scalar-proof/check.sh` in `job:aeneas-word-replay`; the module has no conditional compilation, so the extracted module is the one compiled into the wide build |
+| E13 | Retained fixed-width compatibility (#339) | `src/exact_scalar.rs` | T the bounded R₃ and inclusion tests in `tests/rinf_scalar.rs` and the GMP-free consumer build in `job:check-qleisli`. The v0.3.1 Rust extraction is recorded in `research/rinf-scalar-proof/README.md` |
 | E14 | FFI memory safety | `rinf-gmp/backend/src/ffi.rs`, `rinf-gmp/backend/mpz.c` | the D7 review in `rinf-gmp/backend/REVIEW.json`; T `scripts/check_gmp_boundary.py` in `job:distribution` and the GMP crate tests in `job:rust`; A GMP |
 | E15 | One GMP in both executables | `scripts/build_paired_native.py` | T `scripts/build_pinned_gmp.py`, `packaging/baselines.toml`, the receipts and CLI map checks in `job:paired-package-rehearsal` |
 | E16 | Final-package smoke | the paired payload | V and T `scripts/check_v032_wide_package.py` on unsigned payloads in `job:paired-package-rehearsal` and on signed ones in `job:sign-and-notarize`. The final official package on clean Apple Silicon and Intel Macs, with Gatekeeper and then offline, is an open #823 gate under #497 and #858 |
@@ -474,8 +459,8 @@ The binding chain links these rows to one candidate. Source-closure records
 hash every kernel file. The checker is built and audited from a copy of the
 toolchain at a clean commit and hashed, and the CLI embeds that digest. The
 GMP receipt matches the CLI map and the toolchain copy. The package check
-runs on the payload bytes before and after signing. The Aeneas source blobs
-match the candidate, and `REVIEW.json` binds the reviewed FFI files by digest.
+runs on the payload bytes before and after signing. `REVIEW.json` binds the
+reviewed FFI files by digest.
 
 The ledger does not cover completeness (false refusals), in-process memory
 safety beside the host's decision binding, or correlated GMP faults: both

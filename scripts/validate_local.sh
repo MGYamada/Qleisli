@@ -5,10 +5,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 mode=${1:-help}
 case "$mode" in
-  full|release|records|proofs|rust|native|interop|bundle|distribution|shadow|site|scalar) ;;
+  full|release|records|proofs|rust|native|interop|bundle|distribution|shadow|site) ;;
   help|--help|-h)
     echo 'Usage: bash scripts/validate_local.sh MODE [EXACT_BASE]'
-    echo 'Modes: full release records proofs rust native interop bundle distribution shadow site scalar'
+    echo 'Modes: full release records proofs rust native interop bundle distribution shadow site'
     echo 'full, release and records require an exact comparison commit.'
     echo 'v0.3.2 release also requires RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
     exit 0 ;;
@@ -230,7 +230,6 @@ case "$mode" in
     group native-runtime
     cargo fetch --locked
     python3 scripts/shadow_native_drivers.py --first shared --workers 4 --output "$out/shadow" ;;
-  scalar) prepare_compiler_gmp; bash research/rinf-scalar-proof/run-local.sh ;;
   site) distribution; site ;;
   distribution) distribution ;;
   native|interop) group native-runtime; "$mode" ;;

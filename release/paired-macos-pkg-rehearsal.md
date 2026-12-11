@@ -232,7 +232,7 @@ reviewed ref and `SOURCE_SHA` to its full commit ID. Each runner checks that
 the ref selected for the dispatch matches that commit before building.
 
 ```sh
-gh workflow run ci.yml --repo MGYamada/Qleisli \
+gh workflow run paired-package-rehearsal.yml --repo MGYamada/Qleisli \
   --ref "$SOURCE_REF" --field paired_rehearsal_commit="$SOURCE_SHA"
 ```
 

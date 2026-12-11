@@ -920,7 +920,7 @@ Limits of the implementation:
   has only the product version, which does not distinguish a word checker
   from a wide checker of the same version.
 - The `lean-kernel` checker contains the wide reader. `R_infty` membership
-  uses it after a word capacity refusal, and the coefficient check also
+  uses it directly, and the coefficient check also
   checks the `phase-computation` obligation. The packaged checker and a
   source-built checker are the same `lean-kernel` program. The paired
   rehearsals build it with `lake` from a copy of the Lean toolchain whose GMP

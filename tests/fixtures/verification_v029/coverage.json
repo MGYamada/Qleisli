@@ -3042,38 +3042,39 @@
     },
     {
       "id": "rinf-membership-wide",
-      "entry_path": "Scalar membership API under R_infty with phase keys beyond the word profile",
+      "entry_path": "Scalar membership API under R_infty",
       "checked_artifact": "Original R_infty scalar wire with canonical phase keys of any width within the wire limits",
       "checker": "CheckedCoefficient.run (tag 1 through admitRInfinity)",
-      "proof_scope": "The word check runs first, and decodeWideBytes runs only after its capacity refusal. admitRInfinity_retained and admitRInfinity_refusal keep every other word decision. decodeWideBytes_eq_ok_iff accepts exactly the canonical encodings within the wire limits, decodeWideBytes_eq_decodeBytes keeps every word result other than capacity, and decodeBytes_capacity_of_wide shows that the word reader refuses with capacity every wire that the wide reader accepts with a key of at least 2^64.",
+      "proof_scope": "admitRInfinity runs decodeWideBytes for all tag-1 inputs. admitRInfinity_complete binds the accepted scalar to the decoder. decodeWideBytes_eq_ok_iff characterizes the canonical encodings within the wire limits. decodeWideBytes_eq_decodeBytes keeps every word result other than capacity.",
       "gaps": "A wire that v0.3.1 refused with limit can now be accepted or refused with format (#823 D5). R_3 membership and R_3 inclusion keep the word reader. Scalar inspection carries no execution authority.",
       "classification": "lean-component",
       "boundaries": ["coefficient-paradigm"],
       "native_modes": ["--coefficient-check"],
       "source_bindings": [
         {"path":"src/interchange/native/coefficient.rs","markers":["pub fn check_coefficient("]},
-        {"path":"lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean","markers":["admitRInfinity wire","theorem read_rInfinity_word ","theorem read_rInfinity_refusal "]},
-        {"path":"lean-kernel/QleisliKernel/CoefficientParadigm.lean","markers":["def admitRInfinity ","match decoded : Wide.decodeWideBytes wire with","theorem admitRInfinity_retained ","theorem admitRInfinity_refusal "]},
+        {"path":"lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean","markers":["return .wideAdmission wire (← (admitRInfinity wire).mapError scalarError)"]},
+        {"path":"lean-kernel/QleisliKernel/CoefficientParadigm.lean","markers":["def admitRInfinity ","match decoded : Wide.decodeWideBytes wire with","theorem admitRInfinity_retained ","theorem admitRInfinity_complete "]},
         {"path":"lean-kernel/QleisliKernel/RInfScalar.lean","markers":["def decodeWideBytes ","theorem decodeWideBytes_eq_decodeBytes ","theorem decodeBytes_capacity_of_wide ","theorem decodeWideBytes_eq_ok_iff "]},
         {"path":"lean-kernel/Cli/NativeContext.lean","markers":["def runNativeContext ","Protocol.NativeContext.run mode requestedProduct bytes","Protocol.NativeContext.reply mode work result left"]},
         {"path":"lean-kernel/Protocol/NativeContext.lean","markers":["def run ","guard (requestedProduct == productVersion) .version\n  let input ← lift (Packet.read bytes)\n  let value ← check mode bytes\n  guard (decide (scope mode value = input.scope)) .packet\n  return ⟨input.edition,input.scope,value⟩","theorem run_binding ","theorem run_edition ","def Mode.status ","\"qleisli.native-result 3\",mode.status,toString decision.edition.code,productVersion"]},
         {"path":"lean-kernel/Protocol/ExecutionView/Packet.lean","markers":["def header ","bytes.extract 0 4 != \"QLV3\".toUTF8","else if u32 bytes 4 != 2026 then .error .edition","theorem read_edition "]},
         {"path":"src/interchange/native_context.rs","markers":["pub(super) struct CheckedContext","pub(super) fn parse(","fields[1] != mode.base.status()","fields[2] != edition.as_str()","fields[3] != env!(\"CARGO_PKG_VERSION\")","fields[4] != mode.argument()","fields[5] != scope.name()","!mode.base.permits(scope)"]}
       ],
-      "tests": [{"path":"tests/rinf_scalar.rs","test":"native_wide_rinf_membership_escalates_only_on_word_capacity"},{"path":"tests/rinf_scalar.rs","test":"native_r3_and_inclusion_keep_the_word_limit_for_wide_keys"},{"path":"src/interchange/native_context.rs","test":"every_mode_requires_its_own_explicit_context_and_claim_class"},{"path":"src/interchange/native_context.rs","test":"failures_have_no_success_context_and_legacy_frames_never_fall_back"}]
+      "tests": [{"path":"tests/rinf_scalar.rs","test":"native_rinf_membership_uses_the_wide_profile_directly"},{"path":"tests/rinf_scalar.rs","test":"native_r3_and_inclusion_keep_the_word_limit_for_wide_keys"},{"path":"src/interchange/native_context.rs","test":"every_mode_requires_its_own_explicit_context_and_claim_class"},{"path":"src/interchange/native_context.rs","test":"failures_have_no_success_context_and_legacy_frames_never_fall_back"}]
     },
     {
       "id": "phase-computation",
-      "entry_path": "Internal R_infty phase-computation request (wide-rinf-gmp builds)",
+      "entry_path": "Internal phase-computation request for R_infty CLI execution",
       "checked_artifact": "Original tag-3 frame: adjoint flag, u32 LE numerator, u32 LE exponent and the exact proposed scalar bytes",
       "checker": "CheckedCoefficient.run (tag 3 through readPhase and PhaseComputation.verify)",
       "proof_scope": "Check-only obligation under the existing phase[j,k] meaning, diag(1,exp(2*pi*i*j/2^k)), or its adjoint. readPhase_operands reads the operands from the same original frame. Lean recomputes Wide.checkedPhase and accepts only a proposal that is the canonical encoding of that exact phase (phaseComputation_exact). run_binding charges the original size and then the exponent. The producer's value confers no acceptance authority. Adopted in #823 (D2, D17).",
-      "gaps": "Default builds cannot send tag 3. Rust, GMP and FFI memory safety and allocation aborts are explicit assumptions outside the checked value. The complex denotation is the separate QPTL theorem verifiedPhase_evaluation. One-term proposals near k = 870,700 exceed the 256 KiB wire (#823 D4, unsealed). No Rust/GMP-to-Lean cross differential runs until #823 ports it with the GMP crates.",
+      "gaps": "The GMP-free support library uses fixed-width compatibility operations. Rust, GMP and FFI memory safety and allocation aborts remain explicit assumptions. The separate QPTL theorem verifiedPhase_evaluation establishes complex denotation. The 256 KiB wire and metering limits remain provisional (#823 D4).",
       "classification": "lean-component",
       "boundaries": ["coefficient-paradigm"],
       "native_modes": ["--coefficient-check"],
       "source_bindings": [
         {"path":"src/interchange/native/coefficient.rs","markers":["pub(crate) fn check_phase_computation("]},
+        {"path":"src/interchange/hierarchical/execution.rs","markers":["work.paradigm == Some(CoefficientParadigm::RInfinity)","fn check_exact_phase(","checker.check_phase_computation(numerator, exponent, inverse, &wire)?"]},
         {"path":"lean-kernel/Protocol/ExecutionView/CheckedCoefficient.lean","markers":["def readPhase ","if input.original[0]! == 3 then runPhase input.original","\"phase-computation\"","theorem phaseComputation_exact "]},
         {"path":"lean-kernel/QleisliKernel/RInfScalar/PhaseComputation.lean","markers":["def verify ","theorem verify_ok ","theorem verify_complete "]},
         {"path":"lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean","markers":["def checkedPhase "]},
@@ -3086,20 +3087,30 @@
     },
     {
       "id": "rinf-control-wide",
-      "entry_path": "Selected hierarchy R_infty membership with adjoint or product phase keys beyond the word profile",
+      "entry_path": "Selected hierarchy R_infty membership",
       "checked_artifact": "Original tagged hierarchy artifact, request and retained execution view under R_infty membership",
-      "checker": "CheckedHierarchyCoefficient.run with SparseControlAccess wideFallback",
-      "proof_scope": "Obligation.arithmetic selects wideFallback only for R_infty membership. Word arithmetic runs first; only its capacity refusal charges the declared WidePhase surcharge (reflectionWork, or phaseProductWork summed over the operand pairs) and runs the exact wide operation. wideFallback_retains_word keeps every control check whose word evaluation does not end in limit, with the same result and remaining work. check_bound and compose_reference hold for both arithmetics.",
-      "gaps": "R_3, includeR3, equivalence and OpenQASM keep word arithmetic. An R_infty control request that v0.3.1 refused with limit can now be accepted or meet a later contract, format, decoded_view or limit refusal (#823 D5). The surcharge formula and escalated-control timing are unsealed (#823 D4). General realization and source preservation remain separate.",
+      "checker": "CheckedHierarchyCoefficient.run with SparseControlAccess wide",
+      "proof_scope": "Obligation.arithmetic selects wide for R_infty membership. The evaluator charges reflectionWork or summed phaseProductWork before the wide operation. check_bound binds the evaluated artifact and sector check, and compose_reference binds the product cells to the complete scalar fold.",
+      "gaps": "R_3, inclusion, equivalence and OpenQASM keep word arithmetic. The wide surcharge and limits remain provisional (#823 D4). General realization and source preservation remain separate.",
       "classification": "native-hierarchy-check",
       "boundaries": ["hierarchy-coefficient"],
       "native_modes": ["--hierarchy-coefficient-check"],
       "source_bindings": [
-        {"path":"lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean","markers":["def Obligation.arithmetic ","| .membership .rInfinity => .wideFallback","input.graph true obligation.arithmetic"]},
+        {"path":"lean-kernel/Protocol/ExecutionView/CheckedHierarchyCoefficient.lean","markers":["def Obligation.arithmetic ","| .membership .rInfinity => .wide","input.graph true obligation.arithmetic"]},
         {"path":"lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean","markers":["native (core.extra sparseCoefficients arithmetic)"]},
         {
           "path": "lean-kernel/QleisliKernel/Hierarchical/SparseControlAccess.lean",
-          "markers": ["inductive Arithmetic ","if isCapacity word then do","exactWork (Exact.charge (surcharge ()))","(fun _ => productSurcharge left right)","(fun _ => conjugateSurcharge value.val.terms)","theorem wideFallback_retains_word ","theorem compose_reference ","theorem check_bound {arithmetic : Arithmetic}","(evaluate (evaluation arithmetic) (readLeaf leaf) artifact Limits.maxDepth request.root)","referenceEntry left right (index / right.cols) (index % right.cols) arithmetic"]
+          "markers": [
+            "inductive Arithmetic ",
+            "else RInfScalar.Wide.checkedMul a b",
+            "exactWork (Exact.charge (productSurcharge left right))",
+            "exactWork (Exact.charge (conjugateSurcharge value.val.terms))",
+            "checked (RInfScalar.Wide.checkedConj value.val)",
+            "theorem compose_reference ",
+            "theorem check_bound {arithmetic : Arithmetic}",
+            "(evaluate (evaluation arithmetic) (readLeaf leaf) artifact Limits.maxDepth request.root)",
+            "referenceEntry left right (index / right.cols) (index % right.cols) arithmetic"
+          ]
         },
         {"path":"lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean","markers":["def reflectionWork ","def phaseProductWork "]},
         {"path":"lean-kernel/Cli/NativeContext.lean","markers":["def runNativeContext ","Protocol.NativeContext.run mode requestedProduct bytes","Protocol.NativeContext.reply mode work result left"]},
@@ -3108,7 +3119,7 @@
         {"path":"src/interchange/native_context.rs","markers":["pub(super) struct CheckedContext","pub(super) fn parse(","fields[1] != mode.base.status()","fields[2] != edition.as_str()","fields[3] != env!(\"CARGO_PKG_VERSION\")","fields[4] != mode.argument()","fields[5] != scope.name()","!mode.base.permits(scope)"]}
       ],
       "tests": [
-        {"path":"tests/selected_source_cli.rs","test":"selected_rinf_control_falls_back_to_wide_keys_only_for_membership"},
+        {"path":"tests/selected_source_cli.rs","test":"selected_rinf_control_uses_wide_keys_for_membership"},
         {"path":"tests/rinf_scalar.rs","test":"native_rinf_control_wide_step_reaches_the_later_view_comparison"},
         {"path":"tests/rinf_scalar.rs","test":"native_large_phases_require_the_explicit_sparse_scope"},
         {"path":"src/interchange/native_context.rs","test":"every_mode_requires_its_own_explicit_context_and_claim_class"},
