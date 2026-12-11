@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the proposed sparse dyadic matrix wire with a shared Rust and Lean
+  fixture, including exact coefficients wider than a machine word.
+  The production matrix wire remains version 1 pending the #458 cutover.
+
 - Use the registered source migrations in two opt-in capacity tests. Preserve
   the original trajectory and shared-source load. Record the eleven historical
   results and the Linux inline TH replay for #278.
