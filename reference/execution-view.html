@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-8cd0cb2e.js";
+            window.path_to_searchindex_js = "../searchindex-a76f7cbb.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -316,6 +316,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <tr><td><code>--qmatch-source-check</code></td><td>1</td><td><a href="#the-named-arm-qmatch-component-view-version-4"><code>finite-source-qmatch-context-v4</code></a></td></tr>
 <tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits">Status and limits</a></td></tr>
 <tr><td><code>--readout-check</code>, <code>--preparation-check</code></td><td>0</td><td>None</td></tr>
+<tr><td><code>--coefficient-check</code></td><td>0</td><td>None; see <a href="#scalar-coefficient-check">Scalar coefficient check</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -1015,6 +1016,42 @@ scope 1. Each mode reads its own kind of original payload:</p>
 </tbody>
 </table>
 </div>
+<h3 id="scalar-coefficient-check"><a class="header" href="#scalar-coefficient-check">Scalar coefficient check</a></h3>
+<p>The <code>--coefficient-check</code> mode checks one canonical <code>rinfty-sparse-v1</code>
+scalar, or a pair of them, outside any program. It permits only inspection
+scope, so its decision carries no program, execution view or acceptance
+handle. The first byte of the original payload is a tag:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: right">Tag</th><th>Original</th><th>Checks</th><th>Reply fields</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: right">0</td><td><code>[0, wire]</code></td><td>R₃ membership with the word reader</td><td><code>R_3 membership</code></td></tr>
+<tr><td style="text-align: right">1</td><td><code>[1, wire]</code></td><td>R∞ membership: the word reader, then the wide reader after a word capacity refusal</td><td><code>R_infty membership</code></td></tr>
+<tr><td style="text-align: right">2</td><td><code>[2, u32 LE source length, R₃ wire, R∞ wire]</code></td><td>Canonical R₃ inclusion into R∞: equal canonical terms</td><td><code>R_infty R_3-inclusion</code></td></tr>
+<tr><td style="text-align: right">3</td><td><code>[3, inverse, u32 LE j, u32 LE k, proposal]</code></td><td>The <code>phase-computation</code> obligation for <code>phase[j,k]</code>, or its adjoint when <code>inverse</code> is 1</td><td><code>R_infty phase-computation</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>An accepted reply has the claim <code>coefficient-checked</code>. Lean first charges
+the size of the original, which may hold at most 524,293 bytes: two
+256 KiB wires, the tag and the source length. A malformed frame or wire is
+refused with <code>format</code>, a wire or exponent over its limit with <code>limit</code>, a
+term outside R₃ with <code>coefficient_domain</code>, and an inclusion whose canonical
+terms differ with <code>contract</code>.</p>
+<p>Tag 3 checks a proposal from the <code>wide-rinf-gmp</code> CLI. <code>j</code> must be zero or
+satisfy <code>j &lt; 2^k</code>, <code>inverse</code> at most 1, and <code>k</code> at most 1,000,000. Lean
+charges <code>k</code>, recomputes the exact phase <code>exp(2*pi*i*j/2^k)</code>, or its
+conjugate, and accepts only a proposal whose bytes decode to the same
+canonical terms. Otherwise it refuses the proposal with <code>format</code>, or with
+<code>limit</code> when the wide reader refuses it for capacity. An accepted decision
+is that exact phase, and the proposal is its canonical encoding. The CLI uses
+the phase only after this acceptance.</p>
+<p>A checker of an earlier release refuses tag 3 with <code>format</code>, or with <code>limit</code> when the original exceeds its
+size or work bound. The
+<a href="https://github.com/MGYamada/Qleisli/blob/main/lean-kernel/rinf-scalar.md#native-coefficient-admission">native coefficient admission</a>
+contract states the theorems for each tag.</p>
 <h3 id="coefficient-paradigm"><a class="header" href="#coefficient-paradigm">Coefficient paradigm</a></h3>
 <p>Selected hierarchy checks and runs accept <code>--paradigm=R_3</code> or
 <code>--paradigm=R_infty</code> with <code>--ir-profile=hierarchy</code> for pure requests and
