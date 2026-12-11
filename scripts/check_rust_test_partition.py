@@ -89,9 +89,12 @@ def command_indices(group, commands, partition):
         index for index in range(len(commands)) if index not in indices]
 
 
-# The paired CLI's opt-in features: the bundled checker and the private GMP build (#823).
-# Every test partition still uses default features.
-OPT_IN_FEATURES = {'packaged-kernel': [], 'wide-rinf-gmp': ['packaged-kernel', 'dep:qleisli-rinf-gmp']}
+# Ordinary test partitions do not select the packaged checker. Accept the
+# earlier packaging profile when validating retained source or receipts.
+PACKAGING_FEATURES = {'packaged-kernel': []}
+LEGACY_PACKAGING_FEATURES = PACKAGING_FEATURES | {
+    'wide-rinf-gmp': ['packaged-kernel', 'dep:qleisli-rinf-gmp'],
+}
 
 
 def inventory(metadata, root):
@@ -107,7 +110,7 @@ def inventory(metadata, root):
             or package.get('name') != 'qleisli'
             or package.get('manifest_path') != str(root / 'Cargo.toml')
             or package.get('edition') != '2024'
-            or package.get('features') not in ({}, OPT_IN_FEATURES)
+            or package.get('features') not in ({}, PACKAGING_FEATURES, LEGACY_PACKAGING_FEATURES)
             or metadata.get('workspace_members') != [package_id]
             or metadata.get('workspace_default_members') != [package_id]):
         raise ValueError('changed package, features or workspace selection')
@@ -170,7 +173,7 @@ def manifest_conventions(root, contents):
     features = manifest.pop('features', None)
     if (set(manifest) != {'package', 'lib', 'dependencies', 'target', 'lints'}
             or manifest['lib'] != {'name': 'qleisli', 'path': 'src/lib.rs'}
-            or (features is not None and features != OPT_IN_FEATURES)
+            or (features is not None and features not in (PACKAGING_FEATURES, LEGACY_PACKAGING_FEATURES))
             or any(key in manifest['package'] for key in
                    ('autolib', 'autobins', 'autotests', 'autoexamples', 'autobenches', 'build', 'default-run'))):
         raise ValueError('changed Cargo target conventions; explicit review required')

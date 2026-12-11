@@ -36,7 +36,11 @@ run.
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
 | check-qleisli | Same-run native checker, native R∞ scalar and selected-source tests, verified support crate and maintained-source audit | 20 |
-| wide-linux | Pinned GMP and the paired checker and CLI; FFI boundary, R∞ limit, dependency-graph and support-crate checks; a refused GMP receipt mismatch; GMP crate lints, tests, MSRV and Valgrind; `wide-rinf-gmp` lints, tests and MSRV; the default/wide differential; codec/checker cross check; staged payload against the pinned v0.3.1 checker | 40 |
+| wide-linux | Pinned GMP and the paired checker and CLI; FFI boundary, R∞ limit, dependency-graph and GMP-free support builds; a refused GMP receipt mismatch; GMP crate lints, tests, MSRV and Valgrind; packaged-checker lints, tests and MSRV; source/paired phase comparisons; codec/checker cross check; staged payload against the pinned v0.3.1 checker | 40 |
+
+The Rust and maintained-source jobs build the same compiler against the
+pinned native GMP archive. See the [source build setup](../../docs/src/learn/install.md#build-from-source)
+for the equivalent Cargo environment.
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has four minutes to deploy the checked Book. The longest smoke and Pages

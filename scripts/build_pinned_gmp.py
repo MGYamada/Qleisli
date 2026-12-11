@@ -18,7 +18,9 @@ import platform
 import re
 import signal
 import subprocess
+import sys
 import tarfile
+import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,6 +101,30 @@ def host_target():
 def verify_source(tarball, gmp):
     require(Path(tarball).is_file() and Path(tarball).stat().st_size == gmp["size"]
             and file_digest(tarball) == gmp["sha256"], f"{tarball} is not the pinned GMP {gmp['version']} source")
+
+
+def fetch_source(work, gmp):
+    work.mkdir(parents=True, exist_ok=True)
+    tarball = work / gmp["tarball"]
+    if tarball.exists():
+        verify_source(tarball, gmp)
+        return tarball
+    with tempfile.TemporaryDirectory(prefix="gmp-download-", dir=work) as temporary:
+        download = Path(temporary) / tarball.name
+        for url in gmp["urls"]:
+            command = ["curl", "--disable", "--fail", "--silent", "--show-error", "--location",
+                       "--retry", "3", "--proto", "=https", "--proto-redir", "=https",
+                       "--connect-timeout", "12", "--max-time", "120", "--max-filesize",
+                       str(gmp["size"]), "--output", str(download), url]
+            try:
+                subprocess.run(command, check=True, timeout=150)
+                verify_source(download, gmp)
+            except (BuildError, subprocess.SubprocessError) as error:
+                print(f"GMP source from {url}: {error}", file=sys.stderr)
+                continue
+            download.replace(tarball)
+            return tarball
+    raise BuildError("Could not acquire the pinned GMP source from any reviewed origin")
 
 
 def build_environment(entry, base):
@@ -293,6 +319,10 @@ def main():
     field.add_argument("field", choices=("urls", "size", "minimum_macos", "glibc", "os_release"))
     source = commands.add_parser("verify-source", help="check a downloaded tarball against the pinned digest")
     source.add_argument("--tarball", type=Path, required=True)
+    fetch = commands.add_parser("fetch", help="retrieve and verify the pinned GMP source")
+    fetch.add_argument("--work", type=Path, required=True)
+    prepare = commands.add_parser("prepare", help="retrieve, build and test GMP for the native compiler")
+    prepare.add_argument("--work", type=Path, required=True)
     make = commands.add_parser("build", help="build, test and install the archive and write its receipt")
     make.add_argument("--target", required=True)
     make.add_argument("--tarball", type=Path, required=True)
@@ -308,8 +338,15 @@ def main():
                 print(target_entry(baselines, args.target)[args.field])
         elif args.command == "verify-source":
             verify_source(args.tarball, baselines["gmp"])
+        elif args.command == "fetch":
+            fetch_source(args.work, baselines["gmp"])
         else:
-            receipt = build(args.target, args.tarball, args.work, baselines)
+            if args.command == "prepare":
+                target = host_target()
+                tarball = fetch_source(args.work, baselines["gmp"])
+            else:
+                target, tarball = args.target, args.tarball
+            receipt = build(target, tarball, args.work, baselines)
             print(json.dumps(dict(target=receipt["target"], path=receipt["configure"]["path"],
                                   library=receipt["library"]["sha256"]), sort_keys=True))
     except (BuildError, OSError, KeyError, TypeError, ValueError, tomllib.TOMLDecodeError,

@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Include wide R∞ phase support in the ordinary Qleisli CLI. The source and
+  packaged builds use one execution path and submit wide adjoints to the
+  checker that accepted the program. The packaged build still binds its
+  bundled checker by SHA-256. The qlirgo support crate keeps its GMP-free
+  manifest and lock.
+
 - Record the maintainer's D7 code review of the GMP FFI binding (#823):
   `rinf-gmp/backend/REVIEW.json` is `approved`. The review found no
   memory-safety defect in the shim, the `unsafe` blocks or the build inputs,

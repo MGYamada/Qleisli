@@ -57,10 +57,9 @@ path = "src/lib.rs"
 
 [features]
 packaged-kernel = []
-wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]
 
 [dependencies]
-qleisli-rinf-gmp = { path = "rinf-gmp/arithmetic", optional = true }
+qleisli-rinf-gmp = { path = "rinf-gmp/arithmetic" }
 toml = { version = "=0.8.23", default-features = false, features = ["parse"] }
 toml_edit = { version = "=0.22.27", default-features = false, features = ["parse"] }
 

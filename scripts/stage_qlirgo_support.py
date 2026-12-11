@@ -24,11 +24,15 @@ SHARED = (
     "stdlib/Qlirgo.toml", "stdlib/src", "LICENSE", "NOTICE",
 )
 PATHS = ("Cargo.toml", "Cargo.lock", f"{RECIPE}/lib.rs", f"{RECIPE}/README.md", *SHARED)
-# The compiler's private wide build (#823). The support crate never builds or locks GMP.
-WIDE_FEATURE = "wide-rinf-gmp"
+# The support crate never builds or locks the compiler's GMP dependency.
+PACKAGED_FEATURES = {"packaged-kernel": []}
+LEGACY_WIDE_FEATURE = "wide-rinf-gmp"
 WIDE_CRATE = "qleisli-rinf-gmp"
 GMP_CRATE = "qleisli-gmp"
-WIDE_DEPENDENCY = {"path": "rinf-gmp/arithmetic", "optional": True}
+WIDE_DEPENDENCY = {"path": "rinf-gmp/arithmetic"}
+LEGACY_WIDE_FEATURES = PACKAGED_FEATURES | {
+    LEGACY_WIDE_FEATURE: ["packaged-kernel", f"dep:{WIDE_CRATE}"],
+}
 WIDE_CFG = b"qleisli_wide_rinf_gmp"
 GMP_MARKERS = (WIDE_CRATE, GMP_CRATE, 'links = "gmp"', "rinf-gmp/")
 
@@ -46,16 +50,26 @@ def dependency_lines(name, dependencies, expected):
     return lines
 
 
+def paired_feature(source):
+    """Select the reviewed packaging feature of a current or retained compiler."""
+    features = source.get("features", {})
+    dependency = source.get("dependencies", {}).get(WIDE_CRATE)
+    if features == PACKAGED_FEATURES and dependency == WIDE_DEPENDENCY:
+        return "packaged-kernel"
+    if features == LEGACY_WIDE_FEATURES and dependency == (WIDE_DEPENDENCY | {"optional": True}):
+        return LEGACY_WIDE_FEATURE
+    return None
+
+
 def without_wide_build(source):
-    """Drop the compiler's optional GMP dependency and the feature that selects it."""
-    source = copy.deepcopy(source)
-    features = source.pop("features", {})
-    dependencies = source["dependencies"]
-    wide = dependencies.pop(WIDE_CRATE, None)
-    require(features in ({}, {"packaged-kernel": []}) if wide is None else
-            wide == WIDE_DEPENDENCY and features == {"packaged-kernel": [],
-                                                     WIDE_FEATURE: ["packaged-kernel", f"dep:{WIDE_CRATE}"]},
+    """Drop the compiler's GMP dependency and packaging features."""
+    features = source.get("features", {})
+    require(paired_feature(source) is not None or
+            (WIDE_CRATE not in source["dependencies"] and features in ({}, PACKAGED_FEATURES)),
             "review the compiler's features and wide dependency before staging the support crate")
+    source = copy.deepcopy(source)
+    source.pop("features", None)
+    source["dependencies"].pop(WIDE_CRATE, None)
     return source
 
 

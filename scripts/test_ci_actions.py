@@ -189,18 +189,18 @@ printf 'unreviewed archive' > "$2"
         self.assertNotIn('$(sw_vers -productVersion)', macos)
         self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', macos)
 
-    def test_wide_lanes_share_one_action_on_the_real_feature(self):
+    def test_wide_lanes_compare_the_ordinary_and_paired_compiler(self):
         lane = action('wide-lane')
-        order = ['uses: ./.github/actions/pinned-gmp', 'scripts/check_wide_dependencies.py',
-                 'scripts/stage_qlirgo_support.py stage', 'naming other archive bytes was accepted',
-                 'scripts/build_paired_native.py pair', '--features wide-rinf-gmp --target-dir',
+        order = ['uses: ./.github/actions/pinned-gmp', 'scripts/stage_qlirgo_support.py stage',
+                 'scripts/check_wide_dependencies.py', 'naming other archive bytes was accepted',
+                 'scripts/build_paired_native.py pair', '--features packaged-kernel --target-dir',
                  'scripts/check_wide_differential.py', 'scripts/check_wide_phase_cross.py',
                  'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py']
         self.assertEqual(sorted(order, key=lane.index), order)
         self.assertNotIn('stage_wide_cli', lane)
         self.assertIn("      if: inputs.valgrind == 'true'\n", lane)
-        self.assertIn('cargo +1.85.0 check "${wide[@]}" --lib', lane)
-        self.assertIn("grep -q '__gmpz_'", lane)
+        self.assertIn('cargo +1.85.0 check "${packaged[@]}" --lib', lane)
+        self.assertIn('env -u QLEISLI_GMP_PREFIX -u QLEISLI_GMP_RECEIPT', lane)
         linux = job('wide-linux')
         self.assertIn('uses: ./.github/actions/wide-lane', linux)
         self.assertIn("valgrind: 'true'", linux)

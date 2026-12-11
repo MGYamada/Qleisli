@@ -2345,7 +2345,7 @@ PATHS['rinf-membership-wide'] = path_rule(
         ('tests/rinf_scalar.rs', 'native_r3_and_inclusion_keep_the_word_limit_for_wide_keys')])
 
 # Tag 3 is the check-only phase-computation obligation under the existing phase meaning
-# (#823 D2, D17). Only wide-rinf-gmp builds send it.
+# (#823 D2, D17). The compiler sends it before executing wide adjoints.
 PATHS['phase-computation'] = path_rule(
     'lean-component', 'coefficient-paradigm', '--coefficient-check', [
         ('src/interchange/native/coefficient.rs', ['pub(crate) fn check_phase_computation(']),

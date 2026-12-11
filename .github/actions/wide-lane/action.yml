@@ -1,5 +1,5 @@
 name: Wide R∞ lane
-description: Build the paired executables against the pinned GMP and check the wide-rinf-gmp build (#823)
+description: Check compiler and paired distribution builds against pinned GMP (#823)
 inputs:
   target:
     description: Native Rust target triple of this runner
@@ -39,14 +39,17 @@ runs:
         set -euo pipefail
         python3 scripts/check_gmp_boundary.py
         python3 scripts/check_rinf_limits.py
-        cargo +1.99.1 metadata --locked --format-version 1 > "$QLEISLI_WIDE/evidence/metadata-default.json"
-        cargo +1.99.1 metadata --locked --format-version 1 --features wide-rinf-gmp \
-          > "$QLEISLI_WIDE/evidence/metadata-wide.json"
-        python3 scripts/check_wide_dependencies.py --default "$QLEISLI_WIDE/evidence/metadata-default.json" \
-          --wide "$QLEISLI_WIDE/evidence/metadata-wide.json"
         # The qlirgo support crate is staged from this commit without the GMP crates.
-        python3 scripts/stage_qlirgo_support.py stage --commit "$(git rev-parse HEAD)" "$QLEISLI_WIDE/build/support" \
+        support="$QLEISLI_WIDE/build/support"
+        python3 scripts/stage_qlirgo_support.py stage --commit "$(git rev-parse HEAD)" "$support" \
           > "$QLEISLI_WIDE/evidence/support-source.json"
+        cargo +1.99.1 metadata --locked --format-version 1 > "$QLEISLI_WIDE/evidence/metadata-compiler.json"
+        cargo +1.99.1 metadata --locked --format-version 1 --manifest-path "$support/Cargo.toml" \
+          > "$QLEISLI_WIDE/evidence/metadata-support.json"
+        python3 scripts/check_wide_dependencies.py --compiler "$QLEISLI_WIDE/evidence/metadata-compiler.json" \
+          --support "$QLEISLI_WIDE/evidence/metadata-support.json"
+        env -u QLEISLI_GMP_PREFIX -u QLEISLI_GMP_RECEIPT \
+          cargo +1.85.0 check --locked --lib --manifest-path "$support/Cargo.toml"
         # A receipt that names other archive bytes must be refused.
         PYTHONPATH=scripts python3 - "$WIDE_TARGET" "$QLEISLI_GMP_PREFIX" "$QLEISLI_GMP_RECEIPT" <<'PY'
         import json, sys
@@ -112,7 +115,7 @@ runs:
         while read -r binary; do
           valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite "$binary"
         done < "$QLEISLI_WIDE/build/crate-tests.txt"
-    - name: Lint and test the compiler with the wide feature
+    - name: Lint and test the compiler with its packaged checker binding
       shell: bash
       run: |
         set -euo pipefail
@@ -120,26 +123,19 @@ runs:
         QLEISLI_PACKAGED_KERNEL_SHA256="$(shasum -a 256 "$checker" | cut -d ' ' -f 1)"
         QLEISLI_PACKAGED_KERNEL_BYTES="$(python3 -c 'import os, sys; print(os.path.getsize(sys.argv[1]))' "$checker")"
         export QLEISLI_PACKAGED_KERNEL_SHA256 QLEISLI_PACKAGED_KERNEL_BYTES
-        wide=(--locked --features wide-rinf-gmp --target-dir "$QLEISLI_WIDE/build/wide")
-        cargo +1.99.1 clippy "${wide[@]}" --lib --tests -- -D warnings
-        # The wide-specific tests: the library's other tests pass explicit checkers, which a
-        # bundled-checker build refuses by design, and run in the default-feature partitions.
-        cargo +1.99.1 test "${wide[@]}" --lib hierarchical::execution::tests
-        cargo +1.99.1 test "${wide[@]}" --test rinf_scalar
-        cargo +1.85.0 check "${wide[@]}" --lib
-    - name: Compare the default build with the paired wide build
+        packaged=(--locked --features packaged-kernel --target-dir "$QLEISLI_WIDE/build/packaged")
+        cargo +1.99.1 clippy "${packaged[@]}" --lib --tests -- -D warnings
+        # Tests that inject an explicit checker run in the ordinary compiler jobs.
+        cargo +1.99.1 test "${packaged[@]}" --lib hierarchical::execution::tests
+        cargo +1.99.1 test "${packaged[@]}" --test rinf_scalar
+        cargo +1.85.0 check "${packaged[@]}" --lib
+    - name: Compare wide phase execution in the ordinary and paired compiler
       shell: bash
       run: |
         set -euo pipefail
         cargo +1.99.1 build --locked --release --bin qleisli --target-dir "$QLEISLI_WIDE/build/default"
-        default="$QLEISLI_WIDE/build/default/release/qleisli"
-        nm "$default" > "$QLEISLI_WIDE/build/default-symbols.txt"
-        test -s "$QLEISLI_WIDE/build/default-symbols.txt"
-        if grep -q '__gmpz_' "$QLEISLI_WIDE/build/default-symbols.txt"; then
-          echo 'The default CLI contains GMP.' >&2
-          exit 1
-        fi
-        python3 scripts/check_wide_differential.py --default-cli "$default" \
+        compiler="$QLEISLI_WIDE/build/default/release/qleisli"
+        python3 scripts/check_wide_differential.py --source-cli "$compiler" \
           --checker "$QLEISLI_WIDE/stage/bin/qleisli-kernel" --payload "$QLEISLI_WIDE/stage" \
           > "$QLEISLI_WIDE/evidence/wide-differential.json"
     - name: Cross-check the wide codec against exact arithmetic and the checker

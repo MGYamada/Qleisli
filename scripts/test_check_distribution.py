@@ -168,12 +168,10 @@ class SupportCrateTests(unittest.TestCase):
         source = tomllib.loads(manifest_text)
         version = source["package"]["version"]
         self.assertIn("qleisli-rinf-gmp", source["dependencies"])
-        # Remove the wide build by hand, independently of the stager's TOML-based pruning.
-        plain_text = manifest_text
-        for line in ('wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]\n',
-                     'qleisli-rinf-gmp = { path = "rinf-gmp/arithmetic", optional = true }\n'):
-            self.assertEqual(plain_text.count(line), 1, line)
-            plain_text = plain_text.replace(line, "")
+        # Remove GMP by hand, independently of the stager's TOML-based pruning.
+        line = 'qleisli-rinf-gmp = { path = "rinf-gmp/arithmetic" }\n'
+        self.assertEqual(manifest_text.count(line), 1)
+        plain_text = manifest_text.replace(line, "")
         plain_lock = lock.decode()
         for text in (' "qleisli-rinf-gmp",\n', '[[package]]\nname = "qleisli-gmp"\nversion = "VERSION"\n\n',
                      '[[package]]\nname = "qleisli-rinf-gmp"\nversion = "VERSION"\ndependencies = [\n'
@@ -182,8 +180,13 @@ class SupportCrateTests(unittest.TestCase):
             self.assertEqual(plain_lock.count(text), 1, text)
             plain_lock = plain_lock.replace(text, "")
         plain = tomllib.loads(plain_text)
+        legacy = tomllib.loads(manifest_text)
+        legacy["features"]["wide-rinf-gmp"] = ["packaged-kernel", "dep:qleisli-rinf-gmp"]
+        legacy["dependencies"]["qleisli-rinf-gmp"]["optional"] = True
         for wide_cfg in (False, True):
             self.assertEqual(support_manifest(source, version, declares_wide_cfg=wide_cfg),
+                             support_manifest(plain, version, declares_wide_cfg=wide_cfg))
+            self.assertEqual(support_manifest(legacy, version, declares_wide_cfg=wide_cfg),
                              support_manifest(plain, version, declares_wide_cfg=wide_cfg))
         self.assertEqual(support_lock(lock, version), support_lock(plain_lock.encode(), version))
         for generated in (support_manifest(source, version), support_lock(lock, version)):
@@ -214,10 +217,9 @@ class SupportCrateTests(unittest.TestCase):
         lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
         manifests = []
         for edit in (lambda m: m["dependencies"]["qleisli-rinf-gmp"].update(path="research/rinf-scalar-gmp"),
-                     lambda m: m["dependencies"]["qleisli-rinf-gmp"].pop("optional"),
-                     lambda m: m["features"]["wide-rinf-gmp"].remove("packaged-kernel"),
-                     lambda m: m["features"].update(default=["wide-rinf-gmp"]),
-                     lambda m: m["dependencies"].pop("qleisli-rinf-gmp")):
+                     lambda m: m["dependencies"]["qleisli-rinf-gmp"].update(optional=True),
+                     lambda m: m["features"]["packaged-kernel"].append("dep:qleisli-rinf-gmp"),
+                     lambda m: m["features"].update(default=["packaged-kernel"])):
             changed = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
             edit(changed)
             manifests.append(changed)

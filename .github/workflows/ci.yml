@@ -105,7 +105,7 @@ jobs:
 
   check-rust:
     name: rust
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -115,13 +115,17 @@ jobs:
         with:
           toolchain: '1.99.1'
           components: rustfmt clippy
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - run: cargo +1.99.1 fmt --check
       - run: cargo +1.99.1 clippy --locked --lib --bins -- -D warnings
       - run: cargo +1.99.1 test --locked --lib --test parser
 
   check-rust-msrv:
     name: rust-msrv
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -130,11 +134,15 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.85.0'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - run: cargo +1.85.0 check --locked --lib --bins
 
   check-macos-source:
     name: macos-source
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -143,6 +151,10 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.85.0'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: aarch64-apple-darwin
+          directory: ${{ runner.temp }}/compiler-gmp
       - run: cargo +1.85.0 test --locked --lib source_file::tests
 
   check-interop:
@@ -261,7 +273,7 @@ jobs:
 
   check-qleisli:
     name: check-qleisli
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -270,6 +282,10 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - uses: ./.github/actions/native-runtime
       - name: Run the native R_infty scalar and selected-source tests with the same checker
         shell: bash
@@ -295,7 +311,7 @@ jobs:
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
           if-no-files-found: error
 
-  # The GMP crates, the wide-rinf-gmp build and the paired checker on every PR (#823).
+  # GMP crate, paired package and cross-language checks on every PR (#823).
   # .github/workflows/wide-macos.yml runs the same lane on macOS for wide-surface changes.
   wide-linux:
     name: wide-linux
@@ -400,6 +416,10 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - name: Replay the pinned Charon and Aeneas word extraction and proofs
         shell: bash
         run: |

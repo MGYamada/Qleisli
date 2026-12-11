@@ -11,11 +11,10 @@ unpublished crates:
   are `u64` when they fit and GMP integers otherwise, in the existing
   `rinfty-sparse-v1` wire format. It forbids `unsafe`.
 
-The compiler's opt-in `wide-rinf-gmp` feature depends on `qleisli-rinf-gmp`
-by path; the default build resolves neither crate. With the feature, the
-compiler uses GMP only for an adjoint phase key that `u64` cannot hold, after
-the bundled checker accepts the result. The `qleisli-tooling` support crate
-that qlirgo links never includes them. The research pilot in
+The ordinary compiler depends on `qleisli-rinf-gmp` by path. For an adjoint
+phase key beyond `u64`, it builds an exact proposal using GMP and checks it
+with the native checker that accepted the program. The `qleisli-tooling`
+support crate that qlirgo links uses only the registry dependencies. The research pilot in
 [`research/rinf-scalar-gmp`](../research/rinf-scalar-gmp/README.md)
 path-depends on these crates.
 

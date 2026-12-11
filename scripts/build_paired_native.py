@@ -22,6 +22,7 @@ import tomllib
 from build_pinned_gmp import (BuildError, ROOT, file_digest, host_target, load_baselines, output, require,
                               verify_receipt)
 from check_distribution import digest, extract_checked, git, tracked_files
+from stage_qlirgo_support import paired_feature
 
 LEAN = ROOT / "lean-kernel"
 CHECKER_BUILD = LEAN / ".lake/build/bin/qleisli-kernel"
@@ -31,8 +32,7 @@ SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 REFUSED = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER",
            "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "LEAN_CC", "LEAN_SYSROOT", "LEAN_PATH")
 REFUSED_PATTERN = re.compile(r"CARGO_TARGET_[A-Z0-9_]+_(?:RUSTFLAGS|LINKER)")
-# The compiler's build inputs, staged from the exact commit: the root manifest's
-# wide-rinf-gmp feature selects the GMP crates (#823 D8).
+# Build the exact commit's compiler and in-tree GMP crates unmodified.
 COMPILER_INPUTS = ("Cargo.toml", "Cargo.lock", "build.rs", "README.crates.md", "LICENSE", "NOTICE",
                    "src", "stdlib", "qcp/src/logical.rs", "qlt/src/permutation.rs",
                    "rinf-gmp/arithmetic", "rinf-gmp/backend")
@@ -243,9 +243,8 @@ def stage_compiler(root, commit, destination):
                 f"missing compiler input: {path}")
     manifest = files["Cargo.toml"].data
     cargo = tomllib.loads(manifest.decode())
-    require(cargo["package"]["name"] == "qleisli"
-            and cargo["features"].get("wide-rinf-gmp") == ["packaged-kernel", "dep:qleisli-rinf-gmp"],
-            "the compiler manifest at this commit has no reviewed wide-rinf-gmp feature")
+    require(cargo["package"]["name"] == "qleisli" and paired_feature(cargo) is not None,
+            "the compiler manifest at this commit has no reviewed GMP and packaged-checker setup")
     tree = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{tree}}").strip().decode()
     extract_checked(files, destination)
     return dict(format="qleisli.cli-source", version=1, product_version=cargo["package"]["version"],
@@ -269,9 +268,11 @@ def build_cli(commit, work, evidence, prefix, receipt, library, checker, darwin,
     if darwin:
         cargo_environment["MACOSX_DEPLOYMENT_TARGET"] = floor
     rustc = output([str(rust / "rustc"), "--version", "--verbose"], env=cargo_environment)
+    feature = paired_feature(tomllib.loads((compiler / "Cargo.toml").read_text()))
+    require(feature is not None, "staged compiler lost its reviewed packaged-checker feature")
     run_logged([str(rust / "cargo"), "build", "--manifest-path", str(compiler / "Cargo.toml"),
                 "--target-dir", str(compiler / "target"), "--locked", "--release", "--bin", "qleisli",
-                "--features", "wide-rinf-gmp"], evidence / "rust-build.log", env=cargo_environment)
+                "--features", feature], evidence / "rust-build.log", env=cargo_environment)
     text = link_map.read_text(errors="replace")
     archives = map_archives(text)
     require([Path(path).resolve() for path in archives] == [library],
