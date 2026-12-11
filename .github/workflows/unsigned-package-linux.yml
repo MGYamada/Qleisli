@@ -1,28 +1,84 @@
-name: Unsigned package rehearsal (Ubuntu x86_64)
+name: Linux development pair offline verification
+run-name: Offline qlirgo with the Linux package from 48866658172
 
 on:
   workflow_dispatch:
     inputs:
       source_commit:
-        description: Full commit ID at the selected ref
+        description: Full commit ID at the selected rehearsal ref
         type: string
         required: true
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
-  paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli'
-    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
+  offline:
+    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/codex/v032-linux-pair-rehearsal'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-unknown-linux-gnu, x86_64-unknown-linux-musl]
+    name: Offline qlirgo (${{ matrix.target }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 35
+    env:
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - name: Bind the manual run and the reviewed package source
+        shell: bash
+        env:
+          EXPECTED: ${{ inputs.source_commit }}
+        run: |
+          test "$EXPECTED" = "$GITHUB_SHA"
+          test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
+          test "$EXPECTED" = "$(git rev-parse HEAD)"
+          base=63f970e79a1a6228ed50289dde9d6a6ecf4c1120
+          git diff --exit-code "$base" HEAD -- . ':!scripts/linux_pair_probe.py' ':!.github/workflows/unsigned-package-linux.yml'
+          python3 scripts/check_constitution.py --base-ref "$base"
+          WORK="$RUNNER_TEMP/linux-offline"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          mkdir -p "$WORK/evidence"
+          . /etc/os-release
+          test "$ID:$VERSION_ID" = ubuntu:24.04
+          test "$(uname -m)" = x86_64
+          test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.39'
+          { uname -smr; getconf GNU_LIBC_VERSION; echo "$ID:$VERSION_ID"; } | tee "$WORK/evidence/host.txt"
+      - name: Retrieve the two original Actions artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16565922925/zip" > "$WORK/linux.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16552933201/zip" > "$WORK/support.zip"
+          sha256sum "$WORK/linux.zip" "$WORK/support.zip"
+      - uses: ./.github/actions/rust-toolchain
         with:
-          target: x86_64-unknown-linux-gnu
-          source-commit: ${{ inputs.source_commit }}
+          toolchain: '1.99.1'
+          target: ${{ matrix.target }}
+      - name: Verify input identities and build the pinned companion
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends strace musl-tools
+          python3 -B scripts/linux_pair_probe.py build "$WORK" "$TARGET"
+      - name: Test the installed binaries and both positive and refusal cases offline
+        shell: bash
+        run: |
+          sudo --non-interactive unshare --net -- setpriv \
+            --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+            /usr/bin/env -i /usr/bin/python3 -B scripts/linux_pair_probe.py \
+            offline "$WORK" "$TARGET" "$(readlink /proc/self/ns/net)"
+      - name: Save the inputs, build record, program results and syscall traces
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: offline-qlirgo-${{ matrix.target }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/linux-offline/evidence/
+          if-no-files-found: error
