@@ -10,6 +10,10 @@ development milestones from the scope of their evidence.
   the original trajectory and shared-source load. Record the eleven historical
   results and the Linux inline TH replay for #278.
 
+- Align the v0.3.2 requirements proposal with the ordinary GMP-backed R∞
+  route, the pinned v0.3.1 comparison checkers and the reviewed host and
+  GMP linkage requirements.
+
 - Add an opt-in Intel installation check to the hosted signing rehearsal.
   Verify the stapled package, install it into a clean rehearsal prefix, and
   retain native first-use evidence with the signing receipts.
