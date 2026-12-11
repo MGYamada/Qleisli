@@ -260,7 +260,10 @@ then verifies first use and the wide-phase probes from the expanded package.
 It checks the rehearsed pair against the pinned v0.3.1 checker for its target
 in `evidence/legacy-compatibility.json`: the published `aarch64-apple-darwin`
 archive, or on Intel a rebuild from the v0.3.1 tag that must match the pinned
-digest in `packaging/legacy-kernels.toml` (#823, D15).
+digest in `packaging/legacy-kernels.toml` (#823, D15). The same pair is then
+timed at each provisional wide limit and one step past it in
+`evidence/wide-limit-timings.json`, and the AC5 benchmarks run three times on
+the rehearsal's GMP in `evidence/ac5-benchmark-*.txt` (#823, D4).
 Each successful run retains a versioned unsigned package together with the
 source and workflow identities, both build receipts, `gmp.h` and `libgmp.a`,
 Mach-O load commands, build logs, and package receipt. The signing rehearsal

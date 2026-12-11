@@ -38,6 +38,19 @@ class Expectations(unittest.TestCase):
                          b"rinfty-sparse-v1\n2\n0 0 -1 0\n1 3 1 0\n")
         self.assertEqual(cross.conjugate_wire(quarter), b"rinfty-sparse-v1\n1\n3 3 -1 0\n")
 
+    def test_the_committed_goldens_are_the_exact_answers(self):
+        self.assertEqual(cross.check_goldens()["cases"], 106)
+        lines = (cross.ROOT / cross.GOLDENS).read_text().splitlines()
+        self.assertIn("rotation 1 66 1", lines)
+        self.assertEqual(lines[lines.index("rotation 1 66 1") + 1], "ok " + REFLECTED.hex())
+        self.assertNotIn("rotation 1 1000000 1", lines)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / cross.GOLDENS).parent.mkdir(parents=True)
+            (root / cross.GOLDENS).write_text(cross.goldens_text().replace("rotation 1 66 1", "rotation 1 66 0", 1))
+            with self.assertRaisesRegex(cross.CrossError, "differs from the exact answers"):
+                cross.check_goldens(root)
+
     def test_seeded_cases_are_reproducible(self):
         self.assertEqual(cross.rotation_cases(5), cross.rotation_cases(5))
         self.assertEqual(cross.operation_cases(5), cross.operation_cases(5))

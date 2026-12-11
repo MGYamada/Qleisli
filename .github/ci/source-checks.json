@@ -103,7 +103,19 @@
         ],
         [
           "python3",
+          "scripts/test_check_rinf_ledger.py"
+        ],
+        [
+          "python3",
+          "scripts/check_rinf_ledger.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_wide_phase_cross.py"
+        ],
+        [
+          "python3",
+          "scripts/test_measure_wide_limits.py"
         ],
         [
           "python3",
@@ -422,6 +434,10 @@
         [
           "python3",
           "scripts/test_check_legacy_r3_compatibility.py"
+        ],
+        [
+          "python3",
+          "scripts/test_check_r3_gate_compatibility.py"
         ],
         [
           "python3",

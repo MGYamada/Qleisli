@@ -130,6 +130,7 @@ Each mode permits a fixed set of scopes and compares one view record:
 | `--qmatch-source-check` | 1 | [`finite-source-qmatch-context-v4`](#the-named-arm-qmatch-component-view-version-4) |
 | `--runtime-root-check`, `--qmatch-source-v5-check`, `--engineering-pure-check`, `--engineering-pure-tensor-check`, `--qirf-engineering-instrument-native`, `--engineering-openqasm-gate-check`, `--openqasm-placement-check` | 1 | Not specified in this chapter; see [Status and limits](#status-and-limits) |
 | `--readout-check`, `--preparation-check` | 0 | None |
+| `--coefficient-check` | 0 | None; see [Scalar coefficient check](#scalar-coefficient-check) |
 
 Rules:
 
@@ -806,6 +807,41 @@ scope 1. Each mode reads its own kind of original payload:
 | `--hierarchy-fourier-pending` | A named Fourier request |
 | `--instrument-pending` | An instrument |
 | `--qpe-instrument-pending` | A named QPE instrument |
+
+### Scalar coefficient check
+
+The `--coefficient-check` mode checks one canonical `rinfty-sparse-v1`
+scalar, or a pair of them, outside any program. It permits only inspection
+scope, so its decision carries no program, execution view or acceptance
+handle. The first byte of the original payload is a tag:
+
+| Tag | Original | Checks | Reply fields |
+| ---: | --- | --- | --- |
+| 0 | `[0, wire]` | R₃ membership with the word reader | `R_3 membership` |
+| 1 | `[1, wire]` | R∞ membership: the word reader, then the wide reader after a word capacity refusal | `R_infty membership` |
+| 2 | `[2, u32 LE source length, R₃ wire, R∞ wire]` | Canonical R₃ inclusion into R∞: equal canonical terms | `R_infty R_3-inclusion` |
+| 3 | `[3, inverse, u32 LE j, u32 LE k, proposal]` | The `phase-computation` obligation for `phase[j,k]`, or its adjoint when `inverse` is 1 | `R_infty phase-computation` |
+
+An accepted reply has the claim `coefficient-checked`. Lean first charges
+the size of the original, which may hold at most 524,293 bytes: two
+256 KiB wires, the tag and the source length. A malformed frame or wire is
+refused with `format`, a wire or exponent over its limit with `limit`, a
+term outside R₃ with `coefficient_domain`, and an inclusion whose canonical
+terms differ with `contract`.
+
+Tag 3 checks a proposal from the `wide-rinf-gmp` CLI. `j` must be zero or
+satisfy `j < 2^k`, `inverse` at most 1, and `k` at most 1,000,000. Lean
+charges `k`, recomputes the exact phase `exp(2*pi*i*j/2^k)`, or its
+conjugate, and accepts only a proposal whose bytes decode to the same
+canonical terms. Otherwise it refuses the proposal with `format`, or with
+`limit` when the wide reader refuses it for capacity. An accepted decision
+is that exact phase, and the proposal is its canonical encoding. The CLI uses
+the phase only after this acceptance.
+
+A checker of an earlier release refuses tag 3 with `format`, or with `limit` when the original exceeds its
+size or work bound. The
+[native coefficient admission](https://github.com/MGYamada/Qleisli/blob/main/lean-kernel/rinf-scalar.md#native-coefficient-admission)
+contract states the theorems for each tag.
 
 ### Coefficient paradigm
 

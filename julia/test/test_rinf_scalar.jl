@@ -95,6 +95,36 @@ end
         @test s(1, 2, big(1) << 62) * s(1, 2, 2) == S(typemin(Int64))
         @test s(0, 0, 1, 1_000_000) * S(2) == s(0, 0, 1, 999_999)
     end
+    @testset "Shared wide wire goldens (#823)" begin
+        # Exact answers to the Rust wire tool's fixed requests, replayed here with BigInt.
+        path = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar", "wide-goldens.txt")
+        lines = filter(line -> !startswith(line, "#"), readlines(path))
+        @test iseven(length(lines))
+        wire(field) = String(hex2bytes(field))
+        cases = 0
+        for (request, answer) in Iterators.partition(lines, 2)
+            fields = split(request, ' ')
+            @test startswith(answer, "ok ")
+            expected = wire(answer[4:end])
+            operation = fields[1]
+            actual = if operation == "rotation"
+                numerator = parse(BigInt, fields[2])
+                rinf_phase(fields[4] == "1" ? -numerator : numerator, parse(Int, fields[3]))
+            elseif operation == "conj"
+                conj(decode_rinf(wire(fields[2])))
+            else
+                a, b = decode_rinf(wire(fields[2])), decode_rinf(wire(fields[3]))
+                operation == "add" ? a + b : operation == "sub" ? a - b :
+                    operation == "mul" ? a * b : error("unknown golden operation $operation")
+            end
+            @test encode_rinf(actual) == expected
+            @test encode_rinf(decode_rinf(expected)) == expected
+            cases += 1
+        end
+        # Every fixed case of scripts/check_wide_phase_cross.py that the codec accepts.
+        @test cases == 106
+    end
+
     @testset "Shared raw support normalization" begin
         fixtures = joinpath(@__DIR__, "..", "..", "tests", "fixtures", "rinf_scalar")
         terms = [t(1,2,2,1), t(2,4,-4,2), t(0,4096,-6,2), t(1,3,1),

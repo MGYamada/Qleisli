@@ -12,6 +12,11 @@ built `qleisli-kernel`. For fixed and seeded coordinates:
 - the codec must decode each admitted wire back to the same bytes;
 - capacity refusals must stay refusals.
 
+The fixed cases' exact answers are also committed as goldens in the wire tool's
+own request and answer lines, which the Julia BigInt reference replays
+(`julia/test/test_rinf_scalar.jl`). `--write-goldens` regenerates them here from
+fractions alone; the check refuses a golden file that differs.
+
 This replaces the research cross check that PR 2 deleted with the research
 phase tools.
 
@@ -38,6 +43,8 @@ HEADER = "rinfty-sparse-v1\n"
 MAX_WIRE_BYTES = 256 * 1024
 CAPACITY = "error capacity"
 STREAM_FRAMES = 256
+ROOT = Path(__file__).resolve().parents[1]
+GOLDENS = "tests/fixtures/rinf_scalar/wide-goldens.txt"
 
 
 class CrossError(ValueError):
@@ -161,9 +168,33 @@ def refusal_cases():
             ("mul", wire(many), wire(many)), ("mul", wire(mono(3, 3, -(2**63))), wire(mono(3, 3)))]
 
 
+def request_line(request):
+    return " ".join(field.hex() if isinstance(field, bytes) else str(field) for field in request)
+
+
+def golden_cases():
+    """The fixed gate and operation cases that the codec accepts, with their exact wires."""
+    rotations = [(("rotation", n, e, inverse), rotation_wire(n, e, inverse)) for n, e, inverse in rotation_cases(0)]
+    return [(request, answer) for request, answer in rotations + operation_cases(0) if answer != CAPACITY]
+
+
+def goldens_text():
+    lines = ["# Exact answers to wire_tool requests for the fixed wide cases (#823): a request line, then",
+             "# \"ok\" and the hexadecimal wire. Regenerate with scripts/check_wide_phase_cross.py --write-goldens."]
+    for request, answer in golden_cases():
+        lines += [request_line(request), "ok " + answer.hex()]
+    return "\n".join(lines) + "\n"
+
+
+def check_goldens(root=ROOT):
+    path = root / GOLDENS
+    require(path.read_text(encoding="ascii") == goldens_text(),
+            f"{GOLDENS} differs from the exact answers; regenerate it with --write-goldens")
+    return dict(path=GOLDENS, cases=len(golden_cases()), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+
 def run_tool(tool, requests):
-    lines = [" ".join(field.hex() if isinstance(field, bytes) else str(field) for field in request)
-             for request in requests]
+    lines = [request_line(request) for request in requests]
     result = subprocess.run([str(tool)], input="\n".join(lines) + "\n", capture_output=True, text=True,
                             timeout=600)
     require(result.returncode == 0 and not result.stderr, f"wire tool failed: {result.stderr[:400]}")
@@ -209,6 +240,8 @@ def run_stream(checker, packets):
 
 
 def check(tool, checker, *, rotations=200, operations=30):
+    # The goldens are the fixed cases below, so the codec's answers bind them too.
+    goldens = check_goldens()
     rotation = rotation_cases(rotations)
     operation = operation_cases(operations)
     refusal = refusal_cases()
@@ -260,17 +293,23 @@ def check(tool, checker, *, rotations=200, operations=30):
                 rotation_capacity_refusals=rotation_answers.count(CAPACITY),
                 rotation_domain_refusals=sum(n >= 1 << e for n, e, _ in rotation),
                 operations=len(operation), capacity_refusals=len(refusal), checker_requests=len(packets),
-                admitted_members=len(members),
+                admitted_members=len(members), goldens=goldens,
                 members_sha256=hashlib.sha256(b"".join(members)).hexdigest())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--tool", type=Path, required=True, help="built wire_tool example")
-    parser.add_argument("--checker", type=Path, required=True, help="built qleisli-kernel")
+    parser.add_argument("--tool", type=Path, help="built wire_tool example")
+    parser.add_argument("--checker", type=Path, help="built qleisli-kernel")
+    parser.add_argument("--write-goldens", action="store_true", help=f"rewrite {GOLDENS} and stop")
     parser.add_argument("--rotations", type=int, default=200, help="seeded gate coordinates")
     parser.add_argument("--operations", type=int, default=30, help="seeded sparse operand pairs")
     args = parser.parse_args()
+    if args.write_goldens:
+        (ROOT / GOLDENS).write_text(goldens_text(), encoding="ascii")
+        return
+    if args.tool is None or args.checker is None:
+        parser.error("--tool and --checker are required")
     try:
         report = check(args.tool, args.checker, rotations=args.rotations, operations=args.operations)
     except (CrossError, ValueError, OSError, subprocess.SubprocessError) as error:

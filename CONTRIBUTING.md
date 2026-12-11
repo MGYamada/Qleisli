@@ -148,7 +148,7 @@ Production acceptance belongs to the Mathlib-free
 [lean-kernel](lean-kernel/README.md); Rust retains frontend and untrusted
 backend work. Broader backend migration to Lean 4 is a long-term goal without
 a selected release, as recorded in [ROADMAP.md](ROADMAP.md#long-term-goal-backend-implementation-in-lean-4).
-That executable package depends on Lean 4.30.0 Init/Std only; Mathlib remains in
+That executable package depends on Lean 4.35.0 Init/Std only; Mathlib remains in
 the separate proof/model package. Follow the package's build, compiled audit,
 proof replay and native differential checks when changing its code. Development
 Python checks require Python 3.11 or later; Rust's minimum remains 1.85.0.

@@ -78,7 +78,9 @@ class SourceChecksTests(unittest.TestCase):
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_build_pinned_gmp', 'test_build_paired_native',
             'test_check_gmp_boundary', 'check_gmp_boundary', 'test_check_rinf_limits', 'check_rinf_limits',
-            'test_check_wide_phase_cross', 'test_check_wide_dependencies', 'test_check_wide_differential',
+            'test_check_rinf_ledger', 'check_rinf_ledger',
+            'test_check_wide_phase_cross', 'test_measure_wide_limits', 'test_check_wide_dependencies',
+            'test_check_wide_differential',
             'test_legacy_kernel',
             'test_refresh_current_proof_records', 'test_check_release_ready',
             'test_measure_ci', 'test_run_native_ci', 'test_native_driver_bundle', 'test_package_lean_kernel',
@@ -250,6 +252,10 @@ class SourceChecksTests(unittest.TestCase):
         self.assertEqual(commands.count(legacy_r3), 1)
         self.assertEqual(commands[commands.index(legacy_r3) - 1],
                          ['python3', 'scripts/test_test_native_acceptance_replay.py'])
+        # The gate replay's tests follow the wire replay's.
+        gates = ['python3', 'scripts/test_check_r3_gate_compatibility.py']
+        self.assertEqual(commands[commands.index(legacy_r3) + 1], gates)
+        self.assertEqual(commands.count(gates), 1)
         product_archive = ['python3', 'scripts/test_check_macos_product_archive.py']
         self.assertEqual(commands.count(product_archive), 1)
         signing = ['python3', 'scripts/test_macos_signing_notarization.py']
@@ -262,7 +268,7 @@ class SourceChecksTests(unittest.TestCase):
                          [['python3', 'scripts/check_verification_inventory.py'], *ledger])
         self.assertEqual([commands.count(command) for command in ledger], [1, 1])
         commands = [command for command in commands
-                    if command not in (codec, successor, legacy_r3, product_archive, signing, *ledger)]
+                    if command not in (codec, successor, legacy_r3, gates, product_archive, signing, *ledger)]
         # Keep the full release-policy suite local and one negative smoke test hosted.
         release = ['python3', 'scripts/test_check_release_ready.py']
         self.assertNotIn(release, commands)

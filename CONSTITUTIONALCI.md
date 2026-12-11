@@ -156,7 +156,7 @@ binder kinds, indices, types, bodies and constructor fields. Arbitrary renaming,
 a review marker, a source hash or a proof about an obsolete predicate is not
 semantic preservation.
 
-Use pinned Lean/Mathlib 4.30.0. Build and audit the applicable actual definitions
+Use pinned Lean/Mathlib 4.35.0. Build and audit the applicable actual definitions
 before live verification. Source and compiled policy checks must retain their
 rejection of project axioms, `unsafe`, `partial`, `implemented_by` and `extern`
 overrides, including private/generated helpers. The recorded axiom basis for

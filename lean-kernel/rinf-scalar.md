@@ -373,11 +373,12 @@ authority.
 Only a `wide-rinf-gmp` build sends tag 3. v0.3.1 refused every tag-3 request
 with `format`, or with `limit` when its original exceeded the work or the
 524,293-byte bound. The new accepted and `limit` outcomes belong to the
-adopted obligation, not to the D5 refusal changes. No Rust/GMP-to-Lean cross
-differential runs at this point: the research cross check was removed with
-the research checker, and #823 is to port it when the GMP crates move. Until
-then the paired rehearsal's `--wide-phase` probes are the only route from a
-Rust/GMP proposal to this check.
+adopted obligation, not to the D5 refusal changes. The wide lanes run the
+Rust/GMP-to-Lean cross check
+([check_wide_phase_cross.py](../scripts/check_wide_phase_cross.py)): the
+checker must accept the GMP crate's gate results as phase computations and
+refuse altered ones. The paired rehearsal's `--wide-phase` probes send the
+CLI's own proposals.
 
 ### Wide R∞ control
 
@@ -419,11 +420,65 @@ aligned sum is below 2^128. That region is wider than the word path, which
 refuses some of these products with `capacity`, for example one whose
 alignment shift is above 63, so such an escalated product can produce a key
 of up to 128 bits without a surcharge. The reflected key `2^(k-1) - j` has
-about `0.301 k` decimal digits, so near `k = 870,700` a one-term proposal
-exceeds 256 KiB. Tag 3 then refuses it with `limit`, although the Lean
-control check, which never encodes the phase, can accept a program that uses
-it. #823 seals these values, including the zero-surcharge region, after its
-release timings, and this change does not seal them.
+about `0.301 k` decimal digits. For `j = 1` the last one-term proposal within
+256 KiB is at `k = 870,718`, exactly 262,144 bytes. Past it, tag 3 refuses
+the proposal with `limit`, and so does the CLI's `run`, with "wide execution
+phase exceeded its capacity", although the Lean control check, which never
+encodes the phase, accepts the same program. #823 seals these values,
+including the zero-surcharge region, after its release timings, and this
+change does not seal them.
+[measure_wide_limits.py](../scripts/measure_wide_limits.py) times each of
+these limits and one step past them on the rehearsed pair of every
+paired-package rehearsal host.
+
+## Wide R∞ evidence ledger
+
+This ledger ties each #823 and #339 obligation of the wide R∞ path to the
+executed definition and the evidence for it. It records no approval: whether
+this evidence is "equivalent checked evidence" for #339 is the maintainer's
+ruling (#823 D10), and candidate qualification also waits for D12.
+[check_rinf_ledger.py](../scripts/check_rinf_ledger.py) resolves every
+reference in the last two columns: a code span is a Lean declaration, a
+repository path, a `path::name` function or test, or a `job:name` CI check.
+
+The evidence classes are:
+
+- **K** a kernel theorem on an executed, audited `lean-kernel` definition;
+- **QPTL** a denotation theorem that the QPTL audit compiles and checks for axioms;
+- **V** a per-invocation Lean check of a Rust proposal;
+- **X** the Aeneas extraction of the Rust word path;
+- **T** a test, replay or oracle, which is a regression check only and does not discharge #339;
+- **A** an explicit assumption: the Lean compiler and runtime including GMP, `rustc`, `cc` and the Aeneas models ([trust boundary](../TRUSTBOUNDARY.md)).
+
+| # | Obligation | Executed definition | Evidence |
+| --- | --- | --- | --- |
+| E1 | Lean does not trust the FFI result | `CheckedCoefficient.runPhase`, `PhaseComputation.verify` | K `phaseComputation_exact`, `verify_ok`, `verify_complete`; QPTL `verifiedPhase_evaluation`, `verify_evaluation`; CI `job:lean-kernel`, `job:lean` |
+| E2 | No unchecked GMP value is consumed | `src/interchange/hierarchical/execution.rs::phase_rotation` | structural: `src/interchange/native/coefficient.rs::check_phase_computation` makes the only verified phase; T `scripts/check_gmp_boundary.py`, `scripts/check_wide_dependencies.py`; V `scripts/check_v032_wide_package.py` in `job:paired-package-rehearsal` |
+| E3 | AC1: phase, conjugate and recovery | `Wide.checkedPhase`, `Wide.checkedConj` | K `reduceSigned_sound`, `reflect_involutive`, `checkedConj_involutive`, `checkedPhase_profile`; QPTL `checkedPhase_evaluation`, `checkedConj_evaluation`; T `tests/rinf_scalar.rs::signed_phase_reduces_before_applying_capacity`, `rinf-gmp/arithmetic/src/lib.rs::conjugation_crosses_the_word_boundary_in_both_directions` |
+| E4 | AC2: byte round trips | `decodeWideBytes`, `rinf-gmp/arithmetic/src/lib.rs` | K `wideUnsigned_eq_ok_iff`, `decodeWideBytes_eq_ok_iff`, `decodeWideBytes_encodeBytes`; QPTL `decoded_evaluation_eq_iff_bytes`; T `scripts/check_wide_phase_cross.py` in `job:wide-linux` and `job:wide-macos`, `tests/fixtures/rinf_scalar/WideConformance.lean` in `job:lean-kernel`, the goldens `tests/fixtures/rinf_scalar/wide-goldens.txt` replayed with Julia BigInt by `julia/test/test_rinf_scalar.jl` in `job:interop` |
+| E5 | AC3: keys above 128 bits and typed refusals | `reduceSigned` | K `reduceSigned_sound`, `reduceSigned_exponent_le`; T `rinf-gmp/arithmetic/src/lib.rs::both_cutoff_values_and_wide_input_are_canonical`, the 131-bit probe of `scripts/check_v032_wide_package.py` |
+| E6 | AC4: cutoff, promotion, demotion and no GMP on the word path | `rinf-gmp/arithmetic/src/lib.rs` | T `rinf-gmp/arithmetic/src/lib.rs::representable_sparse_word_path_never_calls_gmp`, `rinf-gmp/arithmetic/src/lib.rs::gate_rotation_keeps_the_residual_through_widening_and_demotion`, `scripts/check_wide_differential.py` in `job:wide-linux` |
+| E7 | AC5: benchmarks | `rinf-gmp/arithmetic/src/lib.rs` | T `research/rinf-scalar-gmp/examples/benchmark.rs`, `research/rinf-scalar-gmp/check.py`, run three times by `.github/actions/wide-timings/action.yml` on each host's pinned GMP in `job:paired-package-rehearsal`; the local table in `research/rinf-scalar-gmp/README.md` predates the pinned build |
+| E8 | Old bytes, meanings and refusals | `admitRInfinity` | K `admitRInfinity_retained`, `admitRInfinity_refusal`, `admitRInfinity_complete`, `decodeWideBytes_eq_decodeBytes`; T `scripts/legacy_kernel.py` and `scripts/check_v032_wide_package.py` against the pinned v0.3.1 checker in `job:wide-linux`, `job:wide-macos` and `job:paired-package-rehearsal` |
+| E9 | R₃ and inclusion unchanged (#458) | `CoefficientParadigm.check`, `checkInclusion` | K `r3_admits_iff`; T `tests/rinf_scalar.rs::native_r3_and_inclusion_keep_the_word_limit_for_wide_keys`, `scripts/check_legacy_r3_compatibility.py`, `scripts/check_r3_gate_compatibility.py` |
+| E10 | Control retention and soundness | `SparseControlAccess.check` | K `wideFallback_retains_word`, `compose_reference`, `checkedMul_canonical`; QPTL `checkedMul_evaluation`; T `tests/rinf_scalar.rs::native_rinf_control_wide_step_reaches_the_later_view_comparison` |
+| E11 | Limits apart from precision; refusal before allocation | `decodeWideBytes`, `rinf-gmp/arithmetic/src/lib.rs` | K `decodeWideBytes_refuses_oversized`, `wideUnsigned_ne_capacity`; T `scripts/check_rinf_limits.py`, `rinf-gmp/arithmetic/src/lib.rs::sparse_phase_work_refuses_before_wide_construction`; timings at each limit and one step past it by `scripts/measure_wide_limits.py` in `job:paired-package-rehearsal` |
+| E12 | The word reader refuses wide input (#700) | `decodeBytes`, `src/exact_scalar.rs` | K `decodeBytes_capacity_of_wide`; T `tests/rinf_scalar.rs::the_word_reader_refuses_wide_keys_with_capacity`, the v0.3.1 `limit` replies in `scripts/check_v032_wide_package.py` |
+| E13 | #339 for the Rust word path | `src/exact_scalar.rs` | X `research/rinf-scalar-proof/check.sh` in `job:aeneas-word-replay`; the module has no conditional compilation, so the extracted module is the one compiled into the wide build |
+| E14 | FFI memory safety | `rinf-gmp/backend/src/ffi.rs`, `rinf-gmp/backend/mpz.c` | the D7 review in `rinf-gmp/backend/REVIEW.json`; T `scripts/check_gmp_boundary.py`, Valgrind in `job:wide-linux`; A GMP |
+| E15 | One GMP in both executables | `scripts/build_paired_native.py` | T `scripts/build_pinned_gmp.py`, `packaging/baselines.toml`, the receipts and CLI map checks in `job:wide-linux`, `job:wide-macos` and `job:paired-package-rehearsal` |
+| E16 | Final-package smoke | the paired payload | V and T `scripts/check_v032_wide_package.py` on unsigned payloads in `job:paired-package-rehearsal` and on signed ones in `job:sign-and-notarize`. The final official package on clean Apple Silicon and Intel Macs, with Gatekeeper and then offline, is an open #823 gate under #497 and #858 |
+
+The binding chain links these rows to one candidate. Source-closure records
+hash every kernel file. The checker is built and audited from a copy of the
+toolchain at a clean commit and hashed, and the CLI embeds that digest. The
+GMP receipt matches the CLI map and the toolchain copy. The package check
+runs on the payload bytes before and after signing. The Aeneas source blobs
+match the candidate, and `REVIEW.json` binds the reviewed FFI files by digest.
+
+The ledger does not cover completeness (false refusals), in-process memory
+safety beside the host's decision binding, or correlated GMP faults: both
+executables link the same GMP archive (A, as for every big `Nat`).
 
 ## Active legacy scalar inventory
 

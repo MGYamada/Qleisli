@@ -59,7 +59,9 @@ The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manua
 uses the explicit `paired_rehearsal_commit` input. Its native matrix retains the
 unsigned Ubuntu and macOS packages and rehearsal receipts. Each host then checks
 the rehearsed pair, bound by the receipt's executable digests, against its pinned
-v0.3.1 checker, as the wide lanes do. The Intel host's rebuild of that checker,
+v0.3.1 checker, as the wide lanes do. It then times the provisional wide
+limits on the same pair and records the AC5 benchmarks on its pinned GMP for
+#823 D4. The Intel host's rebuild of that checker,
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 The `aeneas_word_replay_commit` input replays the pinned Charon and Aeneas word
