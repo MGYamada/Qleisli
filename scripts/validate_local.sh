@@ -56,6 +56,17 @@ if [[ -x /opt/homebrew/opt/rustup/bin/cargo ]]; then
   export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 fi
 export RUSTUP_TOOLCHAIN=1.99.1
+prepare_compiler_gmp() {
+  if [[ -z ${QLEISLI_GMP_PREFIX:-} && -z ${QLEISLI_GMP_RECEIPT:-} ]]; then
+    python3 scripts/build_pinned_gmp.py prepare --work "$out/gmp"
+    export QLEISLI_GMP_PREFIX="$out/gmp/gmp-install" QLEISLI_GMP_RECEIPT="$out/gmp/evidence/gmp-build.json"
+  fi
+  if [[ $(uname -s) == Darwin ]]; then
+    MACOSX_DEPLOYMENT_TARGET="$(python3 scripts/build_pinned_gmp.py baseline \
+      --target "$(rustc -vV | sed -n 's/^host: //p')" minimum_macos)"
+    export MACOSX_DEPLOYMENT_TARGET
+  fi
+}
 group() {
   local name=$1
   shift
@@ -88,6 +99,7 @@ proofs() {
    lake build)
 }
 rust() {
+  prepare_compiler_gmp
   for profile in latest msrv; do
     group "rust-$profile"
     group "rust-$profile-lint-research"
@@ -98,10 +110,12 @@ rust() {
   python3 scripts/check_input_corpus.py target/debug/qleisli --quick --report "$out/corpus.json"
 }
 native() {
+  prepare_compiler_gmp
   cargo fetch --locked
   python3 scripts/run_native_ci.py --workers 4 --output "$out/native"
 }
 interop() {
+  prepare_compiler_gmp
   cargo build --locked --example interop --bin qleisli
   python3 scripts/test_interop_external.py target/debug/examples/interop --llvm-as llvm-as-18 --opt opt-18
   python3 scripts/test_connections.py
@@ -110,6 +124,7 @@ interop() {
   opt-18 -passes=verify -disable-output "$out/independent.bc"
 }
 bundle() {
+  prepare_compiler_gmp
   python3 scripts/package_lean_kernel.py --validation full --output "$out/bundle"
   local kernel="$out/bundle/bin/qleisli-kernel"
   cargo build --locked --bin qleisli
@@ -211,10 +226,11 @@ case "$mode" in
     (cd lean && lake build)
     python3 -B scripts/refresh_current_proof_records.py --source-commit "$head" --local-base "$base" --output "$out/records" ;;
   shadow)
+    prepare_compiler_gmp
     group native-runtime
     cargo fetch --locked
     python3 scripts/shadow_native_drivers.py --first shared --workers 4 --output "$out/shadow" ;;
-  scalar) bash research/rinf-scalar-proof/run-local.sh ;;
+  scalar) prepare_compiler_gmp; bash research/rinf-scalar-proof/run-local.sh ;;
   site) distribution; site ;;
   distribution) distribution ;;
   native|interop) group native-runtime; "$mode" ;;

@@ -370,14 +370,13 @@ canonical encoding. `run_binding` states both charges. The reply fields are
 `R_infty phase-computation`. The producer's value grants no acceptance
 authority.
 
-Only a `wide-rinf-gmp` build sends tag 3. v0.3.1 refused every tag-3 request
+The compiler sends tag 3 for a wide adjoint using the checker that accepted
+the program. v0.3.1 refused every tag-3 request
 with `format`, or with `limit` when its original exceeded the work or the
 524,293-byte bound. The new accepted and `limit` outcomes belong to the
-adopted obligation, not to the D5 refusal changes. No Rust/GMP-to-Lean cross
-differential runs at this point: the research cross check was removed with
-the research checker, and #823 is to port it when the GMP crates move. Until
-then the paired rehearsal's `--wide-phase` probes are the only route from a
-Rust/GMP proposal to this check.
+adopted obligation. The source and paired CLI differential compares exact
+tag-3 request identities. The paired rehearsal also exercises the checker on
+changed proposals and on requests exceeding its work allowance.
 
 ### Wide R∞ control
 

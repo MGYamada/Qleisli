@@ -17,9 +17,10 @@ LEAN_TOOLCHAIN = "leanprover/lean4:v4.35.0"
 
 
 def execution_environment() -> dict[str, str]:
-    """Retain tool discovery/home/temp locations, never ambient compiler flags."""
+    """Retain tool discovery, scratch locations and the pinned GMP build inputs."""
     names = {"PATH", "HOME", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "WINDIR",
-             "PATHEXT", "CARGO_HOME", "RUSTUP_HOME", "ELAN_HOME"}
+             "PATHEXT", "CARGO_HOME", "RUSTUP_HOME", "ELAN_HOME",
+             "QLEISLI_GMP_PREFIX", "QLEISLI_GMP_RECEIPT", "MACOSX_DEPLOYMENT_TARGET"}
     return {key: value for key, value in os.environ.items() if key in names} | {
         "RUSTUP_TOOLCHAIN": RUST_TOOLCHAIN, "ELAN_TOOLCHAIN": LEAN_TOOLCHAIN,
         "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1",

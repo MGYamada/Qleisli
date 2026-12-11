@@ -105,7 +105,7 @@ jobs:
 
   check-rust:
     name: rust
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -115,13 +115,24 @@ jobs:
         with:
           toolchain: '1.99.1'
           components: rustfmt clippy
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - run: cargo +1.99.1 fmt --check
       - run: cargo +1.99.1 clippy --locked --lib --bins -- -D warnings
       - run: cargo +1.99.1 test --locked --lib --test parser
+      - name: Lint and test the GMP crates
+        shell: bash
+        run: |
+          crates=(--locked --manifest-path rinf-gmp/Cargo.toml --workspace)
+          cargo +1.99.1 fmt --manifest-path rinf-gmp/Cargo.toml --all --check
+          cargo +1.99.1 clippy "${crates[@]}" --all-targets --features qleisli-rinf-gmp/allocation-counts -- -D warnings
+          cargo +1.99.1 test "${crates[@]}" --features qleisli-rinf-gmp/allocation-counts
 
   check-rust-msrv:
     name: rust-msrv
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -130,11 +141,16 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.85.0'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - run: cargo +1.85.0 check --locked --lib --bins
+      - run: cargo +1.85.0 test --locked --manifest-path rinf-gmp/Cargo.toml --workspace
 
   check-macos-source:
     name: macos-source
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -143,6 +159,10 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.85.0'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: aarch64-apple-darwin
+          directory: ${{ runner.temp }}/compiler-gmp
       - run: cargo +1.85.0 test --locked --lib source_file::tests
 
   check-interop:
@@ -261,7 +281,7 @@ jobs:
 
   check-qleisli:
     name: check-qleisli
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -270,12 +290,22 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - uses: ./.github/actions/native-runtime
       - name: Run the native R_infty scalar and selected-source tests with the same checker
         shell: bash
         run: |
           python3 scripts/run_kernel_tests.py -- \
             cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli
+      - name: Check phase execution through the ordinary CLI
+        shell: bash
+        run: |
+          cargo +1.99.1 build --locked --bin qleisli
+          python3 scripts/check_wide_differential.py --source-cli target/debug/qleisli --checker "$QLEISLI_KERNEL" \
+            > "$RUNNER_TEMP/native-runtime/phase-execution.json"
       - name: Audit maintained source with the verified support package
         shell: bash
         run: |
@@ -293,44 +323,8 @@ jobs:
             ${{ runner.temp }}/maintained-support/*.json
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
+            ${{ runner.temp }}/native-runtime/phase-execution.json
           if-no-files-found: error
-
-  # The GMP crates, the wide-rinf-gmp build and the paired checker on every PR (#823).
-  # .github/workflows/wide-macos.yml runs the same lane on macOS for wide-surface changes.
-  wide-linux:
-    name: wide-linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
-        with:
-          lake-package-directory: lean-kernel
-          auto-config: 'false'
-          use-github-cache: 'false'
-          use-mathlib-cache: 'false'
-          build: 'false'
-          test: 'false'
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-          components: 'clippy rustfmt'
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.85.0'
-      - uses: ./.github/actions/wide-lane
-        with:
-          target: x86_64-unknown-linux-gnu
-          valgrind: 'true'
-      - name: Retain wide lane evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: wide-linux-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/wide-lane/evidence/
-          if-no-files-found: warn
 
   paired-package-rehearsal:
     if: >-
@@ -400,6 +394,10 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
       - name: Replay the pinned Charon and Aeneas word extraction and proofs
         shell: bash
         run: |

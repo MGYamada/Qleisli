@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the wide build's dependency graph check (#823).
+"""Tests for the compiler and support dependency graph check (#823).
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -22,39 +22,39 @@ def metadata(packages):
                             for name, _, features, deps in packages]))
 
 
-DEFAULT = [("qleisli", None, [], ["toml"]), ("toml", REGISTRY, ["parse"], [])]
-WIDE = [("qleisli", None, ["packaged-kernel", "wide-rinf-gmp"], ["qleisli-rinf-gmp", "toml"]),
-        ("qleisli-rinf-gmp", None, [], ["qleisli-gmp"]), ("qleisli-gmp", None, [], []),
-        ("toml", REGISTRY, ["parse"], [])]
+SUPPORT = [("qleisli-tooling", None, [], ["toml"]), ("toml", REGISTRY, ["parse"], [])]
+COMPILER = [("qleisli", None, [], ["qleisli-rinf-gmp", "toml"]),
+            ("qleisli-rinf-gmp", None, [], ["qleisli-gmp"]), ("qleisli-gmp", None, [], []),
+            ("toml", REGISTRY, ["parse"], [])]
 
 
 class WideDependencies(unittest.TestCase):
-    def test_the_wide_build_adds_only_the_two_local_crates(self):
-        self.assertEqual(problems(metadata(DEFAULT), metadata(WIDE)), [])
+    def test_the_compiler_adds_only_the_two_local_crates(self):
+        self.assertEqual(problems(metadata(COMPILER), metadata(SUPPORT)), [])
 
-    def test_refuses_gmp_in_the_default_build_or_any_other_wide_change(self):
+    def test_refuses_gmp_in_support_and_unreviewed_compiler_dependencies(self):
         cases = []
-        default = copy.deepcopy(DEFAULT)
-        default[0] = ("qleisli", None, [], ["qleisli-rinf-gmp", "toml"])
-        cases.append((default + WIDE[1:3], WIDE, "default build resolves a GMP crate"))
-        cases.append((DEFAULT, WIDE + [("libc", REGISTRY, [], [])], "registry dependency graph"))
-        wide = copy.deepcopy(WIDE)
-        wide[2] = ("qleisli-gmp", None, [], ["toml"])
-        cases.append((DEFAULT, wide, "qleisli-gmp must have no Rust dependencies"))
-        wide = copy.deepcopy(WIDE)
-        wide[1] = ("qleisli-rinf-gmp", None, ["allocation-counts"], ["qleisli-gmp"])
-        cases.append((DEFAULT, wide, "qleisli-rinf-gmp must depend only on qleisli-gmp"))
-        wide = copy.deepcopy(WIDE)
-        wide[0] = ("qleisli", None, ["packaged-kernel", "wide-rinf-gmp"], ["qleisli-gmp", "qleisli-rinf-gmp", "toml"])
-        cases.append((DEFAULT, wide, "add exactly qleisli-rinf-gmp"))
-        wide = copy.deepcopy(WIDE)
-        wide[0] = ("qleisli", None, ["wide-rinf-gmp"], ["qleisli-rinf-gmp", "toml"])
-        cases.append((DEFAULT, wide, "exactly packaged-kernel and wide-rinf-gmp"))
-        cases.append((DEFAULT, WIDE + [("qleisli-other", None, [], [])], "local crates are"))
-        for default, wide, message in cases:
+        support = copy.deepcopy(SUPPORT)
+        support[0] = ("qleisli-tooling", None, [], ["qleisli-rinf-gmp", "toml"])
+        cases.append((COMPILER, support + COMPILER[1:3], "support crate resolves a GMP crate"))
+        cases.append((COMPILER + [("libc", REGISTRY, [], [])], SUPPORT, "registry dependency graphs differ"))
+        compiler = copy.deepcopy(COMPILER)
+        compiler[2] = ("qleisli-gmp", None, [], ["toml"])
+        cases.append((compiler, SUPPORT, "qleisli-gmp must have no Rust dependencies"))
+        compiler = copy.deepcopy(COMPILER)
+        compiler[1] = ("qleisli-rinf-gmp", None, ["allocation-counts"], ["qleisli-gmp"])
+        cases.append((compiler, SUPPORT, "qleisli-rinf-gmp must depend only on qleisli-gmp"))
+        compiler = copy.deepcopy(COMPILER)
+        compiler[0] = ("qleisli", None, [], ["qleisli-gmp", "qleisli-rinf-gmp", "toml"])
+        cases.append((compiler, SUPPORT, "add exactly qleisli-rinf-gmp"))
+        compiler = copy.deepcopy(COMPILER)
+        compiler[0] = ("qleisli", None, ["packaged-kernel"], ["qleisli-rinf-gmp", "toml"])
+        cases.append((compiler, SUPPORT, "resolve with no Cargo features"))
+        cases.append((COMPILER + [("qleisli-other", None, [], [])], SUPPORT, "local crates are"))
+        for compiler, support, message in cases:
             with self.subTest(message=message):
-                self.assertTrue(any(message in problem for problem in problems(metadata(default), metadata(wide))),
-                                problems(metadata(default), metadata(wide)))
+                errors = problems(metadata(compiler), metadata(support))
+                self.assertTrue(any(message in problem for problem in errors), errors)
 
 
 if __name__ == "__main__":

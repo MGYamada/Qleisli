@@ -321,10 +321,10 @@ fn compilation_retains_literal_exact_phase_before_numerical_interpretation() {
         &program,
         &[[0.0, 0.0], [1.0, 0.0]],
         1,
-        ExecutionLimits {
+        Work::new(ExecutionLimits {
             max_amplitudes: 4,
             max_steps: 10,
-        },
+        }),
     )
     .unwrap();
     let r = std::f64::consts::FRAC_1_SQRT_2;
@@ -376,10 +376,10 @@ fn prepared_and_readout_positions_retain_order_and_reference_coefficients() {
         &plan,
         &input,
         2,
-        ExecutionLimits {
+        Work::new(ExecutionLimits {
             max_amplitudes: 32,
             max_steps: 100,
-        },
+        }),
     )
     .unwrap();
     assert_eq!(

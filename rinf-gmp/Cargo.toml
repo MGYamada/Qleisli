@@ -1,6 +1,5 @@
-# The production GMP crates (#823). The root package's opt-in wide-rinf-gmp
-# feature path-depends on them; this workspace gives them one lock for their
-# own tests.
+# The root compiler uses these production GMP crates (#823). This workspace
+# gives them a common lock for their own tests.
 [workspace]
 members = ["arithmetic", "backend"]
 resolver = "3"
