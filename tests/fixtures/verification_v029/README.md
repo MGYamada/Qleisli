@@ -3,15 +3,23 @@
 The maintained current view is plain line-oriented JSON. The
 [canonical codec](../../../scripts/current_metadata.py) accepts exactly one text
 per value: one entry per line, nested containers compact up to 480 UTF-8 bytes.
-The surface identity includes the full digest of every non-Rust source and of
-every Rust source without public functions, so most re-pins change the one
-`surface_sha256` line here. Two such changes still conflict on that readable
-line; whoever merges second recomputes it after reviewing the coverage.
 Rewrite a hand edit with `python3 scripts/current_metadata.py --write`. Version
 and source synchronization (`scripts/maintain_release.py`) writes through the
-same codec; there is no legacy-path fallback. `surface_sha256` hashes the
-inventory source rows in order, so the conversion rebound it once for the
-sorted rows; every other decoded value is identical.
+same codec; there is no legacy-path fallback.
+
+Each coverage row binds its own `surface_sha256` (format version 3). A group
+row binds its VM22 group record and, for that group, each source's path and
+Rust public surface, its constructors, and the capacities whose source it
+holds. A boundary row binds its VM22 boundary record. Implementation bytes are
+not bound here: the VM22 re-pin binds them and needs a reviewed source. So an
+implementation edit changes no coverage row, and a structural change marks
+only the rows it belongs to. After reviewing such a row, bind it with
+`python3 scripts/check_production_coverage.py --rebind group:ID` (or
+`boundary:ID`); the command refuses a row that is unknown or already bound,
+and synchronizing the product version never binds one. Two changes conflict
+here only when both change the structure of the same row. Version 2 bound one
+digest of the whole surface, including the full digest of every non-Rust
+source and of every Rust source without public functions.
 Historical reports, original snapshots, released records and their old
 path/hash mentions remain byte-identical. The prior views remain in Git: gzip at
 [871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v029)

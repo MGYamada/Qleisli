@@ -7,7 +7,11 @@ import unittest
 from unittest.mock import patch
 import check_production_coverage as coverage
 from check_verification_inventory import variants
-from current_metadata import read_json
+from current_metadata import read_json, read_bytes, write_json
+
+
+def bind_all(data, inventory):
+    return coverage.bind_rows(data, inventory, coverage.stale_rows(data, inventory))
 
 
 class ProductionCoverage(unittest.TestCase):
@@ -63,9 +67,9 @@ class ProductionCoverage(unittest.TestCase):
 
     def test_new_entrypoint_or_signature_requires_review(self):
         self.inventory['boundaries'][0]['entry_points'].append('new public entry')
-        with self.assertRaisesRegex(ValueError, 'surface changed'):
+        with self.assertRaisesRegex(ValueError, 'surface changed; review VM29 coverage rows boundary:raw,'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
-        self.data['surface_sha256'] = coverage.surface_identity(self.inventory)
+        coverage.bind_rows(self.data, self.inventory, ['boundary:raw'])
         with self.assertRaisesRegex(ValueError, 'entry point'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
 
@@ -699,9 +703,94 @@ class ProductionCoverage(unittest.TestCase):
         row = copy.deepcopy(self.data['boundaries'][0])
         row['id'] = 'new-boundary'
         self.data['boundaries'].append(row)
-        self.data['surface_sha256'] = coverage.surface_identity(self.inventory)
+        bind_all(self.data, self.inventory)
         with self.assertRaisesRegex(ValueError, 'unreviewed public boundary route'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
+
+    def test_implementation_bytes_alone_never_unbind_a_row(self):
+        # The VM22 re-pin binds implementation bytes and needs a reviewed source.
+        for source in self.inventory['sources']:
+            source['sha256'] = '0' * 64
+        self.assertEqual(coverage.stale_rows(self.data, self.inventory), [])
+        coverage.check(coverage.ROOT, self.data, self.inventory)
+        self.assertNotIn('surface_sha256', self.data)
+        self.data['surface_sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'per row'):
+            coverage.check(coverage.ROOT, self.data, self.inventory)
+
+    def test_a_structural_change_unbinds_only_the_rows_it_belongs_to(self):
+        sources = {row['path']: row for row in self.inventory['sources']}
+        rust = next(row for row in self.inventory['sources'] if row['surface'] and row['surface']['functions'])
+        lean = next(row for row in self.inventory['sources'] if row['surface'] is None and row['group'] != rust['group'])
+        enum = self.inventory['enums'][0]
+        tag, constructor = next(iter(enum['members'].items()))
+        capacity = self.inventory['capacities'][0]
+        boundary = self.inventory['boundaries'][0]
+        group = self.inventory['groups'][0]
+        changes = [
+            (lambda: rust['surface']['functions'].append('pub fn added()'), [f'group:{rust["group"]}']),
+            (lambda: self.inventory['sources'].append(dict(path='src/new.rs', group=lean['group'], sha256='0' * 64,
+                                                           surface=None)), [f'group:{lean["group"]}']),
+            (lambda: lean.update(group=rust['group']), sorted({f'group:{rust["group"]}', f'group:{lean["group"]}'})),
+            (lambda: constructor.update(declaration=constructor['declaration'] + ' changed'),
+             [f'group:{constructor["group"]}']),
+            (lambda: capacity.update(value='changed'), [f'group:{sources[capacity["source"]]["group"]}']),
+            (lambda: boundary.update(request='changed'), [f'boundary:{boundary["id"]}']),
+            (lambda: group.update(obligation='changed'), [f'group:{group["id"]}']),
+        ]
+        pristine = copy.deepcopy(self.inventory)
+        for change, expected in changes:
+            self.inventory = copy.deepcopy(pristine)
+            sources = {row['path']: row for row in self.inventory['sources']}
+            rust = next(row for row in self.inventory['sources'] if row['path'] == rust['path'])
+            lean = next(row for row in self.inventory['sources'] if row['path'] == lean['path'])
+            constructor = self.inventory['enums'][0]['members'][tag]
+            capacity, boundary, group = (self.inventory['capacities'][0], self.inventory['boundaries'][0],
+                                         self.inventory['groups'][0])
+            change()
+            with self.subTest(expected=expected):
+                order = [f'{kind}:{row["id"]}' for kind, section in coverage.ROW_SECTIONS for row in self.data[section]]
+                self.assertEqual(coverage.stale_rows(self.data, self.inventory), sorted(expected, key=order.index))
+                with self.assertRaisesRegex(ValueError, 'surface changed; review VM29 coverage rows'):
+                    coverage.check(coverage.ROOT, self.data, self.inventory)
+
+    def test_rebind_binds_only_named_stale_rows(self):
+        self.inventory['boundaries'][0]['request'] = 'changed'
+        self.inventory['groups'][0]['obligation'] = 'changed'
+        first, second = f'boundary:{self.inventory["boundaries"][0]["id"]}', f'group:{self.inventory["groups"][0]["id"]}'
+        for rows, message in ((['group:missing'], 'not a VM29 coverage row'),
+                              ([f'group:{self.inventory["groups"][1]["id"]}'], 'already bound'),
+                              ([first, 'boundary:missing'], 'not a VM29 coverage row')):
+            data = copy.deepcopy(self.data)
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, message):
+                coverage.bind_rows(data, self.inventory, rows)
+            self.assertEqual(data, self.data)
+        coverage.bind_rows(self.data, self.inventory, [first])
+        self.assertEqual(coverage.stale_rows(self.data, self.inventory), [second])
+        coverage.bind_rows(self.data, self.inventory, [second])
+        self.assertEqual(coverage.stale_rows(self.data, self.inventory), [])
+
+    def test_the_rebind_command_rewrites_only_the_named_row_canonically(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.inventory['groups'][0]['obligation'] = 'changed'
+            row = f'group:{self.inventory["groups"][0]["id"]}'
+            for name in (coverage.INVENTORY, coverage.COVERAGE):
+                (root / name).parent.mkdir(parents=True)
+            write_json(root, coverage.INVENTORY, self.inventory)
+            write_json(root, coverage.COVERAGE, self.data)
+            with patch.object(coverage, 'ROOT', root), patch.object(coverage, 'check', return_value={}):
+                self.assertEqual(coverage.main(['--rebind', 'group:missing']), 1)
+                self.assertEqual(read_json(root, coverage.COVERAGE), self.data)
+                self.assertEqual(coverage.main(['--rebind', row]), 0)
+            stored = read_json(root, coverage.COVERAGE)
+            self.assertEqual(coverage.stale_rows(stored, self.inventory), [])
+            changed = [key for key in self.data if stored[key] != self.data[key]]
+            self.assertEqual(changed, ['groups'])
+            self.assertEqual([a for a, b in zip(stored['groups'], self.data['groups']) if a != b],
+                             [dict(self.data['groups'][0], surface_sha256=coverage.surface_bindings(self.inventory)[row])])
+            read_bytes(root, coverage.COVERAGE)
 
 
 if __name__ == '__main__':

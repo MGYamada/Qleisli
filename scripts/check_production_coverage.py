@@ -10,7 +10,7 @@ import sys
 import textwrap
 import tomllib
 from check_verification_inventory import INVENTORY, test_names
-from current_metadata import COVERAGE, read_json
+from current_metadata import COVERAGE, read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
 GATES = {'S05-C1', 'S05-C2', 'S05-C3', 'S05-C4', 'S05-C5'}
@@ -2567,15 +2567,74 @@ for _id, _binding in {
         path='lean-kernel/Protocol/NativeContext/Bindings.lean', markers=['theorem ' + _binding + ' ']))
 
 
-def surface_identity(inventory):
-    # Include full hashes where the bounded Rust signature scanner does not
-    # describe public interfaces (CLI/Python/Lean). No changed path is inferred
-    # covered just because another API uses the same implementation.
-    value = {key: inventory[key] for key in ('enums', 'boundaries', 'capacities')}
-    value['sources'] = [{key: row[key] for key in ('path', 'group', 'surface')} |
-                        ({} if row['surface'] and row['surface']['functions'] else {'sha256': row['sha256']})
-                        for row in inventory['sources']]
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+ROW_SECTIONS = (('group', 'groups'), ('boundary', 'boundaries'))
+
+
+def surface_bindings(inventory):
+    """The reviewed public structure behind each coverage row, by `group:ID` or `boundary:ID`.
+
+    A group row binds its VM22 group record, the path and Rust public surface of
+    each of its sources, its constructors and the capacities whose source it
+    holds. A boundary row binds its VM22 boundary record. Implementation bytes
+    are not bound here: the VM22 re-pin binds them, and needs a reviewed source.
+    """
+    groups = {group['id']: dict(group=group, sources=[], constructors=[], capacities=[])
+              for group in inventory['groups']}
+    if len(groups) != len(inventory['groups']):
+        raise ValueError('duplicate VM22 group')
+
+    def member(group):
+        if group not in groups:
+            raise ValueError(f'unknown VM22 group: {group}')
+        return groups[group]
+
+    source_groups = {}
+    for row in inventory['sources']:
+        source_groups[row['path']] = row['group']
+        member(row['group'])['sources'].append(dict(path=row['path'], surface=row['surface']))
+    for enum in inventory['enums']:
+        for tag, constructor in enum['members'].items():
+            member(constructor['group'])['constructors'].append(
+                dict(path=enum['path'], name=enum['name'], tag=tag, declaration=constructor['declaration']))
+    for capacity in inventory['capacities']:
+        if capacity['source'] not in source_groups:
+            raise ValueError(f'capacity source is not an inventoried source: {capacity["source"]}')
+        member(source_groups[capacity['source']])['capacities'].append(capacity)
+
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    bindings = {f'group:{key}': digest(value) for key, value in groups.items()}
+    boundaries = {f'boundary:{row["id"]}': digest(row) for row in inventory['boundaries']}
+    if len(boundaries) != len(inventory['boundaries']):
+        raise ValueError('duplicate VM22 boundary')
+    return bindings | boundaries
+
+
+def stale_rows(data, inventory):
+    """Coverage rows whose bound public structure differs from the inventory."""
+    bindings = surface_bindings(inventory)
+    return [f'{kind}:{row["id"]}' for kind, section in ROW_SECTIONS for row in data[section]
+            if row.get('surface_sha256') != bindings.get(f'{kind}:{row["id"]}')]
+
+
+def bind_rows(data, inventory, rows):
+    """Bind the named reviewed rows, and only those, to the current inventory."""
+    bindings, stale = surface_bindings(inventory), set(stale_rows(data, inventory))
+    present = {f'{kind}:{row["id"]}' for kind, section in ROW_SECTIONS for row in data[section]}
+    unknown = sorted(set(rows) - present)
+    if unknown:
+        raise ValueError('not a VM29 coverage row: ' + ', '.join(unknown))
+    current = sorted(set(rows) - stale)
+    if current:
+        raise ValueError('VM29 coverage row is already bound: ' + ', '.join(current))
+    for kind, section in ROW_SECTIONS:
+        for row in data[section]:
+            key = f'{kind}:{row["id"]}'
+            if key in rows:
+                if key not in bindings:
+                    raise ValueError(f'VM29 coverage row has no VM22 entry: {key}')
+                row['surface_sha256'] = bindings[key]
+    return data
 
 
 def check(root, data=None, inventory=None):
@@ -2584,7 +2643,7 @@ def check(root, data=None, inventory=None):
     def require(value, message):
         if not value:
             raise ValueError(message)
-    require(data['format'] == 'qleisli.vm29-coverage' and data['version'] == 2, 'unknown coverage format')
+    require(data['format'] == 'qleisli.vm29-coverage' and data['version'] == 3, 'unknown coverage format')
     require(data['authority'] == 'Lean' and data['external_schemas_enabled'] is False,
             'production acceptance is Lean-only; schemas remain disabled')
     require(data['migration'] == {
@@ -2605,13 +2664,16 @@ def check(root, data=None, inventory=None):
                                     validation='separate current-tree checks; no inherited release certification'),
         'proof_status': 'S05-C1-C5 open; no constitutional guarantee discharged by this inventory',
     }, 'publication, current development and proof status must remain separate')
-    require(data['surface_sha256'] == surface_identity(inventory), 'public surface changed; review VM29 coverage')
+    require('surface_sha256' not in data, 'VM29 coverage binds its surface per row')
     groups = {g['id'] for g in inventory['groups']}
     rows = data['groups']
     require(len(rows) == len(groups) and {r['id'] for r in rows} == groups, 'missing, duplicate or extra coverage group')
     boundaries = {b['id']: b for b in inventory['boundaries']}
     entries = data['boundaries']
     require(len(entries) == len(boundaries) and {r['id'] for r in entries} == set(boundaries), 'missing, duplicate or extra public boundary')
+    stale = stale_rows(data, inventory)
+    require(not stale, 'public surface changed; review VM29 coverage rows ' + ', '.join(stale) +
+            ', then bind each with python3 scripts/check_production_coverage.py --rebind ROW')
     for row in rows + entries:
         require(row['status'] in {'untrusted-host', 'lean-component', 'native-execution', 'mixed-boundary',
                                  'engineering-check'}, 'unknown migration status')
@@ -2710,8 +2772,15 @@ def check(root, data=None, inventory=None):
                 open_gates=sorted(GATES))
 
 
-def main():
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description='Check the VM29 production coverage against the VM22 inventory.')
+    parser.add_argument('--rebind', action='append', default=[], metavar='ROW',
+                        help='after reviewing it, bind the stale coverage row group:ID or boundary:ID')
+    args = parser.parse_args(argv)
     try:
+        if args.rebind:
+            write_json(ROOT, COVERAGE, bind_rows(read_json(ROOT, COVERAGE), read_json(ROOT, INVENTORY), args.rebind))
         print(json.dumps(check(ROOT), indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as error:

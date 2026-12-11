@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tomllib
 
-from check_production_coverage import surface_identity
+from check_production_coverage import stale_rows
 from check_verification_inventory import INVENTORY, checking_source_paths, public_surface
 from current_metadata import COVERAGE, read_json, write_json as write_metadata_json
 
@@ -206,36 +206,24 @@ def inventory_plan(root, replacements, reviewed, *, base=None):
     return data, rows
 
 
-def coverage_plan(root, version, inventory, review):
+def coverage_plan(root, version, inventory):
     coverage = read_json(root, COVERAGE)
-    if coverage['format'] != 'qleisli.vm29-coverage' or coverage['version'] != 2:
+    if coverage['format'] != 'qleisli.vm29-coverage' or coverage['version'] != 3:
         raise ValueError('unknown VM29 coverage format')
     development = coverage['validation']['current_development']
     old_version = development['version']
-    version_only = {row['path']: row['after_sha256'] for row in review
-                    if row['classification'] == 'version-only'}
-    if old_version == version and not version_only:
+    if old_version == version:
         return None, None
-
-    bound_surface = coverage['surface_sha256']
-    new_surface = surface_identity(inventory)
-    if new_surface != bound_surface:
-        previous = read_json(root, INVENTORY)
-        old_surface = surface_identity(previous)
-        for source in previous['sources']:
-            if source['path'] in version_only:
-                source['sha256'] = version_only[source['path']]
-        if bound_surface != old_surface or new_surface != surface_identity(previous):
-            raise ValueError('review VM29 coverage before synchronizing the product version')
-    if old_version == version and bound_surface == new_surface:
-        return None, None
+    # Synchronizing the version never binds a coverage row: each changed
+    # public structure needs its own review (check_production_coverage.py --rebind).
+    stale = stale_rows(coverage, inventory)
+    if stale:
+        raise ValueError('review VM29 coverage before synchronizing the product version: ' + ', '.join(stale))
     if development['status'] != 'unpublished' or not re.fullmatch(PRODUCT_VERSION, old_version):
         raise ValueError('expected a valid unpublished product version in VM29 coverage')
 
     development['version'] = version
-    coverage['surface_sha256'] = new_surface
-    return coverage, dict(path=COVERAGE, before_version=old_version, after_version=version,
-                          before_surface_sha256=bound_surface, after_surface_sha256=new_surface)
+    return coverage, dict(path=COVERAGE, before_version=old_version, after_version=version)
 
 
 def command(argv, root, report):
@@ -277,7 +265,7 @@ def main(argv=None):
         }]
         if structural:
             raise ValueError('edit/review the source inventory explicitly: ' + ', '.join(structural))
-        coverage, coverage_update = coverage_plan(root, version, inventory, review)
+        coverage, coverage_update = coverage_plan(root, version, inventory)
         if coverage_update:
             report['coverage_update'] = coverage_update
         if args.refresh_registry and not args.write:
