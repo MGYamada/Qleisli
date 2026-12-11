@@ -195,7 +195,7 @@ printf 'unreviewed archive' > "$2"
                  'scripts/stage_qlirgo_support.py stage', 'naming other archive bytes was accepted',
                  'scripts/build_paired_native.py pair', '--features wide-rinf-gmp --target-dir',
                  'scripts/check_wide_differential.py', 'scripts/check_wide_phase_cross.py',
-                 'scripts/check_v032_wide_package.py']
+                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py']
         self.assertEqual(sorted(order, key=lane.index), order)
         self.assertNotIn('stage_wide_cli', lane)
         self.assertIn("      if: inputs.valgrind == 'true'\n", lane)
@@ -204,18 +204,51 @@ printf 'unreviewed archive' > "$2"
         linux = job('wide-linux')
         self.assertIn('uses: ./.github/actions/wide-lane', linux)
         self.assertIn("valgrind: 'true'", linux)
-        self.assertIn('legacy-archive-sha256: a4150713708824b2b85f945ca910c5812aa5a2ea8da451a8ffee75818dbd9eab', linux)
+        # Every lane checks against its pinned v0.3.1 checker; the pins live in one table.
+        self.assertIn('--legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256"', lane)
+        self.assertNotIn('legacy-archive', lane + linux)
         macos = (ROOT / '.github/workflows/wide-macos.yml').read_text()
         trigger = macos.split('\non:\n')[1].split('\npermissions:')[0]
         self.assertIn('  push:\n    branches: [main]\n', trigger)
         for path in ('rinf-gmp/**', 'src/interchange/**', 'Cargo.lock', 'lean-kernel/**',
                      '.github/actions/wide-lane/**', '.github/workflows/wide-macos.yml'):
             self.assertIn(f"      - '{path}'\n", trigger)
-        self.assertEqual(re.findall(r'(?m)^          - runner: (.+)$', macos), ['macos-15', 'macos-15-intel'])
+        # Pull requests run aarch64 alone; main pushes and manual runs add the slower Intel lane.
+        self.assertIn("""        target: ${{ fromJSON(github.event_name == 'pull_request' && '["aarch64-apple-darwin"]' """
+                      """|| '["aarch64-apple-darwin", "x86_64-apple-darwin"]') }}\n""", macos)
+        self.assertIn("    runs-on: ${{ matrix.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}\n",
+                      macos)
+        self.assertIn('  workflow_dispatch:\n', trigger)
         self.assertIn('uses: ./.github/actions/wide-lane', macos)
         self.assertNotIn('valgrind', macos)
-        self.assertEqual(re.findall(r'(?m)^            legacy-archive-sha256: (.*)$', macos),
-                         ['fb7beffe2bc4a49f14babdf71650c16b8533df7ba06a78da19f90d0b5d73eff2', "''"])
+        self.assertNotIn('legacy-archive', macos)
+        for path in ('packaging/legacy-kernels.toml', '.github/actions/legacy-kernel/**', 'scripts/legacy_kernel.py'):
+            self.assertIn(f"      - '{path}'\n", trigger)
+        legacy = action('legacy-kernel')
+        self.assertIn('python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --work "$LEGACY_DIRECTORY"', legacy)
+
+    def test_only_a_pinned_tag_build_is_cached_by_its_digest(self):
+        legacy = action('legacy-kernel')
+        cache = 'actions/cache/{}@0057852bfaa89a56745cba8c7296529d2fc39830 # v4'
+        order = ['python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --plan',
+                 "      if: steps.plan.outputs.cache-key != ''\n", cache.format('restore'),
+                 '${LEGACY_CACHED:+--cached "$LEGACY_CACHED"}',
+                 "      if: steps.plan.outputs.cache-key != '' && steps.prepare.outputs.cache != 'hit'\n",
+                 cache.format('save')]
+        self.assertEqual(sorted(order, key=legacy.index), order)
+        self.assertEqual(legacy.count('        key: ${{ steps.plan.outputs.cache-key }}\n'), 2)
+        self.assertEqual(legacy.count('        path: ${{ steps.plan.outputs.cache }}\n'), 2)
+        self.assertNotIn('restore-keys', legacy)
+
+    def test_paired_rehearsals_check_the_rehearsed_pair_against_the_v031_checker(self):
+        for name in ('linux-paired-rehearsal', 'macos-paired-rehearsal'):
+            text = action(name)
+            with self.subTest(name):
+                order = ['scripts/build_paired_native.py pair', '--wide-phase', 'uses: ./.github/actions/legacy-kernel',
+                         "jq -er '.wide_phase.executables.qleisli' \"$receipt\"",
+                         '--legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256"',
+                         'evidence/legacy-compatibility.json', 'uses: actions/upload-artifact@']
+                self.assertEqual(sorted(order, key=text.index), order)
 
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')

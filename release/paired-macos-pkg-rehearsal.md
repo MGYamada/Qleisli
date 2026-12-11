@@ -257,6 +257,10 @@ map. `evidence/paired-native-build.json` records the checker link command and
 search paths, the GMP archive that the CLI map names, the GMP symbols and
 minimum OS of both executables, and the Lean and Rust toolchains. The action
 then verifies first use and the wide-phase probes from the expanded package.
+It checks the rehearsed pair against the pinned v0.3.1 checker for its target
+in `evidence/legacy-compatibility.json`: the published `aarch64-apple-darwin`
+archive, or on Intel a rebuild from the v0.3.1 tag that must match the pinned
+digest in `packaging/legacy-kernels.toml` (#823, D15).
 Each successful run retains a versioned unsigned package together with the
 source and workflow identities, both build receipts, `gmp.h` and `libgmp.a`,
 Mach-O load commands, build logs, and package receipt. The signing rehearsal

@@ -324,9 +324,6 @@ jobs:
         with:
           target: x86_64-unknown-linux-gnu
           valgrind: 'true'
-          # The published v0.3.1 Linux checker archive, pinned by its release digest.
-          legacy-archive: qleisli-kernel-0.3.1-x86_64-unknown-linux-gnu.tar.gz
-          legacy-archive-sha256: a4150713708824b2b85f945ca910c5812aa5a2ea8da451a8ffee75818dbd9eab
       - name: Retain wide lane evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -341,7 +338,8 @@ jobs:
       inputs.paired_rehearsal_commit != ''
     name: Rehearse unsigned package (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 70
+    # The Intel host also rebuilds its v0.3.1 checker from the tag (D15).
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

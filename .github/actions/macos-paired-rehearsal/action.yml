@@ -74,6 +74,29 @@ runs:
         print(report["archive"])
         print(report["first_use"])
         PY
+    - id: legacy
+      uses: ./.github/actions/legacy-kernel
+      with:
+        target: ${{ inputs.target }}
+        directory: ${{ env.QLEISLI_MAC_REHEARSAL }}/legacy
+        report: ${{ env.QLEISLI_MAC_REHEARSAL }}/evidence/legacy-kernel.json
+    - name: Check the rehearsed pair against the pinned v0.3.1 checker
+      shell: bash
+      env:
+        LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}
+        LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}
+      run: |
+        set -euo pipefail
+        work="$QLEISLI_MAC_REHEARSAL"
+        mkdir -p "$work/matrix/bin"
+        cp "$work/stage/qleisli" "$work/stage/qleisli-kernel" "$work/matrix/bin/"
+        # The rehearsal receipt names the executables; the matrix must run on those bytes.
+        receipt="$work/evidence/rehearsal.json"
+        python3 scripts/check_v032_wide_package.py --payload "$work/matrix" \
+          --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \
+          --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
+          --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
+          > "$work/evidence/legacy-compatibility.json"
     - name: Retain unsigned macOS rehearsal evidence
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -1,0 +1,31 @@
+# Reviewed v0.3.1 checkers for the compatibility matrix (#823, D14 and D15).
+# Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#
+# scripts/legacy_kernel.py obtains one checker per target. A published release
+# archive is pinned by its release digest. A target that v0.3.1 did not publish
+# is rebuilt from the tagged source with the pinned Lean toolchain and must match
+# its pinned checker digest (D15). The aarch64 entry also pins its checker digest:
+# a rebuild from the tag reproduced the published checker byte for byte.
+
+format = "qleisli.legacy-kernels"
+version = 1
+
+[source]
+version = "0.3.1"
+tag = "v0.3.1"
+commit = "e36e64bee474b5bef58b7bb258778b3c89c5a2c9"
+toolchain = "leanprover/lean4:v4.35.0"
+
+[targets.x86_64-unknown-linux-gnu]
+archive = "qleisli-kernel-0.3.1-x86_64-unknown-linux-gnu.tar.gz"
+archive_sha256 = "a4150713708824b2b85f945ca910c5812aa5a2ea8da451a8ffee75818dbd9eab"
+
+[targets.aarch64-apple-darwin]
+archive = "qleisli-kernel-0.3.1-aarch64-apple-darwin.tar.gz"
+archive_sha256 = "fb7beffe2bc4a49f14babdf71650c16b8533df7ba06a78da19f90d0b5d73eff2"
+checker_sha256 = "f9182115115c2f73ece4b798b61740d332e9e204d4633b1e4123c5a569f50b65"
+
+[targets.x86_64-apple-darwin]
+# No published archive: rebuilt from the tag (D15). Pinned to the first hosted
+# rebuild, on macos-15-intel in wide-macos run 48714418859 (commit d6a4c19fa).
+checker_sha256 = "1f87439b5ac666acffbee99a379902a415c09e3ca5bb5020de7e912f164021fb"
