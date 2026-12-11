@@ -1,0 +1,32 @@
+{
+  "command": [
+    "qleisli",
+    "check",
+    ".",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-11T16:12:14+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "unsupported",
+        "severity": "error",
+        "message": "finite Raw phase is not an exact multiple of one eighth; no rounding or fallback is permitted",
+        "primary": {
+          "path": "std://transform.qli",
+          "start": 811,
+          "end": 843,
+          "line": 17,
+          "column": 19
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

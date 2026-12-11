@@ -280,14 +280,15 @@ predicate after every original item has been assessed. -/
 structure Prepared {sources} (catalogue : GenericCatalogue.Checked sources) where
   queue : GenericDutyQueue.Checked catalogue
   expanded : ∃ before after,(GenericDutyQueue.read catalogue).run before = (.ok queue,after)
-  complete : queue.complete = true
   entries : List (Entry queue)
   every : entries.map (·.index) = List.finRange queue.items.length
 
 /-- Retain the same actual canonical queue and every original assessment.
 This entry does not assert that closed Meaning requirements are consumed.
-Unresolved recursive coverage and failed original guard checks still refuse. -/
-def prepare {sources} (catalogue : GenericCatalogue.Checked sources) : WorkM (Prepared catalogue) := do
+With a checked selected declaration, recursion in a different invocation root
+does not block preparation. Global consumers still require a complete queue. -/
+def prepare {sources} (catalogue : GenericCatalogue.Checked sources)
+    (root : Option (Σ owner : String, Σ name : String, OrdinarySignature.Original sources owner name)) : WorkM (Prepared catalogue) := do
   let queue ← NaturalAffine.witness (GenericDutyQueue.read catalogue)
   let items := queue.val.items
   -- Convert once and retain each actual subject. Array access, the range/map
@@ -295,7 +296,18 @@ def prepare {sources} (catalogue : GenericCatalogue.Checked sources) : WorkM (Pr
   -- is no repeated linked-list index scan. inspect keeps all its own charges.
   exactWork (Exact.charge (16*(catalogue.records.length+items.length+1)))
   let indexed := items.toArray
-  if complete : queue.val.complete = true then
+  let covered ← match root with
+    | none => pure queue.val.complete
+    | some ⟨_,_,original⟩ => do
+      if queue.val.complete then
+        pure true
+      else
+        let selected ← GenericCatalogueIndex.read queue.val.prepared.index original
+        exactWork (Exact.charge (16*(items.length+1)))
+        pure (items.all fun item => match item with
+          | .pendingRecursion invocation .. => invocation.id.root != selected.entry.index.val
+          | _ => true)
+  if covered then
     let entries ← (List.finRange items.length).mapM fun (index : Fin items.length) => do
       let subject := indexed[index.val]'(by simpa only [indexed,List.size_toArray] using index.isLt)
       have atIndex : subject = items[index.val]'index.isLt := by
@@ -303,19 +315,19 @@ def prepare {sources} (catalogue : GenericCatalogue.Checked sources) : WorkM (Pr
       let assessment ← NaturalAffine.witness (inspect subject)
       return retain index subject atIndex assessment.val (by with_reducible exact assessment.property)
     if every : entries.map (·.index) = List.finRange queue.val.items.length then
-      return ⟨queue.val,by with_reducible exact queue.property,complete,entries,every⟩
+      return ⟨queue.val,by with_reducible exact queue.property,entries,every⟩
     else throw .request
   else throw .request
 
 structure Checked {sources} (catalogue : GenericCatalogue.Checked sources) extends Prepared catalogue where
-  preparedRead : ∃ before after,(prepare catalogue).run before = (.ok toPrepared,after)
+  preparedRead : ∃ before after,(prepare catalogue none).run before = (.ok toPrepared,after)
   withheld : entries.all (fun entry => !entry.unconsumed) = true
 
 /-- The strict gate has the same original queue/inspection/coverage/withheld
 order and charges. Preparing the reusable data adds no budget reset, body read
 or replacement Meaning authority. A closed request still refuses here. -/
 def read {sources} (catalogue : GenericCatalogue.Checked sources) : WorkM (Checked catalogue) := do
-  let prepared ← NaturalAffine.witness (prepare catalogue)
+  let prepared ← NaturalAffine.witness (prepare catalogue none)
   if withheld : prepared.val.entries.all (fun entry => !entry.unconsumed) = true then
     return ⟨prepared.val,by with_reducible exact prepared.property,withheld⟩
   else throw .request

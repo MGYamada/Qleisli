@@ -124,7 +124,7 @@ Meaning duty is not erased merely because this selected component can read its
 local equation. No strict Source or all-original Checked is manufactured. -/
 def prepare (artifact : Artifact) (owner name : String) (arguments : StaticTypes.Arguments) (request : Context) :
     WorkM (Prepared artifact owner name arguments request) := do
-  let source ← RuntimeBodyDiscovery.prepareSource artifact owner name arguments
+  let source ← RuntimeBodyDiscovery.prepareSource artifact owner name arguments true
   let references ← NaturalAffine.witness (RuntimeReferenceContexts.runtime 129 request)
   have unit : references.val = () := by cases references.val; rfl
   let planned ← RuntimeBodyDiscovery.visitPlanned (preparation artifact source.catalogue) (.whole source.body) request

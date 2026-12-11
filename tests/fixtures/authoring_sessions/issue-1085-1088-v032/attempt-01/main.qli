@@ -1,0 +1,13 @@
+use std::structure::empty;
+
+isometry fn zeros[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 { empty() } else { put_bit[n, 0](init0(), zeros[n - 1]()) }
+}
+
+classical fn is_zero(w: Bits<3>) -> Bit { not w[0] and not w[1] and not w[2] }
+
+unitary fn reflect_zero(q: Q<Bits<3>>) -> Q<Bits<3>> {
+    with_computed(q, is_zero) { |flag| z(flag) }
+}
+
+observe fn main() -> Bit { measure_z(init0()) }

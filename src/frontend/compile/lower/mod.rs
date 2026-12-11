@@ -100,6 +100,20 @@ fn verification_error(
 ) -> CompileError {
     // Optional post-rejection explanations retain source locations. They never
     // issue an acceptance decision or replace the native rejection category.
+    let original_site = (|| {
+        let mut parts = failure.json_pointer.strip_prefix("/sources/")?.split('/');
+        let owner = parts.next()?.replace("~1", "/").replace("~0", "~");
+        let start = parts.next()?.parse().ok()?;
+        let end = parts.next()?.parse().ok()?;
+        let original = compiler.originals.module(&owner)?;
+        (parts.next().is_none() && start < end && original.source.get(start..end).is_some())
+            .then_some((owner, Span::new(start, end)))
+    })();
+    let message = if original_site.is_some() {
+        format!("{}: {}", failure.code, failure.message)
+    } else {
+        failure.to_string()
+    };
     let path: Vec<usize> = failure
         .json_pointer
         .split('/')
@@ -110,12 +124,17 @@ fn verification_error(
             _ => part.parse().ok(),
         })
         .collect();
-    let (module, span) = (1..=path.len())
-        .rev()
-        .find_map(|length| sources.get(&path[..length]))
-        .map_or((module, span), |source| {
-            (source.site.module.as_str(), source.site.span)
-        });
+    let (module, span) = original_site.as_ref().map_or_else(
+        || {
+            (1..=path.len())
+                .rev()
+                .find_map(|length| sources.get(&path[..length]))
+                .map_or((module, span), |source| {
+                    (source.site.module.as_str(), source.site.span)
+                })
+        },
+        |(owner, span)| (owner.as_str(), *span),
+    );
     let mut error = compiler.error(
         module,
         span,
@@ -130,10 +149,10 @@ fn verification_error(
         },
         match &compiler.checking {
             Some(key) => format!(
-                "{failure} while checking {}",
+                "{message} while checking {}",
                 compiler.source.resolution.path(*key)
             ),
-            None => failure.to_string(),
+            None => message,
         },
     );
     error.counterexample = failure.counterexample;
@@ -2405,13 +2424,14 @@ pub(super) fn lower_function(
         &module,
         span,
     )?;
-    lower_instance_function(compiler, instance, false)
+    lower_instance_function(compiler, instance, false, None)
 }
 
 pub(super) fn lower_instance_function(
     compiler: &mut Compiler<'_>,
     instance: Arc<super::instances::ClosedInstance>,
     require_qmatch_v5: bool,
+    caller: Option<(&str, Span)>,
 ) -> Result<AcceptedProgram, CompileError> {
     let key = instance.definition;
     let span = compiler.declarations[&key].span;
@@ -2420,7 +2440,8 @@ pub(super) fn lower_instance_function(
         compiler.charge(&module, span, key.name.len() + operation.copy_size() + 1)?;
     }
     let bindings = instance.operations.clone();
-    let frame = compiler.enter_instance(instance, &module, span)?;
+    let (caller_module, caller_span) = caller.unwrap_or((&module, span));
+    let frame = compiler.enter_instance(instance, caller_module, caller_span)?;
     let result = lower_function_in_context(compiler, &key, bindings, require_qmatch_v5);
     compiler.leave_instance(frame);
     result

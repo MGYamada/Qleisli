@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Preserve the original Qleisli #1085–#1088 reports for v0.3.2",
+  "author": "GitHub issue reporter; baseline replay by Codex",
+  "project_version": "0.3.2",
+  "baseline_commit": "e679692bad8357efe797c0cfd178f6952e97381b",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "#1085. The unused recursive declaration and the independent computed reflection.",
+      "sha256": {
+        "main.qli": "99c770fa56bc2e16e4360fef43306b777718cf92d7e79a95c07c2468d0c7a738"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-01/check-original.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "#1086. The four-bit Fourier transform followed by its inverse.",
+      "sha256": {
+        "main.qli": "1cabfbd5b334e9a659d495c7868c7f448fcfa55d5f132f0477e0facfbe88aa69"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-02/check-original.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "#1087. A three-bit oracle and a separate readout helper that assembles measured bits.",
+      "sha256": {
+        "main.qli": "f4ba5e97775c90ae06d14b10af12a7e9c10087129da825fc7251622d261d5ea2"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-03/check-original.json"
+      ]
+    },
+    {
+      "id": "attempt-04",
+      "reason": "#1088-1. An applied controlled power followed by marked place arguments.",
+      "sha256": {
+        "main.qli": "fda1062ab84e7cae104664d7f9c613475a450d5d83677c63054c8024738c9d14"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-04/check-original.json"
+      ]
+    },
+    {
+      "id": "attempt-05",
+      "reason": "#1088-2. A named call with a marked register coordinate and a bare quantum owner.",
+      "sha256": {
+        "main.qli": "e2500372732d8f50293d389675ff854293043810fb84d4a7bc2ebb443a6fd40f"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-05/check-original.json"
+      ]
+    },
+    {
+      "id": "attempt-06",
+      "reason": "#1088-3. A static loop with access updates and no carry.",
+      "sha256": {
+        "main.qli": "f2329e293f4da1dd61483a785c7e226a724cea0be9667e7a058e1f37cb10ca8a"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-06/check-original.json"
+      ]
+    }
+  ]
+}

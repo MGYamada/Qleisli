@@ -1,0 +1,13 @@
+use std::transform::qft;
+use std::structure::{empty, consume_empty};
+
+pub observe fn main() -> Bits<4> {
+    let q = put_bit[4, 0](init0(), put_bit[3, 0](init0(), put_bit[2, 0](init0(), put_bit[1, 0](init0(), empty()))));
+    let q = adjoint(qft[4])(qft[4](q));
+    let (b0, q) = take_bit[4, 0](q);
+    let (b1, q) = take_bit[3, 0](q);
+    let (b2, q) = take_bit[2, 0](q);
+    let (b3, q) = take_bit[1, 0](q);
+    consume_empty(q);
+    prepend_bit[3](measure_z(b0), prepend_bit[2](measure_z(b1), prepend_bit[1](measure_z(b2), prepend_bit[0](measure_z(b3), empty_bits()))))
+}

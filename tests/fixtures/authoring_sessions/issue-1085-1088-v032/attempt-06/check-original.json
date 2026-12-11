@@ -1,0 +1,32 @@
+{
+  "command": [
+    "qleisli",
+    "check",
+    ".",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-11T16:12:22+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "parse",
+        "severity": "error",
+        "message": "expected `carry`",
+        "primary": {
+          "path": "main.qli",
+          "start": 443,
+          "end": 444,
+          "line": 12,
+          "column": 27
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

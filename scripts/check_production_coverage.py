@@ -644,7 +644,7 @@ PATHS = {
         ('src/frontend/compile/selected.rs', ['pub struct SelectedRuntimeProgram',
             'prepare_borrowed_originals(originals, SourceLimits::selected())?',
             'let uses = compiler.source.lexical[&key].resolved_uses();',
-            'lower::lower_instance_function(&mut compiler, instance, requires_operation_closure)?', 'compiler.check_dormant_operations()?',
+            'lower::lower_instance_function(&mut compiler, instance, requires_operation_closure, None)?', 'compiler.check_dormant_operations()?',
             'ClosedSubstitution::named_budgeted(', 'named_instance(&mut compiler, selected, entry,',
             'compiler.check_dormant_controls()?', 'source: selected.clone()', 'pub fn runtime_parameters(']),
         ('src/frontend/compile/selected.rs', ['selected_entry: Some(entry)',

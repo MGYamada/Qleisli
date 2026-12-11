@@ -1,0 +1,16 @@
+use std::structure::empty;
+isometry fn zeros2() -> Q<Bits<2>> { put_bit[2, 0](init0(), put_bit[1, 0](init0(), empty())) }
+observe fn readout2(q: Q<Bits<2>>) -> Bits<2> {
+    let (b0, q) = take_bit[2, 0](q);
+    let (b1, q) = take_bit[1, 0](q);
+    std::structure::consume_empty(q);
+    prepend_bit[1](measure_z(b0), prepend_bit[0](measure_z(b1), empty_bits()))
+}
+
+observe fn main() -> Bits<2> {
+    let q = zeros2();
+    let t1 = init0();
+    let t1 = cnot(excl q[0], t1);
+    discard(t1);
+    readout2(q)
+}

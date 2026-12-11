@@ -1846,7 +1846,7 @@ impl Parser<'_> {
             let operation = self.static_op()?;
             self.expect(&TokenKind::RParen)?;
             self.expect(&TokenKind::LParen)?;
-            let input = Box::new(self.expr()?);
+            let input = Box::new(self.applied_operation_argument()?);
             let end = self.expect(&TokenKind::RParen)?;
             return Ok(Expr {
                 kind: ExprKind::Adjoint { operation, input },
@@ -1859,7 +1859,7 @@ impl Parser<'_> {
             let operation = self.static_op()?;
             self.expect(&TokenKind::RParen)?;
             self.expect(&TokenKind::LParen)?;
-            let args = self.expr_args()?;
+            let args = self.applied_operation_arguments()?;
             let end = self.expect(&TokenKind::RParen)?;
             return Ok(Expr {
                 kind: ExprKind::Controlled { operation, args },
@@ -2025,7 +2025,7 @@ impl Parser<'_> {
     fn power_application(&mut self) -> Result<Expr, ParseError> {
         let operation = self.static_op()?;
         self.expect(&TokenKind::LParen)?;
-        let input = Box::new(self.expr()?);
+        let input = Box::new(self.applied_operation_argument()?);
         let end = self.expect(&TokenKind::RParen)?;
         let span = operation.span.cover(end.span);
         Ok(Expr {
@@ -2048,6 +2048,11 @@ impl Parser<'_> {
         let start = self.natural()?;
         self.expect(&TokenKind::DotDot)?;
         let end = self.natural()?;
+        if self.at(&TokenKind::LBrace) {
+            return Err(self.error(
+                "static loops require an explicit `carry` and `yield`, including bodies that update quantum places with `excl` or `ctrl`; pass the register through the carry",
+            ));
+        }
         self.expect_word("carry")?;
         let carry = self.pattern()?;
         self.expect(&TokenKind::Equals)?;
@@ -2596,11 +2601,20 @@ impl Parser<'_> {
         })
     }
 
-    fn expr_args(&mut self) -> Result<Vec<Expr>, ParseError> {
+    fn applied_operation_argument(&mut self) -> Result<Expr, ParseError> {
+        if self.peek_access_marker().is_some() {
+            return Err(self.error(
+                "`excl` and `ctrl` arguments require a named function call; use a named wrapper for this applied operation",
+            ));
+        }
+        self.expr()
+    }
+
+    fn applied_operation_arguments(&mut self) -> Result<Vec<Expr>, ParseError> {
         let mut args = Vec::new();
         if !self.at(&TokenKind::RParen) {
             loop {
-                args.push(self.expr()?);
+                args.push(self.applied_operation_argument()?);
                 if self.consume(&TokenKind::Comma).is_none() {
                     break;
                 }

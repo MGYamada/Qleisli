@@ -21,7 +21,7 @@
       "evidence": ["tests/semantic_contracts.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "daa892d020bd5e3b70c67f279373f4b2d90a2399c3125f79d74af152f1ca0ed0"
+      "surface_sha256": "22aede2b99c392da98614c2ee278d605fc6cda44e728a727907d47d38dc137bd"
     },
     {
       "id": "function-evidence",
@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "122e13d19d7a354808b428695079b76424993c9432910858d93d97d1f01cab18"
+      "surface_sha256": "c421edf60a791f828dbaa07a42987c82ca3ca61d95b6aa424c217c5d3aad808d"
     },
     {
       "id": "finite-leaf",
@@ -109,7 +109,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "27e3333c2ae38eddc466f27ccddfe48bb01d156d13ab0e34d1f001d5a65a594c"
+      "surface_sha256": "b7b638ea36141c2e5185a3507689a7efee331b1969c597ea1f1ef26de7e0fb4f"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"1d8a2d5c7a2313f10d787f79d2dff7478f4a266210e72ebeb995a9ed2a6c7507"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8fe6e96c965033d28e89865f64490988512ecf499824614aab8212522fb1f681"},
@@ -329,7 +329,7 @@
       "evidence": ["tests/exclusive_access.rs","lean/Qleisli/ExclusiveScope.lean","docs/src/reference/elaboration.md","docs/src/reference/rust-boundary.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "9418ef4190036972835d70622e4e1f876ab9ed89b7be4b7c4842af74674cefa8"
+      "surface_sha256": "404111ee7289e9a10fb41dd4ffe0868055e42aa92c10db7dfa2798e93b563282"
     },
     {
       "id": "raw-PackUnit",
@@ -356,7 +356,7 @@
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "93a8d0ebe953ca16007871fbae9c6b815a580ef95f56310fceb8498d9b6c2b91"
+      "surface_sha256": "5cfb83b144fe9739597bbb5b6edb4af3d9205a6eb6ccacb0de6c5a602434625d"
     },
     {
       "id": "engineering-pure",
@@ -482,7 +482,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "8ae3b75674bf2825d2fec9f1a54cc2b130e8553f8646953089580bcbfdc04024"
+      "surface_sha256": "d801bdee5e45133a85639a0ea5dd18f29a510ce044857bd2c1faa58886b868d9"
     },
     {
       "id": "runtime-result",
@@ -2011,7 +2011,7 @@
         {"path":"src/frontend/compile/lower/mod.rs","markers":["fn note_nominal(","nominal_modules: std::rc::Rc","ordinary::has_nominal(&result.ty())","ordinary::accept(&mut lower, key, &params, input_storage, &result, &raw)"]},
         {
           "path": "src/frontend/compile/selected.rs",
-          "markers": ["pub struct SelectedRuntimeProgram","prepare_borrowed_originals(originals, SourceLimits::selected())?","let uses = compiler.source.lexical[&key].resolved_uses();","lower::lower_instance_function(&mut compiler, instance, requires_operation_closure)?","compiler.check_dormant_operations()?","ClosedSubstitution::named_budgeted(","named_instance(&mut compiler, selected, entry,","compiler.check_dormant_controls()?","source: selected.clone()","pub fn runtime_parameters("]
+          "markers": ["pub struct SelectedRuntimeProgram","prepare_borrowed_originals(originals, SourceLimits::selected())?","let uses = compiler.source.lexical[&key].resolved_uses();","lower::lower_instance_function(&mut compiler, instance, requires_operation_closure, None)?","compiler.check_dormant_operations()?","ClosedSubstitution::named_budgeted(","named_instance(&mut compiler, selected, entry,","compiler.check_dormant_controls()?","source: selected.clone()","pub fn runtime_parameters("]
         },
         {"path":"src/frontend/compile/selected.rs","markers":["selected_entry: Some(entry)","prepare_dormant_dependencies(","prepare_evidence_dependencies(","compiler.check_dormant_function_contracts()?","compiler.checked.insert(key, actual)"]},
         {"path":"src/frontend/compile/dormant.rs","markers":["fn check_dormant_function_contracts(","self.instrument_contract_evidence(","self.function_contract_evidence("]},
