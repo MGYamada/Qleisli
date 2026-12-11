@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4e71e84d.js";
+            window.path_to_searchindex_js = "../searchindex-8cd0cb2e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-7c4c0a5e.js"></script>
@@ -251,6 +251,18 @@ pinned in <code>lean-kernel/lean-toolchain</code>. Rustup can install Rust and E
 Lean from that file when you run Lake in <code>lean-kernel/</code>. On macOS, install the
 Xcode Command Line Tools for the native build. Run these commands from the
 checkout root.</p>
+<p>From v0.3.2, prepare the pinned GMP 6.3.0 build before compiling Qleisli.
+The native configurations are macOS on Apple Silicon or Intel and Ubuntu
+24.04 on x86_64.</p>
+<pre><code class="language-sh">gmp_work="$(mktemp -d)"
+gmp_work="$(cd "$gmp_work" &amp;&amp; pwd -P)"
+python3 scripts/build_pinned_gmp.py prepare --work "$gmp_work"
+export QLEISLI_GMP_PREFIX="$gmp_work/gmp-install"
+export QLEISLI_GMP_RECEIPT="$gmp_work/evidence/gmp-build.json"
+if [ "$(uname -s)" = Darwin ]; then
+  export MACOSX_DEPLOYMENT_TARGET=15.0
+fi
+</code></pre>
 <pre><code class="language-sh">cargo build --locked --bin qleisli &amp;&amp;
   (cd lean-kernel &amp;&amp; lake build &amp;&amp; lake env lean -DwarningAsError=true Audit.lean) &amp;&amp;
   export PATH="$PWD/target/debug:$PATH" &amp;&amp;
