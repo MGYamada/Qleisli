@@ -14,7 +14,7 @@
       "active_coverage": [
         "tests/native_raw.rs::bounded_live_wires_keep_output_order_and_reject_reused_wire_ids"
       ],
-      "remaining_scope": "Measure duplicate-check scaling at the historical boundary.",
+      "remaining_scope": "Isolate the 60-second timeout before attributing it to duplicate checks.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -27,7 +27,7 @@
       "active_coverage": [
         "tests/native_raw.rs::bounded_classical_branch_chain_preserves_freshness_and_scope"
       ],
-      "remaining_scope": "Review the scaling boundary and the historical case.",
+      "remaining_scope": "Review repeatability and the cost of automated coverage for 8,000 branches.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -42,7 +42,7 @@
         "tests/function_evidence.rs::rejects_untrusted_capacity_and_exhausted_shared_work",
         "lean-kernel/Tests.lean::QleisliKernel.Tests.QirfGraphLimits"
       ],
-      "remaining_scope": "Qualify the historical maximum-depth and shared-expansion expectations separately.",
+      "remaining_scope": "Review the combined graph limit against both historical success bounds.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -56,7 +56,7 @@
         "tests/interop.rs::terminal_export_width_limit_is_independent_of_native_raw_width",
         "src/interop/profile.rs::terminal_gate_limit_keeps_the_last_admitted_gate"
       ],
-      "remaining_scope": "Replay the historical native-to-export stress program on a separately approved lane.",
+      "remaining_scope": "Review restoring the two passing exporter checks to automation.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -64,12 +64,12 @@
       "issue_name": "tests/review_v020.rs::long_source_trajectory_samples_with_the_original_cli_budget",
       "readme_case": "Long source sampling",
       "dimensions": "review_v020/long_trajectory fixture: measure_z(d12(d11(init0()))), 6,144 t(h(q)) pairs, three seeded shots through qleisli sample",
-      "size_witnesses": ["review_v020/long_trajectory", "--shots=3"],
+      "size_witnesses": ["review_v020/long_trajectory", "--shots=3", "common::current_source_text(", "--seed=0"],
       "ignore_reason": "#278: historical long source trajectory timed out in the v0.2.9 native cutover; maximum-size runs await maintainer authorization",
       "active_coverage": [
         "tests/review_v020.rs::bounded_source_trajectory_samples_through_the_project_cli"
       ],
-      "remaining_scope": "Qualify the original long trajectory.",
+      "remaining_scope": "Isolate expansion work before qualifying the 6,144-pair sampling run.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -82,7 +82,7 @@
       "active_coverage": [
         "tests/review_v020.rs::bounded_identity_trajectories_preserve_outcomes_and_execution_charges"
       ],
-      "remaining_scope": "Qualify the original 12,000-gate cases.",
+      "remaining_scope": "Isolate the flat-form native refusal and retain both execution checks.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -90,12 +90,12 @@
       "issue_name": "tests/review_v020.rs::many_receipts_round_trip_shared_source_without_repeated_storage_work",
       "readme_case": "Many shared-source receipts",
       "dimensions": "review_v020/shared_identities fixture: 40 identity-contract pairs in a 24,595-byte source, followed by a block comment of 0 or 300,000 padding characters; QIRF1 and QIRF2 round trips, emit-ir and verify-ir",
-      "size_witnesses": ["review_v020/shared_identities", "300_000", "DEFAULT_EXACT_WORK"],
+      "size_witnesses": ["review_v020/shared_identities", "300_000", "DEFAULT_EXACT_WORK", "common::current_source_text(", "24_595usize", ".checked_sub(original.len())", "original.matches(\"apply_contract(\").count(), 40", "original.push_str(&\" \".repeat(padding))"],
       "ignore_reason": "#278: historical many-receipt/300KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization",
       "active_coverage": [
         "tests/review_v020.rs::small_native_receipts_round_trip_shared_source"
       ],
-      "remaining_scope": "Qualify the historical receipt and 300 KB case.",
+      "remaining_scope": "Isolate the extra matrix work from the 300 KB comment.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -110,7 +110,7 @@
         "tests/computed_derived_source.rs::expanded_unit_phase_chain_reports_its_source_work_limit",
         "tests/review_v021.rs::th_repetition_matches_an_independent_numerical_recurrence_and_inline_source"
       ],
-      "remaining_scope": "Review declaration attribution and diagnostic ordering for the historical expansion.",
+      "remaining_scope": "Resolve expansion attribution and the exact arithmetic diagnostic.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -124,7 +124,7 @@
         "tests/source_snapshots.rs::small_native_specializations_retain_exact_shared_sources",
         "tests/operation_parameters.rs::static_basis_errors_and_concrete_step_instance_limits_reject_without_panics"
       ],
-      "remaining_scope": "Qualify the historical source size and specialization count.",
+      "remaining_scope": "Separate expansion work from the 256-specialization boundary.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -138,7 +138,7 @@
         "tests/source_snapshots.rs::small_native_specializations_retain_exact_shared_sources",
         "tests/source_snapshots.rs::shared_receipts_keep_exact_bindings_and_outlive_source_changes"
       ],
-      "remaining_scope": "Qualify the historical pair and provider inventory.",
+      "remaining_scope": "Isolate expansion work in both explicit and mixed provider programs.",
       "disposition": "pending-maintainer-decision"
     },
     {
@@ -151,7 +151,7 @@
       "active_coverage": [
         "tests/review_v021.rs::th_repetition_matches_an_independent_numerical_recurrence_and_inline_source"
       ],
-      "remaining_scope": "Review direct inline-1,024 capacity on Linux.",
+      "remaining_scope": "Review repeated Linux coverage after the two passing toolchains.",
       "disposition": "pending-maintainer-decision"
     }
   ]

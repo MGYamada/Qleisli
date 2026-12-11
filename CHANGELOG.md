@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Use the registered source migrations in two opt-in capacity tests. Preserve
+  the original trajectory and shared-source load. Record the eleven historical
+  results and the Linux inline TH replay for #278.
+
 - Align the v0.3.2 requirements proposal with the ordinary GMP-backed R∞
   route, the pinned v0.3.1 comparison checkers and the reviewed host and
   GMP linkage requirements.
