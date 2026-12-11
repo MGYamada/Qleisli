@@ -347,9 +347,10 @@ source rows on one line and sorted by path, and both inventory `pinned_files`
 tables sorted by key. Readers refuse any other bytes, more than 16 MiB, links
 and retired `.json.gz`/`.json.xz` siblings; `python3 scripts/current_metadata.py
 --write` rewrites a hand edit canonically. Inventory re-pins of rows at least
-one line apart merge in Git. The coverage `surface_sha256` line still conflicts
-when two changes both alter the surface identity, which includes the full
-digest of every non-Rust source and every Rust source without public functions.
+one line apart merge in Git. Each coverage row binds only the public structure
+it reviews (`check_production_coverage.py --rebind ROW`), so an implementation
+edit changes no coverage row, and two changes conflict there only when both
+change the structure of the same row.
 Only these two views are text: the other compressed fixtures stay compressed
 under the fixture budget.
 Immutable-Git reference inspection reads the exact selected blob. It refuses

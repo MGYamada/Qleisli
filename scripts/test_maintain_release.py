@@ -6,6 +6,7 @@ import tempfile
 import tomllib
 import unittest
 from unittest.mock import patch
+from check_production_coverage import bind_rows
 import maintain_release as release
 import current_metadata
 
@@ -27,7 +28,7 @@ class ReleaseMaintenance(unittest.TestCase):
                    '\n[[package]]\nname="qleisli"\nversion="0.2.8"\nsource="registry+https://example.invalid"\n'
                    '\n[[package]]\nname="qleisli-rinf-gmp-pilot"\nversion="0.2.8"\n')
         self.write('python/qleisli/__init__.py', '__version__ = "0.2.8"\n')
-        inventory = dict(enums=[], boundaries=[], capacities=[], sources=[
+        inventory = dict(groups=[dict(id='python')], enums=[], boundaries=[], capacities=[], sources=[
             dict(path='python/qleisli/__init__.py', group='python',
                  sha256=release.digest((self.root/'python/qleisli/__init__.py').read_bytes()), surface=None),
         ])
@@ -35,16 +36,19 @@ class ReleaseMaintenance(unittest.TestCase):
         self.write_coverage(inventory)
 
     def write_coverage(self, inventory):
-        self.write(release.COVERAGE, json.dumps({
-            'format': 'qleisli.vm29-coverage', 'version': 2,
+        coverage = {
+            'format': 'qleisli.vm29-coverage', 'version': 3,
             'validation': {
                 'current_development': {'version': '0.2.8', 'status': 'unpublished'},
                 'published_baseline': {'version': '0.2.7', 'status': 'published and verified'},
                 'proof_status': 'open',
             },
-            'surface_sha256': release.surface_identity(inventory),
+            'groups': [dict(id=group['id']) for group in inventory['groups']],
+            'boundaries': [dict(id=boundary['id']) for boundary in inventory['boundaries']],
             'paths': [{'id': 'existing-path', 'status': 'open'}],
-        }))
+        }
+        bind_rows(coverage, inventory, release.stale_rows(coverage, inventory))
+        self.write(release.COVERAGE, json.dumps(coverage))
 
     def write(self, name, text):
         path = self.root / name
@@ -147,6 +151,7 @@ class ReleaseMaintenance(unittest.TestCase):
         self.write(cli, original)
         self.write(removed, 'pub fn old() {}\n')
         inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        inventory['groups'].append(dict(id='source'))
         for name in (cli, removed):
             raw = (self.root / name).read_bytes()
             inventory['sources'].append(dict(path=name, group='source', sha256=release.digest(raw),
@@ -298,28 +303,38 @@ class ReleaseMaintenance(unittest.TestCase):
         with patch.object(release, 'command'):
             self.assertEqual(release.main(args + ['--write']), 0)
         self.assertEqual(json.loads(report.read_text())['coverage_update'], first_plan)
-        inventory = current_metadata.read_json(self.root, release.INVENTORY)
         expected = json.loads(original)
-        self.assertEqual(first_plan['before_surface_sha256'], expected['surface_sha256'])
+        self.assertEqual(set(first_plan), {'path', 'before_version', 'after_version'})
         expected['validation']['current_development']['version'] = '0.2.9'
-        expected['surface_sha256'] = release.surface_identity(inventory)
-        self.assertEqual(first_plan['after_surface_sha256'], expected['surface_sha256'])
         self.assertEqual(current_metadata.read_json(self.root, release.COVERAGE), expected)
         self.assertEqual(release.main(args), 0)
         self.assertNotIn('coverage_update', json.loads(report.read_text()))
 
-    def test_version_update_cannot_rebind_unrelated_full_source_edits(self):
-        runtime = 'python/qleisli/__init__.py'
-        self.write(runtime, '__version__ = "0.2.8"\nraise RuntimeError("changed behavior")\n')
+    def test_version_update_never_binds_a_changed_coverage_row(self):
+        inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        inventory['groups'][0]['obligation'] = 'changed without a VM29 review'
+        self.write(release.INVENTORY, json.dumps(inventory))
         before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
         report = self.root / 'report.json'
-        args = ['--root', str(self.root), '--report', str(report), '--version', '0.2.9',
-                '--review-source', runtime, '--write']
+        args = ['--root', str(self.root), '--report', str(report), '--version', '0.2.9', '--write']
         self.assertEqual(release.main(args), 1)
-        result = json.loads(report.read_text())
-        self.assertIn('review VM29 coverage', result['error'])
-        self.assertEqual(result['source_review'][0]['classification'], 'reviewed')
+        self.assertEqual(json.loads(report.read_text())['error'],
+                         'review VM29 coverage before synchronizing the product version: group:python')
         self.assertEqual({path: path.read_bytes() for path in before}, before)
+
+    def test_a_reviewed_implementation_edit_needs_no_coverage_rebind(self):
+        # Implementation bytes are bound by the reviewed VM22 re-pin, not by VM29.
+        runtime = 'python/qleisli/__init__.py'
+        self.write(runtime, '__version__ = "0.2.8"\nraise RuntimeError("changed behavior")\n')
+        coverage = current_metadata.read_json(self.root, release.COVERAGE)
+        report = self.root / 'report.json'
+        args = ['--root', str(self.root), '--report', str(report), '--version', '0.2.9', '--write']
+        self.assertEqual(release.main(args), 1)
+        self.assertIn('--review-source', json.loads(report.read_text())['error'])
+        with patch.object(release, 'command'):
+            self.assertEqual(release.main(args + ['--review-source', runtime]), 0)
+        coverage['validation']['current_development']['version'] = '0.2.9'
+        self.assertEqual(current_metadata.read_json(self.root, release.COVERAGE), coverage)
 
 
     def test_write_keeps_rows_and_member_order_in_canonical_text_and_report_format(self):
@@ -331,6 +346,7 @@ class ReleaseMaintenance(unittest.TestCase):
         self.write(unchanged, 'LABEL = "unchanged"\n')
         inventory = {
             'format': 'serializer regression',
+            'groups': [{'id': 'source \"ζ\"\n[config]'}, {'id': 'source-config'}],
             'enums': [], 'boundaries': [], 'capacities': [],
             'before': {'sources': [], 'note': 'ζ ≤ [brackets] "quoted"\n literal \\u03b6'},
             'sources': [

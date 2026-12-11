@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Bind VM-29 coverage per row to public structure (coverage format 3). A
+  group row binds its VM-22 group record and its sources' paths and Rust
+  public surfaces, constructors and capacities; a boundary row binds its
+  boundary record. Implementation bytes stay bound by the reviewed VM-22
+  re-pin only, so an implementation edit no longer rebinds coverage, and a
+  structural change marks only its own rows. `check_production_coverage.py
+  --rebind group:ID|boundary:ID` binds a reviewed stale row and refuses any
+  other; version synchronization never binds one. The single
+  `surface_sha256`, which every non-Rust edit changed, is retired (#1077).
 - Store the VM-22 inventory and VM-29 coverage views as canonical
   line-oriented JSON (`inventory.json`, `coverage.json`) instead of XZ, so
   independent inventory re-pins merge in Git and review diffs are readable.

@@ -1,36 +1,63 @@
 {
   "format": "qleisli.vm29-coverage",
-  "version": 2,
+  "version": 3,
   "authority": "Lean",
   "external_schemas_enabled": false,
   "groups": [
-    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"66c617876410056127e42b5f01214541038ec9357c381c6e87ca98c59d3cae74"},
     {
       "id": "scalar",
       "status": "untrusted-host",
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/finite_matrix.rs","lean/Qleisli/EngineeringInstrumentComposition.lean","lean/Qleisli/EngineeringInstrumentPureComparison.lean","lean/Qleisli/EngineeringInstrumentTensor.lean","lean/Qleisli/Semantics/EngineeringInstrumentComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "34523edff4506ec5d19632f3c1d6a1a68e9587197cf88b3fea15ff19cff7846c"
     },
-    {"id":"finite-contract","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/semantic_contracts.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"function-evidence","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/function_evidence.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {
+      "id": "finite-contract",
+      "status": "mixed-boundary",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/semantic_contracts.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "82050d627a4335a9e536a930da72004028c2ec60a59fdab86689bc79c0ee0aa4"
+    },
+    {
+      "id": "function-evidence",
+      "status": "mixed-boundary",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/function_evidence.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "e4153ea5da6a8cc23aaa72d5b24f8edb8c4d530013c2e49c15990ba65dfb6b75"
+    },
     {
       "id": "finite-meaning",
       "status": "mixed-boundary",
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/meaning_evidence.rs","lean-kernel/QleisliKernel/Semantics/ControlAccess.lean","lean/Qleisli/ControlAccess.lean","tests/reference_meanings.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "9f51b72eb46f103965843fdc3295d4d0edb92635cb2513faeb608de02c188e1f"
     },
-    {"id":"transport","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {
+      "id": "transport",
+      "status": "mixed-boundary",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "8bd17e44066edca1edf0bf4ae4d094df50fb002ed5819e1715b81dd195d68e2f"
+    },
     {
       "id": "finite-leaf",
       "status": "mixed-boundary",
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/finite_leaf.rs","lean-kernel/QleisliKernel/Qirf/ControlAccess.lean","lean-kernel/Tests.lean","tests/pure_leaf.rs","tests/rectangular_meanings.rs","tests/computed_derived_source.rs","src/frontend/compile/lower/computed_phase.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "1c6da34ec697e4df249366f0ad054b385edef3e1ab9333f33dbb5f2fc6fa40e2"
     },
     {
       "id": "source",
@@ -81,48 +108,171 @@
         "tests/selected_ordinary_execution.rs"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "92890d98c6a80eabd4627e868e5e987d1dc88205002c7b9f360c522de6149508"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"execution","status":"untrusted-host","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/sampling.rs","src/interchange/native/ordinary_root/tests.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-CertifiedCompute","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/semantic_contracts.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-ApplyUnitary","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/function_evidence.rs","tests/static_operations.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Init0","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Gate","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Cnot","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Toffoli","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/function_evidence.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-QuantumIf","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Split","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Join","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"c8f6277265acba753f7254beb667d6ca4e80deedfd92e3744a0508cc14bb4a7b"},
+    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"5fc7aed4c00efd6e46b6d2d07bc39418237c613d3b57040fae102e0d79f440fb"},
+    {
+      "id": "execution",
+      "status": "untrusted-host",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/sampling.rs","src/interchange/native/ordinary_root/tests.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "854606afdf231f90544788165c517ec3d6b48ec81df8fd37b4b37c2253834874"
+    },
+    {
+      "id": "raw-CertifiedCompute",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/semantic_contracts.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "5c065d20eff0d6053a05c36b68165b0dccf14885265b2269ac56ef034e7117e5"
+    },
+    {
+      "id": "raw-ApplyUnitary",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/function_evidence.rs","tests/static_operations.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "60483535c2d18467124b02226d2f890d95836c339d3c534b17ca31baf653c969"
+    },
+    {"id":"raw-Init0","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"dd3af993ae0d3672f4220323bc79c0c255f10b0a921af3be87bdd4822c7bf20f"},
+    {"id":"raw-Gate","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"87486f1ac101fe0f0d447ffc2be8e422db0962982ab613e9c3d2b7498c9c6650"},
+    {"id":"raw-Cnot","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"10ff8f4ade718002fdfcee55212d224a03907f9da0dd86b522b68395e7f24b26"},
+    {
+      "id": "raw-Toffoli",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/function_evidence.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "e5ca7dad9c4682548754dae885fcb06fc7a5f57fe5cf5e6c8d9cf73209cc0687"
+    },
+    {"id":"raw-QuantumIf","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"08b7e56b656568de81c71598a3fb86288382240e52b7d7982d5e4bf932f09e76"},
+    {"id":"raw-Split","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"5ae4278d4a41b3eb7fa17278346f7dcbaf67ddf4c65d827204300acfe360c4bd"},
+    {"id":"raw-Join","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"4f3cc7e01608edb931884a36f887fb2823644cf13ae7c7b8e473cc0244023188"},
     {
       "id": "raw-LiftBasis",
       "status": "native-execution",
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/function_evidence.rs","tests/native_raw.rs","tests/finite_empty_bits.rs","tests/selected_coherent_basis.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "e6dfc544528a852cba3d079688e923dabec34bd1bc96615d2d001054bb5b4424"
     },
-    {"id":"raw-MeasureZ","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Reset","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/sim.rs","tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-Discard","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/sim.rs","tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-ClassicalConst","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-ClassicalNot","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-ClassicalXor","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/sim.rs","tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-ClassicalAnd","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"raw-ClassicalBranch","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {"id":"raw-MeasureZ","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"56a9af2be1818252b1894fe63e483cf73eac33657d0e472c08b193a419e975b5"},
+    {
+      "id": "raw-Reset",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/sim.rs","tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "ec41aeac4427a4f55604101a1e66b452a8cce7ceb695752526755ba53ff62f91"
+    },
+    {
+      "id": "raw-Discard",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/sim.rs","tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "db42ba76b3854806b304b678ebf52066670054759e8044459f628ba76551b977"
+    },
+    {
+      "id": "raw-ClassicalConst",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "895bd4ee072822f2317943fe0c9967808624a163f6e81cab827ecaded5d59e65"
+    },
+    {
+      "id": "raw-ClassicalNot",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "3d37623bd60be33b6f2de4bf2c60dc64368bbe2feb379073e95b7e806ee2f704"
+    },
+    {
+      "id": "raw-ClassicalXor",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/sim.rs","tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "4144f908bd84f97fa03bd50366c573cadf538fa6d57367469e9944c059d65a33"
+    },
+    {
+      "id": "raw-ClassicalAnd",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "62384dc18aecdfb618d6a7f7701a44b37fc474f647b99e14591b9d3c8b12c0de"
+    },
+    {
+      "id": "raw-ClassicalBranch",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/native_raw.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "543ef78836ea0b24fd8159e2e5b9cc8ccbcde0a1df721e6d24b75e50236fb6b8"
+    },
     {
       "id": "raw-ComputeUseUncompute",
       "status": "native-execution",
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/function_evidence.rs","tests/native_raw.rs","tests/computed_derived_source.rs","src/frontend/compile/lower/computed_phase.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "952dc9fee2b491c6e743b6eae2a287a606a3fc4e147b0c2dcb18c21bf218dcd3"
     },
-    {"id":"readout","status":"lean-component","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["scripts/test_hierarchical_readout.py"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"preparation","status":"lean-component","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["scripts/test_hierarchical_preparation.py"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"instrument","status":"native-execution","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"hierarchical-execution","status":"untrusted-host","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_execution.rs","src/interchange/hierarchical/execution.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {
+      "id": "readout",
+      "status": "lean-component",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["scripts/test_hierarchical_readout.py"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "1d609977f5080ef1a9ed38ed007cdf91a8ac42d0bbbe5bb3b9c65863a1b920ed"
+    },
+    {
+      "id": "preparation",
+      "status": "lean-component",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["scripts/test_hierarchical_preparation.py"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "af4d337db9127a8e1e3d0d562221bad7fad51c3e154a278cbbbd56e4509d0585"
+    },
+    {
+      "id": "instrument",
+      "status": "native-execution",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/hierarchical_host.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "15d33809466709cc7f1cec33a9610d85ad54f81c8349fd52fb12b2ffb92f23f9"
+    },
+    {
+      "id": "hierarchical-execution",
+      "status": "untrusted-host",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/hierarchical_execution.rs","src/interchange/hierarchical/execution.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "a290065db41b7c253e29a00437b30f8cac3952a9885e820a91bc35447446a879"
+    },
     {
       "id": "sized-source",
       "status": "mixed-boundary",
@@ -151,16 +301,26 @@
         "tests/selected_ordinary_execution.rs"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "b2cd83fc22704112efef5b800a5d351f8fa649703d4e4fd0f34eed0cc9d4266e"
     },
-    {"id":"named-qpe-host","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_qpe_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {
+      "id": "named-qpe-host",
+      "status": "mixed-boundary",
+      "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
+      "evidence": ["tests/hierarchical_qpe_host.rs"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "42f407d5bbe343c7553b39def93006d38cd69b74be436ebe7f3572ac87f5f47f"
+    },
     {
       "id": "finite-bits-interface",
       "status": "mixed-boundary",
       "blocker": "Atomic Bits use the existing native finite/QIRF acceptance paths. Checked legacy-basis transport retains old register action, original decoded roots and scoped ownership/scope meanings. Full source/compiler/native/runtime correspondence, independent specification review and quantitative obligations remain open; this is neither a new guarantee admission nor S05 closure.",
       "evidence": ["tests/meaning_evidence.rs","tests/interchange.rs","tests/ordinary_booleans.rs","tests/bits_cli.rs","lean/Qleisli/FiniteBasisTransport.lean","tests/fixtures/constitution_v030/initial-guarantees-continuity/BasisTransportReview.lean","tests/finite_empty_bits.rs","tests/selected_coherent_basis.rs","tests/general_static_runtime.rs","src/frontend/compile/lower/value.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "8eeb0cce11a848858ab80ea8d8f1f2865a2a48cb61d56371b775681730385443"
     },
     {
       "id": "source-excl",
@@ -168,7 +328,8 @@
       "blocker": "Untrusted whole-owner call elaboration uses the existing fresh native gates. Lookup-level scope proofs retain binder/type embedding and update-provenance premises; full source preservation, general footprints/lifetimes, ctrl source binding and quantitative resource correspondence remain open. This component admits no constitutional guarantee.",
       "evidence": ["tests/exclusive_access.rs","lean/Qleisli/ExclusiveScope.lean","docs/src/reference/elaboration.md","docs/src/reference/rust-boundary.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "203857e8fdbda674d43b51a9487b4f6ce54b6a39c2108d702ed25131e45184b1"
     },
     {
       "id": "raw-PackUnit",
@@ -176,7 +337,8 @@
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/quantum_unit_maps.rs","lean-kernel/QleisliKernel/Raw/Unit.lean","lean-kernel/QleisliKernel/Raw/Trace.lean","lean-kernel/QleisliKernel/Raw/Ownership.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "70899579303628451554f11c3f3950c7a359631ab7ff2686dcb399911b1cc757"
     },
     {
       "id": "raw-UnpackUnit",
@@ -184,7 +346,8 @@
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
       "evidence": ["tests/quantum_unit_maps.rs","lean-kernel/QleisliKernel/Raw/Unit.lean","lean-kernel/QleisliKernel/Raw/Trace.lean","lean-kernel/QleisliKernel/Raw/Ownership.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "29fbc9362ec266f9087fda6218823b4aecb5f345ab065ca25e723d3fe02e9618"
     },
     {
       "id": "execution-view-encoding",
@@ -192,7 +355,8 @@
       "blocker": "QDV1 encoding and typed finite walkers are exercised only as helpers. Every production execution profile, native comparison, protocol cutover, actual-bound-entry proof connection and runtime/source preservation remain separate; no #362 completion credit.",
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "6d2d457a87b24c72ee71f5d4c0588c2ba36776ce3ce809f8b84f369f0e184d7e"
     },
     {
       "id": "engineering-pure",
@@ -200,7 +364,8 @@
       "blocker": "Engineering-only comparison; no exact source correspondence, accepted-program/capability/cleanup/resource conversion or guarantee admission. Source/decoder/walker/native-compiler/runtime preservation, deployed-binary attestation, instruments, native composition and actual emitted-resource certification remain open; all S05 gates and broader QS/PR/RS/EXACT duties retain their recorded status.",
       "evidence": ["src/interchange/engineering_pure.rs","src/interchange/engineering_pure/tests.rs","src/interchange/engineering_pure/runtime.rs","tests/engineering_pure_cli.rs","scripts/test_engineering_pure_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringPure.lean","lean/Qleisli/NativeEngineeringPureProtocol.lean","lean/Qleisli/EngineeringPureComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "5e39614240cc9837588e64552d779fb684fde90613362a40fd4660385f738d8a"
     },
     {
       "id": "engineering-instrument",
@@ -208,7 +373,8 @@
       "blocker": "Engineering-only instrument comparison; no exact source correspondence, pure-phase agreement, accepted-program/capability/cleanup/resource conversion or guarantee admission, including epsilon zero. The IR profile is not a hardware realization. Source/QIRF composition, native composed certificate consumption, source/decoder/walker/native-compiler/runtime preservation, deployed-binary attestation and actual emitted-resource certification remain open; all S05 gates and broader QS/PR/RS/EXACT duties retain their recorded status.",
       "evidence": ["src/interchange/engineering_instrument.rs","src/interchange/engineering_instrument/tests.rs","src/interchange/engineering_instrument/runtime.rs","tests/engineering_instrument_cli.rs","scripts/test_engineering_instrument_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringInstrument.lean","lean/Qleisli/NativeEngineeringInstrumentProtocol.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "da40763b333afeddefa421227af86be4b62beaa2eb27d83c5eb477fe1e95ef53"
     },
     {
       "id": "engineering-pure-tensor",
@@ -232,7 +398,8 @@
         "tests/engineering_pure_tensor_cli.rs"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "188a23418a6bb437774e9e90c8a9e7b0ba4bee7b19f0679f94afda24875dd0bb"
     },
     {
       "id": "engineering-openqasm",
@@ -263,7 +430,8 @@
         "tests/engineering_openqasm_cli.rs"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "44efe62fb7324681b2a5c2dba6fffe69c5a62eceec2dd408a56987ea808cc710"
     },
     {
       "id": "finite-carrier",
@@ -271,7 +439,8 @@
       "blocker": "Check-only carrier equation, not ordinary nominal runtime or original AST-to-step/source-function preservation. CheckedSourceCarrier.source_meaning_verified always returns false. Descriptors, source proposals and read-only views grant no native decision themselves; sealed carrier handles have no Raw/AcceptedProgram conversion or runtime/inverse/control capability. Match/qmatch, decoder/walker/native-compiler/deployed-binary/runtime preservation, cleanup, target/resource certification and broader QS/PR/RS/EXACT discharge remain separate; no new guarantee admission or S05 closure follows. Fresh full proof replay remains an independent required check.",
       "evidence": ["src/interchange/native/carrier/tests.rs","src/frontend/specialize/raw/carrier/tests.rs","lean-kernel/Protocol/Carrier.lean","lean-kernel/Protocol/ExecutionView/CheckedCarrier.lean","lean-kernel/QleisliKernel/Qirf/Carrier.lean","lean-kernel/QleisliKernel/Semantics/SourceSyntax.lean","lean-kernel/QleisliKernel/Semantics/SourceResolution.lean","lean-kernel/QleisliKernel/Tests/SourceMembers/ResolutionRoute.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "454884304d0ac8712b5c351fbf48e57cc8280b5152b10ca317c7aa011ca05b07"
     },
     {
       "id": "ordinary-result",
@@ -279,7 +448,8 @@
       "blocker": "No source-pattern/body/AST preservation, general selected/dependency integration, quantum nominal interfaces, full qmatch, nominal finite-table consumers, external schema, decoder/walker/native compiler/deployed binary/runtime/target preservation, inverse/control access, cleanup/resource certification, new guarantee or broader QS/PR/RS/EXACT/S05 discharge. Existing closed-only simulation rejects nonclosed roots. Untyped recheck and portable export refuse; no independent algorithm specification is inferred.",
       "evidence": ["tests/ordinary_nominal_execution.rs","src/interchange/native/ordinary_root/tests.rs","lean-kernel/Protocol/OrdinaryRoot.lean","lean-kernel/Protocol/ExecutionView/CheckedOrdinaryRoot.lean","lean-kernel/QleisliKernel/Qirf/OrdinaryFamily.lean","lean-kernel/QleisliKernel/OrdinaryDomain.lean","lean-kernel/QleisliKernel/SourceTypes/OrdinarySignature.lean","lean-kernel/QleisliKernel/Tests/OrdinaryInputs.lean","tests/ordinary_inputs.lean","tests/selected_ordinary_execution.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "4d37a041c27e5b41aa1100d7978632c1a530b319085f9002f28e8183c813bcc7"
     },
     {
       "id": "qmatch-component",
@@ -311,7 +481,8 @@
         "lean-kernel/QleisliKernel/Qirf/RuntimeBodyOperations.lean"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "d1e840baaf9d1bfe38cad9a4d9b4e45bebddabaa2e3d07d8b3df5776e2fe0bd8"
     },
     {
       "id": "runtime-result",
@@ -319,9 +490,10 @@
       "blocker": "No original source-body/AST preservation, complex-denotation correspondence, numerical-runtime/native compiler/deployed-binary/target preservation, external schema, arbitrary algorithm specification, inverse/control capability, cleanup/resource certification or broader QS/PR/RS/EXACT/S05 discharge. Nongeneric mixed source interfaces use the same untrusted emitter and actual native graph/request comparison. Selected Basis/Nat roots retain original header tokens and complete actuals. Ordinary Basis/Nat dependencies reuse original static plans and bounded nominal closure, with separate provider preparation. Operation-formal closure, nominal coherent-table/Meaning and wider qmatch integration remain pending. Current canonical proof maintenance, full replay, CI and review remain separately required.",
       "evidence": ["tests/selected_runtime_execution.rs","src/interchange/native/runtime_root/tests.rs","lean-kernel/Protocol/RuntimeRoot.lean","lean-kernel/Protocol/ExecutionView/CheckedRuntimeRoot.lean","lean-kernel/QleisliKernel/Qirf/RuntimeFamily.lean","lean-kernel/QleisliKernel/CodeSpace.lean","lean-kernel/QleisliKernel/SourceTypes/RuntimeSignature.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "147b20a821e6ca85114cc0633d583383f82e95cf7a8c3655f029281b798ec162"
     },
-    {"id":"raw-StructuralCompute","status":"untrusted-host","blocker":"Lean Raw acceptance and source lowering for this constructor remain open.","evidence":["src/interchange/codec.rs","src/interchange/execution_view/finite/tests.rs","src/sim/tests.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
+    {"id":"raw-StructuralCompute","status":"untrusted-host","blocker":"Lean Raw acceptance and source lowering for this constructor remain open.","evidence":["src/interchange/codec.rs","src/interchange/execution_view/finite/tests.rs","src/sim/tests.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"9224755f859b73e39dc43bbf55bb545a1e303589f235fdf841acf1630d2ca895"},
     {
       "id": "engineering-openqasm-gate",
       "status": "engineering-check",
@@ -346,11 +518,20 @@
         "tests/engineering_openqasm_gate_cli.rs"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
-      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "ff870cad9facd362fabc2e2042c182a0007fa08b5fd249e64c1d4024dd16430d"
     },
-    {"id":"coefficient-paradigm","status":"lean-component","blocker":"Exact bounded membership and canonical scalar inclusion. Program verification is a separate obligation.","evidence":["tests/rinf_scalar.rs","lean-kernel/rinf-scalar.md"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"hierarchy-coefficient","status":"native-execution","blocker":"Retains coefficient admission and the original hierarchy decision in the selected executable profile.","evidence":["tests/selected_source_cli.rs","tests/rinf_scalar.rs","docs/src/reference/execution-view.md"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]},
-    {"id":"analysis-observation","status":"untrusted-host","blocker":"Public evidence profiles, full-profile Soundness and source/native/runtime correspondence remain open.","evidence":["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"]}
+    {"id":"coefficient-paradigm","status":"lean-component","blocker":"Exact bounded membership and canonical scalar inclusion. Program verification is a separate obligation.","evidence":["tests/rinf_scalar.rs","lean-kernel/rinf-scalar.md"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"6200b0f628e4507ca3c1f70af27da618d454fbbbcefaf7978e6317003a3f1580"},
+    {
+      "id": "hierarchy-coefficient",
+      "status": "native-execution",
+      "blocker": "Retains coefficient admission and the original hierarchy decision in the selected executable profile.",
+      "evidence": ["tests/selected_source_cli.rs","tests/rinf_scalar.rs","docs/src/reference/execution-view.md"],
+      "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
+      "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
+      "surface_sha256": "0033c84ae46072a9e969e59b84a00217734570d020b193484958178c04249bb2"
+    },
+    {"id":"analysis-observation","status":"untrusted-host","blocker":"Public evidence profiles, full-profile Soundness and source/native/runtime correspondence remain open.","evidence":["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"e34490261fd0788fa81e95ae34a990f9b3f89abcc28b3acb0776bd92d523bf47"}
   ],
   "boundaries": [
     {
@@ -364,7 +545,8 @@
       "route_test": {"path":"tests/native_paths.rs","test":"raw_exports_conversions_and_native_reports_share_the_original_byte_gate"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["ordinary-acceptance","raw-proposal"]
+      "paths": ["ordinary-acceptance","raw-proposal"],
+      "surface_sha256": "048436b34ebae0fb0e0e2f49c8c2ffaaa26edae1212dd8a0263c21a83ea6a8f8"
     },
     {
       "id": "contract",
@@ -377,7 +559,8 @@
       "route_test": {"path":"tests/semantic_contracts.rs","test":"primitive_evidence_preserves_exact_phase"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["checked-views","contract-acceptance","finite-proposal"]
+      "paths": ["checked-views","contract-acceptance","finite-proposal"],
+      "surface_sha256": "42dd407b861b9d13d3a917a49441948732812eab20527e119f722c0ca1889198"
     },
     {
       "id": "function",
@@ -390,7 +573,8 @@
       "route_test": {"path":"tests/function_evidence.rs","test":"checks_two_raw_functions_and_retains_their_full_snapshots"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["checked-views","finite-proposal","ordinary-acceptance"]
+      "paths": ["checked-views","finite-proposal","ordinary-acceptance"],
+      "surface_sha256": "1dd902301acebf64f09e91d91984286c1d19548caeb04b01e70c34adf00d6e81"
     },
     {
       "id": "qirf",
@@ -403,7 +587,8 @@
       "route_test": {"path":"tests/native_paths.rs","test":"raw_exports_conversions_and_native_reports_share_the_original_byte_gate"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["finite-coefficient-selection","ordinary-acceptance"]
+      "paths": ["finite-coefficient-selection","ordinary-acceptance"],
+      "surface_sha256": "3142fdf2b5cb419b5b5598a9c58195ca6ba76c176fe1adf1575aee248b92b0a4"
     },
     {
       "id": "finite-leaf",
@@ -416,7 +601,8 @@
       "route_test": {"path":"tests/finite_leaf.rs","test":"reconstruct_hadamard_in_both_formats_and_bind_complete_bytes"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["checked-views","contract-acceptance","finite-proposal","source-meaning-check"]
+      "paths": ["checked-views","contract-acceptance","finite-proposal","source-meaning-check"],
+      "surface_sha256": "897722392662a1d2e632a25e7f0cc86a977610d9b6b72ed517d296cc18afc513"
     },
     {
       "id": "source",
@@ -451,7 +637,8 @@
       "route_test": {"path":"scripts/test_source_kernel.py","test":"test_unused_body_native_rejection_blocks_every_source_action"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["checked-views","finite-coefficient-selection","ordinary-acceptance","source-documentation"]
+      "paths": ["checked-views","finite-coefficient-selection","ordinary-acceptance","source-documentation"],
+      "surface_sha256": "e44b443002fa8070272e94621681b104967e5d87a1804cbfc770809cb93743c5"
     },
     {
       "id": "foreign",
@@ -472,7 +659,8 @@
       "route_test": {"path":"scripts/test_interop_native.py","test":"test_all_actions_formats_use_real_native_checker"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["foreign-export","openqasm-placement","ordinary-acceptance"]
+      "paths": ["foreign-export","openqasm-placement","ordinary-acceptance"],
+      "surface_sha256": "9f4e586be82b37ee6e01b038c142e0c4dc687a159120cc886b02fb8de87acc48"
     },
     {
       "id": "native-components",
@@ -485,7 +673,8 @@
       "route_test": {"path":"tests/hierarchical_host.rs","test":"native_request_binds_reindexed_shared_powers_and_exact_meaning_bytes"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["phase-components"]
+      "paths": ["phase-components"],
+      "surface_sha256": "d4e0fe907445b3b53f69b88fdf6b7e749d64cc5c8455736bedd010f7fef8e907"
     },
     {
       "id": "hierarchy-inspect",
@@ -498,7 +687,8 @@
       "route_test": {"path":"tests/hierarchical_host.rs","test":"native_request_binds_reindexed_shared_powers_and_exact_meaning_bytes"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["hierarchy-configuration","hierarchy-fourier","hierarchy-inspect","hierarchy-request"]
+      "paths": ["hierarchy-configuration","hierarchy-fourier","hierarchy-inspect","hierarchy-request"],
+      "surface_sha256": "522b5aadba2c38e0939a4bf13c3cd2c2b656d98fe3e8f679fb8fdf2db80e6121"
     },
     {
       "id": "execution",
@@ -511,7 +701,8 @@
       "route_test": {"path":"tests/sampling.rs","test":"stochastic_samples_match_independent_bell_and_reset_feedback_contracts"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["host-execution"]
+      "paths": ["host-execution"],
+      "surface_sha256": "3deaeab514485238df9e9d99f1bd17364e1fa73e1a060aea6423ac359e4fa441"
     },
     {
       "id": "readout-component",
@@ -524,7 +715,8 @@
       "route_test": {"path":"scripts/test_hierarchical_readout.py","test":"test_native_branches"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["readout-component"]
+      "paths": ["readout-component"],
+      "surface_sha256": "f7648874c1adf095049a56a414ee3fadf8e571b6e7e81f82cd142e4c87ef16eb"
     },
     {
       "id": "preparation-component",
@@ -537,7 +729,8 @@
       "route_test": {"path":"scripts/test_hierarchical_preparation.py","test":"test_zero_reference"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["preparation-component"]
+      "paths": ["preparation-component"],
+      "surface_sha256": "16aaf33c898257f8b4df539b55e54be2dd50e10d62298c01979d30f2b84d3098"
     },
     {
       "id": "instrument-composition",
@@ -550,7 +743,8 @@
       "route_test": {"path":"tests/hierarchical_host.rs","test":"native_instrument_binds_all_stages_and_reconstructs_finite_obligations"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["hierarchy-instrument"]
+      "paths": ["hierarchy-instrument"],
+      "surface_sha256": "cc5d4c028320404c6c80d8cd5eac1455b6319a0ae7168045ebd81174c46e1f2f"
     },
     {
       "id": "hierarchy-execution",
@@ -563,7 +757,8 @@
       "route_test": {"path":"tests/hierarchical_execution.rs","test":"small_source_clients_match_independent_complex_reference_branches"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["hierarchy-execution"]
+      "paths": ["hierarchy-execution"],
+      "surface_sha256": "9f1168e1c2e73c3c03fcf69db468a3509cefa6d88828e515d7a14746467e4a98"
     },
     {
       "id": "sized-source-proposal",
@@ -595,7 +790,8 @@
       "route_test": {"path":"tests/sized_source.rs","test":"rust_source_proposals_check_natively_and_preserve_small_system_coefficients"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["finite-coefficient-selection","hierarchy-control","hierarchy-execution","hierarchy-fourier","hierarchy-instrument","hierarchy-qpe","hierarchy-request","sized-proposal","source-meaning-check"]
+      "paths": ["finite-coefficient-selection","hierarchy-control","hierarchy-execution","hierarchy-fourier","hierarchy-instrument","hierarchy-qpe","hierarchy-request","sized-proposal","source-meaning-check"],
+      "surface_sha256": "da30144df61b06b4fb6e712f4dffabfbe1dfa8d514c8653e9f9fa58d6de7518c"
     },
     {
       "id": "named-qpe-components",
@@ -608,7 +804,8 @@
       "route_test": {"path":"tests/hierarchical_qpe_host.rs","test":"native_qpe_instrument_binds_provider_phase_hadamards_and_all_boundaries"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["checked-views","hierarchy-qpe"]
+      "paths": ["checked-views","hierarchy-qpe"],
+      "surface_sha256": "b33694268b99da9a8216ce3ef75162af24e9c0d6d7904d4b466fa968b1e876f9"
     },
     {
       "id": "source-edition-configuration",
@@ -621,7 +818,8 @@
       "route_test": {"path":"tests/editions.rs","test":"qrate_selection_retains_its_exact_manifest_without_reselecting_later_edits"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["source-configuration"]
+      "paths": ["source-configuration"],
+      "surface_sha256": "88754c42702f7ed988ecb3c53d853ab46c112775d303f1e03c4277c9b6357941"
     },
     {
       "id": "lean-finite-component-v024",
@@ -634,7 +832,8 @@
       "route_test": {"path":"tests/semantic_contracts.rs","test":"primitive_evidence_preserves_exact_phase"},
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["finite-component"]
+      "paths": ["finite-component"],
+      "surface_sha256": "aa2ce06aeb1931b52d0dda054123371b55de3ef58473c34a7dfea6bbe6f1678a"
     },
     {
       "id": "qirf-native-v028",
@@ -647,7 +846,8 @@
       "route_test": {"path":"tests/native_paths.rs","test":"native_report_retains_the_exact_artifact_request_and_reconstructed_program"},
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "paths": ["ordinary-acceptance"]
+      "paths": ["ordinary-acceptance"],
+      "surface_sha256": "2b73fb6ac1f898fd92212cfec7b808bd97e51984644f67525658211368e5f3c5"
     },
     {
       "id": "qirf-native-v029",
@@ -660,7 +860,8 @@
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
       "route_test": {"path":"tests/native_acceptance.rs","test":"native_handles_execute_bell_and_feedback_without_legacy_receipts"},
-      "paths": ["host-execution","ordinary-acceptance","raw-proposal"]
+      "paths": ["host-execution","ordinary-acceptance","raw-proposal"],
+      "surface_sha256": "856b1bbd9c5061a30790a4e3bdc25ac55714aabd8396c416441f4c413cadc289"
     },
     {
       "id": "engineering-pure",
@@ -673,7 +874,8 @@
       "route_test": {"path":"src/interchange/engineering_pure/tests.rs","test":"native_bound_retains_original_bodies_and_zero_stays_engineering"},
       "selection": "Only the separate version-paired --engineering-pure-check mode issues a private engineering report after both original PureLeaf checks and exact execution-view comparison. Epsilon zero and a serialized success report do not authorize exact acceptance or promotion.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["engineering-pure-check"]
+      "paths": ["engineering-pure-check"],
+      "surface_sha256": "a2b08a7e94d09f6a815f1d6ac891f8127e8b79a4b55937cf07e8577a88305036"
     },
     {
       "id": "engineering-instrument",
@@ -686,7 +888,8 @@
       "route_test": {"path":"src/interchange/engineering_instrument/tests.rs","test":"native_nonzero_and_zero_reports_keep_original_bytes_and_engineering_status"},
       "selection": "Only the separate product-version-paired --qirf-engineering-instrument-native mode issues an allocation-bound engineering report after both original-root/Kraus checks, coefficient bounds and exact typed execution-view comparison. Epsilon zero and serialized success data cannot promote it to exact acceptance.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["engineering-instrument-check"]
+      "paths": ["engineering-instrument-check"],
+      "surface_sha256": "a18b135fdfc4ca39d536389ee916a0dfa7782d36b18cb0696cb3feebb9b30b25"
     },
     {
       "id": "engineering-pure-tensor",
@@ -715,7 +918,8 @@
       "route_test": {"path":"src/interchange/engineering_pure_tensor/tests.rs","test":"native_tensor_composes_component_bounds_without_parent_frobenius"},
       "selection": "Only the dedicated version-paired execution-only tensor mode freshly checks all six original bodies, both parent equations, closed component and total budgets, and exact typed QDV1. Existing component receipts cannot authorize a different parent; epsilon zero remains engineering.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["engineering-pure-tensor-check"]
+      "paths": ["engineering-pure-tensor-check"],
+      "surface_sha256": "99c12876a382457d7902bbc4d96c809df2539c49b7d95dc6438514e29a908e65"
     },
     {
       "id": "engineering-openqasm",
@@ -751,7 +955,8 @@
       "route_test": {"path":"src/interchange/engineering_openqasm/tests.rs","test":"native_checks_actual_backend_target_bytes_against_an_original_ideal_and_zero_stays_engineering"},
       "selection": "The dedicated version-paired execution scope freshly decodes literal target bytes, generates the actual original graph, reconstructs the independent ideal and checks both complete instruments and the literal bound. Version 2 checks the closed gate limits against the same word and binds them in the full typed QDV1. Epsilon zero remains engineering.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["engineering-openqasm-check"]
+      "paths": ["engineering-openqasm-check"],
+      "surface_sha256": "de35893c240e8cf839f09e0e67cfbce707391b1740e0b472972b0f575da2ae50"
     },
     {
       "id": "finite-carrier",
@@ -764,7 +969,8 @@
       "route_test": {"path":"src/interchange/native/carrier/tests.rs","test":"original_carrier_body_source_and_logical_phase_are_bound"},
       "selection": "Only the separate execution-only --carrier-pure-check issues a sealed carrier equation handle after the original source/type/body and complete QDV1 comparisons. Explicit source adaptation additionally replays retained steps but reports source_meaning_verified false; no ordinary runtime/Raw escape.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["carrier-check","carrier-proposal","carrier-views","source-carrier-check"]
+      "paths": ["carrier-check","carrier-proposal","carrier-views","source-carrier-check"],
+      "surface_sha256": "15cc01860219226690acb6819764f005b7acb40909ee4336e5908fbb0c1be584"
     },
     {
       "id": "ordinary-result",
@@ -786,7 +992,8 @@
       "route_test": {"path":"tests/ordinary_nominal_execution.rs","test":"actual_source_record_enum_and_match_keep_correlated_result_storage"},
       "selection": "Fresh execution-only ordinary-root checking binds the full independent canonical input domain, original typed signature/storage and complete result histories. Original-body callers remain common; closed-only simulation, untyped recheck/export refusals and pending selected/dependency/quantum integrations stay explicit. Nongeneric public selected ordinary roots retain their original instantiation and use the same native-v2 gate after a fresh common source judgment. Generic selected/dependency, quantum nominal and full qmatch routes remain unfinished.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["ordinary-result-check","ordinary-result-proposal","ordinary-result-views"]
+      "paths": ["ordinary-result-check","ordinary-result-proposal","ordinary-result-views"],
+      "surface_sha256": "56353f0667183bbfdfb028173fda9b4c301cb8f800efb46f5419f60e9b44f62d"
     },
     {
       "id": "qmatch-component",
@@ -826,7 +1033,8 @@
       "route_test": {"path":"src/interchange/native/qmatch/tests.rs","test":"fresh_native_mode_checks_independent_views_and_all_original_substitutions"},
       "selection": "Separate exact v4 component and v5 typed-context native modes compare the original request and whole retained execution graph. V5 recheck retains the compared request.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["qmatch-check","qmatch-proposal","qmatch-v5-check","qmatch-views"]
+      "paths": ["qmatch-check","qmatch-proposal","qmatch-v5-check","qmatch-views"],
+      "surface_sha256": "161e9f50991dd80358f3edf1f1432b240072e19257dddb83f0db3fa780f1d7cc"
     },
     {
       "id": "runtime-result",
@@ -839,7 +1047,8 @@
       "route_test": {"path":"tests/selected_runtime_execution.rs","test":"source_keeps_mixed_inputs_nominal_quantum_types_and_original_input_order"},
       "selection": "Shared original-source emitter and fresh complete runtime-root native decision, never a fallback. Complete retained source parameters prevent closed invocation, including zero-width owners. No source-body preservation or full Issue completion is inferred.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["runtime-result-check","runtime-result-proposal","runtime-result-views"]
+      "paths": ["runtime-result-check","runtime-result-proposal","runtime-result-views"],
+      "surface_sha256": "4c7e53a3ed9c9d22b0377eae33f76660ac257baaf3001486d00316d98c408deb"
     },
     {
       "id": "engineering-openqasm-gate",
@@ -870,7 +1079,8 @@
       "route_test": {"path":"tests/engineering_openqasm_gate_cli.rs","test":"openqasm_gate_cli_checks_ordered_and_controlled_resource_bounds"},
       "selection": "The independent gate reader supplies the ordered literal bytes, wire operands and exact R8 action. PureLeaf checks bind the original ideal QIRF and requested matrices; the finite-reference norm bound and wire, gate and T/TDG counts concern the same literal artifact. One execution compares the full typed request, ordered literal tape and each independent original ideal graph. The report retains its engineering kind including at zero budget.",
       "legacy": "removed; no Rust acceptance fallback",
-      "paths": ["engineering-openqasm-gate-check"]
+      "paths": ["engineering-openqasm-gate-check"],
+      "surface_sha256": "30ef5bf7b5cbc080dc4581cce994d0f167a719f774ca5a24ef81d78bc75ef028"
     },
     {
       "id": "coefficient-paradigm",
@@ -883,7 +1093,8 @@
       "selection": "Lean checks the selected exact domain on each original request.",
       "legacy": "removed; no Rust acceptance fallback",
       "route_test": {"path":"tests/rinf_scalar.rs","test":"native_coefficient_admission_uses_the_canonical_phase_level"},
-      "paths": ["coefficient-membership","phase-computation","rinf-membership-wide"]
+      "paths": ["coefficient-membership","phase-computation","rinf-membership-wide"],
+      "surface_sha256": "7e86c9c4dcc965ffab7b511b96f99dae761a41c29fcd720b6de461356e60321f"
     },
     {
       "id": "hierarchy-coefficient",
@@ -896,7 +1107,8 @@
       "selection": "Lean checks the selected exact domain on each original request.",
       "legacy": "removed; no Rust acceptance fallback",
       "route_test": {"path":"tests/selected_source_cli.rs","test":"selected_hierarchy_admits_the_same_textbook_qft_under_two_domains"},
-      "paths": ["hierarchy-coefficient-admission","hierarchy-equivalence","hierarchy-openqasm-realization","rinf-control-wide"]
+      "paths": ["hierarchy-coefficient-admission","hierarchy-equivalence","hierarchy-openqasm-realization","rinf-control-wide"],
+      "surface_sha256": "da4f066bdfcc8141e8c6cc6a210bcfd43bcadb230fa0005ab158b0adf8461411"
     }
   ],
   "gates": [
@@ -2903,6 +3115,5 @@
         {"path":"src/interchange/native_context.rs","test":"failures_have_no_success_context_and_legacy_frames_never_fall_back"}
       ]
     }
-  ],
-  "surface_sha256": "97bd4dddf2065552ef420215f656c231b9f507df08386aea9aca54128638394c"
+  ]
 }
