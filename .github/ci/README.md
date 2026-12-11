@@ -43,10 +43,12 @@ its own event checkout. A tag must match Cargo.toml. The separate
 It cannot qualify new release evidence.
 
 The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
-runs only via `workflow_dispatch` in
-[paired-package-rehearsal.yml](../workflows/paired-package-rehearsal.yml) and
-requires the exact `paired_rehearsal_commit` input. Its native matrix retains the
-unsigned Ubuntu and macOS packages and rehearsal receipts. Each host then checks
+runs via `workflow_dispatch` in the individual
+[Ubuntu](../workflows/unsigned-package-linux.yml),
+[Apple Silicon](../workflows/unsigned-package-macos-arm64.yml) and
+[Intel Mac](../workflows/unsigned-package-macos-intel.yml) workflows. Each
+requires the full `source_commit` at the selected ref and retains its own
+unsigned package and rehearsal receipts. Each host then checks
 the rehearsed pair, bound by the receipt's executable digests, against its pinned
 v0.3.1 checker. It then times the provisional wide
 limits on the same pair and records the AC5 benchmarks on its pinned GMP for

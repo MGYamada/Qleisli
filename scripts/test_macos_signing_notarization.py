@@ -278,7 +278,7 @@ class HostedSigningInputTests(unittest.TestCase):
         self.routes = {
             f"{API}/runs/32/attempts/2": dict(
                 id=32, run_attempt=2, head_sha=self.source, head_branch="main", event="workflow_dispatch",
-                path=".github/workflows/paired-package-rehearsal.yml", head_repository=dict(full_name="MGYamada/Qleisli"),
+                path=".github/workflows/unsigned-package-macos-intel.yml", head_repository=dict(full_name="MGYamada/Qleisli"),
                 status="completed", conclusion="success",
             ),
             f"{API}/runs/32/attempts/2/jobs?per_page=100": dict(jobs=[
@@ -311,9 +311,10 @@ class HostedSigningInputTests(unittest.TestCase):
         metadata = self.routes[f"{API}/runs/32/attempts/2"]
         metadata["path"] = ".github/workflows/ci.yml"
         self.assertEqual(self.select()["artifact_id"], 19)
-        metadata["path"] = ".github/workflows/other.yml"
-        with self.assertRaisesRegex(PacketError, "selected main commit"):
-            self.select()
+        for workflow in ("unsigned-package-macos-arm64.yml", "unsigned-package-linux.yml", "other.yml"):
+            with self.subTest(workflow=workflow), self.assertRaisesRegex(PacketError, "selected main commit"):
+                metadata["path"] = f".github/workflows/{workflow}"
+                self.select()
 
     def test_wrong_digest_stops_before_opening_zip_or_writing_component(self):
         selection = self.select()

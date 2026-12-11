@@ -226,15 +226,21 @@ public download once its separate publication is approved.
 
 ## Manual hosted rehearsal
 
-The paired-package rehearsal runs on `macos-15` (Apple Silicon),
-`macos-15-intel` (Intel), and Ubuntu 24.04 x86_64. Set `SOURCE_REF` to the
-reviewed ref and `SOURCE_SHA` to its full commit ID. Each runner checks that
-the ref selected for the dispatch matches that commit before building.
+Choose `unsigned-package-linux.yml` for Ubuntu 24.04 x86_64,
+`unsigned-package-macos-arm64.yml` for Apple Silicon, or
+`unsigned-package-macos-intel.yml` for Intel. Each workflow is independent
+and manually dispatched. Set `SOURCE_REF` to the reviewed ref,
+`SOURCE_SHA` to its full commit ID and `WORKFLOW` to the chosen file.
 
 ```sh
-gh workflow run paired-package-rehearsal.yml --repo MGYamada/Qleisli \
-  --ref "$SOURCE_REF" --field paired_rehearsal_commit="$SOURCE_SHA"
+gh workflow run "$WORKFLOW" --repo MGYamada/Qleisli \
+  --ref "$SOURCE_REF" --field source_commit="$SOURCE_SHA"
 ```
+
+Each run verifies the native runner, the exact checkout and the compiler and
+AC5 locks before the native build. The verified package artifact follows the
+compatibility checks and AC5. Failed runs retain diagnostic evidence under a
+separate artifact name.
 
 `packaging/baselines.toml` names the GMP 6.3.0 source digest and, for each
 target, its runner, the GMP triple, the fixed mpn path that configure must

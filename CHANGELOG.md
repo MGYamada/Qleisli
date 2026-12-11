@@ -9,9 +9,10 @@ development milestones from the scope of their evidence.
 - Use the wide profile directly for CLI R∞ membership, controls and phase
   execution. R₃, inclusion and the GMP-free support crate keep their
   fixed-width operations. Retire the Aeneas development replay and retain
-  the v0.3.1 proof record. Move the three unsigned package rehearsals to a
-  manual workflow and accept both reviewed workflow paths when staging
-  authenticated macOS signing input.
+  the v0.3.1 proof record. Replace the unsigned matrix with separate manual
+  Ubuntu, Apple Silicon and Intel workflows. Check the repaired AC5 lock
+  before the paired build and link the Lean benchmark with the same pinned
+  GMP as the package.
 
 - Include wide R∞ phase support in the ordinary Qleisli CLI. The source and
   packaged builds use one execution path and submit wide adjoints to the

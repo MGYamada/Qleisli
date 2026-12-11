@@ -64,10 +64,13 @@ class ReviewedTable(unittest.TestCase):
                          "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898")
 
     def test_runners_match_the_rehearsal_and_signing_workflows(self):
-        rehearsal = (ROOT / ".github/workflows/paired-package-rehearsal.yml").read_text()
-        matrix = dict((target, os) for os, target in
-                      re.findall(r"(?m)^          - os: (\S+)\n            target: (\S+)$", rehearsal))
-        self.assertEqual(matrix, {name: entry["runner"] for name, entry in self.baselines["targets"].items()})
+        runners = {}
+        for workflow in (ROOT / ".github/workflows").glob("unsigned-package-*.yml"):
+            text = workflow.read_text()
+            target = re.search(r"(?m)^          target: (\S+)$", text)[1]
+            runner = re.search(r"(?m)^    runs-on: (\S+)$", text)[1]
+            runners[target] = runner
+        self.assertEqual(runners, {name: entry["runner"] for name, entry in self.baselines["targets"].items()})
         signing = (ROOT / ".github/workflows/macos-signing-rehearsal.yml").read_text()
         self.assertIn(f"inputs.target == '{INTEL}' && '{self.baselines['targets'][INTEL]['runner']}' || "
                       f"'{self.baselines['targets'][ARM]['runner']}'", signing)

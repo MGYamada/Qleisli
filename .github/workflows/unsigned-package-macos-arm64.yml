@@ -1,0 +1,28 @@
+name: Unsigned package rehearsal (Apple Silicon)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full commit ID at the selected ref
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  paired-package-rehearsal:
+    if: github.repository == 'MGYamada/Qleisli'
+    name: Rehearse unsigned package (aarch64-apple-darwin)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/unsigned-package-rehearsal
+        with:
+          target: aarch64-apple-darwin
+          source-commit: ${{ inputs.source_commit }}
