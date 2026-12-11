@@ -213,7 +213,12 @@ printf 'unreviewed archive' > "$2"
         for path in ('rinf-gmp/**', 'src/interchange/**', 'Cargo.lock', 'lean-kernel/**',
                      '.github/actions/wide-lane/**', '.github/workflows/wide-macos.yml'):
             self.assertIn(f"      - '{path}'\n", trigger)
-        self.assertEqual(re.findall(r'(?m)^          - runner: (.+)$', macos), ['macos-15', 'macos-15-intel'])
+        # Pull requests run aarch64 alone; main pushes and manual runs add the slower Intel lane.
+        self.assertIn("""        target: ${{ fromJSON(github.event_name == 'pull_request' && '["aarch64-apple-darwin"]' """
+                      """|| '["aarch64-apple-darwin", "x86_64-apple-darwin"]') }}\n""", macos)
+        self.assertIn("    runs-on: ${{ matrix.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}\n",
+                      macos)
+        self.assertIn('  workflow_dispatch:\n', trigger)
         self.assertIn('uses: ./.github/actions/wide-lane', macos)
         self.assertNotIn('valgrind', macos)
         self.assertNotIn('legacy-archive', macos)
@@ -221,6 +226,19 @@ printf 'unreviewed archive' > "$2"
             self.assertIn(f"      - '{path}'\n", trigger)
         legacy = action('legacy-kernel')
         self.assertIn('python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --work "$LEGACY_DIRECTORY"', legacy)
+
+    def test_only_a_pinned_tag_build_is_cached_by_its_digest(self):
+        legacy = action('legacy-kernel')
+        cache = 'actions/cache/{}@0057852bfaa89a56745cba8c7296529d2fc39830 # v4'
+        order = ['python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --plan',
+                 "      if: steps.plan.outputs.cache-key != ''\n", cache.format('restore'),
+                 '${LEGACY_CACHED:+--cached "$LEGACY_CACHED"}',
+                 "      if: steps.plan.outputs.cache-key != '' && steps.prepare.outputs.cache != 'hit'\n",
+                 cache.format('save')]
+        self.assertEqual(sorted(order, key=legacy.index), order)
+        self.assertEqual(legacy.count('        key: ${{ steps.plan.outputs.cache-key }}\n'), 2)
+        self.assertEqual(legacy.count('        path: ${{ steps.plan.outputs.cache }}\n'), 2)
+        self.assertNotIn('restore-keys', legacy)
 
     def test_paired_rehearsals_check_the_rehearsed_pair_against_the_v031_checker(self):
         for name in ('linux-paired-rehearsal', 'macos-paired-rehearsal'):

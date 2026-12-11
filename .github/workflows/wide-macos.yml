@@ -1,8 +1,8 @@
 name: Wide R∞ on macOS
 
 # The wide-linux lane on both macOS targets (#823), minus Valgrind, plus the deployment
-# floor that scripts/build_paired_native.py checks: for changes to the wide surface and
-# for every main push.
+# floor that scripts/build_paired_native.py checks: for every main push and manual run
+# on both targets, and for pull requests that change the wide surface on aarch64 alone.
 on:
   push:
     branches: [main]
@@ -50,13 +50,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-15
-            target: aarch64-apple-darwin
-          # v0.3.1 published no Intel checker: this lane rebuilds it from the tag (D15).
-          - runner: macos-15-intel
-            target: x86_64-apple-darwin
-    runs-on: ${{ matrix.runner }}
+        # The Intel lane takes about twice as long, so pull requests leave it to main pushes,
+        # manual runs and the paired package rehearsal. v0.3.1 published no Intel checker:
+        # that lane rebuilds it from the tag, or restores it by its pinned digest (D15).
+        target: ${{ fromJSON(github.event_name == 'pull_request' && '["aarch64-apple-darwin"]' || '["aarch64-apple-darwin", "x86_64-apple-darwin"]') }}
+    runs-on: ${{ matrix.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

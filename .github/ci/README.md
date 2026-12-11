@@ -7,17 +7,23 @@ Tags and manual runs are independent. The eight public check names now report
 their own results. Require all eight when configuring branch protection.
 The independent `check-qleisli` and `wide-linux` jobs also run on the same checkout.
 [wide-macos.yml](../workflows/wide-macos.yml) runs the wide lane on
-`aarch64-apple-darwin` and `x86_64-apple-darwin` for every `main` push and for
-pull requests that change the wide surface: the GMP crates, the compiler's
-interchange code and manifest, the Lean kernel, the pinned GMP inputs and the
-wide checks. It has 75 minutes per target and no Valgrind run.
+`aarch64-apple-darwin` and `x86_64-apple-darwin` for every `main` push and
+manual run. Pull requests that change the wide surface run it on
+`aarch64-apple-darwin` alone: the GMP crates, the compiler's interchange code
+and manifest, the Lean kernel, the pinned GMP inputs and the wide checks. The
+Intel lane takes about twice as long, so Intel problems surface on `main`, in a
+manual run or in the paired package rehearsal. It has 75 minutes per target and
+no Valgrind run.
 Every wide lane checks its staged pair against a pinned v0.3.1 checker from
 [legacy-kernels.toml](../../packaging/legacy-kernels.toml)
 (`scripts/legacy_kernel.py`, #823 D14 and D15). Linux and `aarch64-apple-darwin`
 use the published release archives. v0.3.1 published no Intel macOS checker, so
 the Intel lane rebuilds it from the tagged commit with the pinned Lean toolchain
 and requires the pinned checker digest. A rebuild of the `aarch64-apple-darwin`
-checker reproduced the published binary byte for byte.
+checker reproduced the published binary byte for byte. The rebuilt checker is
+cached under its pinned digest. A restored copy is used only if it matches the
+pin; otherwise the lane rebuilds it. The compatibility checks themselves always
+run.
 
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
@@ -53,8 +59,9 @@ The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manua
 uses the explicit `paired_rehearsal_commit` input. Its native matrix retains the
 unsigned Ubuntu and macOS packages and rehearsal receipts. Each host then checks
 the rehearsed pair, bound by the receipt's executable digests, against its pinned
-v0.3.1 checker, as the wide lanes do. The Intel host's rebuild of that checker
-accounts for the 90-minute allowance.
+v0.3.1 checker, as the wide lanes do. The Intel host's rebuild of that checker,
+when the cache has no copy matching the pin, accounts for the 90-minute
+allowance.
 The `aeneas_word_replay_commit` input replays the pinned Charon and Aeneas word
 extraction and proofs of [run-local.sh](../../research/rinf-scalar-proof/run-local.sh)
 on Ubuntu 24.04 x86_64 at that exact commit. Only a passing replay retains its

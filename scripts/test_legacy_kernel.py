@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 import legacy_kernel
-from legacy_kernel import LegacyError, choose_route, load_pins, prepare
+from legacy_kernel import LegacyError, choose_route, load_pins, plan, prepare
 
 CHECKER = b"published v0.3.1 checker\n"
 BUILT = b"rebuilt v0.3.1 checker\n"
@@ -170,6 +170,50 @@ class LegacyKernelTests(unittest.TestCase):
         ):
             with self.subTest(label), self.assertRaisesRegex(LegacyError, message):
                 prepare(target, self.work(), pins=self.pins, runner=host, environ={})
+
+    def test_only_a_pinned_tag_build_has_a_cache_key(self):
+        target = "x86_64-apple-darwin"
+        self.assertEqual(plan("aarch64-apple-darwin", pins=self.pins)["cache_key"], None)
+        self.assertEqual(plan(target, pins=self.pins), dict(target=target, route="tag-build", cache_key=None))
+        self.pins["targets"][target]["checker_sha256"] = sha(BUILT)
+        self.assertEqual(plan(target, pins=self.pins)["cache_key"], f"qleisli-kernel-0.3.1-{target}-{sha(BUILT)}")
+        rebuilt = plan("aarch64-apple-darwin", route="tag-build", pins=self.pins)
+        pinned = self.pins["targets"]["aarch64-apple-darwin"]["checker_sha256"]
+        self.assertEqual(rebuilt["cache_key"], f"qleisli-kernel-0.3.1-aarch64-apple-darwin-{pinned}")
+        with self.assertRaisesRegex(LegacyError, "only a pinned tag build is cached"):
+            prepare("aarch64-apple-darwin", self.work(), pins=self.pins, cached=self.root / "c", runner=FakeHost())
+
+    def test_a_cached_checker_is_used_only_if_it_matches_the_pin(self):
+        target = "x86_64-apple-darwin"
+        self.pins["targets"][target]["checker_sha256"] = sha(BUILT)
+        cached = self.root / "cache/qleisli-kernel"
+        cached.parent.mkdir()
+        outside = self.root / "outside"
+        outside.write_bytes(BUILT)
+        for label, setup, state in (
+            ("miss", lambda: None, "miss"),
+            ("hit", lambda: None, "hit"),
+            ("other bytes", lambda: cached.write_bytes(b"planted\n"), "stale"),
+            ("symlink", lambda: (cached.unlink(), cached.symlink_to(outside)), "stale"),
+        ):
+            with self.subTest(label):
+                setup()
+                host = FakeHost()
+                report = prepare(target, self.work(), pins=self.pins, cached=cached, runner=host, environ={})
+                self.assertEqual((report["cache"], report["checker_sha256"]), (state, sha(BUILT)))
+                built = ["lake", "build", "qleisli-kernel"] in host.commands
+                self.assertEqual(built, state != "hit")
+                self.assertEqual(Path(report["checker"]).read_bytes(), BUILT)
+                self.assertTrue(Path(report["checker"]).stat().st_mode & 0o100)
+                # A rebuild refreshes the cache with the pinned bytes, never through a link.
+                self.assertFalse(cached.is_symlink())
+                self.assertEqual(cached.read_bytes(), BUILT)
+                self.assertEqual(outside.read_bytes(), BUILT)
+        with self.subTest("a wrong rebuild is not cached"), self.assertRaisesRegex(LegacyError, "differs from the pinned"):
+            cached.write_bytes(b"planted\n")
+            prepare(target, self.work(), pins=self.pins, cached=cached, runner=FakeHost(built=b"other\n"),
+                    environ={})
+        self.assertEqual(cached.read_bytes(), b"planted\n")
 
     def test_routes_and_work_directories_are_checked(self):
         with self.assertRaisesRegex(LegacyError, "needs a published archive or a pinned checker digest"):

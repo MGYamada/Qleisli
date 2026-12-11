@@ -17,7 +17,10 @@ development milestones from the scope of their evidence.
   run the compatibility matrix against that checker; a rehearsal binds the
   matrix to its receipt's executable digests. The matrix report records
   `observed_read_profiles`: the word reader alone for 0.3.1, and the word and
-  GMP readers for 0.3.2.
+  GMP readers for 0.3.2. The Intel rebuild is cached under its pinned digest;
+  a restored copy is used only if it matches the pin. Pull requests run
+  `wide-macos` on `aarch64-apple-darwin` alone; `main` pushes and manual runs
+  add the Intel lane, which takes about twice as long.
 - Bind VM-29 coverage per row to public structure (coverage format 3). A
   group row binds its VM-22 group record and its sources' paths and Rust
   public surfaces, constructors and capacities; a boundary row binds its
