@@ -11,11 +11,12 @@ development milestones from the scope of their evidence.
   `aarch64-apple-darwin` archives by their release digests. v0.3.1 published
   no Intel macOS checker, so `scripts/legacy_kernel.py` rebuilds it from the
   tagged commit with the pinned Lean toolchain, outside the paired deployment
-  floor, and requires a pinned checker digest. A rebuild of the
-  `aarch64-apple-darwin` checker reproduced the published binary byte for
-  byte. The wide lanes and the paired package rehearsals on all three hosts
-  run the compatibility matrix against that checker; a rehearsal binds the
-  matrix to its receipt's executable digests. The matrix report records
+  floor, and requires a pinned checker digest, here that of the first hosted
+  rebuild on `macos-15-intel`. A rebuild of the `aarch64-apple-darwin` checker
+  reproduced the published binary byte for byte. The wide lanes and the
+  paired package rehearsals on all three hosts run the compatibility matrix
+  against that checker; a rehearsal binds the matrix to its receipt's
+  executable digests. The matrix report records
   `observed_read_profiles`: the word reader alone for 0.3.1, and the word and
   GMP readers for 0.3.2. The Intel rebuild is cached under its pinned digest;
   a restored copy is used only if it matches the pin. Pull requests run

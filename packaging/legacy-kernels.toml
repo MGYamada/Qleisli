@@ -26,4 +26,6 @@ archive_sha256 = "fb7beffe2bc4a49f14babdf71650c16b8533df7ba06a78da19f90d0b5d73ef
 checker_sha256 = "f9182115115c2f73ece4b798b61740d332e9e204d4633b1e4123c5a569f50b65"
 
 [targets.x86_64-apple-darwin]
-# No published archive: rebuilt from the tag (D15).
+# No published archive: rebuilt from the tag (D15). Pinned to the first hosted
+# rebuild, on macos-15-intel in wide-macos run 48714418859 (commit d6a4c19fa).
+checker_sha256 = "1f87439b5ac666acffbee99a379902a415c09e3ca5bb5020de7e912f164021fb"

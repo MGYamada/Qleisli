@@ -102,6 +102,9 @@ class LegacyKernelTests(unittest.TestCase):
         self.assertEqual({target: choose_route(target, entry) for target, entry in pins["targets"].items()},
                          {"x86_64-unknown-linux-gnu": "release", "aarch64-apple-darwin": "release",
                           "x86_64-apple-darwin": "tag-build"})
+        # The tag-built Intel checker is pinned to its first hosted rebuild.
+        self.assertEqual(pins["targets"]["x86_64-apple-darwin"]["checker_sha256"],
+                         "1f87439b5ac666acffbee99a379902a415c09e3ca5bb5020de7e912f164021fb")
         baselines = (legacy_kernel.ROOT / "packaging/baselines.toml").read_text()
         for target in pins["targets"]:
             self.assertIn(f"[targets.{target}]", baselines)
@@ -157,6 +160,7 @@ class LegacyKernelTests(unittest.TestCase):
 
     def test_tag_builds_fail_closed(self):
         target = "x86_64-apple-darwin"
+        del self.pins["targets"][target]["checker_sha256"]
         with self.subTest("no pin"), self.assertRaisesRegex(LegacyError, f"this build produced {sha(BUILT)}"):
             prepare(target, self.work(), pins=self.pins, runner=FakeHost(), environ={})
         self.pins["targets"][target]["checker_sha256"] = sha(CHECKER)
@@ -173,6 +177,7 @@ class LegacyKernelTests(unittest.TestCase):
 
     def test_only_a_pinned_tag_build_has_a_cache_key(self):
         target = "x86_64-apple-darwin"
+        del self.pins["targets"][target]["checker_sha256"]
         self.assertEqual(plan("aarch64-apple-darwin", pins=self.pins)["cache_key"], None)
         self.assertEqual(plan(target, pins=self.pins), dict(target=target, route="tag-build", cache_key=None))
         self.pins["targets"][target]["checker_sha256"] = sha(BUILT)
