@@ -139,17 +139,17 @@ and an over-limit component reached by complete graph traversal.
 
 | Historical case | Checked coverage | Remaining scope for #278 |
 | --- | --- | --- |
-| 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Measure duplicate-check scaling at the historical boundary. |
-| 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review the scaling boundary and the historical case. |
-| Evidence depth and expanded work | Bounded native checks distinguish dependency depth from malformed cycles and work exhaustion. The shared dependency test counts both calls and retains one receipt for the shared child. | Qualify the historical maximum-depth and shared-expansion expectations separately. |
-| Export capacity | The all-targets run checks terminal export width independently of Raw acceptance. The terminal gate-accounting regression reaches 4,096 gates through the shared OpenQASM and QIR profile, then checks the typed refusal and unchanged gate list on the first excess gate. | Replay the historical native-to-export stress program on a separately approved lane. |
-| Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Qualify the original long trajectory. |
-| Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Qualify the original 12,000-gate cases. |
-| Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Qualify the historical receipt and 300 KB case. |
-| Localized capacity diagnostics | Static capacity failures retain the original obligation span. A one-qubit contract with 256 Hadamard and phase pairs reports native exact-arithmetic exhaustion as a limit at its `apply_contract` call. | Review declaration attribution and diagnostic ordering for the historical expansion. |
-| 256 specializations with 100 KB of source | Eight native specializations retain their exact 32 KB source in one QIRF row. Adding an unrelated comment preserves the artifact bytes in QIRF1 and QIRF2. | Qualify the historical source size and specialization count. |
-| Distinct contract pairs and static providers | Eight static specializations, eight explicit contracts, and four of each retain distinct receipts and one original source row. QIRF1 and QIRF2 round trips preserve the deterministic outcome. | Qualify the historical pair and provider inventory. |
-| 1,024 directly expanded TH pairs | The recurrence agrees through 1,024 static repetitions and with 16 and 192 directly expanded pairs. | Review direct inline-1,024 capacity on Linux. |
+| 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Isolate the 60-second timeout before attributing it to duplicate checks. |
+| 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review repeatability and the cost of automated coverage for 8,000 branches. |
+| Evidence depth and expanded work | Bounded native checks distinguish dependency depth from malformed cycles and work exhaustion. The shared dependency test counts both calls and retains one receipt for the shared child. | Review the combined graph limit against both historical success bounds. |
+| Export capacity | The all-targets run checks terminal export width independently of Raw acceptance. The terminal gate-accounting regression reaches 4,096 gates through the shared OpenQASM and QIR profile, then checks the typed refusal and unchanged gate list on the first excess gate. | Review restoring the two passing exporter checks to automation. |
+| Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Isolate expansion work before qualifying the 6,144-pair sampling run. |
+| Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Isolate the flat-form native refusal and retain both execution checks. |
+| Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Isolate the extra matrix work from the 300 KB comment. |
+| Localized capacity diagnostics | Static capacity failures retain the original obligation span. A one-qubit contract with 256 Hadamard and phase pairs reports native exact-arithmetic exhaustion as a limit at its `apply_contract` call. | Resolve expansion attribution and the exact arithmetic diagnostic. |
+| 256 specializations with 100 KB of source | Eight native specializations retain their exact 32 KB source in one QIRF row. Adding an unrelated comment preserves the artifact bytes in QIRF1 and QIRF2. | Separate expansion work from the 256-specialization boundary. |
+| Distinct contract pairs and static providers | Eight static specializations, eight explicit contracts, and four of each retain distinct receipts and one original source row. QIRF1 and QIRF2 round trips preserve the deterministic outcome. | Isolate expansion work in both explicit and mixed provider programs. |
+| 1,024 directly expanded TH pairs | The recurrence agrees through 1,024 static repetitions and with 16 and 192 directly expanded pairs. | Review repeated Linux coverage after the two passing toolchains. |
 
 ### v0.3.2 status of the historical cases
 
@@ -162,18 +162,18 @@ after it timed out on Linux CI. The test that the issue lists as
 `distinct_contract_pairs_and_static_providers_share_one_project_snapshot` was
 renamed `distinct_contract_pairs_and_static_providers_share_original_source_rows`
 in `145fc6edbc18bd5f7134e4c20d075ee3d4ff5ec8`. All eleven tests remain
-unconditionally ignored, and each ignore reason cites #278. No rerun at a
-historical size is recorded. No maintainer capacity or profile decision, and no
-authorization for a maximum-size run, is recorded for any case.
+unconditionally ignored, and each ignore reason cites #278.
 
 The 10,000,000 work units per decision above are the v0.2.9 native limit.
 `f6696cd05fd41f0a660bc4d687cb61ac160e1e44` (#461) set both the native
 `QleisliKernel.exactWorkLimit` and the Rust `DEFAULT_EXACT_WORK` to 20,000,000.
-None of the historical cases has been rerun under the new limit. Process
-batching ([#274](https://github.com/MGYamada/Qleisli/issues/274)) was closed on
-2026-12-05. No rerun of the 256-receipt, 256-specialization or 300 KB cases
-followed, so the closure does not show that their aggregate fresh-native work
-now fits.
+When process batching ([#274](https://github.com/MGYamada/Qleisli/issues/274))
+closed on 2026-12-05, no historical rerun under that limit had been recorded.
+
+The [2026-12-12 controlled replay](capacity-replay-20261212.md) measured all
+eleven cases with individual maintainer permission. Three passed and eight
+failed. Two of the failures used obsolete imports. The corrected runs reached
+different capacity limits. The permission covered this investigation only.
 
 The [disposition ledger](capacity-dispositions.json) records each historical
 test with its exact ignore reason, its historical dimensions, the active

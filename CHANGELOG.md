@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Use the registered source migrations in two opt-in capacity tests. Preserve
+  the original trajectory and shared-source load. Record the eleven historical
+  results and the Linux inline TH replay for #278.
+
 - Add an opt-in Intel installation check to the hosted signing rehearsal.
   Verify the stapled package, install it into a clean rehearsal prefix, and
   retain native first-use evidence with the signing receipts.

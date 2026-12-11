@@ -12,14 +12,14 @@ use std::process::Command;
 #[test]
 #[ignore = "#278: historical long source trajectory timed out in the v0.2.9 native cutover; maximum-size runs await maintainer authorization"]
 fn long_source_trajectory_samples_with_the_original_cli_budget() {
+    let source = common::current_source_text(
+        "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/long_trajectory/main.qli",
+    );
+    let root = SourceRoot::new(&source);
     let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
-        .args([
-            "sample",
-            "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/long_trajectory",
-            "--shots=3",
-            "--seed=0",
-            "--format=json",
-        ])
+        .arg("sample")
+        .arg(&root.0)
+        .args(["--shots=3", "--seed=0", "--format=json"])
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
@@ -155,9 +155,16 @@ fn check_identity_trajectories(gates: u32) {
 #[test]
 #[ignore = "#278: historical many-receipt/300KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization"]
 fn many_receipts_round_trip_shared_source_without_repeated_storage_work() {
-    let original = include_str!(
-        "fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/shared_identities/main.qli"
+    let mut original = common::current_source_text(
+        "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/shared_identities/main.qli",
     );
+    // The migrated imports are shorter. Keep the historical byte load before
+    // appending either of the two block comments.
+    assert_eq!(original.matches("apply_contract(").count(), 40);
+    let padding = 24_595usize
+        .checked_sub(original.len())
+        .expect("fixture grew");
+    original.push_str(&" ".repeat(padding));
     for extra in [0, 300_000] {
         let root = SourceRoot::new(&format!("{original}\n/*{}*/", "p".repeat(extra)));
         let program = compile_project(&root.0).unwrap();

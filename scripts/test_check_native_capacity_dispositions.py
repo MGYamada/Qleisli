@@ -132,6 +132,23 @@ class LedgerTests(unittest.TestCase):
                 self.edit('tests/native_raw.rs', 'let count = 80_000u32;', smuggled)
                 self.bad("size witness '80_000u32' is absent")
 
+    def test_stress_fixtures_keep_the_migration_and_historical_load(self):
+        path = self.root / 'tests/review_v020.rs'
+        original = path.read_text()
+        receipt = 'many_receipts_round_trip_shared_source_without_repeated_storage_work'
+        trajectory = 'long_source_trajectory_samples_with_the_original_cli_budget'
+        selector = 'common::current_source_text('
+        for case, witness, replacement in (
+                (trajectory, selector, 'read_original('),
+                (receipt, selector, 'read_original('),
+                (receipt, '24_595usize', '24_565usize'),
+                (receipt, 'original.push_str(&" ".repeat(padding))', 'original.clear()')):
+            with self.subTest(case=case, witness=witness):
+                before, marker, after = original.partition(f'fn {case}()')
+                self.assertTrue(marker)
+                path.write_text(before + marker + after.replace(witness, replacement, 1))
+                self.bad(f"size witness {witness!r} is absent")
+
     def test_active_coverage_must_exist_and_run(self):
         self.edit('tests/native_raw.rs', f'fn {BOUNDED_WIRES}()', 'fn renamed_bounded_live_wires()')
         self.bad(f'{BOUNDED_WIRES}: expected one definition, found 0')
