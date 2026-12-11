@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Compare a default CLI with the paired wide-rinf-gmp CLI on phase programs (#823).
+"""Check ordinary CLI phase execution and optionally compare a paired build (#823).
 
 Each case runs `qleisli run` on a one-bit program that applies phase[j, k] or its
-adjoint under control, across the escalation boundary. The default build takes every
-amplitude from the word path. The wide build must give the same report result and
-amplitudes, and must send a phase computation to its bundled checker exactly for the
-adjoint keys beyond u64 (k - tz(j) > 65).
+adjoint under control, across the escalation boundary. Each build submits the
+exact additional phase request only for an adjoint key beyond u64. A supplied
+paired build must also give the same result as the ordinary CLI.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -19,8 +19,8 @@ from check_qleisli_sources import file_digest
 from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT
+from check_v032_wide_package import COEFFICIENT_MODE, phase_request
 
-COEFFICIENT_MODE = "--coefficient-check"
 # (j, k, inverse): word keys on both sides of the boundary, wide adjoints, exponent extremes.
 CASES = (
     (1, 65, True), (1, 66, True), (2, 66, True), (2, 67, True), (1, 66, False), (5, 3, True), (5, 3, False),
@@ -31,9 +31,16 @@ CASES = (
 ROUTE_FIELDS = ("checker_path", "checker_paths", "verification")
 
 
-def wide_key(j, k, inverse):
-    """Mirror of execution.rs requires_wide_check."""
-    return inverse and j != 0 and k - ((j & -j).bit_length() - 1) > 65
+def expected_phase(j, k, inverse):
+    if not inverse or j == 0:
+        return None
+    trailing = (j & -j).bit_length() - 1
+    exponent = k - trailing
+    if exponent <= 65:
+        return None
+    reflected = (1 << (exponent - 1)) - (j >> trailing)
+    wire = f"rinfty-sparse-v1\n1\n{reflected} {exponent} -1 0\n".encode("ascii")
+    return hashlib.sha256(phase_request(numerator=j, exponent=k, proposal=wire)).hexdigest()
 
 
 def program(j, k, inverse):
@@ -44,12 +51,20 @@ def program(j, k, inverse):
             f"    {call}(ctrl q);\n    q\n}}\n")
 
 
-def phase_checks(trace):
-    """Coefficient checks the execution itself sent (inspection scope)."""
-    require(trace.get("format") == "qleisli.verification-trace" and trace.get("omitted") == 0,
-            "incomplete verification trace")
-    return sum(1 for entry in trace["requests"]
-               if entry.get("obligation") == COEFFICIENT_MODE and entry.get("scope") == "inspection")
+def phase_checks(trace, digest, label):
+    """Check the exact inspection request the execution sent, if any."""
+    requests = trace.get("requests")
+    require(trace.get("format") == "qleisli.verification-trace" and trace.get("version") == 1
+            and trace.get("success") is True and trace.get("omitted") == 0
+            and isinstance(requests, list) and all(isinstance(entry, dict) for entry in requests),
+            f"{label}: incomplete verification trace")
+    checks = [entry for entry in requests
+              if entry.get("obligation") == COEFFICIENT_MODE and entry.get("scope") == "inspection"]
+    require(len(checks) == int(digest is not None)
+            and all(entry.get("request_sha256") == digest and entry.get("decision") == "coefficient-checked"
+                    and entry.get("diagnostic") is None for entry in checks),
+            f"{label}: the exact phase request was missing, substituted or refused")
+    return len(checks)
 
 
 def outcome(process, label):
@@ -64,8 +79,10 @@ def outcome(process, label):
     return ok, result, report.get("diagnostics")
 
 
-def compare(default_cli, checker, payload, runner=subprocess.run):
-    wide_cli = payload / "bin/qleisli"
+def compare(source_cli, checker, payload=None, runner=subprocess.run):
+    routes = {"source": [str(source_cli), f"--lean-kernel={checker}"]}
+    if payload is not None:
+        routes["paired"] = [str(payload / "bin/qleisli")]
     rows = []
     with tempfile.TemporaryDirectory(prefix="qleisli-wide-differential-") as temporary:
         work = Path(temporary).resolve()
@@ -82,41 +99,41 @@ def compare(default_cli, checker, payload, runner=subprocess.run):
             options = ["run", "--entry=main::undo", f"--module=main={source}", "--ir-profile=hierarchy",
                        "--paradigm=R_infty", "--format=json", "--basis=1"]
             label = f"phase[{j}, {k}] inverse={inverse}"
-            plain = runner([str(default_cli), *options, f"--lean-kernel={checker}"], cwd=project, env=env,
-                           capture_output=True, timeout=90)
-            wide = runner([str(wide_cli), *options], cwd=project, env=env, capture_output=True, timeout=90)
-            plain_ok, plain_result, plain_diagnostics = outcome(plain, f"default {label}")
-            wide_ok, wide_result, wide_diagnostics = outcome(wide, f"wide {label}")
-            expected = wide_key(j, k, inverse)
-            require(plain_ok, f"the default build refused {label}: {plain_diagnostics}")
-            require(phase_checks(json_object(plain.stderr, f"default {label} trace")) == 0,
-                    f"the default build sent a phase computation for {label}")
-            require(wide_ok, f"the wide build refused {label}: {wide_diagnostics}")
-            require(wide_result == plain_result, f"the wide build's result differs for {label}")
-            checks = phase_checks(json_object(wide.stderr, f"wide {label} trace"))
-            require(checks == int(expected),
-                    f"the wide build sent {checks} phase computations for {label}, expected {int(expected)}")
-            rows.append(dict(j=j, k=k, inverse=inverse, wide_key=expected, phase_checks=checks,
-                             amplitudes=wide_result["amplitudes"]))
+            digest = expected_phase(j, k, inverse)
+            results, counts = {}, {}
+            for route, (cli, *checker_option) in routes.items():
+                run = runner([cli, *options, *checker_option], cwd=project, env=env, capture_output=True, timeout=90)
+                ok, result, diagnostics = outcome(run, f"{route} {label}")
+                require(ok, f"the {route} build refused {label}: {diagnostics}")
+                results[route] = result
+                trace = json_object(run.stderr, f"{route} {label} trace")
+                counts[route] = phase_checks(trace, digest, f"{route} {label}")
+            source_result = results["source"]
+            require(results.get("paired", source_result) == source_result,
+                    f"the paired build's result differs for {label}")
+            rows.append(dict(j=j, k=k, inverse=inverse, phase_checks=counts,
+                             checked_phase_request_sha256=digest, amplitudes=source_result["amplitudes"]))
     return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--default-cli", type=Path, required=True, help="qleisli built without features")
-    parser.add_argument("--checker", type=Path, required=True, help="explicit checker for the default CLI")
-    parser.add_argument("--payload", type=Path, required=True, help="paired bin/qleisli and bin/qleisli-kernel")
+    parser.add_argument("--source-cli", type=Path, required=True, help="qleisli built without packaging features")
+    parser.add_argument("--checker", type=Path, required=True, help="explicit checker for the source CLI")
+    parser.add_argument("--payload", type=Path, help="optionally compare with paired bin/qleisli and bin/qleisli-kernel")
     args = parser.parse_args()
     try:
-        default_cli, checker = args.default_cli.resolve(strict=True), args.checker.resolve(strict=True)
-        payload = args.payload.resolve(strict=True)
-        executables = {path: file_digest(path) for path in (default_cli, checker, payload / "bin/qleisli",
-                                                              payload / "bin/qleisli-kernel")}
-        rows = compare(default_cli, checker, payload)
+        source_cli, checker = args.source_cli.resolve(strict=True), args.checker.resolve(strict=True)
+        paths = [source_cli, checker]
+        payload = args.payload.resolve(strict=True) if args.payload is not None else None
+        if payload is not None:
+            paths.extend([payload / "bin/qleisli", payload / "bin/qleisli-kernel"])
+        executables = {path: file_digest(path) for path in paths}
+        rows = compare(source_cli, checker, payload)
         require(all(file_digest(path) == sha for path, sha in executables.items()), "an executable changed")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"wide differential failed: {error}\n")
-    print(json.dumps(dict(format="qleisli.wide-differential", version=1, cases=rows,
+    print(json.dumps(dict(format="qleisli.wide-differential", version=2, cases=rows,
                           executables={str(path): sha for path, sha in executables.items()}), sort_keys=True))
 
 

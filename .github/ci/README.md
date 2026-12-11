@@ -5,43 +5,30 @@ pushes except the generated `gh-pages` mirror, pull requests, manual runs
 and `v*` tags. A newer push or PR update cancels obsolete work on that ref.
 Tags and manual runs are independent. The eight public check names now report
 their own results. Require all eight when configuring branch protection.
-The independent `check-qleisli` and `wide-linux` jobs also run on the same checkout.
-[wide-macos.yml](../workflows/wide-macos.yml) runs the wide lane on
-`aarch64-apple-darwin` and `x86_64-apple-darwin` for every `main` push and
-manual run. Pull requests that change the wide surface run it on
-`aarch64-apple-darwin` alone: the GMP crates, the compiler's interchange code
-and manifest, the Lean kernel, the pinned GMP inputs and the wide checks. The
-Intel lane takes about twice as long, so Intel problems surface on `main`, in a
-manual run or in the paired package rehearsal. It has 75 minutes per target and
-no Valgrind run.
-Every wide lane checks its staged pair against a pinned v0.3.1 checker from
-[legacy-kernels.toml](../../packaging/legacy-kernels.toml)
-(`scripts/legacy_kernel.py`, #823 D14 and D15). Linux and `aarch64-apple-darwin`
-use the published release archives. v0.3.1 published no Intel macOS checker, so
-the Intel lane rebuilds it from the tagged commit with the pinned Lean toolchain
-and requires the pinned checker digest. A rebuild of the `aarch64-apple-darwin`
-checker reproduced the published binary byte for byte. The rebuilt checker is
-cached under its pinned digest. A restored copy is used only if it matches the
-pin; otherwise the lane rebuilds it. The compatibility checks themselves always
-run.
+The independent `check-qleisli` job runs on the same checkout and verifies
+phase execution through the ordinary CLI. The paired package rehearsal retains
+the compatibility matrix against the pinned v0.3.1 checkers from
+[legacy-kernels.toml](../../packaging/legacy-kernels.toml) (#823 D14 and D15).
 
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
 | distribution | Exact PR and fixture budgets, preflight regressions, constitutional continuity, schema and guarantee identities, package inventory and policy | 9 |
-| rust | Rust 1.99.1 formatting, Clippy, library and parser tests | 10 |
-| rust-msrv | Rust 1.85.0 library and binary check | 6 |
+| rust | Rust 1.99.1 formatting, Clippy, library, parser and GMP crate tests | 10 |
+| rust-msrv | Rust 1.85.0 library and binary check, GMP crate tests | 6 |
 | macos-source | Rust 1.85.0 descriptor-relative source tests | 7 |
 | interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
-| check-qleisli | Same-run native checker, native R∞ scalar and selected-source tests, verified support crate and maintained-source audit | 20 |
-| wide-linux | Pinned GMP and the paired checker and CLI; FFI boundary, R∞ limit, dependency-graph and support-crate checks; a refused GMP receipt mismatch; GMP crate lints, tests, MSRV and Valgrind; `wide-rinf-gmp` lints, tests and MSRV; the default/wide differential; codec/checker cross check; staged payload against the pinned v0.3.1 checker | 40 |
+| check-qleisli | Same-run native checker, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
+
+The Rust and maintained-source jobs build the same compiler against the
+pinned native GMP archive. See the [source build setup](../../docs/src/learn/install.md#build-from-source)
+for the equivalent Cargo environment.
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has four minutes to deploy the checked Book. The longest smoke and Pages
-paths have 13 minutes. The independently scheduled source audit has 20 minutes,
-and the wide lane has 40 until its measured runs set a tighter limit (#823).
+paths have 13 minutes. The independently scheduled source audit has 20 minutes.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
@@ -59,7 +46,7 @@ The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manua
 uses the explicit `paired_rehearsal_commit` input. Its native matrix retains the
 unsigned Ubuntu and macOS packages and rehearsal receipts. Each host then checks
 the rehearsed pair, bound by the receipt's executable digests, against its pinned
-v0.3.1 checker, as the wide lanes do. It then times the provisional wide
+v0.3.1 checker. It then times the provisional wide
 limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 #823 D4. The Intel host's rebuild of that checker,
 when the cache has no copy matching the pin, accounts for the 90-minute
@@ -81,7 +68,9 @@ gh workflow run ci.yml --repo MGYamada/Qleisli \
 `check-qleisli` builds and audits a native Lean checker from the event's
 checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
 Rust tests against that checker through `scripts/run_kernel_tests.py`, which
-fails on a conditional native skip or when no test passes. The audit checks
+fails on a conditional native skip or when no test passes. The ordinary CLI
+also runs the phase cases on both sides of the word boundary and records the
+exact native requests for wide adjoints. The audit checks
 the saved native build report against the exact checkout, reviewed commands
 and selected checker bytes. It packages
 `qleisli-tooling` from the same Git tree and verifies

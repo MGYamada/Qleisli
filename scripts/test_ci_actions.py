@@ -22,7 +22,7 @@ def action(name):
 
 
 # Lanes outside the eight smoke checks, with their own minute budgets.
-INDEPENDENT_LANES = {'check-qleisli': 20, 'wide-linux': 40}
+INDEPENDENT_LANES = {'check-qleisli': 20}
 
 
 def job(name):
@@ -61,7 +61,7 @@ class CIActions(unittest.TestCase):
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
-                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml', 'wide-macos.yml'])
+                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -73,7 +73,7 @@ class CIActions(unittest.TestCase):
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
         jobs.remove('paired-package-rehearsal')
         jobs.remove('aeneas-word-replay')
-        self.assertEqual(len(jobs), 11)
+        self.assertEqual(len(jobs), 10)
         paths = {}
         checks = set()
         for name in jobs:
@@ -189,43 +189,19 @@ printf 'unreviewed archive' > "$2"
         self.assertNotIn('$(sw_vers -productVersion)', macos)
         self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', macos)
 
-    def test_wide_lanes_share_one_action_on_the_real_feature(self):
-        lane = action('wide-lane')
-        order = ['uses: ./.github/actions/pinned-gmp', 'scripts/check_wide_dependencies.py',
-                 'scripts/stage_qlirgo_support.py stage', 'naming other archive bytes was accepted',
-                 'scripts/build_paired_native.py pair', '--features wide-rinf-gmp --target-dir',
-                 'scripts/check_wide_differential.py', 'scripts/check_wide_phase_cross.py',
-                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py']
-        self.assertEqual(sorted(order, key=lane.index), order)
-        self.assertNotIn('stage_wide_cli', lane)
-        self.assertIn("      if: inputs.valgrind == 'true'\n", lane)
-        self.assertIn('cargo +1.85.0 check "${wide[@]}" --lib', lane)
-        self.assertIn("grep -q '__gmpz_'", lane)
-        linux = job('wide-linux')
-        self.assertIn('uses: ./.github/actions/wide-lane', linux)
-        self.assertIn("valgrind: 'true'", linux)
-        # Every lane checks against its pinned v0.3.1 checker; the pins live in one table.
-        self.assertIn('--legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256"', lane)
-        self.assertNotIn('legacy-archive', lane + linux)
-        macos = (ROOT / '.github/workflows/wide-macos.yml').read_text()
-        trigger = macos.split('\non:\n')[1].split('\npermissions:')[0]
-        self.assertIn('  push:\n    branches: [main]\n', trigger)
-        for path in ('rinf-gmp/**', 'src/interchange/**', 'Cargo.lock', 'lean-kernel/**',
-                     '.github/actions/wide-lane/**', '.github/workflows/wide-macos.yml'):
-            self.assertIn(f"      - '{path}'\n", trigger)
-        # Pull requests run aarch64 alone; main pushes and manual runs add the slower Intel lane.
-        self.assertIn("""        target: ${{ fromJSON(github.event_name == 'pull_request' && '["aarch64-apple-darwin"]' """
-                      """|| '["aarch64-apple-darwin", "x86_64-apple-darwin"]') }}\n""", macos)
-        self.assertIn("    runs-on: ${{ matrix.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}\n",
-                      macos)
-        self.assertIn('  workflow_dispatch:\n', trigger)
-        self.assertIn('uses: ./.github/actions/wide-lane', macos)
-        self.assertNotIn('valgrind', macos)
-        self.assertNotIn('legacy-archive', macos)
-        for path in ('packaging/legacy-kernels.toml', '.github/actions/legacy-kernel/**', 'scripts/legacy_kernel.py'):
-            self.assertIn(f"      - '{path}'\n", trigger)
-        legacy = action('legacy-kernel')
-        self.assertIn('python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --work "$LEGACY_DIRECTORY"', legacy)
+    def test_ordinary_ci_checks_wide_execution_and_the_gmp_crates(self):
+        rust = job('check-rust')
+        self.assertLess(rust.index('uses: ./.github/actions/pinned-gmp'), rust.index('name: Lint and test the GMP crates'))
+        self.assertIn('--features qleisli-rinf-gmp/allocation-counts', rust)
+        self.assertIn('cargo +1.85.0 test --locked --manifest-path rinf-gmp/Cargo.toml --workspace',
+                      job('check-rust-msrv'))
+
+        native = job('check-qleisli')
+        order = ['uses: ./.github/actions/pinned-gmp', 'uses: ./.github/actions/native-runtime',
+                 'cargo +1.99.1 build --locked --bin qleisli',
+                 'scripts/check_wide_differential.py --source-cli target/debug/qleisli --checker "$QLEISLI_KERNEL"',
+                 'Audit maintained source with the verified support package']
+        self.assertEqual(sorted(order, key=native.index), order)
 
     def test_only_a_pinned_tag_build_is_cached_by_its_digest(self):
         legacy = action('legacy-kernel')

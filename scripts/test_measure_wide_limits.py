@@ -30,7 +30,8 @@ class FakePayload:
         self.calls = []
         self.flaky = None  # a workload name that changes its decision on the second call
         self.encode_past_cap = False
-        self.untraced_check = False
+        self.edit_trace = None
+        self.phase_digest = None
         self.during = None
 
     def reply(self, packet, lines, status):
@@ -42,6 +43,8 @@ class FakePayload:
         if len(original) - (1 if original[0] == 1 else 10) > limits.MAX_WIRE_BYTES:
             return self.reply(packet, ("error", "limit"), 1)
         claim = "membership" if original[0] == 1 else "phase-computation"
+        if claim == "phase-computation":
+            self.phase_digest = hashlib.sha256(packet).hexdigest()
         if self.flaky == claim and sum(call[0] == self.kernel for call in self.calls) > 1:
             return self.reply(packet, ("error", "contract"), 1)
         return self.reply(packet, ("coefficient-checked", "2026", "0.3.2", limits.COEFFICIENT_MODE,
@@ -59,10 +62,12 @@ class FakePayload:
                       result=dict(coefficient_paradigm="R_infty", verification=dict(source_control_checked=True)))
         stderr = b""
         if "QLEISLI_VERIFICATION_TRACE" in env:
-            requests = [] if self.untraced_check else [dict(
-                obligation=limits.COEFFICIENT_MODE, scope="inspection", decision="coefficient-checked",
-                request_sha256="ab" * 32)]
-            stderr = json.dumps(dict(success=True, requests=requests)).encode()
+            requests = [dict(obligation=limits.COEFFICIENT_MODE, scope="inspection",
+                             decision="coefficient-checked", request_sha256=self.phase_digest)]
+            trace = dict(format="qleisli.verification-trace", version=1, success=True, omitted=0, requests=requests)
+            if self.edit_trace:
+                self.edit_trace(trace)
+            stderr = json.dumps(trace).encode()
         return subprocess.CompletedProcess(command, 0, json.dumps(report).encode(), stderr)
 
     def __call__(self, command, *, input, cwd, env, capture_output, timeout):
@@ -114,7 +119,8 @@ class WideLimitTests(unittest.TestCase):
             self.assertEqual(len(workload["seconds"]), 2)
             self.assertGreaterEqual(workload["median_seconds"], 0)
         self.assertEqual(report["workloads"]["adjoint-run-past-cap"]["decision"]["diagnostic"]["code"], "limit")
-        self.assertEqual(report["workloads"]["adjoint-run-at-cap"]["checked_phase_request_sha256"], "ab" * 32)
+        self.assertEqual(report["workloads"]["adjoint-run-at-cap"]["checked_phase_request_sha256"],
+                         report["workloads"]["phase-computation-at-cap"]["request_sha256"])
         self.assertEqual(report["workloads"]["membership-one-byte-over"]["decision"]["payload"], ["limit"])
         # Every timed checker call reads the request on stdin; every CLI call names the payload's CLI.
         self.assertTrue(all(call[0] in (self.host.cli, self.host.kernel) for call in self.host.calls))
@@ -129,10 +135,20 @@ class WideLimitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "adjoint-run-past-cap: expected the limit refusal"):
             self.measure(repetitions=1)
 
-    def test_the_run_at_the_cap_must_check_its_adjoint(self):
-        self.host.untraced_check = True
-        with self.assertRaisesRegex(ValueError, "did not check its adjoint in the paired checker"):
+    def test_the_run_at_the_cap_must_check_the_exact_adjoint(self):
+        self.host.edit_trace = lambda trace: trace["requests"][0].update(request_sha256="ab" * 32)
+        with self.assertRaisesRegex(ValueError, "adjoint-run-at-cap: the exact phase request"):
             self.measure(repetitions=1)
+
+    def test_a_trace_with_omitted_requests_is_refused(self):
+        self.host.edit_trace = lambda trace: trace.update(omitted=1)
+
+        def execute(command, *, input, trace=False):
+            env = {"QLEISLI_VERIFICATION_TRACE": "1"} if trace else {}
+            return self.host.compiler(command, env)
+
+        with tempfile.TemporaryDirectory() as work, self.assertRaisesRegex(ValueError, "incomplete verification trace"):
+            limits.measure_cli(self.host.cli, Path(work), "trace-test", "run", 66, "ok", 1, execute)
 
     def test_the_executables_are_bound_before_and_after(self):
         cli, kernel = self.digests()

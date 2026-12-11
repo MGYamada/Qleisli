@@ -145,10 +145,12 @@ class PartitionTests(unittest.TestCase):
         wide = ['packaged-kernel', 'dep:qleisli-rinf-gmp']
         value['packages'][0]['features'] = {'packaged-kernel': [], 'wide-rinf-gmp': wide}
         guard.validate('rust-latest', commands(), value, ROOT)
+        value['packages'][0]['features'] = {'packaged-kernel': []}
+        guard.validate('rust-latest', commands(), value, ROOT)
         for features in ({'packaged-kernel': [], 'wide-rinf-gmp': wide, 'optional': []},
                          {'packaged-kernel': ['dependency/feature'], 'wide-rinf-gmp': wide},
                          {'packaged-kernel': [], 'wide-rinf-gmp': ['dep:qleisli-rinf-gmp']},
-                         {'packaged-kernel': []}, {'wide-rinf-gmp': wide}):
+                         {'wide-rinf-gmp': wide}):
             value['packages'][0]['features'] = features
             with self.assertRaises(ValueError): guard.validate('rust-latest', commands(), value, ROOT)
 
@@ -192,7 +194,7 @@ class PartitionTests(unittest.TestCase):
 
     def test_only_the_reviewed_opt_in_features_are_allowed(self):
         wide = b'wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]\n'
-        feature = b'[features]\npackaged-kernel = []\n' + wide
+        feature = b'[features]\npackaged-kernel = []\n'
         original = (guard.ROOT / 'Cargo.toml').read_bytes()
         self.assertEqual(original.count(feature), 1)
         baseline = original.replace(feature, b'')
@@ -200,9 +202,9 @@ class PartitionTests(unittest.TestCase):
             root = Path(directory)
             guard.manifest_conventions(root, baseline)
             guard.manifest_conventions(root, baseline + b'\n' + feature)
+            guard.manifest_conventions(root, baseline + b'\n' + feature + wide)
             for features in (
                 b'[features]\noptional = []\n',
-                b'[features]\npackaged-kernel = []\n',
                 feature + b'optional = []\n',
                 feature + b'default = ["wide-rinf-gmp"]\n',
                 b'[features]\npackaged-kernel = ["some-dependency/feature"]\n' + wide,

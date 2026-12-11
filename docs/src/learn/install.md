@@ -73,6 +73,21 @@ Lean from that file when you run Lake in `lean-kernel/`. On macOS, install the
 Xcode Command Line Tools for the native build. Run these commands from the
 checkout root.
 
+From v0.3.2, prepare the pinned GMP 6.3.0 build before compiling Qleisli.
+The native configurations are macOS on Apple Silicon or Intel and Ubuntu
+24.04 on x86_64.
+
+```sh
+gmp_work="$(mktemp -d)"
+gmp_work="$(cd "$gmp_work" && pwd -P)"
+python3 scripts/build_pinned_gmp.py prepare --work "$gmp_work"
+export QLEISLI_GMP_PREFIX="$gmp_work/gmp-install"
+export QLEISLI_GMP_RECEIPT="$gmp_work/evidence/gmp-build.json"
+if [ "$(uname -s)" = Darwin ]; then
+  export MACOSX_DEPLOYMENT_TARGET=15.0
+fi
+```
+
 ```sh
 cargo build --locked --bin qleisli &&
   (cd lean-kernel && lake build && lake env lean -DwarningAsError=true Audit.lean) &&

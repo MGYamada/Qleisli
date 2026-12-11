@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Check the compiler's resolved dependencies with and without the private wide build (#823).
+"""Check the ordinary compiler and standalone qlirgo support dependency graphs (#823).
 
-The default build resolves no GMP crate. With wide-rinf-gmp the only additions are the two
-local crates, qleisli -> qleisli-rinf-gmp -> qleisli-gmp, which have no dependencies of
-their own, so the registry graph is the default build's.
+Both resolve the same registry dependencies. The compiler additionally
+resolves qleisli-rinf-gmp and qleisli-gmp from its source tree.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -12,9 +11,9 @@ import json
 from pathlib import Path
 
 ROOT = "qleisli"
+SUPPORT = "qleisli-tooling"
 WIDE = "qleisli-rinf-gmp"
 BACKEND = "qleisli-gmp"
-FEATURES = ["packaged-kernel", "wide-rinf-gmp"]
 
 
 def resolved(metadata):
@@ -31,26 +30,27 @@ def resolved(metadata):
     return graph
 
 
-def problems(default, wide):
-    default, wide = resolved(default), resolved(wide)
+def problems(compiler, support):
+    compiler, support = resolved(compiler), resolved(support)
     found = []
-    if any(name in {WIDE, BACKEND} for name, _ in default):
-        found.append("the default build resolves a GMP crate")
-    local = {name: (version, row) for (name, version), row in wide.items() if row["source"] is None}
+    if any(name in {WIDE, BACKEND} for name, _ in support):
+        found.append("the support crate resolves a GMP crate")
+    local = {name: (version, row) for (name, version), row in compiler.items() if row["source"] is None}
     if set(local) != {ROOT, WIDE, BACKEND}:
-        return found + [f"the wide build's local crates are {sorted(local)}"]
+        return found + [f"the compiler's local crates are {sorted(local)}"]
     version = local[ROOT][0]
-    base = {key: row for key, row in default.items() if key[0] != ROOT}
-    rest = {key: row for key, row in wide.items() if key[0] not in {ROOT, WIDE, BACKEND}}
+    base = {key: row for key, row in support.items() if row["source"] is not None}
+    rest = {key: row for key, row in compiler.items() if row["source"] is not None}
     if rest != base:
-        found.append("the wide build changes the registry dependency graph")
-    plain = next((row for (name, _), row in default.items() if name == ROOT), None)
-    if plain is None or plain["features"]:
-        found.append("the default build must resolve the compiler without features")
-    elif local[ROOT][1]["deps"] != sorted(plain["deps"] + [WIDE]):
-        found.append("the wide feature must add exactly qleisli-rinf-gmp to the compiler")
-    if local[ROOT][1]["features"] != FEATURES:
-        found.append("the wide build must select exactly packaged-kernel and wide-rinf-gmp")
+        found.append("the compiler and support registry dependency graphs differ")
+    support_root = support.get((SUPPORT, version))
+    if (support_root is None or support_root["features"]
+            or {key for key, row in support.items() if row["source"] is None} != {(SUPPORT, version)}):
+        found.append("expected the same-version support root without features or local dependencies")
+    elif local[ROOT][1]["deps"] != sorted(support_root["deps"] + [WIDE]):
+        found.append("the compiler must add exactly qleisli-rinf-gmp to the support dependencies")
+    if local[ROOT][1]["features"]:
+        found.append("the ordinary compiler must resolve with no Cargo features")
     if local[WIDE] != (version, dict(source=None, features=[], deps=[BACKEND])):
         found.append("qleisli-rinf-gmp must depend only on qleisli-gmp, at the product version")
     if local[BACKEND] != (version, dict(source=None, features=[], deps=[])):
@@ -60,17 +60,16 @@ def problems(default, wide):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--default", type=Path, required=True, help="`cargo metadata` of the default build")
-    parser.add_argument("--wide", type=Path, required=True, help="`cargo metadata --features wide-rinf-gmp`")
+    parser.add_argument("--compiler", type=Path, required=True, help="`cargo metadata` of the ordinary compiler")
+    parser.add_argument("--support", type=Path, required=True, help="`cargo metadata` of the staged support crate")
     args = parser.parse_args()
     try:
-        found = problems(*(json.loads(path.read_text()) for path in (args.default, args.wide)))
+        found = problems(*(json.loads(path.read_text()) for path in (args.compiler, args.support)))
     except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
         parser.exit(1, f"wide dependency check failed: {error}\n")
     if found:
         parser.exit(1, "".join(f"wide dependency check failed: {problem}\n" for problem in found))
-    print("wide dependencies: default resolves no GMP crate; "
-          "wide-rinf-gmp adds only qleisli-rinf-gmp -> qleisli-gmp")
+    print("The compiler resolves qleisli-rinf-gmp -> qleisli-gmp; the support crate has the same registry graph.")
 
 
 if __name__ == "__main__":

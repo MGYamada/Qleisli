@@ -185,9 +185,11 @@ fn zeroes(cells: usize) -> Result<Vec<[f64; 2]>> {
 struct Work {
     limits: ExecutionLimits,
     spent: usize,
-    // Only phases the bundled checker accepted are cached.
     #[cfg(qleisli_wide_rinf_gmp)]
-    last_verified_rotation: Option<(crate::interchange::native::VerifiedPhase, [f64; 2])>,
+    phase_checker: Option<crate::interchange::native::Kernel>,
+    // Cache only the current execution's native phase decision.
+    #[cfg(qleisli_wide_rinf_gmp)]
+    last_verified_rotation: Option<crate::interchange::native::VerifiedPhase>,
 }
 impl Work {
     fn new(limits: ExecutionLimits) -> Self {
@@ -195,7 +197,29 @@ impl Work {
             limits,
             spent: 0,
             #[cfg(qleisli_wide_rinf_gmp)]
+            phase_checker: None,
+            #[cfg(qleisli_wide_rinf_gmp)]
             last_verified_rotation: None,
+        }
+    }
+
+    fn for_checked(
+        limits: ExecutionLimits,
+        checker: &std::path::Path,
+        edition: crate::edition::Edition,
+    ) -> Self {
+        let work = Self::new(limits);
+        #[cfg(qleisli_wide_rinf_gmp)]
+        {
+            Self {
+                phase_checker: Some(crate::interchange::native::Kernel::new(checker, edition)),
+                ..work
+            }
+        }
+        #[cfg(not(qleisli_wide_rinf_gmp))]
+        {
+            let _ = (checker, edition);
+            work
         }
     }
 
@@ -217,18 +241,16 @@ impl Work {
 }
 
 fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<[f64; 2]> {
-    // GMP is entered only for an adjoint key that u64 cannot hold, and its
-    // result is used only after the bundled checker accepts it.
-    #[cfg(qleisli_wide_rinf_gmp)]
-    if let Some(amplitudes) = checked_wide_adjoint(work, j, k, inverse)? {
-        return Ok(amplitudes);
-    }
-    #[cfg(not(qleisli_wide_rinf_gmp))]
-    let _ = work;
     let exponent = k as u32;
     let numerator = 1u64
         .checked_shl(exponent)
         .map_or(j as u64, |denominator| j as u64 % denominator);
+    #[cfg(qleisli_wide_rinf_gmp)]
+    if requires_wide_check(numerator, k, inverse) {
+        check_wide_adjoint(work, j, k)?;
+    }
+    #[cfg(not(qleisli_wide_rinf_gmp))]
+    let _ = work;
     Ok(word_phase_amplitudes(numerator, exponent, inverse))
 }
 
@@ -252,24 +274,17 @@ fn requires_wide_check(j: u64, k: usize, inverse: bool) -> bool {
 }
 
 #[cfg(qleisli_wide_rinf_gmp)]
-fn checked_wide_adjoint(
-    work: &mut Work,
-    j: usize,
-    k: usize,
-    inverse: bool,
-) -> Result<Option<[f64; 2]>> {
+fn check_wide_adjoint(work: &mut Work, j: usize, k: usize) -> Result<()> {
     use qleisli_rinf_gmp::{DyadicRotation, Error as ScalarError};
-    if !requires_wide_check(j as u64, k, inverse) {
-        return Ok(None);
-    }
     let numerator =
         u32::try_from(j).map_err(|_| invalid("phase numerator exceeds the structural word"))?;
     let exponent = u32::try_from(k)
         .map_err(|_| Error::limit("execution phase exponent exceeds the sparse bound"))?;
-    if let Some((verified, amplitudes)) = work.last_verified_rotation {
-        if verified.parameters() == (numerator, exponent, inverse) {
-            return Ok(Some(amplitudes));
-        }
+    if work
+        .last_verified_rotation
+        .is_some_and(|verified| verified.parameters() == (numerator, exponent, true))
+    {
+        return Ok(());
     }
     let trailing = numerator.trailing_zeros();
     let reduced = exponent - trailing;
@@ -279,23 +294,18 @@ fn checked_wide_adjoint(
         ScalarError::Capacity => Error::limit("wide execution phase exceeded its capacity"),
         ScalarError::InvalidWire => invalid("wide execution phase failed exact reduction"),
     };
-    let wire = DyadicRotation::new(numerator, exponent, inverse)
+    let wire = DyadicRotation::new(numerator, exponent, true)
         .and_then(|rotation| rotation.encode_bytes())
         .map_err(scalar_error)?;
-    let checker = crate::interchange::packaged::select(None)?
-        .ok_or_else(|| Error::new("kernel", "wide execution requires the bundled checker"))?;
-    let verified = crate::interchange::native::Kernel::new(checker, crate::edition::Edition::E2026)
-        .check_phase_computation(numerator, exponent, inverse, &wire)?;
-    // The accepted packet binds the original signed coordinate to the GMP key.
-    // Cancel the factors of two before scaling the short angle.
-    let (numerator, exponent, inverse) = verified.parameters();
-    let amplitudes = word_phase_amplitudes(
-        u64::from(numerator >> trailing),
-        exponent - trailing,
-        inverse,
-    );
-    work.last_verified_rotation = Some((verified, amplitudes));
-    Ok(Some(amplitudes))
+    let checker = work.phase_checker.as_ref().ok_or_else(|| {
+        Error::new(
+            "kernel",
+            "wide execution requires the checker that accepted the program",
+        )
+    })?;
+    work.last_verified_rotation =
+        Some(checker.check_phase_computation(numerator, exponent, true, &wire)?);
+    Ok(())
 }
 
 mod plan;
@@ -651,11 +661,12 @@ impl CheckedRequest {
         reference_dimension: usize,
         limits: ExecutionLimits,
     ) -> Result<StateVector> {
+        let reconstructed = self.reconstruction();
         execute_pure(
-            self.reconstruction().execution()?.pure()?,
+            reconstructed.execution()?.pure()?,
             input,
             reference_dimension,
-            limits,
+            Work::for_checked(limits, reconstructed.checker(), reconstructed.edition()),
         )
     }
 }
@@ -664,9 +675,8 @@ fn execute_pure(
     program: &Program,
     input: &[[f64; 2]],
     reference_dimension: usize,
-    limits: ExecutionLimits,
+    mut work: Work,
 ) -> Result<StateVector> {
-    let mut work = Work::new(limits);
     input_check(input, program.inputs.len(), reference_dimension, &work)?;
     let mut amplitudes = zeroes(input.len())?;
     amplitudes.copy_from_slice(input);
@@ -683,10 +693,9 @@ fn execute_instrument(
     plan: &InstrumentPlan,
     input: &[[f64; 2]],
     reference_dimension: usize,
-    limits: ExecutionLimits,
+    mut work: Work,
 ) -> Result<InstrumentBranches> {
     let program = &plan.program;
-    let mut work = Work::new(limits);
     input_check(input, plan.input_axes.len(), reference_dimension, &work)?;
     let dimensions = width_dimension(program.inputs.len())?;
     let cells = product(dimensions, reference_dimension)?;
@@ -748,11 +757,12 @@ impl CheckedInstrument {
         reference_dimension: usize,
         limits: ExecutionLimits,
     ) -> Result<InstrumentBranches> {
+        let reconstructed = self.reconstruction();
         execute_instrument(
-            self.reconstruction().execution()?.instrument()?,
+            reconstructed.execution()?.instrument()?,
             input,
             reference_dimension,
-            limits,
+            Work::for_checked(limits, reconstructed.checker(), reconstructed.edition()),
         )
     }
 
@@ -921,7 +931,7 @@ impl NativeChecked {
             self.execution()?.pure()?,
             input,
             reference_dimension,
-            limits,
+            Work::for_checked(limits, self.checker(), self.edition()),
         )
     }
 
@@ -941,7 +951,7 @@ impl NativeChecked {
             self.execution()?.instrument()?,
             input,
             reference_dimension,
-            limits,
+            Work::for_checked(limits, self.checker(), self.edition()),
         )
     }
 
@@ -1068,10 +1078,9 @@ mod tests {
 
     #[cfg(qleisli_wide_rinf_gmp)]
     #[test]
-    fn the_wide_build_matches_the_word_path_or_refuses() {
-        // Without wide adjoints the wide build gives the default build's exact amplitudes,
-        // and never enters GMP or the checker. A wide adjoint needs the bundled checker:
-        // this test binary has none, so it refuses and caches nothing.
+    fn phase_execution_requires_a_checker_only_for_wide_adjoints() {
+        // Word phases need no additional decision. A wide adjoint needs the
+        // checker from the accepted program; this test provides none.
         let mut work = Work::new(limits());
         for (j, k) in PHASES {
             for inverse in [false, true] {

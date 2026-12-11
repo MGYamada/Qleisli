@@ -149,7 +149,7 @@ class Environment(unittest.TestCase):
 
 class CompilerSource(unittest.TestCase):
     MANIFEST = ('[package]\nname = "qleisli"\nversion = "0.3.2"\n\n[features]\npackaged-kernel = []\n'
-                'wide-rinf-gmp = ["packaged-kernel", "dep:qleisli-rinf-gmp"]\n')
+                '\n[dependencies]\nqleisli-rinf-gmp = { path = "rinf-gmp/arithmetic" }\n')
     DIRECTORIES = {"src", "stdlib", "rinf-gmp/arithmetic", "rinf-gmp/backend"}
 
     def commit(self, root, manifest, omit=()):
@@ -180,9 +180,10 @@ class CompilerSource(unittest.TestCase):
             self.assertEqual((receipt["format"], receipt["version"], receipt["product_version"],
                               receipt["source_commit"]), ("qleisli.cli-source", 1, "0.3.2", commit))
 
-    def test_refuses_a_commit_without_the_wide_feature_or_an_input(self):
+    def test_refuses_a_commit_without_the_reviewed_gmp_setup_or_an_input(self):
         for manifest, omit, message in (
-                (self.MANIFEST.replace('"packaged-kernel", ', ""), (), "wide-rinf-gmp"),
+                (self.MANIFEST.replace('path = "rinf-gmp/arithmetic"', 'path = "other"'), (),
+                 "reviewed GMP and packaged-checker setup"),
                 (self.MANIFEST, ("rinf-gmp/backend",), "missing compiler input: rinf-gmp/backend")):
             with self.subTest(message=message), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory) / "repository"

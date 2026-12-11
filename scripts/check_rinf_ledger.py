@@ -8,8 +8,8 @@ definition" and "Evidence" columns every code span is a reference:
 - `job:NAME` names a CI job of .github/workflows by its id or its name;
 - `PATH::NAME` names a function, test or declaration in that repository file;
 - a span with a `/` or a file extension is a repository path;
-- anything else is a Lean declaration of lean-kernel or the denotation proof,
-  matched by its last name component.
+- anything else is the full name of a Lean declaration in lean-kernel or the
+  denotation proof, including its namespace.
 
 Every evidence cell must name at least one evidence class and one reference.
 The check reads files only; it does not run the evidence.
@@ -27,11 +27,17 @@ HEADING = "## Wide R∞ evidence ledger"
 ROWS = tuple(f"E{number}" for number in range(1, 17))
 CLASSES = ("K", "QPTL", "V", "X", "T", "A")
 LEAN_ROOTS = ("lean-kernel/QleisliKernel", "lean-kernel/Protocol", "research/rinf-scalar-denotation")
-LEAN_DECLARATION = r"(?:theorem|lemma|def|abbrev|structure|inductive|instance|opaque)"
+LEAN_NAME = r"[^\W\d][\w']*(?:\.[^\W\d][\w']*)*"
+LEAN_SCOPE = re.compile(rf"(namespace|(?:(?:noncomputable|public|private)\s+)*section|end)(?:\s+({LEAN_NAME}))?")
+LEAN_DECLARATION = re.compile(rf"(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*"
+                              rf"(?:theorem|lemma|def|abbrev|structure|inductive|instance|opaque)\s+({LEAN_NAME})")
+LEAN_NON_CODE = re.compile(r'--[^\n]*|"(?:\\.|[^"\\])*"|/-')
+LEAN_BLOCK_DELIMITER = re.compile(r"/-|-/")
+
+
 FUNCTION = {
     ".rs": r"\bfn\s+{name}\b",
     ".py": r"\bdef\s+{name}\b",
-    ".lean": LEAN_DECLARATION + r"\s+(?:[\w'.]+\.)?{name}\b",
     ".jl": r"\bfunction\s+{name}\b",
 }
 CODE = re.compile(r"`([^`]+)`")
@@ -67,14 +73,58 @@ def job_names(root):
     return names
 
 
+def lean_code(source):
+    """Mask comments and strings, preserving declaration lines."""
+    code, cursor = [], 0
+    while marker := LEAN_NON_CODE.search(source, cursor):
+        code.append(source[cursor:marker.start()])
+        cursor = marker.end()
+        if marker[0] == "/-":
+            depth = 1
+            for delimiter in LEAN_BLOCK_DELIMITER.finditer(source, cursor):
+                depth += 1 if delimiter[0] == "/-" else -1
+                if depth == 0:
+                    cursor = delimiter.end()
+                    break
+            else:
+                raise ValueError("unclosed Lean block comment")
+        code.append(re.sub(r"[^\n]", " ", source[marker.start():cursor]))
+    code.append(source[cursor:])
+    return "".join(code)
+
+
+def lean_qualified(namespace, name):
+    if name.startswith("_root_."):
+        return name.removeprefix("_root_.")
+    return f"{namespace}.{name}" if namespace else name
+
+
+def lean_names(path):
+    """Index source declarations with the namespace active at their definition."""
+    names = set()
+    namespaces = [""]
+    for line in lean_code(path.read_text(encoding="utf-8")).splitlines():
+        line = line.strip()
+        scope = LEAN_SCOPE.fullmatch(line)
+        if scope:
+            command, name = scope.groups()
+            if command == "namespace" and name:
+                namespaces.append(lean_qualified(namespaces[-1], name))
+            elif command.endswith("section"):
+                namespaces.append(namespaces[-1])
+            elif command == "end" and len(namespaces) > 1:
+                namespaces.pop()
+        elif declaration := LEAN_DECLARATION.match(line):
+            names.add(lean_qualified(namespaces[-1], declaration[1]))
+    return names
+
+
 def lean_declarations(root):
     declared = set()
-    pattern = re.compile(rf"^\s*(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*"
-                         rf"{LEAN_DECLARATION}\s+([\w'.]+)", re.MULTILINE)
     for base in LEAN_ROOTS:
-        for path in sorted((root / base).rglob("*.lean")):
+        for path in (root / base).rglob("*.lean"):
             if ".lake" not in path.parts:
-                declared.update(name.rsplit(".", 1)[-1] for name in pattern.findall(path.read_text(encoding="utf-8")))
+                declared.update(lean_names(path))
     return declared
 
 
@@ -87,16 +137,17 @@ def resolve(root, reference, jobs, declarations):
         file = root / path
         if not file.is_file():
             return f"no file {path}"
+        if file.suffix == ".lean":
+            return None if name in lean_names(file) else f"{path} defines no {name}"
         pattern = FUNCTION.get(file.suffix)
         if pattern is None or not re.search(pattern.format(name=re.escape(name)), file.read_text(encoding="utf-8")):
             return f"{path} defines no {name}"
         return None
     if "/" in reference or EXTENSION.search(reference):
         return None if (root / reference).exists() else f"no path {reference}"
-    name = reference.rsplit(".", 1)[-1]
-    if not re.fullmatch(r"[A-Za-z_][\w']*", name):
+    if not re.fullmatch(LEAN_NAME, reference):
         return f"unreadable reference {reference!r}"
-    return None if name in declarations else f"no Lean declaration {reference}"
+    return None if reference in declarations else f"no Lean declaration {reference}"
 
 
 def check(root=ROOT):

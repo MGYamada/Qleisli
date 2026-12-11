@@ -77,23 +77,22 @@ mixed-version and legacy acceptance checks, and final package verification on
 the declared hosts. The stock Lean used by this reference has its own runtime
 provenance. The results cover the research pilot.
 
-The candidate compiler integration stages the bound CLI build from a Git
-commit and gives that staged Cargo manifest the `wide-rinf-gmp` feature.
-The support crate uses the ordinary registry dependency graph. In the
-candidate CLI, the hierarchy interpreter uses the shared exact Rust phase
-operations before converting the reduced angle to numerical amplitudes.
+The ordinary compiler and the paired CLI use the same wide phase code.
+The paired build stages the exact Git commit and binds the bundled checker
+using the `packaged-kernel` feature. The support crate uses only the registry
+dependency graph. In either compiler build, the hierarchy interpreter
+performs exact phase verification before converting the angle to amplitudes.
 The native Lean checker independently checks the execution view and original
 control sectors. Before an adjoint with a wide phase key is evaluated,
-the bound checker also recomputes its exact signed turn and checks the
-canonical Rust proposal. After that check, the interpreter normalizes the
-original word-sized numerator and uses the signed short angle for numerical
-simulation.
+the checker that accepted the program also recomputes its exact signed turn
+and checks the canonical Rust proposal. After that check, both word and wide
+phases use the same numerical conversion of the original coordinate.
 
 ```sh
 QLEISLI_GMP_PREFIX="$verified_gmp_prefix" QLEISLI_GMP_RECEIPT="$verified_gmp_receipt" \
 QLEISLI_PACKAGED_KERNEL_SHA256="$kernel_sha256" \
 QLEISLI_PACKAGED_KERNEL_BYTES="$kernel_bytes" \
-  cargo build --offline --locked --release --bin qleisli --features wide-rinf-gmp
+  cargo build --offline --locked --release --bin qleisli --features packaged-kernel
 ```
 
 [`build_paired_native.py`](../../scripts/build_paired_native.py) runs the same

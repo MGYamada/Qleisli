@@ -36,7 +36,8 @@ import time
 from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT
-from check_v032_wide_package import COEFFICIENT_MODE, EDITION, VERSION, executable_hashes, inverse_options
+from check_v032_wide_package import COEFFICIENT_MODE, EDITION, VERSION, executable_hashes, inverse_options, phase_request
+from check_wide_differential import phase_checks
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
 MAX_WIRE_BYTES = 256 * 1024
@@ -171,13 +172,12 @@ def measure_cli(cli, work, name, action, exponent, expected, repetitions, execut
     if action == "run" and expected == "ok":
         # One untimed traced run shows the encoded adjoint passed the checker's tag-3 frame.
         process = execute(command, input=None, trace=True)
+        cli_decision(name, action, process, expected)
         trace = json_object(process.stderr, f"{name} trace")
-        checked = [request for request in trace.get("requests", [])
-                   if request.get("obligation") == COEFFICIENT_MODE and request.get("scope") == "inspection"
-                   and request.get("decision") == "coefficient-checked"]
-        require(process.returncode == 0 and trace.get("success") is True and len(checked) == 1,
-                f"{name}: the run did not check its adjoint in the paired checker")
-        entry["checked_phase_request_sha256"] = checked[0].get("request_sha256")
+        packet = phase_request(exponent=exponent, proposal=adjoint_wire(exponent))
+        digest = hashlib.sha256(packet).hexdigest()
+        phase_checks(trace, digest, name)
+        entry["checked_phase_request_sha256"] = digest
     return entry
 
 

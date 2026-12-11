@@ -18,15 +18,30 @@ jobs:
     steps:
       - name: not a job
         run: true
-  wide-macos:
-    name: wide-macos (${{ matrix.target }})
+  paired-package-rehearsal:
+    name: Rehearse unsigned package (${{ matrix.target }})
     runs-on: macos-15
 """
-LEAN = "namespace Wide\ntheorem verify_ok : True := trivial\nprivate def checkedPhase : Nat := 0\nend Wide\n"
+LEAN = """namespace Wide
+theorem verify_ok : True := trivial
+section Proofs
+namespace Inner
+private def checkedPhase : Nat := 0
+end Inner
+end Proofs
+private def checkedPhase : Nat := 1
+private def _root_.Separate.checkedPhase : Nat := 2
+/- Comments do not declare names.
+   /- An inner comment. -/
+   end Wide
+   def commented : Nat := 3
+-/
+end Wide
+"""
 RUST = "#[test]\nfn word_path_never_calls_gmp() {}\n"
 
 
-def row(number, definition="`Wide.checkedPhase`", evidence="K `verify_ok`; T `scripts/check.py` in `job:lean-kernel`"):
+def row(number, definition="`Wide.checkedPhase`", evidence="K `Wide.verify_ok`; T `scripts/check.py` in `job:lean-kernel`"):
     return f"| E{number} | obligation {number} | {definition} | {evidence} |"
 
 
@@ -56,8 +71,8 @@ class LedgerTests(unittest.TestCase):
 
     def test_a_resolving_ledger_passes(self):
         self.assertEqual(self.problems(), [])
-        self.rows[0] = row(1, evidence="K `verify_ok`; T `rinf-gmp/src/lib.rs::word_path_never_calls_gmp` "
-                                       "in `job:wide-macos`")
+        self.rows[0] = row(1, evidence="K `Wide.verify_ok`; T `rinf-gmp/src/lib.rs::word_path_never_calls_gmp` "
+                                       "in `job:Rehearse unsigned package`")
         self.assertEqual(self.problems(), [])
 
     def test_rows_are_e1_to_e16_in_order(self):
@@ -85,6 +100,21 @@ class LedgerTests(unittest.TestCase):
     def test_definitions_are_resolved_too(self):
         self.rows[2] = row(3, definition="`Wide.checkedProduct`")
         self.assertEqual(self.problems(), ["E3: no Lean declaration Wide.checkedProduct"])
+
+    def test_lean_declarations_require_the_exact_namespace(self):
+        self.rows[0] = row(1, definition="`Wide.Inner.checkedPhase`, `Separate.checkedPhase`")
+        self.assertEqual(self.problems(), [])
+        for name in ("Wrong.checkedPhase", "Wide.Proofs.Inner.checkedPhase", "checkedPhase", "Wide.commented"):
+            with self.subTest(name=name):
+                self.rows[0] = row(1, definition=f"`{name}`")
+                self.assertEqual(self.problems(), [f"E1: no Lean declaration {name}"])
+
+    def test_a_lean_file_reference_checks_the_same_full_name(self):
+        path = "lean-kernel/QleisliKernel/Wide.lean"
+        self.rows[0] = row(1, definition=f"`{path}::Wide.Inner.checkedPhase`")
+        self.assertEqual(self.problems(), [])
+        self.rows[0] = row(1, definition=f"`{path}::Wrong.checkedPhase`")
+        self.assertEqual(self.problems(), [f"E1: {path} defines no Wrong.checkedPhase"])
 
     def test_evidence_needs_a_class_and_a_reference(self):
         self.rows[3] = row(4, evidence="reviewed `scripts/check.py`")
