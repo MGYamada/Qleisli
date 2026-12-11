@@ -1,28 +1,117 @@
-name: Unsigned package rehearsal (Ubuntu x86_64)
+name: Manual Linux capacity observation
+run-name: Reproduce inline 1024 TH pairs on Ubuntu x86_64
 
 on:
   workflow_dispatch:
     inputs:
       source_commit:
-        description: Full commit ID at the selected ref
+        description: Full commit ID at the selected rehearsal ref
         type: string
         required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli'
-    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
+  inline-th:
+    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/codex/v032-capacity-probe'
+    name: Inline TH pairs / Rust ${{ matrix.rust }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ['1.99.1', '1.85.0']
+    env:
+      RUST: ${{ matrix.rust }}
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      TEST: large_inline_th_repetition_matches_the_same_independent_recurrence
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
+          ref: 63f970e79a1a6228ed50289dde9d6a6ecf4c1120
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - name: Select the exact Linux input archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ inputs.source_commit }}
+        shell: bash
+        run: |
+          test "$GITHUB_SHA" = "$EXPECTED"
+          test "$GITHUB_WORKFLOW_SHA" = "$EXPECTED"
+          test "$(git rev-parse HEAD)" = 63f970e79a1a6228ed50289dde9d6a6ecf4c1120
+          test -z "$(git status --porcelain)"
+          work=$(mktemp -d "$RUNNER_TEMP/inline.XXXXXXXX")
+          mkdir "$work/report"
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16565922925/zip" > "$work/linux.zip"
+          echo "df289ee4cb043ab7ed3b7b543919fd869df0d92dda53c0caf27833d652975e9f  $work/linux.zip" | sha256sum -c -
+      - uses: ./.github/actions/rust-toolchain
         with:
-          target: x86_64-unknown-linux-gnu
-          source-commit: ${{ inputs.source_commit }}
+          toolchain: ${{ matrix.rust }}
+      - name: Bind the audited checker and static GMP to the original package
+        shell: bash
+        run: |
+          cd "$WORK"
+          tarball=qleisli-0.3.2-x86_64-unknown-linux-gnu.tar.gz
+          unzip -q linux.zip "output/$tarball" evidence/paired-native-build.json evidence/gmp-build.json \
+            gmp-install/include/gmp.h gmp-install/lib/libgmp.a
+          echo "8a50ba8d5876720ea2250d4fd208aeb9f1e69d6633a22fb479b399bfdc57cde5  output/$tarball" | sha256sum -c -
+          tar -xzf "output/$tarball" "qleisli-0.3.2-x86_64-unknown-linux-gnu/bin/qleisli-kernel"
+          manifest=evidence/paired-native-build.json
+          test "$(jq -r .source_commit "$manifest")" = 63f970e79a1a6228ed50289dde9d6a6ecf4c1120
+          kernel="$WORK/qleisli-0.3.2-x86_64-unknown-linux-gnu/bin/qleisli-kernel"
+          {
+            echo "$(jq -r .checker.sha256 "$manifest")  $kernel"
+            echo "$(jq -r .gmp.receipt_sha256 "$manifest")  $WORK/evidence/gmp-build.json"
+            echo "$(jq -r .gmp.header_sha256 "$manifest")  $WORK/gmp-install/include/gmp.h"
+            echo "$(jq -r .gmp.library_sha256 "$manifest")  $WORK/gmp-install/lib/libgmp.a"
+          } > report/inputs.sha256
+          sha256sum -c report/inputs.sha256
+          echo "QLEISLI_KERNEL=$kernel" >> "$GITHUB_ENV"
+          echo "QLEISLI_GMP_PREFIX=$WORK/gmp-install" >> "$GITHUB_ENV"
+          echo "QLEISLI_GMP_RECEIPT=$WORK/evidence/gmp-build.json" >> "$GITHUB_ENV"
+      - name: Build once and select only the approved review_v021 regression
+        shell: bash
+        run: |
+          report="$WORK/report"
+          python3 scripts/check_native_capacity_dispositions.py
+          cargo +"$RUST" test --locked --no-run --test review_v021 --message-format=json-render-diagnostics > "$WORK/build.jsonl"
+          exe=$(jq -sr -e '[.[] | select(.reason=="compiler-artifact" and .target.name=="review_v021" and .profile.test) | .executable] | if length==1 then .[0] else error("test executable") end' "$WORK/build.jsonl")
+          {
+            git rev-parse HEAD HEAD^{tree}
+            echo "$GITHUB_SHA $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT"
+            uname -smr
+            getconf GNU_LIBC_VERSION
+            rustc +"$RUST" -Vv
+            cargo +"$RUST" -V
+          } | tee "$report/context.txt"
+          sha256sum "$exe" tests/review_v021.rs tests/common/mod.rs Cargo.toml Cargo.lock \
+            tests/fixtures/verification_v029/cutover/capacity-dispositions.json >> "$report/inputs.sha256"
+          "$exe" --ignored --exact "$TEST" --list | tee "$report/list.txt"
+          grep -Fx "$TEST: test" "$report/list.txt"
+          grep -Fx "1 test, 0 benchmarks" "$report/list.txt"
+          echo "EXE=$exe" >> "$GITHUB_ENV"
+      - name: Check the recurrence, static and directly expanded 1024-pair programs
+        shell: bash
+        run: |
+          report="$WORK/report"
+          sha256sum -c "$report/inputs.sha256"
+          status=0
+          /usr/bin/time -v -o "$report/time.txt" "$EXE" --ignored --exact "$TEST" --nocapture --test-threads=1 \
+            > "$report/test.log" 2>&1 || status=$?
+          echo "$status" > "$report/exit-code.txt"
+          cat "$report/test.log" "$report/time.txt"
+          sha256sum -c "$report/inputs.sha256" | tee "$report/after.txt"
+          test -z "$(git status --porcelain)"
+          test "$status" = 0
+          grep -F "test $TEST ... ok" "$report/test.log"
+          grep -F "1 passed; 0 failed; 0 ignored" "$report/test.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && env.WORK != ''
+        with:
+          name: inline-th-${{ matrix.rust }}-${{ github.run_attempt }}
+          path: ${{ env.WORK }}/report
+          if-no-files-found: error
