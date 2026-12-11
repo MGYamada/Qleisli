@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Record the maintainer's D7 code review of the GMP FFI binding (#823):
+  `rinf-gmp/backend/REVIEW.json` is `approved`. The review found no
+  memory-safety defect in the shim, the `unsafe` blocks or the build inputs,
+  and corrected two allocation comments in `ffi.rs`. `compare_shifted` is
+  bounded by the other operand's width, because only operands with equal
+  leading positions reach it; `reduce_half_turn` can grow a negative value to
+  `bit` bits, behind the exponent check. The VM-22 `ffi.rs` row is re-pinned
+  as a reviewed source; VM-29 coverage is unchanged.
 - Check every paired host against a pinned v0.3.1 checker (#823, D14 and
   D15). `packaging/legacy-kernels.toml` pins the published Linux and
   `aarch64-apple-darwin` archives by their release digests. v0.3.1 published

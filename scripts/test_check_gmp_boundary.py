@@ -89,9 +89,12 @@ class Boundary(unittest.TestCase):
     def test_an_approval_needs_a_named_reviewer(self):
         path = self.root / boundary.REVIEW
         review = json.loads(path.read_text())
-        review["status"] = "approved"
-        path.write_text(json.dumps(review))
-        self.assertIn("approved with a named reviewer", self.problems())
+        # Independent of the recorded review: an approval names its reviewer, a pending record names none.
+        for status, reviewer in (("approved", None), ("approved", ""), ("pending", "A. Reviewer")):
+            with self.subTest(status=status, reviewer=reviewer):
+                review.update(status=status, reviewer=reviewer)
+                path.write_text(json.dumps(review))
+                self.assertIn("approved with a named reviewer", self.problems())
 
 
 if __name__ == "__main__":

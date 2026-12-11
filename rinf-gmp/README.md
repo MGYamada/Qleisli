@@ -64,8 +64,9 @@ cargo test --locked --manifest-path rinf-gmp/Cargo.toml --workspace \
   appear only in `ffi.rs`, and that the Rust externs equal the shim's exports
   and the reviewed list in [`REVIEW.json`](backend/REVIEW.json). The record
   binds the reviewed files by SHA-256 and names the shim functions the
-  execution path reaches. Its status stays `pending` until the D7 code review.
-  `--write-digests` records new digests and reopens an approved review.
+  execution path reaches. Its status records the maintainer's D7 code review
+  (`approved`, with the reviewer). `--write-digests` records new digests and
+  reopens the review as `pending`, so a changed file needs a new review.
 - [`check_rinf_limits.py`](../scripts/check_rinf_limits.py) checks that the
   wire, exponent, term, product and work limits agree across the word codec,
   this crate and the Lean kernel.
