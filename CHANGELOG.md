@@ -7,7 +7,8 @@ development milestones from the scope of their evidence.
 ## Unreleased
 
 - Align the v0.3.2 requirements proposal with the ordinary GMP-backed R∞
-  route and the pinned v0.3.1 comparison checker for each rehearsal host.
+  route, the pinned v0.3.1 comparison checkers and the reviewed host and
+  GMP linkage requirements.
 
 - Add an opt-in Intel installation check to the hosted signing rehearsal.
   Verify the stapled package, install it into a clean rehearsal prefix, and
