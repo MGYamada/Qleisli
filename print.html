@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a76f7cbb.js";
+            window.path_to_searchindex_js = "searchindex-a2580b3d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-7c4c0a5e.js"></script>
@@ -4955,7 +4955,7 @@ separates a word checker from a wide checker. A source or developer route
 has only the product version, which does not distinguish a word checker
 from a wide checker of the same version.</li>
 <li>The <code>lean-kernel</code> checker contains the wide reader. <code>R_infty</code> membership
-uses it after a word capacity refusal, and the coefficient check also
+uses it directly, and the coefficient check also
 checks the <code>phase-computation</code> obligation. The packaged checker and a
 source-built checker are the same <code>lean-kernel</code> program. The paired
 rehearsals build it with <code>lake</code> from a copy of the Lean toolchain whose GMP
@@ -19399,7 +19399,7 @@ handle. The first byte of the original payload is a tag:</p>
 </thead>
 <tbody>
 <tr><td style="text-align: right">0</td><td><code>[0, wire]</code></td><td>R₃ membership with the word reader</td><td><code>R_3 membership</code></td></tr>
-<tr><td style="text-align: right">1</td><td><code>[1, wire]</code></td><td>R∞ membership: the word reader, then the wide reader after a word capacity refusal</td><td><code>R_infty membership</code></td></tr>
+<tr><td style="text-align: right">1</td><td><code>[1, wire]</code></td><td>R∞ membership via the wide reader</td><td><code>R_infty membership</code></td></tr>
 <tr><td style="text-align: right">2</td><td><code>[2, u32 LE source length, R₃ wire, R∞ wire]</code></td><td>Canonical R₃ inclusion into R∞: equal canonical terms</td><td><code>R_infty R_3-inclusion</code></td></tr>
 <tr><td style="text-align: right">3</td><td><code>[3, inverse, u32 LE j, u32 LE k, proposal]</code></td><td>The <code>phase-computation</code> obligation for <code>phase[j,k]</code>, or its adjoint when <code>inverse</code> is 1</td><td><code>R_infty phase-computation</code></td></tr>
 </tbody>
