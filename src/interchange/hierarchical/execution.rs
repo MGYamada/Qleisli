@@ -6,6 +6,7 @@ use super::super::json;
 use super::{
     CheckedInstrument, CheckedRequest, Error, Matrix, NativeChecked, Result, Value, bridge,
 };
+use crate::interchange::native::CoefficientParadigm;
 use crate::sim::RandomSource;
 use std::collections::BTreeMap;
 
@@ -187,6 +188,8 @@ struct Work {
     spent: usize,
     #[cfg(qleisli_wide_rinf_gmp)]
     phase_checker: Option<crate::interchange::native::Kernel>,
+    #[cfg(qleisli_wide_rinf_gmp)]
+    paradigm: Option<CoefficientParadigm>,
     // Cache only the current execution's native phase decision.
     #[cfg(qleisli_wide_rinf_gmp)]
     last_verified_rotation: Option<crate::interchange::native::VerifiedPhase>,
@@ -199,6 +202,8 @@ impl Work {
             #[cfg(qleisli_wide_rinf_gmp)]
             phase_checker: None,
             #[cfg(qleisli_wide_rinf_gmp)]
+            paradigm: None,
+            #[cfg(qleisli_wide_rinf_gmp)]
             last_verified_rotation: None,
         }
     }
@@ -207,18 +212,20 @@ impl Work {
         limits: ExecutionLimits,
         checker: &std::path::Path,
         edition: crate::edition::Edition,
+        paradigm: Option<CoefficientParadigm>,
     ) -> Self {
         let work = Self::new(limits);
         #[cfg(qleisli_wide_rinf_gmp)]
         {
             Self {
                 phase_checker: Some(crate::interchange::native::Kernel::new(checker, edition)),
+                paradigm,
                 ..work
             }
         }
         #[cfg(not(qleisli_wide_rinf_gmp))]
         {
-            let _ = (checker, edition);
+            let _ = (checker, edition, paradigm);
             work
         }
     }
@@ -246,15 +253,17 @@ fn phase_rotation(work: &mut Work, j: usize, k: usize, inverse: bool) -> Result<
         .checked_shl(exponent)
         .map_or(j as u64, |denominator| j as u64 % denominator);
     #[cfg(qleisli_wide_rinf_gmp)]
-    if requires_wide_check(numerator, k, inverse) {
-        check_wide_adjoint(work, j, k)?;
+    if work.paradigm == Some(CoefficientParadigm::RInfinity)
+        || (work.paradigm.is_none() && wide_adjoint_bits(numerator, k, inverse) != 0)
+    {
+        check_exact_phase(work, numerator, k, inverse)?;
     }
     #[cfg(not(qleisli_wide_rinf_gmp))]
     let _ = work;
-    Ok(word_phase_amplitudes(numerator, exponent, inverse))
+    Ok(phase_amplitudes(numerator, exponent, inverse))
 }
 
-fn word_phase_amplitudes(numerator: u64, exponent: u32, inverse: bool) -> [f64; 2] {
+fn phase_amplitudes(numerator: u64, exponent: u32, inverse: bool) -> [f64; 2] {
     // Scale by a normal power first so a subnormal result can survive.
     let first = exponent.min(1022);
     let angle = std::f64::consts::TAU
@@ -265,16 +274,19 @@ fn word_phase_amplitudes(numerator: u64, exponent: u32, inverse: bool) -> [f64; 
     [re, if inverse { -im } else { im }]
 }
 
-/// The adjoint key of a reduced odd numerator j' over 2^r is 2^(r-1) - j'. For
-/// j' below 2^64 it exceeds u64 exactly when r >= 66, so only those adjoints need
-/// GMP and the checker; every other phase takes the word path above.
+/// Charge the reflected key only when its reduced width exceeds 64 bits.
 #[cfg(qleisli_wide_rinf_gmp)]
-fn requires_wide_check(j: u64, k: usize, inverse: bool) -> bool {
-    inverse && j != 0 && k.saturating_sub(j.trailing_zeros() as usize) > 65
+fn wide_adjoint_bits(j: u64, k: usize, inverse: bool) -> usize {
+    let reduced = k.saturating_sub(j.trailing_zeros() as usize);
+    if inverse && j != 0 && reduced > 65 {
+        reduced - 1
+    } else {
+        0
+    }
 }
 
 #[cfg(qleisli_wide_rinf_gmp)]
-fn check_wide_adjoint(work: &mut Work, j: usize, k: usize) -> Result<()> {
+fn check_exact_phase(work: &mut Work, j: u64, k: usize, inverse: bool) -> Result<()> {
     use qleisli_rinf_gmp::{DyadicRotation, Error as ScalarError};
     let numerator =
         u32::try_from(j).map_err(|_| invalid("phase numerator exceeds the structural word"))?;
@@ -282,19 +294,16 @@ fn check_wide_adjoint(work: &mut Work, j: usize, k: usize) -> Result<()> {
         .map_err(|_| Error::limit("execution phase exponent exceeds the sparse bound"))?;
     if work
         .last_verified_rotation
-        .is_some_and(|verified| verified.parameters() == (numerator, exponent, true))
+        .is_some_and(|verified| verified.parameters() == (numerator, exponent, inverse))
     {
         return Ok(());
     }
-    let trailing = numerator.trailing_zeros();
-    let reduced = exponent - trailing;
-    // Keep the existing work allowance for a checked wide adjoint.
-    work.charge(2 * (reduced as usize - 1))?;
+    work.charge(2 * wide_adjoint_bits(j, k, inverse))?;
     let scalar_error = |error| match error {
         ScalarError::Capacity => Error::limit("wide execution phase exceeded its capacity"),
         ScalarError::InvalidWire => invalid("wide execution phase failed exact reduction"),
     };
-    let wire = DyadicRotation::new(numerator, exponent, true)
+    let wire = DyadicRotation::new(numerator, exponent, inverse)
         .and_then(|rotation| rotation.encode_bytes())
         .map_err(scalar_error)?;
     let checker = work.phase_checker.as_ref().ok_or_else(|| {
@@ -304,7 +313,7 @@ fn check_wide_adjoint(work: &mut Work, j: usize, k: usize) -> Result<()> {
         )
     })?;
     work.last_verified_rotation =
-        Some(checker.check_phase_computation(numerator, exponent, true, &wire)?);
+        Some(checker.check_phase_computation(numerator, exponent, inverse, &wire)?);
     Ok(())
 }
 
@@ -666,7 +675,12 @@ impl CheckedRequest {
             reconstructed.execution()?.pure()?,
             input,
             reference_dimension,
-            Work::for_checked(limits, reconstructed.checker(), reconstructed.edition()),
+            Work::for_checked(
+                limits,
+                reconstructed.checker(),
+                reconstructed.edition(),
+                None,
+            ),
         )
     }
 }
@@ -762,7 +776,12 @@ impl CheckedInstrument {
             reconstructed.execution()?.instrument()?,
             input,
             reference_dimension,
-            Work::for_checked(limits, reconstructed.checker(), reconstructed.edition()),
+            Work::for_checked(
+                limits,
+                reconstructed.checker(),
+                reconstructed.edition(),
+                None,
+            ),
         )
     }
 
@@ -931,7 +950,12 @@ impl NativeChecked {
             self.execution()?.pure()?,
             input,
             reference_dimension,
-            Work::for_checked(limits, self.checker(), self.edition()),
+            Work::for_checked(
+                limits,
+                self.checker(),
+                self.edition(),
+                self.coefficient_paradigm(),
+            ),
         )
     }
 
@@ -951,7 +975,12 @@ impl NativeChecked {
             self.execution()?.instrument()?,
             input,
             reference_dimension,
-            Work::for_checked(limits, self.checker(), self.edition()),
+            Work::for_checked(
+                limits,
+                self.checker(),
+                self.edition(),
+                self.coefficient_paradigm(),
+            ),
         )
     }
 
@@ -1033,22 +1062,22 @@ mod tests {
         (usize::MAX, 64),
     ];
 
-    /// The word path both builds share for every phase that is not a wide adjoint.
-    fn word_path(j: usize, k: usize, inverse: bool) -> [f64; 2] {
+    /// Reference conversion of a structural phase into floating-point amplitudes.
+    fn reference_phase(j: usize, k: usize, inverse: bool) -> [f64; 2] {
         let numerator = 1u64
             .checked_shl(k as u32)
             .map_or(j as u64, |denominator| j as u64 % denominator);
-        word_phase_amplitudes(numerator, k as u32, inverse)
+        phase_amplitudes(numerator, k as u32, inverse)
     }
 
     #[cfg(not(qleisli_wide_rinf_gmp))]
     #[test]
-    fn the_default_build_takes_every_phase_from_the_word_path() {
+    fn the_support_build_converts_structural_phases_without_gmp() {
         let mut work = Work::new(limits());
         for (j, k) in PHASES {
             for inverse in [false, true] {
                 let actual = phase_rotation(&mut work, j, k, inverse).unwrap();
-                assert_eq!(actual, word_path(j, k, inverse), "{j} {k} {inverse}");
+                assert_eq!(actual, reference_phase(j, k, inverse), "{j} {k} {inverse}");
             }
         }
         assert_eq!(work.spent, 0);
@@ -1056,7 +1085,7 @@ mod tests {
 
     #[cfg(qleisli_wide_rinf_gmp)]
     #[test]
-    fn only_adjoint_keys_beyond_u64_need_the_checker() {
+    fn only_reflected_keys_beyond_u64_incur_the_wide_work_charge() {
         for (j, k, inverse, wide) in [
             (1, 66, true, true),
             (1, 65, true, false),
@@ -1069,7 +1098,7 @@ mod tests {
             (1 << 40, 106, true, true),
         ] {
             assert_eq!(
-                requires_wide_check(j, k, inverse),
+                wide_adjoint_bits(j, k, inverse) != 0,
                 wide,
                 "{j} {k} {inverse}"
             );
@@ -1078,19 +1107,17 @@ mod tests {
 
     #[cfg(qleisli_wide_rinf_gmp)]
     #[test]
-    fn phase_execution_requires_a_checker_only_for_wide_adjoints() {
-        // Word phases need no additional decision. A wide adjoint needs the
-        // checker from the accepted program; this test provides none.
+    fn legacy_phase_execution_checks_wide_adjoints() {
         let mut work = Work::new(limits());
         for (j, k) in PHASES {
             for inverse in [false, true] {
                 let result = phase_rotation(&mut work, j, k, inverse);
-                if requires_wide_check(j as u64, k, inverse) {
+                if wide_adjoint_bits(j as u64, k, inverse) != 0 {
                     assert!(result.is_err(), "{j} {k} {inverse}");
                 } else {
                     assert_eq!(
                         result.unwrap(),
-                        word_path(j, k, inverse),
+                        reference_phase(j, k, inverse),
                         "{j} {k} {inverse}"
                     );
                 }
@@ -1099,13 +1126,25 @@ mod tests {
         assert!(work.last_verified_rotation.is_none());
     }
 
+    #[cfg(qleisli_wide_rinf_gmp)]
+    #[test]
+    fn explicit_rinf_execution_checks_even_a_small_phase() {
+        let mut work = Work::new(limits());
+        work.paradigm = Some(CoefficientParadigm::RInfinity);
+        for inverse in [false, true] {
+            assert!(phase_rotation(&mut work, 1, 3, inverse).is_err());
+        }
+        work.paradigm = Some(CoefficientParadigm::R3);
+        assert_eq!(
+            phase_rotation(&mut work, 1, 3, true).unwrap(),
+            reference_phase(1, 3, true)
+        );
+    }
+
     #[test]
     fn inverse_phase_keeps_a_subnormal_residual() {
         // The angle has 192π units of the smallest positive subnormal.
-        assert_eq!(
-            word_phase_amplitudes(3, 1069, true),
-            [1.0, -f64::from_bits(603)]
-        );
+        assert_eq!(phase_amplitudes(3, 1069, true), [1.0, -f64::from_bits(603)]);
     }
 
     #[test]

@@ -692,7 +692,7 @@ fn one_row(numerator: &str, exponent: u32, coefficient: i64) -> String {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn native_wide_rinf_membership_escalates_only_on_word_capacity() {
+fn native_rinf_membership_uses_the_wide_profile_directly() {
     use qleisli::edition::Edition;
     use qleisli::interchange::native::{CoefficientParadigm as Domain, Kernel};
 
@@ -715,11 +715,8 @@ fn native_wide_rinf_membership_escalates_only_on_word_capacity() {
         assert_eq!(checked.scalar(), wire.as_bytes());
         assert_eq!(checked.inclusion_source(), None);
     }
-    // The word reader refuses the even key 2^64 for capacity, then the wide reader refuses it as
-    // malformed (limit before #823, D5). The section 2 counterexample pins refusal precedence:
-    // the word reader stops at its even first row, so its second row (exponent above maxExponent,
-    // which the research reader refused first with limit) is never read, and the outcome stays
-    // format.
+    // The wide reader rejects even nonzero keys. The section 2 counterexample also pins
+    // refusal precedence: the malformed first row wins over the second row's exponent limit.
     for wire in [
         &include_bytes!("fixtures/rinf_scalar/refusals/even-wide-key.wire")[..],
         &include_bytes!("fixtures/rinf_scalar/refusals/section-2-counterexample.wire")[..],
@@ -938,7 +935,7 @@ fn native_rinf_control_wide_step_reaches_the_later_view_comparison() {
         .unwrap();
     // An R_infty control request for turn(ctrl q) with adjoint(phase[1,66]), whose supplied
     // view has one changed byte. Word arithmetic refused it with limit before the view was
-    // compared; the wide fallback reaches the comparison (#823, D5).
+    // compared; wide arithmetic reaches the comparison (#823, D5).
     let envelope = include_bytes!("fixtures/rinf_scalar/refusals/rinf-control-mismatched-view.bin");
     let (status, reply) = verify_request(
         checked.checker(),

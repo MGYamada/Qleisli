@@ -61,7 +61,9 @@ class CIActions(unittest.TestCase):
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
-                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml'])
+                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
+                          'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
+                          'unsigned-package-macos-intel.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -71,8 +73,6 @@ class CIActions(unittest.TestCase):
         self.assertIn('--smoke', job('changes'))
         self.assertNotIn('continue-on-error:', workflow)
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
-        jobs.remove('paired-package-rehearsal')
-        jobs.remove('aeneas-word-replay')
         self.assertEqual(len(jobs), 10)
         paths = {}
         checks = set()
@@ -172,27 +172,29 @@ printf 'unreviewed archive' > "$2"
         build = action('pinned-gmp').split('    - name: Build and test the pinned GMP archive\n', 1)[1]
         self.assertIn('python3 scripts/build_pinned_gmp.py build --target "$GMP_TARGET"', build)
 
-    def test_paired_rehearsals_link_both_executables_from_one_pinned_prefix(self):
-        for name in ('linux', 'macos'):
-            text = action(f'{name}-paired-rehearsal')
-            with self.subTest(host=name):
-                self.assertLess(text.index('uses: ./.github/actions/pinned-gmp'),
-                                text.index('python3 scripts/build_paired_native.py pair'))
-                # The runner's Lean toolchain is never written, and GMP is configured only from the table.
-                for removed in ('$lean_prefix/lib/libgmp.a', 'configure', 'lake -v build', 'cargo +1.99.1 build'):
-                    self.assertNotIn(removed, text)
-                for retained in ('/gmp-install/include/gmp.h\n', '/gmp-install/lib/libgmp.a\n'):
-                    self.assertIn(retained, text.split('uses: actions/upload-artifact@')[1])
-        macos = action('macos-paired-rehearsal')
-        self.assertIn('deployment="$(python3 scripts/build_pinned_gmp.py baseline --target "$target" minimum_macos)"',
-                      macos)
-        self.assertNotIn('$(sw_vers -productVersion)', macos)
-        self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', macos)
+    def test_unsigned_rehearsal_builds_against_one_pinned_prefix(self):
+        steps = action('unsigned-package-rehearsal')
+        order = ('Bind the runner and checkout', 'Verify the locked compiler and AC5 dependency graph',
+                 'uses: ./.github/actions/pinned-gmp', 'scripts/build_paired_native.py pair',
+                 'scripts/check_paired_checker.py')
+        self.assertEqual(sorted(order, key=steps.index), list(order))
+        self.assertIn('--manifest-path research/rinf-scalar-gmp/Cargo.toml > /dev/null', steps)
+        self.assertIn('--checker-output "$work/stage/bin/qleisli-kernel"', steps)
+        self.assertIn('--cli-output "$work/stage/bin/qleisli"', steps)
+        self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', steps)
+        ac5 = steps.split('Run the AC5 measurements with the package pair\'s GMP', 1)[1]
+        self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', ac5)
+        self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc" -O2 -v', ac5)
+        self.assertIn('tee "$work/evidence/ac5-reference-link.log"', ac5)
 
     def test_ordinary_ci_checks_wide_execution_and_the_gmp_crates(self):
         rust = job('check-rust')
         self.assertLess(rust.index('uses: ./.github/actions/pinned-gmp'), rust.index('name: Lint and test the GMP crates'))
         self.assertIn('--features qleisli-rinf-gmp/allocation-counts', rust)
+        valgrind = rust.split('name: Run the GMP crate tests under Valgrind', 1)[1]
+        self.assertIn('CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: valgrind', valgrind)
+        self.assertIn('--error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite', valgrind)
+        self.assertIn('test --locked --manifest-path rinf-gmp/Cargo.toml --workspace --lib', valgrind)
         self.assertIn('cargo +1.85.0 test --locked --manifest-path rinf-gmp/Cargo.toml --workspace',
                       job('check-rust-msrv'))
 
@@ -200,7 +202,10 @@ printf 'unreviewed archive' > "$2"
         order = ['uses: ./.github/actions/pinned-gmp', 'uses: ./.github/actions/native-runtime',
                  'cargo +1.99.1 build --locked --bin qleisli',
                  'scripts/check_wide_differential.py --source-cli target/debug/qleisli --checker "$QLEISLI_KERNEL"',
-                 'Audit maintained source with the verified support package']
+                 '--example wire_tool --target-dir "$crates"',
+                 'scripts/check_wide_phase_cross.py --tool "$crates/debug/examples/wire_tool"',
+                 'Audit maintained source with the verified support package',
+                 '${{ runner.temp }}/native-runtime/wide-phase-cross.json']
         self.assertEqual(sorted(order, key=native.index), order)
 
     def test_only_a_pinned_tag_build_is_cached_by_its_digest(self):
@@ -216,70 +221,47 @@ printf 'unreviewed archive' > "$2"
         self.assertEqual(legacy.count('        path: ${{ steps.plan.outputs.cache }}\n'), 2)
         self.assertNotIn('restore-keys', legacy)
 
-    def test_paired_rehearsals_check_the_rehearsed_pair_against_the_v031_checker(self):
-        for name in ('linux-paired-rehearsal', 'macos-paired-rehearsal'):
-            text = action(name)
-            with self.subTest(name):
-                order = ['scripts/build_paired_native.py pair', '--wide-phase', 'uses: ./.github/actions/legacy-kernel',
-                         "jq -er '.wide_phase.executables.qleisli' \"$receipt\"",
-                         '--legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256"',
-                         'evidence/legacy-compatibility.json', 'uses: actions/upload-artifact@']
-                self.assertEqual(sorted(order, key=text.index), order)
+    def test_unsigned_rehearsals_bind_evidence_and_publish_only_after_success(self):
+        steps = action('unsigned-package-rehearsal')
+        order = ('Verify the Linux archive from its extracted payload offline',
+                 'Verify the macOS installer from its extracted payload',
+                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
+                 'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
+                 'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
+        self.assertEqual(sorted(order, key=steps.index), list(order))
+        self.assertEqual(steps.count("--payload \"$work/stage\""), 2)
+        self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', steps)
+        self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc"', steps)
+        self.assertIn('--repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"', steps)
+        package, diagnostics = steps.split('    - name: Retain evidence from a failed rehearsal')
+        package = package.split('    - name: Retain the verified package and evidence')[1]
+        for path in ('/evidence/', '/output/', '/gmp-install/include/gmp.h', '/gmp-install/lib/libgmp.a'):
+            self.assertIn(path, package)
+        self.assertNotIn('always()', package)
+        self.assertIn('if: failure()', diagnostics)
+        self.assertNotIn('/output/', diagnostics)
 
-    def test_paired_rehearsals_time_the_wide_limits_and_ac5_on_their_own_pair(self):
-        timings = action('wide-timings')
-        order = ['scripts/measure_wide_limits.py --payload "$WIDE_PAYLOAD"',
-                 "jq -er '.wide_phase.executables.qleisli' \"$WIDE_RECEIPT\"",
-                 'evidence/wide-limit-timings.json',
-                 'QLEISLI_GMP_PREFIX="$WIDE_DIRECTORY/gmp-install"',
-                 'QLEISLI_GMP_RECEIPT="$WIDE_DIRECTORY/evidence/gmp-build.json"',
-                 '--manifest-path research/rinf-scalar-gmp/Cargo.toml', 'research/rinf-scalar-gmp/check.py',
-                 '--repetitions 3000', 'evidence/ac5-benchmark-$run.txt']
-        self.assertEqual(sorted(order, key=timings.index), order)
-        for name, payload in (('linux-paired-rehearsal', 'QLEISLI_LINUX_REHEARSAL }}/stage'),
-                              ('macos-paired-rehearsal', 'QLEISLI_MAC_REHEARSAL }}/matrix')):
-            text = action(name)
-            with self.subTest(name):
-                self.assertEqual(text.count('uses: ./.github/actions/wide-timings'), 1)
-                self.assertIn(payload, text)
-                # After the compatibility matrix, so the timings run on the bytes it checked, and before upload.
-                order = ['evidence/legacy-compatibility.json', 'uses: ./.github/actions/wide-timings',
-                         'uses: actions/upload-artifact@']
-                self.assertEqual(sorted(order, key=text.index), order)
-                self.assertIn('/evidence/', text.split('uses: actions/upload-artifact@')[1])
-
-    def test_paired_packages_rehearse_only_on_the_requested_commit(self):
-        block = job('paired-package-rehearsal')
-        self.assertIn(
-            "    if: >-\n"
-            "      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&\n"
-            "      inputs.paired_rehearsal_commit != ''\n",
-            block,
-        )
-        self.assertIn('run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"', block)
-        self.assertEqual(re.findall(r'(?m)^          - os: (.+)$', block),
-                         ['ubuntu-24.04', 'macos-15', 'macos-15-intel'])
-        for name in ('linux', 'macos'):
-            self.assertLess(block.index('run: test'), block.index(f'uses: ./.github/actions/{name}-paired-rehearsal'))
-
-    def test_aeneas_word_replay_runs_only_on_the_requested_commit(self):
-        block = job('aeneas-word-replay')
-        self.assertIn(
-            "    if: >-\n"
-            "      github.repository == 'MGYamada/Qleisli' && github.event_name == 'workflow_dispatch' &&\n"
-            "      inputs.aeneas_word_replay_commit != ''\n",
-            block,
-        )
-        self.assertIn('    runs-on: ubuntu-24.04\n', block)
-        self.assertIn('EXPECTED_COMMIT: ${{ inputs.aeneas_word_replay_commit }}', block)
-        verify = block.index('run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"')
-        replay = block.index('research/rinf-scalar-proof/run-local.sh')
-        self.assertLess(verify, replay)
-        self.assertLess(replay, block.index('uses: actions/upload-artifact@'))
-        self.assertIn('if-no-files-found: error', block)
-        self.assertIn('    timeout-minutes: 45\n', block)
-        self.assertIn('          persist-credentials: false\n', block)
-        self.assertNotRegex(block, r'(?m)^      (- |  )if:')  # A failed replay cannot publish a receipt.
+    def test_each_unsigned_rehearsal_is_manual_and_binds_the_exact_ref(self):
+        runners = {
+            'linux': ('ubuntu-24.04', 'x86_64-unknown-linux-gnu'),
+            'macos-arm64': ('macos-15', 'aarch64-apple-darwin'),
+            'macos-intel': ('macos-15-intel', 'x86_64-apple-darwin'),
+        }
+        for platform, (runner, target) in runners.items():
+            workflow = (ROOT / f'.github/workflows/unsigned-package-{platform}.yml').read_text()
+            header, block = workflow.split('\njobs:\n', 1)
+            triggers = header.split('\non:\n', 1)[1].split('\n\n', 1)[0]
+            with self.subTest(platform=platform):
+                self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', triggers), ['workflow_dispatch'])
+                self.assertIn('      source_commit:\n', triggers)
+                self.assertIn('        required: true', triggers.splitlines())
+                self.assertIn(f'    runs-on: {runner}\n', block)
+                self.assertIn(f'          target: {target}\n', block)
+                self.assertIn('uses: ./.github/actions/unsigned-package-rehearsal', block)
+                self.assertIn('source-commit: ${{ inputs.source_commit }}', block)
+        prep = action('unsigned-package-rehearsal').split('    - uses: ./.github/actions/rust-toolchain')[0]
+        for source in ('$GITHUB_SHA', '$GITHUB_WORKFLOW_SHA', '$(git rev-parse HEAD)'):
+            self.assertIn(f'test "$EXPECTED_COMMIT" = "{source}"', prep)
 
     def test_ordinary_support_audit_binds_a_fresh_checker_and_keeps_evidence(self):
         block = job('check-qleisli')

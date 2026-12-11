@@ -3,12 +3,14 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+import hashlib
 import json
 from pathlib import Path
 import subprocess
 import unittest
 
 from check_ratification_packet import PacketError
+from check_v032_wide_package import phase_request
 from check_wide_differential import CASES, compare, expected_phase
 
 
@@ -49,18 +51,16 @@ class Differential(unittest.TestCase):
     def run_compare(self, edit=None):
         return compare(Path("/default/qleisli"), Path("/checker"), Path("/payload"), runner=FakeCLIs(edit))
 
-    def test_the_boundary_matches_the_rust_rule(self):
-        for j, k, inverse, wide in [(1, 66, True, True), (1, 65, True, False), (2, 66, True, False),
-                                    (2, 67, True, True), (0, 1069, True, False), (3, 1069, False, False),
-                                    (2**31, 96, True, False), (2**31, 97, True, True)]:
-            self.assertEqual(expected_phase(j, k, inverse) is not None, wide, (j, k, inverse))
-        self.assertTrue(any(expected_phase(*case) for case in CASES)
-                        and not all(expected_phase(*case) for case in CASES))
+    def test_even_small_and_trivial_phases_have_exact_requests(self):
+        for j, k, inverse, row in [(1, 3, False, b"1 3 1 0\n"), (1, 3, True, b"3 3 -1 0\n"),
+                                   (0, 1069, True, b"0 0 1 0\n")]:
+            wire = b"rinfty-sparse-v1\n1\n" + row
+            packet = phase_request(j, k, int(inverse), wire)
+            self.assertEqual(expected_phase(j, k, inverse), hashlib.sha256(packet).hexdigest())
 
-    def test_equal_results_and_exact_escalation_pass(self):
+    def test_equal_results_and_exact_phase_requests_pass(self):
         rows = self.run_compare()
-        counts = [int(expected_phase(*case) is not None) for case in CASES]
-        self.assertEqual([row["phase_checks"] for row in rows], [dict(source=n, paired=n) for n in counts])
+        self.assertEqual([row["phase_checks"] for row in rows], [dict(source=1, paired=1) for _ in CASES])
 
     def test_ordinary_ci_checks_the_same_cases_without_a_payload(self):
         def source_only(build, case, report, digest):
@@ -69,9 +69,9 @@ class Differential(unittest.TestCase):
 
         rows = compare(Path("/default/qleisli"), Path("/checker"), runner=FakeCLIs(source_only))
         self.assertEqual([row["phase_checks"] for row in rows],
-                         [dict(source=int(expected_phase(*case) is not None)) for case in CASES])
+                         [dict(source=1) for _ in CASES])
 
-    def test_refuses_divergence_refusal_or_wrong_escalation(self):
+    def test_refuses_divergence_refusal_or_wrong_phase_request(self):
         def amplitude(build, case, report, digest):
             if build == "paired" and case == (1, 66, True):
                 report["result"]["amplitudes"][1][1] = -1.0
@@ -83,17 +83,14 @@ class Differential(unittest.TestCase):
         def missing(build, case, report, digest):
             return report, None if build == "source" else digest
 
-        def extra(build, case, report, digest):
-            return report, "f" * 64 if build == "paired" and digest is None else digest
-
         def substituted(build, case, report, digest):
-            return report, "0" * 64 if build == "paired" and digest is not None else digest
+            return report, "0" * 64 if build == "paired"  else digest
 
         def source_refusal(build, case, report, digest):
             return (run_report(None, ok=False) if build == "source" else report), digest
 
         for edit, message in ((amplitude, "result differs"), (refusal, "paired build refused"),
-                              (missing, "exact phase request"), (extra, "exact phase request"),
+                              (missing, "exact phase request"),
                               (substituted, "exact phase request"), (source_refusal, "source build refused")):
             with self.subTest(message=message), self.assertRaisesRegex(PacketError, message):
                 self.run_compare(edit)

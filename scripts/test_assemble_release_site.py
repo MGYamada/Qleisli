@@ -208,6 +208,17 @@ class VersionedSite(unittest.TestCase):
             check_retained_release(native)
 
         check()
+        single_line = (api / prelude_source).read_text(encoding="utf-8")
+        self.write(api, prelude_source, '<span id="L5">pub use std::gate::{</span>'
+                   '<span id="L6">x, // comment with a semicolon;</span>'
+                   '<span id="L7">cnot,</span><span id="L8">};</span>')
+        check()
+        self.write(api, prelude_source, '<span id="L5">pub use std::gate::{</span>'
+                   '<span id="L6">x, /* cnot, */</span><span id="L7">};</span>'
+                   '<span id="L8">pub use std::gate::cnot;</span>')
+        with self.assertRaisesRegex(PacketError, "cnot source link must land on its declaration"):
+            check()
+        self.write(api, prelude_source, single_line)
         cases = (
             (gate, (("#L7", "#L3"),), "cnot source link must land on its declaration"),
             (gate_source, (("<span>pub unitary</span> fn cnot", "<span>unitary</span> fn cnot"),),

@@ -6,6 +6,20 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Use the wide profile directly for CLI R∞ membership, controls and phase
+  execution. R₃, inclusion and the GMP-free support crate keep their
+  fixed-width operations. Retire the Aeneas development replay and retain
+  the v0.3.1 proof record. Replace the unsigned matrix with separate manual
+  Ubuntu, Apple Silicon and Intel workflows. Check the repaired AC5 lock
+  before the paired build and link the Lean benchmark with the same pinned
+  GMP as the package. The Lean conformance fixture checks direct wide membership
+  on both sides of the word limit.
+
+- Bind source digests to their VM-29 groups when the VM-22 Rust signature
+  inventory cannot describe the interface. Follow native stdlib reexport
+  source links through complete multiline import declarations.
+- Run the Rust–Lean wide codec comparison and GMP Valgrind tests in ordinary CI.
+
 - Include wide R∞ phase support in the ordinary Qleisli CLI. The source and
   packaged builds use one execution path and submit wide adjoints to the
   checker that accepted the program. The packaged build still binds its

@@ -121,7 +121,7 @@ def Obligation.input : Obligation → Paradigm
 /-- R∞ membership retries a capacity-refused product or conjugation with exact wide keys.
 R₃ and R₃ inclusion keep word arithmetic (#823, D3). -/
 def Obligation.arithmetic : Obligation → Hierarchical.SparseControlAccess.Arithmetic
-  | .membership .rInfinity => .wideFallback
+  | .membership .rInfinity => .wide
   | _ => .word
 
 def Obligation.output : Obligation → Paradigm

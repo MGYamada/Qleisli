@@ -15,7 +15,7 @@ open QleisliKernel.RInfScalar.Wide
 inductive Checked where
   | admission (paradigm : Paradigm) (wire : ByteArray) (member : Member paradigm wire)
   | inclusion (original candidate : ByteArray) (checked : Inclusion original candidate)
-  | wideAdmission (wire : ByteArray) (member : WideMember wire)
+  | wideAdmission (wire : ByteArray) (member : RInfinityAdmission wire)
   | phaseComputation (request : PhaseComputation.Request)
       (verified : PhaseComputation.Verified request)
 
@@ -35,10 +35,6 @@ private def wireError : RInfScalar.Error → Gate.Error
   | .invalidWire => .packet
   | .capacity => .native .limit
 
-private def Checked.ofRInfinity {wire : ByteArray} : RInfinityAdmission wire → Checked
-  | .word member => .admission .rInfinity wire member
-  | .wide member => .wideAdmission wire member
-
 /-- The payload begins with a tag: 0 for R₃, 1 for R∞, 2 for R₃ → R∞.
 Inclusion has a little-endian source length followed by both scalar wires.
 Tag 3 is read by `readPhase`, because its check is charged after its header. -/
@@ -50,7 +46,7 @@ def read (bytes : ByteArray) : Except Gate.Error Checked := do
     return .admission .r3 wire (← (check .r3 wire).mapError scalarError)
   else if tag == 1 then
     let wire := bytes.extract 1 bytes.size
-    return Checked.ofRInfinity (← (admitRInfinity wire).mapError scalarError)
+    return .wideAdmission wire (← (admitRInfinity wire).mapError scalarError)
   else if tag == 2 then
     if bytes.size < 7 then throw .packet
     let sourceEnd := 5 + Packet.u32 bytes 1
@@ -158,8 +154,8 @@ theorem read_not_phase (original : ByteArray) (request : PhaseComputation.Reques
     · rw [ite_eq_right zero] at accepted
       by_cases one : (original[0]! == 1) = true
       · rw [ite_eq_left one] at accepted
-        obtain ⟨admitted, _, last⟩ := except_bind_ok accepted
-        cases admitted <;> cases last
+        obtain ⟨_, _, last⟩ := except_bind_ok accepted
+        cases last
       · rw [ite_eq_right one] at accepted
         by_cases two : (original[0]! == 2) = true
         · rw [ite_eq_left two] at accepted
@@ -176,30 +172,6 @@ theorem read_not_phase (original : ByteArray) (request : PhaseComputation.Reques
               cases last
         · rw [ite_eq_right two] at accepted
           cases accepted
-
-/-- Tag 1 keeps the word result: a word member is the same `.admission` decision as before. -/
-theorem read_rInfinity_word (original : ByteArray)
-    (member : Member .rInfinity (original.extract 1 original.size))
-    (size : ¬ original.size < 2) (tag : original[0]! = 1)
-    (word : check .rInfinity (original.extract 1 original.size) = .ok member) :
-    read original = .ok (.admission .rInfinity _ member) := by
-  unfold read
-  rw [ite_eq_right size, ite_eq_right (by simp [tag]), ite_eq_left (by simp [tag])]
-  dsimp only
-  rw [admitRInfinity_retained _ _ word]
-  rfl
-
-/-- Tag 1 keeps every word refusal other than `capacity`. -/
-theorem read_rInfinity_refusal (original : ByteArray) (error : CoefficientParadigm.Error)
-    (size : ¬ original.size < 2) (tag : original[0]! = 1)
-    (word : check .rInfinity (original.extract 1 original.size) = .error error)
-    (retained : error ≠ .capacity) :
-    read original = .error (scalarError error) := by
-  unfold read
-  rw [ite_eq_right size, ite_eq_right (by simp [tag]), ite_eq_left (by simp [tag])]
-  dsimp only
-  rw [admitRInfinity_refusal _ _ word retained]
-  rfl
 
 /-- The tag-3 operands are the bytes of the original frame, within the bounds of `angleValid`. -/
 theorem readPhase_operands (original : ByteArray) (request : PhaseComputation.Request)
@@ -251,8 +223,6 @@ theorem phaseComputation_exact (bytes : ByteArray) (request : PhaseComputation.R
       RInfScalar.Wide.PhaseComputation.verify_ok request verified⟩
 
 #print axioms run_binding
-#print axioms read_rInfinity_word
-#print axioms read_rInfinity_refusal
 #print axioms read_not_phase
 #print axioms readPhase_operands
 #print axioms phaseComputation_exact

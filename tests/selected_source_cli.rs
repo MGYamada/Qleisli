@@ -113,9 +113,9 @@ fn selected_coefficient_refusals_distinguish_a_phase_from_entry_context() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn selected_rinf_control_falls_back_to_wide_keys_only_for_membership() {
+fn selected_rinf_control_uses_wide_keys_for_membership() {
     // The controlled adjoint of the 2^-66 turn conjugates it to the key 2^65 - 1, beyond the
-    // word range. R_infty membership retries that step with exact wide keys; R_3 keeps word
+    // word range. R_infty membership computes that step with exact wide keys; R_3 keeps word
     // arithmetic and refuses with limit (#823, D3). At 2^-65 the key still fits a word.
     let source = |exponent: u32| {
         format!(

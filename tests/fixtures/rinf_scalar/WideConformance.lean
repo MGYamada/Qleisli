@@ -256,14 +256,15 @@ private def refused (original : ByteArray) (work : Nat) : Option Gate.Error :=
 private def checkCoefficientDispatch : IO Unit := do
   let budget := 20000000
   let tagged (tag : UInt8) (wire : ByteArray) : ByteArray := ⟨#[tag]⟩ ++ wire
-  -- Tag 1 admits a wide key after the word capacity refusal and keeps the word charge.
+  -- Tag 1 decodes keys of either width directly and charges the original byte count.
   let wide := tagged 1 (oneRow (row (2 ^ 64 + 1) 66 1))
   require (accepted wide budget ==
       some (["R_infty", "membership"], some [term (2 ^ 64 + 1) 66 1], wide.size))
     "Tag 1 did not admit the first wide key"
-  let word := tagged 1 (oneRow (row (2 ^ 64 - 1) 66 1))
-  require (accepted word budget == some (["R_infty", "membership"], none, word.size))
-    "Tag 1 did not keep the last word key a word member"
+  let lastWord := tagged 1 (oneRow (row (2 ^ 64 - 1) 66 1))
+  require (accepted lastWord budget ==
+      some (["R_infty", "membership"], some [term (2 ^ 64 - 1) 66 1], lastWord.size))
+    "Tag 1 did not decode the last word key in the wide profile"
   require (refused (tagged 1 (oneRow (row (2 ^ 64) 66 1))) budget == some .packet)
     "Tag 1 admitted the even key 2^64"
   require (refused (tagged 1 (twoRows "2 66 1 0\n" "1 1000001 1 0\n")) budget == some .packet)
@@ -284,8 +285,8 @@ private def checkCoefficientDispatch : IO Unit := do
   require (refused adjoint adjoint.size == some (.native (.arithmetic .workLimit)))
     "Tag 3 accepted without work for its exponent"
 
--- R∞ membership selects the wide fallback; R₃ and R₃ inclusion keep word arithmetic.
-#guard CheckedHierarchyCoefficient.Obligation.arithmetic (.membership .rInfinity) == .wideFallback
+-- R∞ membership selects wide arithmetic directly. R₃ and R₃ inclusion select word arithmetic.
+#guard CheckedHierarchyCoefficient.Obligation.arithmetic (.membership .rInfinity) == .wide
 #guard CheckedHierarchyCoefficient.Obligation.arithmetic (.membership .r3) == .word
 #guard CheckedHierarchyCoefficient.Obligation.arithmetic .includeR3 == .word
 

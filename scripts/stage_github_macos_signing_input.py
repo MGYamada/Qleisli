@@ -20,11 +20,17 @@ from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, require
 from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, run
 from sign_macos_package import identity_of
-from stable_readiness import WORKFLOW_PATH, github, positive_id
+from stable_readiness import github, positive_id
 
 REPOSITORY = "MGYamada/Qleisli"
 API = f"repos/{REPOSITORY}/actions"
 VERSION = "0.3.2"
+# Keep authenticating artifacts from the original manual dispatch before the workflow move.
+REHEARSAL_WORKFLOW = {
+    "aarch64-apple-darwin": ".github/workflows/unsigned-package-macos-arm64.yml",
+    "x86_64-apple-darwin": ".github/workflows/unsigned-package-macos-intel.yml",
+}
+PREVIOUS_REHEARSAL_WORKFLOW = ".github/workflows/ci.yml"
 MAX_COMPONENT = 256 * 1024 * 1024
 MAX_RECEIPT = 1024 * 1024
 # The unsigned run's GMP prefix; the signing job relinks the CLI against these bytes.
@@ -41,7 +47,8 @@ def select_artifact(source, run_id, attempt, target, expected_sha256, *, api=git
     require(meta["id"] == int(run_id) and meta["run_attempt"] == int(attempt)
             and meta["head_sha"] == source and meta["head_branch"] == "main"
             and meta["head_repository"]["full_name"] == REPOSITORY
-            and meta["path"] == WORKFLOW_PATH and meta["event"] == "workflow_dispatch"
+            and meta["path"] in (REHEARSAL_WORKFLOW[target], PREVIOUS_REHEARSAL_WORKFLOW)
+            and meta["event"] == "workflow_dispatch"
             and meta["status"] == "completed" and meta["conclusion"] == "success",
             "expected a successful unsigned rehearsal on the selected main commit")
     jobs = json_object(api(f"{attempt_path}/jobs?per_page=100"), "unsigned rehearsal jobs")

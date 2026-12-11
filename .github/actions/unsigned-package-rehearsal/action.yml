@@ -1,0 +1,216 @@
+name: Verify an unsigned CLI and checker package
+description: Build, exercise and record one native unsigned package at a pinned commit
+inputs:
+  target:
+    description: Native Rust target triple
+    required: true
+  source-commit:
+    description: Full commit ID that must match the selected dispatch ref
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Bind the runner and checkout to the rehearsal request
+      shell: bash
+      env:
+        EXPECTED_COMMIT: ${{ inputs.source-commit }}
+        REHEARSAL_TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+        test "$EXPECTED_COMMIT" = "$GITHUB_WORKFLOW_SHA"
+        test "$EXPECTED_COMMIT" = "$(git rev-parse HEAD)"
+        test -z "$(git status --porcelain)"
+        host=$(PYTHONPATH=scripts python3 -c 'from build_pinned_gmp import host_target; print(host_target())')
+        test "$host" = "$REHEARSAL_TARGET"
+        if [[ "$RUNNER_OS" == Linux ]]; then
+          . /etc/os-release
+          baseline=$(python3 scripts/build_pinned_gmp.py baseline --target "$REHEARSAL_TARGET" os_release)
+          test "$ID:$VERSION_ID" = "$baseline"
+          artifact="development-linux-pair-$EXPECTED_COMMIT-$GITHUB_RUN_ATTEMPT"
+        else
+          floor=$(python3 scripts/build_pinned_gmp.py baseline --target "$REHEARSAL_TARGET" minimum_macos)
+          printf 'MACOSX_DEPLOYMENT_TARGET=%s\n' "$floor" >> "$GITHUB_ENV"
+          artifact="development-macos-pair-$REHEARSAL_TARGET-$EXPECTED_COMMIT-$GITHUB_RUN_ATTEMPT"
+        fi
+        work=$(mktemp -d "$RUNNER_TEMP/unsigned-package.XXXXXXXX")
+        mkdir -p "$work"/{build,evidence,output,stage/bin}
+        printf 'QLEISLI_REHEARSAL=%s\nQLEISLI_REHEARSAL_ARTIFACT=%s\n' "$work" "$artifact" >> "$GITHUB_ENV"
+        printf 'source_commit=%s\nworkflow_commit=%s\nrun_id=%s\nrun_attempt=%s\n' \
+          "$EXPECTED_COMMIT" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+          > "$work/evidence/run-context.txt"
+
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: '1.99.1'
+    - name: Verify the locked compiler and AC5 dependency graph
+      shell: bash
+      run: |
+        cargo +1.99.1 metadata --locked --format-version 1 > /dev/null
+        cargo +1.99.1 metadata --locked --format-version 1 \
+          --manifest-path research/rinf-scalar-gmp/Cargo.toml > /dev/null
+
+    - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+      with:
+        lake-package-directory: lean-kernel
+        auto-config: 'false'
+        use-github-cache: 'false'
+        use-mathlib-cache: 'false'
+        build: 'false'
+        test: 'false'
+    - uses: ./.github/actions/pinned-gmp
+      with:
+        target: ${{ inputs.target }}
+        directory: ${{ env.QLEISLI_REHEARSAL }}
+
+    - name: Build the bound native pair
+      shell: bash
+      env:
+        REHEARSAL_TARGET: ${{ inputs.target }}
+      run: |
+        work="$QLEISLI_REHEARSAL"
+        python3 scripts/check_lean_kernel.py
+        python3 scripts/build_paired_native.py pair --target "$REHEARSAL_TARGET" \
+          --gmp-prefix "$work/gmp-install" --gmp-receipt "$work/evidence/gmp-build.json" \
+          --work "$work/build" --evidence "$work/evidence" \
+          --checker-output "$work/stage/bin/qleisli-kernel" \
+          --cli-output "$work/stage/bin/qleisli"
+        python3 scripts/check_paired_checker.py --cli "$work/stage/bin/qleisli" \
+          --checker "$work/stage/bin/qleisli-kernel"
+
+    - name: Verify the Linux archive from its extracted payload offline
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        work="$QLEISLI_REHEARSAL"
+        stage="$work/stage"
+        lean_prefix=$(cd lean-kernel && lean --print-prefix)
+        install -Dm 0644 LICENSE "$stage/share/licenses/Qleisli/LICENSE"
+        install -Dm 0644 NOTICE "$stage/share/licenses/Qleisli/NOTICE"
+        install -Dm 0644 "$lean_prefix/LICENSE" "$stage/share/licenses/Lean/LICENSE"
+        install -Dm 0644 "$lean_prefix/LICENSES" "$stage/share/licenses/Lean/LICENSES"
+        for name in COPYINGv2 COPYINGv3 COPYING.LESSERv3; do
+          install -Dm 0644 "$work/gmp-6.3.0/$name" "$stage/share/licenses/GMP/$name"
+        done
+        {
+          git rev-parse HEAD
+          uname -smr
+          getconf GNU_LIBC_VERSION
+          (cd lean-kernel && lean --version)
+          sha256sum "$stage/bin/"*
+          readelf --file-header --program-headers --dynamic --version-info --wide "$stage/bin/"*
+        } > "$work/evidence/build-and-elf.txt"
+        if ! command -v strace >/dev/null; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends strace
+        fi
+        baseline="$work/evidence/ubuntu-baseline.json"
+        python3 packaging/linux/ubuntu_rehearsal_baseline.py > "$baseline"
+        online_netns=$(readlink /proc/self/ns/net)
+        sudo --non-interactive unshare --net -- setpriv \
+          --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+          python3 scripts/rehearse_linux_package.py --online-netns "$online_netns" \
+          --source-root "$GITHUB_WORKSPACE" --payload "$stage" --output-directory "$work/output" \
+          --policy "$baseline" --policy-sha256 "$(sha256sum "$baseline" | cut -d ' ' -f 1)" \
+          --cli-sha256 "$(sha256sum "$stage/bin/qleisli" | cut -d ' ' -f 1)" \
+          --checker-sha256 "$(sha256sum "$stage/bin/qleisli-kernel" | cut -d ' ' -f 1)" \
+          --wide-phase > "$work/evidence/rehearsal.json"
+
+    - name: Verify the macOS installer from its extracted payload
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        REHEARSAL_TARGET: ${{ inputs.target }}
+      run: |
+        work="$QLEISLI_REHEARSAL"
+        stage="$work/stage"
+        lean_prefix=$(cd lean-kernel && lean --print-prefix)
+        {
+          git rev-parse HEAD HEAD^{tree}
+          uname -smr
+          sw_vers
+          xcrun --show-sdk-version
+          (cd lean-kernel && lean --version)
+          shasum -a 256 "$stage/bin/"*
+          otool -L "$stage/bin/"*
+          otool -l "$stage/bin/"*
+        } > "$work/evidence/build-and-macho.txt"
+        python3 scripts/rehearse_macos_pkg.py --target "$REHEARSAL_TARGET" \
+          --cli "$stage/bin/qleisli" --checker "$stage/bin/qleisli-kernel" \
+          --output-directory "$work/output" --notice "$lean_prefix/LICENSE" \
+          --notice "$lean_prefix/LICENSES" --gmp-source "$work/gmp-6.3.0" \
+          --minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase > "$work/evidence/rehearsal.json"
+
+    - id: legacy
+      uses: ./.github/actions/legacy-kernel
+      with:
+        target: ${{ inputs.target }}
+        directory: ${{ env.QLEISLI_REHEARSAL }}/legacy
+        report: ${{ env.QLEISLI_REHEARSAL }}/evidence/legacy-kernel.json
+    - name: Check compatibility against the pinned v0.3.1 checker
+      shell: bash
+      env:
+        LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}
+        LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}
+      run: |
+        work="$QLEISLI_REHEARSAL"
+        receipt="$work/evidence/rehearsal.json"
+        python3 scripts/check_v032_wide_package.py --payload "$work/stage" \
+          --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \
+          --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
+          --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
+          > "$work/evidence/legacy-compatibility.json"
+
+    - name: Time the exact package pair at the R∞ limits
+      shell: bash
+      run: |
+        work="$QLEISLI_REHEARSAL"
+        receipt="$work/evidence/rehearsal.json"
+        python3 scripts/measure_wide_limits.py --payload "$work/stage" \
+          --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \
+          --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
+          > "$work/evidence/wide-limit-timings.json"
+
+    - name: Run the AC5 measurements with the package pair's GMP
+      shell: bash
+      run: |
+        set -euo pipefail
+        work="$QLEISLI_REHEARSAL"
+        ac5="$work/ac5"
+        toolchain="$work/build/lean-toolchain"
+        mkdir "$ac5"
+        cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"
+        export QLEISLI_GMP_PREFIX="$work/gmp-install"
+        export QLEISLI_GMP_RECEIPT="$work/evidence/gmp-build.json"
+        export CARGO_PROFILE_RELEASE_STRIP=none
+        cargo +1.99.1 build --release --locked --bins --example benchmark \
+          --manifest-path research/rinf-scalar-gmp/Cargo.toml --target-dir "$ac5/target"
+        (cd lean-kernel
+          export PATH="$toolchain/bin:$PATH"
+          "$toolchain/bin/lake" env "$toolchain/bin/lean" -DwarningAsError=true \
+            --root=../research/rinf-scalar-gmp -c "$ac5/Reference.c" ../research/rinf-scalar-gmp/Reference.lean
+          "$toolchain/bin/lake" env "$toolchain/bin/leanc" -O2 -v -o "$ac5/phase-reference" "$ac5/Reference.c" \
+            2>&1 | tee "$work/evidence/ac5-reference-link.log")
+        for round in 1 2 3; do
+          python3 research/rinf-scalar-gmp/check.py --rust "$ac5/target/release/phase_pilot" \
+            --lean "$ac5/phase-reference" --benchmark "$ac5/target/release/examples/benchmark" \
+            --repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"
+        done
+
+    - name: Retain the verified package and evidence
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ env.QLEISLI_REHEARSAL_ARTIFACT }}
+        path: |
+          ${{ env.QLEISLI_REHEARSAL }}/evidence/
+          ${{ env.QLEISLI_REHEARSAL }}/output/
+          ${{ env.QLEISLI_REHEARSAL }}/gmp-install/include/gmp.h
+          ${{ env.QLEISLI_REHEARSAL }}/gmp-install/lib/libgmp.a
+        if-no-files-found: error
+    - name: Retain evidence from a failed rehearsal
+      if: failure() && env.QLEISLI_REHEARSAL != ''
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: diagnostics-${{ env.QLEISLI_REHEARSAL_ARTIFACT }}
+        path: ${{ env.QLEISLI_REHEARSAL }}/evidence/
+        if-no-files-found: ignore

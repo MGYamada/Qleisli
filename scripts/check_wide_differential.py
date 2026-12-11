@@ -2,9 +2,8 @@
 """Check ordinary CLI phase execution and optionally compare a paired build (#823).
 
 Each case runs `qleisli run` on a one-bit program that applies phase[j, k] or its
-adjoint under control, across the escalation boundary. Each build submits the
-exact additional phase request only for an adjoint key beyond u64. A supplied
-paired build must also give the same result as the ordinary CLI.
+adjoint under control. Each build submits the exact phase request for every
+R∞ case. A supplied paired build also gives the same result as the ordinary CLI.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -20,6 +19,7 @@ from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT
 from check_v032_wide_package import COEFFICIENT_MODE, phase_request
+from check_wide_phase_cross import rotation_wire
 
 # (j, k, inverse): word keys on both sides of the boundary, wide adjoints, exponent extremes.
 CASES = (
@@ -32,15 +32,10 @@ ROUTE_FIELDS = ("checker_path", "checker_paths", "verification")
 
 
 def expected_phase(j, k, inverse):
-    if not inverse or j == 0:
-        return None
-    trailing = (j & -j).bit_length() - 1
-    exponent = k - trailing
-    if exponent <= 65:
-        return None
-    reflected = (1 << (exponent - 1)) - (j >> trailing)
-    wire = f"rinfty-sparse-v1\n1\n{reflected} {exponent} -1 0\n".encode("ascii")
-    return hashlib.sha256(phase_request(numerator=j, exponent=k, proposal=wire)).hexdigest()
+    wire = rotation_wire(j, k, inverse)
+    require(isinstance(wire, bytes), "the phase case exceeds the canonical wire limit")
+    packet = phase_request(numerator=j, exponent=k, inverse=int(inverse), proposal=wire)
+    return hashlib.sha256(packet).hexdigest()
 
 
 def program(j, k, inverse):

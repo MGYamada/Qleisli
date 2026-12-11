@@ -154,8 +154,8 @@ check promotion, demotion and refusal before allocating wide integers.
 The paired-package rehearsal records these benchmarks on every host's
 pinned GMP build, three runs of 3,000 repetitions each, in the
 `ac5-benchmark-*.txt` files of its evidence. The
-[wide timings action](../../.github/actions/wide-timings/action.yml) runs the
-commands above against the GMP that the rehearsed pair links.
+[unsigned rehearsal action](../../.github/actions/unsigned-package-rehearsal/action.yml)
+links both AC5 implementations against the same pinned GMP as the rehearsed pair.
 
 The timing table below predates the pinned GMP configuration of
 [`build_pinned_gmp.py`](../../scripts/build_pinned_gmp.py), and the hosted

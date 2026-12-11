@@ -13,14 +13,14 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
 | distribution | Exact PR and fixture budgets, preflight regressions, constitutional continuity, schema and guarantee identities, package inventory and policy | 9 |
-| rust | Rust 1.99.1 formatting, Clippy, library, parser and GMP crate tests | 10 |
+| rust | Rust 1.99.1 formatting, Clippy, library and parser tests, and GMP crate tests under Valgrind | 10 |
 | rust-msrv | Rust 1.85.0 library and binary check, GMP crate tests | 6 |
 | macos-source | Rust 1.85.0 descriptor-relative source tests | 7 |
 | interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
-| check-qleisli | Same-run native checker, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
+| check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
 
 The Rust and maintained-source jobs build the same compiler against the
 pinned native GMP archive. See the [source build setup](../../docs/src/learn/install.md#build-from-source)
@@ -43,25 +43,18 @@ its own event checkout. A tag must match Cargo.toml. The separate
 It cannot qualify new release evidence.
 
 The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
-uses the explicit `paired_rehearsal_commit` input. Its native matrix retains the
-unsigned Ubuntu and macOS packages and rehearsal receipts. Each host then checks
+runs via `workflow_dispatch` in the individual
+[Ubuntu](../workflows/unsigned-package-linux.yml),
+[Apple Silicon](../workflows/unsigned-package-macos-arm64.yml) and
+[Intel Mac](../workflows/unsigned-package-macos-intel.yml) workflows. Each
+requires the full `source_commit` at the selected ref and retains its own
+unsigned package and rehearsal receipts. Each host then checks
 the rehearsed pair, bound by the receipt's executable digests, against its pinned
 v0.3.1 checker. It then times the provisional wide
 limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 #823 D4. The Intel host's rebuild of that checker,
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
-The `aeneas_word_replay_commit` input replays the pinned Charon and Aeneas word
-extraction and proofs of [run-local.sh](../../research/rinf-scalar-proof/run-local.sh)
-on Ubuntu 24.04 x86_64 at that exact commit. Only a passing replay retains its
-log, with the source commit and blob IDs, as `aeneas-word-replay-<commit>-<attempt>`.
-Dispatch from a ref whose head is that commit; the job refuses any other checkout.
-Set `SOURCE_REF` to that ref and `SOURCE_SHA` to its full commit ID:
-
-```sh
-gh workflow run ci.yml --repo MGYamada/Qleisli \
-  --ref "$SOURCE_REF" --field aeneas_word_replay_commit="$SOURCE_SHA"
-```
 
 ### Maintained Qleisli source
 
@@ -70,7 +63,9 @@ checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
 Rust tests against that checker through `scripts/run_kernel_tests.py`, which
 fails on a conditional native skip or when no test passes. The ordinary CLI
 also runs the phase cases on both sides of the word boundary and records the
-exact native requests for wide adjoints. The audit checks
+exact native requests for R∞ forward and adjoint phases. The job also compares
+the Rust/GMP codec with exact rational results and the same native checker,
+then retains `wide-phase-cross.json`. The audit checks
 the saved native build report against the exact checkout, reviewed commands
 and selected checker bytes. It packages
 `qleisli-tooling` from the same Git tree and verifies
@@ -139,7 +134,7 @@ their locked dependencies. Run host-specific validation on each target host.
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
 | `release` | Full checks and versioned site rehearsal. v0.3.2 authenticates the approval as shown above and uses the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
-| `shadow`, `scalar` | Opt-in native driver comparison or Linux x86_64 Charon/Aeneas extraction experiment |
+| `shadow` | Opt-in native driver comparison |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
 
 The retained full-profile selector chooses the `full` proof lane for a change

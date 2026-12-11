@@ -299,41 +299,26 @@ private def refusesPhaseForConjugate : Bool :=
 #guard errorOf (Wide.PhaseComputation.verify ⟨false, 1, 66, ⟨Array.replicate (256 * 1024 + 1) 255⟩⟩) ==
   some .capacity
 
--- R∞ admission (`CoefficientParadigm`): the word check first, the wide reader only after its
--- capacity refusal.
+-- R∞ admission decodes the same canonical carrier at both key widths.
 open QleisliKernel.CoefficientParadigm (RInfinityAdmission admitRInfinity)
 
-example (wire : ByteArray) (member : CoefficientParadigm.Member .rInfinity wire)
-    (word : CoefficientParadigm.check .rInfinity wire = .ok member) :
-    admitRInfinity wire = .ok (.word member) :=
-  CoefficientParadigm.admitRInfinity_retained wire member word
-example (wire : ByteArray) (error : CoefficientParadigm.Error)
-    (word : CoefficientParadigm.check .rInfinity wire = .error error)
-    (retained : error ≠ .capacity) : admitRInfinity wire = .error error :=
-  CoefficientParadigm.admitRInfinity_refusal wire error word retained
-example (wire : ByteArray) (admitted : RInfinityAdmission wire) :
-    Wide.decodeWideBytes wire = .ok admitted.scalar :=
-  CoefficientParadigm.admitRInfinity_scalar wire admitted
+example (wire : ByteArray) (member : CoefficientParadigm.Member .rInfinity wire) :
+    ∃ admitted, admitRInfinity wire = .ok admitted ∧ admitted.scalar = member.scalar :=
+  CoefficientParadigm.admitRInfinity_retained wire member
 example (wire : ByteArray) (scalar : Scalar) (decoded : Wide.decodeWideBytes wire = .ok scalar) :
     ∃ admitted, admitRInfinity wire = .ok admitted ∧ admitted.scalar = scalar :=
   CoefficientParadigm.admitRInfinity_complete wire scalar decoded
 
-/-- Whether an admission is wide, and its terms; `none` for a refusal. -/
-private def admissionKind {wire : ByteArray}
-    (result : Except CoefficientParadigm.Error (RInfinityAdmission wire)) :
-    Option (Bool × List Term) :=
+private def admissionTerms {wire : ByteArray}
+    (result : Except CoefficientParadigm.Error (RInfinityAdmission wire)) : Option (List Term) :=
   match result with
-  | .ok (.word member) => some (false, member.scalar.terms)
-  | .ok (.wide member) => some (true, member.scalar.terms)
+  | .ok member => some member.scalar.terms
   | .error _ => none
 
--- 2^64 + 1 is admitted wide; 2^64 - 1 stays a word member.
-#guard admissionKind (admitRInfinity (oneRow "18446744073709551617 66 1 0\n")) ==
-  some (true, [⟨⟨2 ^ 64 + 1, 66⟩, ⟨1, 0⟩⟩])
-#guard admissionKind (admitRInfinity (oneRow "18446744073709551615 66 1 0\n")) ==
-  some (false, [⟨⟨2 ^ 64 - 1, 66⟩, ⟨1, 0⟩⟩])
--- The even key 2^64 is malformed after the word capacity refusal. The counterexample's even
--- first row is malformed for the word check already. A wide exponent keeps capacity.
+#guard admissionTerms (admitRInfinity (oneRow "18446744073709551617 66 1 0\n")) ==
+  some [⟨⟨2 ^ 64 + 1, 66⟩, ⟨1, 0⟩⟩]
+#guard admissionTerms (admitRInfinity (oneRow "18446744073709551615 66 1 0\n")) ==
+  some [⟨⟨2 ^ 64 - 1, 66⟩, ⟨1, 0⟩⟩]
 #guard errorOf (admitRInfinity (oneRow "18446744073709551616 66 1 0\n")) == some .malformed
 #guard errorOf (admitRInfinity (twoRows "2 66 1 0\n" "1 1000001 1 0\n")) == some .malformed
 #guard errorOf (admitRInfinity (oneRow "18446744073709551617 1000001 1 0\n")) == some .capacity
@@ -357,28 +342,20 @@ example {arithmetic : SparseControlAccess.Arithmetic} (leaf : LeafReader) (artif
   obtain ⟨root,_,middle,present,matched,_,sector,preserved⟩ :=
     SparseControlAccess.check_bound leaf artifact request actual work left ok
   exact ⟨root,middle,present,matched,sector,preserved⟩
--- C2.
-example (leaf : LeafReader) (artifact : Artifact) (request : Request) (work : Nat)
-    (word : ((SparseControlAccess.check leaf .word artifact request).run work).1 ≠
-      .error .limit) :
-    (SparseControlAccess.check leaf .wideFallback artifact request).run work =
-      (SparseControlAccess.check leaf .word artifact request).run work :=
-  SparseControlAccess.wideFallback_retains_word leaf artifact request work word
 
 private def ph (j : Int) (k : Nat) : Scalar :=
   match checkedPhase j k with | .ok s => s | .error _ => zero
 private def wph (j : Int) (k : Nat) : Scalar :=
   match Wide.checkedPhase j k with | .ok s => s | .error _ => zero
 
--- Word arithmetic refuses i times the 2^-100 turn; the fallback computes it exactly and keeps
--- every word result.
+-- Wide arithmetic computes products on both sides of the word cutoff.
 #guard errorOf (SparseControlAccess.Arithmetic.multiply .word (ph 1 2) (ph 1 100)) ==
   some .capacity
-#guard termsOf (SparseControlAccess.Arithmetic.multiply .wideFallback (ph 1 2) (ph 1 100)) ==
+#guard termsOf (SparseControlAccess.Arithmetic.multiply .wide (ph 1 2) (ph 1 100)) ==
   termsOf (Wide.checkedMul (ph 1 2) (ph 1 100))
-#guard termsOf (SparseControlAccess.Arithmetic.multiply .wideFallback (ph 1 2) (ph 1 100)) ==
+#guard termsOf (SparseControlAccess.Arithmetic.multiply .wide (ph 1 2) (ph 1 100)) ==
   some [⟨⟨2 ^ 98 + 1, 100⟩, ⟨1, 0⟩⟩]
-#guard termsOf (SparseControlAccess.Arithmetic.multiply .wideFallback (ph 1 2) (ph 1 3)) ==
+#guard termsOf (SparseControlAccess.Arithmetic.multiply .wide (ph 1 2) (ph 1 3)) ==
   termsOf (checkedMul (ph 1 2) (ph 1 3))
 -- The declared surcharges are `WidePhase`'s metered work.
 #guard SparseControlAccess.conjugateSurcharge (ph 1 66).terms == 65
