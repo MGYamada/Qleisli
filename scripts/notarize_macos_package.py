@@ -110,6 +110,8 @@ def finish(args):
 
 def verify_installation(args):
     require_native_target(args.target)
+    if args.install_rehearsal:
+        require(args.target == "x86_64-apple-darwin", "automatic rehearsal installation requires native Intel macOS")
     with tempfile.TemporaryDirectory(prefix="qleisli-native-macos-install-") as directory:
         root = Path(directory).resolve()
         archive = root / args.archive.name
@@ -118,13 +120,23 @@ def verify_installation(args):
         verify_gatekeeper(archive)
         product, _ = checked_product(archive, args.target, args.minimum_macos, args.team, root / "expanded")
         identifier = product["component"]["identifier"]
-        registered = plistlib.loads(run("/usr/sbin/pkgutil", "--pkg-info-plist", identifier))
         location = product["install_location"]
+        installed = Path(location)
+        if args.install_rehearsal:
+            rehearsal_root = Path("/Library/Qleisli-Rehearsal")
+            require(identifier == "io.github.mgyamada.qleisli.rehearsal.x86-64"
+                    and installed == rehearsal_root / product["component"]["version"]
+                    and rehearsal_root.resolve() == rehearsal_root,
+                    "automatic installation requires the isolated Intel rehearsal package")
+            require(not os.path.lexists(installed), "the rehearsal installation prefix already exists")
+            receipts = run("/usr/sbin/pkgutil", "--pkgs").decode().splitlines()
+            require(identifier not in receipts, "the rehearsal package receipt already exists")
+            run("/usr/bin/sudo", "-n", "/usr/sbin/installer", "-pkg", archive, "-target", "/", timeout=300)
+        registered = plistlib.loads(run("/usr/sbin/pkgutil", "--pkg-info-plist", identifier))
         require(registered.get("pkg-version") == product["component"]["version"]
                 and registered.get("volume") == "/"
                 and registered.get("install-location", "").strip("/") == location.lstrip("/"),
                 "the selected product is not registered at its installation prefix")
-        installed = Path(location)
         require(installed.resolve(strict=True) == installed and inventory(installed) == product["payload"],
                 "installed package bytes or modes differ from the verified product")
         observations = first_use(installed)
@@ -142,6 +154,8 @@ def main():
     upload = commands.add_parser("submit", help="submit one reviewed signed archive and retain its Apple ID")
     staple = commands.add_parser("finish", help="wait on the retained Apple ID and staple a separate copy")
     verify = commands.add_parser("verify-installed", help="verify the package registered on this native Mac")
+    verify.add_argument("--install-rehearsal", action="store_true",
+                        help="install the validated Intel rehearsal into a clean prefix before verifying first use")
     for command in (upload, staple, verify):
         add_route(command)
         command.add_argument("--archive", required=True, type=Path)

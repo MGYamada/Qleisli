@@ -195,9 +195,18 @@ signed checker's SHA-256 and records the link in `cli-build.json`. The signing
 job builds no GMP of its own.
 It then signs the relinked CLI and installer, submits the rehearsal, verifies
 the ticket and assesses the stapled package using Gatekeeper. The signed and
-stapled installers stay on the runner. The Actions artifact retains the source selection, signing,
-submission and stapling receipts. Use the separate release qualification
-procedure for production packages and native installation evidence.
+stapled installers stay on the runner. The Actions artifact retains the source
+selection, signing, submission and stapling receipts.
+
+Select the Intel target and enable `verify_installed` to qualify native first
+use during that rehearsal. The Intel runner checks the stapled package against
+its retained SHA-256, verifies its signatures and ticket with Gatekeeper
+enabled, and installs it into the clean rehearsal prefix. The same
+`verify-installed` invocation checks the Installer receipt and installed
+payload, runs the first-use and wide-phase probes, and retains
+`native-installation.json` with the signing receipts. This is online hosted
+rehearsal evidence. Follow the separate release qualification procedure for
+production packages and offline installation.
 
 If Apple's wait expires, consult the saved submission receipt and Apple
 history before dispatching another rehearsal. GitHub job reruns skip the

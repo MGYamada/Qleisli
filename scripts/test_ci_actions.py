@@ -137,8 +137,17 @@ class CIActions(unittest.TestCase):
         positions = [protected.index(step) for step in (
             'stage_github_macos_signing_input.py stage', 'sign-checker --work',
             'build_paired_native.py cli', '.cli.link_map.gmp_archive_sha256', 'sign-product --work', 'notarize --work',
+            'verify-installed --install-rehearsal', 'uses: actions/upload-artifact@',
         )]
         self.assertEqual(positions, sorted(positions))
+        install_input = triggers.split('      verify_installed:\n', 1)[1]
+        self.assertRegex(install_input, r'(?m)^        default: false$')
+        install = protected.split('      - name: Install the stapled Intel package and verify first use\n', 1)[1]
+        install = install.split('      - name:', 1)[0]
+        self.assertIn("inputs.verify_installed && inputs.target == 'x86_64-apple-darwin'", install)
+        self.assertNotIn('secrets.', install)
+        self.assertIn('.archive.sha256 "$receipt"', install)
+        self.assertIn('mv "$work/native-installation.json" "$work/receipts/native-installation.json"', install)
         self.assertEqual(protected.count('uses: actions/upload-artifact@'), 1)
         upload = protected.split('uses: actions/upload-artifact@')[1]
         self.assertEqual(re.findall(r'(?m)^          path: (.+)$', upload),

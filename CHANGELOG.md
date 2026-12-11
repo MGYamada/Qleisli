@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add an opt-in Intel installation check to the hosted signing rehearsal.
+  Verify the stapled package, install it into a clean rehearsal prefix, and
+  retain native first-use evidence with the signing receipts.
+
 - Use the wide profile directly for CLI R∞ membership, controls and phase
   execution. R₃, inclusion and the GMP-free support crate keep their
   fixed-width operations. Retire the Aeneas development replay and retain
