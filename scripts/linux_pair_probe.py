@@ -2,6 +2,7 @@
 # Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -12,6 +13,7 @@ import sys
 from zipfile import ZipFile
 
 from check_distribution import digest, extract_checked, read_archive, require, verify_extracted_source
+from check_installation import quickstart
 from check_maintained_support import RUST, fetch_companion, selected_pin, verify_locks
 from check_qleisli_sources import check_bundled_std, file_digest, inventory
 from check_qlirgo_support import TOOLS, capture_companion, verify_resolution
@@ -121,7 +123,7 @@ def offline(work, target, online):
     inputs = json.loads((evidence / "inputs.json").read_text())
     built = json.loads((evidence / "build.json").read_text())
     tools = work / "installed/bin"
-    payload = work / "upstream"
+    payload = (work / "upstream").rename(work / "relocated Qleisli")
     kernel = payload / "bin/qleisli-kernel"
     wrong = work / "legacy/bin/qleisli-kernel"
 
@@ -171,10 +173,13 @@ def offline(work, target, online):
     manifest = project / "Qlirgo.toml"
     std = work / "support/stdlib"
     observations = {}
-    for label in ("starter", "first-qubit"):
+    bell = quickstart(ROOT / "README.md")[1]
+    for label in ("starter", "first-qubit", "bell"):
         if label == "first-qubit":
             main = (project / "src/lib.qli").rename(project / "src/main.qli")
             main.write_text(SOURCE)
+        elif label == "bell":
+            (project / "src/main.qli").write_text(bell)
         before = inventory(project)
         result = invoke(label, "check", "--manifest-path", manifest)
         effective = check_bundled_std(result, VERSION, inventory(std / "src"), file_digest(std / "Qlirgo.toml"), kernel)
@@ -184,8 +189,21 @@ def offline(work, target, online):
         cli = invoke(label + "-cli", "check", project / "src", upstream=True)
         require(cli["checker_paths"] == [str(kernel)] and cli["native_decisions"]["complete"]
                 and cli["native_decisions"]["requests_checked"] > 0, "CLI used a different checker")
-        if label == "first-qubit":
-            require(invoke("run", "run", project / "src", upstream=True) == EXECUTION, "wrong first qubit")
+        if label != "starter":
+            outcome = invoke(label + "-run", "run", project / "src", upstream=True)
+            if label == "first-qubit":
+                require(outcome == EXECUTION, "wrong first qubit")
+                allowed = {(True,)}
+            else:
+                allowed = {(False, False), (True, True)}
+                rows = outcome["distribution"]
+                require(outcome["coefficient_paradigm"] == "R_infty" and len(rows) == 2
+                        and {tuple(row["bits"]) for row in rows} == allowed
+                        and all(math.isclose(row["probability"], 0.5, abs_tol=1e-12, rel_tol=0)
+                                for row in rows), "wrong Bell distribution")
+            sampled = invoke(label + "-sample", "sample", project / "src", "--shots=8", "--seed=0", upstream=True)
+            require(sampled["seed"] == "0" and len(sampled["shots"]) == 8
+                    and all(tuple(shot["bits"]) in allowed for shot in sampled["shots"]), "invalid sample")
         require(inventory(project) == before, "project changed")
         observations[label] = dict(input_id=result["input_id"], requests=native["requests_checked"],
                                    std=effective["content_id"], source=before)

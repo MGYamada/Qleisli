@@ -1,5 +1,5 @@
 name: Linux development pair offline verification
-run-name: Offline qlirgo with the Linux package from 48866658172
+run-name: Offline qlirgo, relocated Linux package 48866658172 and Bell samples
 
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Bind the manual run and the reviewed package source
         shell: bash
