@@ -9,10 +9,10 @@ use crate::contract::{ContractError, DEFAULT_EXACT_WORK};
 const FORMAT: &str = "qleisli.finite-matrix";
 const DOMAIN: &str = "zeta8-dyadic-v1";
 
-// Exercise the proposed writer with the real Matrix type while the
+// Exercise the proposed codec with the real Matrix type while the
 // production entry points continue to use the reviewed wire.
 #[cfg(test)]
-mod sparse_writer;
+mod sparse;
 
 /// Encode all exact coefficients, including their independent exponents.
 /// This adds no evidence and performs no equation or isometry check.

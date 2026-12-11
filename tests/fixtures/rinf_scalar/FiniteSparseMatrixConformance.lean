@@ -169,12 +169,19 @@ private def oldWire :=
 end QleisliKernel.Protocol.SparseMatrixCodec
 
 
-/-- The same checked-in bytes are required by the Rust writer and read here. -/
+/-- The same checked-in bytes are required by the Rust codec and read here.
+The expected coordinates are independent of the sparse basis conversion. -/
 def main (args : List String) : IO UInt32 := do
   let [path] := args | throw (IO.userError "expected the shared sparse matrix fixture")
   let input ← IO.FS.readFile path
-  let expected : QleisliKernel.Semantics.Exact.Matrix :=
-    ⟨1,2,[QleisliKernel.Protocol.SparseMatrixCodec.boundaryValue,.zero]⟩
-  let (result,left) := (QleisliKernel.Protocol.SparseMatrixCodec.readMatrix input).run 8
+  let coords : List QleisliKernel.Semantics.Exact.Coefficient :=
+    [⟨QleisliKernel.Exact.minNumerator,0⟩,⟨QleisliKernel.Exact.maxNumerator,0⟩,
+      ⟨QleisliKernel.Exact.maxNumerator,126⟩,⟨1,126⟩,⟨-5,125⟩,⟨3,1⟩,⟨0,0⟩]
+  let mixed : List QleisliKernel.Semantics.Exact.Scalar :=
+    coords.flatMap fun b => coords.map fun d =>
+      ⟨⟨QleisliKernel.Exact.maxNumerator,50⟩,b,⟨QleisliKernel.Exact.minNumerator,0⟩,d⟩
+  let entries := QleisliKernel.Protocol.SparseMatrixCodec.boundaryValue :: .zero :: mixed
+  let expected : QleisliKernel.Semantics.Exact.Matrix := ⟨1,entries.length,entries⟩
+  let (result,left) := (QleisliKernel.Protocol.SparseMatrixCodec.readMatrix input).run (4 * entries.length)
   if result.toOption == some expected && left == 0 then return 0
   throw (IO.userError "sparse matrix fixture changed its exact value, shape or work")

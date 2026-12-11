@@ -50,14 +50,15 @@ artifact and independent request.
    alignment across 126 denominator bits, phase boundaries, malformed
    descriptions, exhausted work and refusal of a valid version-1 matrix.
    The fixture is compiled in CI independently of the production reader.
-2. The [Rust candidate writer](../src/interchange/finite_matrix/sparse_writer.rs)
-   encodes the existing exact matrix type using bounded decimal arithmetic
-   and the same phase order. The Rust test emits the
-   [exact boundary fixture](../tests/fixtures/rinf_scalar/sparse-matrix-boundary.json)
-   that the Lean conformance reader interprets in CI. Implement the
-   shared reader and check both sides on the same complete wire. Wire the
-   version into normal entry points only after independent checks and
-   review of the cutover.
+2. The [Rust candidate codec](../src/interchange/finite_matrix/sparse.rs)
+   reads and writes the existing exact matrix type using bounded decimal
+   arithmetic and the same phase order. A single
+   [fixture](../tests/fixtures/rinf_scalar/sparse-matrix-boundary.json) checks
+   51 entries across Rust and Lean, including mixed scales. The expected
+   sparse coefficients were computed with rational arithmetic using
+   `b + d` and `d - b`. Both readers check the work consumed, and the Rust
+   writer must match the fixture byte for byte. Wire the version into normal
+   entry points only after review of the cutover.
 3. On the cutover, remove the old reader, writer and accepted wire selectors.
    Replace the current success fixtures with newly identified candidate
    inputs. Retain an old-wire refusal case and keep historical bytes
