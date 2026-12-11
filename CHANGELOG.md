@@ -6,8 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
-- Prepare the Lean finite matrix reader for the sparse dyadic basis. Exercise
-  exact values whose sparse coordinates require more than a machine word.
+- Check the proposed sparse dyadic matrix wire with a shared Rust and Lean
+  fixture, including exact coefficients wider than a machine word.
   The production matrix wire remains version 1 pending the #458 cutover.
 
 - Use the registered source migrations in two opt-in capacity tests. Preserve

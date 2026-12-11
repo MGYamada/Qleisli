@@ -1577,10 +1577,7 @@ does not show the items below.
   QLV2/QLV1 requests and old replies reject without compatibility retry.
 - The #255 migration requires complete helper, ecosystem, current-evidence and
   CI validation before completion.
-- [#458](https://github.com/MGYamada/Qleisli/issues/458) now tracks
-  retirement of `zeta8-dyadic-v1`. The
-  [cutover plan](../../../release/r3-matrix-wire-cutover.md) describes the
-  candidate format and its implementation stages. The version-1 reader above
-  remains the current wire contract until the cutover.
+- [#458](https://github.com/MGYamada/Qleisli/issues/458) records the
+  plan to retire `zeta8-dyadic-v1`. This chapter specifies the version-1 wire.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

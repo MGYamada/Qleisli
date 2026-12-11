@@ -242,6 +242,7 @@ jobs:
           scalar="tests/fixtures/rinf_scalar/Conformance.lean"
           wide="tests/fixtures/rinf_scalar/WideConformance.lean"
           sparse_matrix="tests/fixtures/rinf_scalar/FiniteSparseMatrixConformance.lean"
+          sparse_matrix_boundary="tests/fixtures/rinf_scalar/sparse-matrix-boundary.json"
           producer="tests/fixtures/source_evidence_v031/Diagnostic.lean"
           fixture="../tests/fixtures/source_evidence_v031"
           product_version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
@@ -258,7 +259,7 @@ jobs:
           esac
           lake env lean -DwarningAsError=true --run "../$scalar"
           lake env lean -DwarningAsError=true --run "../$wide"
-          lake env lean -DautoImplicit=false -DwarningAsError=true "../$sparse_matrix"
+          lake env lean -DautoImplicit=false -DwarningAsError=true --run "../$sparse_matrix" "../$sparse_matrix_boundary"
           lake env lean -DwarningAsError=true --run "../$producer" "$fixture" | cmp - "$fixture/refusal.txt"
         shell: bash
 

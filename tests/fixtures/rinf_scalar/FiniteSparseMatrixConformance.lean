@@ -127,9 +127,11 @@ private def oppositeScale : List Json :=
 
 -- The old finite profile can express all four coordinates. An i128 or
 -- i64 bound on intermediate sparse numerators would refuse this matrix.
-#guard observed oppositeScale ==
-  some [⟨.integer Exact.minNumerator,.integer Exact.minNumerator,
-    .integer Exact.maxNumerator,⟨1,126⟩⟩]
+def boundaryValue : Scalar :=
+  ⟨.integer Exact.minNumerator,.integer Exact.minNumerator,
+    .integer Exact.maxNumerator,⟨1,126⟩⟩
+
+#guard observed oppositeScale == some [boundaryValue]
 
 #guard refusal [one,one] == some .invalid
 #guard refusal [eighth,one] == some .invalid
@@ -165,3 +167,14 @@ private def oldWire :=
 #print axioms readMatrix
 
 end QleisliKernel.Protocol.SparseMatrixCodec
+
+
+/-- The same checked-in bytes are required by the Rust writer and read here. -/
+def main (args : List String) : IO UInt32 := do
+  let [path] := args | throw (IO.userError "expected the shared sparse matrix fixture")
+  let input ← IO.FS.readFile path
+  let expected : QleisliKernel.Semantics.Exact.Matrix :=
+    ⟨1,2,[QleisliKernel.Protocol.SparseMatrixCodec.boundaryValue,.zero]⟩
+  let (result,left) := (QleisliKernel.Protocol.SparseMatrixCodec.readMatrix input).run 8
+  if result.toOption == some expected && left == 0 then return 0
+  throw (IO.userError "sparse matrix fixture changed its exact value, shape or work")
