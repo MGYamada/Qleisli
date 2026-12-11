@@ -51,7 +51,7 @@ language, the Rust compiler, general positivity, or the full quantum soundness
 theorem. The current rule inventory links exact
 declarations, checking evidence and remaining proof obligations.
 
-Lean and Mathlib are pinned to `v4.30.0`; the committed manifest pins their
+Lean and Mathlib are pinned to `v4.35.0`; the committed manifest pins their
 transitive dependencies. Physlib is a [future dependency candidate](#future-physlib-bridge),
 not required by this environment or CI. Reintroduce it with an actual instrument
 bridge, compatible version selection and a separate external audit. With `elan` installed, run:

@@ -14,6 +14,27 @@ development milestones from the scope of their evidence.
   cases in the usual CI jobs. The paired package rehearsal retains the
   compatibility matrix and Intel validation.
 
+- Add the wide R∞ evidence ledger (#823, #339) to
+  `lean-kernel/rinf-scalar.md`. It ties obligations E1 to E16 to their
+  executed definitions, kernel and denotation theorems, tests and CI jobs,
+  and `scripts/check_rinf_ledger.py` resolves every reference, including the full
+  namespace of Lean declarations. The
+  ledger records no approval; D10 and D12 are the maintainer's. Document the
+  `--coefficient-check` mode and its four tags, including the
+  `phase-computation` frame, in the execution-view reference. Test
+  `scripts/check_r3_gate_compatibility.py` against a fake host. Correct the
+  pinned Lean version in `CONSTITUTIONALCI.md`, `CONTRIBUTING.md` and
+  `lean/README.md` to 4.35.0.
+- Record the #823 D4 inputs in each paired-package rehearsal. A new
+  `wide-timings` action runs `scripts/measure_wide_limits.py` on the rehearsed
+  pair. It times the 256 KiB one-term wire, the tag-3 adjoint at its encoding
+  cap `k = 870,718`, and the CLI's escalated control check and adjoint run,
+  each at the limit and one step past it. The at-cap run's complete trace
+  must bind the exact adjoint phase request. The action then records the AC5
+  benchmarks on the rehearsal's pinned GMP. Allow up to 120 seconds per
+  repeated Lean benchmark to complete the Intel AC5 workload. The fixed cases of
+  `scripts/check_wide_phase_cross.py` are committed as goldens in
+  `tests/fixtures/rinf_scalar/wide-goldens.txt`, which the independent Rust codec test and Julia BigInt replay use.
 - Record the maintainer's D7 code review of the GMP FFI binding (#823):
   `rinf-gmp/backend/REVIEW.json` is `approved`. The review found no
   memory-safety defect in the shim, the `unsafe` blocks or the build inputs,

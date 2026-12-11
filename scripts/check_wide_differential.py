@@ -53,10 +53,12 @@ def program(j, k, inverse):
 
 def phase_checks(trace, digest, label):
     """Check the exact inspection request the execution sent, if any."""
-    require(trace.get("format") == "qleisli.verification-trace"
-            and trace.get("success") is True and trace.get("omitted") == 0,
-            "incomplete verification trace")
-    checks = [entry for entry in trace["requests"]
+    requests = trace.get("requests")
+    require(trace.get("format") == "qleisli.verification-trace" and trace.get("version") == 1
+            and trace.get("success") is True and trace.get("omitted") == 0
+            and isinstance(requests, list) and all(isinstance(entry, dict) for entry in requests),
+            f"{label}: incomplete verification trace")
+    checks = [entry for entry in requests
               if entry.get("obligation") == COEFFICIENT_MODE and entry.get("scope") == "inspection"]
     require(len(checks) == int(digest is not None)
             and all(entry.get("request_sha256") == digest and entry.get("decision") == "coefficient-checked"

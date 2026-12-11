@@ -226,6 +226,28 @@ printf 'unreviewed archive' > "$2"
                          'evidence/legacy-compatibility.json', 'uses: actions/upload-artifact@']
                 self.assertEqual(sorted(order, key=text.index), order)
 
+    def test_paired_rehearsals_time_the_wide_limits_and_ac5_on_their_own_pair(self):
+        timings = action('wide-timings')
+        order = ['scripts/measure_wide_limits.py --payload "$WIDE_PAYLOAD"',
+                 "jq -er '.wide_phase.executables.qleisli' \"$WIDE_RECEIPT\"",
+                 'evidence/wide-limit-timings.json',
+                 'QLEISLI_GMP_PREFIX="$WIDE_DIRECTORY/gmp-install"',
+                 'QLEISLI_GMP_RECEIPT="$WIDE_DIRECTORY/evidence/gmp-build.json"',
+                 '--manifest-path research/rinf-scalar-gmp/Cargo.toml', 'research/rinf-scalar-gmp/check.py',
+                 '--repetitions 3000', 'evidence/ac5-benchmark-$run.txt']
+        self.assertEqual(sorted(order, key=timings.index), order)
+        for name, payload in (('linux-paired-rehearsal', 'QLEISLI_LINUX_REHEARSAL }}/stage'),
+                              ('macos-paired-rehearsal', 'QLEISLI_MAC_REHEARSAL }}/matrix')):
+            text = action(name)
+            with self.subTest(name):
+                self.assertEqual(text.count('uses: ./.github/actions/wide-timings'), 1)
+                self.assertIn(payload, text)
+                # After the compatibility matrix, so the timings run on the bytes it checked, and before upload.
+                order = ['evidence/legacy-compatibility.json', 'uses: ./.github/actions/wide-timings',
+                         'uses: actions/upload-artifact@']
+                self.assertEqual(sorted(order, key=text.index), order)
+                self.assertIn('/evidence/', text.split('uses: actions/upload-artifact@')[1])
+
     def test_paired_packages_rehearse_only_on_the_requested_commit(self):
         block = job('paired-package-rehearsal')
         self.assertIn(

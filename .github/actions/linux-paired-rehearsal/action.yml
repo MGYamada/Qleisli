@@ -100,6 +100,11 @@ runs:
           --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
           --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
           > "$work/evidence/legacy-compatibility.json"
+    - uses: ./.github/actions/wide-timings
+      with:
+        directory: ${{ env.QLEISLI_LINUX_REHEARSAL }}
+        payload: ${{ env.QLEISLI_LINUX_REHEARSAL }}/stage
+        receipt: ${{ env.QLEISLI_LINUX_REHEARSAL }}/evidence/rehearsal.json
     - name: Retain development rehearsal evidence
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

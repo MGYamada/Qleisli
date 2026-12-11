@@ -149,11 +149,19 @@ all 14 historical scalar wires, 24 mixed and small sparse operand pairs,
 malformed encodings, and independent capacity refusals. Rust unit tests
 check promotion, demotion and refusal before allocating wide integers.
 
-## Local benchmarks
+## Benchmarks
 
-The timing table records the median nanoseconds per operation across three
-runs of 3,000 repetitions on Apple Silicon with macOS 27.2.1. The word
-baseline uses Qleisli's original Rust word path. Both Rust variants use
+The paired-package rehearsal records these benchmarks on every host's
+pinned GMP build, three runs of 3,000 repetitions each, in the
+`ac5-benchmark-*.txt` files of its evidence. The
+[wide timings action](../../.github/actions/wide-timings/action.yml) runs the
+commands above against the GMP that the rehearsed pair links.
+
+The timing table below predates the pinned GMP configuration of
+[`build_pinned_gmp.py`](../../scripts/build_pinned_gmp.py), and the hosted
+records replace it for #823. It records the median nanoseconds per
+operation across three runs of 3,000 repetitions on Apple Silicon with
+macOS 27.2.1. The word baseline uses Qleisli's original Rust word path. Both Rust variants use
 Rust 1.99.1. The hybrid uses the verified GMP 6.3.0 archive. The independent
 reference uses Lean 4.35.0 and `leanc -O2`. The small multiplication uses
 24 terms in each operand. The mixed inputs include keys on both sides of
