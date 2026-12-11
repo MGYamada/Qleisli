@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HEADER = b"rinfty-sparse-v1\n1\n"
 MAX_EXPONENT = 1_000_000
 MAX_WIRE_BYTES = 256 * 1024
+LEAN_MEASUREMENT_TIMEOUT_SECONDS = 120
 
 
 def expected(numerator, exponent, negative=False):
@@ -30,8 +31,8 @@ def expected(numerator, exponent, negative=False):
     return HEADER + f"{remainder} {exponent if remainder else 0} {coefficient} 0\n".encode()
 
 
-def run(path, args, data=None, *, error=None):
-    result = subprocess.run([str(path), *args], input=data, capture_output=True, timeout=15)
+def run(path, args, data=None, *, error=None, timeout=15):
+    result = subprocess.run([str(path), *args], input=data, capture_output=True, timeout=timeout)
     if error is None:
         if result.returncode or result.stderr:
             raise RuntimeError(f"{path.name} {args[0]} failed: {result.stderr.decode(errors='replace')}")
@@ -311,7 +312,8 @@ def benchmark(rust_benchmark, lean, scratch, rounds, *, heap=None):
             "conjugate": ["conjugate", str(selected_left)],
         }.get(operation, [operation, str(selected_left), str(paths[1])])
         require_equal(run(lean, reference_args), wire, f"Lean {label} canonical output")
-        data = run(lean, ["measure", operation, str(selected_left), str(paths[1]), str(rounds)])
+        data = run(lean, ["measure", operation, str(selected_left), str(paths[1]), str(rounds)],
+                   timeout=LEAN_MEASUREMENT_TIMEOUT_SECONDS)
         nanos, total_bytes = map(int, data.split())
         require_equal(total_bytes, len(wire) * rounds, f"Lean {label} byte count")
         print(f"{label}/lean {nanos} ns/op; {len(wire)} output bytes")

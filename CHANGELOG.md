@@ -21,7 +21,8 @@ development milestones from the scope of their evidence.
   pair. It times the 256 KiB one-term wire, the tag-3 adjoint at its encoding
   cap `k = 870,718`, and the CLI's escalated control check and adjoint run,
   each at the limit and one step past it. The action then records the AC5
-  benchmarks on the rehearsal's pinned GMP. The fixed cases of
+  benchmarks on the rehearsal's pinned GMP. Allow up to 120 seconds per
+  repeated Lean benchmark to complete the Intel AC5 workload. The fixed cases of
   `scripts/check_wide_phase_cross.py` are committed as goldens in
   `tests/fixtures/rinf_scalar/wide-goldens.txt`, which the wide lanes bind to
   the Rust codec and the Julia BigInt reference replays.
