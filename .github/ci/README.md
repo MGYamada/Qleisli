@@ -338,14 +338,26 @@ sources, counterexamples and changed-result evidence instead of copying complete
 logs or source inventories for each toolchain. Consolidating another historical
 group requires checking its current consumers and exact original inventory.
 
-The two maintained current inventory/coverage views use only their explicit
-`.json.xz` paths through `scripts/current_metadata.py`: one CRC64 XZ stream,
-16 MiB stored/decoded limits, 64 MiB decoder memory, and deterministic preset 6
-with a 4 MiB writer dictionary. Plain/gzip siblings and other codecs reject.
-Immutable-Git reference inspection reads the exact selected XZ blob. It refuses
-a historical gzip current-view HEAD explicitly, rather than omitting decoded
+The two maintained current inventory/coverage views are plain UTF-8 JSON at
+`tests/fixtures/verification_v022/inventory.json` and
+`tests/fixtures/verification_v029/coverage.json`, read and written only through
+`scripts/current_metadata.py`. Each value has exactly one accepted text: one
+entry per line, nested containers compact up to 480 UTF-8 bytes, inventory
+source rows on one line and sorted by path, and both inventory `pinned_files`
+tables sorted by key. Readers refuse any other bytes, more than 16 MiB, links
+and retired `.json.gz`/`.json.xz` siblings; `python3 scripts/current_metadata.py
+--write` rewrites a hand edit canonically. Inventory re-pins of rows at least
+one line apart merge in Git. The coverage `surface_sha256` line still conflicts
+when two changes both alter the surface identity, which includes the full
+digest of every non-Rust source and every Rust source without public functions.
+Only these two views are text: the other compressed fixtures stay compressed
+under the fixture budget.
+Immutable-Git reference inspection reads the exact selected blob. It refuses
+a historical compressed current-view HEAD explicitly, rather than omitting its
 fixture edges; its matching historical checker remains in Git. Base comparisons
-still use path-only trees. No historical metadata or proof result is rewritten.
+still use path-only trees. No historical metadata or proof result is rewritten:
+released records keep the old paths and digests, and Markdown under `release/`
+may keep linking a retired XZ path while its successor exists.
 
 Fixture retention separates live test inputs/expected outputs and their source
 maps from historical validation/provenance. Keep authoring first sources and

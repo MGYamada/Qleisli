@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Store the VM-22 inventory and VM-29 coverage views as canonical
+  line-oriented JSON (`inventory.json`, `coverage.json`) instead of XZ, so
+  independent inventory re-pins merge in Git and review diffs are readable.
+  Readers accept only the canonical text; `current_metadata.py --write`
+  rewrites a hand edit. Sorting the source rows by path moved six `rinf-gmp/`
+  rows and rebound `surface_sha256` once; every other decoded value is
+  unchanged. Released records keep the old paths and digests, and every other
+  compressed fixture stays compressed (#1075).
 - Add the opt-in `wide-rinf-gmp` feature to the compiler manifest. It selects
   `packaged-kernel` and path-depends on `qleisli-rinf-gmp`; the default build
   resolves no GMP crate and its dependency versions are unchanged. The staged

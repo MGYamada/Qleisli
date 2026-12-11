@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from check_docs import rust_code
-from current_metadata import INVENTORY, read_json
+from current_metadata import INVENTORY, order_error, read_json
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKETS = {'VM-23', 'VM-24', 'VM-25', 'VM-26', 'VM-27', 'VM-28', 'VM-29'}
@@ -565,6 +565,10 @@ def check(root=ROOT, data=None):
         check_language_primitives(root)
         if data is None:
             data = read_json(root, INVENTORY)
+        # Sorted rows keep independent additions apart in the text view.
+        order = order_error(INVENTORY, data)
+        if order:
+            raise ValueError('noncanonical inventory order: ' + order)
         expected = {'format','version','packet','release','authority','groups','enums','sources','boundaries','capacities','corpus','native_packaging','comparison'}
         if set(data) != expected or data['format'] != 'qleisli.verification-inventory' or data['version'] != 1 or data['packet'] != 'VM-22':
             raise ValueError('unknown inventory format/fields')
