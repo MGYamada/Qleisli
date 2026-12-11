@@ -304,8 +304,10 @@ class ReleaseMaintenance(unittest.TestCase):
             self.assertEqual(release.main(args + ['--write']), 0)
         self.assertEqual(json.loads(report.read_text())['coverage_update'], first_plan)
         expected = json.loads(original)
-        self.assertEqual(set(first_plan), {'path', 'before_version', 'after_version'})
+        self.assertEqual(first_plan['version_only_rebound_rows'], ['group:python'])
         expected['validation']['current_development']['version'] = '0.2.9'
+        updated_inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        bind_rows(expected, updated_inventory, ['group:python'])
         self.assertEqual(current_metadata.read_json(self.root, release.COVERAGE), expected)
         self.assertEqual(release.main(args), 0)
         self.assertNotIn('coverage_update', json.loads(report.read_text()))
@@ -322,8 +324,7 @@ class ReleaseMaintenance(unittest.TestCase):
                          'review VM29 coverage before synchronizing the product version: group:python')
         self.assertEqual({path: path.read_bytes() for path in before}, before)
 
-    def test_a_reviewed_implementation_edit_needs_no_coverage_rebind(self):
-        # Implementation bytes are bound by the reviewed VM22 re-pin, not by VM29.
+    def test_unscanned_source_edit_needs_coverage_review_before_version_update(self):
         runtime = 'python/qleisli/__init__.py'
         self.write(runtime, '__version__ = "0.2.8"\nraise RuntimeError("changed behavior")\n')
         coverage = current_metadata.read_json(self.root, release.COVERAGE)
@@ -332,9 +333,24 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual(release.main(args), 1)
         self.assertIn('--review-source', json.loads(report.read_text())['error'])
         with patch.object(release, 'command'):
-            self.assertEqual(release.main(args + ['--review-source', runtime]), 0)
-        coverage['validation']['current_development']['version'] = '0.2.9'
+            self.assertEqual(release.main(args + ['--review-source', runtime]), 1)
+        self.assertIn('review VM29 coverage before synchronizing the product version: group:python',
+                      json.loads(report.read_text())['error'])
         self.assertEqual(current_metadata.read_json(self.root, release.COVERAGE), coverage)
+        self.assertIn('0.2.8', (self.root / 'Cargo.toml').read_text())
+
+        # Review and pin the source and coverage at the current version first.
+        same_version = ['--root', str(self.root), '--report', str(report), '--write', '--review-source', runtime]
+        with patch.object(release, 'command'):
+            self.assertEqual(release.main(same_version), 0)
+        inventory = current_metadata.read_json(self.root, release.INVENTORY)
+        self.assertEqual(release.stale_rows(coverage, inventory), ['group:python'])
+        bind_rows(coverage, inventory, ['group:python'])
+        current_metadata.write_json(self.root, release.COVERAGE, coverage)
+        with patch.object(release, 'command'):
+            self.assertEqual(release.main(args), 0)
+        self.assertEqual(release.stale_rows(current_metadata.read_json(self.root, release.COVERAGE),
+                                           current_metadata.read_json(self.root, release.INVENTORY)), [])
 
 
     def test_write_keeps_rows_and_member_order_in_canonical_text_and_report_format(self):

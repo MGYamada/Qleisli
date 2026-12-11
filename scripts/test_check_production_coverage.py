@@ -707,16 +707,27 @@ class ProductionCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unreviewed public boundary route'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
 
-    def test_implementation_bytes_alone_never_unbind_a_row(self):
-        # The VM22 re-pin binds implementation bytes and needs a reviewed source.
+    def test_implementation_bytes_alone_keep_described_rust_surfaces_bound(self):
         for source in self.inventory['sources']:
-            source['sha256'] = '0' * 64
+            if source['surface'] and source['surface']['functions']:
+                source['sha256'] = '0' * 64
         self.assertEqual(coverage.stale_rows(self.data, self.inventory), [])
         coverage.check(coverage.ROOT, self.data, self.inventory)
         self.assertNotIn('surface_sha256', self.data)
         self.data['surface_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'per row'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
+
+    def test_an_undescribed_interface_is_bound_to_its_source_digest(self):
+        for suffix in ('.lean', '.py', '.qli', '.rs'):
+            inventory = copy.deepcopy(self.inventory)
+            row = next(row for row in inventory['sources'] if row['path'].endswith(suffix)
+                       and (not row['surface'] or not row['surface']['functions']))
+            row['sha256'] = '0' * 64
+            with self.subTest(path=row['path']):
+                self.assertEqual(coverage.stale_rows(self.data, inventory), [f'group:{row["group"]}'])
+                with self.assertRaisesRegex(ValueError, 'surface changed; review VM29 coverage rows'):
+                    coverage.check(coverage.ROOT, self.data, inventory)
 
     def test_a_structural_change_unbinds_only_the_rows_it_belongs_to(self):
         sources = {row['path']: row for row in self.inventory['sources']}

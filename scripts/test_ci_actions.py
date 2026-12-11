@@ -182,11 +182,19 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('--checker-output "$work/stage/bin/qleisli-kernel"', steps)
         self.assertIn('--cli-output "$work/stage/bin/qleisli"', steps)
         self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', steps)
+        ac5 = steps.split('Run the AC5 measurements with the package pair\'s GMP', 1)[1]
+        self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', ac5)
+        self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc" -O2 -v', ac5)
+        self.assertIn('tee "$work/evidence/ac5-reference-link.log"', ac5)
 
     def test_ordinary_ci_checks_wide_execution_and_the_gmp_crates(self):
         rust = job('check-rust')
         self.assertLess(rust.index('uses: ./.github/actions/pinned-gmp'), rust.index('name: Lint and test the GMP crates'))
         self.assertIn('--features qleisli-rinf-gmp/allocation-counts', rust)
+        valgrind = rust.split('name: Run the GMP crate tests under Valgrind', 1)[1]
+        self.assertIn('CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: valgrind', valgrind)
+        self.assertIn('--error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite', valgrind)
+        self.assertIn('test --locked --manifest-path rinf-gmp/Cargo.toml --workspace --lib', valgrind)
         self.assertIn('cargo +1.85.0 test --locked --manifest-path rinf-gmp/Cargo.toml --workspace',
                       job('check-rust-msrv'))
 
@@ -194,7 +202,10 @@ printf 'unreviewed archive' > "$2"
         order = ['uses: ./.github/actions/pinned-gmp', 'uses: ./.github/actions/native-runtime',
                  'cargo +1.99.1 build --locked --bin qleisli',
                  'scripts/check_wide_differential.py --source-cli target/debug/qleisli --checker "$QLEISLI_KERNEL"',
-                 'Audit maintained source with the verified support package']
+                 '--example wire_tool --target-dir "$crates"',
+                 'scripts/check_wide_phase_cross.py --tool "$crates/debug/examples/wire_tool"',
+                 'Audit maintained source with the verified support package',
+                 '${{ runner.temp }}/native-runtime/wide-phase-cross.json']
         self.assertEqual(sorted(order, key=native.index), order)
 
     def test_only_a_pinned_tag_build_is_cached_by_its_digest(self):

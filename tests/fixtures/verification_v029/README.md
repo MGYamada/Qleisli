@@ -10,16 +10,18 @@ same codec; there is no legacy-path fallback.
 Each coverage row binds its own `surface_sha256` (format version 3). A group
 row binds its VM22 group record and, for that group, each source's path and
 Rust public surface, its constructors, and the capacities whose source it
-holds. A boundary row binds its VM22 boundary record. Implementation bytes are
-not bound here: the VM22 re-pin binds them and needs a reviewed source. So an
-implementation edit changes no coverage row, and a structural change marks
-only the rows it belongs to. After reviewing such a row, bind it with
+holds. The row also binds the full source digest when VM22 has no Rust public
+function signatures for the file. This accounts for Lean, Python, QLI and
+other interfaces outside the signature scanner. The VM22 re-pin still binds
+all implementation bytes. A boundary row binds its VM22 boundary record.
+A changed binding marks only the affected rows. After reviewing a row, bind it with
 `python3 scripts/check_production_coverage.py --rebind group:ID` (or
 `boundary:ID`); the command refuses a row that is unknown or already bound,
-and synchronizing the product version never binds one. Two changes conflict
-here only when both change the structure of the same row. Version 2 bound one
-digest of the whole surface, including the full digest of every non-Rust
-source and of every Rust source without public functions.
+and review each affected source and coverage row at the current version. The
+version synchronizer rebinds only rows affected by its own exact version-only
+edits, after verifying the other bindings. Two changes conflict here only when
+both change the binding of the same row. Version 2 used one digest for the whole
+inventory.
 Historical reports, original snapshots, released records and their old
 path/hash mentions remain byte-identical. The prior views remain in Git: gzip at
 [871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v029)

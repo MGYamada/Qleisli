@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tomllib
 
-from check_production_coverage import stale_rows
+from check_production_coverage import bind_rows, stale_rows
 from check_verification_inventory import INVENTORY, checking_source_paths, public_surface
 from current_metadata import COVERAGE, read_json, write_json as write_metadata_json
 
@@ -206,7 +206,7 @@ def inventory_plan(root, replacements, reviewed, *, base=None):
     return data, rows
 
 
-def coverage_plan(root, version, inventory):
+def coverage_plan(root, version, inventory, review):
     coverage = read_json(root, COVERAGE)
     if coverage['format'] != 'qleisli.vm29-coverage' or coverage['version'] != 3:
         raise ValueError('unknown VM29 coverage format')
@@ -214,16 +214,24 @@ def coverage_plan(root, version, inventory):
     old_version = development['version']
     if old_version == version:
         return None, None
-    # Synchronizing the version never binds a coverage row: each changed
-    # public structure needs its own review (check_production_coverage.py --rebind).
-    stale = stale_rows(coverage, inventory)
+    # First validate the proposed inventory with exact version-only changes
+    # rolled back. Any other changed binding still needs an explicit VM29 review.
+    before = {row['path']: row['before_sha256'] for row in review if row['classification'] == 'version-only'}
+    baseline_sources = [dict(source, sha256=before.get(source['path'], source['sha256']))
+                        for source in inventory['sources']]
+    stale = stale_rows(coverage, dict(inventory, sources=baseline_sources))
     if stale:
         raise ValueError('review VM29 coverage before synchronizing the product version: ' + ', '.join(stale))
     if development['status'] != 'unpublished' or not re.fullmatch(PRODUCT_VERSION, old_version):
         raise ValueError('expected a valid unpublished product version in VM29 coverage')
 
     development['version'] = version
-    return coverage, dict(path=COVERAGE, before_version=old_version, after_version=version)
+    rebound = stale_rows(coverage, inventory)
+    bind_rows(coverage, inventory, rebound)
+    update = dict(path=COVERAGE, before_version=old_version, after_version=version)
+    if rebound:
+        update['version_only_rebound_rows'] = rebound
+    return coverage, update
 
 
 def command(argv, root, report):
@@ -265,7 +273,7 @@ def main(argv=None):
         }]
         if structural:
             raise ValueError('edit/review the source inventory explicitly: ' + ', '.join(structural))
-        coverage, coverage_update = coverage_plan(root, version, inventory)
+        coverage, coverage_update = coverage_plan(root, version, inventory, review)
         if coverage_update:
             report['coverage_update'] = coverage_update
         if args.refresh_registry and not args.write:

@@ -189,7 +189,8 @@ runs:
           export PATH="$toolchain/bin:$PATH"
           "$toolchain/bin/lake" env "$toolchain/bin/lean" -DwarningAsError=true \
             --root=../research/rinf-scalar-gmp -c "$ac5/Reference.c" ../research/rinf-scalar-gmp/Reference.lean
-          "$toolchain/bin/lake" env "$toolchain/bin/leanc" -O2 -o "$ac5/phase-reference" "$ac5/Reference.c")
+          "$toolchain/bin/lake" env "$toolchain/bin/leanc" -O2 -v -o "$ac5/phase-reference" "$ac5/Reference.c" \
+            2>&1 | tee "$work/evidence/ac5-reference-link.log")
         for round in 1 2 3; do
           python3 research/rinf-scalar-gmp/check.py --rust "$ac5/target/release/phase_pilot" \
             --lean "$ac5/phase-reference" --benchmark "$ac5/target/release/examples/benchmark" \

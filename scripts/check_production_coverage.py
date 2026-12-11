@@ -2576,10 +2576,11 @@ ROW_SECTIONS = (('group', 'groups'), ('boundary', 'boundaries'))
 def surface_bindings(inventory):
     """The reviewed public structure behind each coverage row, by `group:ID` or `boundary:ID`.
 
-    A group row binds its VM22 group record, the path and Rust public surface of
-    each of its sources, its constructors and the capacities whose source it
-    holds. A boundary row binds its VM22 boundary record. Implementation bytes
-    are not bound here: the VM22 re-pin binds them, and needs a reviewed source.
+    A group row binds its VM22 group record, its sources, its constructors and
+    the capacities whose source it holds. Each source binds its path and Rust
+    public surface, plus its full digest when the inventory cannot describe
+    its interface with Rust function signatures. A boundary row binds its VM22
+    boundary record.
     """
     groups = {group['id']: dict(group=group, sources=[], constructors=[], capacities=[])
               for group in inventory['groups']}
@@ -2594,7 +2595,10 @@ def surface_bindings(inventory):
     source_groups = {}
     for row in inventory['sources']:
         source_groups[row['path']] = row['group']
-        member(row['group'])['sources'].append(dict(path=row['path'], surface=row['surface']))
+        source = dict(path=row['path'], surface=row['surface'])
+        if not row['surface'] or not row['surface']['functions']:
+            source['sha256'] = row['sha256']
+        member(row['group'])['sources'].append(source)
     for enum in inventory['enums']:
         for tag, constructor in enum['members'].items():
             member(constructor['group'])['constructors'].append(

@@ -9,6 +9,7 @@ import re
 from typing import NamedTuple
 
 from check_book import BookHTMLParser, URLBase, resolve_local
+from check_docs import rust_code
 from check_release_ready import require
 
 API_CHAPTER = "reference/api-reference.html"
@@ -143,6 +144,23 @@ def record_citations(site, native, prefix):
     }
 
 
+def reexport_declares(source_lines, line, name):
+    """Check the leaf name of the public import starting at the linked line."""
+    if not re.match(r"\s*pub\b", source_lines[line]):
+        return False
+    number = int(line[1:])
+    parts = []
+    while (text := source_lines.get(f"L{number}")) is not None:
+        before, separator, _ = text.partition(";")
+        parts.append(before)
+        if separator:
+            declaration = re.fullmatch(r"\s*pub\s+use\s+([\w\s:{},]+)", "\n".join(parts))
+            return declaration is not None and re.search(
+                rf"(?<!\w){re.escape(name)}\s*(?=[,}}]|$)", declaration[1]) is not None
+        number += 1
+    return False
+
+
 def declaration_navigation(site, native, records, prefix):
     """Check the source line and verification record links of every documented declaration."""
     modules, sources, proof = native / MODULES, native / SOURCES, native / EVIDENCE
@@ -167,12 +185,20 @@ def declaration_navigation(site, native, records, prefix):
                         f"{name} reexport must link to its original declaration")
                 originals[name, module] = resolved[0]
             pending[anchor] = kind, name, listed[0][1], cited
-        lines = elements(source, "span", {line for _, _, line, _ in pending.values()})
+        needed = {line for _, _, line, _ in pending.values()}
+        has_reexports = any(kind == "reexport" for kind, _, _, _ in pending.values())
+        if has_reexports:
+            needed.update(filter(SOURCE_LINE.fullmatch, tagged_ids(source, "span")))
+        lines = {line: text for line, (_, text) in elements(source, "span", needed).items()}
+        if has_reexports:
+            # The source spans follow document order. Keep line breaks when masking
+            # comments and literals so the original link still identifies its line.
+            code = dict(zip(lines, rust_code("\n".join(lines.values())).split("\n"), strict=True))
         for anchor, (kind, name, line, cited) in pending.items():
-            text = lines[line][1]
-            pattern = (rf"\s*pub\s+use\s[^;]*(?<!\w){re.escape(name)}(?!\w)" if kind == "reexport"
-                       else rf"\s*pub\s+(?:[a-z]+\s+)*fn\s+{re.escape(name)}\s*[\[(]")
-            require(re.match(pattern, text) is not None, f"{name} source link must land on its declaration")
+            text = lines[line]
+            matches = (reexport_declares(code, line, name) if kind == "reexport"
+                       else re.match(rf"\s*pub\s+(?:[a-z]+\s+)*fn\s+{re.escape(name)}\s*[\[(]", text))
+            require(matches, f"{name} source link must land on its declaration")
             declarations[module, anchor] = Declaration(kind, name, text, cited)
     require(declarations, "native stdlib reference documents no declarations")
     for (name, _), original in originals.items():

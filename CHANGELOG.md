@@ -15,6 +15,11 @@ development milestones from the scope of their evidence.
   GMP as the package. The Lean conformance fixture checks direct wide membership
   on both sides of the word limit.
 
+- Bind source digests to their VM-29 groups when the VM-22 Rust signature
+  inventory cannot describe the interface. Follow native stdlib reexport
+  source links through complete multiline import declarations.
+- Run the Rust–Lean wide codec comparison and GMP Valgrind tests in ordinary CI.
+
 - Include wide R∞ phase support in the ordinary Qleisli CLI. The source and
   packaged builds use one execution path and submit wide adjoints to the
   checker that accepted the program. The packaged build still binds its

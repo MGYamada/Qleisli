@@ -125,6 +125,15 @@ jobs:
           cargo +1.99.1 fmt --manifest-path rinf-gmp/Cargo.toml --all --check
           cargo +1.99.1 clippy "${crates[@]}" --all-targets --features qleisli-rinf-gmp/allocation-counts -- -D warnings
           cargo +1.99.1 test "${crates[@]}" --features qleisli-rinf-gmp/allocation-counts
+      - name: Run the GMP crate tests under Valgrind
+        shell: bash
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: valgrind --quiet --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind
+          cargo +1.99.1 test --locked --manifest-path rinf-gmp/Cargo.toml --workspace --lib \
+            --features qleisli-rinf-gmp/allocation-counts
 
   check-rust-msrv:
     name: rust-msrv
@@ -302,6 +311,14 @@ jobs:
           cargo +1.99.1 build --locked --bin qleisli
           python3 scripts/check_wide_differential.py --source-cli target/debug/qleisli --checker "$QLEISLI_KERNEL" \
             > "$RUNNER_TEMP/native-runtime/phase-execution.json"
+      - name: Cross-check the wide codec against exact arithmetic and the native checker
+        shell: bash
+        run: |
+          crates="$RUNNER_TEMP/native-runtime/wide-codec"
+          cargo +1.99.1 build --locked --manifest-path rinf-gmp/Cargo.toml -p qleisli-rinf-gmp \
+            --example wire_tool --target-dir "$crates"
+          python3 scripts/check_wide_phase_cross.py --tool "$crates/debug/examples/wire_tool" \
+            --checker "$QLEISLI_KERNEL" > "$RUNNER_TEMP/native-runtime/wide-phase-cross.json"
       - name: Audit maintained source with the verified support package
         shell: bash
         run: |
@@ -320,6 +337,7 @@ jobs:
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
             ${{ runner.temp }}/native-runtime/phase-execution.json
+            ${{ runner.temp }}/native-runtime/wide-phase-cross.json
           if-no-files-found: error
 
   deploy-pages:

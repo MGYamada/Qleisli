@@ -13,14 +13,14 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
 | distribution | Exact PR and fixture budgets, preflight regressions, constitutional continuity, schema and guarantee identities, package inventory and policy | 9 |
-| rust | Rust 1.99.1 formatting, Clippy, library, parser and GMP crate tests | 10 |
+| rust | Rust 1.99.1 formatting, Clippy, library and parser tests, and GMP crate tests under Valgrind | 10 |
 | rust-msrv | Rust 1.85.0 library and binary check, GMP crate tests | 6 |
 | macos-source | Rust 1.85.0 descriptor-relative source tests | 7 |
 | interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook build and link checks | 5 |
-| check-qleisli | Same-run native checker, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
+| check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
 
 The Rust and maintained-source jobs build the same compiler against the
 pinned native GMP archive. See the [source build setup](../../docs/src/learn/install.md#build-from-source)
@@ -63,7 +63,9 @@ checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
 Rust tests against that checker through `scripts/run_kernel_tests.py`, which
 fails on a conditional native skip or when no test passes. The ordinary CLI
 also runs the phase cases on both sides of the word boundary and records the
-exact native requests for R∞ forward and adjoint phases. The audit checks
+exact native requests for R∞ forward and adjoint phases. The job also compares
+the Rust/GMP codec with exact rational results and the same native checker,
+then retains `wide-phase-cross.json`. The audit checks
 the saved native build report against the exact checkout, reviewed commands
 and selected checker bytes. It packages
 `qleisli-tooling` from the same Git tree and verifies
