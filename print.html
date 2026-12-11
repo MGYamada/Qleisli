@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a2580b3d.js";
+            window.path_to_searchindex_js = "searchindex-74def5c6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-7c4c0a5e.js"></script>
@@ -20404,6 +20404,12 @@ arguments <code>j</code> and <code>k</code> are exact dyadic arguments.</p>
 concrete adapter. <a href="#status-and-limits-18">Status and limits</a> gives them.</li>
 <li><code>phase</code> is a relative phase on a Bit. It is distinct from a scalar.</li>
 </ul>
+<p>Project <code>check</code> and <code>run</code> use the finite Raw phase profile, which admits
+multiples of one eighth under both coefficient paradigms. For finer dyadic
+phases, select the entry and its modules with <code>--entry=MODULE::FUNCTION</code> and
+<code>--module=NAME=PATH</code>, then pass <code>--ir-profile=hierarchy --paradigm=R_infty</code>.
+For example, this route supports <code>std::transform::qft[4]</code>, whose phases include
+sixteenths.</p>
 <h3 id="global_phase_eighth-1"><a class="header" href="#global_phase_eighth-1"><code>global_phase_eighth</code></a></h3>
 <p>Let <code>ζ = exp(i*pi/4)</code>. <code>global_phase_eighth</code> multiplies the state of one owner
 by the scalar ζ. Its action is <code>ζ I_A</code>.</p>
