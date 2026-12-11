@@ -150,6 +150,13 @@ impl Checker<'_, '_> {
                 // Check against the current lexical state. A reference to a
                 // parent reserved by any earlier access must remain unavailable.
                 let ty = self.expr(expression, scope, None)?;
+                if ty.linear() {
+                    return Err(SourceError::new(
+                        "type",
+                        expression.span,
+                        "quantum access calls return Unit and cannot take an owned quantum argument; mark each quantum owner with `excl` or `ctrl` as required by the callee, or use an ordinary owning call",
+                    ));
+                }
                 let expected = if !control
                     && matches!(ty.kind, Kind::Bit)
                     && matches!(&expression.kind, ExprKind::Name(name) if self.local(name).is_some())

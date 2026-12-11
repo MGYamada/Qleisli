@@ -1,0 +1,32 @@
+{
+  "command": [
+    "qleisli",
+    "check",
+    ".",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-11T16:12:09+00:00",
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "invalid_ir",
+        "severity": "error",
+        "message": "contract: Lean native checker rejected the artifact/request; no fallback while checking main::reflect_zero",
+        "primary": {
+          "path": "main.qli",
+          "start": 242,
+          "end": 347,
+          "line": 9,
+          "column": 1
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

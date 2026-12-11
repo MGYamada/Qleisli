@@ -52,6 +52,8 @@ source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; -
   Packaged builds select their bundled native Lean verifier automatically.
   Source builds select an audited verifier with --lean-kernel=PATH or QLEISLI_KERNEL.
   --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).
+  Project checks and execution use the finite Raw phase profile, in multiples of one eighth.
+  For finer dyadic phases use --entry with --ir-profile=hierarchy and --paradigm=R_infty.
   --qrate selects the explicit [source].root in the selected directory's Qlirgo.toml.
   Byte limits are positive decimal integers; defaults: 1048576/file, 16777216/project.
   Bounded projects allow max(64, project byte limit / 1024) directory entries.

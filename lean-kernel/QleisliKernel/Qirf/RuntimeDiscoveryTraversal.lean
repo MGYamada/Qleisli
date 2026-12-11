@@ -262,6 +262,29 @@ private def assembleBody {artifact owner name} (mode : OperationMode artifact) (
         events.after eventPlans exhausted)
     | _,_ => none
 
+private def readoutAssemblyError {sources owner}
+    (event : SourceRuntimeContext.RegisterEvent sources owner) : Error :=
+  let span := event.call.calleeToken.span
+  .readoutAssembly owner span.startByte span.endByte
+
+private def positionError {sources owner}
+    (events : List (SourceRuntimeContext.Event sources owner)) (offsets : List Nat) : Error :=
+  let first : Nat → List (SourceRuntimeContext.Event sources owner) → List Nat → Error :=
+    Nat.rec (fun _ _ => .request) fun _ next events offsets =>
+      match events, offsets with
+      | event :: rest, offset :: remaining =>
+        if event.offset == offset then next rest remaining
+        else match event with
+          | .registerPrimitive register =>
+            if register.kind == .prependBit && !(offsets.contains event.offset) then
+              readoutAssemblyError register
+            else .request
+          | _ => .request
+      | .registerPrimitive register :: _, [] =>
+        if register.kind == .prependBit then readoutAssemblyError register else .request
+      | _, _ => .request
+  first (events.length+1) events offsets
+
 def traverse (artifact : Artifact) (mode : OperationMode artifact) : Nat → {owner name : String} →
     (scope : Scope artifact owner name) → (request : Context) → WorkM (BodyResult mode scope request) :=
   Nat.rec (fun {_ _} _ _ => throw .limit)
@@ -485,6 +508,7 @@ def traverse (artifact : Artifact) (mode : OperationMode artifact) : Nat → {ow
                 | original => exact some (.workspace prepared)
               return ⟨before,⟨prepared.rows,[]⟩,[],data⟩
             | .registerPrimitive event => do
+              if event.kind == .prependBit then throw (readoutAssemblyError event)
               guard (event.kind == .takeBit || event.kind == .putBit) .request
               let data : scope.EventData mode.preparation (.registerPrimitive event) position before before := by
                 cases scope with
@@ -560,7 +584,7 @@ def traverse (artifact : Artifact) (mode : OperationMode artifact) : Nat → {ow
           let initial : Discovery := ⟨signature.sourceRows ++ scope.staticRows,[]⟩
           return ⟨initial.append (prefixResult.discovery.append checked.discovery),prefixResult.receipts ++ checked.receipts,data⟩
         else throw .request
-      else throw .request)
+      else throw (positionError events (request.positions.map (·.offset))))
 
 /-- Existing metadata callers keep their exact signature and source view. -/
 def traverseUsing (artifact : Artifact) (operationMode : OperationMode artifact) (fuel : Nat) {owner name : String}

@@ -249,6 +249,13 @@ Rules:
   concrete adapter. [Status and limits](#status-and-limits) gives them.
 - `phase` is a relative phase on a Bit. It is distinct from a scalar.
 
+Project `check` and `run` use the finite Raw phase profile, which admits
+multiples of one eighth under both coefficient paradigms. For finer dyadic
+phases, select the entry and its modules with `--entry=MODULE::FUNCTION` and
+`--module=NAME=PATH`, then pass `--ir-profile=hierarchy --paradigm=R_infty`.
+For example, this route supports `std::transform::qft[4]`, whose phases include
+sixteenths.
+
 ### `global_phase_eighth`
 
 Let `ζ = exp(i*pi/4)`. `global_phase_eighth` multiplies the state of one owner

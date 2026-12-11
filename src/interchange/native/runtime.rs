@@ -73,6 +73,27 @@ fn response_with_work(
         work: work_limit,
         source_subject,
     } = invocation;
+    let exact_limit = match bytes {
+        b"qleisli.native-result 3\nerror\nlimit\nexact_work\n" => {
+            Some("native exact matrix work budget exhausted")
+        }
+        b"qleisli.native-result 3\nerror\nlimit\nexact_capacity\n" => {
+            Some("native exact arithmetic exceeded its coefficient capacity")
+        }
+        _ => None,
+    };
+    if let Some(message) = exact_limit {
+        if mode.base != Mode::QmatchSourceV5 || scope != Scope::Execution || !requested {
+            return Err(Error::format(
+                "native exact limit disagrees with the invocation",
+            ));
+        }
+        return Ok(Err(Rejection {
+            code: "limit",
+            diagnostic: Error::limit(message),
+            locator: None,
+        }));
+    }
     if let Some(locator) = Locator::read(bytes)? {
         let code = locator.code();
         if !carries_source_evidence(mode.base)
@@ -91,6 +112,9 @@ fn response_with_work(
         };
         refusal.locator = match (refusal.locator.take(), source_subject) {
             (Some(locator), Some((artifact, request))) if locator.matches(artifact, request)? => {
+                if let Some(diagnostic) = locator.diagnostic(artifact) {
+                    refusal.diagnostic = diagnostic;
+                }
                 Some(locator)
             }
             _ => None,
@@ -289,6 +313,40 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn qmatch_exact_limit_replies_keep_the_original_reason() {
+        for (reason, expected) in [
+            ("exact_work", "native exact matrix work budget exhausted"),
+            (
+                "exact_capacity",
+                "native exact arithmetic exceeded its coefficient capacity",
+            ),
+        ] {
+            let reply = format!("qleisli.native-result 3\nerror\nlimit\n{reason}\n");
+            let rejection = response_bound(
+                reply.as_bytes(),
+                true,
+                Scope::Execution,
+                Edition::E2026,
+                Mode::QmatchSourceV5,
+            )
+            .unwrap()
+            .err()
+            .unwrap();
+            assert_eq!(rejection.diagnostic, Error::limit(expected));
+            assert!(
+                response_bound(
+                    reply.as_bytes(),
+                    true,
+                    Scope::Execution,
+                    Edition::E2026,
+                    Mode::RuntimeRoot
+                )
+                .is_err()
+            );
+        }
     }
 
     #[test]

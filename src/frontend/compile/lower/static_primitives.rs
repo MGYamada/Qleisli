@@ -172,6 +172,30 @@ impl Lowerer<'_, '_> {
         Ok(self.error(module, span, code, message))
     }
 
+    fn finite_phase_refusal(
+        &mut self,
+        module: &str,
+        span: Span,
+        message: &'static str,
+    ) -> Result<CompileError, CompileError> {
+        if matches!(self.compiler.originals, Originals::Project(_)) {
+            let caller = self.compiler.concrete_context.project_library_call.clone();
+            let (module, span) = caller
+                .as_ref()
+                .map_or((module, span), |(caller, span)| (caller.as_ref(), *span));
+            let guidance = "For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.";
+            self.compiler
+                .charge(module, span, message.len() + guidance.len() + 2)?;
+            return Ok(self.error(
+                module,
+                span,
+                ErrorCode::Unsupported,
+                format!("{message}. {guidance}"),
+            ));
+        }
+        self.primitive_refusal(module, span, ErrorCode::Unsupported, message)
+    }
+
     pub(super) fn primitive_naturals(
         &mut self,
         module: &str,
@@ -202,10 +226,9 @@ impl Lowerer<'_, '_> {
                     unreachable!("checked arity")
                 };
                 let Some(denominator) = 1u32.checked_shl(*k).filter(|_| *k <= 8) else {
-                    return Err(self.primitive_refusal(
+                    return Err(self.finite_phase_refusal(
                         module,
                         span,
-                        ErrorCode::Unsupported,
                         "finite Raw phase requires an exact supported dyadic denominator",
                     )?);
                 };
@@ -218,7 +241,11 @@ impl Lowerer<'_, '_> {
                     )?);
                 }
                 if (j * 8) % denominator != 0 {
-                    return Err(self.primitive_refusal(module, span, ErrorCode::Unsupported, "finite Raw phase is not an exact multiple of one eighth; no rounding or fallback is permitted")?);
+                    return Err(self.finite_phase_refusal(
+                        module,
+                        span,
+                        "finite Raw phase is not an exact multiple of one eighth",
+                    )?);
                 }
                 let exponent = (j * 8 / denominator) as u8;
                 self.compiler.charge(module, span, 20)?;
@@ -486,7 +513,7 @@ mod tests {
             match failure.code {
                 ErrorCode::Limit => limited = true,
                 ErrorCode::Unsupported => {
-                    assert!(failure.message.contains("no rounding or fallback"));
+                    assert!(failure.message.contains("--ir-profile=hierarchy"));
                     unsupported = true;
                 }
                 other => panic!("unexpected phase refusal: {other:?}"),

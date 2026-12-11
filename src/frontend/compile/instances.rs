@@ -56,6 +56,7 @@ pub(super) struct ClosedInstance {
 pub(super) struct Context {
     pub owner: Option<Key>,
     pub finite_transform: bool,
+    pub project_library_call: Option<(Arc<str>, Span)>,
     pub current: Option<Arc<ClosedInstance>>,
     pub naturals: BTreeMap<BinderKey, u32>,
     active: Vec<usize>,
@@ -63,6 +64,7 @@ pub(super) struct Context {
     conditional_naturals: bool,
 }
 pub(super) struct Frame {
+    project_library_call: Option<(Arc<str>, Span)>,
     checking: Option<Key>,
     owner: Option<Key>,
     current: Option<Arc<ClosedInstance>>,
@@ -359,6 +361,26 @@ impl Compiler<'_> {
         for key in instance.interface.naturals.keys() {
             self.charge(module, span, key.name.len() + 2)?;
         }
+        let caller = if let Originals::Project(project) = self.originals {
+            use crate::frontend::project::ModuleOrigin;
+            let owner = &self
+                .source
+                .resolution
+                .declaration(instance.definition)
+                .name
+                .0;
+            (project.modules[module].origin == ModuleOrigin::Local
+                && project.modules[owner].origin == ModuleOrigin::Bundled)
+                .then_some(module)
+        } else {
+            None
+        };
+        let library_call = if let Some(caller) = caller {
+            self.charge(module, span, caller.len() + 1)?;
+            Some((Arc::<str>::from(caller), span))
+        } else {
+            self.concrete_context.project_library_call.clone()
+        };
         let naturals = instance.interface.naturals.clone();
         if let Some(record) = instance.record {
             if self.concrete_context.active.len() == self.concrete_context.active.capacity() {
@@ -370,6 +392,10 @@ impl Compiler<'_> {
         let depth = self.concrete_context.depth;
         self.concrete_context.depth += 1;
         Ok(Frame {
+            project_library_call: std::mem::replace(
+                &mut self.concrete_context.project_library_call,
+                library_call,
+            ),
             depth,
             conditional_naturals: std::mem::replace(
                 &mut self.concrete_context.conditional_naturals,
@@ -384,6 +410,7 @@ impl Compiler<'_> {
     }
 
     pub(super) fn leave_instance(&mut self, frame: Frame) {
+        self.concrete_context.project_library_call = frame.project_library_call;
         self.concrete_context.depth = frame.depth;
         self.concrete_context.conditional_naturals = frame.conditional_naturals;
         if let Some(record) = frame.record {
@@ -418,6 +445,7 @@ impl Compiler<'_> {
             ));
         }
         Ok(Frame {
+            project_library_call: self.concrete_context.project_library_call.clone(),
             depth: self.concrete_context.depth,
             conditional_naturals: std::mem::replace(
                 &mut self.concrete_context.conditional_naturals,
@@ -467,6 +495,7 @@ impl Compiler<'_> {
             result?;
         }
         let frame = Frame {
+            project_library_call: self.concrete_context.project_library_call.clone(),
             checking: self.checking,
             owner: self.concrete_context.owner,
             current: self.concrete_context.current.clone(),

@@ -1,0 +1,23 @@
+use std::structure::empty;
+
+isometry fn zeros3() -> Q<Bits<3>> {
+    put_bit[3, 0](init0(), put_bit[2, 0](init0(), put_bit[1, 0](init0(), empty())))
+}
+
+classical fn marked(w: Bits<3>) -> Bit { w[0] and not w[1] and w[2] }
+
+unitary fn oracle(q: Q<Bits<3>>) -> Q<Bits<3>> {
+    with_computed(q, marked) { |flag| z(flag) }
+}
+
+observe fn readout3(q: Q<Bits<3>>) -> Bits<3> {
+    let (b0, q) = take_bit[3, 0](q);
+    let (b1, q) = take_bit[2, 0](q);
+    let (b2, q) = take_bit[1, 0](q);
+    std::structure::consume_empty(q);
+    prepend_bit[2](measure_z(b0), prepend_bit[1](measure_z(b1), prepend_bit[0](measure_z(b2), empty_bits())))
+}
+
+observe fn main() -> Bits<3> {
+    readout3(oracle(zeros3()))
+}

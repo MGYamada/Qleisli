@@ -13,16 +13,35 @@ pub(in crate::interchange) struct Locator {
     artifact: String,
     snapshot: String,
     meaning: Option<MeaningOccurrence>,
+    readout: Option<SourceOccurrence>,
 }
 
 #[derive(Debug)]
 struct MeaningOccurrence {
     // The row in the original checked queue identifies the instantiation and duty.
     _queue_row: usize,
+    site: SourceOccurrence,
+    _missing_evidence: bool,
+}
+
+#[derive(Debug)]
+struct SourceOccurrence {
     source_row: usize,
     start: usize,
     end: usize,
-    _missing_evidence: bool,
+}
+
+fn index(part: &str) -> Result<usize> {
+    if part.is_empty()
+        || part.len() > 10
+        || !part.bytes().all(|byte| byte.is_ascii_digit())
+        || part.len() > 1 && part.starts_with('0')
+    {
+        return Err(Error::format("noncanonical native source occurrence"));
+    }
+    part.parse::<u32>()
+        .map(|value| value as usize)
+        .map_err(|_| Error::format("native source occurrence exceeds u32"))
 }
 
 impl Locator {
@@ -63,13 +82,17 @@ impl Locator {
                 "invalid native source evidence locator digest",
             ));
         }
-        let meaning = match (meaning, *class, *obligation, *occurrence) {
-            (false, "invalid_evidence", "identity", "-") => None,
-            (true, class @ ("missing_evidence" | "invalid_evidence"), "meaning", occurrence) => {
+        let (meaning, readout) = match (meaning, *class, *obligation, *occurrence) {
+            (false, "invalid_evidence", "identity", "-") => (None, None),
+            (true, class @ ("missing_evidence" | "invalid_evidence"), "meaning", occurrence) => (
                 Some(MeaningOccurrence::read(
                     occurrence,
                     class == "missing_evidence",
-                )?)
+                )?),
+                None,
+            ),
+            (true, "unsupported_source", "readout", occurrence) => {
+                (None, Some(SourceOccurrence::read(occurrence)?))
             }
             _ => return Err(Error::format("malformed native source evidence locator")),
         };
@@ -78,11 +101,12 @@ impl Locator {
             artifact: (*artifact).into(),
             snapshot: (*snapshot).into(),
             meaning,
+            readout,
         }))
     }
 
     pub(super) fn code(&self) -> &'static str {
-        if self.meaning.is_some() {
+        if self.meaning.is_some() || self.readout.is_some() {
             "contract"
         } else {
             "decoded_view"
@@ -106,51 +130,61 @@ impl Locator {
                 && self
                     .meaning
                     .as_ref()
-                    .is_none_or(|site| site.valid_span(&rows)),
+                    .is_none_or(|entry| entry.site.range(&rows).is_some())
+                && self
+                    .readout
+                    .as_ref()
+                    .is_none_or(|site| site.range(&rows).is_some()),
+        )
+    }
+
+    pub(super) fn diagnostic(&self, artifact: &[u8]) -> Option<Error> {
+        let site = self.readout.as_ref()?;
+        let rows = source_rows(artifact)?;
+        let owner = site.range(&rows)?;
+        let owner = owner.replace('~', "~0").replace('/', "~1");
+        Some(
+            Error::new(
+                "contract",
+                "native runtime source checking does not support this prepend_bit readout assembly",
+            )
+            .at(format!("/sources/{owner}/{}/{}", site.start, site.end)),
         )
     }
 }
 
 impl MeaningOccurrence {
     fn read(text: &str, missing_evidence: bool) -> Result<Self> {
-        let mut fields = text.split(':');
-        let [
-            Some(queue_row),
-            Some(source_row),
-            Some(start),
-            Some(end),
-            None,
-        ] = std::array::from_fn(|_| fields.next())
-        else {
-            return Err(Error::format("malformed native Meaning occurrence"));
-        };
-        let number = |part: &str| {
-            if part.is_empty()
-                || part.len() > 10
-                || !part.bytes().all(|byte| byte.is_ascii_digit())
-                || part.len() > 1 && part.starts_with('0')
-            {
-                return Err(Error::format("noncanonical native Meaning occurrence"));
-            }
-            part.parse::<u32>()
-                .map(|value| value as usize)
-                .map_err(|_| Error::format("native Meaning occurrence exceeds u32"))
-        };
+        let (queue_row, site) = text
+            .split_once(':')
+            .ok_or_else(|| Error::format("malformed native Meaning occurrence"))?;
         Ok(Self {
-            _queue_row: number(queue_row)?,
-            source_row: number(source_row)?,
-            start: number(start)?,
-            end: number(end)?,
+            _queue_row: index(queue_row)?,
+            site: SourceOccurrence::read(site)?,
             _missing_evidence: missing_evidence,
         })
     }
+}
 
-    fn valid_span(&self, rows: &[(String, String)]) -> bool {
-        self.start < self.end
-            && rows
-                .get(self.source_row)
-                .and_then(|(_, text)| text.get(self.start..self.end))
-                .is_some()
+impl SourceOccurrence {
+    fn read(text: &str) -> Result<Self> {
+        let mut fields = text.split(':');
+        let [Some(source_row), Some(start), Some(end), None] =
+            std::array::from_fn(|_| fields.next())
+        else {
+            return Err(Error::format("malformed native source occurrence"));
+        };
+        Ok(Self {
+            source_row: index(source_row)?,
+            start: index(start)?,
+            end: index(end)?,
+        })
+    }
+
+    fn range<'a>(&self, rows: &'a [(String, String)]) -> Option<&'a str> {
+        let (owner, text) = rows.get(self.source_row)?;
+        let range = text.get(self.start..self.end)?;
+        (!range.is_empty()).then_some(owner)
     }
 }
 

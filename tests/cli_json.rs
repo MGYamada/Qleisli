@@ -817,7 +817,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
         )
         .replace(
             "  --qrate selects",
-            "  --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).\n  --qrate selects",
+            "  --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).\n  Project checks and execution use the finite Raw phase profile, in multiples of one eighth.\n  For finer dyadic phases use --entry with --ir-profile=hierarchy and --paradigm=R_infty.\n  --qrate selects",
         )
         .replace(
             "  --operation-nat=NAME.PARAMETER=N --ir-profile=auto|raw|hierarchy\n",
@@ -1332,4 +1332,94 @@ fn project_and_raw_commands_report_the_lean_selected_coefficient_domain() {
         "{emitted}"
     );
     compare("verify-ir", &artifact, &["--edition=2026"]);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn reported_projects_preserve_checking_and_locate_refusals() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/issue-1085-1088-v032");
+    let check = |case| {
+        let project = fixtures.join(format!("attempt-{case:02}"));
+        let output = cli(&[
+            "check".as_ref(),
+            project.as_os_str(),
+            "--format=json".as_ref(),
+        ]);
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+        )
+    };
+    let (status, report) = check(1);
+    assert_eq!(status, Some(0), "{report}");
+    assert!(report.contains("\"complete\":true"), "{report}");
+
+    for (case, code, location, reason) in [
+        (
+            2,
+            "unsupported",
+            (6, 13),
+            "use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty",
+        ),
+        (
+            3,
+            "invalid_ir",
+            (18, 65),
+            "native runtime source checking does not support this prepend_bit readout assembly",
+        ),
+        (4, "parse", (13, 29), "use a named wrapper"),
+        (5, "type_mismatch", (13, 30), "mark each quantum owner"),
+        (
+            6,
+            "parse",
+            (12, 27),
+            "require an explicit `carry` and `yield`",
+        ),
+    ] {
+        let (status, report) = check(case);
+        assert_eq!(status, Some(1), "{report}");
+        assert!(report.contains(&format!("\"code\":\"{code}\"")), "{report}");
+        assert!(
+            report.contains("\"primary\":{\"path\":\"main.qli\""),
+            "{report}"
+        );
+        assert!(
+            report.contains(&format!(
+                "\"line\":{},\"column\":{}",
+                location.0, location.1
+            )),
+            "{report}"
+        );
+        assert!(report.contains(reason), "{report}");
+    }
+
+    let module = format!(
+        "--module=main={}",
+        fixtures.join("attempt-02/main.qli").display()
+    );
+    let hierarchy = cli(&[
+        "run".as_ref(),
+        "--entry=main::main".as_ref(),
+        module.as_ref(),
+        "--ir-profile=hierarchy".as_ref(),
+        "--paradigm=R_infty".as_ref(),
+        "--format=json".as_ref(),
+    ]);
+    let report = String::from_utf8(hierarchy.stdout).unwrap();
+    assert!(hierarchy.status.success(), "{report}");
+    assert!(report.contains("\"ir_profile\":\"hierarchy\""), "{report}");
+    let amplitude: f64 = report
+        .split_once("\"branches\":[[[")
+        .unwrap()
+        .1
+        .split(',')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((amplitude - 1.0).abs() < 1e-12, "{report}");
 }

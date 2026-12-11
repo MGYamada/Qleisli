@@ -12,6 +12,7 @@ inductive Error where
   | packet | edition | version | invalidView | native (error : Finite.Error) | encoding | decodedView
   | sourceEvidenceIdentity (locator : SourceEvidence.IdentityLocator)
   | sourceEvidenceMeaning (locator : SourceEvidence.MeaningLocator)
+  | sourceReadout (locator : SourceEvidence.ReadoutLocator)
   | coefficientDomain
   | hierarchy (kind : Hierarchical.Artifact.Error) (atNode : Option Hierarchical.Artifact.Ref)
   deriving BEq, DecidableEq, Repr

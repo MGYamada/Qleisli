@@ -188,7 +188,7 @@ fn process(
     prepare_evidence_dependencies(&mut compiler, &closure, &module, span)?;
     let instance = named_instance(&mut compiler, selected, entry, &module, span)?;
     let program =
-        lower::lower_instance_function(&mut compiler, instance, requires_operation_closure)?;
+        lower::lower_instance_function(&mut compiler, instance, requires_operation_closure, None)?;
     if compiler.declarations[&entry].static_params.is_empty() {
         compiler.checked.insert(entry, program.clone());
     }

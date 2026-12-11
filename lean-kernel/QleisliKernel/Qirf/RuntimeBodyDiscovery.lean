@@ -51,9 +51,12 @@ operation/Meaning occurrences remain on this same indexed body for discovery.
 structure PreparedSource (artifact : Artifact) (owner name : String) (arguments : StaticTypes.Arguments) where
   catalogue : GenericCatalogue.Checked artifact.sources
   audited : RuntimeInterval.Computed (GenericCatalogue.read artifact.sources) catalogue
-  pending : SourcePendingMeaning.Prepared catalogue
-  pendingRead : RuntimeInterval.Computed (SourcePendingMeaning.prepare catalogue) pending
   selection : SelectedSource artifact catalogue owner name arguments
+  selectedRecursionCoverage : Bool
+  pending : SourcePendingMeaning.Prepared catalogue
+  pendingRead : RuntimeInterval.Computed (if selectedRecursionCoverage then
+    SourcePendingMeaning.prepare catalogue (some ⟨owner,name,selection.signature.original⟩)
+    else SourcePendingMeaning.prepare catalogue none) pending
 
 def PreparedSource.signature {artifact owner name arguments}
     (source : PreparedSource artifact owner name arguments) := source.selection.signature
@@ -61,15 +64,26 @@ def PreparedSource.signature {artifact owner name arguments}
 def PreparedSource.body {artifact owner name arguments}
     (source : PreparedSource artifact owner name arguments) : SourceRuntimeTrace.Body source.signature := source.selection.body
 
-/-- All-original assessment precedes the selected signature/body. This is
-non-accepting preparation: a closed M remains explicit and unconsumed. -/
-def prepareSource (artifact : Artifact) (owner name : String) (arguments : StaticTypes.Arguments) :
-    WorkM (PreparedSource artifact owner name arguments) := do
+/-- Keep all original assessments on this selected signature and body.
+This preparation leaves closed Meaning obligations unconsumed. -/
+def prepareSource (artifact : Artifact) (owner name : String) (arguments : StaticTypes.Arguments)
+    (selectedRecursionCoverage : Bool := false) : WorkM (PreparedSource artifact owner name arguments) := do
   let catalogue ← NaturalAffine.witness (GenericCatalogue.read artifact.sources)
-  let pending ← NaturalAffine.witness (SourcePendingMeaning.prepare catalogue.val)
-  let selection ← readSelectedSource artifact catalogue.val owner name arguments
-  return ⟨catalogue.val,by with_reducible exact catalogue.property,
-    pending.val,by with_reducible exact pending.property,selection⟩
+  if selectedRecursionCoverage then
+    let selection ← readSelectedSource artifact catalogue.val owner name arguments
+    let pending ← NaturalAffine.witness (SourcePendingMeaning.prepare catalogue.val
+      (some ⟨owner,name,selection.signature.original⟩))
+    return ⟨catalogue.val,by with_reducible exact catalogue.property,selection,true,
+      pending.val,by
+        rw [ite_eq_left rfl]
+        with_reducible exact pending.property⟩
+  else
+    let pending ← NaturalAffine.witness (SourcePendingMeaning.prepare catalogue.val none)
+    let selection ← readSelectedSource artifact catalogue.val owner name arguments
+    return ⟨catalogue.val,by with_reducible exact catalogue.property,selection,false,
+      pending.val,by
+        rw [ite_eq_right Bool.false_ne_true]
+        with_reducible exact pending.property⟩
 
 structure Source (artifact : Artifact) (owner name : String) (arguments : StaticTypes.Arguments) where
   catalogue : GenericCatalogue.Checked artifact.sources
@@ -96,8 +110,8 @@ assessment preparation retained by that read. This claims no new whole-reader
 run and never reconstructs a source body or canonical queue. -/
 def Source.preparation {artifact owner name arguments} (source : Source artifact owner name arguments) :
     PreparedSource artifact owner name arguments :=
-  ⟨source.catalogue,source.audited,source.pending.toPrepared,source.pending.preparedRead,
-    ⟨source.signature,source.selected,source.body,source.traversed⟩⟩
+  ⟨source.catalogue,source.audited,⟨source.signature,source.selected,source.body,source.traversed⟩,
+    false,source.pending.toPrepared,source.pending.preparedRead⟩
 
 structure Headers (artifact : Artifact) (owner name : String) (arguments : StaticTypes.Arguments)
     (request : Context) where

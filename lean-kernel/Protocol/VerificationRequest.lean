@@ -141,14 +141,20 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
   | .ok request =>
     let (result,left) := check request
     match result with
-    | .error (.native (.arithmetic .workLimit))
+    | .error (.native (.arithmetic .workLimit)) =>
+      let detail := if request.obligation == .qmatchSourceV5 then ["exact_work"] else []
+      ⟨false, resultLines bytes (["error", "limit"] ++ detail)⟩
     | .error (.native (.arithmetic .arithmeticCapacity)) =>
-      ⟨false, resultLines bytes ["error", "limit"]⟩
+      let detail := if request.obligation == .qmatchSourceV5 then ["exact_capacity"] else []
+      ⟨false, resultLines bytes (["error", "limit"] ++ detail)⟩
     | .error (.sourceEvidenceIdentity locator) =>
       let fields := match request.obligation with
         | .ordinaryRoot | .runtimeRoot | .qmatchSourceV5 => locator.fields
         | _ => []
       ⟨false, resultLines bytes (["error", "decoded_view"] ++ fields)⟩
+    | .error (.sourceReadout locator) =>
+      let fields := if request.obligation == .qmatchSourceV5 then locator.fields else []
+      ⟨false, resultLines bytes (["error", "contract"] ++ fields)⟩
     | .error (.sourceEvidenceMeaning locator) =>
       let fields := if request.obligation == .qmatchSourceV5 then locator.fields else []
       ⟨false, resultLines bytes (["error", "contract"] ++ fields)⟩
