@@ -130,7 +130,8 @@ impl Integer {
     }
 
     /// Allocates a temporary of `shift` plus this operand's width when `shift > 0`:
-    /// callers charge that width to the work budget first.
+    /// callers compare only operands with equal leading positions, so that width is
+    /// at most the other operand's.
     pub fn compare_shifted(&self, shift: u32, other: &Self) -> Ordering {
         // SAFETY: both operands stay live and unmodified for the duration of the call.
         unsafe { ql_gmp_compare_shifted(self.0.as_ptr(), shift, other.0.as_ptr()) }.cmp(&0)
@@ -181,6 +182,8 @@ impl Integer {
         unsafe { ql_gmp_cancel_twos(self.0.as_ptr(), exponent) }
     }
 
+    /// A negative value becomes its floor remainder of up to `bit` bits: callers
+    /// check `bit` against the exponent limit first.
     pub fn reduce_half_turn(&mut self, bit: u32) -> bool {
         // SAFETY: the exclusive borrow lets the shim update this live integer in place.
         unsafe { ql_gmp_reduce_half_turn(self.0.as_ptr(), bit) != 0 }

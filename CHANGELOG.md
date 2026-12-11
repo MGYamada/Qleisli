@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Record the maintainer's D7 code review of the GMP FFI binding (#823):
+  `rinf-gmp/backend/REVIEW.json` is `approved`. The review found no
+  memory-safety defect in the shim, the `unsafe` blocks or the build inputs,
+  and corrected two allocation comments in `ffi.rs`. `compare_shifted` is
+  bounded by the other operand's width, because only operands with equal
+  leading positions reach it; `reduce_half_turn` can grow a negative value to
+  `bit` bits, behind the exponent check. The VM-22 `ffi.rs` row is re-pinned
+  as a reviewed source; VM-29 coverage is unchanged.
 - Bind VM-29 coverage per row to public structure (coverage format 3). A
   group row binds its VM-22 group record and its sources' paths and Rust
   public surfaces, constructors and capacities; a boundary row binds its
