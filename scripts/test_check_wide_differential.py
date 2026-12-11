@@ -62,6 +62,15 @@ class Differential(unittest.TestCase):
         counts = [int(expected_phase(*case) is not None) for case in CASES]
         self.assertEqual([row["phase_checks"] for row in rows], [dict(source=n, paired=n) for n in counts])
 
+    def test_ordinary_ci_checks_the_same_cases_without_a_payload(self):
+        def source_only(build, case, report, digest):
+            self.assertEqual(build, "source")
+            return report, digest
+
+        rows = compare(Path("/default/qleisli"), Path("/checker"), runner=FakeCLIs(source_only))
+        self.assertEqual([row["phase_checks"] for row in rows],
+                         [dict(source=int(expected_phase(*case) is not None)) for case in CASES])
+
     def test_refuses_divergence_refusal_or_wrong_escalation(self):
         def amplitude(build, case, report, digest):
             if build == "paired" and case == (1, 66, True):

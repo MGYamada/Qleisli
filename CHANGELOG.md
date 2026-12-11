@@ -10,7 +10,9 @@ development milestones from the scope of their evidence.
   packaged builds use one execution path and submit wide adjoints to the
   checker that accepted the program. The packaged build still binds its
   bundled checker by SHA-256. The qlirgo support crate keeps its GMP-free
-  manifest and lock.
+  manifest and lock. Run the GMP crate tests and ordinary CLI phase
+  cases in the usual CI jobs. The paired package rehearsal retains the
+  compatibility matrix and Intel validation.
 
 - Record the maintainer's D7 code review of the GMP FFI binding (#823):
   `rinf-gmp/backend/REVIEW.json` is `approved`. The review found no

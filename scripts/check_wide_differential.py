@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Compare ordinary and paired CLI builds on checked phase programs (#823).
+"""Check ordinary CLI phase execution and optionally compare a paired build (#823).
 
 Each case runs `qleisli run` on a one-bit program that applies phase[j, k] or its
-adjoint under control, across the escalation boundary. Both builds must give
-the same result and submit the exact additional phase request only for an
-adjoint key beyond u64.
+adjoint under control, across the escalation boundary. Each build submits the
+exact additional phase request only for an adjoint key beyond u64. A supplied
+paired build must also give the same result as the ordinary CLI.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -77,8 +77,10 @@ def outcome(process, label):
     return ok, result, report.get("diagnostics")
 
 
-def compare(source_cli, checker, payload, runner=subprocess.run):
-    paired_cli = payload / "bin/qleisli"
+def compare(source_cli, checker, payload=None, runner=subprocess.run):
+    routes = {"source": [str(source_cli), f"--lean-kernel={checker}"]}
+    if payload is not None:
+        routes["paired"] = [str(payload / "bin/qleisli")]
     rows = []
     with tempfile.TemporaryDirectory(prefix="qleisli-wide-differential-") as temporary:
         work = Path(temporary).resolve()
@@ -95,19 +97,20 @@ def compare(source_cli, checker, payload, runner=subprocess.run):
             options = ["run", "--entry=main::undo", f"--module=main={source}", "--ir-profile=hierarchy",
                        "--paradigm=R_infty", "--format=json", "--basis=1"]
             label = f"phase[{j}, {k}] inverse={inverse}"
-            plain = runner([str(source_cli), *options, f"--lean-kernel={checker}"], cwd=project, env=env,
-                           capture_output=True, timeout=90)
-            paired = runner([str(paired_cli), *options], cwd=project, env=env, capture_output=True, timeout=90)
-            plain_ok, plain_result, plain_diagnostics = outcome(plain, f"source {label}")
-            paired_ok, paired_result, paired_diagnostics = outcome(paired, f"paired {label}")
-            require(plain_ok, f"the source build refused {label}: {plain_diagnostics}")
-            require(paired_ok, f"the paired build refused {label}: {paired_diagnostics}")
-            require(paired_result == plain_result, f"the paired build's result differs for {label}")
             digest = expected_phase(j, k, inverse)
-            counts = {route: phase_checks(json_object(run.stderr, f"{route} {label} trace"), digest, f"{route} {label}")
-                      for route, run in (("source", plain), ("paired", paired))}
+            results, counts = {}, {}
+            for route, (cli, *checker_option) in routes.items():
+                run = runner([cli, *options, *checker_option], cwd=project, env=env, capture_output=True, timeout=90)
+                ok, result, diagnostics = outcome(run, f"{route} {label}")
+                require(ok, f"the {route} build refused {label}: {diagnostics}")
+                results[route] = result
+                trace = json_object(run.stderr, f"{route} {label} trace")
+                counts[route] = phase_checks(trace, digest, f"{route} {label}")
+            source_result = results["source"]
+            require(results.get("paired", source_result) == source_result,
+                    f"the paired build's result differs for {label}")
             rows.append(dict(j=j, k=k, inverse=inverse, phase_checks=counts,
-                             checked_phase_request_sha256=digest, amplitudes=paired_result["amplitudes"]))
+                             checked_phase_request_sha256=digest, amplitudes=source_result["amplitudes"]))
     return rows
 
 
@@ -115,13 +118,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-cli", type=Path, required=True, help="qleisli built without packaging features")
     parser.add_argument("--checker", type=Path, required=True, help="explicit checker for the source CLI")
-    parser.add_argument("--payload", type=Path, required=True, help="paired bin/qleisli and bin/qleisli-kernel")
+    parser.add_argument("--payload", type=Path, help="optionally compare with paired bin/qleisli and bin/qleisli-kernel")
     args = parser.parse_args()
     try:
         source_cli, checker = args.source_cli.resolve(strict=True), args.checker.resolve(strict=True)
-        payload = args.payload.resolve(strict=True)
-        executables = {path: file_digest(path) for path in (source_cli, checker, payload / "bin/qleisli",
-                                                              payload / "bin/qleisli-kernel")}
+        paths = [source_cli, checker]
+        payload = args.payload.resolve(strict=True) if args.payload is not None else None
+        if payload is not None:
+            paths.extend([payload / "bin/qleisli", payload / "bin/qleisli-kernel"])
+        executables = {path: file_digest(path) for path in paths}
         rows = compare(source_cli, checker, payload)
         require(all(file_digest(path) == sha for path, sha in executables.items()), "an executable changed")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
