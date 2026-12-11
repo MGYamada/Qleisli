@@ -4,8 +4,7 @@ import QleisliKernel.RInfScalar.WidePhase
 
 /-! Bounded sector evaluation on canonical sparse R∞ coefficients.
 The finite leaf reader reconstructs each original leaf before conversion.
-Under `wideFallback`, a product or conjugation refused for word capacity is
-retried with exact wide keys after a declared surcharge.
+Wide arithmetic charges the declared surcharge before constructing exact keys.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Hierarchical.SparseControlAccess
 
@@ -16,17 +15,16 @@ open QleisliKernel.Semantics.Finite (bit gather)
 /-- Scalar arithmetic of the sparse control evaluator. The obligation selects it. -/
 inductive Arithmetic where
   | word
-  | wideFallback
+  | wide
   deriving DecidableEq, Repr
 
-/-- The product that the evaluator computes: word, or wide only after a word `capacity`. -/
+/-- The product in the arithmetic selected by the obligation. -/
 def Arithmetic.multiply : Arithmetic → RInfScalar.Scalar → RInfScalar.Scalar →
     Except RInfScalar.Error RInfScalar.Scalar
   | .word, a, b => RInfScalar.checkedMul a b
-  | .wideFallback, a, b =>
-    match RInfScalar.checkedMul a b with
-    | .error .capacity => RInfScalar.Wide.checkedMul a b
-    | result => result
+  | .wide, a, b =>
+    if a.terms.isEmpty || b.terms.isEmpty then .ok RInfScalar.zero
+    else RInfScalar.Wide.checkedMul a b
 
 -- Word arithmetic is the checked word product.
 example (a b : RInfScalar.Scalar) : Arithmetic.multiply .word a b = RInfScalar.checkedMul a b := rfl
@@ -68,47 +66,36 @@ def productSurcharge (left right : List RInfScalar.Term) : Nat :=
 def conjugateSurcharge (terms : List RInfScalar.Term) : Nat :=
   RInfScalar.Wide.reflectionWork terms
 
-private def isCapacity (result : Except RInfScalar.Error RInfScalar.Scalar) : Bool :=
-  match result with
-  | .error .capacity => true
-  | _ => false
-
-private theorem isCapacity_eq (result : Except RInfScalar.Error RInfScalar.Scalar)
-    (capacity : isCapacity result = true) : result = .error .capacity := by
-  match result, capacity with
-  | .error .capacity, _ => rfl
-
-/-- Word first. Only under `wideFallback`, and only on a word `capacity`, charge the
-declared surcharge and run the wide operation on the same canonical operands. -/
-private def escalate (arithmetic : Arithmetic) (word : Except RInfScalar.Error RInfScalar.Scalar)
-    (wordCanonical : ∀ value, word = .ok value → value.Canonical)
-    (surcharge : Unit → Nat) (wide : Unit → Except RInfScalar.Error RInfScalar.Scalar)
-    (wideCanonical : ∀ value, wide () = .ok value → value.Canonical) : WorkM Coefficient :=
-  match arithmetic with
-  | .word => checked word wordCanonical
-  | .wideFallback =>
-    if isCapacity word then do
-      exactWork (Exact.charge (surcharge ()))
-      checked (wide ()) wideCanonical
-    else checked word wordCanonical
-
 private def mul (arithmetic : Arithmetic) (a b : Coefficient) : WorkM Coefficient := do
   let left := a.val.terms
   let right := b.val.terms
   let pairs := if left.isEmpty || right.isEmpty then 0 else left.length * right.length
   -- Each pair can search and shift the support accumulated so far.
   exactWork (Exact.charge (1 + pairs * (1 + min pairs RInfScalar.maxTerms)))
-  escalate arithmetic (RInfScalar.checkedMul a.val b.val)
-    (fun result => RInfScalar.checkedMul_canonical a.val b.val result a.property b.property)
-    (fun _ => productSurcharge left right) (fun _ => RInfScalar.Wide.checkedMul a.val b.val)
-    (fun result => RInfScalar.Wide.checkedMul_canonical a.val b.val result)
+  match arithmetic with
+  | .word =>
+    checked (Arithmetic.multiply .word a.val b.val)
+      (fun result => RInfScalar.checkedMul_canonical a.val b.val result a.property b.property)
+  | .wide =>
+    exactWork (Exact.charge (productSurcharge left right))
+    checked (Arithmetic.multiply .wide a.val b.val) fun result accepted => by
+      by_cases empty : (a.val.terms.isEmpty || b.val.terms.isEmpty) = true
+      · simp only [Arithmetic.multiply, ite_eq_left empty] at accepted
+        cases accepted
+        exact RInfScalar.zero_canonical
+      · exact RInfScalar.Wide.checkedMul_canonical a.val b.val result
+          (by simpa only [Arithmetic.multiply, ite_eq_right empty] using accepted)
 
 private def conjugate (arithmetic : Arithmetic) (value : Coefficient) : WorkM Coefficient := do
   exactWork (Exact.charge (1 + value.val.terms.length))
-  escalate arithmetic (RInfScalar.checkedConj value.val)
-    (fun result => RInfScalar.checkedConj_canonical value.val result value.property)
-    (fun _ => conjugateSurcharge value.val.terms) (fun _ => RInfScalar.Wide.checkedConj value.val)
-    (fun result => RInfScalar.Wide.checkedConj_canonical value.val result)
+  match arithmetic with
+  | .word =>
+    checked (RInfScalar.checkedConj value.val)
+      (fun result => RInfScalar.checkedConj_canonical value.val result value.property)
+  | .wide =>
+    exactWork (Exact.charge (conjugateSurcharge value.val.terms))
+    checked (RInfScalar.Wide.checkedConj value.val)
+      (fun result => RInfScalar.Wide.checkedConj_canonical value.val result)
 
 structure Matrix where
   rows : Nat
@@ -154,11 +141,16 @@ private def controlled (child : Matrix) (polarity : Bool) : WorkM Matrix := do
     else if row == col then one
     else zero)
 
-private def phase (interface : Interface) (target j k bits : Nat) : WorkM Matrix := do
+private def phase (arithmetic : Arithmetic) (interface : Interface) (target j k bits : Nat) : WorkM Matrix := do
   guard (angleValid j k) .request
   let position ← phaseAxis interface target bits
-  let value ← checked (RInfScalar.checkedPhase (Int.ofNat j) k)
-    (RInfScalar.checkedPhase_canonical (Int.ofNat j) k)
+  let value ← match arithmetic with
+    | .word =>
+      checked (RInfScalar.checkedPhase (Int.ofNat j) k)
+        (RInfScalar.checkedPhase_canonical (Int.ofNat j) k)
+    | .wide =>
+      checked (RInfScalar.Wide.checkedPhase (Int.ofNat j) k)
+        (fun result accepted => (RInfScalar.Wide.checkedPhase_profile _ _ result accepted).2.1)
   Matrix.tabulate (2^bits) (2^bits) fun row col => pure
     (if row != col then zero else if bit col position == 0 then one else value)
 
@@ -213,16 +205,9 @@ private theorem mul_result (arithmetic : Arithmetic) (left right output : Coeffi
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ ok
   cases arithmetic with
   | word => exact checked_result _ _ _ _ _ rest
-  | wideFallback =>
-    simp only [escalate] at rest
-    split at rest
-    next capacity =>
-      obtain ⟨_,_,_,wide⟩ := bind_success _ _ _ _ _ rest
-      simp only [Arithmetic.multiply, isCapacity_eq _ capacity]
-      exact checked_result _ _ _ _ _ wide
-    next notCapacity =>
-      have word := checked_result _ _ _ _ _ rest
-      simp only [Arithmetic.multiply, word]
+  | wide =>
+    obtain ⟨_,_,_,computed⟩ := bind_success _ _ _ _ _ rest
+    exact checked_result _ _ _ _ _ computed
 
 private theorem dotStep_result (arithmetic : Arithmetic) (sum output : DotSum)
     (left right : Coefficient) (work leftWork : Nat)
@@ -381,7 +366,7 @@ private def adjoint (arithmetic : Arithmetic) (matrix : Matrix) : WorkM Matrix :
 
 /-- The sparse operations; products and conjugations use the given arithmetic. -/
 def evaluation (arithmetic : Arithmetic := .word) : Evaluation Matrix :=
-  ⟨fun matrix => (matrix.rows,matrix.cols), identity, route, controlled, phase,
+  ⟨fun matrix => (matrix.rows,matrix.cols), identity, route, controlled, phase arithmetic,
     compose arithmetic, tensor arithmetic, adjoint arithmetic⟩
 
 /-- Evaluate an original unitary entry with the same sparse operations as the
@@ -444,80 +429,6 @@ theorem checkMatrix_sectors (bits : Nat) (matrix : Matrix) (axes : List Nat)
 def check (leaf : LeafReader) (arithmetic : Arithmetic) : Artifact → Request → WorkM Matrix :=
   checkWith (evaluation arithmetic) (readLeaf leaf) checkMatrix
 
-private theorem escalate_retains (word : Except RInfScalar.Error RInfScalar.Scalar)
-    (wordCanonical : ∀ value, word = .ok value → value.Canonical)
-    (surcharge : Unit → Nat) (wide : Unit → Except RInfScalar.Error RInfScalar.Scalar)
-    (wideCanonical : ∀ value, wide () = .ok value → value.Canonical) :
-    Retains Finite.Error.limit
-      (escalate .wideFallback word wordCanonical surcharge wide wideCanonical)
-      (escalate .word word wordCanonical surcharge wide wideCanonical) := by
-  intro work premise
-  show (if isCapacity word then _ else checked word wordCanonical).run work = _
-  by_cases capacity : isCapacity word = true
-  · have same := isCapacity_eq word capacity
-    subst same
-    exact absurd rfl premise
-  · simp only [capacity, Bool.false_eq_true, ↓reduceIte]
-    rfl
-
-private theorem mul_retains (a b : Coefficient) :
-    Retains Finite.Error.limit (mul .wideFallback a b) (mul .word a b) :=
-  Retains.bind (Retains.refl _ _) fun _ => escalate_retains _ _ _ _ _
-
-private theorem conjugate_retains (value : Coefficient) :
-    Retains Finite.Error.limit (conjugate .wideFallback value) (conjugate .word value) :=
-  Retains.bind (Retains.refl _ _) fun _ => escalate_retains _ _ _ _ _
-
-private theorem tabulate_retains (rows cols : Nat) {cell cell' : Nat → Nat → WorkM Coefficient}
-    (each : ∀ row col, Retains Finite.Error.limit (cell row col) (cell' row col)) :
-    Retains Finite.Error.limit (Matrix.tabulate rows cols cell) (Matrix.tabulate rows cols cell') :=
-  Retains.bind (Retains.refl _ _) fun _ => Retains.bind (Retains.refl _ _) fun _ =>
-    Retains.bind (Retains.mapM _ fun _ => each _ _) fun _ => Retains.refl _ _
-
-private theorem dotStep_retains (sum : DotSum) (left right : Coefficient) :
-    Retains Finite.Error.limit (dotStep .wideFallback sum left right)
-      (dotStep .word sum left right) := by
-  unfold dotStep
-  by_cases empty : hasZeroOperand left right = true
-  · simp only [empty, ↓reduceIte]
-    exact Retains.refl _ _
-  · simp only [empty, Bool.false_eq_true, ↓reduceIte]
-    exact Retains.bind (mul_retains left right) fun _ => Retains.refl _ _
-
-private theorem compose_retains (left right : Matrix) :
-    Retains Finite.Error.limit (compose .wideFallback left right) (compose .word left right) :=
-  Retains.bind (Retains.refl _ _) fun _ => Retains.bind (Retains.refl _ _) fun _ =>
-    Retains.bind (Retains.refl _ _) fun _ => tabulate_retains _ _ fun _ _ =>
-      Retains.bind (Retains.foldlM _ (fun sum _ => dotStep_retains sum _ _) _) fun _ =>
-        Retains.refl _ _
-
-/-- Every sparse operation of the fallback evaluation retains the word evaluation. -/
-theorem evaluation_retains : EvaluationRetains (evaluation .wideFallback) (evaluation .word) where
-  dimensions := rfl
-  identity bits := Retains.refl _ (identity bits)
-  route bits axes := Retains.refl _ (route bits axes)
-  controlled child polarity := Retains.refl _ (controlled child polarity)
-  phase interface target j k bits := Retains.refl _ (phase interface target j k bits)
-  compose := compose_retains
-  tensor x y := show Retains _ (tensor .wideFallback x y) (tensor .word x y) from
-    tabulate_retains _ _ fun _ _ => mul_retains _ _
-  adjoint x := show Retains _ (adjoint .wideFallback x) (adjoint .word x) from
-    tabulate_retains _ _ fun _ _ => conjugate_retains _
-
-/-- Unless the word evaluation ends in `limit`, the fallback evaluation returns the
-same matrix or error and leaves the same work (#823, C2). -/
-theorem wideFallback_retains_word (leaf : LeafReader) (artifact : Artifact) (request : Request)
-    (work : Nat) (word : ((check leaf .word artifact request).run work).1 ≠ .error .limit) :
-    (check leaf .wideFallback artifact request).run work =
-      (check leaf .word artifact request).run work :=
-  checkWith_retains evaluation_retains _ _ _ _ work word
-
-/-- The `Retains` form of `wideFallback_retains_word`. -/
-theorem check_retains (leaf : LeafReader) (artifact : Artifact) (request : Request) :
-    Retains Finite.Error.limit (check leaf .wideFallback artifact request)
-      (check leaf .word artifact request) :=
-  checkWith_retains evaluation_retains _ _ _ _
-
 /-- An accepted control request under either arithmetic reads its root, matches the
 interface, evaluates with that arithmetic and preserves the control sectors (#823, C1). -/
 theorem check_bound {arithmetic : Arithmetic} (leaf : LeafReader) (artifact : Artifact)
@@ -535,9 +446,6 @@ theorem check_bound {arithmetic : Arithmetic} (leaf : LeafReader) (artifact : Ar
   exact ⟨root,start,middle,present,matched,reconstructed,sector,
     checkMatrix_sectors _ _ _ _ _ sector⟩
 
-#print axioms evaluation_retains
-#print axioms wideFallback_retains_word
-#print axioms check_retains
 #print axioms check_bound
 
 end QleisliKernel.Hierarchical.SparseControlAccess
