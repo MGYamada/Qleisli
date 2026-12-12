@@ -155,10 +155,16 @@ class CIActions(unittest.TestCase):
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
         self.assertIn('mv "$work/native-installation.json" "$work/receipts/native-installation.json"', install)
-        self.assertEqual(protected.count('uses: actions/upload-artifact@'), 1)
-        upload = protected.split('uses: actions/upload-artifact@')[1]
-        self.assertEqual(re.findall(r'(?m)^          path: (.+)$', upload),
-                         ['${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
+        self.assertIn("default: ''", triggers.split('      retention_certificate_sha256:\n')[1])
+        self.assertIn('test "$VERIFY_INSTALLED" = true', protected)
+        self.assertLess(protected.index('retain_macos_package.py prepare'), protected.index('sign-checker --work'))
+        self.assertLess(protected.index('native-installation.json'), protected.index('retain_macos_package.py seal'))
+        guard = "if: success() && inputs.verify_installed && inputs.retention_certificate_sha256 != ''"
+        self.assertEqual(protected.count(guard), 2)
+        self.assertEqual(protected.count('uses: actions/upload-artifact@'), 2)
+        self.assertEqual(re.findall(r'(?m)^          path: (.+)$', protected),
+                         ['${{ runner.temp }}/macos-signed-rehearsal/stapled.pkg.cms',
+                          '${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
 
     def test_install_step_with_and_without_a_legacy_checker(self):
         workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
@@ -360,6 +366,8 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('--kernel-report "$RUNNER_TEMP/native-runtime/results.json"', block)
         self.assertIn('name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}', block)
         self.assertIn('/maintained-support/*.json', block)
+        self.assertIn('--work "$RUNNER_TEMP/maintained-support" --stage-stdlib', block)
+        self.assertIn('/maintained-support/stdlib/', block)
         self.assertNotIn('--approved-release-pair', block)
 
     def test_prebuilt_mathlib_is_checked_before_compiling_project_code(self):
