@@ -42,6 +42,7 @@
 
 - [Type foundation and common frontend](design/type-foundation.md)
 - [Operations, meanings and capabilities](design/operations.md)
+- [Exact coefficients at the LLVQM boundary](design/llvqm-coefficients.md)
 
 - [V1 algorithm goals](imaginary-v1/index.md)
 

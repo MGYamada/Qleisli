@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Document the proposed extension of QIRF coefficients into LLVQM IR 1
+  and the test for descending an operator back to R₃ or R∞ (#1116).
+
 - Bind the v0.3.2 review to the candidate with the corrected primitive
   catalog check. Keep retained rehearsal installers out of public assets.
 
