@@ -203,10 +203,12 @@ its rehearsal. The selected native runner checks the stapled package against
 its retained SHA-256, verifies its signatures and ticket with Gatekeeper
 enabled, and installs it into a clean rehearsal prefix. The same
 `verify-installed` invocation checks the Installer receipt and installed
-payload, runs the first-use and wide-phase probes, and retains
-`native-installation.json` with the signing receipts. This is online hosted
-rehearsal evidence. Follow the separate release qualification procedure for
-production packages and offline installation.
+payload, and runs the first-use and wide-phase probes. It repeats the probes
+with fresh user state in a network-denied process sandbox. A live loopback
+control checks that the sandbox denies the connection before the probes run.
+Both observations are bound to the installed executable digests and stapled
+package digest in `native-installation.json`. Follow the separate release
+procedure for a clean offline installation of the production package.
 
 If Apple's wait expires, consult the saved submission receipt and Apple
 history before dispatching another rehearsal. GitHub job reruns skip the
@@ -219,7 +221,8 @@ Use a clean Apple Silicon Mac for the ARM package and a clean Intel Mac for
 the Intel package. Bring the exact versioned stapled archive and its reviewed
 SHA-256. Leave Gatekeeper enabled and install using macOS Installer with its
 normal authorization. After installation, verify Gatekeeper, the Installer
-receipt, the installed files, and native first use.
+receipt, the installed files, and native first use. Use `--offline-first-use`
+to repeat the installed probes with process-level network denial.
 
 ```sh
 python3 scripts/notarize_macos_package.py verify-installed \

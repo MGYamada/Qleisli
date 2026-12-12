@@ -38,8 +38,8 @@ def rehearsal_component(target, version):
     return f"io.github.mgyamada.qleisli.rehearsal.{architecture}", str(REHEARSAL_ROOT / version)
 
 
-def run(*command, cwd=None, env=INSTALLER_ENV, timeout=120):
-    process = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=timeout)
+def run(*command, cwd=None, env=INSTALLER_ENV, timeout=120, runner=subprocess.run):
+    process = runner(command, cwd=cwd, env=env, capture_output=True, timeout=timeout)
     require(process.returncode == 0,
             f"{command[0]} exited with status {process.returncode}: "
             f"{(process.stderr or process.stdout).decode(errors='replace').strip()}")
@@ -102,7 +102,7 @@ def stage(payload, files, target, host_macos, minimum_macos=None):
     return minimum_versions
 
 
-def first_use(payload):
+def first_use(payload, *, runner=subprocess.run):
     with tempfile.TemporaryDirectory(prefix="qleisli-pkg-first-use-") as temporary:
         root = Path(temporary).resolve()
         first_qubit = root / "first-qubit"
@@ -121,7 +121,8 @@ def first_use(payload):
             observations = {}
             for operation, options in (("check", ()), ("run", ()),
                                        ("sample", ("--shots=4", "--seed=7"))):
-                raw = run(payload / CLI, operation, project, "--format=json", *options, cwd=root, env=env)
+                raw = run(payload / CLI, operation, project, "--format=json", *options,
+                          cwd=root, env=env, runner=runner)
                 report = json_object(raw, f"{name} {operation}")
                 require(report.get("format") == "qleisli.result" and report.get("version") == 1
                         and report.get("command") == operation and report.get("outcome") == "ok",

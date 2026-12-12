@@ -23,6 +23,9 @@ development milestones from the scope of their evidence.
   rehearsal prefix, and retain native first-use evidence with the signing
   receipts.
 
+- Repeat the hosted signed package's first-use and wide-phase probes in a
+  network-denied process sandbox with a verified connection control (#497).
+
 - Use the wide profile directly for CLI R∞ membership, controls and phase
   execution. R₃, inclusion and the GMP-free support crate keep their
   fixed-width operations. Retire the Aeneas development replay and retain

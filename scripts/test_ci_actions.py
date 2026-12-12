@@ -150,6 +150,7 @@ class CIActions(unittest.TestCase):
         self.assertIn("TARGET: ${{ inputs.target }}", install)
         self.assertIn('test "$(jq -er .route.target "$receipt")" = "$TARGET"', install)
         self.assertIn('--target "$TARGET"', install)
+        self.assertIn('verify-installed --install-rehearsal --offline-first-use', install)
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
         self.assertIn('mv "$work/native-installation.json" "$work/receipts/native-installation.json"', install)
