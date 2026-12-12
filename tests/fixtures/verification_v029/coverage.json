@@ -57,7 +57,7 @@
       "evidence": ["tests/finite_leaf.rs","lean-kernel/QleisliKernel/Qirf/ControlAccess.lean","lean-kernel/Tests.lean","tests/pure_leaf.rs","tests/rectangular_meanings.rs","tests/computed_derived_source.rs","src/frontend/compile/lower/computed_phase.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "2ca6ad72af6f041e29112d9c762973239a983174960b93e29034394441eaa160"
+      "surface_sha256": "4678bc8a68788ac18d055ef067ce2f9bac8cdda3c32346d881289e8d8c9cb982"
     },
     {
       "id": "source",

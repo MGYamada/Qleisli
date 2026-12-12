@@ -87,7 +87,10 @@ checked after execution. The report includes the source inventory, observed
 identities, and intentional exclusions.
 
 The `maintained-support` artifact is named for the event checkout and run
-attempt. It is ordinary pre-publication evidence. Public registry builds,
+attempt. It includes the native qlidoc stdlib reference and its receipt from
+the same audited workspace. The source check compares the reference's
+effective std with the one used by the audit. No Pages promotion runs from
+this artifact. It is ordinary pre-publication evidence. Public registry builds,
 signed installers, release approval and Pages promotion retain their own
 requirements.
 

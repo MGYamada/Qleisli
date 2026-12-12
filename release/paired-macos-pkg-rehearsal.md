@@ -194,9 +194,10 @@ relinks the paired CLI from the same source against those GMP bytes with the
 signed checker's SHA-256 and records the link in `cli-build.json`. The signing
 job builds no GMP of its own.
 It then signs the relinked CLI and installer, submits the rehearsal, verifies
-the ticket and assesses the stapled package using Gatekeeper. The signed and
-stapled installers stay on the runner. The Actions artifact retains the source
-selection, signing, submission and stapling receipts.
+the ticket and assesses the stapled package using Gatekeeper. By default
+only the source selection, signing, submission and stapling receipts leave
+the runner. See [encrypted retention](#encrypted-retention) to recover
+the exact final installer for independent validation.
 
 Enable `verify_installed` for each target to verify native first use during
 its rehearsal. The selected native runner checks the stapled package against
@@ -221,6 +222,63 @@ If Apple's wait expires, consult the saved submission receipt and Apple
 history before dispatching another rehearsal. GitHub job reruns skip the
 signing and submission job. Choose a new dispatch after reconciling an
 interrupted submission.
+
+## Encrypted retention
+
+This optional path keeps the exact stapled bytes for a second machine.
+Use a separate RSA recipient certificate with a 3072 or 4096 bit key and
+more than seven days of remaining validity. Keep the private key offline.
+Never use the Apple signing keys or send the recipient private key to CI.
+The macOS runner uses Homebrew OpenSSL 3. On the receiving machine, run
+the commands below with OpenSSL 3 in a private directory. For a new key,
+back up the encrypted private key and its passphrase separately.
+
+```sh
+umask 077
+openssl req -x509 -newkey rsa:3072 -days 90 -subj /CN=Qleisli-retention \
+  -keyout recipient.key -outform DER -out recipient.der
+openssl base64 -A -in recipient.der
+shasum -a 256 recipient.der
+```
+
+Set the public certificate's single-line base64 output as the
+`MACOS_RETENTION_CERTIFICATE_DER_BASE64` variable in `macos-release-signing`.
+Independently check the recipient fingerprint with the key holder. Supply
+that 64-character lowercase hex digest as `retention_certificate_sha256`
+and select `verify_installed`. Leave the digest empty for receipts alone.
+The workflow checks the pin and performs a trial encryption before signing.
+It requires the previous-release checker and successful native installation,
+including the network-denied checks, before sealing the installer.
+
+Download both artifacts from the approved run and attempt within seven days.
+The installer artifact contains only `stapled.pkg.cms`. The receipt artifact
+includes `encrypted-package.json`, which binds both digests and the recipient.
+Verify the run, source commit, target, certificate fingerprint and archive
+digest against the independently retained selection and stapling records.
+Authenticated encryption protects the payload. The approved run and its
+receipts establish provenance. Decrypt to a new file and verify it before use.
+
+```sh
+set -eu
+umask 077
+receipt=encrypted-package.json
+test "$(shasum -a 256 recipient.der | cut -d' ' -f1)" = "$(jq -er .recipient_der_sha256 "$receipt")"
+test "$(shasum -a 256 stapled.pkg.cms | cut -d' ' -f1)" = "$(jq -er .cms_sha256 "$receipt")"
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/installer.pkg" && rmdir "$tmp"' EXIT
+openssl cms -decrypt -binary -inform DER -inkey recipient.key \
+  -in stapled.pkg.cms -out "$tmp/installer.pkg"
+actual=$(shasum -a 256 "$tmp/installer.pkg" | cut -d' ' -f1)
+test "$actual" = "$(jq -er .archive.sha256 "$receipt")"
+test "$actual" = "$(jq -er .archive.sha256 stapled-product.json)"
+test "$actual" = "$(jq -er .archive.sha256 native-installation.json)"
+test ! -e verified.pkg && test ! -L verified.pkg || exit 1
+cp -n "$tmp/installer.pkg" verified.pkg
+```
+
+Recheck the ticket, Gatekeeper, signatures and installation on the intended
+native host. Preserve the receipts with the recovered bytes. The retention
+step grants no permission to publish or promote them.
 
 ## Qualify installation on each native Mac
 

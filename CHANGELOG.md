@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the VM-22 source inventory and VM-29 coverage bindings in ordinary
+  CI. Include the test-only sparse codec and refresh the source identity of
+  the exact-zero presentation logic. Stage the matching native stdlib HTML
+  in the maintained-source job.
+- Allow opt-in encrypted retention after verified macOS installation and
+  offline first use. The recipient certificate is pinned before signing.
+
 - Document the four source-only links in the final v0.3.1 registry archive.
   Exclude the historical review alongside its indices from the current CLI
   package list and distinguish the GitHub binary route from Cargo (#300, #858).
