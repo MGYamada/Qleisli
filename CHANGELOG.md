@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Bind the v0.3.2 review to the candidate with the corrected primitive
+  catalog check. Keep retained rehearsal installers out of public assets.
+
 - Check that the primitive catalog test compiles the original library
   with the CLI build script and both in-tree GMP crates before testing
   rejection of an omitted primitive.

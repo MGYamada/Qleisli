@@ -2,13 +2,13 @@
   "format": "qleisli.v032-release-requirements",
   "version": 1,
   "product_version": "0.3.2",
-  "candidate": "fd7737ce2c61b4e67ceda781cf7624f9a458a4a3",
+  "candidate": "c194dfdaf36dbdab44288ec7dcc4bb57a3679150",
   "lineage": "independent-review",
   "scope": {
-    "candidate_tree": "7105300c5935183adb8e3412aac2c54aa871e899",
+    "candidate_tree": "0e541ea5c59d1e0e860dfb4170421eeca719354d",
     "review": {
       "path": "release/v0.3.2-requirements-review.md",
-      "sha256": "31ac9b25554c7f39ef70f93304c6e24f1d8e09ed65f675cb72ea9a3f8f1745ef",
+      "sha256": "3411f3bb46ad21c592a4dbb067360820824d3bff03259813ebb30493d254999e",
       "binding": "All stages, host checks and issue dispositions in the review document at the requirements commit apply."
     },
     "validation": {
@@ -21,7 +21,7 @@
         "check-qleisli"
       ],
       "local_profile": "full",
-      "local_base": "94ff94325d8827199a5faa36c40825920d5f1580",
+      "local_base": "4973efeb8c8a7689c8433acf482de5355a2bbdfc",
       "local_target": "exact candidate in a clean checkout",
       "release_profile": "release",
       "approval": "Separate owner decision on this requirements commit and file SHA-256 before release validation."
