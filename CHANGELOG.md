@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Record the separate v0.3.2 candidate criteria, including the measured
+  wide phase limits, hosted and local checks, and v0.3.3 follow-up scope
+  (#278, #458, #823, #833, #858).
+
 - Check the VM-22 source inventory and VM-29 coverage bindings in ordinary
   CI. Include the test-only sparse codec and refresh the source identity of
   the exact-zero presentation logic. Stage the matching native stdlib HTML
