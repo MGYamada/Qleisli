@@ -18,7 +18,9 @@ from build_pinned_gmp import load_baselines
 
 from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool, temporary_credentials
 from check_ratification_packet import PacketError
-from notarize_macos_package import finish, load_submission, route, submit, verify_installation
+from notarize_macos_package import (
+    finish, isolated_process, load_submission, route, submit, verify_installation, verify_offline_first_use,
+)
 from rehearse_macos_pkg import CHECKER, CLI
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
 from stage_github_macos_signing_input import API, read_component, read_gmp, select_artifact
@@ -118,7 +120,7 @@ class InstallationTests(unittest.TestCase):
         archive.write_bytes(b"stapled package")
         self.args = SimpleNamespace(archive=archive, sha256=identity_of(archive)["sha256"],
                                     target="x86_64-apple-darwin", minimum_macos="15.0",
-                                    team=TEAM, install_rehearsal=True)
+                                    team=TEAM, install_rehearsal=True, offline_first_use=False)
         self.product = dict(component=dict(identifier="io.github.mgyamada.qleisli.rehearsal.x86-64",
                                            version="0.3.2"),
                             install_location="/Library/Qleisli-Rehearsal/0.3.2",
@@ -132,6 +134,7 @@ class InstallationTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.args.target = target
                 self.product["component"]["identifier"] = f"io.github.mgyamada.qleisli.rehearsal.{architecture}"
+                self.args.offline_first_use = target == "aarch64-apple-darwin"
                 self.check_installation()
 
     def check_installation(self):
@@ -158,18 +161,50 @@ class InstallationTests(unittest.TestCase):
             commands.append("first-use")
             return observations
 
+        def require_offline(payload, expected):
+            self.assertEqual(payload, Path(self.product["install_location"]))
+            self.assertEqual(expected, self.product["payload"])
+            commands.append("offline-first-use")
+            return {"isolation": {"control_denied": True}}
+
         with patch("notarize_macos_package.run", side_effect=installer), \
                 patch("notarize_macos_package.verify_gatekeeper", side_effect=lambda _: commands.append("Gatekeeper")), \
                 patch("notarize_macos_package.checked_product", side_effect=check_product) as checked, \
                 patch("notarize_macos_package.inventory", return_value=self.product["payload"]), \
                 patch("notarize_macos_package.first_use", side_effect=require_first_use), \
+                patch("notarize_macos_package.verify_offline_first_use", side_effect=require_offline), \
                 patch("notarize_macos_package.check_wide_phase", return_value={"checked": True}):
             result = verify_installation(self.args)
         self.assertEqual(commands, ["/usr/bin/xcrun", "Gatekeeper", "checked-product",
                                     "/usr/sbin/pkgutil", "/usr/bin/sudo", "/usr/sbin/pkgutil",
-                                    "first-use", "/usr/bin/sw_vers"])
+                                    "first-use",
+                                    *(["offline-first-use"] if self.args.offline_first_use else []),
+                                    "/usr/bin/sw_vers"])
         self.assertEqual(result["first_use"], observations)
         self.assertTrue(result["wide_phase"]["checked"])
+        if self.args.offline_first_use:
+            self.assertTrue(result["offline_first_use"]["isolation"]["control_denied"])
+        else:
+            self.assertNotIn("offline_first_use", result)
+
+    def test_offline_probes_wait_for_verified_deny_control(self):
+        payload = Path(self.product["install_location"])
+        expected = self.product["payload"]
+        with patch("notarize_macos_package.verify_network_isolation") as control, \
+                patch("notarize_macos_package.first_use") as first_use, \
+                patch("notarize_macos_package.check_wide_phase") as wide:
+            control.side_effect = PacketError("live control did not confirm denial")
+            with self.assertRaisesRegex(PacketError, "live control did not confirm denial"):
+                verify_offline_first_use(payload, expected)
+            first_use.assert_not_called()
+            wide.assert_not_called()
+            control.side_effect = None
+            control.return_value = {"control_denied": True}
+            result = verify_offline_first_use(payload, expected)
+            first_use.assert_called_once_with(payload, runner=isolated_process)
+            wide.assert_called_once_with(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"],
+                                         runner=isolated_process)
+            self.assertEqual(result["isolation"], control.return_value)
 
     def test_existing_receipt_and_other_package_routes_refuse_automatic_installation(self):
         existing = self.product["component"]["identifier"].encode()

@@ -8,7 +8,9 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import socket
 import subprocess
+import sys
 import tempfile
 from uuid import UUID
 from xml.etree import ElementTree
@@ -22,6 +24,20 @@ from sign_macos_package import (
 )
 
 FORMAT = "qleisli.macos-notary-submission"
+OFFLINE_PROFILE = "(version 1) (allow default) (deny network*)"
+LOOPBACK_PROBE = """
+import errno
+import socket
+import sys
+
+try:
+    with socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=5):
+        sys.exit("sandboxed TCP connection unexpectedly succeeded")
+except OSError as error:
+    if error.errno not in {errno.EACCES, errno.EPERM}:
+        raise
+    print("denied")
+"""
 
 
 def route(args):
@@ -108,6 +124,30 @@ def finish(args):
                     submission_id=id_, submitted=submitted, archive=identity_of(archive), **product)
 
 
+def isolated_process(command, **options):
+    return subprocess.run(("/usr/bin/sandbox-exec", "-p", OFFLINE_PROFILE, *command), **options)
+
+
+def verify_network_isolation():
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        address = listener.getsockname()
+        with socket.create_connection(address, timeout=5), listener.accept()[0]:
+            pass
+        denied = isolated_process((sys.executable, "-I", "-S", "-c", LOOPBACK_PROBE, str(address[1])),
+                                  capture_output=True, timeout=15)
+    require(denied.returncode == 0 and denied.stdout == b"denied\n",
+            "macOS sandbox did not verify denial against a live loopback endpoint: "
+            + (denied.stderr or denied.stdout).decode(errors="replace").strip())
+    return dict(policy=OFFLINE_PROFILE, control_connection="loopback-tcp", control_denied=True)
+
+
+def verify_offline_first_use(payload, expected):
+    isolation = verify_network_isolation()
+    observations = first_use(payload, runner=isolated_process)
+    wide = check_wide_phase(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"], runner=isolated_process)
+    return dict(isolation=isolation, first_use=observations, wide_phase=wide)
+
+
 def verify_installation(args):
     require_native_target(args.target)
     with tempfile.TemporaryDirectory(prefix="qleisli-native-macos-install-") as directory:
@@ -138,10 +178,12 @@ def verify_installation(args):
         observations = first_use(installed)
         payload = product["payload"]
         wide = check_wide_phase(installed, payload[CLI]["sha256"], payload[CHECKER]["sha256"])
+        offline = ({"offline_first_use": verify_offline_first_use(installed, payload)}
+                   if args.offline_first_use else {})
         require(inventory(installed) == payload, "installed package changed during first use")
         return dict(format="qleisli.native-macos-installation", version=1, route=route(args),
                     archive=identity_of(archive), macos=run("/usr/bin/sw_vers", "-productVersion").decode().strip(),
-                    first_use=observations, wide_phase=wide, **product)
+                    first_use=observations, wide_phase=wide, **offline, **product)
 
 
 def main():
@@ -152,6 +194,8 @@ def main():
     verify = commands.add_parser("verify-installed", help="verify the package registered on this native Mac")
     verify.add_argument("--install-rehearsal", action="store_true",
                         help="install the validated native rehearsal into a clean prefix before verifying first use")
+    verify.add_argument("--offline-first-use", action="store_true",
+                        help="also exercise the installed executables in a network-denied process sandbox")
     for command in (upload, staple, verify):
         add_route(command)
         command.add_argument("--archive", required=True, type=Path)
