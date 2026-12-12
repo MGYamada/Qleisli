@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Document the four source-only links in the final v0.3.1 registry archive.
+  Exclude the historical review alongside its indices from the current CLI
+  package list and distinguish the GitHub binary route from Cargo (#300, #858).
+  Trace the version-1 finite matrix callers included in the separate
+  support library (#458).
+
 - Replay finite-matrix and gate compatibility in all three manual package
   rehearsals. Check signed Mac installations against ambient, modified and
   previous-release checkers. Exercise Bell and seeded samples on Linux, and

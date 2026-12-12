@@ -78,6 +78,16 @@ def registry_retirement_problems(manifests, automation):
 class RegistryRetirementTests(unittest.TestCase):
     """v0.3.1 is the final crates.io release of the qleisli CLI (#858)."""
 
+    def test_historical_review_stays_with_its_indices_in_the_source_archive(self):
+        inventory = (ROOT / "release/v0.3.1-cargo-audit/cargo-package-list.txt").read_bytes()
+        self.assertEqual(digest(inventory), "b5366431398535d55ee351b201ee3180e64eb07d90fc6077f5fd150ac8423dd1")
+        review = "release/stable-acceptance-review.md"
+        self.assertIn(review, inventory.decode().splitlines())
+        self.assertNotIn("release/stable-baseline-acceptance.json", inventory.decode().splitlines())
+        exclusions = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["exclude"]
+        self.assertIn("/" + review, exclusions)
+        self.assertIn("/release/stable-*.json", exclusions)
+
     def test_the_cli_package_and_release_automation_stay_unpublishable(self):
         manifests = tracked_cargo_manifests(ROOT)
         automation = release_automation(ROOT)
