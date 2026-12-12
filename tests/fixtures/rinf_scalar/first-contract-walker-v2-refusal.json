@@ -1,0 +1,111 @@
+{
+  "format": "qleisli.execution-view-authoring-refusal",
+  "version": 2,
+  "source": "tests/fixtures/verification_v030/execution-view-binding/first-contract-walker-refusal.json",
+  "original_vector": {
+    "artifact": {
+      "format": "qleisli.finite-ir",
+      "version": 2,
+      "profile": "finite-meaning-v1",
+      "sources": [],
+      "evidence": [],
+      "root": 0,
+      "root_interface": {
+        "input": {
+          "tag": "unit"
+        },
+        "output": {
+          "tag": "bit"
+        }
+      },
+      "programs": [
+        {
+          "quantum_inputs": [
+            {
+              "token": 0,
+              "wires": [],
+              "shape": {
+                "bits": 0
+              }
+            }
+          ],
+          "classical_inputs": [],
+          "operations": [
+            {
+              "tag": "unpack_unit",
+              "input": 0
+            },
+            {
+              "tag": "init0",
+              "output": 1,
+              "wire": 7
+            },
+            {
+              "tag": "gate",
+              "gate": "h",
+              "input": 1,
+              "output": 2
+            }
+          ],
+          "quantum_outputs": [
+            2
+          ],
+          "classical_outputs": [],
+          "declared_effect": "isometry"
+        }
+      ]
+    },
+    "request": {
+      "format": "qleisli.native-contract",
+      "version": 1,
+      "kind": "pure-leaf",
+      "domain": {
+        "tag": "unit"
+      },
+      "codomain": {
+        "tag": "bit"
+      },
+      "input": {
+        "token": 0,
+        "wires": [],
+        "shape": {
+          "bits": 0
+        }
+      },
+      "output": {
+        "token": 2,
+        "wires": [
+          7
+        ],
+        "shape": {
+          "bits": 1
+        }
+      },
+      "matrix": {
+        "format": "qleisli.finite-matrix",
+        "version": 2,
+        "domain": "rinfty-dyadic",
+        "rows": 2,
+        "cols": 1,
+        "entries": [
+          [
+            [
+              "3",
+              3,
+              "-1",
+              0
+            ]
+          ],
+          [
+            [
+              "3",
+              3,
+              "-1",
+              0
+            ]
+          ]
+        ]
+      }
+    }
+  }
+}

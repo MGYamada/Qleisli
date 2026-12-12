@@ -15,7 +15,8 @@ import native_harness
 from test_native_execution_protocol import hierarchy
 
 ROOT = Path(__file__).resolve().parent.parent
-FIXTURE = 'tests/fixtures/verification_v030/execution-view-binding/hierarchy-mode-inputs.json'
+ORIGINAL_FIXTURE = 'tests/fixtures/verification_v030/execution-view-binding/hierarchy-mode-inputs.json'
+FIXTURE = 'tests/fixtures/rinf_scalar/hierarchy-mode-v2-inputs.json'
 TEST = 'interchange::hierarchical::execution::plan::tests::capture_native_hierarchy_mode_plans'
 
 
@@ -23,7 +24,7 @@ def check_original_capture():
     """Preserve the historical observation; never execute its saved commands."""
     path = ROOT / 'tests/fixtures/verification_v030/execution-view-binding/hierarchy-mode-validation.json'
     historical = json.loads(path.read_text())
-    expected = hashlib.sha256((ROOT / FIXTURE).read_bytes()).hexdigest()
+    expected = hashlib.sha256((ROOT / ORIGINAL_FIXTURE).read_bytes()).hexdigest()
     if historical.get('input_sha256') != expected:
         raise ValueError('original mode inputs differ from the retained observation')
     if (historical.get('status') != 'passed' or historical.get('modes') != 5
