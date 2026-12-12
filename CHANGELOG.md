@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Classify exact zeros when a complete Z readout interleaves with gates on
+  other quantum owners. Deterministic documentation examples can use this
+  result when simulation reports a small residual probability.
+
 - Check the proposed sparse dyadic matrix wire with a shared Rust and Lean
   fixture, including exact coefficients wider than a machine word.
   The production matrix wire remains version 1 pending the #458 cutover.
