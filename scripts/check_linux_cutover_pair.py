@@ -127,7 +127,9 @@ def offline(work, original_namespace):
     verify_files()
     run_env = dict(HOME=str(home), TMPDIR=str(temp), PATH=f"{binaries}:/usr/bin:/bin",
                    QLEISLI_KERNEL=str(kernel), LC_ALL="C", GIT_ALLOW_PROTOCOL="file",
-                   GIT_TERMINAL_PROMPT="0", CARGO_NET_OFFLINE="true", PYTHONDONTWRITEBYTECODE="1")
+                   GIT_TERMINAL_PROMPT="0", GIT_COMMITTER_NAME="Offline rehearsal",
+                   GIT_COMMITTER_EMAIL="offline-rehearsal@example.invalid",
+                   CARGO_NET_OFFLINE="true", PYTHONDONTWRITEBYTECODE="1")
 
     def exercise(label, argv, cwd, timeout=300):
         trace = evidence / f"{label}.strace"
