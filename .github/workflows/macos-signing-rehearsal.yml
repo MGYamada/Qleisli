@@ -25,7 +25,7 @@ on:
         required: true
         type: string
       verify_installed:
-        description: Install the stapled native rehearsal and verify native first use
+        description: Install the stapled native rehearsal and verify online and network-denied first use
         type: boolean
         default: false
 
@@ -162,14 +162,21 @@ jobs:
           work="$RUNNER_TEMP/macos-signed-rehearsal"
           receipt="$work/receipts/stapled-product.json"
           test "$(jq -er .route.target "$receipt")" = "$TARGET"
-          python3 scripts/notarize_macos_package.py verify-installed --install-rehearsal \
+          set --
+          if [[ -f "$work/staged/legacy-checker" ]]; then
+            set -- --legacy-kernel "$work/staged/legacy-checker"
+          else
+            echo "::warning::This older rehearsal lacks the v0.3.1 checker. Wrong-release refusal is unverified."
+          fi
+          python3 scripts/notarize_macos_package.py verify-installed --install-rehearsal --offline-first-use \
+            "$@" \
             --archive "$work/stapled-rehearsal.pkg" \
             --sha256 "$(jq -er .archive.sha256 "$receipt")" \
             --team "$(jq -er .route.team "$receipt")" --target "$TARGET" \
             --minimum-macos "$(jq -er .route.minimum_macos "$receipt")" \
             > "$work/native-installation.json"
           mv "$work/native-installation.json" "$work/receipts/native-installation.json"
-          printf 'Verified the stapled package installation and first use on %s.\n' "$TARGET" \
+          printf 'Verified the stapled package installation and online and network-denied first use on %s.\n' "$TARGET" \
             >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the signing and Apple submission receipts
         if: always()

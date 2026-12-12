@@ -8,20 +8,38 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import socket
 import subprocess
+import sys
 import tempfile
 from uuid import UUID
 from xml.etree import ElementTree
 
+from check_paired_checker import smoke as check_checker_selection
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
 from check_v032_wide_package import check as check_wide_phase
+from legacy_kernel import LegacyError, load_pins
 from rehearse_macos_pkg import CHECKER, CLI, REHEARSAL_ROOT, first_use, inventory, rehearsal_component, run
 from sign_macos_package import (
     add_route, checked_copy, checked_product, identity_of, require_native_target, verify_gatekeeper,
 )
 
 FORMAT = "qleisli.macos-notary-submission"
+OFFLINE_PROFILE = "(version 1) (allow default) (deny network*)"
+LOOPBACK_PROBE = """
+import errno
+import socket
+import sys
+
+try:
+    with socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=5):
+        sys.exit("sandboxed TCP connection unexpectedly succeeded")
+except OSError as error:
+    if error.errno not in {errno.EACCES, errno.EPERM}:
+        raise
+    print("denied")
+"""
 
 
 def route(args):
@@ -108,12 +126,43 @@ def finish(args):
                     submission_id=id_, submitted=submitted, archive=identity_of(archive), **product)
 
 
+def isolated_process(command, **options):
+    return subprocess.run(("/usr/bin/sandbox-exec", "-p", OFFLINE_PROFILE, *command), **options)
+
+
+def verify_network_isolation():
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        address = listener.getsockname()
+        with socket.create_connection(address, timeout=5), listener.accept()[0]:
+            pass
+        denied = isolated_process((sys.executable, "-I", "-S", "-c", LOOPBACK_PROBE, str(address[1])),
+                                  capture_output=True, timeout=15)
+    require(denied.returncode == 0 and denied.stdout == b"denied\n",
+            "macOS sandbox did not verify denial against a live loopback endpoint: "
+            + (denied.stderr or denied.stdout).decode(errors="replace").strip())
+    return dict(policy=OFFLINE_PROFILE, control_connection="loopback-tcp", control_denied=True)
+
+
+def verify_offline_first_use(payload, expected, *, legacy=None):
+    isolation = verify_network_isolation()
+    observations = first_use(payload, runner=isolated_process)
+    wide = check_wide_phase(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"], runner=isolated_process)
+    selection = check_checker_selection(payload / CLI, payload / CHECKER, legacy=legacy, runner=isolated_process)
+    return dict(isolation=isolation, first_use=observations, wide_phase=wide, checker_selection=selection)
+
+
 def verify_installation(args):
     require_native_target(args.target)
     with tempfile.TemporaryDirectory(prefix="qleisli-native-macos-install-") as directory:
         root = Path(directory).resolve()
         archive = root / args.archive.name
         checked_copy(args.archive, args.sha256, archive)
+        legacy = None
+        if args.legacy_kernel is not None:
+            digest = load_pins()["targets"][args.target]["checker_sha256"]
+            control = root / "legacy-checker"
+            checked_copy(args.legacy_kernel, digest, control)
+            legacy = (control, digest)
         run("/usr/bin/xcrun", "stapler", "validate", archive)
         verify_gatekeeper(archive)
         product, _ = checked_product(archive, args.target, args.minimum_macos, args.team, root / "expanded")
@@ -138,10 +187,13 @@ def verify_installation(args):
         observations = first_use(installed)
         payload = product["payload"]
         wide = check_wide_phase(installed, payload[CLI]["sha256"], payload[CHECKER]["sha256"])
+        selection = check_checker_selection(installed / CLI, installed / CHECKER, legacy=legacy)
+        offline = ({"offline_first_use": verify_offline_first_use(installed, payload, legacy=legacy)}
+                   if args.offline_first_use else {})
         require(inventory(installed) == payload, "installed package changed during first use")
         return dict(format="qleisli.native-macos-installation", version=1, route=route(args),
                     archive=identity_of(archive), macos=run("/usr/bin/sw_vers", "-productVersion").decode().strip(),
-                    first_use=observations, wide_phase=wide, **product)
+                    first_use=observations, wide_phase=wide, checker_selection=selection, **offline, **product)
 
 
 def main():
@@ -152,6 +204,10 @@ def main():
     verify = commands.add_parser("verify-installed", help="verify the package registered on this native Mac")
     verify.add_argument("--install-rehearsal", action="store_true",
                         help="install the validated native rehearsal into a clean prefix before verifying first use")
+    verify.add_argument("--offline-first-use", action="store_true",
+                        help="also exercise the installed executables in a network-denied process sandbox")
+    verify.add_argument("--legacy-kernel", type=Path,
+                        help="also require refusal of the pinned v0.3.1 checker for the selected Mac architecture")
     for command in (upload, staple, verify):
         add_route(command)
         command.add_argument("--archive", required=True, type=Path)
@@ -165,7 +221,7 @@ def main():
     args = parser.parse_args()
     try:
         value = {"submit": submit, "finish": finish, "verify-installed": verify_installation}[args.command](args)
-    except (PacketError, OSError, ElementTree.ParseError, ValueError, subprocess.SubprocessError) as error:
+    except (PacketError, OSError, ElementTree.ParseError, ValueError, LegacyError, subprocess.SubprocessError) as error:
         parser.exit(1, f"macOS notarization or installation check failed: {error}\n")
     print(json.dumps(value, indent=2, sort_keys=True))
 

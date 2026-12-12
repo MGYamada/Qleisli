@@ -27,8 +27,9 @@ pinned native GMP archive. See the [source build setup](../../docs/src/learn/ins
 for the equivalent Cargo environment.
 
 The checks start in parallel. Pages on main requires distribution and docs,
-then has four minutes to deploy the checked Book. The longest smoke and Pages
-paths have 13 minutes. The independently scheduled source audit has 20 minutes.
+then has six minutes to assemble and deploy the checked Book. The longest
+smoke path has 13 minutes and the Pages path has 15. The independently
+scheduled source audit has 20 minutes.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
@@ -39,8 +40,9 @@ for source and evidence continuity. New refs without a comparison base verify
 current identities. Suite selection stays the same for every hosted push,
 including a documentation-only push on top of source changes. Each run tests
 its own event checkout. A tag must match Cargo.toml. The separate
-`pages_release` input on main takes an already qualified tag run and attempt.
-It cannot qualify new release evidence.
+`pages_release` input on protected main takes an already qualified tag run and
+attempt for v0.3.1 or an [owner-approved site archive](#manual-v032-pages-promotion)
+for v0.3.2.
 
 The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
 runs via `workflow_dispatch` in the individual
@@ -59,7 +61,7 @@ allowance.
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's
-checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
+checkout. It runs the native-gated `rinf_scalar`, `selected_source_cli` and `sim`
 Rust tests against that checker through `scripts/run_kernel_tests.py`, which
 fails on a conditional native skip or when no test passes. The ordinary CLI
 also runs the phase cases on both sides of the word boundary and records the
@@ -152,6 +154,8 @@ build. The Mathlib-free native checker stays independent. Only `site` and
 `bash scripts/build_qptl_docs.sh`. A new docbuild shares QPTL's package directory
 after checking both locks. Its persistent doc-gen4 database avoids repeating
 unchanged documentation work. The initial generation still indexes imports.
+After a Git commit change, QPTL's own pages refresh their source links while
+the dependency documentation remains cached.
 
 The [constitutional CI specification](../../CONSTITUTIONALCI.md) defines the
 evidence boundary. Hosted reports use `smoke`. They cannot satisfy the existing
@@ -584,13 +588,13 @@ qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
 Local site validation also stages the public stdlib signatures and qlidoc
 output, generates QPTL API HTML and checks a commit-bound theorem link and
-nested Mathlib page. It rehearses a later Book deployment with the release
+QPTL search index for the native reference. It rehearses a later Book deployment with the release
 payload preserved byte for byte.
 
 The main Pages publisher composes its archive with each checked release in
-the current Pages mirror. The release-site artifact supplies the verified
-input for the separately qualified release promotion. Ordinary main pushes
-carry forward the retained releases alongside the moving root Book.
+the current Pages mirror. Ordinary main pushes carry forward the retained
+releases alongside the moving root Book. Manual promotion adds one checked
+release after verifying its exact inputs.
 
 Starting with 0.3.2, `bash scripts/validate_local.sh site` stages the native
 qlidoc HTML with the search, source and verification pages. It renders the API
@@ -621,6 +625,49 @@ links to the original declaration. Declarations and verification records
 must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+
+The v0.3.2 QPTL reference contains QPTL's own module pages, navigation and
+search index. Dependency links open the retained v0.3.1 page when the generated
+HTML matches it byte for byte. Other references link to the generated upstream
+source permalink when available and to the public upstream reference otherwise.
+Assembly verifies the complete doc-gen4 output against its receipt before
+selecting the project files. Composition checks the
+[GitHub Pages 1 GB limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+with both versions and the root Book present.
+
+### Manual v0.3.2 Pages promotion
+
+1. Run the approved [local release rehearsal](#local-validation) on the exact
+   commit selected by the `v0.3.2` Git tag. Set `REHEARSAL_DIR` to the output
+   directory printed by the rehearsal and create the Pages archive.
+
+   ```sh
+   COPYFILE_DISABLE=1 tar -czf qleisli-v0.3.2-pages.tar.gz -C "$REHEARSAL_DIR" v0.3.2
+   shasum -a 256 qleisli-v0.3.2-pages.tar.gz "$REHEARSAL_DIR/v0.3.2/release-site.json"
+   ```
+
+2. Attach `qleisli-v0.3.2-pages.tar.gz` to the GitHub Release for the exact tag.
+   A draft Release can stage the archive. Record the asset ID and compare its
+   reported SHA-256 with the local SHA-256.
+3. Obtain the repository owner's decision as a comment on
+   [#882](https://github.com/MGYamada/Qleisli/issues/882) with the following exact
+   text after substituting the full IDs and hashes.
+
+   ```text
+   Approve Qleisli v0.3.2 Pages for `CANDIDATE_SHA` from release asset `ASSET_ID` with archive SHA-256 `ARCHIVE_SHA256` and manifest SHA-256 `MANIFEST_SHA256`.
+   Release requirements `REQUIREMENTS_SHA` and approval `APPROVAL_SHA`.
+   ```
+
+4. Start the workflow on protected `main` with that comment ID.
+
+   ```sh
+   gh workflow run ci.yml --ref main -f "pages_release=v0.3.2:$COMMENT_ID"
+   ```
+
+The publisher verifies the release tag, the separately approved criteria, the
+owner's Pages decision, the archive digest and the manifest before staging the
+site with the retained releases. Composition refuses a full site above 1 GB
+before mirroring or deploying it.
 
 ## Native comparisons (#206)
 

@@ -1943,8 +1943,10 @@ annotation of exact zeros.
   operations, injective `LiftBasis`, exact Hadamard and monomial steps, and
   sealed coherent selection with its full phase.
 - Each `LiftBasis` appends fresh zero axes and uses the actual table in
-  declared axis order. Terminal Z measurement reads each axis once, and the
-  result contains each measured bit once.
+  declared axis order. A complete Z readout measures each axis once and
+  returns each measured bit once. A measurement consumes its owner and
+  commutes with later operations on the other owners. Reading a measurement
+  result in a later operation is outside this profile.
 - A program outside this profile, or an exhausted resource or arithmetic
   limit, prints the numeric distribution and reports why the exact annotation
   is unavailable. Default text, JSON and seeded sampling keep their numerical

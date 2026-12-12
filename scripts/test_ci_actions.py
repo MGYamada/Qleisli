@@ -150,6 +150,8 @@ class CIActions(unittest.TestCase):
         self.assertIn("TARGET: ${{ inputs.target }}", install)
         self.assertIn('test "$(jq -er .route.target "$receipt")" = "$TARGET"', install)
         self.assertIn('--target "$TARGET"', install)
+        self.assertIn('verify-installed --install-rehearsal --offline-first-use', install)
+        self.assertIn('Wrong-release refusal is unverified.', install)
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
         self.assertIn('mv "$work/native-installation.json" "$work/receipts/native-installation.json"', install)
@@ -157,6 +159,29 @@ class CIActions(unittest.TestCase):
         upload = protected.split('uses: actions/upload-artifact@')[1]
         self.assertEqual(re.findall(r'(?m)^          path: (.+)$', upload),
                          ['${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
+
+    def test_install_step_with_and_without_a_legacy_checker(self):
+        workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
+        step = workflow.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
+        stubs = 'jq() { echo "$TARGET"; }\npython3() { printf "%s\\n" "$@"; }\n'
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
+                work = Path(tmp) / 'macos-signed-rehearsal'
+                (work / 'receipts').mkdir(parents=True)
+                checker = work / 'staged' / 'legacy-checker'
+                if legacy:
+                    checker.parent.mkdir()
+                    checker.touch()
+                env = dict(os.environ, RUNNER_TEMP=tmp, TARGET='aarch64-apple-darwin',
+                           GITHUB_STEP_SUMMARY=str(Path(tmp) / 'summary'))
+                result = subprocess.run(['/bin/bash', '-c', stubs + script], cwd=tmp, env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual('Wrong-release refusal is unverified.' in result.stdout, not legacy)
+                args = (work / 'receipts/native-installation.json').read_text().splitlines()
+                self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')],
+                                 ['--legacy-kernel', str(checker)] if legacy else [])
 
     def test_pinned_gmp_tries_each_reviewed_origin_and_refuses_unverified_bytes(self):
         fetch = action('pinned-gmp').split('    - name: Fetch the pinned GMP source\n', 1)[1]
@@ -240,6 +265,7 @@ printf 'unreviewed archive' > "$2"
         order = ('Verify the Linux archive from its extracted payload offline',
                  'Verify the macOS installer from its extracted payload',
                  'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
+                 'scripts/check_legacy_r3_compatibility.py', 'scripts/check_r3_gate_compatibility.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
@@ -254,6 +280,46 @@ printf 'unreviewed archive' > "$2"
         self.assertNotIn('always()', package)
         self.assertIn('if: failure()', diagnostics)
         self.assertNotIn('/output/', diagnostics)
+
+    def test_manual_compatibility_replays_use_one_pinned_pair_and_keep_the_macos_control(self):
+        steps = action('unsigned-package-rehearsal')
+        block = steps.split('    - name: Check compatibility against the pinned v0.3.1 checker\n')[1]
+        block = block.split('    - name:')[0]
+        self.assertIn('REHEARSAL_TARGET: ${{ inputs.target }}', block)
+        self.assertIn('LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}', block)
+        self.assertIn('LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}', block)
+        script = textwrap.dedent(block.split('      run: |\n')[1])
+        # Record each probe's arguments in its report, without launching a native checker.
+        stub = 'python3() { printf "%s\\n" "$@"; }\n'
+        for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory) / 'package pair'
+                evidence = work / 'evidence'
+                evidence.mkdir(parents=True)
+                old = work / 'old checker'
+                old.write_bytes(target.encode())
+                reference = sha256(old.read_bytes()).hexdigest()
+                cli, checker = 'a' * 64, 'b' * 64
+                receipt = {'wide_phase': {'executables': {'qleisli': cli, 'qleisli-kernel': checker}}}
+                (evidence / 'rehearsal.json').write_text(json.dumps(receipt))
+                env = os.environ | dict(REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
+                                        LEGACY_KERNEL=str(old), LEGACY_KERNEL_SHA256=reference)
+                subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
+                readers = ['--reference', str(old), '--reference-sha256', reference, '--candidate',
+                           str(work / 'stage/bin/qleisli-kernel'), '--candidate-sha256', checker]
+                self.assertEqual((evidence / 'legacy-r3-compatibility.json').read_text().splitlines(),
+                                 ['scripts/check_legacy_r3_compatibility.py', *readers])
+                self.assertEqual((evidence / 'r3-gate-compatibility.json').read_text().splitlines(),
+                                 ['scripts/check_r3_gate_compatibility.py', *readers, '--compiler',
+                                  str(work / 'stage/bin/qleisli'), '--compiler-sha256', cli])
+                control = evidence / 'v0.3.1-compatibility-checker'
+                if target.endswith('-apple-darwin'):
+                    self.assertEqual(control.read_bytes(), old.read_bytes())
+                    old.write_bytes(b'changed')
+                    result = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env)
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertFalse(control.exists())
 
     def test_each_unsigned_rehearsal_is_manual_and_binds_the_exact_ref(self):
         runners = {
@@ -283,7 +349,7 @@ printf 'unreviewed archive' > "$2"
         self.assertIn("toolchain: '1.99.1'", block)
         # The only hosted run of these native tests, with run_kernel_tests.py's zero-skip guard.
         native_tests = ('          python3 scripts/run_kernel_tests.py -- \\\n'
-                        '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli\n')
+                        '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli --test sim\n')
         self.assertEqual(block.count(native_tests), 1)
         self.assertLess(block.index('uses: ./.github/actions/native-runtime'), block.index(native_tests))
         self.assertLess(block.index(native_tests), block.index('python3 scripts/check_maintained_support.py'))
@@ -323,6 +389,48 @@ printf 'unreviewed archive' > "$2"
         self.assertLess(docs.index('fetch_mathlib.py'), docs.index('lake build QPTL'))
         self.assertIn('QPTL:docs', docs)
 
+    def test_qptl_project_docs_refresh_only_when_the_source_commit_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            doc_data = root / 'qptl/docbuild/.lake/build/doc-data'
+            doc_data.mkdir(parents=True)
+            stamp = doc_data.parent / 'qptl-source-commit'
+            binaries = root / 'bin'
+            binaries.mkdir()
+
+            def executable(name, body):
+                path = binaries / name
+                path.write_text('#!/bin/sh\n' + body + '\n')
+                path.chmod(0o755)
+
+            executable('git', 'if [ "$2" = --show-toplevel ]; then pwd; else printf "%s\\n" "$QPTL_TEST_COMMIT"; fi')
+            executable('python3', 'echo @qptl:srcUri.github')
+            executable('lake', 'exit 0')
+
+            def build(commit):
+                env = dict(os.environ, PATH=f"{binaries}:{os.environ['PATH']}", QPTL_TEST_COMMIT=commit)
+                subprocess.run(['bash', ROOT / 'scripts/build_qptl_docs.sh'], cwd=root, env=env,
+                               check=True, stdout=subprocess.DEVNULL)
+                self.assertEqual(stamp.read_text(), commit + '\n')
+
+            markers = [doc_data / name for name in (
+                'QPTL.doc', 'QPTL.RInfCanonical.doc', 'QPTL.RInfCanonical.doc.trace', 'QPTL--library.docs_built',
+            )]
+            dependency = doc_data / 'Mathlib.Test.doc'
+            dependency.write_text('dependency')
+            for marker in markers:
+                marker.write_text('old')
+            build('a' * 40)
+            self.assertTrue(all(not marker.exists() for marker in markers))
+
+            for marker in markers:
+                marker.write_text('current')
+            build('a' * 40)
+            self.assertTrue(all(marker.read_text() == 'current' for marker in markers))
+            build('b' * 40)
+            self.assertTrue(all(not marker.exists() for marker in markers))
+            self.assertEqual(dependency.read_text(), 'dependency')
+
     def test_pages_permissions_and_artifact_are_limited_to_protected_main(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         build, deploy = job('check-docs'), job('deploy-pages')
@@ -330,11 +438,11 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}', build)
         self.assertIn('include-hidden-files: true', build)
         self.assertIn(trusted, deploy)
-        self.assertIn("(github.event_name == 'push' ||", deploy)
+        self.assertIn("github.ref_protected && (github.event_name == 'push' ||", deploy)
         self.assertIn("github.event_name == 'workflow_dispatch' && inputs.pages_release != ''", deploy)
         self.assertIn('needs: [changes, check-docs]', deploy)
         self.assertIn('name: github-pages\n', deploy)
-        for permission in ('pages: write', 'id-token: write', 'contents: write'):
+        for permission in ('pages: write', 'id-token: write', 'contents: write', 'issues: read'):
             self.assertIn(permission, deploy)
             self.assertNotIn(permission, workflow.replace(deploy, ''))
         self.assertIn('name: ${{ needs.check-docs.outputs.book_artifact }}', deploy)
@@ -344,6 +452,7 @@ printf 'unreviewed archive' > "$2"
         compose = deploy.split('    - name: Compose the main Book with retained release sites', 1)[1]
         self.assertLess(compose.index('scripts/pages_release_input.py'),
                         compose.index('scripts/assemble_release_site.py compose'))
+        self.assertIn('pages_release_input.py "$PAGES_RELEASE" --extract-site "$release"', compose)
         self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"', compose)
         self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
         self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)

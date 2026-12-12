@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Replay finite-matrix and gate compatibility in all three manual package
+  rehearsals. Check signed Mac installations against ambient, modified and
+  previous-release checkers. Exercise Bell and seeded samples on Linux, and
+  match public wide-phase observations to the candidate.
+
+- Classify exact zeros when a complete Z readout interleaves with gates on
+  other quantum owners. Deterministic documentation examples can use this
+  result when simulation reports a small residual probability.
+
 - Check the proposed sparse dyadic matrix wire with a shared Rust and Lean
   fixture, including exact coefficients wider than a machine word.
   The production matrix wire remains version 1 pending the #458 cutover.
@@ -22,6 +31,9 @@ development milestones from the scope of their evidence.
   signing rehearsal. Verify the stapled package, install it into a clean
   rehearsal prefix, and retain native first-use evidence with the signing
   receipts.
+
+- Repeat the hosted signed package's first-use and wide-phase probes in a
+  network-denied process sandbox with a verified connection control (#497).
 
 - Use the wide profile directly for CLI R∞ membership, controls and phase
   execution. R₃, inclusion and the GMP-free support crate keep their
@@ -364,6 +376,9 @@ development milestones from the scope of their evidence.
   Pages payload (#882).
 - Verify each QFT declaration links to its own source line and that `qft2`
   links to its Lean verification record and back (#882).
+- Publish the project-only QPTL reference and link to dependency documentation
+  or pinned upstream source. Require a separate owner
+  decision for the exact v0.3.2 Pages archive before promotion (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
 - Record GMP heap requests for sparse benchmarks and compare their canonical

@@ -17,11 +17,15 @@ import zipfile
 from build_pinned_gmp import load_baselines
 
 from check_macos_signing_credentials import INPUT_NAMES, check_credentials, read_inputs, run_tool, temporary_credentials
+from check_paired_checker import smoke
 from check_ratification_packet import PacketError
-from notarize_macos_package import finish, load_submission, route, submit, verify_installation
+from check_v031_first_use import EXECUTION
+from notarize_macos_package import (
+    finish, isolated_process, load_submission, route, submit, verify_installation, verify_offline_first_use,
+)
 from rehearse_macos_pkg import CHECKER, CLI
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
-from stage_github_macos_signing_input import API, read_component, read_gmp, select_artifact
+from stage_github_macos_signing_input import API, read_component, read_gmp, select_artifact, stage_legacy_control
 
 TEAM = "TESTTEAM01"
 ID = "f1cd10c4-a220-4146-8845-eb1fb38d55aa"
@@ -111,6 +115,78 @@ class NotarizationTests(unittest.TestCase):
         self.assertFalse(self.args.submission.exists())
 
 
+class CheckerSelectionTests(unittest.TestCase):
+    def test_wrong_release_and_one_byte_change_use_independent_temporary_copies(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        cli, checker, legacy = (directory / name for name in ("qleisli", "qleisli-kernel", "old"))
+        cli.write_bytes(b"current CLI")
+        checker.write_bytes(b"current checker")
+        legacy.write_bytes(b"old checker")
+        cases = []
+
+        def run(command, *, env, cwd, **_):
+            self.assertNotEqual(Path(command[0]), cli)
+            adjacent = Path(command[0]).with_name("qleisli-kernel")
+            self.assertTrue((cwd / "qleisli-kernel").is_file())
+            report = dict(format="qleisli.result", version=1, command=command[1], outcome="ok", result=None)
+            if command[1] == "run":
+                report["result"] = EXECUTION
+            elif command[-1].startswith("--lean-kernel="):
+                message = "omit --lean-kernel and --kernel"
+            elif not adjacent.exists():
+                message = "missing (os error 2); reinstall the matching package"
+            elif adjacent.is_symlink():
+                message = "expected a regular executable file"
+            elif adjacent.read_bytes() == checker.read_bytes():
+                report["result"] = dict(checker_paths=[str(adjacent)], native_decisions={"requests_checked": 1})
+            elif adjacent.read_bytes() == legacy.read_bytes():
+                cases.append("legacy")
+                message = "file length differs from the packaged checker"
+            else:
+                cases.append("modified")
+                self.assertEqual(adjacent.read_bytes()[1:], checker.read_bytes()[1:])
+                message = "SHA-256 differs from the packaged checker"
+            if report["result"] is None:
+                report.update(outcome="error", diagnostics=[dict(code="project", message=message)])
+            return subprocess.CompletedProcess(command, int(report["outcome"] == "error"), json.dumps(report).encode())
+
+        pin = identity_of(legacy)["sha256"]
+        result = smoke(cli, checker, legacy=(legacy, pin), runner=run)
+        self.assertEqual(cases, ["modified", "legacy"])
+        self.assertEqual(result["legacy_kernel_sha256"], pin)
+        self.assertEqual(set(result["refusals"]), {"explicit", "missing", "symlink", "modified", "wrong_release"})
+        self.assertEqual(checker.read_bytes(), b"current checker")
+        with self.assertRaisesRegex(PacketError, "target pin"):
+            smoke(cli, checker, legacy=(legacy, "0" * 64), runner=run)
+
+        def fallback(command, **options):
+            (Path(options["env"]["HOME"]) / "substitute-started").touch()
+            return run(command, **options)
+
+        with self.assertRaisesRegex(PacketError, "ambient checker"):
+            smoke(cli, checker, runner=fallback)
+
+    def test_new_rehearsals_require_a_target_pinned_legacy_control_outside_the_payload(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target = "aarch64-apple-darwin"
+        data = b"previous checker"
+        with zipfile.ZipFile(directory / "unsigned.zip", "w") as bundle:
+            stage_legacy_control(bundle, target, directory)
+            self.assertFalse((directory / "legacy-checker").exists())
+            bundle.writestr("evidence/legacy-r3-compatibility.json", "{}")
+            with self.assertRaisesRegex(PacketError, "missing"):
+                stage_legacy_control(bundle, target, directory)
+            bundle.writestr("evidence/v0.3.1-compatibility-checker", data)
+            with self.assertRaisesRegex(PacketError, "pinned v0.3.1"):
+                stage_legacy_control(bundle, target, directory)
+            destination = directory / "stage"
+            destination.mkdir()
+            pins = {"targets": {target: {"checker_sha256": sha256(data).hexdigest()}}}
+            with patch("stage_github_macos_signing_input.load_pins", return_value=pins):
+                stage_legacy_control(bundle, target, destination)
+            self.assertEqual((destination / "legacy-checker").read_bytes(), data)
+
+
 class InstallationTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -118,7 +194,7 @@ class InstallationTests(unittest.TestCase):
         archive.write_bytes(b"stapled package")
         self.args = SimpleNamespace(archive=archive, sha256=identity_of(archive)["sha256"],
                                     target="x86_64-apple-darwin", minimum_macos="15.0",
-                                    team=TEAM, install_rehearsal=True)
+                                    team=TEAM, install_rehearsal=True, offline_first_use=False, legacy_kernel=None)
         self.product = dict(component=dict(identifier="io.github.mgyamada.qleisli.rehearsal.x86-64",
                                            version="0.3.2"),
                             install_location="/Library/Qleisli-Rehearsal/0.3.2",
@@ -132,7 +208,21 @@ class InstallationTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.args.target = target
                 self.product["component"]["identifier"] = f"io.github.mgyamada.qleisli.rehearsal.{architecture}"
+                self.args.legacy_kernel = None
+                self.args.offline_first_use = target == "aarch64-apple-darwin"
                 self.check_installation()
+                self.args.offline_first_use = True
+                self.args.legacy_kernel = self.args.archive.with_name("control")
+                self.args.legacy_kernel.write_bytes(target.encode())
+                digest = identity_of(self.args.legacy_kernel)["sha256"]
+                pins = {"targets": {target: {"checker_sha256": digest}}}
+                with patch("notarize_macos_package.load_pins", return_value=pins):
+                    self.check_installation()
+                    self.args.legacy_kernel.write_bytes(b"different checker")
+                    with patch("notarize_macos_package.run") as run, \
+                            self.assertRaisesRegex(PacketError, "input SHA-256 differs"):
+                        verify_installation(self.args)
+                    run.assert_not_called()
 
     def check_installation(self):
         commands = []
@@ -158,18 +248,71 @@ class InstallationTests(unittest.TestCase):
             commands.append("first-use")
             return observations
 
+        def require_offline(payload, expected, *, legacy):
+            self.assertEqual(payload, Path(self.product["install_location"]))
+            self.assertEqual(expected, self.product["payload"])
+            self.assertEqual(legacy, selection.call_args.kwargs["legacy"])
+            if self.args.legacy_kernel is not None:
+                control, digest = legacy
+                self.assertNotEqual(control, self.args.legacy_kernel)
+                self.assertEqual(control.read_bytes(), self.args.legacy_kernel.read_bytes())
+                self.assertEqual(digest, identity_of(control)["sha256"])
+            else:
+                self.assertIsNone(legacy)
+            commands.append("offline-first-use")
+            return {"isolation": {"control_denied": True}}
+
         with patch("notarize_macos_package.run", side_effect=installer), \
                 patch("notarize_macos_package.verify_gatekeeper", side_effect=lambda _: commands.append("Gatekeeper")), \
                 patch("notarize_macos_package.checked_product", side_effect=check_product) as checked, \
                 patch("notarize_macos_package.inventory", return_value=self.product["payload"]), \
                 patch("notarize_macos_package.first_use", side_effect=require_first_use), \
+                patch("notarize_macos_package.check_checker_selection", return_value={"refusals": {}}) as selection, \
+                patch("notarize_macos_package.verify_offline_first_use", side_effect=require_offline), \
                 patch("notarize_macos_package.check_wide_phase", return_value={"checked": True}):
             result = verify_installation(self.args)
         self.assertEqual(commands, ["/usr/bin/xcrun", "Gatekeeper", "checked-product",
                                     "/usr/sbin/pkgutil", "/usr/bin/sudo", "/usr/sbin/pkgutil",
-                                    "first-use", "/usr/bin/sw_vers"])
+                                    "first-use",
+                                    *(["offline-first-use"] if self.args.offline_first_use else []),
+                                    "/usr/bin/sw_vers"])
         self.assertEqual(result["first_use"], observations)
+        prefix = Path(self.product["install_location"])
+        snapshot = None
+        if self.args.legacy_kernel is not None:
+            snapshot = (checked.call_args.args[0].with_name("legacy-checker"),
+                        identity_of(self.args.legacy_kernel)["sha256"])
+        selection.assert_called_once_with(prefix / CLI, prefix / CHECKER, legacy=snapshot)
+        self.assertEqual(result["checker_selection"], selection.return_value)
         self.assertTrue(result["wide_phase"]["checked"])
+        if self.args.offline_first_use:
+            self.assertTrue(result["offline_first_use"]["isolation"]["control_denied"])
+        else:
+            self.assertNotIn("offline_first_use", result)
+
+    def test_offline_probes_wait_for_verified_deny_control(self):
+        payload = Path(self.product["install_location"])
+        expected = self.product["payload"]
+        with patch("notarize_macos_package.verify_network_isolation") as control, \
+                patch("notarize_macos_package.check_checker_selection") as selection, \
+                patch("notarize_macos_package.first_use") as first_use, \
+                patch("notarize_macos_package.check_wide_phase") as wide:
+            control.side_effect = PacketError("live control did not confirm denial")
+            with self.assertRaisesRegex(PacketError, "live control did not confirm denial"):
+                verify_offline_first_use(payload, expected)
+            first_use.assert_not_called()
+            selection.assert_not_called()
+            wide.assert_not_called()
+            control.side_effect = None
+            control.return_value = {"control_denied": True}
+            legacy = (Path("legacy-checker"), "a" * 64)
+            result = verify_offline_first_use(payload, expected, legacy=legacy)
+            selection.assert_called_once_with(payload / CLI, payload / CHECKER, legacy=legacy, runner=isolated_process)
+            self.assertEqual(result["checker_selection"], selection.return_value)
+            first_use.assert_called_once_with(payload, runner=isolated_process)
+            wide.assert_called_once_with(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"],
+                                         runner=isolated_process)
+            self.assertEqual(result["isolation"], control.return_value)
 
     def test_existing_receipt_and_other_package_routes_refuse_automatic_installation(self):
         existing = self.product["component"]["identifier"].encode()
