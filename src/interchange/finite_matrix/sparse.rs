@@ -1,12 +1,12 @@
-//! Candidate GMP-free codec for the sparse finite matrix basis in #458.
+//! GMP-free codec for the sparse finite matrix basis in #458.
 //! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
 use super::super::json::{self, Value};
-use super::{
-    Budget, ContractError, DEFAULT_EXACT_WORK, Error, Exact, MAX_DENOMINATOR_BITS,
-    MAX_MATRIX_DIMENSION, Matrix, Result, contract_error,
-};
+use super::super::{Error, Result, contract_error};
+use crate::contract::exact::{Budget, Exact, MAX_DENOMINATOR_BITS, MAX_MATRIX_DIMENSION, Matrix};
+use crate::contract::{ContractError, DEFAULT_EXACT_WORK};
 
+const FORMAT: &str = "qleisli.finite-matrix";
 const RADIX: u64 = 1_000_000_000_000_000_000;
 const LIMBS: usize = 7;
 const DOMAIN: &str = "rinfty-dyadic";
@@ -219,9 +219,12 @@ fn entry(value: Exact) -> Value {
     )
 }
 
-fn encode(matrix: &Matrix) -> Result<Vec<u8>> {
+/// Encode exact input without normalizing through machine-word coordinates.
+/// Acceptance still requires the native checker to compare the exact matrix
+/// with the independently bound request.
+pub fn encode(matrix: &Matrix) -> Result<Vec<u8>> {
     json::encode(&Value::object([
-        ("format", Value::String(super::FORMAT.into())),
+        ("format", Value::String(FORMAT.into())),
         ("version", Value::Number(2)),
         ("domain", Value::String(DOMAIN.into())),
         ("rows", Value::Number(matrix.rows() as u64)),
@@ -309,7 +312,9 @@ fn read_entry(value: &Value) -> Result<Exact> {
     .map_err(contract_error)
 }
 
-fn decode(bytes: &[u8], budget: &mut Budget) -> Result<Matrix> {
+/// Read one version-2 matrix and charge its size before converting entries.
+/// No older matrix wire is tried if decoding fails.
+pub fn decode(bytes: &[u8], budget: &mut Budget) -> Result<Matrix> {
     if budget.remaining() > DEFAULT_EXACT_WORK {
         return Err(Error::limit(
             "finite matrix budget exceeds the shared exact-work ceiling",
@@ -317,7 +322,7 @@ fn decode(bytes: &[u8], budget: &mut Budget) -> Result<Matrix> {
     }
     let value = json::parse(bytes)?;
     value.fields(&["format", "version", "domain", "rows", "cols", "entries"])?;
-    if value.field("format")?.text()? != super::FORMAT
+    if value.field("format")?.text()? != FORMAT
         || value.field("version")?.number()? != 2
         || value.field("domain")?.text()? != DOMAIN
     {
@@ -432,7 +437,7 @@ fn sparse_matrix_codec_matches_the_finite_lean_refusals() {
     }
 
     let matrix = Matrix::new(1, 1, vec![Exact::zero()]).unwrap();
-    let old_wire = super::encode(&matrix).unwrap();
+    let old_wire = br#"{"format":"qleisli.finite-matrix","version":1,"domain":"zeta8-dyadic-v1","rows":1,"cols":1,"entries":[[{"numerator":"0","denominator_bits":0},{"numerator":"0","denominator_bits":0},{"numerator":"0","denominator_bits":0},{"numerator":"0","denominator_bits":0}]]}"#.to_vec();
     let wire = encode(&matrix).unwrap();
     let wire_text = std::str::from_utf8(&wire).unwrap();
     for malformed in [

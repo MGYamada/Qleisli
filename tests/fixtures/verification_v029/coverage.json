@@ -21,7 +21,7 @@
       "evidence": ["tests/semantic_contracts.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "22aede2b99c392da98614c2ee278d605fc6cda44e728a727907d47d38dc137bd"
+      "surface_sha256": "2db01e27e5604db2d1ec5c3bd8e9fbc5c9f477c1a5cf6af13edb750261e8d3bf"
     },
     {
       "id": "function-evidence",
@@ -57,7 +57,7 @@
       "evidence": ["tests/finite_leaf.rs","lean-kernel/QleisliKernel/Qirf/ControlAccess.lean","lean-kernel/Tests.lean","tests/pure_leaf.rs","tests/rectangular_meanings.rs","tests/computed_derived_source.rs","src/frontend/compile/lower/computed_phase.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "2ca6ad72af6f041e29112d9c762973239a983174960b93e29034394441eaa160"
+      "surface_sha256": "f9f1a86ccfaf8d1f180d979e605c266b0d142c7a3c5358cc2ecee3df6783d99e"
     },
     {
       "id": "source",
@@ -112,7 +112,7 @@
       "surface_sha256": "b7b638ea36141c2e5185a3507689a7efee331b1969c597ea1f1ef26de7e0fb4f"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"1d8a2d5c7a2313f10d787f79d2dff7478f4a266210e72ebeb995a9ed2a6c7507"},
-    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8fe6e96c965033d28e89865f64490988512ecf499824614aab8212522fb1f681"},
+    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8c7404ac49e734e895ae3bbda7aaaebe38295137905942f7d3390ceba83c1d79"},
     {
       "id": "execution",
       "status": "untrusted-host",
@@ -356,7 +356,7 @@
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "5cfb83b144fe9739597bbb5b6edb4af3d9205a6eb6ccacb0de6c5a602434625d"
+      "surface_sha256": "aa3d96aa66355488e7f9be78972228b73349353cffd8aff302dffea47a03ae38"
     },
     {
       "id": "engineering-pure",
@@ -399,7 +399,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "69b8761471db8c914fccd34eac3b0faca3ee8f20dd9a83ed5b5864008d1cbf56"
+      "surface_sha256": "4dca2d1dc24bc00831b43fcb915dd59fc3c97f002c4ee11517da23101ed38e5e"
     },
     {
       "id": "engineering-openqasm",
@@ -602,7 +602,7 @@
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
       "paths": ["checked-views","contract-acceptance","finite-proposal","source-meaning-check"],
-      "surface_sha256": "897722392662a1d2e632a25e7f0cc86a977610d9b6b72ed517d296cc18afc513"
+      "surface_sha256": "6ba6acd5c325fe75af6a9e63860334214c654a5ddd469fa4074dd1e711ca5eed"
     },
     {
       "id": "source",
@@ -1510,7 +1510,7 @@
       "classification": "lean-component",
       "boundaries": ["lean-finite-component-v024"],
       "native_modes": [],
-      "source_bindings": [{"path":"lean-kernel/QleisliKernel/Finite.lean","markers":["def check ","def checkAll "]},{"path":"lean-kernel/Protocol/FiniteCodec.lean","markers":["def readMatrix "]}],
+      "source_bindings": [{"path":"lean-kernel/QleisliKernel/Finite.lean","markers":["def check ","def checkAll "]},{"path":"lean-kernel/Protocol/FiniteCodec.lean","markers":["def readMatrix ","def readMatrixValue ","private def readScalar "]}],
       "tests": [{"path":"tests/semantic_contracts.rs","test":"primitive_evidence_preserves_exact_phase"}],
       "entry_path": "QleisliKernel.Finite.{circuitMatrix,check,checkAll}; Protocol.FiniteCodec.readMatrix",
       "checked_artifact": "Finite circuit/contracts or exact matrix descriptions",
@@ -1528,7 +1528,8 @@
         {"path":"src/contract/meaning.rs","markers":["pub fn permutation(","pub fn phase(","pub fn matrix(","pub fn target_ir("]},
         {"path":"src/interchange/finite_leaf.rs","markers":["pub struct UnitaryBoundary"]},
         {"path":"src/interchange/pure_leaf.rs","markers":["pub struct PureBoundary"]},
-        {"path":"src/interchange/finite_matrix.rs","markers":["pub fn encode(","pub fn decode("]}
+        {"path":"src/interchange/finite_matrix.rs","markers":["pub use sparse::{decode, encode}"]},
+        {"path":"src/interchange/finite_matrix/sparse.rs","markers":["pub fn encode(","pub fn decode(","fn read_entry("]}
       ],
       "tests": [{"path":"tests/semantic_contracts.rs","test":"primitive_evidence_preserves_exact_phase"}],
       "entry_path": "Circuit::new, Encoding::{new,identity}, Contract::new, FiniteMeaning::{permutation,phase,matrix,target_ir}, UnitaryBoundary::new, finite_matrix::{encode,decode}",

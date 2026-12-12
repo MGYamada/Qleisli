@@ -4709,10 +4709,9 @@ class QmatchKeywordBeforeHistory(unittest.TestCase):
                 'quantum_outputs': [0]}])
             self.assertEqual(request['required'], request['attached'])
             self.assertEqual(request['profile'], 'finite-carrier-pure-v1')
-            self.assertEqual(request['logical'], {'cols': 1, 'domain': 'zeta8-dyadic-v1',
-                'entries': [[{'denominator_bits': 0, 'numerator': '1'}] +
-                            [{'denominator_bits': 0, 'numerator': '0'}] * 3],
-                'format': 'qleisli.finite-matrix', 'rows': 1, 'version': 1})
+            self.assertEqual(request['logical'], {'cols': 1, 'domain': 'rinfty-dyadic',
+                'entries': [[['0', 0, '1', 0]]],
+                'format': 'qleisli.finite-matrix', 'rows': 1, 'version': 2})
             origins = []
             def inspect(value):
                 if isinstance(value, dict):

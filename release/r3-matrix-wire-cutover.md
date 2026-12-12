@@ -2,9 +2,8 @@
 
 [Issue #458](https://github.com/MGYamada/Qleisli/issues/458) records the
 decision to retire `zeta8-dyadic-v1` and keep `qleisli-tooling` GMP-free.
-This note describes the candidate format and the first implemented boundary.
-The current request decoder still selects the
-[version-1 reader](../docs/src/reference/execution-view.md#the-zeta8-dyadic-v1-matrix-reader).
+The Rust and Lean request paths use the
+[sparse finite matrix reader](../docs/src/reference/execution-view.md#the-sparse-finite-matrix-reader).
 The wire switch targets a reviewed breaking release. Published packages and
 their original receipt inputs remain available at their original versions.
 
@@ -49,20 +48,18 @@ artifact and independent request.
    in the sparse scalar library. The tests cover old i128 extremes,
    alignment across 126 denominator bits, phase boundaries, malformed
    descriptions, exhausted work and refusal of a valid version-1 matrix.
-   The fixture is compiled in CI independently of the production reader.
-2. The [Rust candidate codec](../src/interchange/finite_matrix/sparse.rs)
+   The fixture exercises the production reader in CI.
+2. The [Rust codec](../src/interchange/finite_matrix/sparse.rs)
    reads and writes the existing exact matrix type using bounded decimal
    arithmetic and the same phase order. A single
    [fixture](../tests/fixtures/rinf_scalar/sparse-matrix-boundary.json) checks
    51 entries across Rust and Lean, including mixed scales. The expected
    sparse coefficients were computed with rational arithmetic using
    `b + d` and `d - b`. Both readers check the work consumed, and the Rust
-   writer must match the fixture byte for byte. Wire the version into normal
-   entry points only after review of the cutover.
-3. On the cutover, remove the old reader, writer and accepted wire selectors.
-   Replace the current success fixtures with newly identified candidate
-   inputs. Retain an old-wire refusal case and keep historical bytes
-   associated with the release that produced them.
+   writer must match the fixture byte for byte.
+3. The native validation accepts the sparse requests and refuses the paired
+   version-1 inputs. The original fixtures remain associated with the release
+   that produced them.
 4. Inspect the normalized support crate and the pinned qlirgo dependency
    graph. Exercise packaged qlirgo and the external checker with GMP absent
    from the tooling build, including wide coefficient transport, malformed

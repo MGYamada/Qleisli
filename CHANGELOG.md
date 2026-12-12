@@ -6,9 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
-- Check the proposed sparse dyadic matrix wire with a shared Rust and Lean
-  fixture, including exact coefficients wider than a machine word.
-  The production matrix wire remains version 1 pending the #458 cutover.
+- Replace the version 1 exact matrix wire with the sparse dyadic version 2
+  wire in the CLI, Lean checker and GMP-free qlirgo support crate (#458).
+  Reissue stored matrix requests in version 2 when rechecking their
+  original QIRF artifacts.
 
 - Use the registered source migrations in two opt-in capacity tests. Preserve
   the original trajectory and shared-source load. Record the eleven historical

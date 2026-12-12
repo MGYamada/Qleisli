@@ -7,6 +7,9 @@ the native checker adapter used by qlirgo and qlilint. Qlirgo doctests also
 use the accepted-program types and reference simulator, including exact-zero
 classification. Formatting and documentation generation operate on syntax.
 The matching native Lean subprocess supplies production acceptance.
+The shared sparse finite matrix codec uses bounded decimal arithmetic in
+Rust. Its version 2 requests require a checker built for that wire profile.
+The support crate builds without GMP or MPFR.
 
 ## Source and package identity
 

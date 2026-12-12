@@ -307,7 +307,7 @@ jobs:
         shell: bash
         run: |
           python3 scripts/run_kernel_tests.py -- \
-            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli
+            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli --test finite_matrix --test verification_boundary
       - name: Check phase execution through the ordinary CLI
         shell: bash
         run: |
@@ -322,6 +322,11 @@ jobs:
             --example wire_tool --target-dir "$crates"
           python3 scripts/check_wide_phase_cross.py --tool "$crates/debug/examples/wire_tool" \
             --checker "$QLEISLI_KERNEL" > "$RUNNER_TEMP/native-runtime/wide-phase-cross.json"
+      - name: Check exact gates through the sparse finite matrix wire
+        shell: bash
+        run: |
+          python3 scripts/check_sparse_matrix_gates.py --cli target/debug/qleisli --kernel "$QLEISLI_KERNEL" \
+            > "$RUNNER_TEMP/native-runtime/sparse-matrix-gates.json"
       - name: Audit maintained source with the verified support package
         shell: bash
         run: |
@@ -341,6 +346,7 @@ jobs:
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
             ${{ runner.temp }}/native-runtime/phase-execution.json
             ${{ runner.temp }}/native-runtime/wide-phase-cross.json
+            ${{ runner.temp }}/native-runtime/sparse-matrix-gates.json
           if-no-files-found: error
 
   deploy-pages:

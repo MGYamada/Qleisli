@@ -82,7 +82,7 @@ def negate(matrix):
                  for row in matrix)
 
 
-def contract(artifact, matrix):
+def leaf_contract(artifact, description):
     proposed = json.loads(artifact)
     interface = proposed["root_interface"]
     require(interface["input"] == interface["output"], "gate must retain its full type")
@@ -90,13 +90,31 @@ def contract(artifact, matrix):
     require(program["declared_effect"] == "unitary", "expected a unitary gate proposal")
     input_, = program["quantum_inputs"]
     output, = program["quantum_outputs"]
-    require(len(matrix) == 2 ** input_["shape"]["bits"], "matrix dimensions differ from the gate")
-    entries = [[dict(numerator=str(number), denominator_bits=exponent if number else 0)
-                for number in numbers] for row in matrix for numbers, exponent in row]
+    require(description["rows"] == description["cols"] == 2 ** input_["shape"]["bits"],
+            "matrix dimensions differ from the gate")
     return encode(dict(format="qleisli.native-contract", version=1, kind="leaf",
                        signature=interface["input"], input=input_, output=input_ | {"token": output},
-                       matrix=dict(format="qleisli.finite-matrix", version=1, domain="zeta8-dyadic-v1",
-                                   rows=len(matrix), cols=len(matrix), entries=entries)))
+                       matrix=description))
+
+
+def contract(artifact, matrix):
+    entries = [[dict(numerator=str(number), denominator_bits=exponent if number else 0)
+                for number in numbers] for row in matrix for numbers, exponent in row]
+    return leaf_contract(artifact, dict(format="qleisli.finite-matrix", version=1, domain="zeta8-dyadic-v1",
+                                       rows=len(matrix), cols=len(matrix), entries=entries))
+
+
+def gate_variants():
+    controls = {
+        "cnot_gate": ("swapped-control", permutation((0, 1, 3, 2))),
+        "controlled_scalar": ("erased-relative-phase", diagonal(ONE, ONE)),
+        "controlled_h_with_reference": ("acted-on-reference", controlled_h(4)),
+    }
+    for name, matrix in matrices().items():
+        variants = (("exact", matrix), ("negated-global-phase", negate(matrix)))
+        if name in controls:
+            variants += (controls[name],)
+        yield name, variants
 
 
 def emit_gate(cli, source, name, execute):
@@ -164,11 +182,6 @@ def check(compiler, reference, candidate, *, runner=subprocess.run):
         require(SHA.fullmatch(digest) and file_digest(path) == digest,
                 f"gate replay executable differs from the expected bytes: {path}")
     source_bytes = (ROOT / SOURCE).read_bytes()
-    controls = {
-        "cnot_gate": ("swapped-control", permutation((0, 1, 3, 2))),
-        "controlled_scalar": ("erased-relative-phase", diagonal(ONE, ONE)),
-        "controlled_h_with_reference": ("acted-on-reference", controlled_h(4)),
-    }
     observations = {}
     with tempfile.TemporaryDirectory(prefix="qleisli-r3-gates-") as temporary:
         work = Path(temporary).resolve()
@@ -178,11 +191,8 @@ def check(compiler, reference, candidate, *, runner=subprocess.run):
         source.write_bytes(source_bytes)
         env = {"HOME": str(work), "PATH": str(work), "TMPDIR": str(work), "LC_ALL": "C"}
         execute = partial(runner, cwd=work, env=env, capture_output=True, timeout=30)
-        for name, matrix in matrices().items():
+        for name, variants in gate_variants():
             artifact = emit_gate(cli, source, name, execute)
-            variants = (("exact", matrix), ("negated-global-phase", negate(matrix)))
-            if name in controls:
-                variants += (controls[name],)
             decisions = {variant: compare_gate(readers, name, variant, artifact, required, execute)
                          for variant, required in variants}
             observations[name] = dict(artifact_sha256=sha256(artifact).hexdigest(), decisions=decisions)

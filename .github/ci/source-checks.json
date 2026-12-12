@@ -433,14 +433,6 @@
         ],
         [
           "python3",
-          "scripts/test_check_legacy_r3_compatibility.py"
-        ],
-        [
-          "python3",
-          "scripts/test_check_r3_gate_compatibility.py"
-        ],
-        [
-          "python3",
           "scripts/check_production_coverage.py"
         ],
         [

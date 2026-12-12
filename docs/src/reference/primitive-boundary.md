@@ -953,7 +953,7 @@ the adapter reports.
 
 - The finite adapter rejects an unsupported phase coefficient. It never
   rounds.
-- R8 names the legacy four-coordinate finite carrier. It is the level-3
+- R8 names the finite eighth-root carrier. It is the level-3
   fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the canonical cyclotomic carrier.
   An integral eighth-root exponent keeps the phase inside R₃. A phase outside
   R₃ is not represented there, and Clifford+T T counts are never inferred from

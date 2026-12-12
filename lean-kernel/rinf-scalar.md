@@ -484,7 +484,7 @@ admits nothing.
 The legacy arithmetic and its exact-work accounting are defined in
 `QleisliKernel/Exact.lean`, `ExactMatrix.lean`, `ExactSparse.lean`,
 `ExactCapacity.lean` and `WorkLimit.lean`. `Protocol/FiniteCodec.lean`
-reads the `zeta8-dyadic-v1` matrix wire into that representation.
+reads version 2 of the `rinfty-dyadic` finite matrix wire into that representation.
 
 Lean modules outside the test tree that call `Exact.Scalar.add`, `mul`, `neg`,
 `conjugate` or `phase` (14):
