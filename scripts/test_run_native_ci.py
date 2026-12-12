@@ -256,16 +256,16 @@ class NativeCI(unittest.TestCase):
             'tests/fixtures/verification_v030/execution-view-binding/finite-walker-vectors.json',
             'tests/fixtures/verification_v030/execution-view-binding/function-cache-vectors.json',
             'tests/fixtures/verification_v030/execution-view-binding/finite-graph-vectors.json',
-            'tests/fixtures/verification_v030/execution-view-binding/contract-walker-vectors.json',
-            'tests/fixtures/verification_v030/execution-view-binding/first-contract-walker-refusal.json',
-            'tests/fixtures/verification_v030/execution-view-binding/second-contract-walker-refusal.json',
+            'tests/fixtures/rinf_scalar/contract-walker-v2-vectors.json',
+            'tests/fixtures/rinf_scalar/first-contract-walker-v2-refusal.json',
+            'tests/fixtures/rinf_scalar/second-contract-walker-v2-refusal.json',
             'tests/fixtures/verification_v030/execution-view-binding/complete-contract-vectors.json',
             'tests/fixtures/verification_v030/execution-view-binding/caller-alias-recipes.json',
             'tests/fixtures/verification_v030/execution-view-binding/first-caller-branch-refusal.json',
         ], [
             'python3', 'scripts/run_native_lean_test.py',
             'tests/hierarchy_execution_view.lean',
-            'tests/fixtures/verification_v030/execution-view-binding/hierarchy-plan-vectors.json',
+            'tests/fixtures/rinf_scalar/hierarchy-plan-v2-vectors.json',
         ], ['python3', 'scripts/test_hierarchy_mode_views.py'],
             ['python3', 'scripts/test_native_execution_protocol.py']])
         # #367 makes these formerly unconditional native ignores conditional.
