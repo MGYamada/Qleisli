@@ -1,0 +1,116 @@
+{
+  "format": "qleisli.v032-release-requirements",
+  "version": 1,
+  "product_version": "0.3.2",
+  "candidate": "fd7737ce2c61b4e67ceda781cf7624f9a458a4a3",
+  "lineage": "independent-review",
+  "scope": {
+    "candidate_tree": "7105300c5935183adb8e3412aac2c54aa871e899",
+    "review": {
+      "path": "release/v0.3.2-requirements-review.md",
+      "sha256": "31ac9b25554c7f39ef70f93304c6e24f1d8e09ed65f675cb72ea9a3f8f1745ef",
+      "binding": "All stages, host checks and issue dispositions in the review document at the requirements commit apply."
+    },
+    "validation": {
+      "hosted_events": [
+        "pull_request",
+        "push:main"
+      ],
+      "required_on_both": [
+        "smoke",
+        "check-qleisli"
+      ],
+      "local_profile": "full",
+      "local_base": "94ff94325d8827199a5faa36c40825920d5f1580",
+      "local_target": "exact candidate in a clean checkout",
+      "release_profile": "release",
+      "approval": "Separate owner decision on this requirements commit and file SHA-256 before release validation."
+    },
+    "source_audit": {
+      "companion_repository": "MGYamada/qlirgo",
+      "companion_commit": "f3e0b330b2eb6de3eed1b1d3687b4c751283b7bd",
+      "workspace_lock_sha256": {
+        ".": "3d46619cc7ee9a1b1542b1dcfdadda924a452e7bcd42ee3fa18d74b5f6d40f2a",
+        "rust/qlidoc": "dd73b4b569d6fabfdd65ea9937af04d1ea15bfde0d2c36f917bc0161fd4a9d62",
+        "rust/qlifmt": "7d6c6924a1e230760f697fdffd5dd4cf7d978a4c071c991268a070322aee0ec5",
+        "rust/qlilint": "a815b1f2b91c781070cdaf8d7bd94bd72841151b384f73f1bc56efd013d1d7ca"
+      },
+      "support_crate": "qleisli-tooling",
+      "support_version": "0.3.2",
+      "exclude_native_dependencies": [
+        "GMP",
+        "MPFR"
+      ],
+      "std_content_id": "sha256:fb785dea210d853e0f2facc9fb54f328edd666d62657a03df46468ad81dd055f",
+      "registry_qualification": "Require separate checks against actual published packages."
+    },
+    "wide_phase": {
+      "decision": "Qleisli#823 D4",
+      "max_wide_work_bits": 33554432,
+      "work_definition": "lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean",
+      "conjugation": "reflectionWork",
+      "multiplication": "sum of phaseProductWork over operand pairs",
+      "zero_surcharge": "Both keys fit 64 bits and their aligned sum is below 2^128.",
+      "max_exponent": 1000000,
+      "one_term_adjoint": {
+        "numerator": 1,
+        "max_proposal_bytes": 262144,
+        "last_fitting_exponent": 870718,
+        "first_refused_exponent": 870719,
+        "refusal": "limit"
+      }
+    },
+    "distribution": {
+      "baselines_path": "packaging/baselines.toml",
+      "baselines_sha256": "d2cbf47811c84478140dc18d1f82803de622ae762545d120522979e6752f1295",
+      "required_targets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "gmp_source_sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "before_exposure": [
+        "Named static GMP relinking review under #823 D12 and the exact GMP source archive",
+        "Final package bytes and digests, signed and stapled on both native macOS architectures",
+        "Installed dependency closure including runtime loads and clean online and separate offline first use",
+        "Authenticated acquisition with an approved trust root, revocation snapshot, maximum offline lifetime and trusted time",
+        "Source-pinned companion qualification against the exact candidate on all three hosts"
+      ],
+      "after_exposure": [
+        "Repeat clean acquisition, digest comparison and first use from public URLs",
+        "Qualify registry support and the exact public companion pair before Latest or default installation"
+      ],
+      "pages": "Separate owner authorization under #882 for the exact candidate and site archive."
+    },
+    "original_issues": [
+      278,
+      458,
+      473,
+      497,
+      629,
+      700,
+      814,
+      815,
+      816,
+      817,
+      818,
+      819,
+      820,
+      823,
+      825,
+      831,
+      833,
+      834,
+      846,
+      853,
+      858,
+      860,
+      882
+    ],
+    "follow_up_v033": {
+      "278": "Review cases 1, 3 and 5 through 10. Retain current limits and bounded tests.",
+      "458": "Prepare parity and removal. Keep the existing reader for 0.3.2 and reserve the incompatible cutover proposal for 0.4.0.",
+      "833": "Continue qualifying the successor. Preserve mandatory replay and the admitted ownership and scope guarantees."
+    }
+  }
+}
