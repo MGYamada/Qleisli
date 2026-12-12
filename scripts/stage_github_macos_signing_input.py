@@ -18,7 +18,7 @@ from audit_macos_native import version_number
 from build_pinned_gmp import BuildError, load_baselines, verify_receipt
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, require
-from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, run
+from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, rehearsal_component, run
 from sign_macos_package import identity_of
 from stable_readiness import github, positive_id
 
@@ -127,10 +127,10 @@ def read_component(archive, selection, component, gmp_directory):
                 and COMMIT.fullmatch(source_report["source_tree"]), "compiler source receipt differs")
         report = json_object(bundle.read(member(bundle, "evidence/rehearsal.json", MAX_RECEIPT)),
                              "unsigned macOS rehearsal receipt")
-        identifier = f"io.github.mgyamada.qleisli.rehearsal.{TARGETS[target].replace('_', '-')}"
+        identifier, install_location = rehearsal_component(target, VERSION)
         require(report["format"] == "qleisli.macos-pkg-rehearsal" and report["version"] == 1
                 and report["target"] == target and report["checkout_version"] == VERSION
-                and report["identifier"] == identifier and report["install_location"] == f"/Library/Qleisli-Rehearsal/{VERSION}"
+                and report["identifier"] == identifier and report["install_location"] == install_location
                 and report["archive"]["filename"] == filename and CLI in report["payload"]
                 and CHECKER in report["payload"] and GMP not in report["payload"]
                 and bool(report["wide_phase"]), "unexpected unsigned package route, contents or first use")

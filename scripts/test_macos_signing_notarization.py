@@ -128,6 +128,13 @@ class InstallationTests(unittest.TestCase):
         self.enterContext(patch("notarize_macos_package.os.path.lexists", return_value=False))
 
     def test_installer_uses_the_same_snapshot_after_checks_and_runs_first_use(self):
+        for target, architecture in (("x86_64-apple-darwin", "x86-64"), ("aarch64-apple-darwin", "arm64")):
+            with self.subTest(target=target):
+                self.args.target = target
+                self.product["component"]["identifier"] = f"io.github.mgyamada.qleisli.rehearsal.{architecture}"
+                self.check_installation()
+
+    def check_installation(self):
         commands = []
         observations = {"bell": {"check": {"outcome": "ok"}}}
 
@@ -171,8 +178,12 @@ class InstallationTests(unittest.TestCase):
                 patch("notarize_macos_package.checked_product", return_value=(self.product, None)):
             with self.assertRaisesRegex(PacketError, "package receipt already exists"):
                 verify_installation(self.args)
+            self.args.target = "aarch64-apple-darwin"
+            with self.assertRaisesRegex(PacketError, "isolated rehearsal package for the selected target"):
+                verify_installation(self.args)
+            self.args.target = "x86_64-apple-darwin"
             self.product["install_location"] = "/Library/Qleisli/0.3.2"
-            with self.assertRaisesRegex(PacketError, "requires the isolated Intel rehearsal package"):
+            with self.assertRaisesRegex(PacketError, "isolated rehearsal package for the selected target"):
                 verify_installation(self.args)
         self.assertNotIn("/usr/bin/sudo", [call.args[0] for call in commands.call_args_list])
 

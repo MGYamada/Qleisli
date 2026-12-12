@@ -198,10 +198,10 @@ the ticket and assesses the stapled package using Gatekeeper. The signed and
 stapled installers stay on the runner. The Actions artifact retains the source
 selection, signing, submission and stapling receipts.
 
-Select the Intel target and enable `verify_installed` to qualify native first
-use during that rehearsal. The Intel runner checks the stapled package against
+Enable `verify_installed` for each target to verify native first use during
+its rehearsal. The selected native runner checks the stapled package against
 its retained SHA-256, verifies its signatures and ticket with Gatekeeper
-enabled, and installs it into the clean rehearsal prefix. The same
+enabled, and installs it into a clean rehearsal prefix. The same
 `verify-installed` invocation checks the Installer receipt and installed
 payload, runs the first-use and wide-phase probes, and retains
 `native-installation.json` with the signing receipts. This is online hosted

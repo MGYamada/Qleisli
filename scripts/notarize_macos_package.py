@@ -16,7 +16,7 @@ from xml.etree import ElementTree
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
 from check_v032_wide_package import check as check_wide_phase
-from rehearse_macos_pkg import CHECKER, CLI, first_use, inventory, run
+from rehearse_macos_pkg import CHECKER, CLI, REHEARSAL_ROOT, first_use, inventory, rehearsal_component, run
 from sign_macos_package import (
     add_route, checked_copy, checked_product, identity_of, require_native_target, verify_gatekeeper,
 )
@@ -110,8 +110,6 @@ def finish(args):
 
 def verify_installation(args):
     require_native_target(args.target)
-    if args.install_rehearsal:
-        require(args.target == "x86_64-apple-darwin", "automatic rehearsal installation requires native Intel macOS")
     with tempfile.TemporaryDirectory(prefix="qleisli-native-macos-install-") as directory:
         root = Path(directory).resolve()
         archive = root / args.archive.name
@@ -123,11 +121,9 @@ def verify_installation(args):
         location = product["install_location"]
         installed = Path(location)
         if args.install_rehearsal:
-            rehearsal_root = Path("/Library/Qleisli-Rehearsal")
-            require(identifier == "io.github.mgyamada.qleisli.rehearsal.x86-64"
-                    and installed == rehearsal_root / product["component"]["version"]
-                    and rehearsal_root.resolve() == rehearsal_root,
-                    "automatic installation requires the isolated Intel rehearsal package")
+            expected = rehearsal_component(args.target, product["component"]["version"])
+            require((identifier, location) == expected and REHEARSAL_ROOT.resolve() == REHEARSAL_ROOT,
+                    "automatic installation requires the isolated rehearsal package for the selected target")
             require(not os.path.lexists(installed), "the rehearsal installation prefix already exists")
             receipts = run("/usr/sbin/pkgutil", "--pkgs").decode().splitlines()
             require(identifier not in receipts, "the rehearsal package receipt already exists")
@@ -155,7 +151,7 @@ def main():
     staple = commands.add_parser("finish", help="wait on the retained Apple ID and staple a separate copy")
     verify = commands.add_parser("verify-installed", help="verify the package registered on this native Mac")
     verify.add_argument("--install-rehearsal", action="store_true",
-                        help="install the validated Intel rehearsal into a clean prefix before verifying first use")
+                        help="install the validated native rehearsal into a clean prefix before verifying first use")
     for command in (upload, staple, verify):
         add_route(command)
         command.add_argument("--archive", required=True, type=Path)
