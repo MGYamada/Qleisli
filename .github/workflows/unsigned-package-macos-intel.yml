@@ -1,28 +1,69 @@
-name: Unsigned package rehearsal (Intel macOS)
+name: Intel package and qlirgo offline verification
+run-name: Offline qlirgo with the Intel rehearsal package from 48930639361
 
 on:
   workflow_dispatch:
     inputs:
       source_commit:
-        description: Full commit ID at the selected ref
+        description: Full commit ID at the selected rehearsal ref
         type: string
         required: true
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
-  paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli'
-    name: Rehearse unsigned package (x86_64-apple-darwin)
+  offline:
+    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/codex/458-intel-package-pair'
+    name: Offline qlirgo with the Intel macOS package
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - name: Bind the manual run and reviewed package source
+        shell: bash
+        env:
+          EXPECTED: ${{ inputs.source_commit }}
+        run: |
+          test "$EXPECTED" = "$GITHUB_SHA"
+          test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
+          test "$EXPECTED" = "$(git rev-parse HEAD)"
+          base=954dc0c26607abb280b384bc735ae03bea545a89
+          git fetch --no-tags --depth=1 origin "$base"
+          git diff --exit-code "$base" HEAD -- . ':!scripts/check_intel_cutover_pair.py' ':!.github/workflows/unsigned-package-macos-intel.yml'
+          python3 scripts/check_constitution.py --base-ref "$base"
+          test "$(uname -m)" = x86_64
+          test "$(sysctl -in sysctl.proc_translated)" != 1
+          WORK="$RUNNER_TEMP/intel-cutover-offline"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          mkdir -p "$WORK/evidence"
+          { uname -smr; sw_vers; sysctl -n machdep.cpu.brand_string; } | tee "$WORK/evidence/host.txt"
+      - name: Retrieve the two original Actions artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16600565400/zip" > "$WORK/intel.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16597201954/zip" > "$WORK/support.zip"
+          shasum -a 256 "$WORK/intel.zip" "$WORK/support.zip"
+      - uses: ./.github/actions/rust-toolchain
         with:
+          toolchain: '1.99.1'
           target: x86_64-apple-darwin
-          source-commit: ${{ inputs.source_commit }}
+          set-default: 'true'
+      - name: Verify the input identities and build the pinned companion
+        run: python3 -B scripts/check_intel_cutover_pair.py stage "$WORK"
+      - name: Exercise the extracted package and qrate with network access denied
+        run: python3 -B scripts/check_intel_cutover_pair.py isolate "$WORK"
+      - name: Save the input identities, network control and runtime results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: intel-cutover-package-offline-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-cutover-offline/evidence/
+          if-no-files-found: error
