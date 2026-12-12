@@ -34,6 +34,7 @@ jobs:
           test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
           test "$EXPECTED" = "$(git rev-parse HEAD)"
           base=954dc0c26607abb280b384bc735ae03bea545a89
+          git fetch --no-tags --depth=1 origin "$base"
           git diff --exit-code "$base" HEAD -- . ':!scripts/check_linux_cutover_pair.py' ':!.github/workflows/unsigned-package-linux.yml'
           python3 scripts/check_constitution.py --base-ref "$base"
           WORK="$RUNNER_TEMP/linux-cutover-offline"
