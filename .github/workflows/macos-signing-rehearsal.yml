@@ -162,14 +162,14 @@ jobs:
           work="$RUNNER_TEMP/macos-signed-rehearsal"
           receipt="$work/receipts/stapled-product.json"
           test "$(jq -er .route.target "$receipt")" = "$TARGET"
-          controls=()
+          set --
           if [[ -f "$work/staged/legacy-checker" ]]; then
-            controls+=(--legacy-kernel "$work/staged/legacy-checker")
+            set -- --legacy-kernel "$work/staged/legacy-checker"
           else
             echo "::warning::This older rehearsal lacks the v0.3.1 checker. Wrong-release refusal is unverified."
           fi
           python3 scripts/notarize_macos_package.py verify-installed --install-rehearsal --offline-first-use \
-            "${controls[@]}" \
+            "$@" \
             --archive "$work/stapled-rehearsal.pkg" \
             --sha256 "$(jq -er .archive.sha256 "$receipt")" \
             --team "$(jq -er .route.team "$receipt")" --target "$TARGET" \

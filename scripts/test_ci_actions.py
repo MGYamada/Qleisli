@@ -151,8 +151,6 @@ class CIActions(unittest.TestCase):
         self.assertIn('test "$(jq -er .route.target "$receipt")" = "$TARGET"', install)
         self.assertIn('--target "$TARGET"', install)
         self.assertIn('verify-installed --install-rehearsal --offline-first-use', install)
-        self.assertIn('controls+=(--legacy-kernel "$work/staged/legacy-checker")', install)
-        self.assertIn('"${controls[@]}"', install)
         self.assertIn('Wrong-release refusal is unverified.', install)
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
@@ -161,6 +159,29 @@ class CIActions(unittest.TestCase):
         upload = protected.split('uses: actions/upload-artifact@')[1]
         self.assertEqual(re.findall(r'(?m)^          path: (.+)$', upload),
                          ['${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
+
+    def test_install_step_with_and_without_a_legacy_checker(self):
+        workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
+        step = workflow.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
+        stubs = 'jq() { echo "$TARGET"; }\npython3() { printf "%s\\n" "$@"; }\n'
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
+                work = Path(tmp) / 'macos-signed-rehearsal'
+                (work / 'receipts').mkdir(parents=True)
+                checker = work / 'staged' / 'legacy-checker'
+                if legacy:
+                    checker.parent.mkdir()
+                    checker.touch()
+                env = dict(os.environ, RUNNER_TEMP=tmp, TARGET='aarch64-apple-darwin',
+                           GITHUB_STEP_SUMMARY=str(Path(tmp) / 'summary'))
+                result = subprocess.run(['/bin/bash', '-c', stubs + script], cwd=tmp, env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual('Wrong-release refusal is unverified.' in result.stdout, not legacy)
+                args = (work / 'receipts/native-installation.json').read_text().splitlines()
+                self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')],
+                                 ['--legacy-kernel', str(checker)] if legacy else [])
 
     def test_pinned_gmp_tries_each_reviewed_origin_and_refuses_unverified_bytes(self):
         fetch = action('pinned-gmp').split('    - name: Fetch the pinned GMP source\n', 1)[1]

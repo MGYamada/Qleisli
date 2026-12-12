@@ -208,8 +208,21 @@ class InstallationTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.args.target = target
                 self.product["component"]["identifier"] = f"io.github.mgyamada.qleisli.rehearsal.{architecture}"
+                self.args.legacy_kernel = None
                 self.args.offline_first_use = target == "aarch64-apple-darwin"
                 self.check_installation()
+                self.args.offline_first_use = True
+                self.args.legacy_kernel = self.args.archive.with_name("control")
+                self.args.legacy_kernel.write_bytes(target.encode())
+                digest = identity_of(self.args.legacy_kernel)["sha256"]
+                pins = {"targets": {target: {"checker_sha256": digest}}}
+                with patch("notarize_macos_package.load_pins", return_value=pins):
+                    self.check_installation()
+                    self.args.legacy_kernel.write_bytes(b"different checker")
+                    with patch("notarize_macos_package.run") as run, \
+                            self.assertRaisesRegex(PacketError, "input SHA-256 differs"):
+                        verify_installation(self.args)
+                    run.assert_not_called()
 
     def check_installation(self):
         commands = []
@@ -238,7 +251,14 @@ class InstallationTests(unittest.TestCase):
         def require_offline(payload, expected, *, legacy):
             self.assertEqual(payload, Path(self.product["install_location"]))
             self.assertEqual(expected, self.product["payload"])
-            self.assertIsNone(legacy)
+            self.assertEqual(legacy, selection.call_args.kwargs["legacy"])
+            if self.args.legacy_kernel is not None:
+                control, digest = legacy
+                self.assertNotEqual(control, self.args.legacy_kernel)
+                self.assertEqual(control.read_bytes(), self.args.legacy_kernel.read_bytes())
+                self.assertEqual(digest, identity_of(control)["sha256"])
+            else:
+                self.assertIsNone(legacy)
             commands.append("offline-first-use")
             return {"isolation": {"control_denied": True}}
 
@@ -258,7 +278,11 @@ class InstallationTests(unittest.TestCase):
                                     "/usr/bin/sw_vers"])
         self.assertEqual(result["first_use"], observations)
         prefix = Path(self.product["install_location"])
-        selection.assert_called_once_with(prefix / CLI, prefix / CHECKER, legacy=None)
+        snapshot = None
+        if self.args.legacy_kernel is not None:
+            snapshot = (checked.call_args.args[0].with_name("legacy-checker"),
+                        identity_of(self.args.legacy_kernel)["sha256"])
+        selection.assert_called_once_with(prefix / CLI, prefix / CHECKER, legacy=snapshot)
         self.assertEqual(result["checker_selection"], selection.return_value)
         self.assertTrue(result["wide_phase"]["checked"])
         if self.args.offline_first_use:
