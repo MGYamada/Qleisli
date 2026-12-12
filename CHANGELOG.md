@@ -18,9 +18,10 @@ development milestones from the scope of their evidence.
   route, the pinned v0.3.1 comparison checkers and the reviewed host and
   GMP linkage requirements.
 
-- Add an opt-in Intel installation check to the hosted signing rehearsal.
-  Verify the stapled package, install it into a clean rehearsal prefix, and
-  retain native first-use evidence with the signing receipts.
+- Offer opt-in Apple Silicon and Intel installation checks in the hosted
+  signing rehearsal. Verify the stapled package, install it into a clean
+  rehearsal prefix, and retain native first-use evidence with the signing
+  receipts.
 
 - Use the wide profile directly for CLI R∞ membership, controls and phase
   execution. R₃, inclusion and the GMP-free support crate keep their

@@ -132,6 +132,8 @@ class CIActions(unittest.TestCase):
             self.assertNotIn(fetch, workflow)
         self.assertIn('    needs: select-unsigned\n', protected)
         self.assertIn("    if: github.run_attempt == '1'\n", protected)
+        self.assertIn("runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}",
+                      protected)
         self.assertIn('    environment: macos-release-signing\n', protected)
         self.assertIn('--gmp-prefix "$work/staged/gmp-install" --gmp-receipt "$work/staged/gmp-build.json"', protected)
         positions = [protected.index(step) for step in (
@@ -142,9 +144,12 @@ class CIActions(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         install_input = triggers.split('      verify_installed:\n', 1)[1]
         self.assertRegex(install_input, r'(?m)^        default: false$')
-        install = protected.split('      - name: Install the stapled Intel package and verify first use\n', 1)[1]
+        install = protected.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
         install = install.split('      - name:', 1)[0]
-        self.assertIn("inputs.verify_installed && inputs.target == 'x86_64-apple-darwin'", install)
+        self.assertTrue(install.startswith("        if: inputs.verify_installed\n"))
+        self.assertIn("TARGET: ${{ inputs.target }}", install)
+        self.assertIn('test "$(jq -er .route.target "$receipt")" = "$TARGET"', install)
+        self.assertIn('--target "$TARGET"', install)
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
         self.assertIn('mv "$work/native-installation.json" "$work/receipts/native-installation.json"', install)
