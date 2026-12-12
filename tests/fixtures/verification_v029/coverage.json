@@ -271,7 +271,7 @@
       "evidence": ["tests/hierarchical_execution.rs","src/interchange/hierarchical/execution.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "ee1c218c6436050dbb86ed363507cb900fc98cfbeec62ff297c6fc0dbde2e98c"
+      "surface_sha256": "726d484abc17c694ae5039896a24c9a7d80bf3dac21b103f7c157d9de5eef9ad"
     },
     {
       "id": "sized-source",
@@ -356,7 +356,7 @@
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "aa3d96aa66355488e7f9be78972228b73349353cffd8aff302dffea47a03ae38"
+      "surface_sha256": "a6f0bfeebf4800f85b693796e3eda411ab4a3f75d818e649619bf60bcc6322bb"
     },
     {
       "id": "engineering-pure",

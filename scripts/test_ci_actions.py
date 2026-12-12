@@ -278,7 +278,8 @@ printf 'unreviewed archive' > "$2"
         self.assertIn("toolchain: '1.99.1'", block)
         # The only hosted run of these native tests, with run_kernel_tests.py's zero-skip guard.
         native_tests = ('          python3 scripts/run_kernel_tests.py -- \\\n'
-                        '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli\n')
+                        '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli '
+                        '--test finite_matrix --test verification_boundary\n')
         self.assertEqual(block.count(native_tests), 1)
         self.assertLess(block.index('uses: ./.github/actions/native-runtime'), block.index(native_tests))
         self.assertLess(block.index(native_tests), block.index('python3 scripts/check_maintained_support.py'))
@@ -289,6 +290,12 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('--kernel-report "$RUNNER_TEMP/native-runtime/results.json"', block)
         self.assertIn('name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}', block)
         self.assertIn('/maintained-support/*.json', block)
+        sparse_gate_test = ('python3 scripts/check_sparse_matrix_gates.py '
+                            '--cli target/debug/qleisli --kernel "$QLEISLI_KERNEL"')
+        self.assertEqual(block.count(sparse_gate_test), 1)
+        self.assertLess(block.index(native_tests), block.index(sparse_gate_test))
+        self.assertLess(block.index(sparse_gate_test), block.index('python3 scripts/check_maintained_support.py'))
+        self.assertIn('/native-runtime/sparse-matrix-gates.json', block)
         self.assertNotIn('--approved-release-pair', block)
 
     def test_prebuilt_mathlib_is_checked_before_compiling_project_code(self):

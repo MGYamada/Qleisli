@@ -74,7 +74,7 @@ fn retained_plan_matches_independent_shared_hierarchy_descriptions() {
     let rows = json::parse(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/",
-        "tests/fixtures/verification_v030/execution-view-binding/hierarchy-plan-vectors.json"
+        "tests/fixtures/rinf_scalar/hierarchy-plan-v2-vectors.json"
     )))
     .unwrap();
     for row in rows.array().unwrap() {
@@ -143,7 +143,7 @@ fn native_and_compatibility_execution_keep_the_same_owned_plan() {
     let vectors = json::parse(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/",
-        "tests/fixtures/verification_v030/execution-view-binding/hierarchy-plan-vectors.json"
+        "tests/fixtures/rinf_scalar/hierarchy-plan-v2-vectors.json"
     )))
     .unwrap();
     let expected = crate::interchange::execution_view::encode(
