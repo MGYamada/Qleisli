@@ -24,6 +24,7 @@ from urllib.parse import quote, unquote, urlsplit
 from check_book import URLBase, check_book, resolve_local
 from check_distribution import clean_candidate
 from check_maintained_support import verify_stdlib_support
+from qptl_project_pages import SEARCH_INDEX, stage_project_reference
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, capture_context, envelope, require, write_json
 from stdlib_site import (
@@ -38,6 +39,7 @@ RELEASE_DIR = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 RECEIPT = "release-site.json"
 STDLIB_ENTRY = "api/stdlib/index.html"
 QPTL_ENTRY = "api/qptl/index.html"
+GITHUB_PAGES_MAX_BYTES = 1_000_000_000
 V031_PAGES_COMMIT = "37f3cb7b62d62f92e3fa26517819357fb719cc37"
 V031_MANIFEST_SHA256 = "6cef6dd1055aa39d8b345a4bccddc806a1d94bd8f7b039b6a97a04208b867bb1"
 
@@ -333,7 +335,7 @@ def check_release_mount(site, identity, witness, staging, *, retained_v031=None)
 
 
 def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, witness, output,
-             *, support_audit=None, support_package=None):
+             *, support_audit=None, support_package=None, baseline=None):
     root, output = root.resolve(), output.resolve()
     identity, context = candidate(root), current_context(root)
     require(not any(output.is_relative_to(path.resolve()) for path in (root, stdlib, qptl)),
@@ -343,6 +345,11 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
     stdlib_files = inventory(stdlib)
     report = check_stdlib_qualification(stdlib_receipt, stdlib_sha256, stdlib_files, identity, context)
     layout = reference_format(identity["product_version"])
+    baseline_files = None
+    if baseline is not None:
+        require(layout == "html" and baseline.name == "v0.3.1",
+                "the QPTL reference needs the retained v0.3.1 site")
+        baseline_files = check_retained_release(baseline, V031_MANIFEST_SHA256)["files"]
     support_inputs = ()
     if layout == "html":
         require(support_audit is not None and support_package is not None,
@@ -366,13 +373,17 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
             shutil.copytree(stdlib, native)
             require(inventory(native) == stdlib_files, "staged native HTML differs from its input receipt")
             verify_book_link(site / STDLIB_ENTRY, report["qlidoc_index_sha256"])
-        shutil.copytree(qptl, site / "api/qptl")
-        require(inventory(stdlib) == stdlib_files and inventory(site / "api/qptl") == qptl_files,
+        if layout == "html":
+            require(witness["asset"] == SEARCH_INDEX, "check the published QPTL search index")
+            stage_project_reference(qptl, site / "api/qptl", qptl_files, baseline_files or {})
+        else:
+            shutil.copytree(qptl, site / "api/qptl")
+        require(inventory(stdlib) == stdlib_files and inventory(qptl) == qptl_files,
                 "release API inputs changed during assembly")
         check_release_payload(site, identity, witness)
         qptl_source = root / "qptl" / Path(witness["page"]).with_suffix(".lean")
         require(qptl_source.is_file(), "the QPTL theorem source is absent from the candidate")
-        check_release_mount(site, identity, witness, staging)
+        check_release_mount(site, identity, witness, staging, retained_v031=baseline)
         require(candidate(root) == identity and current_context(root) == context,
                 "candidate changed during Pages assembly")
         require(file_digest(stdlib_receipt) == stdlib_sha256 and file_digest(qptl_record) == qptl_sha256,
@@ -461,6 +472,9 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
             if new_native:
                 check_release_mount(target, record["candidate"], record["witness"], staging,
                                     retained_v031=staged / "v0.3.1")
+        size = sum(path.stat().st_size for path in staged.rglob("*") if path.is_file())
+        require(size <= GITHUB_PAGES_MAX_BYTES,
+                f"composed site is {size:,} bytes, above the GitHub Pages limit of {GITHUB_PAGES_MAX_BYTES:,}")
         require(not output.exists(), f"Pages output already exists: {output}")
         staged.rename(output)
 
@@ -500,6 +514,7 @@ def main():
     release.add_argument("--stdlib-sha256", required=True)
     release.add_argument("--support-audit", type=Path)
     release.add_argument("--support-package", type=Path)
+    release.add_argument("--baseline", type=Path, help="verified v0.3.1 site for dependency links")
     release.add_argument("--theorem-page", required=True)
     release.add_argument("--theorem", required=True)
     release.add_argument("--qptl-asset", required=True)
@@ -521,7 +536,7 @@ def main():
         elif args.command == "assemble":
             assemble(args.root, args.stdlib, args.stdlib_receipt, args.stdlib_sha256, args.qptl, args.qptl_record,
                      dict(page=args.theorem_page, theorem=args.theorem, asset=args.qptl_asset), args.output,
-                     support_audit=args.support_audit, support_package=args.support_package)
+                     support_audit=args.support_audit, support_package=args.support_package, baseline=args.baseline)
         elif args.command == "rehearse":
             rehearse(args.book, args.release, args.release_manifest_sha256, baseline=args.retained)
         else:

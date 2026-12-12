@@ -488,6 +488,12 @@ class SyntheticRelease(unittest.TestCase):
             with self.subTest(comment=changed), self.assertRaises(PacketError):
                 v032.check(self.root, base, decision, api=lambda _: encoded(changed))
         (self.root / v032.REQUIREMENTS).unlink()
+        self.git("checkout", "--quiet", "--detach", decision)
+        self.assertEqual(v032.check(self.root, base, decision, api=lambda _: encoded(comment),
+                                    candidate=candidate), result)
+        with self.assertRaisesRegex(PacketError, "different candidate"):
+            v032.check(self.root, base, decision, api=lambda _: encoded(comment), candidate=self.base)
+        self.git("checkout", "--quiet", "--detach", candidate)
 
         for criteria, changes, diagnostic in (
             (dict(scope, candidate=self.base), {}, "different candidate"),

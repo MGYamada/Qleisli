@@ -372,11 +372,11 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}', build)
         self.assertIn('include-hidden-files: true', build)
         self.assertIn(trusted, deploy)
-        self.assertIn("(github.event_name == 'push' ||", deploy)
+        self.assertIn("github.ref_protected && (github.event_name == 'push' ||", deploy)
         self.assertIn("github.event_name == 'workflow_dispatch' && inputs.pages_release != ''", deploy)
         self.assertIn('needs: [changes, check-docs]', deploy)
         self.assertIn('name: github-pages\n', deploy)
-        for permission in ('pages: write', 'id-token: write', 'contents: write'):
+        for permission in ('pages: write', 'id-token: write', 'contents: write', 'issues: read'):
             self.assertIn(permission, deploy)
             self.assertNotIn(permission, workflow.replace(deploy, ''))
         self.assertIn('name: ${{ needs.check-docs.outputs.book_artifact }}', deploy)
@@ -386,6 +386,7 @@ printf 'unreviewed archive' > "$2"
         compose = deploy.split('    - name: Compose the main Book with retained release sites', 1)[1]
         self.assertLess(compose.index('scripts/pages_release_input.py'),
                         compose.index('scripts/assemble_release_site.py compose'))
+        self.assertIn('pages_release_input.py "$PAGES_RELEASE" --extract-site "$release"', compose)
         self.assertIn('--retained "$mirror" --output "$RUNNER_TEMP/site" "${release_args[@]}"', compose)
         self.assertIn('artifact_name: github-pages-${{ github.run_attempt }}', deploy)
         self.assertEqual(workflow.count('uses: actions/deploy-pages@'), 1)
