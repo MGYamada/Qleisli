@@ -318,6 +318,48 @@ printf 'unreviewed archive' > "$2"
         self.assertLess(docs.index('fetch_mathlib.py'), docs.index('lake build QPTL'))
         self.assertIn('QPTL:docs', docs)
 
+    def test_qptl_project_docs_refresh_only_when_the_source_commit_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            doc_data = root / 'qptl/docbuild/.lake/build/doc-data'
+            doc_data.mkdir(parents=True)
+            stamp = doc_data.parent / 'qptl-source-commit'
+            binaries = root / 'bin'
+            binaries.mkdir()
+
+            def executable(name, body):
+                path = binaries / name
+                path.write_text('#!/bin/sh\n' + body + '\n')
+                path.chmod(0o755)
+
+            executable('git', 'if [ "$2" = --show-toplevel ]; then pwd; else printf "%s\\n" "$QPTL_TEST_COMMIT"; fi')
+            executable('python3', 'echo @qptl:srcUri.github')
+            executable('lake', 'exit 0')
+
+            def build(commit):
+                env = dict(os.environ, PATH=f"{binaries}:{os.environ['PATH']}", QPTL_TEST_COMMIT=commit)
+                subprocess.run(['bash', ROOT / 'scripts/build_qptl_docs.sh'], cwd=root, env=env,
+                               check=True, stdout=subprocess.DEVNULL)
+                self.assertEqual(stamp.read_text(), commit + '\n')
+
+            markers = [doc_data / name for name in (
+                'QPTL.doc', 'QPTL.RInfCanonical.doc', 'QPTL.RInfCanonical.doc.trace', 'QPTL--library.docs_built',
+            )]
+            dependency = doc_data / 'Mathlib.Test.doc'
+            dependency.write_text('dependency')
+            for marker in markers:
+                marker.write_text('old')
+            build('a' * 40)
+            self.assertTrue(all(not marker.exists() for marker in markers))
+
+            for marker in markers:
+                marker.write_text('current')
+            build('a' * 40)
+            self.assertTrue(all(marker.read_text() == 'current' for marker in markers))
+            build('b' * 40)
+            self.assertTrue(all(not marker.exists() for marker in markers))
+            self.assertEqual(dependency.read_text(), 'dependency')
+
     def test_pages_permissions_and_artifact_are_limited_to_protected_main(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         build, deploy = job('check-docs'), job('deploy-pages')
