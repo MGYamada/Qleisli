@@ -586,7 +586,7 @@ qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
 Local site validation also stages the public stdlib signatures and qlidoc
 output, generates QPTL API HTML and checks a commit-bound theorem link and
-nested Mathlib page. It rehearses a later Book deployment with the release
+QPTL search index for the native reference. It rehearses a later Book deployment with the release
 payload preserved byte for byte.
 
 The main Pages publisher composes its archive with each checked release in
@@ -624,13 +624,14 @@ must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
-To stay within the [GitHub Pages 1 GB limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits),
-the v0.3.2 site redirects imported Mathlib, Init, Lean and Std HTML to the same
-path in the retained v0.3.1 site when the original file SHA-256 matches.
-Redirects carry query strings and declaration anchors. The site manifest
-records them, and composition verifies their original hashes against the
-pinned v0.3.1 manifest. The v0.3.2 site includes its own authored QPTL pages,
-changed dependencies, search and style assets, and native stdlib reference.
+The v0.3.2 QPTL reference contains QPTL's own module pages, navigation and
+search index. Dependency links open the retained v0.3.1 page when the generated
+HTML matches it byte for byte. Other references link to the generated upstream
+source permalink when available and to the public upstream reference otherwise.
+Assembly verifies the complete doc-gen4 output against its receipt before
+selecting the project files. Composition checks the
+[GitHub Pages 1 GB limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+with both versions and the root Book present.
 
 ### Manual v0.3.2 Pages promotion
 

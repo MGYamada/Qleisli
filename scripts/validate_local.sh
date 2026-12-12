@@ -174,11 +174,12 @@ site() {
   group book
   bash scripts/build_qptl_docs.sh
   local html="$PWD/qptl/docbuild/.lake/build/doc"
-  local digest layout=markdown previous
+  local digest layout=markdown previous qptl_asset=Mathlib/Algebra/Algebra/Defs.html
   local retained=() support=() baseline=()
   digest=$(shasum -a 256 "$stdlib/reference.json" | cut -d' ' -f1)
   if [[ -d "$stdlib/html" ]]; then
     layout=html
+    qptl_asset=declarations/declaration-data.bmp
     local maintained
     maintained=$(dirname "$stdlib")
     support=(--support-audit "$maintained/report.json"
@@ -198,7 +199,7 @@ site() {
     ${support[@]+"${support[@]}"} ${baseline[@]+"${baseline[@]}"} \
     --qptl "$html" --qptl-record "$out/qptl.json" --theorem-page QPTL/RInfCanonical.html \
     --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
-    --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$out/v$version"
+    --qptl-asset "$qptl_asset" --output "$out/v$version"
   digest=$(shasum -a 256 "$out/v$version/release-site.json" | cut -d' ' -f1)
   python3 scripts/assemble_release_site.py rehearse --book target/mdbook --release "$out/v$version" \
     --release-manifest-sha256 "$digest" ${retained[@]+"${retained[@]}"}

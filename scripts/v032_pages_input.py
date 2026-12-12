@@ -14,6 +14,7 @@ from check_distribution import extract_checked, read_archive
 from check_ratification_packet import json_object
 from check_release_ready import git, require
 from check_v032_requirements import check as check_requirements
+from qptl_project_pages import SEARCH_INDEX, check_project_reference
 from stable_readiness import github
 
 REPOSITORY = "MGYamada/Qleisli"
@@ -91,5 +92,7 @@ def prepare(root, comment_id, output, tag_commit, *, api=github, fetch=fetch_com
         report = check_retained_release(extracted, selected["manifest"])
         require(report["candidate"] == dict(product_version="0.3.2", commit=tag_commit, tree=commit_tree),
                 "Pages manifest belongs to a different candidate tree")
+        require(report["witness"]["asset"] == SEARCH_INDEX, "the Pages archive must check QPTL project search")
+        check_project_reference(extracted / "api/qptl")
         extracted.rename(output)
     return selected["manifest"]

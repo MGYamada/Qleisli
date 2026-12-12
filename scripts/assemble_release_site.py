@@ -24,7 +24,7 @@ from urllib.parse import quote, unquote, urlsplit
 from check_book import URLBase, check_book, resolve_local
 from check_distribution import clean_candidate
 from check_maintained_support import verify_stdlib_support
-from qptl_shared_pages import SHARED_PAGES, share_dependency_pages, verify_shared_pages
+from qptl_project_pages import SEARCH_INDEX, stage_project_reference
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, capture_context, envelope, require, write_json
 from stdlib_site import (
@@ -348,7 +348,7 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
     baseline_files = None
     if baseline is not None:
         require(layout == "html" and baseline.name == "v0.3.1",
-                "imported QPTL pages can be shared only with the retained v0.3.1 site")
+                "the QPTL reference needs the retained v0.3.1 site")
         baseline_files = check_retained_release(baseline, V031_MANIFEST_SHA256)["files"]
     support_inputs = ()
     if layout == "html":
@@ -373,14 +373,13 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
             shutil.copytree(stdlib, native)
             require(inventory(native) == stdlib_files, "staged native HTML differs from its input receipt")
             verify_book_link(site / STDLIB_ENTRY, report["qlidoc_index_sha256"])
-        shutil.copytree(qptl, site / "api/qptl")
-        require(inventory(stdlib) == stdlib_files and inventory(site / "api/qptl") == qptl_files,
+        if layout == "html":
+            require(witness["asset"] == SEARCH_INDEX, "check the published QPTL search index")
+            stage_project_reference(qptl, site / "api/qptl", qptl_files, baseline_files or {})
+        else:
+            shutil.copytree(qptl, site / "api/qptl")
+        require(inventory(stdlib) == stdlib_files and inventory(qptl) == qptl_files,
                 "release API inputs changed during assembly")
-        if baseline_files is not None:
-            shared = share_dependency_pages(site, qptl_files, baseline_files, witness)
-            if shared:
-                write_json(site / SHARED_PAGES, shared)
-                verify_shared_pages(site, baseline_files)
         check_release_payload(site, identity, witness)
         qptl_source = root / "qptl" / Path(witness["page"]).with_suffix(".lean")
         require(qptl_source.is_file(), "the QPTL theorem source is absent from the candidate")
@@ -457,18 +456,11 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
         staged = staging / "full-site"
         shutil.copytree(book, staged)
         require(inventory(staged) == root_files, "main Book changed during staging")
-        baseline_files = None
         for folder in retained_releases:
             expected = V031_MANIFEST_SHA256 if needs_baseline and folder.name == "v0.3.1" else None
             record = check_retained_release(folder, expected)
             shutil.copytree(folder, staged / folder.name)
             require(check_retained_release(staged / folder.name, expected) == record, "release changed during retention")
-            if folder.name == "v0.3.1":
-                baseline_files = record["files"]
-        if needs_baseline:
-            for folder in retained_releases:
-                if reference_format(folder.name[1:]) == "html":
-                    verify_shared_pages(staged / folder.name, baseline_files)
         if release is not None:
             record = check_retained_release(release, release_manifest_sha256)
             target = staged / release.name
@@ -478,7 +470,6 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
                 shutil.copytree(release, target)
                 require(check_retained_release(target) == record, "release changed during staging")
             if new_native:
-                verify_shared_pages(target, baseline_files)
                 check_release_mount(target, record["candidate"], record["witness"], staging,
                                     retained_v031=staged / "v0.3.1")
         size = sum(path.stat().st_size for path in staged.rglob("*") if path.is_file())
@@ -523,7 +514,7 @@ def main():
     release.add_argument("--stdlib-sha256", required=True)
     release.add_argument("--support-audit", type=Path)
     release.add_argument("--support-package", type=Path)
-    release.add_argument("--baseline", type=Path, help="verified v0.3.1 site for shared dependency HTML")
+    release.add_argument("--baseline", type=Path, help="verified v0.3.1 site for dependency links")
     release.add_argument("--theorem-page", required=True)
     release.add_argument("--theorem", required=True)
     release.add_argument("--qptl-asset", required=True)

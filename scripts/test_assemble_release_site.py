@@ -21,7 +21,7 @@ from check_maintained_support import WORKSPACES, verify_stdlib_support
 from check_ratification_packet import PacketError
 from check_release_ready import Snapshot, digest
 from pages_release_input import parse_request
-from qptl_shared_pages import SHARED_PAGES, previous_page, share_dependency_pages
+from qptl_project_pages import SEARCH_INDEX, check_project_reference, stage_project_reference
 from release_site_readiness import artifact_name, verify_site
 from v032_pages_input import ASSET_NAME, decision, prepare
 from stage_stdlib_api import source_id
@@ -131,41 +131,52 @@ class VersionedSite(unittest.TestCase):
                 compose(self.first_book, current_mirror, native, self.root / "changed",
                         release_manifest_sha256=new_digest)
 
-    def test_pinned_imported_docs_can_share_only_identical_html(self):
-        duplicate = "api/qptl/Mathlib/Shared.html"
-        changed = "api/qptl/Mathlib/Changed.html"
-        self.write(self.release, duplicate, '<h1 id="theorem">An imported theorem</h1>')
-        self.write(self.release, changed, "<h1>Old dependency</h1>")
-        self.record_release(self.identity)
-        native = self.native_release()
-        self.write(native, changed, "<h1>Changed dependency</h1>")
-        qptl_files = inventory(native / "api/qptl")
-        original = inventory(self.release)
-        shared = share_dependency_pages(native, qptl_files, original, self.witness)
-        self.assertEqual(shared, {duplicate: original[duplicate]})
-        self.assertEqual((native / duplicate).read_bytes(), previous_page(duplicate))
-        self.assertEqual((native / changed).read_text(), "<h1>Changed dependency</h1>")
-        self.assertIn(b"location.search + location.hash", (native / duplicate).read_bytes())
-        approval = json.loads((native / RECEIPT).read_bytes())
-        retained = self.root / "retained"
-        shutil.copytree(self.release, retained / "v0.3.1")
+    def qptl_project(self, directory):
+        (directory / SEARCH_INDEX).parent.mkdir(parents=True)
+        for asset in ("index.html", "navbar.html", "search.html", "search.js", "style.css", "QPTL.html"):
+            self.write(directory, asset, "test asset")
+        self.write(directory, "QPTL/Example.html", self.theorem(self.identity["commit"], self.witness["theorem"]))
+        return dict(
+            modules={"QPTL.Example": {"url": "./QPTL/Example.html", "importedBy": []}},
+            declarations={"QPTL.example": {"kind": "theorem", "docLink": "./QPTL/Example.html#QPTL.example"}},
+            instances={}, instancesFor={},
+        )
 
-        def record_shared(listing):
-            (native / SHARED_PAGES).unlink(missing_ok=True)
-            write_json(native / SHARED_PAGES, listing)
-            (native / RECEIPT).unlink()
-            write_json(native / RECEIPT, approval | {"files": inventory(native)})
-            return file_digest(native / RECEIPT)
-
-        with patch("assemble_release_site.V031_MANIFEST_SHA256", original[RECEIPT]):
-            result = self.root / "shared"
-            compose(self.first_book, retained, native, result, release_manifest_sha256=record_shared(shared))
-            self.assertEqual(inventory(result / "v0.3.1"), original)
-            self.assertEqual((result / native.name / duplicate).read_bytes(), previous_page(duplicate))
-            invalid = record_shared({duplicate: "0" * 64})
-            with self.assertRaisesRegex(PacketError, "does not match the retained"):
-                compose(self.first_book, retained, native, self.root / "bad-share", release_manifest_sha256=invalid)
-            self.assertFalse((self.root / "bad-share").exists())
+    def test_qptl_reference_keeps_only_project_html_and_search(self):
+        source = self.root / "qptl"
+        index = self.qptl_project(source)
+        index["modules"]["QPTL.Example"]["importedBy"] = ["Mathlib.Changed"]
+        for dependency in ("Shared", "Changed"):
+            index["modules"][f"Mathlib.{dependency}"] = {"url": f"./Mathlib/{dependency}.html", "importedBy": []}
+            index["declarations"][dependency] = {"kind": "def", "docLink": f"./Mathlib/{dependency}.html#{dependency}"}
+        index["instancesFor"] = {"Example": ["Changed", "QPTL.example"]}
+        commit = "c" * 40
+        source_url = f"https://github.com/leanprover-community/mathlib4/blob/{commit}/Mathlib/Changed.lean"
+        self.write(source, "Mathlib/Shared.html", '<h1 id="Shared">An imported theorem</h1>')
+        self.write(source, "Mathlib/Changed.html",
+                   f'<p class="gh_nav_link"><a href="{source_url}">source</a></p>'
+                   f'<div class="decl" id="Changed"><div class="gh_link"><a href="{source_url}#L6">source</a></div></div>')
+        self.write(source, "QPTL/Example.html",
+                   '<a class="decl" href="../Mathlib/Shared.html?v=1&amp;k=2#Shared">Shared</a>'
+                   '<a href="../Mathlib/Changed.html#Changed">Changed</a>')
+        write_json(source / SEARCH_INDEX, index)
+        files = inventory(source)
+        baseline = {"api/qptl/Mathlib/Shared.html": files["Mathlib/Shared.html"]}
+        output = self.root / "qptl-project"
+        stage_project_reference(source, output, files, baseline)
+        self.assertEqual(inventory(source), files)
+        self.assertFalse((output / "Mathlib").exists())
+        page = (output / "QPTL/Example.html").read_text()
+        self.assertIn('/Qleisli/v0.3.1/api/qptl/Mathlib/Shared.html?v=1&amp;k=2#Shared', page)
+        self.assertIn(f'{source_url}#L6', page)
+        search = json.loads((output / SEARCH_INDEX).read_bytes())
+        self.assertEqual(set(search["declarations"]), {"QPTL.example"})
+        self.assertEqual(search["modules"]["QPTL.Example"]["importedBy"], [])
+        self.assertEqual(search["instancesFor"], {"Example": ["QPTL.example"]})
+        self.assertNotIn("Mathlib", (output / "navbar.html").read_text())
+        self.write(output, "Mathlib/Changed.html", "unexpected dependency page")
+        with self.assertRaisesRegex(PacketError, "includes dependency files"):
+            check_project_reference(output)
 
     def test_oversize_site_is_refused_before_publication(self):
         output = self.root / "oversize"
@@ -176,6 +187,13 @@ class VersionedSite(unittest.TestCase):
 
     def test_v032_pages_input_checks_independent_decision_and_archive(self):
         native = self.native_release()
+        qptl = native / "api/qptl"
+        (qptl / "search/index.js").unlink()
+        write_json(qptl / SEARCH_INDEX, self.qptl_project(qptl))
+        original = json.loads((native / RECEIPT).read_bytes())
+        (native / RECEIPT).unlink()
+        original["witness"]["asset"] = SEARCH_INDEX
+        write_json(native / RECEIPT, original | {"files": inventory(native)})
         selected = {"candidate": self.identity["commit"], "criteria": "c" * 40, "approval": "d" * 40}
         source = self.root / ASSET_NAME
         with tarfile.open(source, "w:gz") as tar:
