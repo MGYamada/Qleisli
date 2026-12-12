@@ -117,18 +117,6 @@ def dyadicRead (description : DyadicDescription) : Except Error Coefficient := d
   if !Exact.Coefficient.valid value then throw .invalid
   return value
 
-def scalarRead (descriptions : List DyadicDescription) : Except Error Scalar := do
-  match descriptions with
-  | [a,b,c,d] => return ⟨← dyadicRead a,← dyadicRead b,← dyadicRead c,← dyadicRead d⟩
-  | _ => throw .invalid
-
-def descriptionRead (description : MatrixDescription) : WorkM Matrix := do
-  guard (Exact.matrixValid description.rows description.cols) .limit
-  guard (description.entries.length == description.rows * description.cols)
-  exactWork (Exact.charge (4 * description.entries.length))
-  let entries ← lift (description.entries.mapM scalarRead)
-  lift (arithmetic (Exact.Matrix.make description.rows description.cols entries))
-
 def halfRoot : Scalar := ⟨.integer 0, ⟨1,1⟩, .integer 0, .integer 0⟩
 
 def dependencyCoefficient (meaning : Matrix) (adjoint : Bool) (input output : Nat) : Except Error Scalar :=
@@ -342,52 +330,6 @@ theorem dyadicRead_valid (description : DyadicDescription) (value : Coefficient)
       have number : description.numerator.toInt? = some numerator := by
         cases he : description.numerator.toInt? <;> simp_all [readOption]
       exact ⟨by simpa using canonical,number,rfl,by simpa using reduced⟩
-
-theorem scalarRead_valid (descriptions : List DyadicDescription) (value : Scalar)
-    (ok : scalarRead descriptions = .ok value) : Exact.Scalar.valid value = true := by
-  unfold scalarRead at ok
-  split at ok
-  · obtain ⟨a,ha,h⟩ := except_bind_success _ _ _ ok
-    obtain ⟨b,hb,h⟩ := except_bind_success _ _ _ h
-    obtain ⟨c,hc,h⟩ := except_bind_success _ _ _ h
-    obtain ⟨d,hd,h⟩ := except_bind_success _ _ _ h
-    simp only [pure,Except.pure,Except.ok.injEq] at h
-    subst value
-    simp [Exact.Scalar.valid,(dyadicRead_valid _ _ ha).2.2.2,
-      (dyadicRead_valid _ _ hb).2.2.2,(dyadicRead_valid _ _ hc).2.2.2,
-      (dyadicRead_valid _ _ hd).2.2.2]
-  · cases ok
-
-private theorem scalarRead_all (descriptions : List (List DyadicDescription)) (values : List Scalar)
-    (ok : descriptions.mapM scalarRead = .ok values) : values.all Exact.Scalar.valid = true := by
-  induction descriptions generalizing values with
-  | nil =>
-    simp only [List.mapM_nil,pure,Except.pure,Except.ok.injEq] at ok
-    subst values
-    rfl
-  | cons description descriptions ih =>
-    simp only [List.mapM_cons] at ok
-    obtain ⟨value,hv,h⟩ := except_bind_success _ _ _ ok
-    obtain ⟨rest,hr,h⟩ := except_bind_success _ _ _ h
-    simp only [pure,Except.pure,Except.ok.injEq] at h
-    subst values
-    simp [scalarRead_valid _ _ hv,ih _ hr]
-
-/-- The successful description reader retains all row-major entries with four
-independently canonical dyadics; it does not normalize an invalid description. -/
-theorem descriptionRead_valid (description : MatrixDescription) (value : Matrix) (work left : Nat)
-    (ok : (descriptionRead description).run work = (.ok value,left)) :
-    value.rows = description.rows ∧ value.cols = description.cols ∧
-    value.entries.all Exact.Scalar.valid = true := by
-  obtain ⟨_,w₁,_,h⟩ := bind_success _ _ _ _ _ ok
-  obtain ⟨_,w₂,_,h⟩ := bind_success _ _ _ _ _ h
-  obtain ⟨_,w₃,_,h⟩ := bind_success _ _ _ _ _ h
-  obtain ⟨entries,w₄,he,h⟩ := bind_success _ _ _ _ _ h
-  have read := (lift_success _ _ _ _ he).1
-  have made := arithmetic_success _ _ (lift_success _ _ _ _ h).1
-  have value_eq := (Exact.matrix_make_value _ _ _ _ made).1
-  subst value
-  exact ⟨rfl,rfl,scalarRead_all _ _ read⟩
 
 theorem exactWork_success {α : Type} (action : Exact.WorkM α) (value : α) (work left : Nat)
     (ok : (exactWork action).run work = (.ok value,left)) : action.run work = (.ok value,left) := by

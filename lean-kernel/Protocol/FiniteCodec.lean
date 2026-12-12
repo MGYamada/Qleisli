@@ -1,5 +1,6 @@
 import QleisliKernel.WorkLimit
 import QleisliKernel.Finite
+import QleisliKernel.RInfScalar
 import Lean.Data.Json.Parser
 
 /-! Unproved transport adapter for the existing experimental profiles.
@@ -8,6 +9,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 
 namespace QleisliKernel.Protocol.FiniteCodec
 open Lean QleisliKernel.Semantics.Exact QleisliKernel.Semantics.Finite
+open QleisliKernel.Finite (WorkM guard lift readOption exactWork arithmetic)
 
 inductive Frame where
   | object (keys : List String) (key : Bool) | array
@@ -127,55 +129,75 @@ private def array (value : Json) : Except String (List Json) := return (← valu
 private def field (value : Json) (name : String) : Except String Json := value.getObjVal? name
 private def nat (value : Json) : Except String Nat := value.getNat?
 
-def matrixDescription (value : Json) : Except String MatrixDescription := do
-  fields value ["format","version","domain","rows","cols","entries"]
-  if (← (← field value "format").getStr?) != "qleisli.finite-matrix" ||
-      (← nat (← field value "version")) != 1 ||
-      (← (← field value "domain").getStr?) != "zeta8-dyadic-v1" then throw "unsupported exact matrix profile"
-  let entries ← (← array (← field value "entries")).mapM fun entry => do
-    (← array entry).mapM fun coefficient => do
-      fields coefficient ["numerator","denominator_bits"]
-      return ⟨← (← field coefficient "numerator").getStr?,← nat (← field coefficient "denominator_bits")⟩
-  return ⟨← nat (← field value "rows"),← nat (← field value "cols"),entries⟩
+private def adapter {α : Type} (result : Except String α) : WorkM α :=
+  lift (result.mapError fun _ => .invalid)
 
-def decodeMatrix (text : String) : Except String MatrixDescription := do
-  matrixDescription (← parse text)
+/-- Entry numerators are needed at most 255 bits for the exact basis change of
+two signed i128 dyadics whose denominators differ by at most 126 bits. -/
+private def readNumerator (text : String) : WorkM Int := do
+  guard (text.utf8ByteSize ≤ 78) .limit
+  let digits := if text.startsWith "-" then (text.drop 1).toString else text
+  guard (!digits.isEmpty && digits.toList.all Char.isDigit && !digits.startsWith "0")
+  let value ← lift (readOption text.toInt?)
+  guard (value.natAbs < 2^255) .limit
+  return value
 
-private def adapter {α : Type} (result : Except String α) : QleisliKernel.Finite.WorkM α :=
-  QleisliKernel.Finite.lift (result.mapError (fun _ => .invalid))
+private def readTerm (value : Json) :
+    WorkM (Nat × RInfScalar.Term) := do
+  let values ← adapter value.getArr?
+  guard (values.size == 4)
+  let [phaseNumerator, phaseExponent, coefficient, denominator] := values.toList | throw .invalid
+  let num ← adapter phaseNumerator.getStr?
+  let exp ← adapter phaseExponent.getNat?
+  let phase : RInfScalar.Phase ← match num, exp with
+    | "0", 0 => pure ⟨0,0⟩
+    | "1", 3 => pure ⟨1,3⟩
+    | "1", 2 => pure ⟨1,2⟩
+    | "3", 3 => pure ⟨3,3⟩
+    | _, _ => throw .invalid
+  let numerator ← readNumerator (← adapter coefficient.getStr?)
+  let exponent ← adapter denominator.getNat?
+  guard (exponent ≤ Exact.maxExponent) .limit
+  guard (exponent == 0 || numerator % 2 != 0)
+  return (RInfScalar.legacyPhases.toList.idxOf phase, ⟨phase,⟨numerator,exponent⟩⟩)
 
-/-- Read the published description under the same shared work ceiling. Nested
-coefficient fields are inspected after the four-per-entry charge, as in Rust. -/
-def readMatrixValue (value : Json) (limit : Nat := QleisliKernel.exactWorkLimit) :
-    QleisliKernel.Finite.WorkM Matrix := do
-  let work ← get
-  QleisliKernel.Finite.guard (work ≤ limit) .limit
+private def readScalar (value : Json) : WorkM Scalar := do
+  let values ← adapter value.getArr?
+  guard (values.size ≤ 4)
+  let indexed ← values.toList.mapM readTerm
+  let keys := indexed.map Prod.fst
+  guard ((keys.zipWith (fun a b => decide (a < b)) keys.tail).all id)
+  let terms := indexed.map Prod.snd
+  let coefficient := RInfScalar.legacyBasisCoefficient terms
+  -- This reference inverse accepts wider sparse inputs than checkedToLegacy's
+  -- word wire and still checks every resulting executable coordinate.
+  let mapped ← lift ((RInfScalar.legacyInverseReference
+    (coefficient 0) (coefficient 1) (coefficient 2) (coefficient 3)).mapError fun _ => .limit)
+  let coordinate (entry : RInfScalar.Coefficient) : Coefficient :=
+    ⟨entry.numerator,entry.exponent⟩
+  let scalar : Scalar := ⟨coordinate mapped.a,coordinate mapped.b,coordinate mapped.c,coordinate mapped.d⟩
+  guard (Exact.Scalar.valid scalar) .limit
+  return scalar
+
+/-- Read sparse cyclotomic terms under the caller-selected work ceiling.
+The matrix must fit the current finite R3 coefficient profile. -/
+def readMatrixValue (value : Json) (limit : Nat := QleisliKernel.exactWorkLimit) : WorkM Matrix := do
+  guard ((← get) ≤ limit) .limit
   adapter (fields value ["format","version","domain","rows","cols","entries"])
-  let profile ← adapter (do
-    return (← (← field value "format").getStr?) == "qleisli.finite-matrix" &&
-      (← nat (← field value "version")) == 1 &&
-      (← (← field value "domain").getStr?) == "zeta8-dyadic-v1")
-  QleisliKernel.Finite.guard profile
-  let rows ← adapter (nat (← adapter (field value "rows")))
-  let cols ← adapter (nat (← adapter (field value "cols")))
-  QleisliKernel.Finite.guard (QleisliKernel.Exact.matrixValid rows cols) .limit
-  let entries ← adapter (array (← adapter (field value "entries")))
-  QleisliKernel.Finite.guard (entries.length == rows * cols)
-  QleisliKernel.Finite.exactWork (QleisliKernel.Exact.charge (4 * entries.length))
-  let values ← entries.mapM fun entry => do
-    let coefficients ← adapter (array entry)
-    QleisliKernel.Finite.guard (coefficients.length == 4)
-    let descriptions ← adapter (coefficients.mapM fun coefficient => do
-      fields coefficient ["numerator","denominator_bits"]
-      return DyadicDescription.mk (← (← field coefficient "numerator").getStr?)
-        (← nat (← field coefficient "denominator_bits")))
-    QleisliKernel.Finite.lift (QleisliKernel.Finite.scalarRead descriptions)
-  QleisliKernel.Finite.lift (QleisliKernel.Finite.arithmetic
-    (QleisliKernel.Exact.Matrix.make rows cols values))
+  guard ((← adapter ((← adapter (field value "format")).getStr?)) == "qleisli.finite-matrix" &&
+    (← adapter ((← adapter (field value "version")).getNat?)) == 2 &&
+    (← adapter ((← adapter (field value "domain")).getStr?)) == "rinfty-dyadic")
+  let rows ← adapter ((← adapter (field value "rows")).getNat?)
+  let cols ← adapter ((← adapter (field value "cols")).getNat?)
+  guard (Exact.matrixValid rows cols) .limit
+  let entries ← adapter ((← adapter (field value "entries")).getArr?)
+  guard (entries.size == rows * cols)
+  exactWork (Exact.charge (4 * entries.size))
+  let decoded ← entries.toList.mapM readScalar
+  lift (arithmetic (Exact.Matrix.make rows cols decoded))
 
-def readMatrix (text : String) : QleisliKernel.Finite.WorkM Matrix := do
-  let work ← get
-  QleisliKernel.Finite.guard (work ≤ QleisliKernel.exactWorkLimit) .limit
+def readMatrix (text : String) : WorkM Matrix := do
+  guard ((← get) ≤ QleisliKernel.exactWorkLimit) .limit
   readMatrixValue (← adapter (parse text))
 
 /-- Private experimental prefix bridge; legacy type trees retain all atoms. -/

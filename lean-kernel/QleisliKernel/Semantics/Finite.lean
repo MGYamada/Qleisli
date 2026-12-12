@@ -54,12 +54,6 @@ structure DyadicDescription where
   denominatorBits : Nat
   deriving BEq, DecidableEq, Repr
 
-structure MatrixDescription where
-  rows : Nat
-  cols : Nat
-  entries : List (List DyadicDescription)
-  deriving BEq, DecidableEq, Repr
-
 /-- Original dependency data, not an evidence or success flag. The enclosing
 checker freshly derives and binds its interpretation. -/
 structure Dependency where
