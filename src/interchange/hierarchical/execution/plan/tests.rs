@@ -19,7 +19,7 @@ fn capture_native_hierarchy_mode_plans() {
     let document = json::parse(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/",
-        "tests/fixtures/verification_v030/execution-view-binding/hierarchy-mode-inputs.json"
+        "tests/fixtures/rinf_scalar/hierarchy-mode-v2-inputs.json"
     )))
     .unwrap();
     let rows = document.field("rows").unwrap().array().unwrap();
