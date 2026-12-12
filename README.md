@@ -18,6 +18,13 @@ Follow the [installation guide](docs/src/learn/install.md) to install the
 versioned `qleisli` CLI and select its matching native checker. Then try
 the Bell-pair example below or [measure your first qubit](docs/src/learn/first-qubit.md).
 
+v0.3.1 is the final `qleisli` CLI release on crates.io. Starting with
+v0.3.2, look for the CLI and its matching checker together on
+[GitHub Releases](https://github.com/MGYamada/Qleisli/releases) once the
+package is qualified and published. The [installation guide](docs/src/learn/install.md#releases-after-v031)
+distinguishes this route from installing qlirgo or qleisliup with Cargo
+and building Qleisli from source.
+
 **Development version: 0.3.2**.
 
 ## Reporting issues

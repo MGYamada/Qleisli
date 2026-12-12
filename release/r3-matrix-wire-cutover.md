@@ -7,6 +7,9 @@ The current request decoder still selects the
 [version-1 reader](../docs/src/reference/execution-view.md#the-zeta8-dyadic-v1-matrix-reader).
 The wire switch targets a reviewed breaking release. Published packages and
 their original receipt inputs remain available at their original versions.
+The [v0.3.2 caller inventory](v0.3.2-tooling-inventory.md) traces the
+production codec through the Rust and Lean entry points and identifies
+the shared code included in the normalized support crate.
 
 ## Candidate format
 
