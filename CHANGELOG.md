@@ -364,6 +364,9 @@ development milestones from the scope of their evidence.
   Pages payload (#882).
 - Verify each QFT declaration links to its own source line and that `qft2`
   links to its Lean verification record and back (#882).
+- Fit the retained Pages versions within the hosting limit by sharing
+  byte-identical imported QPTL dependency pages. Require a separate owner
+  decision for the exact v0.3.2 Pages archive before promotion (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
 - Record GMP heap requests for sparse benchmarks and compare their canonical

@@ -14,7 +14,7 @@ on:
         description: Optional reviewed commit for continuity checks
         type: string
       pages_release:
-        description: Promote an already qualified site on main (RUN_ID:ATTEMPT)
+        description: Promote a checked site on main (RUN_ID:ATTEMPT or v0.3.2:COMMENT_ID)
         type: string
 
 permissions:
@@ -346,14 +346,15 @@ jobs:
   deploy-pages:
     if: >-
       github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&
-      (github.event_name == 'push' ||
+      github.ref_protected && (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.pages_release != ''))
     needs: [changes, check-docs]
-    timeout-minutes: 4
+    timeout-minutes: 6
     runs-on: ubuntu-latest
     permissions:
       contents: write # Mirror the generated site to gh-pages.
       actions: read # Read approved release artifacts from the selected tag run.
+      issues: read # Verify the owner decisions for requirements and Pages.
       pages: write
       id-token: write
     concurrency:
@@ -383,7 +384,9 @@ jobs:
           name: ${{ needs.check-docs.outputs.book_artifact }}
           path: ${{ runner.temp }}/main-book
       - name: Select the qualified tag run and attempt
-        if: steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch'
+        if: >-
+          steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch' &&
+          !startsWith(inputs.pages_release, 'v0.3.2:')
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -412,17 +415,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PAGES_RELEASE: ${{ inputs.pages_release }}
         run: |
+          gh auth setup-git
           release_args=()
           if [[ -n "$PAGES_RELEASE" ]]; then
-            release="$RUNNER_TEMP/promotion-site/v0.3.1"
-            digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
-              --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
+            if [[ "$PAGES_RELEASE" == v0.3.2:* ]]; then
+              release="$RUNNER_TEMP/promotion-site/v0.3.2"
+              digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" --extract-site "$release")
+            else
+              release="$RUNNER_TEMP/promotion-site/v0.3.1"
+              digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
+                --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
+            fi
             release_args=(--release "$release" --release-manifest-sha256 "$digest")
           fi
           mirror="$RUNNER_TEMP/pages-mirror"
           git init --initial-branch=gh-pages "$mirror"
           git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          gh auth setup-git
           previous=$(git -C "$mirror" ls-remote origin refs/heads/gh-pages)
           if [[ -n "$previous" ]]; then
             git -C "$mirror" fetch --depth=1 origin refs/heads/gh-pages

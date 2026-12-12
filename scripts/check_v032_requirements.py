@@ -18,10 +18,10 @@ REQUIREMENTS = "release/v0.3.2-requirements.json"
 APPROVAL = "release/v0.3.2-requirements-approval.json"
 
 
-def check(root, base, approval_commit, *, api=None):
+def check(root, base, approval_commit, *, api=None, candidate=None):
     candidate, raw = approved_release_requirements(
         root, base, approval_commit, product_version=PRODUCT_VERSION, requirements_path=REQUIREMENTS,
-        approval_path=APPROVAL, api=api,
+        approval_path=APPROVAL, api=api, candidate=candidate,
     )
     criteria = json_object(raw, REQUIREMENTS)
     envelope(criteria, "v032-release-requirements", {"product_version", "candidate", "lineage", "scope"})

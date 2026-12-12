@@ -24,6 +24,7 @@ from urllib.parse import quote, unquote, urlsplit
 from check_book import URLBase, check_book, resolve_local
 from check_distribution import clean_candidate
 from check_maintained_support import verify_stdlib_support
+from qptl_shared_pages import SHARED_PAGES, share_dependency_pages, verify_shared_pages
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, capture_context, envelope, require, write_json
 from stdlib_site import (
@@ -38,6 +39,7 @@ RELEASE_DIR = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 RECEIPT = "release-site.json"
 STDLIB_ENTRY = "api/stdlib/index.html"
 QPTL_ENTRY = "api/qptl/index.html"
+GITHUB_PAGES_MAX_BYTES = 1_000_000_000
 V031_PAGES_COMMIT = "37f3cb7b62d62f92e3fa26517819357fb719cc37"
 V031_MANIFEST_SHA256 = "6cef6dd1055aa39d8b345a4bccddc806a1d94bd8f7b039b6a97a04208b867bb1"
 
@@ -333,7 +335,7 @@ def check_release_mount(site, identity, witness, staging, *, retained_v031=None)
 
 
 def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, witness, output,
-             *, support_audit=None, support_package=None):
+             *, support_audit=None, support_package=None, baseline=None):
     root, output = root.resolve(), output.resolve()
     identity, context = candidate(root), current_context(root)
     require(not any(output.is_relative_to(path.resolve()) for path in (root, stdlib, qptl)),
@@ -343,6 +345,11 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
     stdlib_files = inventory(stdlib)
     report = check_stdlib_qualification(stdlib_receipt, stdlib_sha256, stdlib_files, identity, context)
     layout = reference_format(identity["product_version"])
+    baseline_files = None
+    if baseline is not None:
+        require(layout == "html" and baseline.name == "v0.3.1",
+                "imported QPTL pages can be shared only with the retained v0.3.1 site")
+        baseline_files = check_retained_release(baseline, V031_MANIFEST_SHA256)["files"]
     support_inputs = ()
     if layout == "html":
         require(support_audit is not None and support_package is not None,
@@ -369,10 +376,15 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
         shutil.copytree(qptl, site / "api/qptl")
         require(inventory(stdlib) == stdlib_files and inventory(site / "api/qptl") == qptl_files,
                 "release API inputs changed during assembly")
+        if baseline_files is not None:
+            shared = share_dependency_pages(site, qptl_files, baseline_files, witness)
+            if shared:
+                write_json(site / SHARED_PAGES, shared)
+                verify_shared_pages(site, baseline_files)
         check_release_payload(site, identity, witness)
         qptl_source = root / "qptl" / Path(witness["page"]).with_suffix(".lean")
         require(qptl_source.is_file(), "the QPTL theorem source is absent from the candidate")
-        check_release_mount(site, identity, witness, staging)
+        check_release_mount(site, identity, witness, staging, retained_v031=baseline)
         require(candidate(root) == identity and current_context(root) == context,
                 "candidate changed during Pages assembly")
         require(file_digest(stdlib_receipt) == stdlib_sha256 and file_digest(qptl_record) == qptl_sha256,
@@ -445,11 +457,18 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
         staged = staging / "full-site"
         shutil.copytree(book, staged)
         require(inventory(staged) == root_files, "main Book changed during staging")
+        baseline_files = None
         for folder in retained_releases:
             expected = V031_MANIFEST_SHA256 if needs_baseline and folder.name == "v0.3.1" else None
             record = check_retained_release(folder, expected)
             shutil.copytree(folder, staged / folder.name)
             require(check_retained_release(staged / folder.name, expected) == record, "release changed during retention")
+            if folder.name == "v0.3.1":
+                baseline_files = record["files"]
+        if needs_baseline:
+            for folder in retained_releases:
+                if reference_format(folder.name[1:]) == "html":
+                    verify_shared_pages(staged / folder.name, baseline_files)
         if release is not None:
             record = check_retained_release(release, release_manifest_sha256)
             target = staged / release.name
@@ -459,8 +478,12 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
                 shutil.copytree(release, target)
                 require(check_retained_release(target) == record, "release changed during staging")
             if new_native:
+                verify_shared_pages(target, baseline_files)
                 check_release_mount(target, record["candidate"], record["witness"], staging,
                                     retained_v031=staged / "v0.3.1")
+        size = sum(path.stat().st_size for path in staged.rglob("*") if path.is_file())
+        require(size <= GITHUB_PAGES_MAX_BYTES,
+                f"composed site is {size:,} bytes, above the GitHub Pages limit of {GITHUB_PAGES_MAX_BYTES:,}")
         require(not output.exists(), f"Pages output already exists: {output}")
         staged.rename(output)
 
@@ -500,6 +523,7 @@ def main():
     release.add_argument("--stdlib-sha256", required=True)
     release.add_argument("--support-audit", type=Path)
     release.add_argument("--support-package", type=Path)
+    release.add_argument("--baseline", type=Path, help="verified v0.3.1 site for shared dependency HTML")
     release.add_argument("--theorem-page", required=True)
     release.add_argument("--theorem", required=True)
     release.add_argument("--qptl-asset", required=True)
@@ -521,7 +545,7 @@ def main():
         elif args.command == "assemble":
             assemble(args.root, args.stdlib, args.stdlib_receipt, args.stdlib_sha256, args.qptl, args.qptl_record,
                      dict(page=args.theorem_page, theorem=args.theorem, asset=args.qptl_asset), args.output,
-                     support_audit=args.support_audit, support_package=args.support_package)
+                     support_audit=args.support_audit, support_package=args.support_package, baseline=args.baseline)
         elif args.command == "rehearse":
             rehearse(args.book, args.release, args.release_manifest_sha256, baseline=args.retained)
         else:

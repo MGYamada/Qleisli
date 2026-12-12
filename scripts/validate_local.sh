@@ -175,7 +175,7 @@ site() {
   bash scripts/build_qptl_docs.sh
   local html="$PWD/qptl/docbuild/.lake/build/doc"
   local digest layout=markdown previous
-  local retained=() support=()
+  local retained=() support=() baseline=()
   digest=$(shasum -a 256 "$stdlib/reference.json" | cut -d' ' -f1)
   if [[ -d "$stdlib/html" ]]; then
     layout=html
@@ -190,11 +190,12 @@ site() {
     mkdir "$out/published-pages"
     git --no-replace-objects archive "$previous" v0.3.1 | tar -x -C "$out/published-pages"
     retained=(--retained "$out/published-pages")
+    baseline=(--baseline "$out/published-pages/v0.3.1")
   fi
   python3 scripts/assemble_release_site.py record-qptl --input "$html" --output "$out/qptl.json"
   python3 scripts/assemble_release_site.py assemble --stdlib "$stdlib/$layout" \
     --stdlib-receipt "$stdlib/reference.json" --stdlib-sha256 "$digest" \
-    ${support[@]+"${support[@]}"} \
+    ${support[@]+"${support[@]}"} ${baseline[@]+"${baseline[@]}"} \
     --qptl "$html" --qptl-record "$out/qptl.json" --theorem-page QPTL/RInfCanonical.html \
     --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
     --qptl-asset Mathlib/Algebra/Algebra/Defs.html --output "$out/v$version"
