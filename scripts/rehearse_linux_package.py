@@ -8,6 +8,7 @@ from dataclasses import asdict
 import gzip
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -18,11 +19,11 @@ import tempfile
 import tomllib
 
 from audit_linux_native import TARGET, audit, file_record, inventory, read_policy
-from audit_linux_runtime import RuntimeAudit, offline_network
+from audit_linux_runtime import RuntimeAudit, add_network_arguments, network_snapshot
 from check_distribution import DistributionError, File, clean_candidate, digest, extract_checked, read_archive, require
 from check_ratification_packet import PacketError, json_object, read_file
 from check_v031_first_use import EXECUTION, PROJECT, SOURCE
-from check_v032_wide_package import check as check_wide_phase
+from check_v032_wide_package import VERSION as WIDE_VERSION, check as check_wide_phase
 from maintain_release import PRODUCT_VERSION
 from native_packet import parse_reply, verification_projection, verification_request
 
@@ -31,6 +32,7 @@ CLI = "bin/qleisli"
 KERNEL = "bin/qleisli-kernel"
 STD_MANIFEST = "stdlib/Qlirgo.toml"
 REQUEST = "tests/fixtures/source_evidence_v031/main.qlr"
+FIRST_USE_OPERATIONS = ("check", "run", "sample", "bell-check", "bell-run", "bell-sample")
 LICENSES = ("share/licenses/Lean/LICENSE", "share/licenses/GMP/COPYINGv2",
             "share/licenses/GMP/COPYINGv3", "share/licenses/GMP/COPYING.LESSERv3")
 
@@ -82,7 +84,7 @@ def probe_kernel(checker, version, captured_request, execute):
     return asdict(parsed.context)
 
 
-def first_use(payload, work, version, captured_request, runner):
+def first_use(payload, work, version, captured_request, runner, *, source=ROOT):
     for name in ("home", "tmp", "project/src", "alternate"):
         (work / name).mkdir(parents=True)
     project = work / "project"
@@ -97,8 +99,8 @@ def first_use(payload, work, version, captured_request, runner):
     checker = payload / KERNEL
     context = probe_kernel(checker, version, captured_request, execute)
 
-    def invoke(operation, environment=env, *, scenario=None):
-        process = execute(scenario or operation, [payload / CLI, operation, project / "src", "--format=json"],
+    def invoke(operation, target, *flags, scenario=None, environment=env):
+        process = execute(scenario or operation, [payload / CLI, operation, target, "--format=json", *flags],
                           environment=environment)
         report = json_object(process.stdout, f"packaged Qleisli {operation}")
         require(report.get("format") == "qleisli.result" and type(report.get("version")) is int
@@ -106,22 +108,52 @@ def first_use(payload, work, version, captured_request, runner):
                 f"unexpected {operation} response from the packaged CLI")
         return process.returncode, report
 
-    status, checked = invoke("check")
-    require(status == 0 and checked.get("outcome") == "ok", "first check failed from the extracted package")
-    checked = checked["result"]
-    native = checked["native_decisions"]
-    require(checked["checker_paths"] == [str(checker)] and native["complete"] is True
-            and type(native["requests_checked"]) is int and native["requests_checked"] > 0,
-            "the first check must complete nonempty native work with the packaged checker")
-    status, result = invoke("run")
-    require(status == 0 and result.get("outcome") == "ok" and result.get("result") == EXECUTION,
-            "first-qubit run did not give the expected bit with default coefficients")
+    def exercise(target, label, outcomes):
+        def result(operation, *flags):
+            status, report = invoke(operation, target, *flags, scenario=label + operation)
+            require(status == 0 and report.get("outcome") == "ok" and type(report.get("result")) is dict,
+                    f"{label}{operation} failed from the extracted package")
+            return report["result"]
+
+        checked = result("check")
+        native = checked["native_decisions"]
+        require(checked["checker_paths"] == [str(checker)] and native["complete"] is True
+                and type(native["requests_checked"]) is int and native["requests_checked"] > 0,
+                f"{label}check must complete nonempty native work with the packaged checker")
+        run = result("run")
+        if label == "bell-":
+            rows = run["distribution"]
+            require(run.get("coefficient_paradigm") == "R_infty" and len(rows) == 2
+                    and {tuple(row["bits"]) for row in rows} == outcomes
+                    and all(math.isclose(row["probability"], 0.5, rel_tol=0, abs_tol=1e-12) for row in rows),
+                    "Bell run did not give the two correlated outcomes with equal probability")
+        else:
+            require(run == EXECUTION, "first-qubit run did not give the expected bit with default coefficients")
+        observation = dict(native_requests=native["requests_checked"], observation=run)
+        if version == WIDE_VERSION:
+            sample = result("sample", "--shots=4", "--seed=7")
+            require(sample.get("coefficient_paradigm") == "R_infty" and sample.get("seed") == "7"
+                    and len(sample["shots"]) == 4
+                    and all(tuple(shot["bits"]) in outcomes for shot in sample["shots"]),
+                    f"unexpected {label}sample observations")
+            observation["sample"] = sample
+        return observation
+
+    observations = exercise(project / "src", "", {(True,)})
+    if version == WIDE_VERSION:
+        bell = work / "bell"
+        bell.mkdir()
+        for name in ("Qlirgo.toml", "main.qli", "bell.qli"):
+            (bell / name).write_bytes(read_file(source, f"examples/bell/{name}"))
+        bell_before = inventory(bell)
+        observations["bell"] = exercise(bell, "bell-", {(False, False), (True, True)})
+        require(inventory(bell) == bell_before, "first use changed the Bell project")
 
     alternate = work / "alternate" / checker.name
     checker.rename(alternate)
     try:
         ambient = env | {"PATH": str(alternate.parent), "QLEISLI_KERNEL": str(alternate)}
-        status, refusal = invoke("check", ambient, scenario="missing-kernel")
+        status, refusal = invoke("check", project / "src", scenario="missing-kernel", environment=ambient)
         require(status == 1 and refusal.get("outcome") == "error"
                 and any("reinstall the matching package" in row.get("message", "")
                         for row in refusal["diagnostics"]),
@@ -129,8 +161,7 @@ def first_use(payload, work, version, captured_request, runner):
     finally:
         alternate.rename(checker)
     require(inventory(project) == before, "first use changed the project sources")
-    return dict(kernel_context=context, native_requests=native["requests_checked"],
-                observation=result["result"], missing_checker_refused=True)
+    return dict(kernel_context=context, missing_checker_refused=True, **observations)
 
 
 def source_metadata(source):
@@ -144,13 +175,13 @@ def source_metadata(source):
 
 
 def audit_extracted_package(expanded, work, version, captured_request, raw_policy, baseline_digest, online_netns,
-                            *, wide_phase=False):
+                            *, source=ROOT, wide_phase=False):
     native = audit(expanded, raw_policy, baseline_digest)
     reviewed_policy = read_policy(raw_policy, baseline_digest)
     runtime = RuntimeAudit(expanded, native, reviewed_policy, work, online_netns)
-    observations = first_use(expanded, work / "first-use", version, captured_request, runtime)
+    observations = first_use(expanded, work / "first-use", version, captured_request, runtime, source=source)
     wide_result = {}
-    if wide_phase:
+    if version == WIDE_VERSION or wide_phase:
         def run_wide(command, **options):
             return runtime(f"wide-phase-{len(runtime.operations):02d}", command, **options)
 
@@ -158,15 +189,18 @@ def audit_extracted_package(expanded, work, version, captured_request, raw_polic
                                                    native["files"][KERNEL]["sha256"], runner=run_wide)
     runtime_report = runtime.report()
     checker_launch = dict(path=KERNEL, sha256=native["files"][KERNEL]["sha256"], location="payload")
-    require(checker_launch in runtime_report["operations"]["check"]["executed"],
-            "observed first check must launch the packaged checker")
+    required = FIRST_USE_OPERATIONS if version == WIDE_VERSION else ("check",)
+    for operation in required:
+        require(checker_launch in runtime_report["operations"][operation]["executed"],
+                f"observed {operation} must launch the packaged checker")
     require(inventory(expanded)[0] == native["files"], "first use changed the extracted package")
-    return dict(native=native, first_use=observations, offline_runtime=runtime_report, **wide_result)
+    runtime_key = "online_runtime" if online_netns is None else "offline_runtime"
+    return {"native": native, "first_use": observations, runtime_key: runtime_report, **wide_result}
 
 
 def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli_digest, kernel_digest,
              *, online_netns, wide_phase=False):
-    offline_network(online_netns)
+    network_snapshot(online_netns)
     source = source.resolve(strict=True)
     require(not payload.is_symlink(), "payload root must not be a symlink")
     payload = payload.resolve(strict=True)
@@ -188,11 +222,12 @@ def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli
         expanded = root / prefix
         extract_checked(read_archive(compressed, prefix, expected=files), expanded)
         observations = audit_extracted_package(expanded, root, version, captured_request, raw_policy,
-                                               baseline_digest, online_netns, wide_phase=wide_phase)
+                                               baseline_digest, online_netns, source=source, wide_phase=wide_phase)
         require(file_record(compressed)[0] == archive_record, "rehearsal changed the archive")
         require(clean_candidate(source) == metadata["source"], "source changed during package rehearsal")
         os.link(compressed, output)
-    return dict(format="qleisli.linux-package-rehearsal", version=1, target=TARGET, **metadata,
+    label = "qleisli.linux-online-package-rehearsal" if online_netns is None else "qleisli.linux-package-rehearsal"
+    return dict(format=label, version=1, target=TARGET, **metadata,
                 archive=dict(name=output.name, sha256=archive_record["sha256"], size=archive_record["size"]),
                 **observations)
 
@@ -206,8 +241,8 @@ def main():
     parser.add_argument("--policy-sha256", required=True)
     parser.add_argument("--cli-sha256", required=True)
     parser.add_argument("--checker-sha256", required=True)
-    parser.add_argument("--online-netns", required=True, help="value of /proc/self/ns/net outside isolation")
-    parser.add_argument("--wide-phase", action="store_true", help="require the v0.3.2 wide-phase probes")
+    add_network_arguments(parser)
+    parser.add_argument("--wide-phase", action="store_true", help="run wide-phase probes (automatic for v0.3.2)")
     args = parser.parse_args()
     try:
         report = rehearse(args.source_root, args.payload, args.output_directory, args.policy.read_bytes(),

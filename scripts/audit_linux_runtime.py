@@ -1,4 +1,4 @@
-"""Observe native files during a trusted package's offline first use.
+"""Observe native files during a trusted package's first use.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -18,6 +18,13 @@ MMAP = re.compile(r"mmap\([^,]+, [^,]+, ([^,]+), ([^,]+), (.+), [^,]+\)")
 FILE_DESCRIPTOR = re.compile(r"[0-9]+<(/[^<>\\]+)>")
 
 
+def add_network_arguments(parser):
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--online-netns", help="original /proc/self/ns/net before entering the offline namespace")
+    mode.add_argument("--online-first-use", action="store_true",
+                      help="record a separate first-use run on a networked host")
+
+
 def offline_network(online_netns):
     current = os.readlink("/proc/self/ns/net")
     require(NETNS.fullmatch(online_netns) and NETNS.fullmatch(current) and current != online_netns,
@@ -25,6 +32,16 @@ def offline_network(online_netns):
     interfaces = sorted(name for _, name in socket.if_nameindex())
     require(interfaces == ["lo"], f"offline namespace must have only loopback: {interfaces}")
     return dict(original_namespace=online_netns, rehearsal_namespace=current, interfaces=interfaces)
+
+
+def network_snapshot(online_netns):
+    if online_netns is not None:
+        return offline_network(online_netns)
+    current = os.readlink("/proc/self/ns/net")
+    interfaces = sorted(name for _, name in socket.if_nameindex())
+    require(NETNS.fullmatch(current) and any(name != "lo" for name in interfaces),
+            "online first use requires a host network interface beyond loopback")
+    return dict(rehearsal_namespace=current, interfaces=interfaces)
 
 
 def trace_paths(rows):
@@ -60,7 +77,7 @@ class RuntimeAudit:
         self.strace = shutil.which("strace")
         require(self.strace, "strace with --kill-on-exit is required to audit first use")
         self.strace = Path(self.strace).resolve(strict=True)
-        self.network = offline_network(online_netns)
+        self.network = network_snapshot(online_netns)
         self.network_before = online_netns
         self.payload = payload
         self.work = work
@@ -84,7 +101,7 @@ class RuntimeAudit:
 
     def __call__(self, operation, command, **options):
         require(operation not in self.operations, f"repeated first-use operation: {operation}")
-        require(offline_network(self.network_before) == self.network, "first-use network namespace changed")
+        require(network_snapshot(self.network_before) == self.network, "first-use network namespace changed")
         trace = self.work / f"trace-{operation}"
         result = subprocess.run([self.strace, "--kill-on-exit", "-qq", "-ff", "-yy", "-s", "4096",
                                  "-e", "trace=execve,execveat,mmap", "-o", trace, "--", *command], **options)
@@ -101,6 +118,7 @@ class RuntimeAudit:
         return result
 
     def report(self):
-        require(offline_network(self.network_before) == self.network, "first-use network namespace changed")
-        return dict(format="qleisli.linux-offline-runtime-observation", version=1, network=self.network,
+        require(network_snapshot(self.network_before) == self.network, "first-use network namespace changed")
+        mode = "online" if self.network_before is None else "offline"
+        return dict(format=f"qleisli.linux-{mode}-runtime-observation", version=1, network=self.network,
                     operations=dict(self.operations))

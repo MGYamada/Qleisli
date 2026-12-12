@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Replay finite-matrix and gate compatibility in all three manual package
+  rehearsals. Check signed Mac installations against ambient, modified and
+  previous-release checkers. Exercise Bell and seeded samples on Linux, and
+  match public wide-phase observations to the candidate.
+
 - Classify exact zeros when a complete Z readout interleaves with gates on
   other quantum owners. Deterministic documentation examples can use this
   result when simulation reports a small residual probability.

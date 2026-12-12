@@ -206,7 +206,14 @@ enabled, and installs it into a clean rehearsal prefix. The same
 payload, and runs the first-use and wide-phase probes. It repeats the probes
 with fresh user state in a network-denied process sandbox. A live loopback
 control checks that the sandbox denies the connection before the probes run.
-Both observations are bound to the installed executable digests and stapled
+In both environments, a temporary copy of the installed CLI exercises
+checker selection. It checks the paired executable despite environment,
+PATH and working-directory substitutes, then requires refusals for an
+explicit override, a missing checker, a symlink, a one-byte change and the
+pinned v0.3.1 checker. The active installation stays intact. Earlier unsigned
+archives may lack the v0.3.1 control. Their receipts omit `wrong_release`
+and require a separate check before qualification.
+Both observations bind the installed executable digests and stapled
 package digest in `native-installation.json`. Follow the separate release
 procedure for a clean offline installation of the production package.
 
@@ -221,11 +228,14 @@ Use a clean Apple Silicon Mac for the ARM package and a clean Intel Mac for
 the Intel package. Bring the exact versioned stapled archive and its reviewed
 SHA-256. Leave Gatekeeper enabled and install using macOS Installer with its
 normal authorization. After installation, verify Gatekeeper, the Installer
-receipt, the installed files, and native first use. Use `--offline-first-use`
+receipt, the installed files, and native first use. Supply the matching
+v0.3.1 control from the unsigned rehearsal. The verifier checks its target
+digest against `packaging/legacy-kernels.toml`. Use `--offline-first-use`
 to repeat the installed probes with process-level network denial.
 
 ```sh
 python3 scripts/notarize_macos_package.py verify-installed \
+  --legacy-kernel "$legacy_checker" \
   --archive "$stapled_product" --sha256 "$stapled_product_sha256" \
   --team "$apple_team" --target "$target" --minimum-macos "$reviewed_minimum" > native-installation.json
 ```
@@ -278,7 +288,12 @@ then verifies first use and the wide-phase probes from the expanded package.
 It checks the rehearsed pair against the pinned v0.3.1 checker for its target
 in `evidence/legacy-compatibility.json`: the published `aarch64-apple-darwin`
 archive, or on Intel a rebuild from the v0.3.1 tag that must match the pinned
-digest in `packaging/legacy-kernels.toml` (#823, D15). The same pair is then
+digest in `packaging/legacy-kernels.toml` (#823, D15). All three hosts also
+retain the finite-matrix and gate comparisons in
+`evidence/legacy-r3-compatibility.json` and `evidence/r3-gate-compatibility.json`.
+The Mac artifacts retain the pinned checker as a negative control in
+`evidence/v0.3.1-compatibility-checker` outside the installer.
+The same pair is then
 timed at each provisional wide limit and one step past it in
 `evidence/wide-limit-timings.json`, and the AC5 benchmarks run three times on
 the rehearsal's GMP in `evidence/ac5-benchmark-*.txt` (#823, D4).

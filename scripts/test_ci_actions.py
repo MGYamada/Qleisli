@@ -151,6 +151,9 @@ class CIActions(unittest.TestCase):
         self.assertIn('test "$(jq -er .route.target "$receipt")" = "$TARGET"', install)
         self.assertIn('--target "$TARGET"', install)
         self.assertIn('verify-installed --install-rehearsal --offline-first-use', install)
+        self.assertIn('controls+=(--legacy-kernel "$work/staged/legacy-checker")', install)
+        self.assertIn('"${controls[@]}"', install)
+        self.assertIn('Wrong-release refusal is unverified.', install)
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
         self.assertIn('mv "$work/native-installation.json" "$work/receipts/native-installation.json"', install)
@@ -241,6 +244,7 @@ printf 'unreviewed archive' > "$2"
         order = ('Verify the Linux archive from its extracted payload offline',
                  'Verify the macOS installer from its extracted payload',
                  'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
+                 'scripts/check_legacy_r3_compatibility.py', 'scripts/check_r3_gate_compatibility.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
@@ -255,6 +259,46 @@ printf 'unreviewed archive' > "$2"
         self.assertNotIn('always()', package)
         self.assertIn('if: failure()', diagnostics)
         self.assertNotIn('/output/', diagnostics)
+
+    def test_manual_compatibility_replays_use_one_pinned_pair_and_keep_the_macos_control(self):
+        steps = action('unsigned-package-rehearsal')
+        block = steps.split('    - name: Check compatibility against the pinned v0.3.1 checker\n')[1]
+        block = block.split('    - name:')[0]
+        self.assertIn('REHEARSAL_TARGET: ${{ inputs.target }}', block)
+        self.assertIn('LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}', block)
+        self.assertIn('LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}', block)
+        script = textwrap.dedent(block.split('      run: |\n')[1])
+        # Record each probe's arguments in its report, without launching a native checker.
+        stub = 'python3() { printf "%s\\n" "$@"; }\n'
+        for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory) / 'package pair'
+                evidence = work / 'evidence'
+                evidence.mkdir(parents=True)
+                old = work / 'old checker'
+                old.write_bytes(target.encode())
+                reference = sha256(old.read_bytes()).hexdigest()
+                cli, checker = 'a' * 64, 'b' * 64
+                receipt = {'wide_phase': {'executables': {'qleisli': cli, 'qleisli-kernel': checker}}}
+                (evidence / 'rehearsal.json').write_text(json.dumps(receipt))
+                env = os.environ | dict(REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
+                                        LEGACY_KERNEL=str(old), LEGACY_KERNEL_SHA256=reference)
+                subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
+                readers = ['--reference', str(old), '--reference-sha256', reference, '--candidate',
+                           str(work / 'stage/bin/qleisli-kernel'), '--candidate-sha256', checker]
+                self.assertEqual((evidence / 'legacy-r3-compatibility.json').read_text().splitlines(),
+                                 ['scripts/check_legacy_r3_compatibility.py', *readers])
+                self.assertEqual((evidence / 'r3-gate-compatibility.json').read_text().splitlines(),
+                                 ['scripts/check_r3_gate_compatibility.py', *readers, '--compiler',
+                                  str(work / 'stage/bin/qleisli'), '--compiler-sha256', cli])
+                control = evidence / 'v0.3.1-compatibility-checker'
+                if target.endswith('-apple-darwin'):
+                    self.assertEqual(control.read_bytes(), old.read_bytes())
+                    old.write_bytes(b'changed')
+                    result = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env)
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertFalse(control.exists())
 
     def test_each_unsigned_rehearsal_is_manual_and_binds_the_exact_ref(self):
         runners = {
