@@ -684,8 +684,8 @@ malformed matrix data as `format`.
 To recheck a stored QIRF artifact, submit its original bytes and a fresh
 matrix request in version 2. A version 1 matrix description is an unsupported
 format. Each reply binds the complete request by SHA-256 and the request
-names the product version. A stored receipt cannot serve as the reply to the
-new request.
+names the product version. Rechecking requires a reply to the submitted
+request.
 
 ## The caller view
 
