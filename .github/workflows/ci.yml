@@ -66,6 +66,10 @@ jobs:
           python3 scripts/check_constitution.py "${base_args[@]}"
           python3 scripts/check_schema_registry.py --source-only
           python3 scripts/check_initial_guarantees.py
+      - name: Check the current source inventory and its coverage bindings
+        run: |
+          python3 scripts/check_verification_inventory.py
+          python3 scripts/check_production_coverage.py
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
@@ -74,6 +78,7 @@ jobs:
           cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
           python3 scripts/test_check_distribution.py
           python3 scripts/test_check_v032_wide_package.py
+          python3 scripts/test_retain_macos_package.py
       - name: Audit Linux runtime files inside an offline network namespace
         run: |
           if ! command -v strace >/dev/null; then
@@ -329,7 +334,7 @@ jobs:
           export PATH="$toolchain:$PATH"
           python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
             --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
-            --work "$RUNNER_TEMP/maintained-support"
+            --work "$RUNNER_TEMP/maintained-support" --stage-stdlib
       - name: Retain maintained source and pinned workspace evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -339,6 +344,7 @@ jobs:
             ${{ runner.temp }}/maintained-support/*.json
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
+            ${{ runner.temp }}/maintained-support/stdlib/
             ${{ runner.temp }}/native-runtime/phase-execution.json
             ${{ runner.temp }}/native-runtime/wide-phase-cross.json
           if-no-files-found: error
