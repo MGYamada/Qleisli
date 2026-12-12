@@ -525,6 +525,39 @@ fn bell_cnot_prefix() -> Vec<RawOp> {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn exact_zero_readout_commutes_with_gates_on_other_owners() {
+    let mut ops = bell_cnot_prefix();
+    ops.extend([
+        RawOp::MeasureZ {
+            input: t(3),
+            output: c(0),
+        },
+        RawOp::Gate {
+            gate: SingleGate::X,
+            input: t(4),
+            output: t(5),
+        },
+        RawOp::MeasureZ {
+            input: t(5),
+            output: c(1),
+        },
+    ]);
+    let program = closed(ops, vec![c(0), c(1)]);
+    let distribution = run(&program);
+    assert_eq!(distribution.len(), 2);
+    close(distribution[&vec![false, true]], 0.5);
+    close(distribution[&vec![true, false]], 0.5);
+    assert_eq!(
+        terminal_exact_zeros(&program),
+        Ok([vec![false, false], vec![true, true]].into())
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn computed_phase_oracle_not_function_interferes_to_one() {
     let program = closed(
         vec![

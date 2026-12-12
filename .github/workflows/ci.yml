@@ -303,11 +303,11 @@ jobs:
           target: x86_64-unknown-linux-gnu
           directory: ${{ runner.temp }}/compiler-gmp
       - uses: ./.github/actions/native-runtime
-      - name: Run the native R_infty scalar and selected-source tests with the same checker
+      - name: Run the native scalar, selected-source and simulator tests with the same checker
         shell: bash
         run: |
           python3 scripts/run_kernel_tests.py -- \
-            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli
+            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli --test sim
       - name: Check phase execution through the ordinary CLI
         shell: bash
         run: |

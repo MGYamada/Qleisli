@@ -59,7 +59,7 @@ allowance.
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's
-checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
+checkout. It runs the native-gated `rinf_scalar`, `selected_source_cli` and `sim`
 Rust tests against that checker through `scripts/run_kernel_tests.py`, which
 fails on a conditional native skip or when no test passes. The ordinary CLI
 also runs the phase cases on both sides of the word boundary and records the
