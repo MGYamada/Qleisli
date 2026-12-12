@@ -152,6 +152,8 @@ build. The Mathlib-free native checker stays independent. Only `site` and
 `bash scripts/build_qptl_docs.sh`. A new docbuild shares QPTL's package directory
 after checking both locks. Its persistent doc-gen4 database avoids repeating
 unchanged documentation work. The initial generation still indexes imports.
+After a Git commit change, QPTL's own pages refresh their source links while
+the dependency documentation remains cached.
 
 The [constitutional CI specification](../../CONSTITUTIONALCI.md) defines the
 evidence boundary. Hosted reports use `smoke`. They cannot satisfy the existing
