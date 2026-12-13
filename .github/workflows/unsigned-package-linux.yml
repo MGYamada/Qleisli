@@ -1,59 +1,47 @@
-name: Review the two signed v0.3.2 Mac images
-run-name: Inspect the installed macOS 15 draft images on both architectures
+name: Unsigned package rehearsal (Ubuntu x86_64)
+
 on:
   workflow_dispatch:
     inputs:
+      d12_relink:
+        description: Run only the v0.3.2 D12 relink test against c194dfdaf
+        type: boolean
+        default: false
       source_commit:
-        description: Full reviewed audit branch commit
+        description: Full commit ID at the selected ref
         type: string
         required: true
+
 permissions:
   contents: read
+
 jobs:
-  audit:
-    if: github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' && github.triggering_actor == 'MGYamada' && github.ref == 'refs/heads/codex/v032-draft-native-checks' && inputs.source_commit == github.sha && github.run_attempt == '1'
-    # Only the draft access step receives GH_TOKEN. It performs three pinned GETs.
-    permissions:
-      contents: write
-    name: Audit signed images on ${{ matrix.target }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {host: macos-15, target: aarch64-apple-darwin}
-          - {host: macos-15-intel, target: x86_64-apple-darwin}
-    runs-on: ${{ matrix.host }}
-    timeout-minutes: 20
-    env:
-      TARGET: ${{ matrix.target }}
-      PYTHONDONTWRITEBYTECODE: '1'
+  paired-package-rehearsal:
+    if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
+    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
           persist-credentials: false
-      - name: Check the approved base and the verification code
-        run: |
-          set -euo pipefail
-          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
-          test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
-          base=ad7918b0c0a6f1f4cb57156fb640d4061845fc42
-          git merge-base --is-ancestor "$base" HEAD
-          git diff --exit-code "$base" HEAD -- . ':!scripts/audit_v032_draft_macos.py' ':!.github/workflows/unsigned-package-linux.yml'
-          python3 -B scripts/check_constitution.py --base-ref c194dfdaf36dbdab44288ec7dcc4bb57a3679150
-          mkdir -m 700 "$RUNNER_TEMP/v032-inspection"
-      - name: Read only the approved draft and verify the installer digest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B scripts/audit_v032_draft_macos.py acquire "$RUNNER_TEMP/v032-inspection" "$TARGET"
-      - name: Install and inspect the signed executables
-        id: inspection
-        run: python3 -B scripts/audit_v032_draft_macos.py install "$RUNNER_TEMP/v032-inspection" "$TARGET"
-      - name: Retain only the normalized observation JSON
-        if: always() && (steps.inspection.outcome == 'success' || steps.inspection.outcome == 'failure')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: ./.github/actions/unsigned-package-rehearsal
         with:
-          name: draft-macos-images-${{ matrix.target }}
-          path: ${{ runner.temp }}/v032-inspection/images.json
-          if-no-files-found: error
+          target: x86_64-unknown-linux-gnu
+          source-commit: ${{ inputs.source_commit }}
+
+  d12-relink:
+    if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
+    name: Rehearse D12 relinking (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/d12-relink
+        with:
+          target: x86_64-unknown-linux-gnu
+          workflow-commit: ${{ inputs.source_commit }}
