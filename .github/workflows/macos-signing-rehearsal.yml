@@ -1,8 +1,13 @@
-name: macOS signed package rehearsal
+name: macOS package signing
+run-name: Sign ${{ inputs.distribution_candidate && 'distribution candidate' || 'rehearsal' }} for ${{ inputs.target }} at ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
     inputs:
+      distribution_candidate:
+        description: Build the reviewed v0.3.2 distribution candidate. Requires installation and encrypted retention.
+        type: boolean
+        default: false
       source_commit:
         description: Full source commit of the reviewed unsigned main rehearsal
         required: true
@@ -25,7 +30,7 @@ on:
         required: true
         type: string
       verify_installed:
-        description: Install the stapled native rehearsal and verify online and network-denied first use
+        description: Install the stapled native package and verify online and network-denied first use
         type: boolean
         default: false
       retention_certificate_sha256:
@@ -48,6 +53,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      issues: read
     outputs:
       evidence: ${{ steps.unsigned.outputs.evidence }}
     steps:
@@ -63,6 +69,9 @@ jobs:
         id: unsigned
         env:
           GH_TOKEN: ${{ github.token }}
+          DISTRIBUTION: ${{ inputs.distribution_candidate }}
+          INSTALL: ${{ inputs.verify_installed }}
+          RECIPIENT: ${{ inputs.retention_certificate_sha256 }}
           SOURCE: ${{ inputs.source_commit }}
           UNSIGNED_RUN: ${{ inputs.unsigned_run }}
           UNSIGNED_ATTEMPT: ${{ inputs.unsigned_attempt }}
@@ -75,6 +84,11 @@ jobs:
           evidence="$(python3 scripts/stage_github_macos_signing_input.py select \
             --source-commit "$SOURCE" --run "$UNSIGNED_RUN" --attempt "$UNSIGNED_ATTEMPT" \
             --target "$TARGET" --sha256 "$ARTIFACT_SHA256")"
+          if [[ "$DISTRIBUTION" = true ]]; then
+            test "$INSTALL" = true
+            [[ "$RECIPIENT" =~ ^[0-9a-f]{64}$ ]]
+            python3 scripts/v032_distribution.py --selection "$evidence" >> "$GITHUB_STEP_SUMMARY"
+          fi
           printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
           printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
             "$TARGET" "$SOURCE" "$UNSIGNED_RUN" "$UNSIGNED_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
@@ -82,7 +96,9 @@ jobs:
   sign-and-notarize:
     needs: select-unsigned
     if: github.run_attempt == '1'
-    name: Sign and submit the reviewed macOS rehearsal to Apple
+    name: Sign and submit the reviewed macOS package to Apple
+    env:
+      DISTRIBUTION_CANDIDATE: ${{ inputs.distribution_candidate }}
     environment: macos-release-signing
     runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 100
@@ -185,9 +201,13 @@ jobs:
           else
             echo "::warning::This older rehearsal lacks the v0.3.1 checker. Wrong-release refusal is unverified."
           fi
-          python3 scripts/notarize_macos_package.py verify-installed --install-rehearsal --offline-first-use \
+          mode=rehearsal
+          if [[ "${DISTRIBUTION_CANDIDATE:-false}" = true ]]; then
+            mode=distribution
+          fi
+          python3 scripts/notarize_macos_package.py verify-installed --install-"$mode" --offline-first-use \
             "$@" \
-            --archive "$work/stapled-rehearsal.pkg" \
+            --archive "$work/stapled-$mode.pkg" \
             --sha256 "$(jq -er .archive.sha256 "$receipt")" \
             --team "$(jq -er .route.team "$receipt")" --target "$TARGET" \
             --minimum-macos "$(jq -er .route.minimum_macos "$receipt")" \
@@ -206,7 +226,7 @@ jobs:
         if: success() && inputs.verify_installed && inputs.retention_certificate_sha256 != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: encrypted-macos-package-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.distribution_candidate && 'encrypted-macos-candidate' || 'encrypted-macos-package' }}-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/macos-signed-rehearsal/stapled.pkg.cms
           if-no-files-found: error
           compression-level: 0
@@ -215,6 +235,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: macos-signed-rehearsal-receipts-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.distribution_candidate && 'macos-signed-candidate' || 'macos-signed-rehearsal' }}-receipts-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json
           if-no-files-found: warn

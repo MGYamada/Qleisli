@@ -179,7 +179,11 @@ separate release steps.
 
 ## Rehearse signing and notarization on GitHub
 
-Use the manually dispatched macOS signed package rehearsal with a successful
+Leave `distribution_candidate` disabled for rehearsals. The separate
+[distribution procedure](v0.3.2-distribution.md) uses a versioned prefix and
+requires both installation and encrypted retention.
+
+Use the manually dispatched macOS package signing workflow with a successful
 [unsigned run](#manual-hosted-rehearsal). Supply the full source commit, the
 run ID and attempt, the native target, and the SHA-256 of that target's ZIP
 as recorded in the artifact metadata. The workflow checks the selected run
