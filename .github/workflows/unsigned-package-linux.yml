@@ -11,32 +11,14 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
-  verify-read-access:
-    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      contents: read
-    steps:
-      - name: Check read-only access to the pinned checksum asset
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED: ${{ inputs.source_commit }}
-        run: |
-          set -euo pipefail
-          test "$EXPECTED" = "$GITHUB_SHA"
-          test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
-          gh api -H 'Accept: application/octet-stream' \
-            repos/MGYamada/Qleisli/releases/assets/876170992 > "$RUNNER_TEMP/SHA256SUMS"
-          test "$(sha256sum < "$RUNNER_TEMP/SHA256SUMS" | cut -d ' ' -f1)" = \
-            a982840e5a1252b18e832381a174adc275baa5e2b61dc74c118f0e82291ce19e
-
   verify:
-    needs: verify-read-access
-    if: github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
+    # Draft assets require push access. Only GET requests use the job token.
+    permissions:
+      contents: write
+      actions: read
+    if: github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
     name: Verify ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -70,7 +52,7 @@ jobs:
           python3 -B scripts/check_constitution.py --base-ref c194dfdaf36dbdab44288ec7dcc4bb57a3679150
           echo "WORK=$RUNNER_TEMP/draft-pair" >> "$GITHUB_ENV"
           mkdir -m 700 "$RUNNER_TEMP/draft-pair"
-      - name: Read the pinned private draft and verify the selected asset
+      - name: GET only the reviewed draft asset and CI inputs
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/check_v032_draft.py acquire "$WORK" "$TARGET"

@@ -54,7 +54,10 @@ PACKAGES = {
 
 def api(path, *, download=False):
     header = ["-H", "Accept: application/octet-stream"] if download else []
-    return subprocess.check_output(["gh", "api", *header, f"{REPO}/{path}"], timeout=300)
+    allowed = {"releases/480758404", "releases/assets/876170992", "actions/artifacts/16642348253/zip"}
+    allowed.update(f"releases/assets/{p[0]}" for p in PACKAGES.values())
+    require(path in allowed, "unapproved resource")
+    return subprocess.check_output(["gh", "api", "--method", "GET", *header, f"{REPO}/{path}"], timeout=300)
 
 
 def save(path, data):
@@ -64,6 +67,12 @@ def save(path, data):
 
 def acquire(work, target):
     ident, name, size, sha, _, _ = PACKAGES[target]
+    release = json.loads(api("releases/480758404"))
+    require(release["id"] == 480758404 and release["target_commitish"] == SOURCE and release["draft"] is True
+            and release["tag_name"] == "v0.3.2" and release["published_at"] is None, "wrong release")
+    asset, = [x for x in release["assets"] if x["id"] == ident]
+    require(asset["name"] == name and asset["state"] == "uploaded" and asset["size"] == size
+            and asset["digest"] == "sha256:" + sha, "unexpected draft asset")
     checks = api("releases/assets/876170992", download=True)
     require(digest(checks) == "a982840e5a1252b18e832381a174adc275baa5e2b61dc74c118f0e82291ce19e"
             and f"{sha}  {name}".encode() in checks.splitlines(), "wrong draft checksums")
