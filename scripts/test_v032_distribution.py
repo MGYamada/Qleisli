@@ -103,6 +103,15 @@ class AuthenticatedInput(unittest.TestCase):
                 acquisition.verify(self.args)
             file.write_bytes(data)
 
+    def test_seven_day_offline_ceiling(self):
+        self.policy["max_offline_seconds"] = 604800
+        self.pin()
+        self.assertEqual(acquisition.verify(self.args)["max_offline_seconds"], 604800)
+        self.policy["max_offline_seconds"] += 1
+        self.pin()
+        with self.assertRaisesRegex(ValueError, "policy"):
+            acquisition.verify(self.args)
+
     def test_missing_records_wrong_signer_and_unknown_policy_fail(self):
         self.args.signature.write_bytes(b"invalid signature")
         with self.assertRaisesRegex(ValueError, "signature"):

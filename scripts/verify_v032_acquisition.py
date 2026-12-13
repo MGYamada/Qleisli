@@ -19,6 +19,7 @@ from v032_distribution import CRITERIA_SHA256, SOURCE
 
 NAMESPACE = "qleisli-v032-acquisition"
 LIMIT = 1024 * 1024
+MAX_OFFLINE_SECONDS = 7 * 24 * 60 * 60
 TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
@@ -73,7 +74,7 @@ def verify(args):
                               "clock", "max_offline_seconds"} and policy["route"] in ("candidate", "crates_io")
             and policy["target"] in TARGETS and type(policy["os_abi"]) is str and policy["os_abi"].strip()
             and policy["clock"] == "system_utc" and type(policy["max_offline_seconds"]) is int
-            and 0 < policy["max_offline_seconds"] < 2**64, "invalid acquisition policy")
+            and 0 < policy["max_offline_seconds"] <= MAX_OFFLINE_SECONDS, "invalid acquisition policy")
     key = bounded(args.key)
     require(digest(key) == policy["key_sha256"], "unexpected authority key")
     snapshot = bounded(args.records / "snapshot.json")
