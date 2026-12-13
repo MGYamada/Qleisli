@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Propose a candidate-specific review of the local validation failures in
+  #1122. Preserve the failed runs and require all remaining checks.
+
 - Bind the v0.3.2 review to the candidate with the corrected primitive
   catalog check. Keep retained rehearsal installers out of public assets.
 
