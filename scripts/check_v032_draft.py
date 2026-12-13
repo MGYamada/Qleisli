@@ -205,6 +205,8 @@ def offline(work, target, control, prefix):
     before = inventory(prefix)
     require(before["bin/qleisli"]["sha256"] == cli and before["bin/qleisli-kernel"]["sha256"] == checker,
             "wrong native pair")
+    from check_signed_v032 import check_installed
+    check_installed(work, target, prefix)
     smoke = first_use(prefix)
     wide = check_wide(prefix, cli, checker)
     require(len(wide["coefficients"]) == 10 and len(wide["checked_phases"]) == 6, "incomplete wide checks")
