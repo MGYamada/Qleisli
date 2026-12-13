@@ -58,6 +58,38 @@ limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 
+### D12 recipient relinking
+
+The Intel Mac and Ubuntu workflows above also accept `d12_relink=true`
+for the [static GMP review](../../release/v0.3.2-requirements-review.md#d12-static-gmp-review-packet).
+This selects a separate job. Leave the flag off for the normal package
+rehearsal. Supply the full commit of the reviewed workflow branch as
+`source_commit`. The D12 job checks this controller identity and separately
+checks out Qleisli `c194dfdaf36dbdab44288ec7dcc4bb57a3679150`.
+
+```sh
+ref=$(git branch --show-current)
+controller=$(git rev-parse HEAD)
+gh workflow run unsigned-package-linux.yml --ref "$ref" -f source_commit="$controller" -f d12_relink=true
+gh workflow run unsigned-package-macos-intel.yml --ref "$ref" -f source_commit="$controller" -f d12_relink=true
+```
+
+After obtaining the locked dependencies and the pinned GMP source, the job
+builds offline with fresh home and Cargo directories. It exercises a local
+change to `mpz_init` in both the checker and the CLI. The checker is
+relinked first, then the CLI is rebuilt with that checker's identity.
+The Cargo links override is local to this exercise. The ordinary package
+builder keeps its source pins and receipt requirements.
+
+Review the `d12-relink-*` artifact for the chosen run and attempt. Require
+job success and `results/relink.json` with the matching target, candidate,
+tree and file digests. Inspect the patch and GMP tests, both link-map
+excerpts, Lean audit, relocated first use, wide-phase replies, per-program
+call counts and mixed-checker refusals. Failure logs can lack a completion
+record. These records contain no deliverable executables. They support the
+named review required by #823 D12. The reviewer must still assess the actual
+distribution materials, installation path and terms before distribution.
+
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's

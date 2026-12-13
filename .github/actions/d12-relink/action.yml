@@ -1,0 +1,71 @@
+name: Exercise v0.3.2 GMP relinking
+description: Test the recipient's modified GMP with the fixed candidate and retain technical evidence only
+inputs:
+  target:
+    description: Native Rust target
+    required: true
+  workflow-commit:
+    description: Exact reviewed commit of the manual workflow
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Bind the controller before fetching the independent source
+      shell: bash
+      env:
+        EXPECTED: ${{ inputs.workflow-commit }}
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        test "$EXPECTED" = "$GITHUB_SHA"
+        test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
+        test "$EXPECTED" = "$(git rev-parse HEAD)"
+        test -z "$(git status --porcelain)"
+        test "$TARGET" = "$(PYTHONPATH=scripts python3 -B -c 'from build_pinned_gmp import host_target; print(host_target())')"
+        work=$(mktemp -d "$RUNNER_TEMP/d12-relink.XXXXXXXX")
+        echo "D12_WORK=$work" >> "$GITHUB_ENV"
+        echo "D12_ARTIFACT=d12-relink-$TARGET-$EXPECTED-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+        printf 'workflow_commit=%s\nrun_id=%s\nrun_attempt=%s\ntarget=%s\n' \
+          "$EXPECTED" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > "$work/context.txt"
+
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        ref: c194dfdaf36dbdab44288ec7dcc4bb57a3679150
+        path: d12-source
+        persist-credentials: false
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: '1.99.1'
+    - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+      with:
+        lake-package-directory: lean-kernel
+        auto-config: 'false'
+        use-github-cache: 'false'
+        use-mathlib-cache: 'false'
+        build: 'false'
+        test: 'false'
+
+    - name: Prepare locked inputs and run the offline recipient exercise
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        python3 -B scripts/build_pinned_gmp.py fetch --work "$D12_WORK"
+        rustup run 1.99.1 cargo vendor --locked --versioned-dirs \
+          --manifest-path d12-source/Cargo.toml "$D12_WORK/vendor" > "$D12_WORK/vendor.toml"
+        python3 -I -B scripts/rehearse_gmp_relink.py --target "$TARGET" \
+          --source "$GITHUB_WORKSPACE/d12-source" --work "$D12_WORK" \
+          --lean-bin "$(cd lean-kernel && lean --print-prefix)/bin" \
+          --rust-bin "$(dirname "$(rustup which --toolchain 1.99.1 cargo)")"
+        test -s "$D12_WORK/results/relink.json"
+
+    - name: Retain relinking evidence without executables
+      if: always() && env.D12_WORK != ''
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ env.D12_ARTIFACT }}
+        path: |
+          ${{ env.D12_WORK }}/context.txt
+          ${{ env.D12_WORK }}/results/
+        if-no-files-found: error
