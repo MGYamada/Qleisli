@@ -1,14 +1,11 @@
-name: Unsigned package rehearsal (Ubuntu x86_64)
-
+# Dedicated manual dispatch on the review branch. No secrets, signing, promotion or publication.
+name: Compare signed v0.3.2 packages with the pinned reader
+run-name: Verify signed v0.3.2 compatibility with v0.3.1
 on:
   workflow_dispatch:
     inputs:
-      d12_relink:
-        description: Run only the v0.3.2 D12 relink test against c194dfdaf
-        type: boolean
-        default: false
       source_commit:
-        description: Full commit ID at the selected ref
+        description: Full reviewed verification branch commit
         type: string
         required: true
 
@@ -16,32 +13,49 @@ permissions:
   contents: read
 
 jobs:
-  paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
-    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+  verify:
+    permissions:
+      contents: write
+      actions: read
+    if: github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' && github.run_attempt == '1' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
+    name: Compare ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: macos-15-intel, target: x86_64-apple-darwin}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 15
+    env:
+      TARGET: ${{ matrix.target }}
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - name: Check the verification branch and candidate
+        env:
+          EXPECTED: ${{ inputs.source_commit }}
+        run: |
+          set -euo pipefail
+          test "$EXPECTED" = "$GITHUB_SHA"
+          test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
+          test "$EXPECTED" = "$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = "e58825669147daa1bbe72fc9de68d3590e2f026c"
+          git diff --exit-code HEAD^ HEAD -- . ':!scripts/check_v032_final_compatibility.py' ':!.github/workflows/unsigned-package-linux.yml'
+          python3 -B scripts/check_constitution.py --base-ref c194dfdaf36dbdab44288ec7dcc4bb57a3679150
+          mkdir -m 700 "$RUNNER_TEMP/final-compat"
+      - name: GET the pinned draft installer and original reader
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/check_v032_final_compatibility.py fetch "$RUNNER_TEMP/final-compat" "$TARGET"
+      - name: Replay scalar and finite matrix checks with network denied
+        run: python3 -B scripts/check_v032_final_compatibility.py replay "$RUNNER_TEMP/final-compat" "$TARGET"
+      - name: Retain only comparison observations
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          target: x86_64-unknown-linux-gnu
-          source-commit: ${{ inputs.source_commit }}
-
-  d12-relink:
-    if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
-    name: Rehearse D12 relinking (x86_64-unknown-linux-gnu)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/d12-relink
-        with:
-          target: x86_64-unknown-linux-gnu
-          workflow-commit: ${{ inputs.source_commit }}
+          name: signed-compat-${{ matrix.target }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/final-compat/comparison.json
+          if-no-files-found: error

@@ -54,6 +54,23 @@ def fetch(work, target):
     validate(archive, length, checksum)
 
 
+def validate_legacy_receipt(receipt, target):
+    pins = load_pins()
+    source = pins["source"]
+    entry = pins["targets"][target]
+    require(receipt["format"] == "qleisli.legacy-kernel" and receipt["version"] == 1
+            and receipt["target"] == target and receipt["product_version"] == source["version"] == "0.3.1"
+            and receipt["checker_sha256"] == entry["checker_sha256"], "wrong v0.3.1 receipt")
+    if target == "aarch64-apple-darwin":
+        require(receipt["route"] == "release" and receipt["archive"]["sha256"] == entry["archive_sha256"]
+                and receipt["archive"]["filename"] == entry["archive"], "unexpected v0.3.1 release")
+    else:
+        # The pinned Intel build came from the verified tag-build cache.
+        expected = {key: source[key] for key in ("tag", "commit", "toolchain")}
+        require(target == "x86_64-apple-darwin" and receipt["route"] == "tag-build"
+                and receipt["cache"] == "hit" and receipt["source"] == expected, "unexpected v0.3.1 build")
+
+
 def prepare_legacy(work, target):
     run, _, length, digest = ARCHIVES[target]
     archive = work / "verified-input.zip"
@@ -64,14 +81,7 @@ def prepare_legacy(work, target):
         ctx = f"source_commit={SOURCE}\nworkflow_commit={SOURCE}\nrun_id={run}\nrun_attempt=1\n"
         require(z.read("evidence/run-context.txt") == ctx.encode(), "wrong original workflow")
         receipt = json.loads(z.read("evidence/legacy-kernel.json"))
-        require(receipt["target"] == target and receipt["product_version"] == "0.3.1"
-                and receipt["checker_sha256"] == pins["checker_sha256"], "wrong v0.3.1 receipt")
-        if target == "aarch64-apple-darwin":
-            require(receipt["route"] == "release" and receipt["archive"]["sha256"] == pins["archive_sha256"],
-                    "unexpected v0.3.1 release")
-        else:
-            require(receipt["route"] == "tag-build" and receipt["source"] == load_pins()["source"],
-                    "unexpected v0.3.1 build")
+        validate_legacy_receipt(receipt, target)
         reader = z.read("evidence/v0.3.1-compatibility-checker")
         require(sha256(reader).hexdigest() == pins["checker_sha256"], "wrong v0.3.1 checker")
         with control.open("xb") as stream:
