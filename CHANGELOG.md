@@ -9,7 +9,8 @@ development milestones from the scope of their evidence.
 - Rebuild the v0.3.2 documentation tools in a separate Pages rehearsal,
   retain the original support audit and verify the example and Lean records.
   Require the independently reviewed native files and receipt before Pages
-  promotion (#882).
+  promotion (#882). The proposed v0.3.2 criteria bind the receipt and all
+  21 native files to the replay for candidate `c194dfdaf`.
 
 - Propose a candidate-specific review of the local validation failures in
   #1122. Preserve the failed runs and require all remaining checks.
