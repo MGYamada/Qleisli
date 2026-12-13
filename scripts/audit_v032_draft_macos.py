@@ -54,7 +54,18 @@ def image_name(path, program):
     return path
 
 
-def sample_images(text, program, binary_uuid):
+def executable_start(text, program):
+    # Correlate the executable only. Never infer an arbitrary library path from its UUID.
+    starts = []
+    for row in text.splitlines():
+        entry = re.match(r"^__TEXT\s+([0-9a-fA-F]+)-[0-9a-fA-F]+\s+.*\sSM=\S+\s+(.+)$", row.strip())
+        if entry and entry.group(2) == str(program):
+            starts.append(int(entry.group(1), 16))
+    require(len(starts) == 1 and starts[0] > 0, "missing or ambiguous installed executable mapping")
+    return starts[0]
+
+
+def sample_images(text, program, binary_uuid, mapped_start):
     lines = text.split("Binary Images:\n", 1)[1].strip().splitlines()
     paths = {}
     for row in lines:
@@ -63,9 +74,14 @@ def sample_images(text, program, binary_uuid):
         match = re.search(r"<([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})> (.+)$", row)
         require(match is not None, "unparsed binary image")
         uuid, path = match.groups()
-        if path == "/Users/*/" + program.name and str(program).startswith("/Users/"):
-            path = str(program)
-        path = image_name(path, program)
+        # sample may redact the executable's path, including under /Library.
+        # Match its LC_UUID and the load address of the exact vmmap path in this PID.
+        if uuid.upper() == binary_uuid:
+            start = re.match(r"^\s*0x([0-9a-fA-F]+)\s+-", row)
+            require(start and int(start.group(1), 16) == mapped_start, "executable mapping differs")
+            path = "bin/" + program.name
+        else:
+            path = image_name(path, program)
         require(path not in paths, "duplicate sampled image")
         paths[path] = uuid.upper()
     require(paths.get("bin/" + program.name) == binary_uuid, "sampled executable UUID changed")
@@ -134,8 +150,9 @@ def inspect_process(command, data, root, arch, diagnostics):
             require(child.poll() is None, "process exited during sampling")
             sampled = report.read_text()
             progress.update(step="parse", **normalized_rows(mapped, sampled, exe))
-            images = sample_images(sampled, exe, uuid[0].split()[1].upper())
             mappings = mapped_images(mapped, exe)
+            start = executable_start(mapped, exe)
+            images = sample_images(sampled, exe, uuid[0].split()[1].upper(), start)
             require(sorted(images) == mappings, "tools disagree on loaded images")
             require({"/usr/lib/dyld", "/usr/lib/libSystem.B.dylib"} <= images.keys(), "missing runtime")
             progress["step"] = "response"
@@ -143,7 +160,7 @@ def inspect_process(command, data, root, arch, diagnostics):
             require(child.returncode == 0 and not stderr, "process failed after observation")
             progress["step"] = "observed"
             return subprocess.CompletedProcess(command, child.returncode, stdout, stderr), dict(
-                sample=images, vmmap=mappings)
+                sample=images, vmmap=mappings, executable_address_matched=True)
         finally:
             if child.poll() is None:
                 child.kill()
