@@ -64,12 +64,9 @@ def save(path, data):
 
 def acquire(work, target):
     ident, name, size, sha, _, _ = PACKAGES[target]
-    release = json.loads(api("releases/480758404"))
-    require(release["id"] == 480758404 and release["target_commitish"] == SOURCE and release["draft"] is True
-            and release["tag_name"] == "v0.3.2" and release["published_at"] is None, "wrong release")
-    asset, = [x for x in release["assets"] if x["id"] == ident]
-    require(asset["name"] == name and asset["state"] == "uploaded" and asset["size"] == size
-            and asset["digest"] == "sha256:" + sha, "unexpected draft asset")
+    checks = api("releases/assets/876170992", download=True)
+    require(digest(checks) == "a982840e5a1252b18e832381a174adc275baa5e2b61dc74c118f0e82291ce19e"
+            and f"{sha}  {name}".encode() in checks.splitlines(), "wrong draft checksums")
     pkg = api(f"releases/assets/{ident}", download=True)
     require(len(pkg) == size and digest(pkg) == sha, "download differs from the reviewed package")
     (work / name).write_bytes(pkg)
