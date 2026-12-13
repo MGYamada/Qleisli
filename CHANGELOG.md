@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Rebuild the v0.3.2 documentation tools in a separate Pages rehearsal,
+  retain the original support audit and verify the example and Lean records.
+  Require the independently reviewed native files and receipt before Pages
+  promotion (#882).
+
 - Propose a candidate-specific review of the local validation failures in
   #1122. Preserve the failed runs and require all remaining checks.
 

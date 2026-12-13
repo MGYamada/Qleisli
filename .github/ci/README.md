@@ -638,11 +638,83 @@ selecting the project files. Composition checks the
 [GitHub Pages 1 GB limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
 with both versions and the root Book present.
 
+### Rehearsing the corrected v0.3.2 reference
+
+The original source audit for `c194dfdaf` uses qlirgo `f3e0b330b`. Its
+qlidoc includes earlier example and theorem records. Keep this audit intact.
+For this candidate, run the additional local rehearsal from a separately
+reviewed, clean Qleisli verifier checkout. Use a clean candidate for
+`CANDIDATE` and a clean [qlirgo #229](https://github.com/MGYamada/qlirgo/pull/229)
+checkout at `b92503037a0d1475fd1321c9391cf45ab11e304c` for `QLIRGO`.
+It must have the full source history including the reviewed support commit.
+The verifier checks the source inventory before running any qlirgo scripts.
+
+Use absolute paths, a new output directory outside all three checkouts,
+the local validation toolchains, the frozen Cargo cache, the reviewed GMP
+build environment and the candidate's built Lean imports. Set `LEAN_BIN` to
+the pinned Lean 4.35.0 bin directory. The following commands run locally.
+The candidate repository must also contain the immutable Pages commit.
+
+```sh
+set -eu
+export CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.99.1
+export PATH="$(dirname "$(rustup which --toolchain 1.99.1 rustc)"):$PATH"
+python3 -B scripts/replay_v032_pages.py build --root "$CANDIDATE" \
+  --qlirgo "$QLIRGO" --lean-bin "$LEAN_BIN" --work "$WORK"
+(cd "$CANDIDATE" && bash scripts/build_qptl_docs.sh)
+mkdir "$WORK/retained"
+git -C "$CANDIDATE" --no-replace-objects archive \
+  37f3cb7b62d62f92e3fa26517819357fb719cc37 v0.3.1 > "$WORK/previous.tar"
+tar -xf "$WORK/previous.tar" -C "$WORK/retained"
+python3 -B scripts/replay_v032_pages.py assemble --root "$CANDIDATE" \
+  --work "$WORK" --retained "$WORK/retained"
+```
+
+The first command builds the CLI and native checker and runs the original
+maintained source audit. It stages the reviewed 15-file transition in a
+private Git object store and reruns the examples and Lean theorem. Only the
+plan and measured record may change after the transition. It builds all four
+workspaces again at the same absolute path with a new target directory, then
+replays the record using the resulting qlirgo. Only qlidoc may change among
+the four tools. Only `evidence.html` may change in the native reference.
+The two audits must agree on the support package, four workspace manifests
+and locks, native runtime, toolchains, effective std, projects and probes.
+
+Keep the output directory and the source repositories together until review
+is complete. The assembly step checks the exact verifier, candidate, staged
+objects, measured executables, both audits, native files and rendered evidence.
+It verifies the QPTL source stamp and full input, checks the retained release
+and rehearses the next main Book update. Only then does it move the site to
+`$WORK/v0.3.2`. This run is local. It does not issue hosted CI, release or
+Pages approvals. Changes to the candidate, companion or rendered contract
+require a new review of the pins and checks.
+
 ### Manual v0.3.2 Pages promotion
 
-1. Run the approved [local release rehearsal](#local-validation) on the exact
-   commit selected by the `v0.3.2` Git tag. Set `REHEARSAL_DIR` to the output
-   directory printed by the rehearsal and create the Pages archive.
+Before selecting a release archive, review the exact native output produced
+by the qualified companion. Replay the two stdlib examples and the Lean
+theorem at the selected Qleisli commit. Check the proof statement, premises,
+executable identities and toolchain against the rendered record. In the
+independently approved requirements, bind `scope.pages_evidence` to these
+two fields in `$WORK/pages-evidence.json` from that reviewed producer run.
+
+- `reference_sha256` is the lowercase SHA-256 of the native stdlib input
+  receipt, including the exact companion tools and the support audit.
+- `native` is the producer's complete `html` map of relative paths and
+  lowercase SHA-256 values after adding the Book link.
+
+Obtain these values independently of the site archive. The publisher verifies
+the requirements digest, both fields, the runtime and proof source commits,
+the example checks and execution results, and the Lean replay status before
+accepting the extracted site. An earlier review lacking this selection cannot
+qualify the site. Keep the source qualification and the issue #882 decision
+separate. Continue to retain the immutable v0.3.1 reference.
+
+1. Verify the [release requirements](#local-validation) and candidate identity
+   against the `v0.3.2` tag. After completing the release gates, use the
+   separately reviewed [Pages rehearsal](#rehearsing-the-corrected-v032-reference)
+   for this candidate. Set `REHEARSAL_DIR` to its exact `$WORK` directory and
+   create the Pages archive. Do not substitute the ordinary audit output.
 
    ```sh
    COPYFILE_DISABLE=1 tar -czf qleisli-v0.3.2-pages.tar.gz -C "$REHEARSAL_DIR" v0.3.2
