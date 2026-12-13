@@ -3,6 +3,10 @@ name: Unsigned package rehearsal (Ubuntu x86_64)
 on:
   workflow_dispatch:
     inputs:
+      online_first_use:
+        description: Check the authenticated v0.3.2 Linux candidate on a clean connected host
+        type: boolean
+        default: false
       d12_relink:
         description: Run only the v0.3.2 D12 relink test against c194dfdaf
         type: boolean
@@ -17,7 +21,7 @@ permissions:
 
 jobs:
   paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
+    if: github.repository == 'MGYamada/Qleisli' && !inputs.online_first_use && !inputs.d12_relink
     name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -32,7 +36,7 @@ jobs:
           source-commit: ${{ inputs.source_commit }}
 
   d12-relink:
-    if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
+    if: github.repository == 'MGYamada/Qleisli' && !inputs.online_first_use && inputs.d12_relink
     name: Rehearse D12 relinking (x86_64-unknown-linux-gnu)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -45,3 +49,47 @@ jobs:
         with:
           target: x86_64-unknown-linux-gnu
           workflow-commit: ${{ inputs.source_commit }}
+
+  online:
+    if: inputs.online_first_use && !inputs.d12_relink && github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
+    name: Verify first use on connected Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the controller and candidate
+        env:
+          EXPECTED: ${{ inputs.source_commit }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$EXPECTED"
+          test "$GITHUB_WORKFLOW_SHA" = "$EXPECTED"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          base=4444e71b4c0bf56c5b9b24fa8990e2d0e9c0820d
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --exit-code "$base" HEAD -- . ':!scripts/check_v032_online_linux.py' ':!.github/workflows/unsigned-package-linux.yml'
+          python3 -B scripts/check_constitution.py --base-ref c194dfdaf36dbdab44288ec7dcc4bb57a3679150
+          mkdir -m 700 "$RUNNER_TEMP/online"
+          if ! command -v strace >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends strace
+          fi
+      - name: GET the pinned original CI artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method GET repos/MGYamada/Qleisli/actions/artifacts/16642951353/zip > "$RUNNER_TEMP/online/archive.zip"
+      - name: Verify online installation and first use
+        run: python3 -B scripts/check_v032_online_linux.py "$RUNNER_TEMP/online"
+      - name: Retain the observations only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: connected-ubuntu-032-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/online/observed.json
+          if-no-files-found: error
