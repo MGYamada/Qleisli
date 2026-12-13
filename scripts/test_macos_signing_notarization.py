@@ -224,6 +224,23 @@ class InstallationTests(unittest.TestCase):
                         verify_installation(self.args)
                     run.assert_not_called()
 
+    def test_distribution_requires_its_own_prefix_and_both_controls(self):
+        self.args.install_rehearsal = False
+        self.args.install_distribution = True
+        with self.assertRaisesRegex(PacketError, "offline and legacy"):
+            self.check_installation()
+        self.args.offline_first_use = True
+        self.args.legacy_kernel = self.args.archive.with_name("control")
+        self.args.legacy_kernel.write_bytes(b"previous checker")
+        digest = identity_of(self.args.legacy_kernel)["sha256"]
+        pins = {"targets": {self.args.target: {"checker_sha256": digest}}}
+        with patch("notarize_macos_package.load_pins", return_value=pins):
+            with self.assertRaisesRegex(PacketError, "distribution component"):
+                self.check_installation()
+            self.product.update(target=self.args.target, minimum_macos="15.0", install_location="/Library/Qleisli/0.3.2")
+            self.product["component"]["identifier"] = "io.github.mgyamada.qleisli.x86-64"
+            self.check_installation()
+
     def check_installation(self):
         commands = []
         observations = {"bell": {"check": {"outcome": "ok"}}}

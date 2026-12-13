@@ -63,6 +63,31 @@ class RetentionTests(unittest.TestCase):
             seal(self.work, self.pin, self.source, self.target)
         self.assertEqual(self.output.read_bytes(), encrypted)
 
+    def test_distribution_requires_a_distinct_package_and_matching_receipts(self):
+        from v032_distribution import reviewed, signing_input
+        prepare(self.work, b64encode(self.der), self.pin)
+        selected = reviewed(self.target)
+        source = selected["source_commit"]
+        self.write("source-selection", selected)
+        staged = signing_input(selected)
+        self.write("distribution-input", staged)
+        with self.assertRaises(ValueError):
+            seal(self.work, self.pin, source, self.target, distribution=True)
+        self.pkg.rename(self.work / "stapled-distribution.pkg")
+        product = dict(component=dict(identifier=staged["identifier"], version="0.3.2"),
+                       target=self.target, minimum_macos="15.0", payload={"bin/qleisli": "test"},
+                       install_location=staged["install_location"])
+        stapled = json.loads((self.records / "stapled-product.json").read_text())
+        self.write("stapled-product", stapled | product)
+        self.write("native-installation", self.install | product | {"payload": {}})
+        with self.assertRaises(ValueError):
+            seal(self.work, self.pin, source, self.target, distribution=True)
+        self.write("native-installation", self.install | product)
+        seal(self.work, self.pin, source, self.target, distribution=True)
+        result = json.loads((self.records / "encrypted-package.json").read_text())
+        self.assertEqual(result["purpose"], "distribution-candidate")
+        self.assertEqual(result["filename"], "qleisli-0.3.2-aarch64-apple-darwin.pkg")
+
     def test_mismatches_fail_before_output(self):
         with self.assertRaises(ValueError):
             prepare(self.work, b64encode(self.der), "b" * 64)

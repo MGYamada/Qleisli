@@ -59,7 +59,7 @@ def prepare(work, encoded, fingerprint):
         stream.write(der)
 
 
-def seal(work, fingerprint, source, target):
+def seal(work, fingerprint, source, target, *, distribution=False):
     pem = recipient((work / "recipient.der").read_bytes(), fingerprint)
     records = work / "receipts"
 
@@ -69,7 +69,7 @@ def seal(work, fingerprint, source, target):
     selected = read("source-selection")
     require(selected["source_commit"] == source and selected["target"] == target,
             "unexpected unsigned source or target")
-    pkg = work / "stapled-rehearsal.pkg"
+    pkg = work / ("stapled-distribution.pkg" if distribution else "stapled-rehearsal.pkg")
     require(pkg.is_file() and not pkg.is_symlink(), "expected a regular stapled package")
     data = pkg.read_bytes()
     archive = dict(sha256=sha256(data).hexdigest(), size=len(data))
@@ -81,6 +81,12 @@ def seal(work, fingerprint, source, target):
             stapled["route"] == installed["route"] and installed["route"]["target"] == target and
             stapled["archive"] == installed["archive"] == archive and data,
             "stapled and installed package receipts must agree")
+    if distribution:
+        from v032_distribution import check_product, signing_input
+        require(signing_input(selected) == read("distribution-input"), "incorrect distribution input")
+        for receipt in (stapled, installed):
+            check_product(receipt, target)
+        require(stapled["payload"] == installed["payload"], "installed distribution payload mismatch")
     offline = installed["offline_first_use"]
     require(offline["isolation"]["control_denied"] is True and
             all("wrong_release" in run["checker_selection"]["refusals"] for run in (installed, offline)),
@@ -92,6 +98,9 @@ def seal(work, fingerprint, source, target):
     report = dict(format="qleisli.encrypted-macos-package", version=1,
                   source_commit=source, target=target, archive=archive,
                   recipient_der_sha256=fingerprint, cms_sha256=sha256(ciphertext).hexdigest())
+    if distribution:
+        report["purpose"] = "distribution-candidate"
+        report["filename"] = f"qleisli-0.3.2-{target}.pkg"
     with (records / "encrypted-package.json").open("x", encoding="utf-8") as stream:
         json.dump(report, stream, indent=2, sort_keys=True)
         stream.write("\n")
@@ -107,6 +116,7 @@ if __name__ == "__main__":
         if args.action == "prepare":
             prepare(args.work, os.environ["RECIPIENT_DER_BASE64"], pin)
         else:
-            seal(args.work, pin, os.environ["SOURCE_COMMIT"], os.environ["TARGET"])
+            seal(args.work, pin, os.environ["SOURCE_COMMIT"], os.environ["TARGET"],
+                 distribution=os.environ.get("DISTRIBUTION_CANDIDATE") == "true")
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Encrypted installer retention failed: {error}\n")
