@@ -1,47 +1,69 @@
-name: Unsigned package rehearsal (Ubuntu x86_64)
-
+# Dedicated manual dispatch on the review branch. No secrets, signing, promotion or publication.
+name: Measure the v0.3.2 qualification tools
+run-name: Measure v0.3.2 candidate tools on three native hosts
 on:
   workflow_dispatch:
     inputs:
-      d12_relink:
-        description: Run only the v0.3.2 D12 relink test against c194dfdaf
-        type: boolean
-        default: false
       source_commit:
-        description: Full commit ID at the selected ref
+        description: Full reviewed verification branch commit
         type: string
         required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
-    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+  verify:
+    if: github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
+    name: Measure ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: macos-15, target: aarch64-apple-darwin}
+          - {host: macos-15-intel, target: x86_64-apple-darwin}
+          - {host: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 40
+    env:
+      TARGET: ${{ matrix.target }}
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - name: Check the verification branch and candidate
+        env:
+          EXPECTED: ${{ inputs.source_commit }}
+        run: |
+          set -euo pipefail
+          test "$EXPECTED" = "$GITHUB_SHA"
+          test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
+          test "$EXPECTED" = "$(git rev-parse HEAD)"
+          base=6ebd73ed699b2d1e73daccee17b65f5f2743894b
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --exit-code "$base" HEAD -- . ':!scripts/candidate_driver.rs' ':!scripts/measure_v032_candidate.py' ':!.github/workflows/unsigned-package-linux.yml'
+          python3 -B scripts/check_constitution.py --base-ref c194dfdaf36dbdab44288ec7dcc4bb57a3679150
+          echo "WORK=$RUNNER_TEMP/draft-pair" >> "$GITHUB_ENV"
+          mkdir -m 700 "$RUNNER_TEMP/draft-pair"
+      - name: Read the exact support archive from candidate CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/measure_v032_candidate.py support "$WORK" "$TARGET"
+      - uses: ./.github/actions/rust-toolchain
         with:
-          target: x86_64-unknown-linux-gnu
-          source-commit: ${{ inputs.source_commit }}
-
-  d12-relink:
-    if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
-    name: Rehearse D12 relinking (x86_64-unknown-linux-gnu)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+          toolchain: '1.99.1'
+          target: ${{ matrix.target }}
+          set-default: 'true'
+      - name: Build the four tools with the reviewed support crate
+        run: python3 -B scripts/measure_v032_candidate.py build "$WORK" "$TARGET"
+      - name: Retain only the JSON observations
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/d12-relink
-        with:
-          target: x86_64-unknown-linux-gnu
-          workflow-commit: ${{ inputs.source_commit }}
+          name: candidate-identities-${{ matrix.target }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/draft-pair/measured.json
+          if-no-files-found: error
