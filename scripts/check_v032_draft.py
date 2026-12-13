@@ -191,10 +191,13 @@ def offline(work, target, control, prefix):
                 raise ValueError("network isolation failed")
         except PermissionError:
             pass
+        network = dict(loopback_refused=True)
         isolation = "installer client and first-use processes sandboxed, OS services outside observation"
     else:
-        require(os.readlink("/proc/self/ns/net") != control and os.listdir("/sys/class/net") == ["lo"],
-                "expected a new offline network namespace")
+        from audit_linux_runtime import offline_network
+
+        # A network-only unshare inherits the host sysfs mount. Query the active namespace.
+        network = offline_network(control)
         files = read_archive(io.BytesIO((work / name).read_bytes()), name.removesuffix(".tar.gz"))
         extract_checked(files, prefix)
         isolation = "extraction and first use in a separate network namespace"
@@ -232,7 +235,7 @@ def offline(work, target, control, prefix):
     require(refusal.returncode and failed["outcome"] == "error" and failed["result"]["native_decisions"] is None
             and "cannot resolve Lean checker" in failed["diagnostics"][0]["message"], "unexpected fallback")
     require(inventory(prefix) == before, "package changed during first use")
-    save(work / "results.json", dict(target=target, package_sha256=archive, isolation=isolation,
+    save(work / "results.json", dict(target=target, package_sha256=archive, isolation=isolation, network=network,
          companion=PAIR, example=EXAMPLE, doctor="ready", commands=results, missing_checker_refused=True,
          first_use=smoke, wide_coefficients=len(wide["coefficients"]), wide_phases=len(wide["checked_phases"]),
          route="source-pinned development checkout with explicit kernel, no public pairing or acquisition claim"))
