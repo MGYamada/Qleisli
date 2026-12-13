@@ -8,7 +8,7 @@
     "candidate_tree": "0e541ea5c59d1e0e860dfb4170421eeca719354d",
     "review": {
       "path": "release/v0.3.2-requirements-review.md",
-      "sha256": "3411f3bb46ad21c592a4dbb067360820824d3bff03259813ebb30493d254999e",
+      "sha256": "eed63bca98931f251d3ef726db9f048b04976dba2791b530df32cb949e2827c2",
       "binding": "All stages, host checks and issue dispositions in the review document at the requirements commit apply."
     },
     "validation": {
@@ -24,7 +24,34 @@
       "local_base": "4973efeb8c8a7689c8433acf482de5355a2bbdfc",
       "local_target": "exact candidate in a clean checkout",
       "release_profile": "release",
-      "approval": "Separate owner decision on this requirements commit and file SHA-256 before release validation."
+      "approval": "Separate owner decision on this requirements commit and file SHA-256 before release validation.",
+      "local_exception": {
+        "issue": "https://github.com/MGYamada/Qleisli/issues/1122",
+        "candidate": "c194dfdaf36dbdab44288ec7dcc4bb57a3679150",
+        "tree": "0e541ea5c59d1e0e860dfb4170421eeca719354d",
+        "base": "4973efeb8c8a7689c8433acf482de5355a2bbdfc",
+        "applies_to": "0.3.2 only, after separate owner approval of this revision",
+        "full_attempts": [
+          {
+            "exit_code": 1,
+            "log_sha256": "ea24c9d3dea651def95e37b0560c7db27e23555f3bc58f1f259b832529d7745d",
+            "finding": "sized_source:1827"
+          },
+          {
+            "exit_code": 1,
+            "log_sha256": "ea6abcb2006fb92e5a6fdb44d969c5660066271fa139ff017730c4a80de9d9e1",
+            "finding": "sized_source:1827"
+          },
+          {
+            "exit_code": 1,
+            "log_sha256": "22cdaabdbc190bb12e1aaa1f7fa627699943a383b79818ccb30117b0335acc14",
+            "finding": "test-only clippy::precedence at execution.rs:1060 and :1096"
+          }
+        ],
+        "msrv_clippy_log_sha256": "ecc41280fca0ba3eb17a7bd35eff4b00034cc674ec3594d7cea2d277c9c222da",
+        "disposition": "Manual review only. Require all other validation evidence under the linked review. Preserve all failures and never report a passing full or release run from separate checks.",
+        "follow_up": "v0.3.3"
+      }
     },
     "source_audit": {
       "companion_repository": "MGYamada/qlirgo",
