@@ -15,7 +15,7 @@ from assemble_release_site import candidate, check_stdlib_qualification, invento
 from check_distribution import clean_candidate, extract_checked, tracked_files, verify_extracted_source
 from check_maintained_support import _audit, check, selected_pin, verify_stdlib_support
 from check_qleisli_sources import file_digest
-from check_ratification_packet import PacketError
+from check_ratification_packet import PacketError, json_object
 from check_release_ready import digest, git, require, write_json
 from stdlib_site import EVIDENCE
 from v032_pages_evidence import CANDIDATE, COMPANION, PLAN, RECORD, source_record, verify_pair

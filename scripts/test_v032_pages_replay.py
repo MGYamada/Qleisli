@@ -13,13 +13,25 @@ from check_distribution import File
 from check_qlirgo_support import TOOLS, WORKSPACES
 from check_ratification_packet import PacketError
 from check_release_ready import digest
-from replay_v032_pages import checked_inputs
+from replay_v032_pages import assemble_replay, checked_inputs
 from v032_pages_evidence import (
     CANDIDATE, COMPANION, EVIDENCE, PLAN, RECORD, STAGED, compare_audits, source_record, verify_pair, verify_record,
 )
 
 
 class PagesReplay(unittest.TestCase):
+    def test_assembly_checks_selection_before_using_build_inputs(self):
+        with tempfile.TemporaryDirectory() as name, \
+                patch("replay_v032_pages.candidate", return_value={"commit": CANDIDATE}):
+            work = Path(name)
+            receipt = work / "replayed-reference.json"
+            receipt.write_bytes(b"{}")
+            data = {"reference_sha256": digest(receipt.read_bytes()), "native": {}}
+            (work / "pages-evidence.json").write_text(json.dumps(data), encoding="utf-8")
+            receipt.write_bytes(b'{"changed":true}')
+            with self.assertRaisesRegex(PacketError, "changed reviewed reference"):
+                assemble_replay(work, work, work)
+
     def test_no_second_build_for_another_version_or_candidate(self):
         for version, commit in (("0.3.1", CANDIDATE), ("0.3.2", "e" * 40)):
             with self.subTest(version=version), self.assertRaisesRegex(PacketError, "restricted"):
