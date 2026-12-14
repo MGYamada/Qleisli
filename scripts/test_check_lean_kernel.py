@@ -70,6 +70,7 @@ class RuntimeSourcePolicy(unittest.TestCase):
             path = self.root / "lean-kernel" / module
             original = path.read_text() if path.exists() else None
             for dependency in ["QleisliKernel.Tests.SourceMembers",
+                               "QleisliKernel.«Tests».SourceMembers",
                                "QleisliKernel.Tests.SourceMembers.Examples"]:
                 with self.subTest(module=module, dependency=dependency):
                     self.write(module, f"import {dependency}\n" + (original or ""))
@@ -172,9 +173,14 @@ class RuntimeSourcePolicy(unittest.TestCase):
         self.write("QleisliKernel/Check.lean", "import QleisliKernel.Semantics.Word\ndef check := true\n")
         self.write("QleisliKernel/Semantics/Word.lean", "import Std\ndef meaning := true\n")
         self.assertEqual(self.errors(), [])
-        self.write("QleisliKernel/Semantics/Word.lean", "import QleisliKernel.Other\ndef meaning := true\n")
         self.write("QleisliKernel/Other.lean", "import Std\ndef other := true\n")
-        self.assertTrue(any("reference semantics imports checker" in e for e in self.errors()))
+        for header in ["import QleisliKernel.Other", "import «QleisliKernel».Other",
+                       "import«QleisliKernel».«Other»", "import «Std»\nimport QleisliKernel.Other",
+                       "import«Std»import QleisliKernel.Other"]:
+            with self.subTest(header=header):
+                self.write("QleisliKernel/Semantics/Word.lean", header + "\ndef meaning := true\n")
+                self.assertIn("reference semantics imports checker/transport: "
+                              "QleisliKernel.Semantics.Word -> QleisliKernel.Other", self.errors())
 
     def test_comments_and_plain_raw_literals_do_not_trigger_tokens(self):
         source = '''/- extern /- unsafe -/ partial -/
@@ -194,7 +200,8 @@ def apostrophe' := true
         path = directory / "Instrument.lean"
         path.write_text("import Mathlib.Data.Complex.Basic\nimport QleisliKernel.Semantics.Readout\n")
         self.assertEqual(self.errors(), [])
-        for module in ["Qleisli.HierarchicalRoot", "QleisliKernel.Hierarchical.Readout", "Protocol", "Main"]:
+        for module in ["Qleisli.HierarchicalRoot", "QleisliKernel.Hierarchical.Readout", "Protocol", "Main",
+                       "«Qleisli».HierarchicalRoot", "«Mathlib»\nimport Qleisli.HierarchicalRoot"]:
             with self.subTest(module=module):
                 path.write_text(f"import {module}\n")
                 self.assertTrue(any("complex reference semantics imports checker" in e for e in self.errors()))
@@ -242,6 +249,42 @@ def apostrophe' := true
         self.assertTrue(source_errors('def text := s!"{by sorry}"'))
         self.assertEqual(source_errors('def text := s!"result {1 + 2}"'), [])
 
+    def test_primed_identifier_does_not_start_a_character_literal(self):
+        source = '''def keep (n : Nat) (_ : Char) : Nat := n
+def n' : Nat := 0
+def filler : Nat := keep n' '"'
+unsafe def hidden : Nat := 0
+@[implemented_by hidden] def shown : Nat := 1
+#eval IO.println 1
+-- "
+'''
+        self.assertCountEqual(source_errors(source), [
+            "line 4: forbidden executable-source token unsafe",
+            "line 5: forbidden executable-source token implemented_by",
+            "line 6: forbidden executable-source command #eval",
+        ])
+
+    def test_quoted_terms_and_identifier_tails_keep_later_commands_visible(self):
+        for expression in [
+            '''s!"{ '"' }"''',
+            '''s! /- gap -/ "{s!"{ '"' }"}"''',
+            r'''s!"\{ { { item := "}" } /- } -/ }"''',
+            '''s!"{ r#"}""# }"''',
+            '''keep α₁' '"' ''',
+            '''keep «quoted"/-» '"' ''',
+            r'''bar"a\""''',
+        ]:
+            with self.subTest(expression=expression):
+                line = f"def quote := {expression}\n"
+                self.assertEqual(source_errors(line), [])
+                self.assertEqual(source_errors(line + '#eval IO.println 1\n-- "\n'),
+                                 ["line 2: forbidden executable-source command #eval"])
+
+    def test_interpolated_expressions_still_reject_forbidden_terms(self):
+        source = '''def text := s!"{ '"' } {s!"{ by sorry }"}"'''
+        self.assertEqual(source_errors(source), ["line 1: forbidden executable-source token sorry"])
+        self.assertTrue(source_errors('def text := s!"unsafe"'))
+
     def test_eval_commands_cannot_execute_during_elaboration(self):
         for command in ['#eval', '#eval!', '# /- note -/ eval', '#eval /- note -/ !']:
             with self.subTest(command=command):
@@ -269,7 +312,8 @@ def eval := 1
             self.assertEqual(source_errors(f'-- {token}\ndef explanation := "{token}"\n'), [])
 
     def test_unterminated_comments_and_strings_fail_closed(self):
-        for source in ["/-", 'def s := "', 'def s := r##"', 'def s := s!"']:
+        for source in ["/-", 'def s := "', 'def s := r##"', 'def s := s!"',
+                       'def s := s!"{ "abc" ', 'def «unterminated := 0']:
             with self.subTest(source=source):
                 self.assertTrue(source_errors(source))
 
