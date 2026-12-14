@@ -770,7 +770,8 @@ PATHS = {
         ('src/contract/meaning.rs', ['pub fn permutation(', 'pub fn phase(', 'pub fn matrix(', 'pub fn target_ir(']),
         ('src/interchange/finite_leaf.rs', ['pub struct UnitaryBoundary']),
         ('src/interchange/pure_leaf.rs', ['pub struct PureBoundary']),
-        ('src/interchange/finite_matrix.rs', ['pub fn encode(', 'pub fn decode(']),
+        ('src/interchange/finite_matrix.rs', ['pub use sparse::{decode, encode}']),
+        ('src/interchange/finite_matrix/sparse.rs', ['pub fn encode(', 'pub fn decode(', 'fn read_entry(']),
     ], [('tests/semantic_contracts.rs', 'primitive_evidence_preserves_exact_phase')]),
     'ordinary-acceptance': path_rule('native-acceptance',
         'raw function qirf source foreign qirf-native-v028 qirf-native-v029', '--qirf-native', [
@@ -1152,7 +1153,7 @@ PATHS = {
     ], [('tests/function_evidence.rs', 'checks_two_raw_functions_and_retains_their_full_snapshots')]),
     'finite-component': path_rule('lean-component', 'lean-finite-component-v024', '', [
         ('lean-kernel/QleisliKernel/Finite.lean', ['def check ', 'def checkAll ']),
-        ('lean-kernel/Protocol/FiniteCodec.lean', ['def readMatrix ']),
+        ('lean-kernel/Protocol/FiniteCodec.lean', ['def readMatrix ', 'def readMatrixValue ', 'private def readScalar ']),
     ], [('tests/semantic_contracts.rs', 'primitive_evidence_preserves_exact_phase')]),
     'phase-components': path_rule('lean-component', 'native-components', '', [
         ('lean-kernel/Cli/Finite.lean', ['def run ', 'def runDag ', 'def runLayout ', 'def runLayoutDag ', 'def runPhaseLayout ']),

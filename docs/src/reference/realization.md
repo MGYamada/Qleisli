@@ -554,11 +554,10 @@ The request has exactly these fields:
 Rules:
 
 - Ports and matrices use the native pure-leaf request encodings.
-- The exact finite-matrix carrier is R8, the four-coordinate
-  [`zeta8-dyadic-v1`](execution-view.md#the-zeta8-dyadic-v1-matrix-reader)
-  domain. R8 is the level-3 fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the
-  canonical cyclotomic carrier. The profile identifiers keep their R8 names.
-  The profile adds no arbitrary-angle syntax and no coefficient extension.
+- Matrices use the
+  [sparse finite matrix wire](execution-view.md#the-sparse-finite-matrix-reader).
+  The R8 profile name denotes the level-3 fragment R₃ = D[ζ₈], with
+  D = ℤ[1/2], of the canonical cyclotomic carrier.
 - The comparison refuses a malformed or open budget, a false body matrix, and
   insufficient arithmetic or work capacity.
 - Hidden observation, reset or discard must not acquire a pure label through

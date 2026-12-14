@@ -15,6 +15,7 @@ import random
 import subprocess
 import tempfile
 
+from sparse_matrix_fixture import finite_coordinates, from_finite_coordinates
 import test_lean_exact as exact
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,14 +24,8 @@ ZERO = [Fraction(0)] * 4
 ONE = [Fraction(1), *[Fraction(0)] * 3]
 
 
-def wire(value):
-    return [{'numerator': str(v.numerator), 'denominator_bits': v.denominator.bit_length()-1}
-            for v in value]
-
-
 def description(matrix):
-    return dict(format='qleisli.finite-matrix', version=1, domain='zeta8-dyadic-v1',
-                rows=len(matrix), cols=len(matrix[0]), entries=[wire(v) for row in matrix for v in row])
+    return from_finite_coordinates(len(matrix), len(matrix[0]), [v for row in matrix for v in row])
 
 
 def identity(n):
@@ -141,13 +136,13 @@ def cases():
         'zero_dimension': lambda x: x.update(rows=0),
         'too_large_dimension': lambda x: x.update(rows=257),
         'wrong_entry_count': lambda x: x.update(entries=[]),
-        'missing_coefficient': lambda x: x['entries'][0].pop(),
-        'unreduced': lambda x: x['entries'][0][0].update(numerator='2',denominator_bits=1),
-        'negative_zero': lambda x: x['entries'][0][0].update(numerator='-0'),
-        'leading_zero': lambda x: x['entries'][0][0].update(numerator='01'),
-        'overflow': lambda x: x['entries'][0][0].update(numerator=str(2**127)),
-        'denominator_overflow': lambda x: x['entries'][0][0].update(denominator_bits=127),
-        'coefficient_field': lambda x: x['entries'][0][0].update(cache=True),
+        'incomplete_term': lambda x: x['entries'][0][0].pop(),
+        'unreduced': lambda x: x['entries'][0].__setitem__(0, ['0', 0, '2', 1]),
+        'negative_zero': lambda x: x['entries'][0].__setitem__(0, ['0', 0, '-0', 0]),
+        'leading_zero': lambda x: x['entries'][0].__setitem__(0, ['0', 0, '01', 0]),
+        'overflow': lambda x: x['entries'][0].__setitem__(0, ['0', 0, str(2**127), 0]),
+        'denominator_overflow': lambda x: x['entries'][0].__setitem__(0, ['0', 0, '1', 127]),
+        'extra_term_field': lambda x: x['entries'][0][0].append(True),
     }
     for name, mutate in mutations.items():
         value = copy.deepcopy(base); mutate(value)
@@ -412,8 +407,8 @@ def compare(all_cases, lean, rust):
             if case['op']!='graph':
                 assert result['remaining']==other['remaining'],(case['name'],result,other)
             if result['accepted']:
-                normalized=[[[v['numerator'],v['denominator_bits']] for v in s] for s in other['matrix']['entries']]
-                assert result['matrix']['entries']==normalized,(case['name'],result,other)
+                actual = [tuple(exact.decoded(entry)) for entry in result['matrix']['entries']]
+                assert finite_coordinates(other['matrix']) == actual, (case['name'], result, other)
         if result['accepted']:
             m=result['matrix'];expected=case['oracle']
             assert m['rows']==len(expected) and m['cols']==len(expected[0])

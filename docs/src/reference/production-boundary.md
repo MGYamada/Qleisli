@@ -1693,7 +1693,9 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   at most seven quantum bits in its input, residual output and event
   matrices. It checks every hidden history and the complete applicable
   coefficient equations.
-- The finite JSON reader limits its input to 16 MiB and one million values.
+- The finite JSON reader limits its input to 16 MiB and 1,524,288 values.
+  The value limit includes the representation overhead of one maximum-size
+  dense matrix in the version 2 sparse coefficient wire.
   Transport, exact-work and process limits apply independently.
 - Nominal carrier enumeration, exact sectors, computed workspaces,
   engineering comparisons, and exact-zero presentation use their own

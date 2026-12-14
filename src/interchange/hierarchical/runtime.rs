@@ -656,7 +656,7 @@ mod checker_path_tests {
         symlink(&original, &alias).unwrap();
         let kernel = Kernel::new(&alias, crate::edition::Edition::E2026);
         let inputs = json::parse(include_bytes!(
-            "../../../tests/fixtures/verification_v030/execution-view-binding/hierarchy-mode-inputs.json"
+            "../../../tests/fixtures/rinf_scalar/hierarchy-mode-v2-inputs.json"
         ))
         .unwrap();
         let mut reports = Vec::new();

@@ -5,6 +5,7 @@ Original QIRF leaf reconstruction and request equality both run natively.
 """
 import copy
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -13,7 +14,9 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
-BINARY = ROOT / "lean-kernel/.lake/build/bin/qleisli-kernel"
+BINARY = Path(os.environ.get("QLEISLI_KERNEL", ROOT / "lean-kernel/.lake/build/bin/qleisli-kernel"))
+HISTORICAL_FINITE = ROOT / "tests/fixtures/verification_v022/finite"
+SPARSE_FINITE = ROOT / "tests/fixtures/rinf_scalar/verification_boundary"
 
 
 def words(*values):
@@ -26,7 +29,7 @@ def block(data):
 
 def packet(actual, required, program=None):
     if program is None:
-        program = (ROOT / "tests/fixtures/verification_v022/finite/h.v2.qirf").read_bytes()
+        program = (HISTORICAL_FINITE / "h.v2.qirf").read_bytes()
     # Boundaries come from the original fixture, never a checker/extractor.
     envelope = json.loads(program)
     raw = envelope['programs'][envelope['root']]
@@ -58,25 +61,27 @@ def packet(actual, required, program=None):
 
 
 def main():
-    matrix = json.loads((ROOT / "tests/fixtures/verification_v022/finite/h.matrix.json").read_bytes())
+    matrix = json.loads((SPARSE_FINITE / "h.matrix.json").read_bytes())
     encode = lambda value: json.dumps(value, separators=(",", ":")).encode()
     good = encode(matrix)
     phase = copy.deepcopy(matrix)
     for entry in phase["entries"]:
         for coefficient in entry:
-            coefficient["numerator"] = str(-int(coefficient["numerator"]))
+            coefficient[2] = str(-int(coefficient[2]))
     malformed = copy.deepcopy(matrix)
-    malformed["entries"][0][0]["numerator"] = "00"
+    malformed["entries"][0][0][2] = "00"
     noncanonical = copy.deepcopy(matrix)
-    noncanonical["entries"][0][1]["numerator"] = "2"
-    noncanonical["entries"][0][1]["denominator_bits"] += 1
+    noncanonical["entries"][0][1][2] = "-2"
+    noncanonical["entries"][0][1][3] += 1
     cases = [
         ("exact", good, good, "pending"),
         ("phase", good, encode(phase), "contract"),
         ("invalid-actual", encode(malformed), good, "format"),
         ("invalid-required", good, encode(malformed), "format"),
         ("noncanonical", good, encode(noncanonical), "format"),
-        ("duplicate-required", good, good.replace(b'{', b'{"version":1,', 1), "format"),
+        ("duplicate-required", good, good.replace(b'{', b'{"version":2,', 1), "format"),
+        ("legacy-actual", (HISTORICAL_FINITE / "h.matrix.json").read_bytes(), good, "format"),
+        ("legacy-required", good, (HISTORICAL_FINITE / "h.matrix.json").read_bytes(), "format"),
         ("utf8-required", good, b"\xff", "format"),
         ("trailing-required", good, good + b"false", "format"),
     ]
@@ -91,16 +96,15 @@ def main():
             assert lines[2:] == ("1", "0", "1", "0"), (name, lines)
         else:
             assert result.returncode == 1 and reply.error == expected, (name, lines)
-    finite = ROOT / 'tests/fixtures/verification_v022/finite'
     native_cases = []
     for name in ('h','t','unit_phase','toffoli','raw_qif_unit','raw_computed_target'):
-        description = (finite / f'{name}.matrix.json').read_bytes()
+        description = (SPARSE_FINITE / f'{name}.matrix.json').read_bytes()
         for version in (1, 2):
-            program = (finite / f'{name}.v{version}.qirf').read_bytes()
+            program = (HISTORICAL_FINITE / f'{name}.v{version}.qirf').read_bytes()
             native_cases.append((f'{name}-v{version}', program, description, 'pending'))
             native_cases.append((f'{name}-v{version}-phase', program,
-                                 (finite / f'{name}.wrong-phase.json').read_bytes(), 'contract'))
-    h = json.loads((finite / 'h.v2.qirf').read_bytes())
+                                 (SPARSE_FINITE / f'{name}.wrong-phase.json').read_bytes(), 'contract'))
+    h = json.loads((HISTORICAL_FINITE / 'h.v2.qirf').read_bytes())
     def mutation(name, change, expected='format'):
         value = copy.deepcopy(h)
         change(value)
@@ -145,8 +149,8 @@ def main():
         native_cases.append((f'false-receipt-v{version}',encode(fault),good,'contract'))
         bad_source = copy.deepcopy(graph); bad_source['evidence'][0]['identity']['sources']=[99999]
         native_cases.append((f'identity-source-v{version}',encode(bad_source),good,'format'))
-    t = json.loads((finite / 't.v2.qirf').read_bytes())
-    tdesc = (finite / 't.matrix.json').read_bytes()
+    t = json.loads((HISTORICAL_FINITE / 't.v2.qirf').read_bytes())
+    tdesc = (SPARSE_FINITE / 't.matrix.json').read_bytes()
     middle = copy.deepcopy(root); middle['operations'][0]['steps'][0]['action']['evidence']=1
     meaning = copy.deepcopy(t); meaning.update(programs=[root,middle,t['programs'][0]],
         evidence=[dict(tag='meaning',signature=dict(tag='bit'),implementation=i,
@@ -156,17 +160,14 @@ def main():
     native_cases.append(('false-meaning',encode(wrong),tdesc,'contract'))
     adjoint = copy.deepcopy(meaning)
     adjoint['programs'][0]['operations'][0]['steps'][0]['action']['adjoint']=True
-    adjoint_matrix = json.loads(tdesc)
-    for entry in adjoint_matrix['entries']:
-        for coefficient in entry[2:]: coefficient['numerator']=str(-int(coefficient['numerator']))
+    adjoint_matrix = dict(matrix, entries=[[['0', 0, '1', 0]], [], [], [['3', 3, '-1', 0]]])
     native_cases.append(('meaning-adjoint',encode(adjoint),encode(adjoint_matrix),'pending'))
     permutation = copy.deepcopy(h)
     x = copy.deepcopy(h['programs'][0]); x['operations'][0]['gate']='x'
     permutation.update(programs=[root,x],evidence=[dict(tag='meaning',signature=dict(tag='bit'),implementation=1,
         meaning=dict(tag='permutation',table=[1,0]),identity=dict(identity,sources=[]))])
-    x_matrix = copy.deepcopy(matrix)
-    x_matrix['entries']=[[dict(numerator=str(int(k in (1,2) and j==0)),denominator_bits=0)
-                           for j in range(4)] for k in range(4)]
+    one = [['0', 0, '1', 0]]
+    x_matrix = dict(matrix, entries=[[], one, one, []])
     native_cases.append(('meaning-permutation',encode(permutation),encode(x_matrix),'pending'))
     for name, program, description, expected in native_cases:
         result = run_verification([str(BINARY), '--hierarchy-request-pending', PRODUCT_VERSION],
@@ -183,7 +184,7 @@ def main():
                           ('leading-zero',encode(h).replace(b'"root":0',b'"root":00')),
                           ('trailing',encode(h)+b'false'),('invalid-utf8',b'\xff')]:
         original = packet(good, good)
-        old = (finite / 'h.v2.qirf').read_bytes()
+        old = (HISTORICAL_FINITE / 'h.v2.qirf').read_bytes()
         original = original.replace(block(old),block(program))
         # The QLR enclosing block length changes with the exact nested bytes.
         old_size = struct.unpack_from('<I',original,4)[0]

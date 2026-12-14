@@ -230,12 +230,11 @@ theorem legacy_level_three_does_not_imply_sparse_capacity :
       checkedFromLegacy (finiteCoordinates value) = .error .capacity :=
   ⟨legacyCapacityWitness, rfl, CoefficientParadigm.finite_admitted _ _, rfl⟩
 
-private def legacyCapacityMatrixWire : String :=
-  r#"{"format":"qleisli.finite-matrix","version":1,"domain":"zeta8-dyadic-v1","rows":1,"cols":1,
-      "entries":[[{"numerator":"0","denominator_bits":0},{"numerator":"4611686018427387904","denominator_bits":0},
-                  {"numerator":"0","denominator_bits":0},{"numerator":"4611686018427387904","denominator_bits":0}]]}"#
+private def sparseCapacityMatrixWire : String :=
+  r#"{"format":"qleisli.finite-matrix","version":2,"domain":"rinfty-dyadic","rows":1,"cols":1,
+      "entries":[[["1",3,"9223372036854775808",0]]]}"#
 
-#guard match ((Protocol.FiniteCodec.readMatrix legacyCapacityMatrixWire).run 4).1 with
+#guard match ((Protocol.FiniteCodec.readMatrix sparseCapacityMatrixWire).run 4).1 with
   | .ok matrix => matrix.rows == 1 && matrix.cols == 1 && matrix.entries == [legacyCapacityWitness]
   | .error _ => false
 

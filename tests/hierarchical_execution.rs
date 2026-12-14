@@ -47,26 +47,16 @@ fn compare(actual: &[[f64; 2]], expected: &[[f64; 2]]) -> f64 {
 )]
 #[test]
 fn frozen_finite_leaf_executes_through_its_actual_definition_index() {
-    let root =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/verification_v022/hierarchy");
-    let checked = kernel()
-        .check_against(
-            &std::fs::read(root.join("h.qirh")).unwrap(),
-            &std::fs::read(root.join("h.request.json")).unwrap(),
-        )
-        .unwrap();
+    let artifact = include_bytes!("fixtures/rinf_scalar/hierarchy/h.qirh");
+    let request = include_bytes!("fixtures/rinf_scalar/hierarchy/h.request.json");
+    let checked = kernel().check_against(artifact, request).unwrap();
     let limits = ExecutionLimits {
         max_amplitudes: 8,
         max_steps: 1000,
     };
     let input = [[1.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 2.0]];
     let result = checked.execute(&input, 2, limits).unwrap();
-    let native = kernel()
-        .check_against_native(
-            &std::fs::read(root.join("h.qirh")).unwrap(),
-            &std::fs::read(root.join("h.request.json")).unwrap(),
-        )
-        .unwrap();
+    let native = kernel().check_against_native(artifact, request).unwrap();
     assert!(!native.is_instrument());
     let direct = native.execute_pure(&input, 2, limits).unwrap();
     assert_eq!(direct.amplitudes, result.amplitudes);
