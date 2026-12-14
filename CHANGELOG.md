@@ -22,6 +22,11 @@ development milestones from the scope of their evidence.
   Correct the Lean replay label and the CI descriptions of archives, native
   comparisons, evaluator tests and historical editions (#1176, #1177,
   #1189, #1190, #1198).
+- Check retained Pages manifests against registered digests and require
+  an approved GMP review after digest refreshes. Build GMP and the paired
+  tools with explicit inputs. Compare the locked dependency graphs in CI
+  and distinguish Linux rehearsal evidence from public packages
+  (#1181–#1184, #1186–#1188).
 
 - Extend the Intermediate lessons from Shor to amplitude estimation.
   Vary phase precision, trace two Grover steps, count marked pairs and

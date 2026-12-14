@@ -647,10 +647,21 @@ output, generates QPTL API HTML and checks a commit-bound theorem link and
 QPTL search index for the native reference. It rehearses a later Book deployment with the release
 payload preserved byte for byte.
 
-The main Pages publisher composes its archive with each checked release in
-the current Pages mirror. Ordinary main pushes carry forward the retained
-releases alongside the moving root Book. Manual promotion adds one checked
-release after verifying its exact inputs.
+The main Pages publisher treats `gh-pages` as an untrusted mirror. On an
+ordinary main push, the version directories must exactly match
+`published_manifests()` in `scripts/assemble_release_site.py` on protected
+`main`. The publisher verifies each `release-site.json` against its recorded
+SHA-256, then checks every file against that manifest before and after
+copying it alongside the moving root Book. This includes v0.3.1 even when
+it is the only release. Its manifest digest comes from the fixed
+[published tree](https://github.com/MGYamada/Qleisli/tree/37f3cb7b62d62f92e3fa26517819357fb719cc37/v0.3.1).
+An extra, missing or changed release blocks publication.
+
+On 2026-12-15 JST the GitHub branch and rules APIs showed no protection
+or branch rules for `gh-pages` at `2ab418c4a2d2e3b4172e672c87aff788596565d1`.
+The collaborator list showed only the owner MGYamada with push access.
+The protected-main `deploy-pages` job has a token with `contents: write`.
+This snapshot does not enumerate external apps or other credentials.
 
 Starting with 0.3.2, `bash scripts/validate_local.sh site` stages the native
 qlidoc HTML with the search, source and verification pages. It renders the API
@@ -794,10 +805,19 @@ separate. Continue to retain the immutable v0.3.1 reference.
    gh workflow run ci.yml --ref main -f "pages_release=v0.3.2:$COMMENT_ID"
    ```
 
-The publisher verifies the release tag, the separately approved criteria, the
-owner's Pages decision, the archive digest and the manifest before staging the
-site with the retained releases. Composition refuses a full site above 1 GB
-before mirroring or deploying it.
+   The publisher verifies the release tag, the separately approved criteria,
+   the owner's Pages decision, the archive digest and the manifest before
+   staging the site with the retained releases. Composition refuses a full
+   site above 1 GB before mirroring or deploying it.
+
+5. After successful promotion, add the version and the manifest SHA-256
+   from the owner's verified decision to `published_manifests()` by reviewed
+   change on `main`. Cite the decision and the successful publication run.
+   The manual promotion alone can introduce that new digest. Ordinary
+   deployments refuse the new directory until this record lands. Never
+   derive the digest from the current mirror. A local rehearsal simulates
+   registration with its separately supplied candidate digest in temporary
+   storage and leaves the publication record unchanged.
 
 ## Native comparisons (#206)
 
