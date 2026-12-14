@@ -319,7 +319,7 @@ fn vm22_frozen_hierarchy_requests_recheck_finite_premises_and_cycles() {
     );
     let r = frozen(
         "h.request.json",
-        include_bytes!("fixtures/verification_v022/hierarchy/h.request.json"),
+        include_bytes!("fixtures/rinf_scalar/hierarchy/h.request.json"),
         power_request(1, false, false, false),
     );
     let checked = k.check_against(&a, &r).unwrap();
@@ -327,9 +327,11 @@ fn vm22_frozen_hierarchy_requests_recheck_finite_premises_and_cycles() {
     assert_eq!(checked.reconstruction().leaves().len(), 1);
     let retired = include_bytes!("fixtures/verification_v022/hierarchy/h.qirh");
     assert!(k.check_against(retired, &r).is_err());
+    let retired_request = include_bytes!("fixtures/verification_v022/hierarchy/h.request.json");
+    assert!(k.check_against(&a, retired_request).is_err());
     let wrong_request = frozen(
         "h.wrong-phase.request.json",
-        include_bytes!("fixtures/verification_v022/hierarchy/h.wrong-phase.request.json"),
+        include_bytes!("fixtures/rinf_scalar/hierarchy/h.wrong-phase.request.json"),
         power_request(1, true, false, false),
     );
     assert_eq!(
@@ -343,7 +345,7 @@ fn vm22_frozen_hierarchy_requests_recheck_finite_premises_and_cycles() {
     );
     let identity = frozen(
         "zero-repeat.request.json",
-        include_bytes!("fixtures/verification_v022/hierarchy/zero-repeat.request.json"),
+        include_bytes!("fixtures/rinf_scalar/hierarchy/zero-repeat.request.json"),
         power_request(0, false, false, false),
     );
     assert_eq!(
