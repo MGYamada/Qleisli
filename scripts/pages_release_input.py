@@ -1,12 +1,15 @@
-"""Select an exact v0.3.1 release site for the protected-main Pages publisher.
+"""Select an exact release site for the protected-main Pages publisher.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
 from pathlib import Path
 import re
+import subprocess
+import tarfile
 
 from assemble_release_site import check_retained_release
+from v032_pages_input import REQUEST as V032_REQUEST, TAG as V032_TAG, prepare as prepare_v032
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, require
 from stable_readiness import WORKFLOW_PATH, github
@@ -17,24 +20,32 @@ TAG = f"v{VERSION}"
 
 
 def parse_request(request):
+    local = V032_REQUEST.fullmatch(request)
+    if local:
+        return V032_TAG, local[1]
     match = re.fullmatch(r"([1-9][0-9]{0,19}):([1-9][0-9]{0,8})", request)
-    require(match is not None, "Pages release requires an exact Actions run ID and attempt")
+    require(match is not None, "Pages release requires RUN_ID:ATTEMPT or v0.3.2:COMMENT_ID")
     return match.groups()
 
 
-def select(request, api=github):
-    run_id, attempt = parse_request(request)
-    repo = f"repos/{REPOSITORY}"
-    tag = json_object(api(f"{repo}/git/ref/tags/{TAG}"), "Pages release tag")
-    require(tag["ref"] == f"refs/tags/{TAG}", "Pages release tag differs")
+def release_tag(repo, name, api):
+    tag = json_object(api(f"{repo}/git/ref/tags/{name}"), "Pages release tag")
+    require(tag["ref"] == f"refs/tags/{name}", "Pages release tag differs")
     obj = tag["object"]
     require(COMMIT.fullmatch(obj["sha"]), "invalid Pages release tag object")
     if obj["type"] == "tag":
         annotated = json_object(api(f"{repo}/git/tags/{obj['sha']}"), "annotated Pages release tag")
-        require(annotated["sha"] == obj["sha"] and annotated["tag"] == TAG, "annotated Pages release tag differs")
+        require(annotated["sha"] == obj["sha"] and annotated["tag"] == name, "annotated Pages release tag differs")
         obj = annotated["object"]
     require(obj["type"] == "commit" and COMMIT.fullmatch(obj["sha"]), "Pages tag must select a commit")
-    commit = obj["sha"]
+    return obj["sha"]
+
+
+def select(request, api=github):
+    run_id, attempt = parse_request(request)
+    require(run_id != V032_TAG, "use --extract-site for a v0.3.2 Pages decision")
+    repo = f"repos/{REPOSITORY}"
+    commit = release_tag(repo, TAG, api)
 
     run = f"{repo}/actions/runs/{run_id}/attempts/{attempt}"
     metadata = json_object(api(run), "Pages release run")
@@ -85,8 +96,16 @@ def main():
     parser.add_argument("--github-output", type=Path)
     parser.add_argument("--readiness", type=Path)
     parser.add_argument("--site", type=Path)
+    parser.add_argument("--extract-site", type=Path)
     args = parser.parse_args()
     try:
+        if args.extract_site is not None:
+            version, comment_id = parse_request(args.request)
+            require(version == V032_TAG and args.github_output is None and args.readiness is None and args.site is None,
+                    "extract one approved v0.3.2 site at a time")
+            print(prepare_v032(Path.cwd(), comment_id, args.extract_site,
+                               release_tag(f"repos/{REPOSITORY}", V032_TAG, github)))
+            return
         selected = select(args.request)
         if args.github_output is not None:
             require(args.readiness is None and args.site is None, "select or verify one Pages release at a time")
@@ -96,7 +115,7 @@ def main():
         else:
             require(args.readiness is not None and args.site is not None, "supply the readiness record and site")
             print(manifest_digest(selected, args.readiness.read_bytes(), args.site))
-    except (PacketError, KeyError, OSError, TypeError, ValueError) as failure:
+    except (PacketError, KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as failure:
         parser.exit(1, f"Pages release input: {failure}\n")
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeat offline first use on a downloaded Qleisli GitHub Releases archive.
+"""Repeat first use on a downloaded Qleisli GitHub Releases archive.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -13,10 +13,10 @@ import tarfile
 import tempfile
 
 from audit_linux_native import TARGET, file_record, read_policy, sha256
-from audit_linux_runtime import offline_network
+from audit_linux_runtime import add_network_arguments, network_snapshot
 from check_distribution import DistributionError, clean_candidate, digest, extract_checked, read_archive, require
 from check_ratification_packet import PacketError, json_object, read_file
-from rehearse_linux_package import ROOT, REQUEST, audit_extracted_package, source_metadata
+from rehearse_linux_package import FIRST_USE_OPERATIONS, REQUEST, WIDE_VERSION, audit_extracted_package, source_metadata
 
 PUBLIC_ASSETS = "https://github.com/MGYamada/Qleisli/releases/download"
 
@@ -65,9 +65,14 @@ def verify_public_archive(source, download, asset_url, raw_candidate, candidate_
     first_use = candidate.get("first_use")
     require(type(native) is dict and sha256(native.get("baseline_sha256")) and type(first_use) is dict,
             "candidate rehearsal is missing its checked baseline or first-use observation")
+    if version == WIDE_VERSION:
+        wide = candidate.get("wide_phase")
+        require(type(wide) is dict and wide.get("format") == "qleisli.packaged-wide-phase-preflight"
+                and wide.get("product_version") == version,
+                "candidate rehearsal is missing its v0.3.2 wide-phase observation")
     baseline_digest = native["baseline_sha256"]
     read_policy(raw_policy, baseline_digest)
-    offline_network(online_netns)
+    network_snapshot(online_netns)
     request = read_file(source, REQUEST)
     with tempfile.TemporaryDirectory(prefix="qleisli-public-linux-") as temporary:
         work = Path(temporary).resolve()
@@ -76,12 +81,28 @@ def verify_public_archive(source, download, asset_url, raw_candidate, candidate_
         expanded = work / prefix
         extract_checked(read_archive(archive, prefix), expanded)
         observations = audit_extracted_package(expanded, work, version, request, raw_policy,
-                                               baseline_digest, online_netns)
+                                               baseline_digest, online_netns, source=source)
         require(observations["native"] == native, "download startup dependencies or installed files differ from the candidate")
         require(observations["first_use"] == first_use, "download first use differs from the candidate")
+        if version == WIDE_VERSION:
+            # Native Reply.payload tuples are arrays in the candidate's JSON record.
+            require(json.dumps(observations.get("wide_phase"), sort_keys=True, allow_nan=False)
+                    == json.dumps(wide, sort_keys=True, allow_nan=False),
+                    "download wide-phase observation differs from the candidate")
+            offline = candidate.get("offline_runtime")
+            require(type(offline) is dict and offline.get("format") == "qleisli.linux-offline-runtime-observation"
+                    and type(offline.get("network")) is dict and offline["network"].get("interfaces") == ["lo"]
+                    and type(offline.get("operations")) is dict,
+                    "candidate rehearsal is missing its offline runtime trace")
+            runtime = observations["online_runtime" if online_netns is None else "offline_runtime"]
+            for operation in FIRST_USE_OPERATIONS:
+                original = offline["operations"].get(operation)
+                require(type(original) is dict and original.get("executed") == runtime["operations"][operation]["executed"],
+                        f"download {operation} executable identities differ from the candidate")
         require(file_record(archive)[0] == recorded, "download snapshot changed during verification")
         require(clean_candidate(source) == metadata["source"], "source changed during public archive verification")
-    return dict(format="qleisli.linux-public-archive-offline-receipt", version=1, target=TARGET, **metadata,
+    mode = "online" if online_netns is None else "offline"
+    return dict(format=f"qleisli.linux-public-archive-{mode}-receipt", version=1, target=TARGET, **metadata,
                 candidate_record_sha256=candidate_digest, asset_url=asset_url,
                 archive=dict(name=expected["name"], sha256=recorded["sha256"], size=recorded["size"]),
                 **observations)
@@ -95,7 +116,7 @@ def main():
     parser.add_argument("--candidate-record", required=True, type=Path)
     parser.add_argument("--candidate-record-sha256", required=True)
     parser.add_argument("--policy", required=True, type=Path)
-    parser.add_argument("--online-netns", required=True, help="value of /proc/self/ns/net outside isolation")
+    add_network_arguments(parser)
     args = parser.parse_args()
     try:
         report = verify_public_archive(args.source_root, args.download, args.asset_url,

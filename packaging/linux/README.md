@@ -69,8 +69,12 @@ sudo unshare --net -- setpriv \
 The tool writes a versioned `.tar.gz` after reading back its inventory,
 checking the extracted GNU ELF startup closure and exercising the extracted
 executables. It checks the kernel's product identity with a retained caller
-request, runs the first-qubit source with an empty home, and verifies that a
-missing packaged checker cannot be replaced through the environment. The
+request and verifies that a missing packaged checker cannot be replaced
+through the environment. For v0.3.2 it runs `check`, `run` and `sample`
+with four shots and seed 7 for first qubit and the candidate's Bell
+project. The trace must show the packaged checker in all six operations.
+The v0.3.2 wide-phase preflight runs automatically, including the checked
+inverse, the exact coefficient probes and the native reply stream. The
 receipt records the archive hash and size, source commit and tree, std source
 manifest hash, installed files, namespace identity and observed native files.
 The trace follows the compiler's child processes and hashes the successful
@@ -86,6 +90,14 @@ the final official route with this receipt for release qualification.
 [#497](https://github.com/MGYamada/Qleisli/issues/497)
 [#700](https://github.com/MGYamada/Qleisli/issues/700)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
+
+Use a separate clean networked host for online first use. Invoke the same
+Python command directly with `--online-first-use`, omitting `--online-netns`
+and the namespace wrapper. Use a fresh output directory and retain the
+online rehearsal record separately. Compare both resulting archive digests
+and sizes to the selected candidate. The online check records the network
+namespace and requires an interface beyond loopback. Verify connectivity
+independently as part of host setup.
 
 ## Verify the public GitHub Releases archive offline
 
@@ -118,7 +130,11 @@ sudo unshare --net -- setpriv \
 The verifier checks the downloaded archive's size and SHA-256 before unpacking
 it. It repeats the paired native dependency audit and offline first use, then
 compares the installed files, startup closure and first-use results against the
-candidate record. The receipt includes the acquisition URL supplied by the operator,
+offline candidate record. For v0.3.2 this includes the seeded samples and the
+complete wide-phase observation. Missing or different wide-phase evidence
+fails verification. Repeat on a fresh networked host with `--online-first-use`
+as above, using the same offline candidate record and a separate output file.
+The receipt includes the acquisition URL supplied by the operator,
 candidate record SHA-256, verified archive identity and observations from this run.
 Retain it with the acquisition and separate online first-use evidence for the same
 public route. The approved release evidence supplies the candidate record digest and

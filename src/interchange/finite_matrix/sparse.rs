@@ -396,6 +396,18 @@ fn sparse_matrix_codec_keeps_full_width_legacy_values() {
 }
 
 #[test]
+fn maximum_dense_sparse_matrix_round_trips() {
+    let size = MAX_MATRIX_DIMENSION;
+    let scalar = Exact::from_dyadics([(1, 0), (1, 0), (1, 0), (2, 0)]).unwrap();
+    let matrix = Matrix::new(size, size, vec![scalar; size * size]).unwrap();
+    let mut budget = Budget::new(4 * size * size);
+    let decoded = decode(&encode(&matrix).unwrap(), &mut budget).unwrap();
+    assert_eq!((decoded.rows(), decoded.cols()), (size, size));
+    assert_eq!(decoded.entries(), matrix.entries());
+    assert_eq!(budget.remaining(), 0);
+}
+
+#[test]
 fn sparse_matrix_writer_omits_zero_and_reduces_dyadics() {
     let scalar = Exact::from_dyadics([(0, 0), (1, 3), (0, 0), (1, 3)]).unwrap();
     assert_eq!(

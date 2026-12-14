@@ -55,6 +55,10 @@
         ],
         [
           "python3",
+          "scripts/test_v032_pages_replay.py"
+        ],
+        [
+          "python3",
           "scripts/test_ci_rust_producers.py"
         ],
         [
@@ -84,6 +88,10 @@
         [
           "python3",
           "scripts/test_build_paired_native.py"
+        ],
+        [
+          "python3",
+          "scripts/test_gmp_relink.py"
         ],
         [
           "python3",

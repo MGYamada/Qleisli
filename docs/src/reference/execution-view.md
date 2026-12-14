@@ -666,8 +666,9 @@ They represent 1, ζ₈, i, and ζ₈³.
 - The reader charges four work units per matrix entry before inspecting the
   term arrays. It changes basis exactly and checks the reduced coordinates
   against the signed i128 and denominator bounds of finite arithmetic.
-- Duplicate keys and trailing JSON are rejected. Exact comparison includes
-  global phase.
+- The JSON framing accepts up to 1,524,288 values and 16 MiB per document.
+  A maximum-size matrix can contain four terms per entry. Exact comparison
+  includes global phase. Duplicate keys and trailing JSON are rejected.
 
 Under `--qirf-contract` and its finite selectors, the
 [native reply](#the-native-reply) reports these refusals:

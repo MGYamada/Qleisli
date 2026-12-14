@@ -27,8 +27,9 @@ pinned native GMP archive. See the [source build setup](../../docs/src/learn/ins
 for the equivalent Cargo environment.
 
 The checks start in parallel. Pages on main requires distribution and docs,
-then has four minutes to deploy the checked Book. The longest smoke and Pages
-paths have 13 minutes. The independently scheduled source audit has 20 minutes.
+then has six minutes to assemble and deploy the checked Book. The longest
+smoke path has 13 minutes and the Pages path has 15. The independently
+scheduled source audit has 20 minutes.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
@@ -39,8 +40,9 @@ for source and evidence continuity. New refs without a comparison base verify
 current identities. Suite selection stays the same for every hosted push,
 including a documentation-only push on top of source changes. Each run tests
 its own event checkout. A tag must match Cargo.toml. The separate
-`pages_release` input on main takes an already qualified tag run and attempt.
-It cannot qualify new release evidence.
+`pages_release` input on protected main takes an already qualified tag run and
+attempt for v0.3.1 or an [owner-approved site archive](#manual-v032-pages-promotion)
+for v0.3.2.
 
 The [paired package rehearsal](../../release/paired-macos-pkg-rehearsal.md#manual-hosted-rehearsal)
 runs via `workflow_dispatch` in the individual
@@ -56,10 +58,42 @@ limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 
+### D12 recipient relinking
+
+The Intel Mac and Ubuntu workflows above also accept `d12_relink=true`
+for the [static GMP review](../../release/v0.3.2-requirements-review.md#d12-static-gmp-review-packet).
+This selects a separate job. Leave the flag off for the normal package
+rehearsal. Supply the full commit of the reviewed workflow branch as
+`source_commit`. The D12 job checks this controller identity and separately
+checks out Qleisli `c194dfdaf36dbdab44288ec7dcc4bb57a3679150`.
+
+```sh
+ref=$(git branch --show-current)
+controller=$(git rev-parse HEAD)
+gh workflow run unsigned-package-linux.yml --ref "$ref" -f source_commit="$controller" -f d12_relink=true
+gh workflow run unsigned-package-macos-intel.yml --ref "$ref" -f source_commit="$controller" -f d12_relink=true
+```
+
+After obtaining the locked dependencies and the pinned GMP source, the job
+builds offline with fresh home and Cargo directories. It exercises a local
+change to `mpz_init` in both the checker and the CLI. The checker is
+relinked first, then the CLI is rebuilt with that checker's identity.
+The Cargo links override is local to this exercise. The ordinary package
+builder keeps its source pins and receipt requirements.
+
+Review the `d12-relink-*` artifact for the chosen run and attempt. Require
+job success and `results/relink.json` with the matching target, candidate,
+tree and file digests. Inspect the patch and GMP tests, both link-map
+excerpts, Lean audit, relocated first use, wide-phase replies, per-program
+call counts and mixed-checker refusals. Failure logs can lack a completion
+record. These records contain no deliverable executables. They support the
+named review required by #823 D12. The reviewer must still assess the actual
+distribution materials, installation path and terms before distribution.
+
 ### Maintained Qleisli source
 
 `check-qleisli` builds and audits a native Lean checker from the event's
-checkout. It runs the native-gated `rinf_scalar` and `selected_source_cli`
+checkout. It runs the native-gated `rinf_scalar`, `selected_source_cli` and `sim`
 Rust tests against that checker through `scripts/run_kernel_tests.py`, which
 fails on a conditional native skip or when no test passes. The ordinary CLI
 also runs the phase cases on both sides of the word boundary and records the
@@ -85,7 +119,10 @@ checked after execution. The report includes the source inventory, observed
 identities, and intentional exclusions.
 
 The `maintained-support` artifact is named for the event checkout and run
-attempt. It is ordinary pre-publication evidence. Public registry builds,
+attempt. It includes the native qlidoc stdlib reference and its receipt from
+the same audited workspace. The source check compares the reference's
+effective std with the one used by the audit. No Pages promotion runs from
+this artifact. It is ordinary pre-publication evidence. Public registry builds,
 signed installers, release approval and Pages promotion retain their own
 requirements.
 
@@ -152,6 +189,8 @@ build. The Mathlib-free native checker stays independent. Only `site` and
 `bash scripts/build_qptl_docs.sh`. A new docbuild shares QPTL's package directory
 after checking both locks. Its persistent doc-gen4 database avoids repeating
 unchanged documentation work. The initial generation still indexes imports.
+After a Git commit change, QPTL's own pages refresh their source links while
+the dependency documentation remains cached.
 
 The [constitutional CI specification](../../CONSTITUTIONALCI.md) defines the
 evidence boundary. Hosted reports use `smoke`. They cannot satisfy the existing
@@ -584,13 +623,13 @@ qlidoc inventory. It also exercises successful checking, denied lint and
 format-only failure on disposable inputs.
 Local site validation also stages the public stdlib signatures and qlidoc
 output, generates QPTL API HTML and checks a commit-bound theorem link and
-nested Mathlib page. It rehearses a later Book deployment with the release
+QPTL search index for the native reference. It rehearses a later Book deployment with the release
 payload preserved byte for byte.
 
 The main Pages publisher composes its archive with each checked release in
-the current Pages mirror. The release-site artifact supplies the verified
-input for the separately qualified release promotion. Ordinary main pushes
-carry forward the retained releases alongside the moving root Book.
+the current Pages mirror. Ordinary main pushes carry forward the retained
+releases alongside the moving root Book. Manual promotion adds one checked
+release after verifying its exact inputs.
 
 Starting with 0.3.2, `bash scripts/validate_local.sh site` stages the native
 qlidoc HTML with the search, source and verification pages. It renders the API
@@ -621,6 +660,121 @@ links to the original declaration. Declarations and verification records
 must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+
+The v0.3.2 QPTL reference contains QPTL's own module pages, navigation and
+search index. Dependency links open the retained v0.3.1 page when the generated
+HTML matches it byte for byte. Other references link to the generated upstream
+source permalink when available and to the public upstream reference otherwise.
+Assembly verifies the complete doc-gen4 output against its receipt before
+selecting the project files. Composition checks the
+[GitHub Pages 1 GB limit](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+with both versions and the root Book present.
+
+### Rehearsing the corrected v0.3.2 reference
+
+The original source audit for `c194dfdaf` uses qlirgo `f3e0b330b`. Its
+qlidoc includes earlier example and theorem records. Keep this audit intact.
+For this candidate, run the additional local rehearsal from a separately
+reviewed, clean Qleisli verifier checkout. Use a clean candidate for
+`CANDIDATE` and a clean [qlirgo #229](https://github.com/MGYamada/qlirgo/pull/229)
+checkout at `b92503037a0d1475fd1321c9391cf45ab11e304c` for `QLIRGO`.
+It must have the full source history including the reviewed support commit.
+The verifier checks the source inventory before running any qlirgo scripts.
+
+Use absolute paths, a new output directory outside all three checkouts,
+the local validation toolchains, the frozen Cargo cache, the reviewed GMP
+build environment and the candidate's built Lean imports. Set `LEAN_BIN` to
+the pinned Lean 4.35.0 bin directory. The following commands run locally.
+The candidate repository must also contain the immutable Pages commit.
+
+```sh
+set -eu
+export CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.99.1
+export PATH="$(dirname "$(rustup which --toolchain 1.99.1 rustc)"):$PATH"
+python3 -B scripts/replay_v032_pages.py build --root "$CANDIDATE" \
+  --qlirgo "$QLIRGO" --lean-bin "$LEAN_BIN" --work "$WORK"
+(cd "$CANDIDATE" && bash scripts/build_qptl_docs.sh)
+mkdir "$WORK/retained"
+git -C "$CANDIDATE" --no-replace-objects archive \
+  37f3cb7b62d62f92e3fa26517819357fb719cc37 v0.3.1 > "$WORK/previous.tar"
+tar -xf "$WORK/previous.tar" -C "$WORK/retained"
+python3 -B scripts/replay_v032_pages.py assemble --root "$CANDIDATE" \
+  --work "$WORK" --retained "$WORK/retained"
+```
+
+The first command builds the CLI and native checker and runs the original
+maintained source audit. It stages the reviewed 15-file transition in a
+private Git object store and reruns the examples and Lean theorem. Only the
+plan and measured record may change after the transition. It builds all four
+workspaces again at the same absolute path with a new target directory, then
+replays the record using the resulting qlirgo. Only qlidoc may change among
+the four tools. Only `evidence.html` may change in the native reference.
+The two audits must agree on the support package, four workspace manifests
+and locks, native runtime, toolchains, effective std, projects and probes.
+
+Keep the output directory and the source repositories together until review
+is complete. The assembly step checks the exact verifier, candidate, staged
+objects, measured executables, both audits, native files and rendered evidence.
+It verifies the QPTL source stamp and full input, checks the retained release
+and rehearses the next main Book update. Only then does it move the site to
+`$WORK/v0.3.2`. This run is local. It does not issue hosted CI, release or
+Pages approvals. Changes to the candidate, companion or rendered contract
+require a new review of the pins and checks.
+
+### Manual v0.3.2 Pages promotion
+
+Before selecting a release archive, review the exact native output produced
+by the qualified companion. Replay the two stdlib examples and the Lean
+theorem at the selected Qleisli commit. Check the proof statement, premises,
+executable identities and toolchain against the rendered record. In the
+independently approved requirements, bind `scope.pages_evidence` to these
+two fields in `$WORK/pages-evidence.json` from that reviewed producer run.
+
+- `reference_sha256` is the lowercase SHA-256 of the native stdlib input
+  receipt, including the exact companion tools and the support audit.
+- `native` is the producer's complete `html` map of relative paths and
+  lowercase SHA-256 values after adding the Book link.
+
+Obtain these values independently of the site archive. The publisher verifies
+the requirements digest, both fields, the runtime and proof source commits,
+the example checks and execution results, and the Lean replay status before
+accepting the extracted site. An earlier review lacking this selection cannot
+qualify the site. Keep the source qualification and the issue #882 decision
+separate. Continue to retain the immutable v0.3.1 reference.
+
+1. Verify the [release requirements](#local-validation) and candidate identity
+   against the `v0.3.2` tag. After completing the release gates, use the
+   separately reviewed [Pages rehearsal](#rehearsing-the-corrected-v032-reference)
+   for this candidate. Set `REHEARSAL_DIR` to its exact `$WORK` directory and
+   create the Pages archive. Do not substitute the ordinary audit output.
+
+   ```sh
+   COPYFILE_DISABLE=1 tar -czf qleisli-v0.3.2-pages.tar.gz -C "$REHEARSAL_DIR" v0.3.2
+   shasum -a 256 qleisli-v0.3.2-pages.tar.gz "$REHEARSAL_DIR/v0.3.2/release-site.json"
+   ```
+
+2. Attach `qleisli-v0.3.2-pages.tar.gz` to the GitHub Release for the exact tag.
+   A draft Release can stage the archive. Record the asset ID and compare its
+   reported SHA-256 with the local SHA-256.
+3. Obtain the repository owner's decision as a comment on
+   [#882](https://github.com/MGYamada/Qleisli/issues/882) with the following exact
+   text after substituting the full IDs and hashes.
+
+   ```text
+   Approve Qleisli v0.3.2 Pages for `CANDIDATE_SHA` from release asset `ASSET_ID` with archive SHA-256 `ARCHIVE_SHA256` and manifest SHA-256 `MANIFEST_SHA256`.
+   Release requirements `REQUIREMENTS_SHA` and approval `APPROVAL_SHA`.
+   ```
+
+4. Start the workflow on protected `main` with that comment ID.
+
+   ```sh
+   gh workflow run ci.yml --ref main -f "pages_release=v0.3.2:$COMMENT_ID"
+   ```
+
+The publisher verifies the release tag, the separately approved criteria, the
+owner's Pages decision, the archive digest and the manifest before staging the
+site with the retained releases. Composition refuses a full site above 1 GB
+before mirroring or deploying it.
 
 ## Native comparisons (#206)
 

@@ -50,10 +50,11 @@ type Result<T> = std::result::Result<T, ExactZeroUnavailable>;
 
 /// Classify exactly zero outcome words in an already accepted closed program.
 ///
-/// The reference calculation covers a pure Raw prefix on at most six axes
-/// followed by a complete terminal Z measurement of those axes. Every measured
-/// bit must appear once in the visible result. Bits in the returned words
-/// follow the original Raw classical output order.
+/// The reference calculation covers a pure Raw circuit on at most six axes
+/// with complete visible Z readout. Each measurement consumes its quantum owner.
+/// It may appear before operations on other owners when no operation consumes
+/// its classical result. Every measured bit must appear once in the visible
+/// result, in the original Raw classical output order.
 ///
 /// This calculation supplies presentation detail. It does not change the
 /// floating-point distribution or issue semantic evidence.
@@ -78,29 +79,24 @@ fn raw_terminal_zeros(raw: &RawProgram) -> Result<BTreeSet<Vec<bool>>> {
     {
         return Err(Limit);
     }
-    let readout_start = raw
-        .operations
-        .iter()
-        .position(|op| matches!(op, RawOp::MeasureZ { .. }))
-        .unwrap_or(raw.operations.len());
-    let (prefix, readout) = raw.operations.split_at(readout_start);
     let mut projected = Prefix::default();
-    for operation in prefix {
-        projected.append(operation)?;
+    let mut measured = BTreeMap::new();
+    for operation in &raw.operations {
+        if let RawOp::MeasureZ { input, output } = operation {
+            // Consuming the owner removes this axis from later gates. The
+            // remaining supported operations never read classical results,
+            // so the readout commutes with them.
+            let axis = projected.take_bit(*input)?;
+            if measured.insert(*output, axis).is_some() {
+                return Err(Unsupported);
+            }
+        } else {
+            projected.append(operation)?;
+        }
     }
 
     // A complete visible readout puts each word in one-to-one correspondence
-    // with a basis row. No branch histories enter this calculation.
-    let mut measured = BTreeMap::new();
-    for operation in readout {
-        let RawOp::MeasureZ { input, output } = operation else {
-            return Err(Unsupported);
-        };
-        let axis = projected.take_bit(*input)?;
-        if measured.insert(*output, axis).is_some() {
-            return Err(Unsupported);
-        }
-    }
+    // with a basis row.
     if !projected.owners.is_empty()
         || measured.len() != projected.axes
         || raw.classical_outputs.len() != projected.axes

@@ -3,7 +3,10 @@ use super::{Error, Result};
 use std::collections::BTreeMap;
 
 pub(crate) const MAX_BYTES: usize = 16 << 20;
-const MAX_VALUES: usize = 1_000_000;
+// A four-term sparse entry takes 21 JSON values, eight more than the old entry.
+// Keep room for the replacement of one maximum-size dense matrix per document.
+const MAX_MATRIX_DIMENSION: usize = crate::contract::exact::MAX_MATRIX_DIMENSION;
+const MAX_VALUES: usize = 1_000_000 + 8 * MAX_MATRIX_DIMENSION * MAX_MATRIX_DIMENSION;
 const MAX_DEPTH: usize = 128;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -177,7 +180,7 @@ impl Parser<'_> {
         self.remaining = self
             .remaining
             .checked_sub(1)
-            .ok_or_else(|| Error::limit("JSON exceeds one million values"))?;
+            .ok_or_else(|| Error::limit("JSON exceeds its value limit"))?;
         self.ws();
         let b = *self
             .source

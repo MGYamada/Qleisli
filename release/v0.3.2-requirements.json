@@ -1,0 +1,169 @@
+{
+  "format": "qleisli.v032-release-requirements",
+  "version": 1,
+  "product_version": "0.3.2",
+  "candidate": "c194dfdaf36dbdab44288ec7dcc4bb57a3679150",
+  "lineage": "independent-review",
+  "scope": {
+    "candidate_tree": "0e541ea5c59d1e0e860dfb4170421eeca719354d",
+    "review": {
+      "path": "release/v0.3.2-requirements-review.md",
+      "sha256": "bf0348644f365bb6f9e37c59d80823357ecca007062a25c69852c7d2688295bd",
+      "binding": "All stages, host checks and issue dispositions in the review document at the requirements commit apply."
+    },
+    "validation": {
+      "hosted_events": [
+        "pull_request",
+        "push:main"
+      ],
+      "required_on_both": [
+        "smoke",
+        "check-qleisli"
+      ],
+      "local_profile": "full",
+      "local_base": "4973efeb8c8a7689c8433acf482de5355a2bbdfc",
+      "local_target": "exact candidate in a clean checkout",
+      "release_profile": "release",
+      "approval": "Separate owner decision on this requirements commit and file SHA-256 before release validation.",
+      "local_exception": {
+        "issue": "https://github.com/MGYamada/Qleisli/issues/1122",
+        "candidate": "c194dfdaf36dbdab44288ec7dcc4bb57a3679150",
+        "tree": "0e541ea5c59d1e0e860dfb4170421eeca719354d",
+        "base": "4973efeb8c8a7689c8433acf482de5355a2bbdfc",
+        "applies_to": "0.3.2 only, after separate owner approval of this revision",
+        "full_attempts": [
+          {
+            "exit_code": 1,
+            "log_sha256": "ea24c9d3dea651def95e37b0560c7db27e23555f3bc58f1f259b832529d7745d",
+            "finding": "sized_source:1827"
+          },
+          {
+            "exit_code": 1,
+            "log_sha256": "ea6abcb2006fb92e5a6fdb44d969c5660066271fa139ff017730c4a80de9d9e1",
+            "finding": "sized_source:1827"
+          },
+          {
+            "exit_code": 1,
+            "log_sha256": "22cdaabdbc190bb12e1aaa1f7fa627699943a383b79818ccb30117b0335acc14",
+            "finding": "test-only clippy::precedence at execution.rs:1060 and :1096"
+          }
+        ],
+        "msrv_clippy_log_sha256": "ecc41280fca0ba3eb17a7bd35eff4b00034cc674ec3594d7cea2d277c9c222da",
+        "disposition": "Manual review only. Require all other validation evidence under the linked review. Preserve all failures and never report a passing full or release run from separate checks.",
+        "follow_up": "v0.3.3"
+      }
+    },
+    "source_audit": {
+      "companion_repository": "MGYamada/qlirgo",
+      "companion_commit": "f3e0b330b2eb6de3eed1b1d3687b4c751283b7bd",
+      "workspace_lock_sha256": {
+        ".": "3d46619cc7ee9a1b1542b1dcfdadda924a452e7bcd42ee3fa18d74b5f6d40f2a",
+        "rust/qlidoc": "dd73b4b569d6fabfdd65ea9937af04d1ea15bfde0d2c36f917bc0161fd4a9d62",
+        "rust/qlifmt": "7d6c6924a1e230760f697fdffd5dd4cf7d978a4c071c991268a070322aee0ec5",
+        "rust/qlilint": "a815b1f2b91c781070cdaf8d7bd94bd72841151b384f73f1bc56efd013d1d7ca"
+      },
+      "support_crate": "qleisli-tooling",
+      "support_version": "0.3.2",
+      "exclude_native_dependencies": [
+        "GMP",
+        "MPFR"
+      ],
+      "std_content_id": "sha256:fb785dea210d853e0f2facc9fb54f328edd666d62657a03df46468ad81dd055f",
+      "registry_qualification": "Require separate checks against actual published packages."
+    },
+    "wide_phase": {
+      "decision": "Qleisli#823 D4",
+      "max_wide_work_bits": 33554432,
+      "work_definition": "lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean",
+      "conjugation": "reflectionWork",
+      "multiplication": "sum of phaseProductWork over operand pairs",
+      "zero_surcharge": "Both keys fit 64 bits and their aligned sum is below 2^128.",
+      "max_exponent": 1000000,
+      "one_term_adjoint": {
+        "numerator": 1,
+        "max_proposal_bytes": 262144,
+        "last_fitting_exponent": 870718,
+        "first_refused_exponent": 870719,
+        "refusal": "limit"
+      }
+    },
+    "distribution": {
+      "baselines_path": "packaging/baselines.toml",
+      "baselines_sha256": "d2cbf47811c84478140dc18d1f82803de622ae762545d120522979e6752f1295",
+      "required_targets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "gmp_source_sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "before_exposure": [
+        "Named static GMP relinking review under #823 D12 and the exact GMP source archive",
+        "Final package bytes and digests, signed and stapled on both native macOS architectures",
+        "Installed dependency closure including runtime loads and clean online and separate offline first use",
+        "Authenticated acquisition with an approved trust root, revocation snapshot, maximum offline lifetime and trusted time",
+        "Source-pinned companion qualification against the exact candidate on all three hosts"
+      ],
+      "after_exposure": [
+        "Repeat clean acquisition, digest comparison and first use from public URLs",
+        "Qualify registry support and the exact public companion pair before Latest or default installation"
+      ],
+      "pages": "Separate owner authorization under #882 for the exact candidate and site archive."
+    },
+    "original_issues": [
+      278,
+      458,
+      473,
+      497,
+      629,
+      700,
+      814,
+      815,
+      816,
+      817,
+      818,
+      819,
+      820,
+      823,
+      825,
+      831,
+      833,
+      834,
+      846,
+      853,
+      858,
+      860,
+      882
+    ],
+    "follow_up_v033": {
+      "278": "Review cases 1, 3 and 5 through 10. Retain current limits and bounded tests.",
+      "458": "Prepare parity and removal. Keep the existing reader for 0.3.2 and reserve the incompatible cutover proposal for 0.4.0.",
+      "833": "Continue qualifying the successor. Preserve mandatory replay and the admitted ownership and scope guarantees."
+    },
+    "pages_evidence": {
+      "reference_sha256": "401d5fc16e6edfaab9f125762008f663a21decf594f29cfefaa151bee70e0e7a",
+      "native": {
+        "assets/qlidoc.css": "01b3ea09e1cd15bf830ed4cd1df0de5511319f9807ed913d716c58f31857fe7a",
+        "assets/qlidoc.js": "43a85a70405ca5d2854d921c580ad77546adbcae77db07b070b479ed9e106baf",
+        "evidence.html": "2d15fcb1a3ba57cd478ca0058b3722e3d45979fdec09c20ac433c0222c22aece",
+        "index.html": "cd1854d7284059936e843550cc819a0750fabda5580572b6e90c1dd0119b96e3",
+        "modules/std/classical.html": "a38f5fec5450be08f80072cb9eb64f96ed7b2ec4c450797f06d6a50810fdc169",
+        "modules/std/gate.html": "fa3c792f414d02cc9272cbdc2160edca960fa6774fe83cef1d68c4334462126f",
+        "modules/std/measurement.html": "9f413e1d821ede75a125a178680c61fed0104081b247fbef52666ec2fe69a1e1",
+        "modules/std/prelude.html": "3578f186d83f44f949457e11c0321b53385b07c2ec3630b85899ec04c0c6759a",
+        "modules/std/reflection.html": "d58e4f82dc94ba9b9f2cfe41e5609d3562738eef5b788e6872e2a440f1c4f5c3",
+        "modules/std/state.html": "c3b085196b3c9da3ddc7c6d894a5e8b416bd061177ed40a1b1d4cfdb18c6f6cd",
+        "modules/std/structure.html": "0a6a3533eb533066eeb364124650469903458a529a14c31bb19f020482b332b5",
+        "modules/std/transform.html": "8a1bd9db6d9445365ea4fe272a845e7f477d4ff2596d9a4ca4b9e9549e094cee",
+        "search.html": "d8ce3381332a780a7485c53d3c31dce823225313af08cf9d03c68f0fa702ee5f",
+        "source/std/classical.html": "c8b1afa6d672c54b0e68f7c9ef2d33db6ce150828dcecc80329be9f0e97b61f7",
+        "source/std/gate.html": "08982ef5660049b7ae919222d0a0e6d14ff6f0982867a1d4b9306d09a38f7fa1",
+        "source/std/measurement.html": "aa7e476e4ca0273aaafeba02f40af1a91cf4ce7a1981d92c682bc090eed1c860",
+        "source/std/prelude.html": "7f8592a70cefc675c6a1a75ba87431c55394bce01ca703e6d33e27d7890c81f0",
+        "source/std/reflection.html": "095eb0d9b4d2753d6761a64dc46c440031066807d3ff6e3c1ce96253488b921a",
+        "source/std/state.html": "dc056608f7b206d2828de24abee46f2b177debde6211a45736c8646a07d52da2",
+        "source/std/structure.html": "97ef9ce6f4680866820964a2fdbeb127178354618312614da648c562a91280fe",
+        "source/std/transform.html": "c56880d032bba89a86368c35e0bc8a7f66f43857b4ce6b1f373eedc4bc2a10ce"
+      }
+    }
+  }
+}

@@ -14,7 +14,7 @@ on:
         description: Optional reviewed commit for continuity checks
         type: string
       pages_release:
-        description: Promote an already qualified site on main (RUN_ID:ATTEMPT)
+        description: Promote a checked site on main (RUN_ID:ATTEMPT or v0.3.2:COMMENT_ID)
         type: string
 
 permissions:
@@ -66,6 +66,10 @@ jobs:
           python3 scripts/check_constitution.py "${base_args[@]}"
           python3 scripts/check_schema_registry.py --source-only
           python3 scripts/check_initial_guarantees.py
+      - name: Check the current source inventory and its coverage bindings
+        run: |
+          python3 scripts/check_verification_inventory.py
+          python3 scripts/check_production_coverage.py
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
@@ -74,6 +78,8 @@ jobs:
           cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
           python3 scripts/test_check_distribution.py
           python3 scripts/test_check_v032_wide_package.py
+          python3 scripts/test_retain_macos_package.py
+          python3 scripts/test_v032_distribution.py
       - name: Audit Linux runtime files inside an offline network namespace
         run: |
           if ! command -v strace >/dev/null; then
@@ -303,11 +309,11 @@ jobs:
           target: x86_64-unknown-linux-gnu
           directory: ${{ runner.temp }}/compiler-gmp
       - uses: ./.github/actions/native-runtime
-      - name: Run the native R_infty scalar and selected-source tests with the same checker
+      - name: Run the native scalar, selected-source and simulator tests with the same checker
         shell: bash
         run: |
           python3 scripts/run_kernel_tests.py -- \
-            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli --test finite_matrix --test verification_boundary
+            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli --test sim --test finite_matrix --test verification_boundary --test hierarchical_host --test hierarchical_execution
       - name: Check phase execution through the ordinary CLI
         shell: bash
         run: |
@@ -334,7 +340,7 @@ jobs:
           export PATH="$toolchain:$PATH"
           python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
             --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
-            --work "$RUNNER_TEMP/maintained-support"
+            --work "$RUNNER_TEMP/maintained-support" --stage-stdlib
       - name: Retain maintained source and pinned workspace evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -344,6 +350,7 @@ jobs:
             ${{ runner.temp }}/maintained-support/*.json
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate
+            ${{ runner.temp }}/maintained-support/stdlib/
             ${{ runner.temp }}/native-runtime/phase-execution.json
             ${{ runner.temp }}/native-runtime/wide-phase-cross.json
             ${{ runner.temp }}/native-runtime/sparse-matrix-gates.json
@@ -352,14 +359,15 @@ jobs:
   deploy-pages:
     if: >-
       github.ref == 'refs/heads/main' && github.repository == 'MGYamada/Qleisli' &&
-      (github.event_name == 'push' ||
+      github.ref_protected && (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.pages_release != ''))
     needs: [changes, check-docs]
-    timeout-minutes: 4
+    timeout-minutes: 6
     runs-on: ubuntu-latest
     permissions:
       contents: write # Mirror the generated site to gh-pages.
       actions: read # Read approved release artifacts from the selected tag run.
+      issues: read # Verify the owner decisions for requirements and Pages.
       pages: write
       id-token: write
     concurrency:
@@ -389,7 +397,9 @@ jobs:
           name: ${{ needs.check-docs.outputs.book_artifact }}
           path: ${{ runner.temp }}/main-book
       - name: Select the qualified tag run and attempt
-        if: steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch'
+        if: >-
+          steps.source.outputs.current == 'true' && github.event_name == 'workflow_dispatch' &&
+          !startsWith(inputs.pages_release, 'v0.3.2:')
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -418,17 +428,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PAGES_RELEASE: ${{ inputs.pages_release }}
         run: |
+          gh auth setup-git
           release_args=()
           if [[ -n "$PAGES_RELEASE" ]]; then
-            release="$RUNNER_TEMP/promotion-site/v0.3.1"
-            digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
-              --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
+            if [[ "$PAGES_RELEASE" == v0.3.2:* ]]; then
+              release="$RUNNER_TEMP/promotion-site/v0.3.2"
+              digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" --extract-site "$release")
+            else
+              release="$RUNNER_TEMP/promotion-site/v0.3.1"
+              digest=$(python3 scripts/pages_release_input.py "$PAGES_RELEASE" \
+                --readiness "$RUNNER_TEMP/promotion-readiness/readiness.json" --site "$release")
+            fi
             release_args=(--release "$release" --release-manifest-sha256 "$digest")
           fi
           mirror="$RUNNER_TEMP/pages-mirror"
           git init --initial-branch=gh-pages "$mirror"
           git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          gh auth setup-git
           previous=$(git -C "$mirror" ls-remote origin refs/heads/gh-pages)
           if [[ -n "$previous" ]]; then
             git -C "$mirror" fetch --depth=1 origin refs/heads/gh-pages

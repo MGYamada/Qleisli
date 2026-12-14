@@ -25,6 +25,7 @@ from check_v032_wide_package import check as check_wide_phase
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}
+REHEARSAL_ROOT = Path("/Library/Qleisli-Rehearsal")
 CLI = "bin/qleisli"
 CHECKER = "bin/qleisli-kernel"
 GMP = "lib/libgmp.10.dylib"
@@ -32,8 +33,13 @@ GMP_LICENSES = ("COPYINGv2", "COPYINGv3", "COPYING.LESSERv3")
 INSTALLER_ENV = dict(LC_ALL="C", PATH="/usr/bin:/bin:/usr/sbin:/sbin")
 
 
-def run(*command, cwd=None, env=INSTALLER_ENV, timeout=120):
-    process = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=timeout)
+def rehearsal_component(target, version):
+    architecture = TARGETS[target].replace("_", "-")
+    return f"io.github.mgyamada.qleisli.rehearsal.{architecture}", str(REHEARSAL_ROOT / version)
+
+
+def run(*command, cwd=None, env=INSTALLER_ENV, timeout=120, runner=subprocess.run):
+    process = runner(command, cwd=cwd, env=env, capture_output=True, timeout=timeout)
     require(process.returncode == 0,
             f"{command[0]} exited with status {process.returncode}: "
             f"{(process.stderr or process.stdout).decode(errors='replace').strip()}")
@@ -96,7 +102,7 @@ def stage(payload, files, target, host_macos, minimum_macos=None):
     return minimum_versions
 
 
-def first_use(payload):
+def first_use(payload, *, runner=subprocess.run):
     with tempfile.TemporaryDirectory(prefix="qleisli-pkg-first-use-") as temporary:
         root = Path(temporary).resolve()
         first_qubit = root / "first-qubit"
@@ -115,7 +121,8 @@ def first_use(payload):
             observations = {}
             for operation, options in (("check", ()), ("run", ()),
                                        ("sample", ("--shots=4", "--seed=7"))):
-                raw = run(payload / CLI, operation, project, "--format=json", *options, cwd=root, env=env)
+                raw = run(payload / CLI, operation, project, "--format=json", *options,
+                          cwd=root, env=env, runner=runner)
                 report = json_object(raw, f"{name} {operation}")
                 require(report.get("format") == "qleisli.result" and report.get("version") == 1
                         and report.get("command") == operation and report.get("outcome") == "ok",
@@ -146,8 +153,7 @@ def rehearse(args):
     host_macos = run("/usr/bin/sw_vers", "-productVersion").decode().strip()
     version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
     require(re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", version), "expected a numeric checkout version")
-    identifier = f"io.github.mgyamada.qleisli.rehearsal.{architecture.replace('_', '-')}"
-    install_location = f"/Library/Qleisli-Rehearsal/{version}"
+    identifier, install_location = rehearsal_component(args.target, version)
     output = args.output_directory.resolve(strict=True) / f"qleisli-{version}-{args.target}-rehearsal.pkg"
     require(not os.path.lexists(output), f"output already exists: {output}")
 

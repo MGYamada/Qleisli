@@ -48,12 +48,18 @@ def approved_next_requirements(root, base, approval_commit, *, api=None):
 
 
 def approved_release_requirements(root, base, approval_commit, *, product_version,
-                                  requirements_path, approval_path, api=None):
+                                  requirements_path, approval_path, api=None, candidate=None):
     """Authenticate a caller-selected criteria blob against the owner's exact decision."""
     from check_release_ready import COMMIT, digest, envelope, git, require
 
     release = f"v{product_version}"
-    candidate = git(root, "--no-replace-objects", "rev-parse", "HEAD").decode().strip()
+    if candidate is None:
+        candidate = git(root, "--no-replace-objects", "rev-parse", "HEAD").decode().strip()
+    else:
+        require(type(candidate) is str and COMMIT.fullmatch(candidate)
+                and git(root, "--no-replace-objects", "rev-parse",
+                        candidate + "^{commit}").decode().strip() == candidate,
+                f"{release} requires an exact candidate commit")
     require(candidate not in (base, approval_commit),
             f"{release} requirements and approval commits must differ from the candidate")
     for commit, label in ((base, "requirements base"), (approval_commit, "approval commit")):

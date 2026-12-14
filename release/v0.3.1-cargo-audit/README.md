@@ -44,10 +44,22 @@ archive. The crate retains Cargo's generated manifests and VCS metadata,
 licenses and notices, and the documented native checker sources. The Lean
 verifier remains a separate executable selected by the CLI.
 
-The post-release Cargo manifest disables publishing the `qleisli` CLI crate and
-keeps local Cargo packaging available for developer checks. This record fixes
-the final registry CLI payload. The separate qlirgo support library and the
-signed binary cutover have their own qualification and approvals.
+### Reading the historical review
+
+The final registry archive includes `release/stable-acceptance-review.md`.
+Four relative links in that document require files outside the crate.
+Read the [review in the complete tagged source](https://github.com/MGYamada/Qleisli/blob/e36e64bee474b5bef58b7bb258778b3c89c5a2c9/release/stable-acceptance-review.md)
+to follow its links to the [CI workflow](https://github.com/MGYamada/Qleisli/blob/e36e64bee474b5bef58b7bb258778b3c89c5a2c9/.github/workflows/ci.yml),
+[beta companion evidence](https://github.com/MGYamada/Qleisli/blob/e36e64bee474b5bef58b7bb258778b3c89c5a2c9/release/beta-companion-evidence.md),
+[stable baseline](https://github.com/MGYamada/Qleisli/blob/e36e64bee474b5bef58b7bb258778b3c89c5a2c9/release/stable-baseline-acceptance.json)
+and [v0.3.0 audit](https://github.com/MGYamada/Qleisli/blob/e36e64bee474b5bef58b7bb258778b3c89c5a2c9/release/v0.3.0-evidence/README.md).
+
+The published archive and its file list remain unchanged. The current
+manifest excludes the historical review alongside its indices and disables
+publication of the CLI crate. CI still checks the developer inventory with
+`cargo package --locked --list`. Full packaging of the root CLI requires
+unpublished GMP path dependencies as of v0.3.2. The separate qlirgo support
+library and the signed binary cutover have their own qualification and approvals.
 [#300](https://github.com/MGYamada/Qleisli/issues/300)
 [#858](https://github.com/MGYamada/Qleisli/issues/858)
 
