@@ -56,6 +56,8 @@ class VersionedSite(unittest.TestCase):
         self.write(self.release, "api/qptl/QPTL/Example.html",
                    self.theorem(self.identity["commit"], self.witness["theorem"]))
         self.record_release(self.identity)
+        self.legacy_digest = file_digest(self.release / RECEIPT)
+        self.enterContext(patch("assemble_release_site.V031_MANIFEST_SHA256", self.legacy_digest))
 
     @staticmethod
     def write(root, name, content):
@@ -80,13 +82,13 @@ class VersionedSite(unittest.TestCase):
         compose(book, retained, self.release, output,
                 release_manifest_sha256=file_digest(self.release / RECEIPT))
 
-    def native_release(self):
-        site = self.root / "v0.3.2"
-        identity = self.identity | {"product_version": "0.3.2"}
+    def native_release(self, version="0.3.2"):
+        site = self.root / f"v{version}"
+        identity = self.identity | {"product_version": version}
         shutil.copytree(self.release, site)
         for name in ("404.html", API_CHAPTER):
             path = site / name
-            path.write_text(path.read_text(encoding="utf-8").replace("v0.3.1", "v0.3.2"), encoding="utf-8")
+            path.write_text(path.read_text(encoding="utf-8").replace("v0.3.1", site.name), encoding="utf-8")
         api = site / NATIVE_ROOT
         self.write(site, STDLIB_ENTRY, (HEADING + BOOK_LINK).decode()
                    + f'<a href="{SEARCH}">Search</a><a href="{TRANSFORM}">Transform</a>')
@@ -114,23 +116,68 @@ class VersionedSite(unittest.TestCase):
         current_mirror = self.root / "mirror"
         shutil.copytree(self.release, current_mirror / self.release.name)
         final = self.root / "mixed"
-        old_digest = file_digest(self.release / RECEIPT)
         new_digest = file_digest(native / RECEIPT)
         with self.assertRaisesRegex(PacketError, "published v0.3.1 baseline"):
             compose(self.first_book, None, native, final, release_manifest_sha256=new_digest)
-        with patch("assemble_release_site.V031_MANIFEST_SHA256", old_digest):
-            compose(self.first_book, current_mirror, native, final, release_manifest_sha256=new_digest)
-            self.assertEqual(inventory(final / self.release.name), inventory(self.release))
-            self.assertEqual(inventory(final / native.name), inventory(native))
-            # Even a consistent replacement receipt cannot replace the fixed baseline.
-            changed = current_mirror / self.release.name / RECEIPT
-            receipt = json.loads(changed.read_bytes())
-            receipt["inputs"]["stdlib-markdown"] = "4" * 64
-            changed.unlink()
-            write_json(changed, receipt)
+        compose(self.first_book, current_mirror, native, final, release_manifest_sha256=new_digest)
+        self.assertEqual(inventory(final / self.release.name), inventory(self.release))
+        self.assertEqual(inventory(final / native.name), inventory(native))
+        self.replace_retained_page(current_mirror / self.release.name)
+        with self.assertRaisesRegex(PacketError, "manifest differs from the approved input"):
+            compose(self.first_book, current_mirror, native, self.root / "changed",
+                    release_manifest_sha256=new_digest)
+
+    def replace_retained_page(self, site):
+        self.write(site, "index.html", "<h1>Replacement Book</h1>")
+        receipt = site / RECEIPT
+        updated = json.loads(receipt.read_bytes()) | {"files": inventory(site, omit=RECEIPT)}
+        receipt.unlink()
+        write_json(receipt, updated)
+        check_retained_release(site)  # The replacement agrees with its own receipt.
+
+    def test_ordinary_push_checks_legacy_even_without_native_release(self):
+        mirror = self.root / "mirror"
+        self.promote(self.first_book, None, mirror)
+        self.replace_retained_page(mirror / self.release.name)
+        with self.assertRaisesRegex(PacketError, "manifest differs from the approved input"):
+            compose(self.first_book, mirror, None, self.root / "changed")
+
+    def test_ordinary_push_requires_registered_native_promotion_and_exact_bytes(self):
+        mirror = self.root / "mirror"
+        self.promote(self.first_book, None, mirror)
+        native = self.native_release()
+        trusted = file_digest(native / RECEIPT)
+        promoted = self.root / "promoted"
+        compose(self.first_book, mirror, native, promoted, release_manifest_sha256=trusted)
+        with self.assertRaisesRegex(PacketError, "unregistered Pages release"):
+            compose(self.first_book, promoted, None, self.root / "unregistered")
+        pins = {self.release.name: self.legacy_digest, native.name: trusted}
+        with patch("assemble_release_site.published_manifests", return_value=pins):
+            with self.assertRaisesRegex(PacketError, "missing published Pages release"):
+                compose(self.first_book, mirror, None, self.root / "missing")
+            refreshed = self.root / "refreshed"
+            compose(self.first_book, promoted, None, refreshed)
+            self.assertEqual(inventory(refreshed / native.name), inventory(native))
+            self.replace_retained_page(promoted / native.name)
             with self.assertRaisesRegex(PacketError, "manifest differs from the approved input"):
-                compose(self.first_book, current_mirror, native, self.root / "changed",
-                        release_manifest_sha256=new_digest)
+                compose(self.first_book, promoted, None, self.root / "changed")
+
+    def test_ordinary_push_refuses_extra_consistent_release(self):
+        mirror = self.root / "mirror"
+        self.promote(self.first_book, None, mirror)
+        extra = self.native_release("9.9.9")
+        check_retained_release(extra)
+        shutil.copytree(extra, mirror / extra.name)
+        with self.assertRaisesRegex(PacketError, "unregistered Pages release.*v9.9.9"):
+            compose(self.first_book, mirror, None, self.root / "changed")
+
+    def test_rehearsal_can_retain_a_candidate_without_registering_it(self):
+        mirror = self.root / "mirror"
+        self.promote(self.first_book, None, mirror)
+        native = self.native_release()
+        with patch("assemble_release_site.check_release_mount"):
+            rehearse(self.first_book, native, file_digest(native / RECEIPT), baseline=mirror)
+        self.assertFalse((mirror / native.name).exists())
 
     def qptl_project(self, directory):
         (directory / SEARCH_INDEX).parent.mkdir(parents=True)
@@ -181,9 +228,11 @@ class VersionedSite(unittest.TestCase):
 
     def test_oversize_site_is_refused_before_publication(self):
         output = self.root / "oversize"
+        mirror = self.root / "mirror"
+        self.promote(self.first_book, None, mirror)
         with patch("assemble_release_site.GITHUB_PAGES_MAX_BYTES", 1):
             with self.assertRaisesRegex(PacketError, "above the GitHub Pages limit"):
-                compose(self.first_book, None, None, output)
+                compose(self.first_book, mirror, None, output)
         self.assertFalse(output.exists())
 
     def reviewed_evidence(self, native):

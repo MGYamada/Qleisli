@@ -52,9 +52,9 @@ def problems(compiler, support):
     if local[ROOT][1]["features"]:
         found.append("the ordinary compiler must resolve with no Cargo features")
     if local[WIDE] != (version, dict(source=None, features=[], deps=[BACKEND])):
-        found.append("qleisli-rinf-gmp must depend only on qleisli-gmp, at the product version")
+        found.append("qleisli-rinf-gmp must depend only on qleisli-gmp, at the product version with no features")
     if local[BACKEND] != (version, dict(source=None, features=[], deps=[])):
-        found.append("qleisli-gmp must have no Rust dependencies, at the product version")
+        found.append("qleisli-gmp must have no Rust dependencies, at the product version with no features")
     return found
 
 

@@ -32,6 +32,13 @@ class WideDependencies(unittest.TestCase):
     def test_the_compiler_adds_only_the_two_local_crates(self):
         self.assertEqual(problems(metadata(COMPILER), metadata(SUPPORT)), [])
 
+    def test_default_allocation_counts_reject_in_both_wide_crates(self):
+        compiler = copy.deepcopy(COMPILER)
+        compiler[1] = ("qleisli-rinf-gmp", None, ["default", "allocation-counts"], ["qleisli-gmp"])
+        compiler[2] = ("qleisli-gmp", None, ["allocation-counts"], [])
+        errors = problems(metadata(compiler), metadata(SUPPORT))
+        self.assertEqual([error.split()[0] for error in errors], ["qleisli-rinf-gmp", "qleisli-gmp"])
+
     def test_refuses_gmp_in_support_and_unreviewed_compiler_dependencies(self):
         cases = []
         support = copy.deepcopy(SUPPORT)
