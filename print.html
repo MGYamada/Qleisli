@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d1c5a886.js";
+            window.path_to_searchindex_js = "searchindex-2996e9ff.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c15ffe03.js"></script>
@@ -20275,7 +20275,8 @@ the <a href="#capacities">type capacities</a> and
 <p>Dense exact profiles keep the six-bit baseline and the narrower limits of
 individual checks. Gate B qualified seven-bit exact pure leaves. Gate C added
 qualifying eight-bit pure-leaf requests. The matrix reader admits dimensions of
-up to 256. A qualifying square eight-bit pure-leaf request can use 40,000,000
+up to 256. A qualifying square eight-bit pure-leaf request in execution
+scope under <code>--qirf-contract</code> can use 40,000,000
 shared exact-work units. That allowance requires one full-width circuit and
 an unchanged output order. Observing
 contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
@@ -20324,7 +20325,9 @@ Lean’s refusal using structured keys.</p>
 version-5 source context disagrees with a well-framed view, Lean adds a
 locator to the existing <code>decoded_view</code> refusal. The ordinary reply digest
 identifies the complete QLR1 request. The locator identifies the
-<code>invalid_evidence</code> class and the <code>identity</code> obligation at the request level.</p>
+<code>invalid_evidence</code> class and the <code>identity</code> obligation at the request level.
+Its occurrence field is <code>-</code>. The <a href="#the-native-reply">native reply</a>
+defines the seven fields shared by the source locators.</p>
 <p>The extension carries SHA-256 digests of the original typed request, QIRF
 artifact and source table. The source table digest starts with
 <code>qleisli.source-evidence-snapshot-v1</code> and a NUL. It then includes each module
@@ -20344,6 +20347,13 @@ A row with no candidate reports <code>missing_evidence</code>, and a row with un
 candidates reports <code>invalid_evidence</code>. Rust keeps the diagnostic if the supplied
 source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
 including the common header and full request digest.</p>
+<p>An unsupported version-5 readout can also carry a locator after <code>contract</code>.
+Its class is <code>unsupported_source</code>, its obligation is <code>readout</code> and its final
+field is <code>sourceRow:startByte:endByte</code> with a half-open UTF-8 byte range.
+The Meaning locator uses <code>meaning</code> and prefixes that field with the queue
+row and a colon. For version-5 arithmetic refusals, <code>limit</code> can instead
+carry one detail line, <code>exact_work</code> for budget exhaustion or
+<code>exact_capacity</code> for arithmetic capacity overflow.</p>
 <p>The version-5 transport regression starts from an accepted Qmatch case and adds
 an uncovered <code>checked_op</code> in an unused original declaration. Rust invokes Lean
 with that source and the existing typed request. It keeps the native locator
@@ -20600,9 +20610,15 @@ The binary request starts with <code>QLR1</code>, followed by three little-endia
 fields for the exact-work budget, product-version byte length and obligation
 selector byte length. The product version and selector are followed by the
 complete inner packet. It carries the edition, scope and original evidence.
-The native checker rechecks that packet under the chosen obligation and
-rejects a budget above 20,000,000. Readout and preparation also retain their
-component-specific visit budgets.</p>
+The native checker rechecks that packet under the chosen obligation.</p>
+<p>The exact-work ceiling is 20,000,000 units, with one exception. Only
+<code>--qirf-contract</code> in execution scope (1) may pass the frame check with a
+larger budget, up to 40,000,000. After reading the contract, the checker
+requires a <code>pure-leaf</code> with eight-bit domain and codomain for that allowance.
+Root validation uses at most 20,000,000 units from the same budget.
+See <a href="#source-evidence-obligations">source evidence</a> for the circuit restrictions.
+<code>--readout-check</code> and <code>--preparation-check</code> require the budget field to equal
+20,000,000 and retain their own visit budgets.</p>
 <p>The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
 the payload. A successful reply has these fields.</p>
@@ -20633,9 +20649,13 @@ version-4 reply and refuses the former native mode command arguments.</p>
 <tr><th>Claim</th><th>Obligation selectors</th><th>Payload fields, in order</th></tr>
 </thead>
 <tbody>
-<tr><td><code>accepted</code></td><td><code>--qirf-native</code></td><td>exact work, request-presence flag (<code>0</code> or <code>1</code>)</td></tr>
+<tr><td><code>accepted</code></td><td><code>--qirf-native</code>, <code>--qirf-r3-check</code>, <code>--qirf-r-infty-check</code></td><td>exact work, request-presence flag (<code>0</code> or <code>1</code>)</td></tr>
 <tr><td><code>accepted</code></td><td><code>--qirf-contract</code>, <code>--carrier-pure-check</code>, <code>--ordinary-root-check</code>, <code>--runtime-root-check</code>, <code>--qmatch-source-check</code>, <code>--qmatch-source-v5-check</code></td><td>exact work, the constant flag <code>1</code></td></tr>
 <tr><td><code>pending</code></td><td><code>--hierarchy-pending</code>, <code>--hierarchy-request-pending</code>, <code>--hierarchy-control-pending</code>, <code>--hierarchy-fourier-pending</code>, <code>--instrument-pending</code>, <code>--qpe-instrument-pending</code></td><td>visit count, exact work, then the ordered obligations as counted index lists</td></tr>
+<tr><td><code>pending</code></td><td><code>--hierarchy-coefficient-check</code></td><td>coefficient paradigm, profile code, <code>R_3-inclusion</code> only for inclusion, then the hierarchy fields for that profile</td></tr>
+<tr><td><code>equivalent</code></td><td><code>--hierarchy-equivalence-check</code>, <code>--hierarchy-instrument-equivalence-check</code></td><td>coefficient paradigm, exact work</td></tr>
+<tr><td><code>realization-checked</code></td><td><code>--hierarchy-openqasm-check</code></td><td>coefficient paradigm, realization profile, exact work, port basis width, gate count, T-gate count</td></tr>
+<tr><td><code>coefficient-checked</code></td><td><code>--coefficient-check</code></td><td>coefficient paradigm, then <code>membership</code>, <code>R_3-inclusion</code> or <code>phase-computation</code></td></tr>
 <tr><td><code>engineering-checked</code></td><td><code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-check</code></td><td>exact work</td></tr>
 <tr><td><code>engineering-checked</code></td><td><code>--engineering-openqasm-gate-check</code></td><td>exact work, port basis width, gate count, T-gate count</td></tr>
 <tr><td><code>checked</code></td><td><code>--readout-check</code>, <code>--preparation-check</code></td><td>visit count</td></tr>
@@ -20643,8 +20663,12 @@ version-4 reply and refuses the former native mode command arguments.</p>
 </tbody>
 </table>
 </div>
-<p>The five claims are distinct. <code>Mode.status</code> and <code>payload</code> in
-<code>lean-kernel/Protocol/NativeContext.lean</code> define this table.</p>
+<p>The eight claims are distinct. <code>Mode.status</code> and <code>payload</code> in
+<code>lean-kernel/Protocol/NativeContext.lean</code> define this table. Each hierarchy
+list starts with its length. All hierarchy profiles give the request indices
+first. The inspection profile (<code>--hierarchy-pending</code>) ends there. The
+Fourier profile adds Hadamard indices. The other profiles add pair indices,
+followed in the QPE instrument profile by Hadamard indices.</p>
 <p>An ordinary error reply contains the header, request identity, <code>error</code> and
 one of these rejection codes:</p>
 <div class="table-wrapper">
@@ -20664,8 +20688,26 @@ one of these rejection codes:</p>
 </tbody>
 </table>
 </div>
-<p>The internal mode <code>--openqasm-placement-check</code> has one longer error reply,
-the located form. When this mode rejects a workspace restoration, its reply
+<p>Some rejections carry diagnostic fields after the code. The following
+extensions are exhaustive. Each field occupies one line.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Mode</th><th>Code</th><th>Additional fields</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--qmatch-source-v5-check</code></td><td><code>limit</code></td><td><code>exact_work</code> for an exhausted arithmetic work budget or <code>exact_capacity</code> for arithmetic capacity overflow</td></tr>
+<tr><td><code>--ordinary-root-check</code>, <code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code></td><td><code>decoded_view</code></td><td>An identity locator for a source evidence mismatch</td></tr>
+<tr><td><code>--qmatch-source-v5-check</code></td><td><code>contract</code></td><td>A readout or Meaning locator for the corresponding source refusal</td></tr>
+<tr><td><code>--openqasm-placement-check</code></td><td><code>clean_workspace</code>, <code>dirty_workspace</code></td><td>A located workspace interval as described below</td></tr>
+</tbody>
+</table>
+</div>
+<p>A source locator has seven fields. They are <code>qleisli.source-evidence-locator 1</code>,
+the typed request, artifact and snapshot SHA-256 digests, the refusal class,
+the obligation and the occurrence. <a href="#source-evidence-obligations">Source evidence</a>
+specifies the classes and coordinates.</p>
+<p>When <code>--openqasm-placement-check</code> rejects a workspace restoration, its reply
 can also carry the original Raw workspace interval. After <code>error</code> and
 <code>clean_workspace</code> or <code>dirty_workspace</code>, the located form contains the checked
 edition, the product, the mode, the execution scope, the zero-based Raw start
@@ -20673,9 +20715,8 @@ and the positive operation count. The located form is a rejection all the
 same. Its extra fields serve diagnostics only.</p>
 <p>Rules:</p>
 <ul>
-<li>An ordinary error reply contains only the header, request identity,
-<code>error</code>, the rejection code and the final newline. It asserts no context that was checked
-successfully.</li>
+<li>Without one of the extensions above, the reply ends immediately after the
+rejection code and its newline. No error reply asserts successful checking.</li>
 <li>Before a consumer interprets its own bounded payload, it must match the
 edition, the product, the actual mode and the requested scope. It must
 consume that payload fully.</li>

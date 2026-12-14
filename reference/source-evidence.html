@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-d1c5a886.js";
+            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -281,7 +281,8 @@ the <a href="type-model.html#capacities">type capacities</a> and
 <p>Dense exact profiles keep the six-bit baseline and the narrower limits of
 individual checks. Gate B qualified seven-bit exact pure leaves. Gate C added
 qualifying eight-bit pure-leaf requests. The matrix reader admits dimensions of
-up to 256. A qualifying square eight-bit pure-leaf request can use 40,000,000
+up to 256. A qualifying square eight-bit pure-leaf request in execution
+scope under <code>--qirf-contract</code> can use 40,000,000
 shared exact-work units. That allowance requires one full-width circuit and
 an unchanged output order. Observing
 contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
@@ -330,7 +331,9 @@ Lean’s refusal using structured keys.</p>
 version-5 source context disagrees with a well-framed view, Lean adds a
 locator to the existing <code>decoded_view</code> refusal. The ordinary reply digest
 identifies the complete QLR1 request. The locator identifies the
-<code>invalid_evidence</code> class and the <code>identity</code> obligation at the request level.</p>
+<code>invalid_evidence</code> class and the <code>identity</code> obligation at the request level.
+Its occurrence field is <code>-</code>. The <a href="execution-view.html#the-native-reply">native reply</a>
+defines the seven fields shared by the source locators.</p>
 <p>The extension carries SHA-256 digests of the original typed request, QIRF
 artifact and source table. The source table digest starts with
 <code>qleisli.source-evidence-snapshot-v1</code> and a NUL. It then includes each module
@@ -350,6 +353,13 @@ A row with no candidate reports <code>missing_evidence</code>, and a row with un
 candidates reports <code>invalid_evidence</code>. Rust keeps the diagnostic if the supplied
 source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
 including the common header and full request digest.</p>
+<p>An unsupported version-5 readout can also carry a locator after <code>contract</code>.
+Its class is <code>unsupported_source</code>, its obligation is <code>readout</code> and its final
+field is <code>sourceRow:startByte:endByte</code> with a half-open UTF-8 byte range.
+The Meaning locator uses <code>meaning</code> and prefixes that field with the queue
+row and a colon. For version-5 arithmetic refusals, <code>limit</code> can instead
+carry one detail line, <code>exact_work</code> for budget exhaustion or
+<code>exact_capacity</code> for arithmetic capacity overflow.</p>
 <p>The version-5 transport regression starts from an accepted Qmatch case and adds
 an uncovered <code>checked_op</code> in an unused original declaration. Rust invokes Lean
 with that source and the existing typed request. It keeps the native locator
