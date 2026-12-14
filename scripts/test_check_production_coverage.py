@@ -754,6 +754,38 @@ class ProductionCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unreviewed public boundary route'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
 
+    def test_coverage_claims_require_review_even_with_current_surface_bindings(self):
+        for section, name, field, value in (
+            ('paths', 'ordinary-acceptance', 'gaps', 'None.'),
+            ('paths', 'hierarchy-qpe', 'proof_scope', 'Full source preservation.'),
+            ('groups', 'raw-StructuralCompute', 'status', 'native-execution'),
+            ('groups', 'raw-core', 'blocker', 'Complete.'),
+            ('boundaries', 'raw', 'blocker', 'Complete.'),
+        ):
+            with self.subTest(section=section, name=name, field=field):
+                data = copy.deepcopy(self.data)
+                next(row for row in data[section] if row['id'] == name)[field] = value
+                self.assertEqual(coverage.stale_rows(data, self.inventory), [])
+                with self.assertRaisesRegex(ValueError, f'unreviewed VM29 coverage claims: {section}:{name}'):
+                    coverage.check(coverage.ROOT, data, self.inventory)
+        for scope in (None, 'All native checks grant full acceptance.'):
+            data = copy.deepcopy(self.data)
+            if scope is None:
+                del data['classification_scope']
+            else:
+                data['classification_scope'] = scope
+            with self.assertRaisesRegex(ValueError, 'unreviewed VM29 coverage claims: classification_scope'):
+                coverage.check(coverage.ROOT, data, self.inventory)
+
+    def test_rebind_cannot_refresh_or_write_over_unreviewed_claims(self):
+        self.data['classification_scope'] = 'Expanded scope.'
+        self.inventory['groups'][0]['obligation'] = 'changed'
+        row = f'group:{self.inventory["groups"][0]["id"]}'
+        with patch.object(coverage, 'read_json', side_effect=[self.data, self.inventory]), \
+             patch.object(coverage, 'write_json') as write:
+            self.assertEqual(coverage.main(['--rebind', row]), 1)
+            write.assert_not_called()
+
     def test_implementation_bytes_alone_keep_described_rust_surfaces_bound(self):
         for source in self.inventory['sources']:
             if source['surface'] and source['surface']['functions']:

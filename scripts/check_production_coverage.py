@@ -12,6 +12,7 @@ import textwrap
 import tomllib
 from check_lean_kernel import lean_code
 from check_verification_inventory import INVENTORY, test_names
+from coverage_claims import check_claims
 from current_metadata import COVERAGE, read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2865,6 +2866,7 @@ def check(root, data=None, inventory=None):
     require({g['id'] for g in data['gates']} == GATES and len(data['gates']) == len(GATES), 'missing transfer gate')
     require(all(g['status'] == 'open' and g['acceptance'].strip() for g in data['gates']),
             'gate closure needs proof/specification review, not a metadata edit')
+    check_claims(data)
     return dict(groups=len(rows), public_boundaries=len(entries),
                 public_source_files=sum(bool(s['surface']) for s in inventory['sources']),
                 constructor_variants=sum(len(e['members']) for e in inventory['enums']),
@@ -2883,7 +2885,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.rebind:
-            write_json(ROOT, COVERAGE, bind_rows(read_json(ROOT, COVERAGE), read_json(ROOT, INVENTORY), args.rebind))
+            data = read_json(ROOT, COVERAGE)
+            check_claims(data)
+            write_json(ROOT, COVERAGE, bind_rows(data, read_json(ROOT, INVENTORY), args.rebind))
         print(json.dumps(check(ROOT), indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as error:

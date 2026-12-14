@@ -175,7 +175,12 @@ below are validation evidence; they are not executable acceptance handles.
 
 The [production coverage check](scripts/check_production_coverage.py) checks
 the complete registered path and native mode inventory and verifies its
-proof-scope and gap records. Live verification replays the proofs of the two
+proof-scope and gap records. [Claim digests](scripts/coverage_claims.py)
+bind each path's `proof_scope` and `gaps`, each group's and boundary's
+`status` and `blocker`, and the overall `classification_scope`. Changing
+these claims requires separate review of the affected evidence. Rebinding
+an inventory surface cannot update the claims. A digest comparison checks
+the text's identity. Live verification replays the proofs of the two
 admitted QS guarantees. The inventory and the Reference disclose the
 remaining QS, PR and RS obligations, as well as the EXACT supplement. The
 canonical terminal placement proof covers the declared closed Raw and target
