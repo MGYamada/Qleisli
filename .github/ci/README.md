@@ -171,7 +171,7 @@ their locked dependencies. Run host-specific validation on each target host.
 
 | Mode | Work |
 | --- | --- |
-| `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, check QPTL and applications |
+| `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, audit QPTL and its application modules with private-axiom regressions |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
 | `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2. The v0.3.1 path uses the compiler package and source archive. |
