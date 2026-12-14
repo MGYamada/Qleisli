@@ -10,6 +10,9 @@ development milestones from the scope of their evidence.
   Point readers to the GitHub releases for the CLI and matching native checker.
   The `qleisli-tooling` library continues on crates.io.
 
+- Document the proposed extension of QIRF coefficients into LLVQM IR 1
+  and the test for descending an operator back to R₃ or R∞ (#1116).
+
 - Add an optional manual GMP relinking exercise for Intel macOS and Ubuntu
   to collect evidence for the v0.3.2 distribution review (#823 D12).
 
