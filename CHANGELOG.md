@@ -11,11 +11,11 @@ development milestones from the scope of their evidence.
   `cargo-deny` audit of every Cargo workspace (advisories, yanked versions,
   licenses and sources), Dependabot version updates for the pinned Actions,
   and the signed tag and draft release order to `CONTRIBUTING.md`.
-- Update `rustix` to 1.1.6 for RUSTSEC-2026-0486, which needs `libc` 0.2.182
-  and `linux-raw-sys` 0.12.0, and `serde`, `serde_core` and `serde_derive`
-  from the yanked 1.0.229 to 1.0.230, in the root and
-  `research/rinf-scalar-gmp` lockfiles. Qleisli calls none of the affected
-  xattr functions. No other dependency changes.
+- Update `serde`, `serde_core` and `serde_derive` from the yanked 1.0.229 to
+  1.0.230 in the root and `research/rinf-scalar-gmp` lockfiles. No other
+  dependency changes. `rustix` stays at 1.1.3, pinned with the qlirgo
+  companion, and the audit ignores RUSTSEC-2026-0486 with that reason. Qleisli
+  calls none of the affected xattr functions.
 
 - Make the weekly adversarial review static. It no longer builds or runs
   Qleisli in its sandbox, so its allowed hosts shrink to the clone and the
