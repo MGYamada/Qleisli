@@ -161,9 +161,15 @@ The binary request starts with `QLR1`, followed by three little-endian 32-bit
 fields for the exact-work budget, product-version byte length and obligation
 selector byte length. The product version and selector are followed by the
 complete inner packet. It carries the edition, scope and original evidence.
-The native checker rechecks that packet under the chosen obligation and
-rejects a budget above 20,000,000. Readout and preparation also retain their
-component-specific visit budgets.
+The native checker rechecks that packet under the chosen obligation.
+The exact-work ceiling is 20,000,000 units, with one exception. Only
+`--qirf-contract` in execution scope (1) may pass the frame check with a
+larger budget, up to 40,000,000. After reading the contract, the checker
+requires a `pure-leaf` with eight-bit domain and codomain for that allowance.
+Root validation still uses at most 20,000,000 units from the same budget.
+See [source evidence](source-evidence.md) for the circuit restrictions.
+`--readout-check` and `--preparation-check` require the budget field to equal
+20,000,000 and retain their own visit budgets.
 
 The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
@@ -188,16 +194,24 @@ The claim and the payload depend on the mode:
 
 | Claim | Obligation selectors | Payload fields, in order |
 | --- | --- | --- |
-| `accepted` | `--qirf-native` | exact work, request-presence flag (`0` or `1`) |
+| `accepted` | `--qirf-native`, `--qirf-r3-check`, `--qirf-r-infty-check` | exact work, request-presence flag (`0` or `1`) |
 | `accepted` | `--qirf-contract`, `--carrier-pure-check`, `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-check`, `--qmatch-source-v5-check` | exact work, the constant flag `1` |
 | `pending` | `--hierarchy-pending`, `--hierarchy-request-pending`, `--hierarchy-control-pending`, `--hierarchy-fourier-pending`, `--instrument-pending`, `--qpe-instrument-pending` | visit count, exact work, then the ordered obligations as counted index lists |
+| `pending` | `--hierarchy-coefficient-check` | coefficient paradigm, profile code, `R_3-inclusion` only for inclusion, then the hierarchy fields for that profile |
+| `equivalent` | `--hierarchy-equivalence-check`, `--hierarchy-instrument-equivalence-check` | coefficient paradigm, exact work |
+| `realization-checked` | `--hierarchy-openqasm-check` | coefficient paradigm, realization profile, exact work, port basis width, gate count, T-gate count |
+| `coefficient-checked` | `--coefficient-check` | coefficient paradigm, then `membership`, `R_3-inclusion` or `phase-computation` |
 | `engineering-checked` | `--engineering-pure-check`, `--engineering-pure-tensor-check`, `--qirf-engineering-instrument-native`, `--engineering-openqasm-check` | exact work |
 | `engineering-checked` | `--engineering-openqasm-gate-check` | exact work, port basis width, gate count, T-gate count |
 | `checked` | `--readout-check`, `--preparation-check` | visit count |
 | `placement-checked` | `--openqasm-placement-check` | exact work, then the reserved, reset, gate, SWAP, T-gate and measurement counts |
 
-The five claims are distinct. `Mode.status` and `payload` in
-`lean-kernel/Protocol/NativeContext.lean` define this table.
+The eight claims are distinct. `Mode.status` and `payload` in
+`lean-kernel/Protocol/NativeContext.lean` define this table. Each hierarchy
+list starts with its length. All hierarchy profiles give the request indices
+first. The inspection profile (`--hierarchy-pending`) ends there. The
+Fourier profile adds Hadamard indices. The other profiles add pair indices,
+followed in the QPE instrument profile by Hadamard indices.
 
 An ordinary error reply contains the header, request identity, `error` and
 one of these rejection codes:
@@ -213,8 +227,22 @@ one of these rejection codes:
 | `clean_workspace`, `dirty_workspace` | A failed workspace restoration equation |
 | `invalid_ir` | Another rejection of the original payload by its checker |
 
-The internal mode `--openqasm-placement-check` has one longer error reply,
-the located form. When this mode rejects a workspace restoration, its reply
+Some rejections carry diagnostic fields after the code. The following
+extensions are exhaustive. Each field occupies one line.
+
+| Mode | Code | Additional fields |
+| --- | --- | --- |
+| `--qmatch-source-v5-check` | `limit` | `exact_work` for an exhausted arithmetic work budget or `exact_capacity` for arithmetic capacity overflow |
+| `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-v5-check` | `decoded_view` | An identity locator for a source evidence mismatch |
+| `--qmatch-source-v5-check` | `contract` | A readout or Meaning locator for the corresponding source refusal |
+| `--openqasm-placement-check` | `clean_workspace`, `dirty_workspace` | A located workspace interval as described below |
+
+A source locator has seven fields. They are `qleisli.source-evidence-locator 1`,
+the typed request, artifact and snapshot SHA-256 digests, the refusal class,
+the obligation and the occurrence. [Source evidence](source-evidence.md)
+specifies the classes and coordinates.
+
+When `--openqasm-placement-check` rejects a workspace restoration, its reply
 can also carry the original Raw workspace interval. After `error` and
 `clean_workspace` or `dirty_workspace`, the located form contains the checked
 edition, the product, the mode, the execution scope, the zero-based Raw start
@@ -223,9 +251,8 @@ same. Its extra fields serve diagnostics only.
 
 Rules:
 
-- An ordinary error reply contains only the header, request identity,
-  `error`, the rejection code and the final newline. It asserts no context that was checked
-  successfully.
+- Without one of the extensions above, the reply ends immediately after the
+  rejection code and its newline. No error reply asserts successful checking.
 - Before a consumer interprets its own bounded payload, it must match the
   edition, the product, the actual mode and the requested scope. It must
   consume that payload fully.

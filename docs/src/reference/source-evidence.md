@@ -102,7 +102,8 @@ the [type capacities](type-model.md#capacities) and
 Dense exact profiles keep the six-bit baseline and the narrower limits of
 individual checks. Gate B qualified seven-bit exact pure leaves. Gate C added
 qualifying eight-bit pure-leaf requests. The matrix reader admits dimensions of
-up to 256. A qualifying square eight-bit pure-leaf request can use 40,000,000
+up to 256. A qualifying square eight-bit pure-leaf request in execution
+scope under `--qirf-contract` can use 40,000,000
 shared exact-work units. That allowance requires one full-width circuit and
 an unchanged output order. Observing
 contract reconstruction has a seven-quantum-bit limit. Exact sectors, computed
@@ -158,6 +159,8 @@ version-5 source context disagrees with a well-framed view, Lean adds a
 locator to the existing `decoded_view` refusal. The ordinary reply digest
 identifies the complete QLR1 request. The locator identifies the
 `invalid_evidence` class and the `identity` obligation at the request level.
+Its occurrence field is `-`. The [native reply](execution-view.md#the-native-reply)
+defines the seven fields shared by the source locators.
 
 The extension carries SHA-256 digests of the original typed request, QIRF
 artifact and source table. The source table digest starts with
@@ -180,6 +183,14 @@ A row with no candidate reports `missing_evidence`, and a row with unusable
 candidates reports `invalid_evidence`. Rust keeps the diagnostic if the supplied
 source span cannot be corroborated. The version-5 reply ceiling is 402 bytes,
 including the common header and full request digest.
+
+An unsupported version-5 readout can also carry a locator after `contract`.
+Its class is `unsupported_source`, its obligation is `readout` and its final
+field is `sourceRow:startByte:endByte` with a half-open UTF-8 byte range.
+The Meaning locator uses `meaning` and prefixes that field with the queue
+row and a colon. For version-5 arithmetic refusals, `limit` can instead
+carry one detail line, `exact_work` for budget exhaustion or
+`exact_capacity` for arithmetic capacity overflow.
 
 The version-5 transport regression starts from an accepted Qmatch case and adds
 an uncovered `checked_op` in an unused original declaration. Rust invokes Lean
