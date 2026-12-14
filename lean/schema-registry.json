@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "33e96b68c3413a1bf9869d8edde8a4a2892574b54cef415dfd6e8577f27df144",
+    "sha256": "f3408e56ca30e63bfd8dfe043040455a6d5fe8a45319235af2d0ee6a21fc24bc",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -458,7 +458,7 @@
       "lean-kernel/Protocol/ExecutionView/QmatchV5.lean": "35041e962579ad4baf5b108dd047ef4c2e2eb04f46198e485b6bbf0f2188ee13",
       "lean-kernel/Protocol/ExecutionView/StructuralComputed.lean": "7205e0c2a280b344e0c5baf73a0ed7b8640b76044a8f90aee0d12db57cd7fc57",
       "lean-kernel/Protocol/ExecutionView.lean": "73667b112801aa8f48317f8d358721bdcc2a1266ad6b3d2007f0122e05a208c6",
-      "lean-kernel/Protocol/FiniteCodec.lean": "c777ada8f9812d566742bc4d6e56cf5a5a37051f9387ea0f1dfaf7fdbaa1b90e",
+      "lean-kernel/Protocol/FiniteCodec.lean": "3d3dff7d4d3c5c42fb3eb36343901115e25a159de5e37424eefb876ef80bc084",
       "lean-kernel/Protocol/Hierarchical.lean": "e4c796a0ffa5d5d32812d435a58bf50b0e87ae4481387df78d283ed21a395f1f",
       "lean-kernel/Protocol/HierarchicalFinite.lean": "196525184ca6f6ed6dd23ce014bf009fb4d4a85123768a8513ae4751737eda1e",
       "lean-kernel/Protocol/InstrumentContract.lean": "f04dc1ed0a7ea2ad1922a3db3250e08511e30594eeed5b821099cdf0cdc54f5b",

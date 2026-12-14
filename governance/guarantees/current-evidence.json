@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.35.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "33e96b68c3413a1bf9869d8edde8a4a2892574b54cef415dfd6e8577f27df144",
+      "sha256": "f3408e56ca30e63bfd8dfe043040455a6d5fe8a45319235af2d0ee6a21fc24bc",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -471,7 +471,7 @@
         "lean-kernel/Protocol/ExecutionView/QmatchV5.lean": "35041e962579ad4baf5b108dd047ef4c2e2eb04f46198e485b6bbf0f2188ee13",
         "lean-kernel/Protocol/ExecutionView/StructuralComputed.lean": "7205e0c2a280b344e0c5baf73a0ed7b8640b76044a8f90aee0d12db57cd7fc57",
         "lean-kernel/Protocol/ExecutionView.lean": "73667b112801aa8f48317f8d358721bdcc2a1266ad6b3d2007f0122e05a208c6",
-        "lean-kernel/Protocol/FiniteCodec.lean": "c777ada8f9812d566742bc4d6e56cf5a5a37051f9387ea0f1dfaf7fdbaa1b90e",
+        "lean-kernel/Protocol/FiniteCodec.lean": "3d3dff7d4d3c5c42fb3eb36343901115e25a159de5e37424eefb876ef80bc084",
         "lean-kernel/Protocol/Hierarchical.lean": "e4c796a0ffa5d5d32812d435a58bf50b0e87ae4481387df78d283ed21a395f1f",
         "lean-kernel/Protocol/HierarchicalFinite.lean": "196525184ca6f6ed6dd23ce014bf009fb4d4a85123768a8513ae4751737eda1e",
         "lean-kernel/Protocol/InstrumentContract.lean": "f04dc1ed0a7ea2ad1922a3db3250e08511e30594eeed5b821099cdf0cdc54f5b",
@@ -1158,12 +1158,12 @@
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "04ad0aea4587db3e2f408a70b0d0b4eb08f6c3063d54f6375bcdc29d91200500",
+      "lean/schema-registry.json": "d28962f64d4d9e92a7d2f192a9f77c0953232d3c8fe8fa07974ed0dbcea38bbf",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "ac0598f18880c4b238cb82f2241cea31bce124f4a7358bf4329b25e75f94dddf"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "8ba7bf6fba10959780d4168ed0e5214e262706a70967186f0b68c13805db1b81"
     },
     "commands": [
       {
@@ -1176,7 +1176,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 4.84,
+        "seconds": 11.107069417019375,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1190,7 +1190,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 58.538,
+        "seconds": 59.40120045898948,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1233,7 +1233,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 8.772229792026337,
+      "seconds": 4.254754209076054,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1249,7 +1249,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtractLean435.lean",
       "sha256": "4800a4c66ebd2050f8b126d6d1f3709656f925fa45bf6e36a1ffa8828d0e55ad"
     },
-    "source_revision_sha256": "33e96b68c3413a1bf9869d8edde8a4a2892574b54cef415dfd6e8577f27df144",
+    "source_revision_sha256": "f3408e56ca30e63bfd8dfe043040455a6d5fe8a45319235af2d0ee6a21fc24bc",
     "command": {
       "argv": [
         "lake",
@@ -1264,8 +1264,8 @@
     "stdout": {
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/current-expressions.json.xz",
       "compression": "xz",
-      "sha256": "4c2d7db07265060d421c9ed214f7ad1b6dad080e8f2d9e9723599569010fd836",
-      "uncompressed_sha256": "6b0b661519cb4c7b98bf2f2480422d87d7b0acd6d750c54da6349ef23d92472c"
+      "sha256": "77b2d0db9a454c7f735f1bb35d5ea2b91a39cd6fbf2e83c6fbe0d4a9f5209896",
+      "uncompressed_sha256": "5da17b86ac8959382ff0c97bde2e433d3e38d6f761debf8fcf3dec733837c3b1"
     },
     "stderr": {
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/empty.stderr.txt",
