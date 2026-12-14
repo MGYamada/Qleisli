@@ -6,9 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
-- Let the weekly adversarial review build the pinned GMP 6.3.0 as CI does.
-  Allow its two source origins, which the run of 2026-12-14 reported as
-  blocked, and set the GMP prefix and receipt before `cargo build`.
+- Make the weekly adversarial review static. It no longer builds or runs
+  Qleisli in its sandbox, so its allowed hosts shrink to the clone and the
+  Issue titles. The pinned GMP build, which the run of 2026-12-14 could not
+  fetch, and its source checks stay in the required CI jobs. High and medium
+  items go to a "Security-sensitive leads" section for the maintainer, without
+  an exploit or input file, instead of the Issue-form findings.
 
 - Announce the end of crates.io releases for the `qleisli` CLI after v0.3.1.
   Point readers to the GitHub releases for the CLI and matching native checker.

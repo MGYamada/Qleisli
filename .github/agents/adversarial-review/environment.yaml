@@ -1,17 +1,15 @@
 # Deny-by-default egress. The sandbox holds no credentials: the repository is
 # public and is cloned anonymously, so there is no token or vault.
 #
-# One run at v0.3.0 cloned, installed elan and Lean 4.30.0, and fetched the
-# locked Cargo dependencies with this list. The sandbox ships Rust, so no
-# rustup host is listed. api.github.com answers anonymous requests, but the
-# sandbox shares its egress addresses and most requests are rate-limited, so
-# the agent retries in the background. PyPI is not reachable. Add a host only
-# when a run reports it as blocked; do not switch to unrestricted.
-#
-# The run of 2026-12-14 reported ftp.gnu.org and mirrors.kernel.org as blocked.
-# From v0.3.2 `cargo build --locked` needs the pinned GMP 6.3.0 build, and
-# scripts/build_pinned_gmp.py fetches its source from the two origins in
-# packaging/baselines.toml. Both serve the tarball without a redirect.
+# The review is static (see agent.md), so the list holds only the clone and
+# the Issue titles. api.github.com answers anonymous requests, but the sandbox
+# shares its egress addresses and most requests are rate-limited, so the agent
+# retries in the background. The list used to hold the elan, Lean and
+# crates.io hosts for building the checker, and the run of 2026-12-14 also
+# needed ftp.gnu.org and mirrors.kernel.org for the pinned GMP. Those builds
+# stay in CI's required jobs, which check the GMP source's URL, size and
+# SHA-256 against packaging/baselines.toml. Do not add a host for building or
+# running the project, and do not switch to unrestricted.
 name: qleisli-adversarial-review
 config:
   type: cloud
@@ -24,16 +22,3 @@ config:
       - github.com
       - codeload.github.com
       - api.github.com
-      # elan and the pinned Lean toolchain
-      - raw.githubusercontent.com
-      - objects.githubusercontent.com
-      - release-assets.githubusercontent.com
-      - release.lean-lang.org
-      - releases.lean-lang.org
-      # The locked Cargo dependencies
-      - crates.io
-      - index.crates.io
-      - static.crates.io
-      # The pinned GMP source, in the order of packaging/baselines.toml
-      - ftp.gnu.org
-      - mirrors.kernel.org
