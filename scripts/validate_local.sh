@@ -105,6 +105,7 @@ rust() {
     group "rust-$profile"
     group "rust-$profile-lint-research"
   done
+  python3 scripts/check_tooling_phase.py --commit "$head"
   cargo +1.99.1 build --locked --bin qleisli
   group source-contracts --compiler target/debug/qleisli
   group source-semantics --compiler target/debug/qleisli

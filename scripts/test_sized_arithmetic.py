@@ -10,7 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
+from run_kernel_tests import run_selected
 import tempfile
 
 from current_source_fixtures import current_source_file
@@ -176,7 +176,7 @@ def main():
             (directory/f'{name}.json').write_text(text(artifact))
         (directory/'cases.txt').write_text(''.join(name+'|'+('contract' if name == 'false-finite-x' else 'ok')+'\n' for name in artifacts))
         command = ['cargo','test','--test','sized_corpus','inspect_source_produced_corpus','--','--ignored','--nocapture']
-        run = subprocess.run(command,cwd=ROOT,text=True,capture_output=True,env=os.environ | {
+        run = run_selected(command,cwd=ROOT,text=True,capture_output=True,env=os.environ | {
             'QLEISLI_SIZED_CORPUS':str(directory),'QLEISLI_HIERARCHY_KERNEL':str(kernel)})
         report.update(command=command,exit_code=run.returncode,stdout=run.stdout,stderr=run.stderr)
         report['native'] = [line.split('|')[1:] for line in run.stdout.splitlines() if line.startswith('CORPUS|')]

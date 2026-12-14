@@ -10,7 +10,7 @@ import json
 import os
 from pathlib import Path
 import struct
-import subprocess
+from run_kernel_tests import run_selected
 from native_packet import run_verification, envelope, parse_reply
 import sys
 import tempfile
@@ -252,7 +252,7 @@ def main():
         directory=Path(temp);count=host_cases(directory)
         env=os.environ.copy();env['QLEISLI_HIERARCHY_KERNEL']=str(kernel);env['QLEISLI_FOURIER_FIXTURES']=str(directory)
         command=['cargo','test','--test','qft_hierarchy','native_fourier_request_faults','--','--ignored','--nocapture']
-        run=subprocess.run(command,cwd=ROOT,env=env,capture_output=True,text=True,timeout=120)
+        run=run_selected(command,cwd=ROOT,env=env,capture_output=True,text=True,timeout=120)
     record=dict(format='qleisli.fourier-host-validation',version=1,status='passed' if run.returncode==0 else 'failed',
                 binary_cases=len(cases),host_cases=count,results=results,seconds=round(time.monotonic()-start,3),
                 binary_sha256=hashlib.sha256(kernel.read_bytes()).hexdigest(),argv=command,exit_code=run.returncode,

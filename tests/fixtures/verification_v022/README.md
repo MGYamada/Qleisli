@@ -16,6 +16,12 @@ path/hash mentions remain byte-identical. The prior views remain in Git: gzip at
 [871b1e47](https://github.com/MGYamada/Qleisli/tree/871b1e479b6e8dd08baf0af724fa7da0421e6775/tests/fixtures/verification_v022)
 and XZ at [f5a9268f](https://github.com/MGYamada/Qleisli/tree/f5a9268fa392af651c817b0ae321813a6d51c4fc/tests/fixtures/verification_v022).
 
+The test-selection check (#1178) updates the current comparison script
+pins for the instrument host, sized QFT, sized QPE readout and VM-22 baseline.
+A successful Cargo invocation also needs a positive test count. Their commands,
+timeouts, cases, original bytes, expected results and historical logs are
+unchanged.
+
 The baseline timeout-diagnostic repair refreshes only the current
 `scripts/test_verification_baseline.py` comparison-source pin. Its invocation
 helper now retains bounded stdout/stderr before re-raising a timeout. Independent

@@ -11,7 +11,7 @@ import math
 import os
 from pathlib import Path
 from current_source_fixtures import current_source_file
-import subprocess
+from run_kernel_tests import run_selected
 import tempfile
 
 from compile_sized_corpus import Circuit, Operation, Producer, SourceError, adjoint_artifact, compile_source, port, text
@@ -232,7 +232,7 @@ def main():
         (directory/'cases.txt').write_text(''.join(
             f'{key}|request-{bindings[key][0]}.json|{bindings[key][1]}\n' if key in bindings else f'{key}||\n'
             for key in artifacts))
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120,
+        result = run_selected(command, cwd=ROOT, capture_output=True, text=True, timeout=120,
             env=os.environ | dict(QLEISLI_HIERARCHY_KERNEL=str(kernel), QLEISLI_SIZED_QFT=tmp))
     report = dict(format='qleisli.sized-qft-experiment', version=1, status='error', command=command,
         scope='small-system' if args.small else 'historical-full-width-selection',

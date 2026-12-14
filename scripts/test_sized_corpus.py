@@ -12,7 +12,7 @@ import math
 import os
 from pathlib import Path
 import re
-import subprocess
+from run_kernel_tests import run_selected
 import tempfile
 
 from current_source_fixtures import current_source_file
@@ -255,7 +255,7 @@ def main():
         for key, artifact in artifacts.items():
             (directory/f'{key}.json').write_text(text(artifact))
         (directory/'cases.txt').write_text(''.join(f'{k}|{v}\n' for k, v in expected_native.items()))
-        result = subprocess.run(['cargo', 'test', '--test', 'sized_corpus', 'inspect_source_produced_corpus', '--', '--ignored', '--nocapture'],
+        result = run_selected(['cargo', 'test', '--test', 'sized_corpus', 'inspect_source_produced_corpus', '--', '--ignored', '--nocapture'],
             cwd=ROOT, env=os.environ | dict(QLEISLI_HIERARCHY_KERNEL=str(kernel), QLEISLI_SIZED_CORPUS=tmp),
             capture_output=True, text=True, timeout=120)
     rows = [line.split('|')[1:] for line in result.stdout.splitlines() if line.startswith('CORPUS|')]

@@ -262,7 +262,7 @@
       "evidence": ["tests/hierarchical_host.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "d975c564c91c1986ff4c1267c3176a4dd625f20890fc7c0bcaffd28acb36ab82"
+      "surface_sha256": "396e3b372f8d53b0e90e868e3c04f63aa37585674e747a65f68ea5b344692792"
     },
     {
       "id": "hierarchical-execution",

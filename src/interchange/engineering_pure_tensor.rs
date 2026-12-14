@@ -106,8 +106,8 @@ struct Decision {
 /// ```
 /// ```compile_fail
 /// use qleisli::interchange::engineering_pure_tensor::EngineeringPureTensorReport;
-/// fn deserialize_success() -> EngineeringPureTensorReport {
-///     EngineeringPureTensorReport { exact_work: 0 }
+/// fn rewrite_work(original: EngineeringPureTensorReport) -> EngineeringPureTensorReport {
+///     EngineeringPureTensorReport { exact_work: 0, ..original }
 /// }
 /// ```
 #[derive(Debug)]

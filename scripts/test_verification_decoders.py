@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from run_kernel_tests import require_passed
 import test_lean_observation as observing
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -173,6 +174,8 @@ def run_command(command, cwd, log, env=None):
     result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=240)
     log.append(dict(command=command, exit_code=result.returncode, stdout=result.stdout, stderr=result.stderr))
     assert result.returncode == 0, log[-1]
+    if command[:2] == ['cargo', 'test']:
+        require_passed(result.stdout.splitlines(), command)
     return result
 
 

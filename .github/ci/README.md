@@ -216,6 +216,20 @@ which requires an executable selection and rejects conditional native skips or
 an empty test run. Dedicated generated-fixture/Python-oracle tests and deferred
 stress tests retain their separate schedules and explicit ignore reasons.
 
+Every name-filtered Rust invocation must also report a positive libtest pass
+count. The macOS source filter uses `scripts/run_selected_tests.py`. Dedicated
+Fourier, instrument, sized and decoder schedules check their own captured
+output. Native comparisons check each direct Cargo test separately and
+require its count in the command record. A successful exit, ignored tests or
+a previous command's output cannot satisfy an empty selection.
+
+The local `rust` stage of `full` runs `scripts/check_tooling_phase.py` on a
+fresh copy of the exact commit's GMP-free support crate. Cargo selects the
+library harness explicitly and runs the support-only structural phase test
+by its full name. Repository fixtures are available only for that temporary
+build. Published source contents and the root compiler's GMP selection do
+not change.
+
 PRs with **100,000 or more added plus deleted text lines** are forbidden. The
 human-authorized exception is only the existing `MGYamada/Qleisli#307`; it does
 not cover later PRs, branches or repositories. `scripts/check_pr_size.py` counts

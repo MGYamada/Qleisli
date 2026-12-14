@@ -536,6 +536,38 @@ class NativeCI(unittest.TestCase):
             report = dict(binding={"head": "a"}, manifest_sha256="hash", tasks=results)
             return tasks, report
 
+    def test_each_cargo_selection_needs_its_own_positive_count(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cargo = root / "cargo"
+            cargo.write_text(
+                '#!/bin/sh\n'
+                'case "$*" in *no_match*) n=0 ;; *) n=1 ;; esac\n'
+                'echo "test result: ok. $n passed; 0 failed; 0 ignored; 0 measured; 2 filtered out;"\n'
+            )
+            cargo.chmod(0o755)
+            prefix = [str(cargo), "+1.99.1", "test", "--doc"]
+            task = dict(id="filtered", name="filtered", commands=[prefix + ["good"], prefix + ["no_match"]])
+            result = run_native_ci.run_task(task, root, root / "empty", 5, execution_environment())
+            self.assertEqual(result["status"], "failed")
+            self.assertIn("no Rust tests passed", result["error"])
+            self.assertEqual(result["commands"][0]["tests_passed"], 1)
+            self.assertEqual(result["commands"][1]["exit_code"], 0)
+            self.assertEqual(result["commands"][1]["status"], "failed")
+
+            task["commands"].pop()
+            result = run_native_ci.run_task(task, root, root / "positive", 5, execution_environment())
+            report = dict(binding={}, manifest_sha256="hash", tasks=[result])
+            verify_coverage(report, [task], {}, "hash")
+            command = result["commands"][0]
+            for count in (0, -1, True, "1", None):
+                command["tests_passed"] = count
+                with self.assertRaisesRegex(ValueError, "missing positive test count"):
+                    verify_coverage(report, [task], {}, "hash")
+            del command["tests_passed"]
+            with self.assertRaisesRegex(ValueError, "missing positive test count"):
+                verify_coverage(report, [task], {}, "hash")
+
     def test_parallel_tasks_have_isolated_records_and_complete_coverage(self):
         command = [sys.executable, "-c", "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('independent')", "{record}"]
         tasks, report = self.run_tasks([[command], [command, command]])

@@ -10,7 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
+from run_kernel_tests import run_selected
 import tempfile
 
 from compile_sized_corpus import Producer, Quantum, text, wires
@@ -104,7 +104,7 @@ def main():
             (directory/f'{name}.json').write_text(text(graph))
         (directory/'cases.txt').write_text(''.join(f'{name}|ok\n' for name in entries))
         command = ['cargo', 'test', '--test', 'sized_corpus', 'inspect_source_produced_corpus', '--', '--ignored', '--nocapture']
-        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=240,
+        run = run_selected(command, cwd=ROOT, capture_output=True, text=True, timeout=240,
             env=os.environ | {'QLEISLI_HIERARCHY_KERNEL': str(kernel), 'QLEISLI_SIZED_CORPUS': str(directory)})
         assert run.returncode == 0, run.stdout + run.stderr
     source = PRELUDE + ROUTES
