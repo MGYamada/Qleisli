@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 262" role="img" aria-labelledby="title desc">
+  <title id="title">Two Grover steps for one marked pair out of four</title>
+  <desc id="desc">The arrow rotates 60 degrees per step. The marked component is the height. Its square gives success probabilities of one quarter, one and one quarter.</desc>
+  <defs>
+    <g id="axes" fill="none">
+      <path d="M-95 0 A95 95 0 0 1 95 0" stroke="#becddd" stroke-width="1.5"/>
+      <path d="M-105 0 H105 M0 7 V-110" stroke="#637a8e" stroke-width="1.5"/>
+      <path d="M-5 -47.5 H5 M-5 -95 H5" stroke="#637a8e" stroke-width="1.5"/>
+    </g>
+    <g id="state" fill="#1554a1">
+      <path d="M0 0 H83" stroke="#1554a1" stroke-width="4"/>
+      <path d="M95 0 L80 -6 L80 6Z"/>
+      <circle r="3"/>
+    </g>
+    <g id="height" stroke="#ad431e" stroke-width="2.5" stroke-dasharray="5 3">
+      <path d="M0 -47.5 H82.272"/>
+    </g>
+  </defs>
+  <rect width="750" height="262" rx="12" fill="#f6f9fc"/>
+  <path d="M250 18 V217 M500 18 V217" stroke="#cbd8e4"/>
+  <g fill="#182f49" font-family="system-ui, sans-serif" font-size="17" text-anchor="middle">
+    <g font-weight="600">
+      <text x="125" y="29">Start · 30°</text>
+      <text x="375" y="29">One step · 90°</text>
+      <text x="625" y="29">Two steps · 150°</text>
+    </g>
+    <g transform="translate(125 158)">
+      <use href="#axes"/>
+      <use href="#height"/>
+      <use href="#state" transform="rotate(-30)"/>
+      <text x="-21" y="-42" fill="#ad431e">½</text>
+      <text y="48">P(11) = ¼</text>
+    </g>
+    <g transform="translate(375 158)">
+      <use href="#axes"/>
+      <use href="#state" transform="rotate(-90)"/>
+      <text x="-17" y="-82" fill="#ad431e">1</text>
+      <text y="48">P(11) = 1</text>
+    </g>
+    <g transform="translate(625 158)">
+      <use href="#axes"/>
+      <use href="#height" transform="scale(-1 1)"/>
+      <use href="#state" transform="rotate(-150)"/>
+      <text x="21" y="-42" fill="#ad431e">½</text>
+      <text y="48">P(11) = ¼</text>
+    </g>
+    <text x="375" y="242" fill="#42586d" font-size="16">Unmarked component along the horizontal · Marked component along the vertical</text>
+  </g>
+</svg>

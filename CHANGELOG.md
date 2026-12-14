@@ -6,6 +6,17 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Extend the Intermediate lessons from Shor to amplitude estimation.
+  Vary phase precision, trace two Grover steps, count marked pairs and
+  check two estimated probabilities against direct measurements.
+
+- Build up to Shor's algorithm in the book (#1109). Three Beginner
+  lessons introduce register access, static loops and phase rotations.
+  Intermediate covers a textbook QFT and phase estimation, followed by
+  separate lessons on factoring 15 and 21. Check the three-qubit lesson
+  and the standard QFT against the same exact Fourier matrix, including
+  phase and axis order.
+
 - Add `SECURITY.md`, with private reporting through GitHub and a scope that
   points to the existing contracts without adopting a guarantee. Add a weekly
   `cargo-deny` audit of every Cargo workspace (advisories, yanked versions,

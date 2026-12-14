@@ -1,0 +1,10 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/book-counting-v032/attempt-01/count"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-14T14:59:02.233983+00:00",
+  "transcript": "10: 5.000000000000e-1\n11: 5.000000000000e-1\n"
+}
