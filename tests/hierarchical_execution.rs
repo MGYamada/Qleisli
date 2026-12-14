@@ -48,7 +48,7 @@ fn compare(actual: &[[f64; 2]], expected: &[[f64; 2]]) -> f64 {
 #[test]
 fn frozen_finite_leaf_executes_through_its_actual_definition_index() {
     let artifact = include_bytes!("fixtures/rinf_scalar/hierarchy/h.qirh");
-    let request = include_bytes!("fixtures/verification_v022/hierarchy/h.request.json");
+    let request = include_bytes!("fixtures/rinf_scalar/hierarchy/h.request.json");
     let checked = kernel().check_against(artifact, request).unwrap();
     let limits = ExecutionLimits {
         max_amplitudes: 8,
