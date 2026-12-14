@@ -18,7 +18,10 @@ identity only. The existing proof and route checks still apply.
 Each coverage row binds its own `surface_sha256` (format version 3). A group
 row binds its VM22 group record and, for that group, each source's path and
 Rust public surface, its constructors, and the capacities whose source it
-holds. The row also binds the full source digest when VM22 has no Rust public
+holds. The [Rust scanner scope](../../../.github/ci/README.md) includes
+explicit trait impl headers, public fields, re-exports, static and constant
+signatures, and qualified functions. It does not expand macros.
+The row also binds the full source digest when VM22 has no Rust public
 function signatures for the file. This accounts for Lean, Python, QLI and
 other interfaces outside the signature scanner. The VM22 re-pin still binds
 all implementation bytes. A boundary row binds its VM22 boundary record.

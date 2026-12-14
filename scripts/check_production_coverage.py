@@ -2672,9 +2672,11 @@ def surface_bindings(inventory):
 
     A group row binds its VM22 group record, its sources, its constructors and
     the capacities whose source it holds. Each source binds its path and Rust
-    public surface, plus its full digest when the inventory cannot describe
-    its interface with Rust function signatures. A boundary row binds its VM22
-    boundary record.
+    public surface (named declarations, function signatures and qualifiers,
+    explicit trait impl headers, public fields, re-exports, static/constant
+    signatures and capacity constants). Sources without inventoried Rust
+    function signatures also bind their full digest. A boundary row binds
+    its VM22 boundary record.
     """
     groups = {group['id']: dict(group=group, sources=[], constructors=[], capacities=[])
               for group in inventory['groups']}

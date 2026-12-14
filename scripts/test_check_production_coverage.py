@@ -797,6 +797,31 @@ class ProductionCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'per row'):
             coverage.check(coverage.ROOT, self.data, self.inventory)
 
+    def test_extended_rust_items_unbind_only_the_owning_group_after_source_repin(self):
+        from check_verification_inventory import public_surface
+
+        rust = next(row for row in self.inventory['sources'] if row['path'] == 'src/interchange/native.rs')
+        before = 'pub struct S { n: u8 } pub fn checked() {}'
+        rust['surface'] = public_surface(before)
+        bind_all(self.data, self.inventory)
+        row = 'group:' + rust['group']
+        rust['sha256'] = 'a' * 64
+        self.assertEqual(coverage.stale_rows(self.data, self.inventory), [])
+        for change in (
+            before.replace('n: u8', 'pub n: u8'),
+            before + ' impl Default for S {}',
+            before + ' impl From<u8> for S {}',
+            before + ' pub use inner::Handle;',
+            before + ' pub const LEVEL: u8 = 3;',
+            before + ' pub static EMPTY: u8 = 0;',
+            before.replace('pub fn', 'pub unsafe fn'),
+            before.replace('pub fn', 'pub async fn'),
+            before.replace('pub fn', 'pub extern "C" fn'),
+        ):
+            with self.subTest(change=change):
+                rust['surface'] = public_surface(change)
+                self.assertEqual(coverage.stale_rows(self.data, self.inventory), [row])
+
     def test_an_undescribed_interface_is_bound_to_its_source_digest(self):
         for suffix in ('.lean', '.py', '.qli', '.rs'):
             inventory = copy.deepcopy(self.inventory)

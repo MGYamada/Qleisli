@@ -24,7 +24,9 @@ development milestones from the scope of their evidence.
   #1189, #1190, #1198).
 - Check each VM29 path's proof scope and gaps, group and boundary
   statuses and blockers, and the overall classification scope against
-  separate review records (#1196).
+  separate review records (#1196). Include explicit Rust trait impl headers,
+  public fields, re-exports, qualified functions, statics and constants in
+  inventory surface reviews (#1199).
 - Check retained Pages manifests against registered digests and require
   an approved GMP review after digest refreshes. Build GMP and the paired
   tools with explicit inputs. Compare the locked dependency graphs in CI

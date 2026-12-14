@@ -398,10 +398,22 @@ source rows on one line and sorted by path, and both inventory `pinned_files`
 tables sorted by key. Readers refuse any other bytes, more than 16 MiB, links
 and retired `.json.gz`/`.json.xz` siblings; `python3 scripts/current_metadata.py
 --write` rewrites a hand edit canonically. Inventory re-pins of rows at least
-one line apart merge in Git. Each coverage row binds only the public structure
-it reviews (`check_production_coverage.py --rebind ROW`), so an implementation
-edit changes no coverage row, and two changes conflict there only when both
-change the structure of the same row.
+one line apart merge in Git. Each VM29 surface binding covers one group or
+boundary (`check_production_coverage.py --rebind ROW`). Claim review is
+separate from structural review.
+
+For Rust files with an inventoried public function, the group binds named
+public declarations, signatures including `const`, `async`, `unsafe` and
+`extern` qualifiers, explicit trait impl headers, public named and tuple
+fields on public structs and unions, `pub use` trees, public static and
+constant signatures, and the existing `MAX_` and `DEFAULT_` capacity records.
+The scanner records written syntax without resolving imports, evaluating
+configuration or expanding macros. It masks comments and literals, including
+ABI string contents. VM22 alone pins changes confined to function bodies,
+other initializers, restricted fields, attributes and details outside that
+syntax in these files. Constructor and capacity records still apply.
+Files without an inventoried public function also bind their entire source
+digest in VM29.
 Only these two views are text: the other compressed fixtures stay compressed
 under the fixture budget.
 Immutable-Git reference inspection reads the exact selected blob. It refuses
