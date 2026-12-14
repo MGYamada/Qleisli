@@ -33,6 +33,13 @@ scheduled source audit has 20 minutes.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
+The separate [dependency audit](../workflows/audit.yml) runs `cargo-deny` on
+every Cargo workspace that has its own lockfile. It runs weekly, on pushes to
+`main` and pull requests that change a Cargo manifest, a lockfile or
+`deny.toml`, and on manual runs. It checks advisories, yanked versions,
+licenses and sources against the root `deny.toml`, allows 15 minutes per
+workspace, and is not a required check.
+
 For a manual PR check set `completion_pr` to bind the checkout to the PR head.
 For other manual comparisons use `release_base` with the full reviewed commit.
 Normal PRs use their event base and pushes use the previous commit when available
