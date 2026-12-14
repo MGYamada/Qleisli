@@ -4,6 +4,8 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
+from contextlib import redirect_stderr
+import io
 import json
 from pathlib import Path
 import shutil
@@ -81,16 +83,21 @@ class Boundary(unittest.TestCase):
         boundary.write(self.root)
         self.assertEqual(json.loads(path.read_text())["status"], "approved")
         self.edit(boundary.SHIM, "return strcmp(gmp_version", "return 0 == 0 && strcmp(gmp_version")
-        boundary.write(self.root)
+        with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit) as failure:
+            boundary.main(["--write-digests"], root=self.root)
+        self.assertEqual(failure.exception.code, 1)
+        self.assertIn("must be approved with a named reviewer", error.getvalue())
         review = json.loads(path.read_text())
         self.assertEqual((review["status"], review["reviewer"]), ("pending", None))
-        self.assertEqual(self.problems(), "")
+        self.assertEqual(review["files"][boundary.SHIM], boundary.digest(self.root / boundary.SHIM))
+        self.assertIn("must be approved with a named reviewer", self.problems())
+        self.assertNotIn("changed since its review record", self.problems())
 
     def test_an_approval_needs_a_named_reviewer(self):
         path = self.root / boundary.REVIEW
         review = json.loads(path.read_text())
-        # Independent of the recorded review: an approval names its reviewer, a pending record names none.
-        for status, reviewer in (("approved", None), ("approved", ""), ("pending", "A. Reviewer")):
+        for status, reviewer in (("approved", None), ("approved", ""), ("approved", " \t"),
+                                 ("approved", True), ("pending", None), ("pending", "A. Reviewer")):
             with self.subTest(status=status, reviewer=reviewer):
                 review.update(status=status, reviewer=reviewer)
                 path.write_text(json.dumps(review))

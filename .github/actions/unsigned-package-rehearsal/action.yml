@@ -111,9 +111,7 @@ runs:
           --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
           python3 scripts/rehearse_linux_package.py --online-netns "$online_netns" \
           --source-root "$GITHUB_WORKSPACE" --payload "$stage" --output-directory "$work/output" \
-          --policy "$baseline" --policy-sha256 "$(sha256sum "$baseline" | cut -d ' ' -f 1)" \
-          --cli-sha256 "$(sha256sum "$stage/bin/qleisli" | cut -d ' ' -f 1)" \
-          --checker-sha256 "$(sha256sum "$stage/bin/qleisli-kernel" | cut -d ' ' -f 1)" \
+          --policy "$baseline" --development-pair "$work/evidence/paired-native-build.json" \
           --wide-phase > "$work/evidence/rehearsal.json"
 
     - name: Verify the macOS installer from its extracted payload

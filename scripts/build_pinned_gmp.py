@@ -29,8 +29,12 @@ RECEIPT = "qleisli.gmp-build"
 SHA = re.compile(r"[0-9a-f]{64}")
 DARWIN_TARGETS = {"arm64": "aarch64-apple-darwin", "x86_64": "x86_64-apple-darwin"}
 LINUX_TARGET = "x86_64-unknown-linux-gnu"
-# Variables that would change what GMP's configure selects or how it compiles.
-AMBIENT = ("CC", "CFLAGS", "CPPFLAGS", "LDFLAGS", "LIBS", "ABI", "MPN_PATH", "CC_FOR_BUILD", "CONFIG_SITE")
+# Pass only the host search and working paths. Diagnose common configure,
+# make and tool overrides explicitly, and drop all other unlisted variables.
+HOST_PATHS = ("PATH", "HOME", "TMPDIR")
+AMBIENT = ("CC", "CFLAGS", "CPPFLAGS", "LDFLAGS", "LIBS", "ABI", "MPN_PATH", "CC_FOR_BUILD", "CONFIG_SITE",
+           "MAKE", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKEFILES", "AR", "ARFLAGS", "RANLIB", "NM", "M4",
+           "CPP", "AS", "LD")
 FAILED_TESTS = ("FAIL", "XPASS", "ERROR")
 
 
@@ -130,14 +134,12 @@ def fetch_source(work, gmp):
 def build_environment(entry, base):
     present = sorted(name for name in AMBIENT if base.get(name))
     require(not present, f"unset {', '.join(present)}: the reviewed table fixes the GMP configuration")
-    environment = {name: value for name, value in base.items() if name not in AMBIENT}
+    environment = {name: base[name] for name in HOST_PATHS if name in base}
     environment.update(LC_ALL="C", ZERO_AR_DATE="1")
     if "minimum_macos" in entry:
         require(base.get("MACOSX_DEPLOYMENT_TARGET") in (None, "", entry["minimum_macos"]),
                 "MACOSX_DEPLOYMENT_TARGET differs from the reviewed baseline")
         environment["MACOSX_DEPLOYMENT_TARGET"] = entry["minimum_macos"]
-    else:
-        environment.pop("MACOSX_DEPLOYMENT_TARGET", None)
     return environment
 
 
@@ -182,15 +184,15 @@ def parse_check_log(text):
     return totals
 
 
-def archive_members(library):
-    names = output(["ar", "t", str(library)]).splitlines()
+def archive_members(library, environment):
+    names = output(["ar", "t", str(library)], env=environment).splitlines()
     members = [name for name in names if name and not name.startswith(("__.SYMDEF", "/"))]
     require(members and all(name.endswith(".o") for name in members), "unexpected GMP archive members")
     return members
 
 
-def archive_minimum_macos(library, members, floor):
-    listing = output(["otool", "-l", str(library)])
+def archive_minimum_macos(library, members, floor, environment):
+    listing = output(["otool", "-l", str(library)], env=environment)
     minimums = re.findall(r"(?m)^\s*minos ([0-9.]+)$", listing)
     require("LC_VERSION_MIN_MACOSX" not in listing and len(minimums) == len(members)
             and set(minimums) == {floor}, f"every GMP object must declare minimum macOS {floor}")
@@ -200,12 +202,12 @@ def archive_minimum_macos(library, members, floor):
 def host_facts(entry, compiler, environment):
     facts = dict(compiler=output([compiler, "--version"], env=environment).splitlines()[0])
     if "minimum_macos" in entry:
-        facts.update(macos=output(["sw_vers", "-productVersion"]).strip(),
+        facts.update(macos=output(["sw_vers", "-productVersion"], env=environment).strip(),
                      sdk=output(["xcrun", "--show-sdk-version"], env=environment).strip())
     else:
         release = dict(re.findall(r'(?m)^([A-Z_]+)="?([^"\n]*)"?$', Path("/etc/os-release").read_text()))
         facts.update(os_release=f"{release.get('ID')}:{release.get('VERSION_ID')}",
-                     glibc=output(["getconf", "GNU_LIBC_VERSION"]).strip())
+                     glibc=output(["getconf", "GNU_LIBC_VERSION"], env=environment).strip())
         require(facts["os_release"] == entry["os_release"] and facts["glibc"] == f"glibc {entry['glibc']}",
                 f"expected {entry['os_release']} with glibc {entry['glibc']}")
     return facts
@@ -268,10 +270,10 @@ def build(target, tarball, work, baselines, *, environment=os.environ, jobs=None
     check_selection(selected, header, entry)
     libraries = sorted(path.name for path in (prefix / "lib").iterdir() if path.name.startswith("libgmp"))
     require(libraries == ["libgmp.a", "libgmp.la"], f"expected only the static GMP archive, found {libraries}")
-    members = archive_members(library)
+    members = archive_members(library, environment)
     library_record = dict(sha256=file_digest(library), size=library.stat().st_size, members=members)
     if "minimum_macos" in entry:
-        library_record["minimum_macos"] = archive_minimum_macos(library, members, entry["minimum_macos"])
+        library_record["minimum_macos"] = archive_minimum_macos(library, members, entry["minimum_macos"], environment)
     receipt = dict(
         format=RECEIPT, version=1, target=target,
         source=dict(name=gmp["tarball"], sha256=gmp["sha256"], size=gmp["size"]),

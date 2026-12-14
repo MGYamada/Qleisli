@@ -248,6 +248,10 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('--manifest-path research/rinf-scalar-gmp/Cargo.toml > /dev/null', steps)
         self.assertIn('--checker-output "$work/stage/bin/qleisli-kernel"', steps)
         self.assertIn('--cli-output "$work/stage/bin/qleisli"', steps)
+        linux = steps.split("python3 scripts/rehearse_linux_package.py", 1)[1].split("    - name:", 1)[0]
+        self.assertIn('--policy "$baseline" --development-pair "$work/evidence/paired-native-build.json"', linux)
+        for option in ("--cli-sha256", "--checker-sha256", "--policy-sha256"):
+            self.assertNotIn(option, linux)
         self.assertIn('--minimum-macos "$MACOSX_DEPLOYMENT_TARGET" --wide-phase', steps)
         ac5 = steps.split('Run the AC5 measurements with the package pair\'s GMP', 1)[1]
         self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', ac5)
@@ -392,6 +396,14 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}', block)
         self.assertIn('/maintained-support/*.json', block)
         self.assertIn('--work "$RUNNER_TEMP/maintained-support" --stage-stdlib', block)
+        stage = block.index('--work "$RUNNER_TEMP/maintained-support" --stage-stdlib')
+        compare = block.index('python3 scripts/check_wide_dependencies.py')
+        graph = block[stage:compare]
+        self.assertIn('work="$RUNNER_TEMP/maintained-support"', graph)
+        self.assertIn('cargo metadata --locked --format-version 1 > "$work/compiler.metadata.json"', graph)
+        self.assertIn('cargo metadata --locked --format-version 1 --manifest-path "$work/support-source/Cargo.toml"', graph)
+        self.assertIn('> "$work/support.metadata.json"', graph)
+        self.assertIn('--compiler "$work/compiler.metadata.json" --support "$work/support.metadata.json"', block[compare:])
         self.assertIn('/maintained-support/stdlib/', block)
         sparse_gate_test = ('python3 scripts/check_sparse_matrix_gates.py '
                             '--cli target/debug/qleisli --kernel "$QLEISLI_KERNEL"')
