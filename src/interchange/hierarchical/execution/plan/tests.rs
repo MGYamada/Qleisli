@@ -19,7 +19,7 @@ fn capture_native_hierarchy_mode_plans() {
     let document = json::parse(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/",
-        "tests/fixtures/verification_v030/execution-view-binding/hierarchy-mode-inputs.json"
+        "tests/fixtures/rinf_scalar/hierarchy-mode-v2-inputs.json"
     )))
     .unwrap();
     let rows = document.field("rows").unwrap().array().unwrap();
@@ -124,12 +124,12 @@ fn native_and_compatibility_execution_keep_the_same_owned_plan() {
     let artifact = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/",
-        "tests/fixtures/verification_v022/hierarchy/h.qirh"
+        "tests/fixtures/rinf_scalar/hierarchy/h.qirh"
     ));
     let request = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/",
-        "tests/fixtures/verification_v022/hierarchy/h.request.json"
+        "tests/fixtures/rinf_scalar/hierarchy/h.request.json"
     ));
     let input = [[1.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 2.0]];
     let limits = ExecutionLimits {
@@ -210,7 +210,7 @@ fn predecision_plan_allocation_moves_unchanged_into_a_native_report() {
     );
     let payload = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/verification_v022/hierarchy/h.qirh"
+        "/tests/fixtures/rinf_scalar/hierarchy/h.qirh"
     ));
     let decoded = bridge::decode(payload).unwrap();
     let prepared = Prepared::new(crate::edition::Edition::E2026, payload, None, None, false);
@@ -277,7 +277,7 @@ fn non_executable_inspection_retains_its_original_prepared_failure() {
     // must retain the earlier preparation refusal and cannot recompile later.
     let payload = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/verification_v022/hierarchy/h.qirh"
+        "/tests/fixtures/rinf_scalar/hierarchy/h.qirh"
     ));
     let decoded = bridge::decode(payload).unwrap();
     let mut prepared = Prepared::new(crate::edition::Edition::E2026, payload, None, None, false);

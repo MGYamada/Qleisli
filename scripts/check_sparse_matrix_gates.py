@@ -14,9 +14,10 @@ import subprocess
 import tempfile
 import tomllib
 
-from check_legacy_r3_compatibility import native_contract
+from check_legacy_r3_compatibility import PRODUCTS, native_contract
+from check_qleisli_sources import file_digest
 from check_r3_gate_compatibility import (
-    MODES, PROJECT, ROOT, SOURCE, WORK, check_outside_r3, emit_gate, gate_variants, leaf_contract,
+    MODES, PROJECT, ROOT, SOURCE, WORK, check_outside_r3, contract, emit_gate, gate_variants, leaf_contract,
 )
 from check_release_ready import require
 from sparse_matrix_fixture import from_finite_coordinates
@@ -28,10 +29,17 @@ def sparse_description(matrix):
     return from_finite_coordinates(len(matrix), len(matrix[0]), coordinates)
 
 
-def check(cli, kernel):
+def check(cli, kernel, *, reference=None):
     cli, kernel = (path.resolve(strict=True) for path in (cli, kernel))
-    inputs = {path: sha256(path.read_bytes()).hexdigest() for path in (cli, kernel)}
+    inputs = {path: file_digest(path) for path in (cli, kernel)}
     require(len(inputs) == 2, "expected distinct CLI and kernel executables")
+    readers = {}
+    if reference is not None:
+        old, expected = reference
+        old = old.resolve(strict=True)
+        require(old not in inputs and file_digest(old) == expected, "legacy checker differs from the expected bytes")
+        inputs[old] = expected
+        readers[PRODUCTS[0]] = old
     product = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
     original = (ROOT / SOURCE).read_bytes()
     results = {}
@@ -48,10 +56,11 @@ def check(cli, kernel):
             decisions = {}
             exact_work = set()
             for variant, matrix in variants:
-                contract = leaf_contract(artifact, sparse_description(matrix))
+                sparse = leaf_contract(artifact, sparse_description(matrix))
+                legacy = contract(artifact, matrix) if reference is not None else None
                 modes = {}
                 for mode in MODES:
-                    result, reply, report_hash = native_contract(kernel, product, mode, artifact, contract, WORK, execute)
+                    result, reply, report_hash = native_contract(kernel, product, mode, artifact, sparse, WORK, execute)
                     if variant == "exact":
                         valid = (result.returncode == 0 and reply.claim == "accepted"
                                  and len(reply.payload) == 2 and reply.payload[0].isdigit()
@@ -62,13 +71,20 @@ def check(cli, kernel):
                         valid = result.returncode == 1 and reply.claim == "error" and reply.payload == ("contract",)
                     require(valid and not result.stderr, f"{name} {variant} {mode}: unexpected native reply {reply}")
                     modes[mode] = dict(request_sha256=report_hash, response=asdict(reply))
-                decisions[variant] = dict(contract_sha256=sha256(contract).hexdigest(), modes=modes)
+                    if legacy is not None:
+                        old_result, old_reply, old_hash = native_contract(
+                            old, PRODUCTS[0], mode, artifact, legacy, WORK, execute)
+                        require(not old_result.stderr and old_result.returncode == result.returncode
+                                and old_reply.claim == reply.claim and old_reply.payload == reply.payload,
+                                f"{name} {variant} {mode}: legacy and sparse gate decisions differ")
+                        modes[mode]['reference'] = dict(request_sha256=old_hash, response=asdict(old_reply))
+                decisions[variant] = dict(contract_sha256=sha256(sparse).hexdigest(), modes=modes)
             require(len(exact_work) == 1, f"{name}: exact work differs by coefficient selector")
             results[name] = dict(artifact_sha256=sha256(artifact).hexdigest(), decisions=decisions)
-        outside = check_outside_r3({product: kernel}, execute)
+        outside = check_outside_r3(readers | {product: kernel}, execute)
         require(source.read_bytes() == original, "gate source changed during the test")
     for path, digest in inputs.items():
-        require(sha256(path.read_bytes()).hexdigest() == digest, f"executable changed during the test: {path}")
+        require(file_digest(path) == digest, f"executable changed during the test: {path}")
     return dict(format="qleisli.sparse-matrix-gates", version=1, product=product,
                 source=dict(path=SOURCE, sha256=sha256(original).hexdigest()),
                 cli_sha256=inputs[cli], kernel_sha256=inputs[kernel],

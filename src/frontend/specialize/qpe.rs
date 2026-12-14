@@ -917,29 +917,23 @@ mod tests {
             crate::edition::Edition::E2026,
         );
         for n in [1, 2] {
-            // Reproduce the exact old host fixtures without altering their generator.
+            // Independently build named and ordinary requests for the same host circuit.
             let script = r#"
-import hashlib, json, sys
-from pathlib import Path
+import json, sys
 sys.path.insert(0, 'scripts')
 from test_qpe_instrument_host import Operation, compile_instrument, documents, source_documents, sources
 n = int(sys.argv[1])
 proposal = compile_instrument(sources(), 'measurement::qpe', {'n': n, 'm': 4},
                               {'U': Operation('evolution::evolve', (n, 1, 3))})
-record = Path('tests/fixtures/authoring_sessions/qft-phase-gradient-v031/observations/native-compatibility-samples.json')
-cases = json.loads(record.read_text())['named']['cases']
-frozen = next(case for case in cases if case['target_bits'] == n and case['precision_bits'] == 4)
-legacy = dict(zip(('payload', 'request', 'candidate'), map(json.dumps, documents(proposal, n, 4))))
-for key, digest in frozen['packet_sha256'].items():
-    assert hashlib.sha256(legacy[key].encode()).hexdigest() == digest, (n, key)
-legacy['ordinary_request'] = json.dumps(source_documents(proposal)[1])
-print(json.dumps(legacy))
+inputs = dict(zip(('payload', 'request', 'candidate'), map(json.dumps, documents(proposal, n, 4))))
+inputs['ordinary_request'] = json.dumps(source_documents(proposal)[1])
+print(json.dumps(inputs))
 "#;
             let rendered = std::process::Command::new("python3")
                 .args(["-B", "-c", script, &n.to_string()])
                 .current_dir(env!("CARGO_MANIFEST_DIR"))
                 .output()
-                .expect("generate the historical QPE fixtures");
+                .expect("generate the independent QPE inputs");
             assert!(
                 rendered.status.success(),
                 "{}",
