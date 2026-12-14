@@ -668,7 +668,7 @@ impl LoggedKernel {
         files.write(
             "native",
             r#"#!/usr/bin/env python3
-import os
+from pathlib import Path
 import struct
 import subprocess
 import sys
@@ -677,9 +677,9 @@ assert sys.argv[1:] == ["--verify-request"] and request[:4] == b"QLR1"
 version_size, mode_size = struct.unpack_from("<2I", request, 8)
 start = 16 + version_size
 mode = request[start:start + mode_size].decode("ascii")
-with open(os.environ["QLEISLI_SELECTED_CALL_LOG"], "a") as log:
+with Path(__file__).with_name("calls").open("a") as log:
     print(mode, file=log)
-kernel = os.environ.get("QLEISLI_SELECTED_REAL_KERNEL")
+kernel = Path(__file__).with_name("forward").read_bytes()
 sys.exit(subprocess.run([kernel, *sys.argv[1:]], input=request).returncode if kernel else 97)
 "#,
         );
@@ -693,16 +693,16 @@ sys.exit(subprocess.run([kernel, *sys.argv[1:]], input=request).returncode if ke
 
     fn attach(&self, command: &mut Command, forward: bool) {
         let path = self.files.0.join("native");
+        let target = if forward { kernel() } else { PathBuf::new() };
+        std::fs::write(
+            self.files.0.join("forward"),
+            target.as_os_str().as_encoded_bytes(),
+        )
+        .unwrap();
         command
             .arg(format!("--lean-kernel={}", path.display()))
             .env("QLEISLI_KERNEL", &path)
-            .env("QLEISLI_HIERARCHY_KERNEL", &path)
-            .env("QLEISLI_SELECTED_CALL_LOG", self.files.0.join("calls"));
-        if forward {
-            command.env("QLEISLI_SELECTED_REAL_KERNEL", kernel());
-        } else {
-            command.env_remove("QLEISLI_SELECTED_REAL_KERNEL");
-        }
+            .env("QLEISLI_HIERARCHY_KERNEL", &path);
     }
 
     fn calls(&self) -> Vec<String> {

@@ -194,6 +194,25 @@ impl<'a> Cursor<'a> {
                         .get(*target)
                         .ok_or_else(|| invalid("function export target is out of range"))?,
                 },
+                // The complete three-bit reversal is a single physical SWAP.
+                // Check all eight images and phases before removing the
+                // unchanged middle axis, including in an adjoint frame.
+                CircuitAction::Monomial {
+                    indices,
+                    permutation,
+                    phases,
+                } if controls.is_empty()
+                    && indices.len() == 3
+                    && permutation == &[0, 4, 2, 6, 1, 5, 3, 7]
+                    && phases == &[0; 8] =>
+                {
+                    let axes = mapped_axes(indices, &frame.axes)?;
+                    CircuitAction::Monomial {
+                        indices: vec![axes[0], axes[2]],
+                        permutation: vec![0, 2, 1, 3],
+                        phases: vec![0; 4],
+                    }
+                }
                 CircuitAction::Monomial {
                     indices,
                     permutation,
@@ -250,6 +269,61 @@ mod tests {
     use crate::contract::exact::Budget;
     use crate::contract::{BasisType, DEFAULT_EXACT_WORK, FunctionEvidence, FunctionIdentity};
     use crate::ir::*;
+
+    #[test]
+    fn reversal_requires_the_full_phase_free_uncontrolled_table() {
+        let reversal = CircuitStep {
+            controls: vec![],
+            action: CircuitAction::Monomial {
+                indices: vec![2, 0, 1],
+                permutation: vec![0, 4, 2, 6, 1, 5, 3, 7],
+                phases: vec![0; 8],
+            },
+        };
+        let expand = |step: &CircuitStep| {
+            Cursor::new(
+                std::slice::from_ref(step),
+                4,
+                &mut ExpansionBudget::default(),
+            )
+            .unwrap()
+            .next()
+        };
+        let emitted = expand(&reversal).unwrap().unwrap();
+        let (gate, axes) = crate::interop::profile::recognize(&emitted, &[3, 1, 0, 2]).unwrap();
+        assert_eq!(gate, crate::interop::profile::Gate::Swap);
+        assert_eq!(axes, [0, 1]);
+
+        for case in 0..4 {
+            let mut changed = reversal.clone();
+            let CircuitAction::Monomial {
+                indices,
+                permutation,
+                phases,
+            } = &mut changed.action
+            else {
+                unreachable!()
+            };
+            match case {
+                0 => permutation.swap(3, 7), // Keep every one-hot image unchanged.
+                1 => phases[7] = 1,
+                2 => changed.controls.push(BitControl {
+                    index: 3,
+                    when_one: true,
+                }),
+                _ => indices[1] = indices[0],
+            }
+            let error = expand(&changed).unwrap_err();
+            assert_eq!(
+                error.kind,
+                if case == 3 {
+                    InteropErrorKind::InvalidIr
+                } else {
+                    InteropErrorKind::Unsupported
+                }
+            );
+        }
+    }
 
     fn scalar() -> FunctionEvidence {
         let raw = RawProgram {

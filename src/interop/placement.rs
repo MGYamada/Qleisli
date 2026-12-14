@@ -389,7 +389,7 @@ mod tests {
         let (circuit, alignment) =
             super::super::profile::extract_with_alignment(&program, Some(&intervals), &mut None)
                 .unwrap();
-        let template = super::super::openqasm::write(&circuit);
+        let template = super::super::openqasm::write(&circuit).unwrap();
         let (prefix, suffix) = template
             .split_once("t q[0];\nt q[1];\ncx q[0], q[1];\ntdg q[1];\ncx q[0], q[1];\n")
             .expect("ordered controlled-phase block");
@@ -610,7 +610,7 @@ mod tests {
         let (circuit, alignment) =
             super::super::profile::extract_with_alignment(&program, Some(&intervals), &mut None)
                 .unwrap();
-        let target = super::super::openqasm::write(&circuit);
+        let target = super::super::openqasm::write(&circuit).unwrap();
         let changed = target.replace("t q[0];", "t q[1];");
         assert_ne!(target, changed);
         let refusal = checked_resources(&program, changed.as_bytes(), &alignment, &intervals)
@@ -656,7 +656,7 @@ mod tests {
         let (circuit, alignment) =
             super::super::profile::extract_with_alignment(&program, Some(&intervals), &mut None)
                 .unwrap();
-        let target = super::super::openqasm::write(&circuit);
+        let target = super::super::openqasm::write(&circuit).unwrap();
         let encoded = alignment.encode();
         assert_eq!(alignment.workspaces.len(), 2);
         assert_eq!(
@@ -750,7 +750,7 @@ mod tests {
                 &mut None,
             )
             .unwrap_or_else(|error| panic!("{error}: {:?}", program.raw().operations));
-            let target = super::super::openqasm::write(&circuit);
+            let target = super::super::openqasm::write(&circuit).unwrap();
             let encoded = alignment.encode();
             let (exported, resources) =
                 crate::interop::export_openqasm3_with_resources(&program).unwrap();

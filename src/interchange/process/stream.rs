@@ -1,18 +1,15 @@
 //! One bounded checker session at a time per project compilation.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
-use std::cell::RefCell;
 use std::io::{self, Read, Write};
-use std::marker::PhantomData;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{ChildStdin, ChildStdout};
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags};
 
 use super::{
-    Error, Invocation, Result, exchange_once, nonblocking, spawn, time_remaining, wait_for_exit,
-    wait_for_pipes,
+    Error, Invocation, PROJECT, Project, Result, exchange_once, nonblocking, spawn, time_remaining,
+    wait_for_exit, wait_for_pipes,
 };
 
 const STREAM: &str = "--verify-request-stream";
@@ -23,71 +20,21 @@ const LEGACY_USAGE: &[u8] = concat!(
 )
 .as_bytes();
 
-thread_local! {
-    static PROJECT: RefCell<Option<Project>> = const { RefCell::new(None) };
-}
-
-/// All ordinary and hierarchical calls for the selected checker use this
-/// compilation's session. Checkers explicitly selected elsewhere are separate.
-/// Dropping a failed compilation kills its worker and restores an outer scope.
-pub(crate) struct ProjectRequests {
-    prior: Option<Project>,
-    active: bool,
-    thread: PhantomData<Rc<()>>,
-}
-
-impl ProjectRequests {
-    pub(crate) fn enter(path: &mut PathBuf) -> Self {
-        // All project calls and the handles they produce must keep the same
-        // resolved checker even if the original selection is a symlink.
-        if let Ok(absolute) = std::fs::canonicalize(&*path) {
-            *path = absolute;
-        }
-        let project = Project {
-            executable: path.clone(),
-            transport: Transport::Unknown,
-        };
-        let prior = PROJECT.with(|scope| scope.replace(Some(project)));
-        Self {
-            prior,
-            active: true,
-            thread: PhantomData,
-        }
-    }
-
-    fn leave(&mut self) -> Option<Project> {
-        if !self.active {
-            return None;
-        }
-        self.active = false;
-        PROJECT.with(|scope| scope.replace(self.prior.take()))
-    }
-
-    pub(crate) fn finish(mut self) -> Result<()> {
-        match self.leave().expect("active compilation").transport {
-            Transport::Stream(Some(worker)) => worker.finish(),
-            Transport::Failed => Err(Error::new("io", "Lean native request stream failed")),
-            _ => Ok(()),
-        }
-    }
-}
-
-impl Drop for ProjectRequests {
-    fn drop(&mut self) {
-        let _ = self.leave();
-    }
-}
-
-struct Project {
-    executable: PathBuf,
-    transport: Transport,
-}
-
-enum Transport {
+pub(super) enum Transport {
     Unknown,
     SingleRequest,
     Stream(Option<Worker>),
     Failed,
+}
+
+impl Transport {
+    pub(super) fn finish(self) -> Result<()> {
+        match self {
+            Self::Stream(Some(worker)) => worker.finish(),
+            Self::Failed => Err(Error::new("io", "Lean native request stream failed")),
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Project {
@@ -177,7 +124,7 @@ pub(super) struct Frame {
     pub(super) bytes: Vec<u8>,
 }
 
-struct Worker {
+pub(super) struct Worker {
     child: Invocation,
     stdin: ChildStdin,
     stdout: ChildStdout,

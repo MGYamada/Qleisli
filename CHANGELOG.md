@@ -15,6 +15,12 @@ development milestones from the scope of their evidence.
   (#1170, #1171). Report live qubits at the failing step, provider types
   and the selected-entry producer budget (#1201, #1203, #1204).
   Clarify how pure execution uses the compared hierarchy plan (#1224).
+- Bound coordinate storage before native verification and reject deep
+  manifest trees before parsing (#752, #1174). Isolate the checker process
+  and distinguish a bad reply from a refusal (#758, #1206).
+- Emit an exact swap for a three-bit reversal, bound generated OpenQASM
+  with the import scanner, and document the order of diagonal merging and
+  target simplification (#1202, #1143, #1173).
 - Check the primitive catalog and live native dispatch paths (#1151,
   #1193–#1195). Include both manifest names in source fixture checks (#1197).
   Require matching GitHub timestamps for owner decisions (#1152) and fail

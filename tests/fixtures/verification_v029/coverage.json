@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "c5422f4b803150a59e73c55b8a55526d28445e2bc8cc0ca18516ad913bf15c11"
+      "surface_sha256": "219b86dacc263a558b8f5b51d40696641bc7046f678e7cd0250262a3f8ebcdc2"
     },
     {
       "id": "finite-leaf",
@@ -109,9 +109,9 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "dc3a25f4be8a6516acfee2e40ddeeeadb64ee7b293c9068a8d5cd4737d96562a"
+      "surface_sha256": "ae64b3128e193df05b22e754ec2ab7cc8d933d5fcd1a456d5a237708852b15d4"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"1d8a2d5c7a2313f10d787f79d2dff7478f4a266210e72ebeb995a9ed2a6c7507"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8bfbe8a3218bfa2aab8e420cda197e07e62b375ecec0da4536d612bc58e6cb14"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"b1596a72ad779f2fff4892dd010779ad06e3cc03acc8171dec94588c59bfdb72"},
     {
       "id": "execution",

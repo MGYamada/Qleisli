@@ -1584,6 +1584,8 @@ certificate. An engineering result is not acceptance and not a guarantee.
 | Exact-work budget of the placement check behind `--resources` | 20,000,000 |
 | Contract expansion of the terminal exporter | 1,000,000 steps |
 | Allocated qubits of the terminal exporter | 12 |
+| Gates of the terminal exporter before the final target passes | 4,096 |
+| OpenQASM terminal import and canonical export | 1 MiB and 65,536 tokens |
 
 Contract expansion shares the 1,000,000-step function limit across the whole
 export. That limit bounds the work of a producer. It is not a
@@ -1623,6 +1625,12 @@ Unsupported:
   rewrites after program verification.
 - The exporter explicitly allocates and uncomputes conjunction scratch. It
   rejects output that exceeds its physical qubit capacity (`limit`).
+- Before returning OpenQASM text, including with `--resources`, the exporter
+  applies the importer's byte and token limits to the final text, including
+  declarations, reset and readout. A three-qubit circuit with one output
+  needs 34 fixed tokens and 16 more for each `ccx`. A word of 4,094 such
+  gates exceeds the token limit and returns `limit` without an artifact.
+  Re-import requires parsing and a fresh native check.
 - For an accepted single-bit certified compute with an all-zero predicate,
   the exporter emits the physical body with the data axes followed by a
   separately reserved clean scratch wire. It reuses that wire after a complete
@@ -1636,6 +1644,13 @@ Unsupported:
   separate obligation.
 - A nontrivial uncontrolled scalar has no realization in this gate vocabulary
   (`unsupported`).
+- In `examples/phase_estimation`, `adjoint(qft3)` starts with a reversal of
+  the three phase axes. The exporter recognizes the uncontrolled table
+  `[0,4,2,6,1,5,3,7]` with eight zero phases and emits one `swap` on the
+  first and third mapped axes. The swap leaves the middle axis in place. The rule
+  excludes other three-axis monomial tables. The example measures
+  the phase bits in increasing weight, then the target bit, giving
+  `[1,0,0,1]` under ideal execution.
 - External schema entries stay disabled until their binding gates are
   completed.
 - The OpenQASM 3 and QIR adapters are experimental test features. They are
@@ -1643,7 +1658,11 @@ Unsupported:
 
 > **Implementation note.** A borrowed cursor expands the actual retained
 > function circuits, including nested controls, adjoints and ordered axis
-> maps. The exporter then merges adjacent diagonal actions.
+> maps. The exporter then merges adjacent diagonal actions within a step
+> sequence. A merged Z can complete an emitted `H; Z; H` window. The
+> [final target pass](production-boundary.md) precedes the separate fold
+> of adjacent emitted phase gates. Four consecutive Raw T gates between
+> two H gates therefore emit `h`, `z`, `h`.
 
 ### Code, tests, proof, preservation and specification review
 

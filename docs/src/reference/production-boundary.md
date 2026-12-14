@@ -1853,8 +1853,12 @@ Rules for the `H; Z; H` replacement in OpenQASM/QIR export:
   and operand maps. It uses the same native equation gate, receipt cache and
   export-wide work counter.
 - Allocation, singleton preparation, measurement and discard boundaries
-  prevent a window from crossing them. No phase folding, commuting or
-  source-name lookup creates a window.
+  prevent a window from crossing them. Within one lowered step sequence,
+  merging adjacent diagonal actions with identical ordered controls and
+  indices can emit a single Z. This Z can complete a final target window.
+  The later phase fold combines four separate Raw T gates.
+  That fold never triggers another window search. Neither pass commutes
+  actions or uses source names to find a window.
 - The final pass starts only after the gate stream from cursor normalization
   and lowering has satisfied the 4,096-gate cap. Final shortening cannot admit
   an otherwise over-limit emitted stream. Other target limits and original
