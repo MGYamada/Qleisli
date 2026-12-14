@@ -1,8 +1,25 @@
-name: Unsigned package rehearsal (Ubuntu x86_64)
+name: Package rehearsal and public v0.3.2 checks
+run-name: ${{ inputs.public_first_use && 'Verify Qleisli v0.3.2 from public URLs' || 'Ubuntu package rehearsal' }}
 
 on:
   workflow_dispatch:
     inputs:
+      public_first_use:
+        description: Check published Qleisli 0.3.2 on three fresh hosts
+        type: boolean
+        default: false
+      public_key:
+        description: Public verification key from the issuer as base64
+        type: string
+      handoff:
+        description: Issuer trust information as base64
+        type: string
+      linux_receipt:
+        description: Compressed retained Linux observations as base64
+        type: string
+      linux_policy:
+        description: Compressed retained Linux baseline as base64
+        type: string
       d12_relink:
         description: Run only the v0.3.2 D12 relink test against c194dfdaf
         type: boolean
@@ -18,18 +35,65 @@ permissions:
 jobs:
   paired-package-rehearsal:
     if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
-    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
+    name: ${{ inputs.public_first_use && 'Public x86_64-unknown-linux-gnu' || 'Rehearse unsigned package (x86_64-unknown-linux-gnu)' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - if: ${{ !inputs.public_first_use }}
+        uses: ./.github/actions/unsigned-package-rehearsal
         with:
           target: x86_64-unknown-linux-gnu
           source-commit: ${{ inputs.source_commit }}
+
+      - name: Verify public Ubuntu archive and native first use
+        if: inputs.public_first_use
+        run: |
+          set -euo pipefail
+          if ! command -v strace >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends strace
+          fi
+          python3 -B scripts/check_public_v032.py x86_64-unknown-linux-gnu
+      - name: Keep only the public route receipt
+        if: inputs.public_first_use
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: public-v032-x86_64-unknown-linux-gnu
+          path: ${{ runner.temp }}/public-verification.json
+          if-no-files-found: error
+
+  public-macos:
+    if: inputs.public_first_use && !inputs.d12_relink && github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' && github.ref == 'refs/heads/codex/v032-draft-native-checks'
+    name: Public ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: macos-15, target: aarch64-apple-darwin}
+          - {host: macos-15-intel, target: x86_64-apple-darwin}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify public installer and native first use
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 -B scripts/check_public_v032.py "$TARGET"
+      - name: Keep only the public route receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: public-v032-${{ matrix.target }}
+          path: ${{ runner.temp }}/public-verification.json
+          if-no-files-found: error
 
   d12-relink:
     if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
