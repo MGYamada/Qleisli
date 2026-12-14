@@ -365,7 +365,7 @@
       "evidence": ["src/interchange/engineering_pure.rs","src/interchange/engineering_pure/tests.rs","src/interchange/engineering_pure/runtime.rs","tests/engineering_pure_cli.rs","scripts/test_engineering_pure_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringPure.lean","lean/Qleisli/NativeEngineeringPureProtocol.lean","lean/Qleisli/EngineeringPureComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "4a92ff954cedeec66ec86023c801a4689e613d31b0d3354902362b384ae471bc"
+      "surface_sha256": "1b7bc7fd97d846bc3e3f7bec3cc55b9a9b58b4d196db239efc139b6de6cb852b"
     },
     {
       "id": "engineering-instrument",
