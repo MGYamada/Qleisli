@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Limit the Linux QIR reader child to 512 MiB of address space or the lower
+  inherited limit before loading PyQIR. Document when the existing module
+  checks apply on all platforms (#1172).
+
 - Bound memory when decoding function evidence. Charge empty circuits before
   allocating their results and share source rows across receipt keys
   (#1147, #1148). Check protected bit indices before shifting and retain
