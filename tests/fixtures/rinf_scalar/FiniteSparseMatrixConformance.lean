@@ -108,5 +108,20 @@ def main (args : List String) : IO UInt32 := do
   let entries := QleisliKernel.Protocol.SparseMatrixCodec.boundaryValue :: .zero :: mixed
   let expected : QleisliKernel.Semantics.Exact.Matrix := ⟨1,entries.length,entries⟩
   let (result,left) := (QleisliKernel.Protocol.FiniteCodec.readMatrix input).run (4 * entries.length)
-  if result.toOption == some expected && left == 0 then return 0
-  throw (IO.userError "sparse matrix fixture changed its exact value, shape or work")
+  unless result.toOption == some expected && left == 0 do
+    throw (IO.userError "sparse matrix fixture changed its exact value, shape or work")
+  let size := QleisliKernel.Exact.maxDimension
+  let denseEntry := Lean.Json.parse "[[\"0\",0,\"1\",0],[\"1\",3,\"3\",0],[\"1\",2,\"1\",0],[\"3\",3,\"1\",0]]"
+  let .ok denseEntry := denseEntry | throw (IO.userError "malformed dense entry")
+  let dense := Lean.Json.mkObj
+    [("format", Lean.toJson "qleisli.finite-matrix"), ("version", Lean.toJson (2 : Nat)),
+     ("domain", Lean.toJson "rinfty-dyadic"), ("rows", Lean.toJson size),
+     ("cols", Lean.toJson size), ("entries", .arr (Array.replicate (size * size) denseEntry))]
+  let scalar : QleisliKernel.Semantics.Exact.Scalar := ⟨.integer 1,.integer 1,.integer 1,.integer 2⟩
+  let (checked, remaining) :=
+    (QleisliKernel.Protocol.FiniteCodec.readMatrix dense.compress).run (4 * size * size)
+  let .ok result := checked | throw (IO.userError "maximum dense sparse matrix was refused")
+  unless result.rows == size && result.cols == size && result.entries.length == size * size &&
+      result.entries.all (· == scalar) && remaining == 0 do
+    throw (IO.userError "maximum dense sparse matrix changed its exact value, shape or work")
+  return 0

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run protected GitHub rehearsal stages with only the credentials each stage needs.
+"""Run protected GitHub signing stages with only the credentials each stage needs.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -16,6 +16,7 @@ from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
 from notarize_macos_package import finish, submit, write_record
 from rehearse_macos_pkg import CHECKER, CLI, run
+from v032_distribution import check_product, signing_input
 from sign_macos_package import identity_of, prepare, require_native_target, sign_prebuild_image
 
 
@@ -42,7 +43,7 @@ def sign_checker(work, selection, records):
     write_record(records / "checker-signing.json", result)
 
 
-def sign_product(work, selection, records):
+def sign_product(work, selection, records, *, distribution=False):
     inputs = read_inputs(os.environ, notary=False)
     route = signing_route(selection, inputs["APPLE_TEAM_ID"])
     payload = work / "staged/payload"
@@ -62,34 +63,43 @@ def sign_product(work, selection, records):
     run("/usr/bin/pkgbuild", "--root", payload, "--identifier", selection["identifier"],
         "--version", selection["product_version"], "--install-location", selection["install_location"],
         "--ownership", "recommended", component)
+    name = "signed-distribution.pkg" if distribution else "signed-rehearsal.pkg"
     with temporary_credentials(inputs, categories=IDENTITY_CATEGORIES, notary=False, signing=True) as keychain:
-        args = SimpleNamespace(**route, keychain=keychain, component=component, output=work / "signed-rehearsal.pkg",
+        args = SimpleNamespace(**route, keychain=keychain, component=component, output=work / name,
                                sha256=identity_of(component)["sha256"],
                                application_identity=inputs["APPLE_APPLICATION_IDENTITY"],
                                installer_identity=inputs["APPLE_INSTALLER_IDENTITY"])
         result = prepare(args)
+    if distribution:
+        check_product(result, selection["target"])
     write_record(records / "product-signing.json", result)
 
 
-def notarize(work, selection, records):
+def notarize(work, selection, records, *, distribution=False):
     inputs = read_inputs(os.environ, categories=(), notary=True)
     route = signing_route(selection, inputs["APPLE_TEAM_ID"])
     product = receipt(records / "product-signing.json")
     require(product["team"] == route["team"] and product["target"] == route["target"],
             "signed product receipt differs from the selected route")
+    kind = "distribution" if distribution else "rehearsal"
+    if distribution:
+        check_product(product, selection["target"])
     with temporary_credentials(inputs, categories=(), notary=True) as keychain:
         args = SimpleNamespace(**route, keychain=keychain, notary_profile=NOTARY_PROFILE, wait_seconds=3600,
-                               archive=work / "signed-rehearsal.pkg", sha256=product["archive"]["sha256"],
-                               submission=records / "submission.json", output=work / "stapled-rehearsal.pkg")
+                               archive=work / f"signed-{kind}.pkg", sha256=product["archive"]["sha256"],
+                               submission=records / "submission.json", output=work / f"stapled-{kind}.pkg")
         submit(args)
         result = finish(args)
+    if distribution:
+        check_product(result, selection["target"])
+        require(result["payload"] == product["payload"], "stapling changed the distribution payload")
     write_record(records / "stapled-product.json", result)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    stages = {"sign-checker": sign_checker, "sign-product": sign_product, "notarize": notarize}
-    parser.add_argument("stage", choices=stages)
+    stages = {"sign-product": sign_product, "notarize": notarize}
+    parser.add_argument("stage", choices=("sign-checker", *stages))
     parser.add_argument("--work", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -97,10 +107,19 @@ def main():
         require_native_target(selection["target"])
         records = args.work / "receipts"
         records.mkdir(exist_ok=True)
-        stages[args.stage](args.work, selection, records)
+        distribution = os.environ.get("DISTRIBUTION_CANDIDATE", "false")
+        require(distribution in ("true", "false"), "invalid signing mode")
+        if distribution == "true":
+            selection = signing_input(selection)
+        if args.stage == "sign-checker":
+            if distribution == "true":
+                write_record(records / "distribution-input.json", selection)
+            sign_checker(args.work, selection, records)
+        else:
+            stages[args.stage](args.work, selection, records, distribution=distribution == "true")
     except (PacketError, OSError, ValueError, KeyError, TypeError, ElementTree.ParseError,
             subprocess.SubprocessError) as error:
-        parser.exit(1, f"GitHub macOS rehearsal {args.stage} failed: {error}\n")
+        parser.exit(1, f"GitHub macOS signing {args.stage} failed: {error}\n")
 
 
 if __name__ == "__main__":

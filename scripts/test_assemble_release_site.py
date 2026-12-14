@@ -6,6 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 import json
 from pathlib import Path
 import shutil
+import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -19,7 +20,11 @@ from check_distribution import DistributionError, File
 from check_maintained_support import WORKSPACES, verify_stdlib_support
 from check_ratification_packet import PacketError
 from check_release_ready import Snapshot, digest
+from pages_release_input import parse_request
+from qptl_project_pages import SEARCH_INDEX, check_project_reference, stage_project_reference
 from release_site_readiness import artifact_name, verify_site
+from v032_pages_evidence import EvidenceFacts, check_pages_evidence
+from v032_pages_input import ASSET_NAME, decision, prepare
 from stage_stdlib_api import source_id
 from stdlib_site import ASSETS, BOOK_LINK, EVIDENCE, HEADING, NATIVE_ROOT, SEARCH, TRANSFORM, TRANSFORM_SOURCE
 from test_check_release_ready import archive
@@ -126,6 +131,190 @@ class VersionedSite(unittest.TestCase):
             with self.assertRaisesRegex(PacketError, "manifest differs from the approved input"):
                 compose(self.first_book, current_mirror, native, self.root / "changed",
                         release_manifest_sha256=new_digest)
+
+    def qptl_project(self, directory):
+        (directory / SEARCH_INDEX).parent.mkdir(parents=True)
+        for asset in ("index.html", "navbar.html", "search.html", "search.js", "style.css", "QPTL.html"):
+            self.write(directory, asset, "test asset")
+        self.write(directory, "QPTL/Example.html", self.theorem(self.identity["commit"], self.witness["theorem"]))
+        return dict(
+            modules={"QPTL.Example": {"url": "./QPTL/Example.html", "importedBy": []}},
+            declarations={"QPTL.example": {"kind": "theorem", "docLink": "./QPTL/Example.html#QPTL.example"}},
+            instances={}, instancesFor={},
+        )
+
+    def test_qptl_reference_keeps_only_project_html_and_search(self):
+        source = self.root / "qptl"
+        index = self.qptl_project(source)
+        index["modules"]["QPTL.Example"]["importedBy"] = ["Mathlib.Changed"]
+        for dependency in ("Shared", "Changed"):
+            index["modules"][f"Mathlib.{dependency}"] = {"url": f"./Mathlib/{dependency}.html", "importedBy": []}
+            index["declarations"][dependency] = {"kind": "def", "docLink": f"./Mathlib/{dependency}.html#{dependency}"}
+        index["instancesFor"] = {"Example": ["Changed", "QPTL.example"]}
+        commit = "c" * 40
+        source_url = f"https://github.com/leanprover-community/mathlib4/blob/{commit}/Mathlib/Changed.lean"
+        self.write(source, "Mathlib/Shared.html", '<h1 id="Shared">An imported theorem</h1>')
+        self.write(source, "Mathlib/Changed.html",
+                   f'<p class="gh_nav_link"><a href="{source_url}">source</a></p>'
+                   f'<div class="decl" id="Changed"><div class="gh_link"><a href="{source_url}#L6">source</a></div></div>')
+        self.write(source, "QPTL/Example.html",
+                   '<a class="decl" href="../Mathlib/Shared.html?v=1&amp;k=2#Shared">Shared</a>'
+                   '<a href="../Mathlib/Changed.html#Changed">Changed</a>')
+        write_json(source / SEARCH_INDEX, index)
+        files = inventory(source)
+        baseline = {"api/qptl/Mathlib/Shared.html": files["Mathlib/Shared.html"]}
+        output = self.root / "qptl-project"
+        stage_project_reference(source, output, files, baseline)
+        self.assertEqual(inventory(source), files)
+        self.assertFalse((output / "Mathlib").exists())
+        page = (output / "QPTL/Example.html").read_text()
+        self.assertIn('/Qleisli/v0.3.1/api/qptl/Mathlib/Shared.html?v=1&amp;k=2#Shared', page)
+        self.assertIn(f'{source_url}#L6', page)
+        search = json.loads((output / SEARCH_INDEX).read_bytes())
+        self.assertEqual(set(search["declarations"]), {"QPTL.example"})
+        self.assertEqual(search["modules"]["QPTL.Example"]["importedBy"], [])
+        self.assertEqual(search["instancesFor"], {"Example": ["QPTL.example"]})
+        self.assertNotIn("Mathlib", (output / "navbar.html").read_text())
+        self.write(output, "Mathlib/Changed.html", "unexpected dependency page")
+        with self.assertRaisesRegex(PacketError, "includes dependency files"):
+            check_project_reference(output)
+
+    def test_oversize_site_is_refused_before_publication(self):
+        output = self.root / "oversize"
+        with patch("assemble_release_site.GITHUB_PAGES_MAX_BYTES", 1):
+            with self.assertRaisesRegex(PacketError, "above the GitHub Pages limit"):
+                compose(self.first_book, None, None, output)
+        self.assertFalse(output.exists())
+
+    def reviewed_evidence(self, native):
+        commit = self.identity["commit"]
+        page = native / NATIVE_ROOT / EVIDENCE
+        examples = "".join(
+            f'<section id="{name}"><dl><dt>Ordinary check</dt><dd>Passed</dd>'
+            '<dt>Execution</dt><dd>Matched</dd></dl></section>'
+            for name in ("identity-measurement", "bell-pair"))
+        proof = (f'<dl><dt>Proof source commit</dt><dd>{commit}</dd>'
+                 '<dt>Lean replay</dt><dd>Verified</dd></dl>')
+        data = (f'<dl><dt>Qleisli source commit</dt><dd>{commit}</dd></dl>' + examples
+                + page.read_text().replace("</section>", proof + "</section>"))
+        page.write_text(data, encoding="utf-8")
+        return data
+
+    def test_v032_pages_rejects_failed_stale_and_ambiguous_evidence(self):
+        native = self.native_release()
+        data = self.reviewed_evidence(native)
+        for old, new in (
+            ("Verified", "Failed"), ("Passed", "Mismatched record"), ("Matched", "Failed"),
+            ("a" * 40, "b" * 40), ("Proof source commit", "Missing source"),
+            ("identity-measurement", "bell-pair"), ("bell-pair", "unknown"),
+            ("</section>", ""), ("<dd>Matched</dd>", ""),
+            ("<dd>Verified</dd>", "<dd>Verified</dd><dt>Lean replay</dt><dd>Verified</dd>"),
+        ):
+            with self.subTest(old=old), self.assertRaises(PacketError):
+                parser = EvidenceFacts()
+                parser.feed(data.replace(old, new, 1))
+                parser.verify(self.identity["commit"])
+
+    def test_v032_pages_review_covers_the_producer_and_all_native_assets(self):
+        native = self.native_release()
+        self.reviewed_evidence(native)
+        meta = json.loads((native / RECEIPT).read_bytes()) | {"files": inventory(native, omit=RECEIPT)}
+        files = inventory(native / NATIVE_ROOT)
+        inputs = dict(reference_sha256=meta["inputs"]["stdlib-html"], native=files)
+        check_pages_evidence(native, meta, {"pages_evidence": inputs})
+        for change in ({}, inputs | {"reference_sha256": "4" * 64},
+                       inputs | {"native": files | {ASSETS[0]: "0" * 64}},
+                       inputs | {"native": files | {"extra": "1" * 64}}):
+            with self.subTest(change=change), self.assertRaisesRegex(PacketError, "independently reviewed"):
+                check_pages_evidence(native, meta, {"pages_evidence": change})
+        with self.assertRaisesRegex(PacketError, "independently reviewed"):
+            check_pages_evidence(native, meta, {})
+        (native / NATIVE_ROOT / EVIDENCE).write_text("changed")
+        with self.assertRaisesRegex(PacketError, "changed during verification"):
+            check_pages_evidence(native, meta, {"pages_evidence": inputs})
+
+    def test_v032_pages_input_checks_independent_decision_and_archive(self):
+        native = self.native_release()
+        self.reviewed_evidence(native)
+        qptl = native / "api/qptl"
+        (qptl / "search/index.js").unlink()
+        write_json(qptl / SEARCH_INDEX, self.qptl_project(qptl))
+        original = json.loads((native / RECEIPT).read_bytes())
+        (native / RECEIPT).unlink()
+        original["witness"]["asset"] = SEARCH_INDEX
+        write_json(native / RECEIPT, original | {"files": inventory(native)})
+        selected = {"candidate": self.identity["commit"], "criteria": "c" * 40, "approval": "d" * 40}
+        scope = dict(pages_evidence=dict(reference_sha256=original["inputs"]["stdlib-html"],
+                                         native=inventory(native / NATIVE_ROOT)))
+        reviewed = json.dumps({"scope": scope}).encode()
+        source = self.root / ASSET_NAME
+        with tarfile.open(source, "w:gz") as tar:
+            tar.add(native, arcname=native.name)
+        manifest = file_digest(native / RECEIPT)
+        checksum = file_digest(source)
+        url = "https://github.com/MGYamada/Qleisli/issues/882#issuecomment-83"
+        comment = {
+            "id": 83, "html_url": url, "issue_url": "https://api.github.com/repos/MGYamada/Qleisli/issues/882",
+            "author_association": "OWNER", "user": {"login": "MGYamada", "type": "User"},
+            "body": (f"Approve Qleisli v0.3.2 Pages for `{selected['candidate']}` from release asset `59` "
+                     f"with archive SHA-256 `{checksum}` and manifest SHA-256 `{manifest}`.\n"
+                     f"Release requirements `{selected['criteria']}` and approval `{selected['approval']}`."),
+        }
+        asset = {"id": 59, "name": ASSET_NAME, "state": "uploaded",
+                 "size": source.stat().st_size, "digest": f"sha256:{checksum}"}
+        responses = {
+            "repos/MGYamada/Qleisli/issues/comments/83": comment,
+            "repos/MGYamada/Qleisli/releases/assets/59": asset,
+        }
+
+        def api(endpoint):
+            return json.dumps(responses[endpoint]).encode()
+
+        def download(endpoint, path):
+            self.assertEqual(endpoint, "repos/MGYamada/Qleisli/releases/assets/59")
+            shutil.copy2(source, path)
+
+        def validate_requirements(root, criteria, approval, *, api, candidate):
+            self.assertEqual((criteria, approval, candidate),
+                             (selected["criteria"], selected["approval"], selected["candidate"]))
+            return {"requirements_sha256": digest(reviewed)}
+
+        def git_input(root, *args):
+            if args[1] == "show":
+                self.assertEqual(args[2], selected["criteria"] + ":release/v0.3.2-requirements.json")
+                return reviewed
+            return self.identity["tree"].encode()
+
+        self.assertEqual(parse_request("345:1"), ("345", "1"))
+        self.assertEqual(parse_request("v0.3.2:83"), ("v0.3.2", "83"))
+        with self.assertRaisesRegex(PacketError, "RUN_ID:ATTEMPT"):
+            parse_request("v0.3.2:83\nasset=91")
+        with patch("v032_pages_input.check_requirements", side_effect=validate_requirements), \
+                patch("v032_pages_input.git", side_effect=git_input):
+            output = self.root / "promotion" / "v0.3.2"
+            args = {"api": api, "fetch": lambda *_: None, "download": download}
+            self.assertEqual(prepare(self.root, "83", output, selected["candidate"], **args), manifest)
+            self.assertEqual(inventory(output), inventory(native))
+            with self.assertRaisesRegex(PacketError, "different release tag"):
+                prepare(self.root, "83", output, "e" * 40, **args)
+            failed = self.root / "failed" / "v0.3.2"
+            with patch("v032_pages_input.git", return_value=b"{}"), \
+                    self.assertRaisesRegex(PacketError, "approved bytes"):
+                prepare(self.root, "83", failed, selected["candidate"], **args)
+            self.assertFalse(failed.exists())
+            approved = reviewed
+            reviewed = b'{"scope":{}}'
+            with self.assertRaisesRegex(PacketError, "independently reviewed"):
+                prepare(self.root, "83", failed, selected["candidate"], **args)
+            self.assertFalse(failed.exists())
+            reviewed = approved
+            asset["size"] += 1
+            with self.assertRaisesRegex(PacketError, "archive differs"):
+                prepare(self.root, "83", failed, selected["candidate"], **args)
+            self.assertFalse(failed.exists())
+            comment["author_association"] = "MEMBER"
+            with self.assertRaisesRegex(PacketError, "owner's exact decision"):
+                decision("83", api=api)
 
     def test_native_site_requires_native_receipt_search_assets_and_version_links(self):
         native = self.native_release()

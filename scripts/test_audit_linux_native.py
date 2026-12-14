@@ -11,6 +11,7 @@ from pathlib import Path
 import platform
 import shutil
 import socket
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -19,9 +20,11 @@ from audit_linux_native import (
     EXECUTABLES, GMP_NAME, GMP_PATH, LOADER_NAME, RUNPATH, TARGET, audit,
     file_record, parse_elf, parse_startup, read_policy, run,
 )
-from audit_linux_runtime import RuntimeAudit, offline_network, trace_paths
+from audit_linux_runtime import RuntimeAudit, network_snapshot, offline_network, trace_paths
 from check_distribution import DistributionError, File, digest, extract_checked, read_archive
-from rehearse_linux_package import LICENSES, REQUEST, capture_payload, rehearse, source_metadata, write_archive
+from rehearse_linux_package import (
+    LICENSES, REQUEST, audit_extracted_package, capture_payload, first_use, rehearse, source_metadata, write_archive,
+)
 from verify_linux_public_archive import PUBLIC_ASSETS, verify_public_archive
 
 
@@ -81,6 +84,17 @@ class LinuxAuditParsingTests(unittest.TestCase):
 
 
 class LinuxRuntimeParsingTests(unittest.TestCase):
+    def test_online_and_isolated_first_use_require_distinct_network_states(self):
+        with patch("audit_linux_runtime.os.readlink", return_value="net:[2]"), \
+                patch("audit_linux_runtime.socket.if_nameindex", return_value=[(1, "lo")]) as interfaces:
+            self.assertEqual(network_snapshot("net:[1]")["interfaces"], ["lo"])
+            with self.assertRaisesRegex(DistributionError, "beyond loopback"):
+                network_snapshot(None)
+            interfaces.return_value = [(1, "lo"), (2, "eth0")]
+            self.assertEqual(network_snapshot(None)["interfaces"], ["eth0", "lo"])
+            with self.assertRaisesRegex(DistributionError, "only loopback"):
+                network_snapshot("net:[1]")
+
     def test_reads_successful_image_launches_and_file_backed_executable_mappings(self):
         rows = [
             'execve("/payload with spaces/bin/qleisli", ["qleisli"], 0x1 /* 5 vars */) = 0',
@@ -101,6 +115,75 @@ class LinuxRuntimeParsingTests(unittest.TestCase):
 
 
 class LinuxPackageTests(unittest.TestCase):
+    def test_first_use_checks_both_projects_and_seeded_shots(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        checker = root / EXECUTABLES[1]
+        checker.parent.mkdir()
+        checker.write_bytes(b"checker")
+        actions = []
+        bell_shot = [True, True]
+
+        def invoke(scenario, command, **options):
+            actions.append(scenario)
+            _, operation, target, *flags = command
+            self.assertEqual(command[0], root / EXECUTABLES[0])
+            bell = scenario.startswith("bell-")
+            self.assertEqual(target.name, "bell" if bell else "src")
+            self.assertTrue((target / "main.qli").is_file())
+            report = dict(format="qleisli.result", version=1, command=operation, outcome="ok")
+            if scenario == "missing-kernel":
+                self.assertFalse(checker.exists())
+                report.update(outcome="error", diagnostics=[dict(message="reinstall the matching package")])
+                return subprocess.CompletedProcess(command, 1, json.dumps(report).encode())
+            self.assertNotIn("QLEISLI_KERNEL", options["env"])
+            if operation == "check":
+                result = dict(checker_paths=[str(checker)], native_decisions=dict(complete=True, requests_checked=2))
+            elif operation == "run":
+                bits = [[False, False], [True, True]] if bell else [[True]]
+                result = dict(coefficient_paradigm="R_infty",
+                              distribution=[dict(bits=row, probability=1 / len(bits)) for row in bits])
+            else:
+                self.assertEqual(flags, ["--format=json", "--shots=4", "--seed=7"])
+                result = dict(coefficient_paradigm="R_infty", seed="7",
+                              shots=[dict(bits=bell_shot if bell else [True])] * 4)
+            return subprocess.CompletedProcess(command, 0, json.dumps(dict(report, result=result)).encode())
+
+        with patch("rehearse_linux_package.probe_kernel", return_value={}):
+            result = first_use(root, root / "work", "0.3.2", b"", invoke)
+            self.assertEqual(actions, ["check", "run", "sample", "bell-check", "bell-run", "bell-sample",
+                                       "missing-kernel"])
+            self.assertEqual(result["bell"]["sample"]["seed"], "7")
+            self.assertEqual(checker.read_bytes(), b"checker")
+            bell_shot[0] = False
+            with self.assertRaisesRegex(DistributionError, "bell-sample"):
+                first_use(root, root / "fail", "0.3.2", b"", invoke)
+            actions.clear()
+            historical = first_use(root, root / "previous", "0.3.1", b"", invoke)
+            self.assertEqual(actions, ["check", "run", "missing-kernel"])
+            self.assertNotIn("sample", historical)
+
+    def test_wide_replay_and_checker_traces_are_mandatory_for_v032(self):
+        files = {name: {"sha256": digest(name.encode())} for name in EXECUTABLES}
+        kernel = dict(path=EXECUTABLES[1], location="payload", **files[EXECUTABLES[1]])
+        operations = {name: {"executed": [kernel]} for name in
+                      ("check", "run", "sample", "bell-check", "bell-run", "bell-sample")}
+        with patch("rehearse_linux_package.audit", return_value=dict(files=files)), \
+                patch("rehearse_linux_package.read_policy"), patch("rehearse_linux_package.first_use"), \
+                patch("rehearse_linux_package.RuntimeAudit") as runtime, \
+                patch("rehearse_linux_package.inventory", return_value=(files, set())), \
+                patch("rehearse_linux_package.check_wide_phase", return_value={"checked": True}) as wide:
+            runtime.return_value.report.return_value = dict(operations=operations)
+            for network, key in (("net:[1]", "offline_runtime"), (None, "online_runtime")):
+                result = audit_extracted_package(Path("payload"), Path("work"), "0.3.2", b"", b"", "", network)
+                self.assertIn(key, result)
+                self.assertTrue(result["wide_phase"]["checked"])
+            self.assertEqual(wide.call_count, 2)
+            operations["bell-sample"]["executed"] = []
+            with self.assertRaisesRegex(DistributionError, "bell-sample"):
+                audit_extracted_package(Path("payload"), Path("work"), "0.3.2", b"", b"", "", "net:[1]")
+
     def test_requires_pinned_executables_and_the_actual_qleisli_notice(self):
         with tempfile.TemporaryDirectory(prefix="qleisli-payload-input-") as temporary:
             root = Path(temporary)
@@ -157,7 +240,7 @@ class LinuxPublicArchiveTests(unittest.TestCase):
         for target, value in (
             ("rehearse_linux_package.clean_candidate", self.commit),
             ("verify_linux_public_archive.clean_candidate", self.commit),
-            ("verify_linux_public_archive.offline_network", {"interfaces": ["lo"]}),
+            ("verify_linux_public_archive.network_snapshot", {"interfaces": ["lo"]}),
         ):
             mock = patch(target, return_value=value)
             mock.start()
@@ -172,20 +255,27 @@ class LinuxPublicArchiveTests(unittest.TestCase):
             "interpreter": "/lib64/" + LOADER_NAME,
             "os_libraries": {LOADER_NAME: {"path": "/usr/lib64/" + LOADER_NAME, "sha256": "a" * 64}},
         }).encode()
+        wide = dict(format="qleisli.packaged-wide-phase-preflight", version=1, product_version="0.3.2",
+                    coefficients={"signed-131-bit": {"payload": ("R_infty", "membership")}})
+        operations = {name: {"executed": list(EXECUTABLES)} for name in
+                      ("check", "run", "sample", "bell-check", "bell-run", "bell-sample")}
+        runtime = dict(format="qleisli.linux-offline-runtime-observation", network={"interfaces": ["lo"]},
+                       operations=operations)
         self.observation = dict(native={"baseline_sha256": digest(self.policy)}, first_use={"native_requests": 2},
-                                offline_runtime={"operations": {}})
+                                wide_phase=wide, offline_runtime=runtime)
         self.record = dict(format="qleisli.linux-package-rehearsal", version=1, target=TARGET,
                            **source_metadata(self.source), **self.observation,
                            archive=dict(name=self.prefix + ".tar.gz", sha256=digest(self.download.read_bytes()),
                                         size=self.download.stat().st_size))
 
-    def verify(self, *, url=None, candidate_digest=None):
+    def verify(self, *, url=None, candidate_digest=None, online_netns="net:[1]"):
         blob = json.dumps(self.record).encode()
         return verify_public_archive(self.source, self.download, url or self.url, blob,
-                                     candidate_digest or digest(blob), self.policy, online_netns="net:[1]")
+                                     candidate_digest or digest(blob), self.policy, online_netns=online_netns)
 
     def test_observes_the_download_directly_and_binds_it_to_the_candidate(self):
-        def audit_download(expanded, work, version, request, raw_policy, baseline, network):
+        def audit_download(expanded, work, version, request, raw_policy, baseline, network, *, source):
+            self.assertEqual(source, self.source.resolve())
             self.assertEqual(version, "0.3.2")
             self.assertEqual(request, b"test request")
             self.assertEqual((raw_policy, baseline, network), (self.policy, digest(self.policy), "net:[1]"))
@@ -202,6 +292,36 @@ class LinuxPublicArchiveTests(unittest.TestCase):
         self.assertEqual(report["asset_url"], self.url)
         self.assertEqual(report["candidate_record_sha256"], digest(json.dumps(self.record).encode()))
         self.assertEqual(digest(self.download.read_bytes()), self.record["archive"]["sha256"])
+
+    def test_online_replay_has_a_separate_receipt_and_cannot_replace_the_offline_candidate(self):
+        observation = dict(self.observation)
+        observation["online_runtime"] = observation.pop("offline_runtime")
+        with patch("verify_linux_public_archive.audit_extracted_package", return_value=observation) as replay:
+            report = self.verify(online_netns=None)
+        self.assertIsNone(replay.call_args.args[-1])
+        self.assertEqual(report["format"], "qleisli.linux-public-archive-online-receipt")
+        self.assertIn("online_runtime", report)
+        self.assertNotIn("offline_runtime", report)
+        self.record["format"] = "qleisli.linux-online-package-rehearsal"
+        with self.assertRaisesRegex(DistributionError, "unknown Linux candidate"):
+            self.verify()
+
+    def test_missing_candidate_wide_observation_refuses_before_execution(self):
+        self.record.pop("wide_phase")
+        with patch("verify_linux_public_archive.audit_extracted_package") as audit:
+            with self.assertRaisesRegex(DistributionError, "missing its v0.3.2 wide-phase"):
+                self.verify()
+            audit.assert_not_called()
+
+    def test_missing_or_different_candidate_checker_trace_blocks_public_receipt(self):
+        self.record["offline_runtime"] = copy.deepcopy(self.observation["offline_runtime"])
+        self.record["offline_runtime"]["operations"]["bell-run"]["executed"].pop()
+        with patch("verify_linux_public_archive.audit_extracted_package", return_value=self.observation):
+            with self.assertRaisesRegex(DistributionError, "bell-run executable identities"):
+                self.verify()
+            self.record.pop("offline_runtime")
+            with self.assertRaisesRegex(DistributionError, "offline runtime trace"):
+                self.verify()
 
     def test_refuses_wrong_record_source_url_and_archive_before_extraction(self):
         with patch("verify_linux_public_archive.read_archive") as extract:
@@ -225,7 +345,8 @@ class LinuxPublicArchiveTests(unittest.TestCase):
 
     def test_different_observed_startup_or_first_use_refuses_receipt(self):
         for key, message in (("native", "startup dependencies or installed files"),
-                             ("first_use", "first use differs")):
+                             ("first_use", "first use differs"),
+                             ("wide_phase", "wide-phase observation differs")):
             with self.subTest(observation=key):
                 observed = self.observation | {key: {}}
                 with patch("verify_linux_public_archive.audit_extracted_package", return_value=observed):
@@ -384,6 +505,7 @@ class NativeStartupAuditTests(unittest.TestCase):
         with patch("rehearse_linux_package.clean_candidate", return_value={"commit": "a" * 40}):
             candidate = dict(format="qleisli.linux-package-rehearsal", version=1, target=TARGET,
                              **source_metadata(source), native=self.run_audit(), first_use={},
+                             wide_phase=dict(format="qleisli.packaged-wide-phase-preflight", product_version="0.3.2"),
                              archive=dict(name=archive.name, sha256=file_record(archive)[0]["sha256"],
                                           size=archive.stat().st_size))
             record = json.dumps(candidate).encode()

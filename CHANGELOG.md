@@ -6,6 +6,58 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Announce the end of crates.io releases for the `qleisli` CLI after v0.3.1.
+  Point readers to the GitHub releases for the CLI and matching native checker.
+  The `qleisli-tooling` library continues on crates.io.
+
+- Document the proposed extension of QIRF coefficients into LLVQM IR 1
+  and the test for descending an operator back to R₃ or R∞ (#1116).
+
+- Add an optional manual GMP relinking exercise for Intel macOS and Ubuntu
+  to collect evidence for the v0.3.2 distribution review (#823 D12).
+
+- Rebuild the v0.3.2 documentation tools in a separate Pages rehearsal,
+  retain the original support audit and verify the example and Lean records.
+  Require the independently reviewed native files and receipt before Pages
+  promotion (#882). The proposed v0.3.2 criteria bind the receipt and all
+  21 native files to the replay for candidate `c194dfdaf`.
+
+- Propose a candidate-specific review of the local validation failures in
+  #1122. Preserve the failed runs and require all remaining checks.
+
+- Bind the v0.3.2 review to the candidate with the corrected primitive
+  catalog check. Keep retained rehearsal installers out of public assets.
+
+- Check that the primitive catalog test compiles the original library
+  with the CLI build script and both in-tree GMP crates before testing
+  rejection of an omitted primitive.
+
+- Record the separate v0.3.2 candidate criteria, including the measured
+  wide phase limits, hosted and local checks, and v0.3.3 follow-up scope
+  (#278, #458, #823, #833, #858).
+
+- Check the VM-22 source inventory and VM-29 coverage bindings in ordinary
+  CI. Include the test-only sparse codec and refresh the source identity of
+  the exact-zero presentation logic. Stage the matching native stdlib HTML
+  in the maintained-source job.
+- Allow opt-in encrypted retention after verified macOS installation and
+  offline first use. The recipient certificate is pinned before signing.
+
+- Document the four source-only links in the final v0.3.1 registry archive.
+  Exclude the historical review alongside its indices from the current CLI
+  package list and distinguish the GitHub binary route from Cargo (#300, #858).
+  Trace the version-1 finite matrix callers included in the separate
+  support library (#458).
+
+- Replay finite-matrix and gate compatibility in all three manual package
+  rehearsals. Check signed Mac installations against ambient, modified and
+  previous-release checkers. Exercise Bell and seeded samples on Linux, and
+  match public wide-phase observations to the candidate.
+
+- Classify exact zeros when a complete Z readout interleaves with gates on
+  other quantum owners. Deterministic documentation examples can use this
+  result when simulation reports a small residual probability.
+
 - Replace the version 1 exact matrix wire with the sparse dyadic version 2
   wire in the CLI, Lean checker and GMP-free qlirgo support crate (#458).
   Reissue stored matrix requests in version 2 when rechecking their
@@ -19,9 +71,13 @@ development milestones from the scope of their evidence.
   route, the pinned v0.3.1 comparison checkers and the reviewed host and
   GMP linkage requirements.
 
-- Add an opt-in Intel installation check to the hosted signing rehearsal.
-  Verify the stapled package, install it into a clean rehearsal prefix, and
-  retain native first-use evidence with the signing receipts.
+- Offer opt-in Apple Silicon and Intel installation checks in the hosted
+  signing rehearsal. Verify the stapled package, install it into a clean
+  rehearsal prefix, and retain native first-use evidence with the signing
+  receipts.
+
+- Repeat the hosted signed package's first-use and wide-phase probes in a
+  network-denied process sandbox with a verified connection control (#497).
 
 - Use the wide profile directly for CLI R∞ membership, controls and phase
   execution. R₃, inclusion and the GMP-free support crate keep their
@@ -364,6 +420,9 @@ development milestones from the scope of their evidence.
   Pages payload (#882).
 - Verify each QFT declaration links to its own source line and that `qft2`
   links to its Lean verification record and back (#882).
+- Publish the project-only QPTL reference and link to dependency documentation
+  or pinned upstream source. Require a separate owner
+  decision for the exact v0.3.2 Pages archive before promotion (#882).
 - Require the independent Lean result and an exact request acknowledgement
   before releasing checked GMP pilot arithmetic bytes (#823).
 - Record GMP heap requests for sparse benchmarks and compare their canonical

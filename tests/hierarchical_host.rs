@@ -302,34 +302,48 @@ fn native_finite_pair_and_nested_tuple_boundaries_reconstruct_without_flattening
 #[test]
 fn vm22_frozen_hierarchy_requests_recheck_finite_premises_and_cycles() {
     let k = native();
-    let frozen = |name: &str, bytes: Vec<u8>| {
-        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/verification_v022/hierarchy");
+    let frozen = |name: &str, expected: &[u8], bytes: Vec<u8>| {
         if let Some(capture) = std::env::var_os("QLEISLI_VM22_HIERARCHY_CAPTURE") {
             let capture = std::path::PathBuf::from(capture);
             std::fs::create_dir_all(&capture).unwrap();
             std::fs::write(capture.join(name), &bytes).unwrap();
         } else {
-            assert_eq!(std::fs::read(directory.join(name)).unwrap(), bytes);
+            assert_eq!(expected, bytes, "fixture {name}");
         }
         bytes
     };
-    let a = frozen("h.qirh", family(1, 1, false, false));
-    let r = frozen("h.request.json", power_request(1, false, false, false));
+    let a = frozen(
+        "h.qirh",
+        include_bytes!("fixtures/rinf_scalar/hierarchy/h.qirh"),
+        family(1, 1, false, false),
+    );
+    let r = frozen(
+        "h.request.json",
+        include_bytes!("fixtures/verification_v022/hierarchy/h.request.json"),
+        power_request(1, false, false, false),
+    );
     let checked = k.check_against(&a, &r).unwrap();
     assert_eq!(checked.request(), r);
     assert_eq!(checked.reconstruction().leaves().len(), 1);
+    let retired = include_bytes!("fixtures/verification_v022/hierarchy/h.qirh");
+    assert!(k.check_against(retired, &r).is_err());
     let wrong_request = frozen(
         "h.wrong-phase.request.json",
+        include_bytes!("fixtures/verification_v022/hierarchy/h.wrong-phase.request.json"),
         power_request(1, true, false, false),
     );
     assert_eq!(
         k.check_against(&a, &wrong_request).unwrap_err().code,
         "contract"
     );
-    let zero = frozen("zero-repeat.wrong-leaf.qirh", family(0, 0, true, false));
+    let zero = frozen(
+        "zero-repeat.wrong-leaf.qirh",
+        include_bytes!("fixtures/rinf_scalar/hierarchy/zero-repeat.wrong-leaf.qirh"),
+        family(0, 0, true, false),
+    );
     let identity = frozen(
         "zero-repeat.request.json",
+        include_bytes!("fixtures/verification_v022/hierarchy/zero-repeat.request.json"),
         power_request(0, false, false, false),
     );
     assert_eq!(
@@ -340,7 +354,11 @@ fn vm22_frozen_hierarchy_requests_recheck_finite_premises_and_cycles() {
         String::from_utf8(a)
             .unwrap()
             .replacen("\"children\":[0,1]", "\"children\":[0,2]", 1);
-    let cycle = frozen("cycle.qirh", cycle.into_bytes());
+    let cycle = frozen(
+        "cycle.qirh",
+        include_bytes!("fixtures/rinf_scalar/hierarchy/cycle.qirh"),
+        cycle.into_bytes(),
+    );
     assert_eq!(k.check_against(&cycle, &r).unwrap_err().code, "invalid_ir");
 }
 

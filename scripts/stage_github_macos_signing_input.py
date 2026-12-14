@@ -18,7 +18,8 @@ from audit_macos_native import version_number
 from build_pinned_gmp import BuildError, load_baselines, verify_receipt
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, require
-from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, run
+from legacy_kernel import LegacyError, load_pins
+from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, rehearsal_component, run
 from sign_macos_package import identity_of
 from stable_readiness import github, positive_id
 
@@ -109,6 +110,17 @@ def read_gmp(bundle, report, source, target, directory):
     return floor, binding
 
 
+def stage_legacy_control(bundle, target, directory):
+    name = "evidence/v0.3.1-compatibility-checker"
+    if name not in bundle.namelist() and "evidence/legacy-r3-compatibility.json" not in bundle.namelist():
+        return  # Earlier runs predate the separate wrong-release control.
+    control = directory / "legacy-checker"
+    with bundle.open(member(bundle, name, MAX_COMPONENT)) as source, control.open("xb") as output:
+        shutil.copyfileobj(source, output)
+    require(identity_of(control)["sha256"] == load_pins()["targets"][target]["checker_sha256"],
+            "wrong-release control differs from the pinned v0.3.1 checker")
+
+
 def read_component(archive, selection, component, gmp_directory):
     require(identity_of(archive) == selection["artifact"], "downloaded archive differs from the selected artifact")
     source, target = selection["source_commit"], selection["target"]
@@ -127,15 +139,16 @@ def read_component(archive, selection, component, gmp_directory):
                 and COMMIT.fullmatch(source_report["source_tree"]), "compiler source receipt differs")
         report = json_object(bundle.read(member(bundle, "evidence/rehearsal.json", MAX_RECEIPT)),
                              "unsigned macOS rehearsal receipt")
-        identifier = f"io.github.mgyamada.qleisli.rehearsal.{TARGETS[target].replace('_', '-')}"
+        identifier, install_location = rehearsal_component(target, VERSION)
         require(report["format"] == "qleisli.macos-pkg-rehearsal" and report["version"] == 1
                 and report["target"] == target and report["checkout_version"] == VERSION
-                and report["identifier"] == identifier and report["install_location"] == f"/Library/Qleisli-Rehearsal/{VERSION}"
+                and report["identifier"] == identifier and report["install_location"] == install_location
                 and report["archive"]["filename"] == filename and CLI in report["payload"]
                 and CHECKER in report["payload"] and GMP not in report["payload"]
                 and bool(report["wide_phase"]), "unexpected unsigned package route, contents or first use")
         version_number(report["deployment"]["host_macos"])
         floor, gmp = read_gmp(bundle, report, source, target, gmp_directory)
+        stage_legacy_control(bundle, target, gmp_directory)
         with bundle.open(member(bundle, f"output/{filename}", MAX_COMPONENT)) as data, component.open("xb") as output:
             shutil.copyfileobj(data, output)
     require(identity_of(component) == {name: report["archive"][name] for name in ("size", "sha256")},
@@ -182,7 +195,7 @@ def main():
             print(json.dumps(selection, sort_keys=True))
         else:
             stage_input(args.archive, json_object(args.selection.read_bytes(), "authenticated selection"), args.output)
-    except (PacketError, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile,
+    except (PacketError, LegacyError, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile,
             ElementTree.ParseError, subprocess.SubprocessError) as error:
         parser.exit(1, f"GitHub macOS signing input failed: {error}\n")
 

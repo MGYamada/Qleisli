@@ -4,8 +4,14 @@
 decision to retire `zeta8-dyadic-v1` and keep `qleisli-tooling` GMP-free.
 The Rust and Lean request paths use the
 [sparse finite matrix reader](../docs/src/reference/execution-view.md#the-sparse-finite-matrix-reader).
-The wire switch targets a reviewed breaking release. Published packages and
+The maintainer approved the cutover for v0.3.3 on 2026-12-14 as an explicit
+exception to the earlier v0.4.0 target. The version-1 reader and writer retire
+together. When upgrading, reissue matrix-bearing requests in version 2 and use
+the checker and tooling built from the same cutover. Published packages and
 their original receipt inputs remain available at their original versions.
+The [v0.3.2 caller inventory](v0.3.2-tooling-inventory.md) traces the
+production codec through the Rust and Lean entry points and identifies
+the shared code included in the normalized support crate.
 
 ## Candidate format
 
@@ -32,8 +38,9 @@ The existing `rinfty-sparse-v1` scalar wire cannot represent all those
 coefficients under its signed 64-bit coefficient bound.
 
 This finite matrix profile retains the 1 through 256 dimension bound.
-It charges four work units per entry before reading its terms. The request
-scanner will bound and check the JSON framing separately. On decoding, the
+It charges four work units per entry before reading its terms. The JSON
+scanner allows 1,524,288 values, accounting for eight additional values per
+entry of one maximum-size matrix. The 16 MiB document cap remains in effect. On decoding, the
 four sparse coordinates give the original exact value by the checked inverse
 basis change. The resulting executable coordinates must satisfy the existing
 finite matrix admission bounds. The parsed matrix supplies mathematical

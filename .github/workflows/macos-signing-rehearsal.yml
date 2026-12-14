@@ -1,8 +1,13 @@
-name: macOS signed package rehearsal
+name: macOS package signing
+run-name: Sign ${{ inputs.distribution_candidate && 'distribution candidate' || 'rehearsal' }} for ${{ inputs.target }} at ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
     inputs:
+      distribution_candidate:
+        description: Build the reviewed v0.3.2 distribution candidate. Requires installation and encrypted retention.
+        type: boolean
+        default: false
       source_commit:
         description: Full source commit of the reviewed unsigned main rehearsal
         required: true
@@ -25,9 +30,14 @@ on:
         required: true
         type: string
       verify_installed:
-        description: Install the stapled Intel rehearsal and verify native first use
+        description: Install the stapled native package and verify online and network-denied first use
         type: boolean
         default: false
+      retention_certificate_sha256:
+        description: Optional SHA-256 of the recipient certificate in DER format. Requires verify_installed.
+        type: string
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -43,6 +53,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      issues: read
     outputs:
       evidence: ${{ steps.unsigned.outputs.evidence }}
     steps:
@@ -58,23 +69,26 @@ jobs:
         id: unsigned
         env:
           GH_TOKEN: ${{ github.token }}
+          DISTRIBUTION: ${{ inputs.distribution_candidate }}
+          INSTALL: ${{ inputs.verify_installed }}
+          RECIPIENT: ${{ inputs.retention_certificate_sha256 }}
           SOURCE: ${{ inputs.source_commit }}
           UNSIGNED_RUN: ${{ inputs.unsigned_run }}
           UNSIGNED_ATTEMPT: ${{ inputs.unsigned_attempt }}
           TARGET: ${{ inputs.target }}
           ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
-          VERIFY_INSTALLED: ${{ inputs.verify_installed }}
         run: |
           test "$GITHUB_RUN_ATTEMPT" = 1
-          if [[ "$VERIFY_INSTALLED" == true && "$TARGET" != x86_64-apple-darwin ]]; then
-            echo "The hosted installation rehearsal requires the Intel target." >&2
-            exit 1
-          fi
           [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"
           evidence="$(python3 scripts/stage_github_macos_signing_input.py select \
             --source-commit "$SOURCE" --run "$UNSIGNED_RUN" --attempt "$UNSIGNED_ATTEMPT" \
             --target "$TARGET" --sha256 "$ARTIFACT_SHA256")"
+          if [[ "$DISTRIBUTION" = true ]]; then
+            test "$INSTALL" = true
+            [[ "$RECIPIENT" =~ ^[0-9a-f]{64}$ ]]
+            python3 scripts/v032_distribution.py --selection "$evidence" >> "$GITHUB_STEP_SUMMARY"
+          fi
           printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
           printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
             "$TARGET" "$SOURCE" "$UNSIGNED_RUN" "$UNSIGNED_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
@@ -82,7 +96,9 @@ jobs:
   sign-and-notarize:
     needs: select-unsigned
     if: github.run_attempt == '1'
-    name: Sign and submit the reviewed macOS rehearsal to Apple
+    name: Sign and submit the reviewed macOS package to Apple
+    env:
+      DISTRIBUTION_CANDIDATE: ${{ inputs.distribution_candidate }}
     environment: macos-release-signing
     runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 100
@@ -115,6 +131,18 @@ jobs:
             --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged"
           mkdir "$work/receipts"
           cp "$work/staged/selection.json" "$work/receipts/source-selection.json"
+      - name: Validate optional encrypted retention before signing
+        if: inputs.retention_certificate_sha256 != ''
+        env:
+          RECIPIENT_DER_BASE64: ${{ vars.MACOS_RETENTION_CERTIFICATE_DER_BASE64 }}
+          RECIPIENT_SHA256: ${{ inputs.retention_certificate_sha256 }}
+          VERIFY_INSTALLED: ${{ inputs.verify_installed }}
+        run: |
+          set -euo pipefail
+          test "$VERIFY_INSTALLED" = true
+          work="$RUNNER_TEMP/macos-signed-rehearsal"
+          test -f "$work/staged/legacy-checker"
+          python3 scripts/retain_macos_package.py prepare --work "$work"
       - name: Sign the exact checker
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -158,26 +186,55 @@ jobs:
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: python3 scripts/github_macos_signing_rehearsal.py notarize --work "$RUNNER_TEMP/macos-signed-rehearsal"
-      - name: Install the stapled Intel package and verify first use
-        if: inputs.verify_installed && inputs.target == 'x86_64-apple-darwin'
+      - name: Install the stapled native package and verify first use
+        if: inputs.verify_installed
+        env:
+          TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/macos-signed-rehearsal"
           receipt="$work/receipts/stapled-product.json"
-          test "$(jq -er .route.target "$receipt")" = x86_64-apple-darwin
-          python3 scripts/notarize_macos_package.py verify-installed --install-rehearsal \
-            --archive "$work/stapled-rehearsal.pkg" \
+          test "$(jq -er .route.target "$receipt")" = "$TARGET"
+          set --
+          if [[ -f "$work/staged/legacy-checker" ]]; then
+            set -- --legacy-kernel "$work/staged/legacy-checker"
+          else
+            echo "::warning::This older rehearsal lacks the v0.3.1 checker. Wrong-release refusal is unverified."
+          fi
+          mode=rehearsal
+          if [[ "${DISTRIBUTION_CANDIDATE:-false}" = true ]]; then
+            mode=distribution
+          fi
+          python3 scripts/notarize_macos_package.py verify-installed --install-"$mode" --offline-first-use \
+            "$@" \
+            --archive "$work/stapled-$mode.pkg" \
             --sha256 "$(jq -er .archive.sha256 "$receipt")" \
-            --team "$(jq -er .route.team "$receipt")" --target x86_64-apple-darwin \
+            --team "$(jq -er .route.team "$receipt")" --target "$TARGET" \
             --minimum-macos "$(jq -er .route.minimum_macos "$receipt")" \
             > "$work/native-installation.json"
           mv "$work/native-installation.json" "$work/receipts/native-installation.json"
-          printf 'Verified the stapled package installation and first use on native Intel macOS.\n' \
+          printf 'Verified the stapled package installation and online and network-denied first use on %s.\n' "$TARGET" \
             >> "$GITHUB_STEP_SUMMARY"
+      - name: Encrypt the installed and verified stapled package
+        if: success() && inputs.verify_installed && inputs.retention_certificate_sha256 != ''
+        env:
+          RECIPIENT_SHA256: ${{ inputs.retention_certificate_sha256 }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+          TARGET: ${{ inputs.target }}
+        run: python3 scripts/retain_macos_package.py seal --work "$RUNNER_TEMP/macos-signed-rehearsal"
+      - name: Retain only the encrypted installer
+        if: success() && inputs.verify_installed && inputs.retention_certificate_sha256 != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ inputs.distribution_candidate && 'encrypted-macos-candidate' || 'encrypted-macos-package' }}-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/macos-signed-rehearsal/stapled.pkg.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Retain the signing and Apple submission receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: macos-signed-rehearsal-receipts-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.distribution_candidate && 'macos-signed-candidate' || 'macos-signed-rehearsal' }}-receipts-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json
           if-no-files-found: warn

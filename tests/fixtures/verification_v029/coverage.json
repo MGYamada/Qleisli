@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "92330cae4cdf13241aa5f0b4467fce4d84ac26f2f0289b2ef283222a81fc6a6a"
+      "surface_sha256": "f2fbb6945ad5ec9a2b62d6d487bf70da0ebbac3190dcc1df87cf350b1629651a"
     },
     {
       "id": "finite-leaf",
@@ -112,7 +112,7 @@
       "surface_sha256": "b7b638ea36141c2e5185a3507689a7efee331b1969c597ea1f1ef26de7e0fb4f"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"1d8a2d5c7a2313f10d787f79d2dff7478f4a266210e72ebeb995a9ed2a6c7507"},
-    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8c7404ac49e734e895ae3bbda7aaaebe38295137905942f7d3390ceba83c1d79"},
+    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"b1596a72ad779f2fff4892dd010779ad06e3cc03acc8171dec94588c59bfdb72"},
     {
       "id": "execution",
       "status": "untrusted-host",

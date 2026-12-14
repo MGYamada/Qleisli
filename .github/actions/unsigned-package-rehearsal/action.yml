@@ -150,16 +150,34 @@ runs:
     - name: Check compatibility against the pinned v0.3.1 checker
       shell: bash
       env:
+        REHEARSAL_TARGET: ${{ inputs.target }}
         LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}
         LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}
       run: |
+        set -euo pipefail
         work="$QLEISLI_REHEARSAL"
         receipt="$work/evidence/rehearsal.json"
+        cli_sha256=$(jq -er '.wide_phase.executables.qleisli' "$receipt")
+        checker_sha256=$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")
         python3 scripts/check_v032_wide_package.py --payload "$work/stage" \
-          --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \
-          --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
+          --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
           --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
           > "$work/evidence/legacy-compatibility.json"
+        readers=(
+          --reference "$LEGACY_KERNEL" --reference-sha256 "$LEGACY_KERNEL_SHA256"
+          --candidate "$work/stage/bin/qleisli-kernel" --candidate-sha256 "$checker_sha256"
+        )
+        python3 scripts/check_legacy_r3_compatibility.py "${readers[@]}" \
+          > "$work/evidence/legacy-r3-compatibility.json"
+        python3 scripts/check_r3_gate_compatibility.py "${readers[@]}" \
+          --compiler "$work/stage/bin/qleisli" --compiler-sha256 "$cli_sha256" \
+          > "$work/evidence/r3-gate-compatibility.json"
+        if [[ "$REHEARSAL_TARGET" == *-apple-darwin ]]; then
+          # Keep the signed installation's wrong-version control outside the payload.
+          control="$work/evidence/v0.3.1-compatibility-checker"
+          install -m 0644 "$LEGACY_KERNEL" "$control"
+          test "$(shasum -a 256 "$control" | cut -d ' ' -f 1)" = "$LEGACY_KERNEL_SHA256"
+        fi
 
     - name: Time the exact package pair at the R∞ limits
       shell: bash

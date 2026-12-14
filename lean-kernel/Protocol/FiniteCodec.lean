@@ -33,6 +33,10 @@ structure Scan where
 /-- Every accepted QIRF/request object has fixed short field names. -/
 def maxKeyChars : Nat := 4096
 
+/-- Each fully populated sparse entry uses eight more JSON values. Allow
+that overhead for one maximum-size matrix inside the bounded document. -/
+private def maxJsonValues : Nat := 1000000 + 8 * Exact.maxDimension^2
+
 private def bare (literal : List Char) : Except String Unit := do
   let text := String.ofList literal.reverse
   if text == "true" || text == "false" || text == "null" then return
@@ -60,7 +64,7 @@ private def punctuation (scan : Scan) (char : Char) : Except String Scan := do
   if char == '{' || char == '[' then
     if scan.depth ≥ scan.depthLimit then throw "JSON depth exceeds limit"
     let frame := if char == '{' then Frame.object [] true else .array
-    if scan.values ≥ 1000000 then throw "too many JSON values"
+    if scan.values ≥ maxJsonValues then throw "too many JSON values"
     return {scan with stack := frame :: scan.stack,depth := scan.depth+1,values := scan.values+1}
   if char == '}' || char == ']' then
     let _ :: rest := scan.stack | throw "unmatched JSON close"
@@ -77,7 +81,7 @@ private def outside (scan : Scan) (char : Char) : Except String Scan := do
     punctuation scan char
   else
     let key := match scan.stack with | .object _ true :: _ => true | _ => false
-    if !key && (scan.values ≥ 1000000 || scan.depth > scan.depthLimit) then
+    if !key && (scan.values ≥ maxJsonValues || scan.depth > scan.depthLimit) then
       throw "JSON value/depth limit"
     let scan := {scan with values := scan.values + if key then 0 else 1}
     if char == '"' then

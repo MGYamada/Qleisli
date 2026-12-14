@@ -114,6 +114,11 @@ def build_workspace(cwd, label, package, version, host, work, env, *, offline):
 
 
 def check(root, commit, kernel, kernel_report, work, *, companion_root=None, offline=False, stage_stdlib=False):
+    return _audit(root, commit, kernel, kernel_report, work, companion_root=companion_root, offline=offline,
+                  stage_stdlib=stage_stdlib)
+
+
+def _audit(root, commit, kernel, kernel_report, work, *, companion_root, offline, stage_stdlib, pages_commit=None):
     candidate = clean_candidate(root)
     require(commit == candidate["commit"], "maintained source audit must use the exact checkout commit")
     require(kernel.is_file(), "same-source native checker is missing")
@@ -123,6 +128,9 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
     require(source["source_tree"] == candidate["tree"], "support archive is for a different tree")
     version = source["product_version"]
     pin = selected_pin(root, version)
+    if pages_commit is not None:
+        require(stage_stdlib and offline and version == "0.3.2", "unexpected Pages-only build")
+        pin = pin | {"commit": pages_commit}
     require(not (offline and companion_root is None), "offline audit requires a local companion Git repository")
     work.mkdir()
     if companion_root is None:
@@ -204,6 +212,11 @@ def check(root, commit, kernel, kernel_report, work, *, companion_root=None, off
 
 
 def verify_stdlib_support(root, reference, identity, context, audit_path, package_path):
+    pin = selected_pin(root, identity["product_version"])
+    return _verify_support(root, reference, identity, context, audit_path, package_path, pin)
+
+
+def _verify_support(root, reference, identity, context, audit_path, package_path, pin):
     audit_bytes = audit_path.read_bytes()
     require(digest(audit_bytes) == reference.get("support_audit_sha256"),
             "stdlib API used a different maintained support audit")
@@ -218,7 +231,6 @@ def verify_stdlib_support(root, reference, identity, context, audit_path, packag
             and report["product_version"] == audit["product_version"] == version
             and audit["status"] == "passed",
             "stdlib API requires a passing maintained support audit for the same candidate or run")
-    pin = selected_pin(root, version)
     workspaces = report["workspaces"]
     require(set(workspaces) == set(WORKSPACES), "support audit did not verify all companion workspaces")
     verify_locks(workspaces, pin["locks"])
