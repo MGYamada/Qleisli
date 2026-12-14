@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 208" role="img" aria-labelledby="title desc">
+  <title id="title">Two readings, one success probability</title>
+  <desc id="desc">The 1/4 and 3/4 readings give half angles 45 and 135 degrees. Both points on the unit semicircle have the same height, whose square is 1/2.</desc>
+  <rect width="650" height="208" rx="12" fill="#f6f9fc"/>
+  <g fill="none">
+    <path d="M167 176 A158 158 0 0 1 483 176" stroke="#becddd" stroke-width="2"/>
+    <path d="M152 176 H498 M325 183 V12" stroke="#637a8e" stroke-width="1.5"/>
+    <path d="M213.28 64.28 L325 176 L436.72 64.28" stroke="#1554a1" stroke-width="4"/>
+    <path d="M213.28 64.28 H436.72" stroke="#ad431e" stroke-dasharray="6 4" stroke-width="2.5"/>
+  </g>
+  <g fill="#1554a1">
+    <circle cx="213.28" cy="64.28" r="5"/>
+    <circle cx="436.72" cy="64.28" r="5"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="18" fill="#182f49" text-anchor="middle">
+    <text x="109" y="58">Reading 3/4</text>
+    <text x="541" y="58">Reading 1/4</text>
+    <g font-weight="600">
+      <text x="109" y="85">135°</text>
+      <text x="541" y="85">45°</text>
+      <rect x="264" y="28" width="122" height="28" rx="5" fill="#f6f9fc"/>
+      <text x="325" y="48" fill="#ad431e">Same height</text>
+    </g>
+    <text x="167" y="198">−1</text>
+    <text x="325" y="198">0</text>
+    <text x="483" y="198">1</text>
+  </g>
+</svg>

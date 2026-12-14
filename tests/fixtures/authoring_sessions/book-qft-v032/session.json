@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Check the three-qubit textbook QFT with the final reversal and a standard inverse readout",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.2",
+  "baseline_commit": "1432cc523b950f8107b43d39f58e8b966c56f101",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Use the issue’s two named phase functions and nested static loops on register input 1.",
+      "sha256": {
+        "main.qli": "91651ff8cac039dd2fdf768314be4937e7d2daee88162775bdebef8c5f33cbfe",
+        "turns.qli": "51b8949882420505972b57a711dc9f169b6ba6476b2dae7a9c19bc257d70f90e",
+        "fourier.qli": "fe03a4dbcee7538fdbaedbc864297596867e78fe5b9f4409f7dd60eeb7ceae8d"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "check-01.json",
+        "run-01.json"
+      ]
+    }
+  ]
+}

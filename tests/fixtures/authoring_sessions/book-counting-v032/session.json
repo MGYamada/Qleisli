@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Count marked pairs with controlled Grover steps and read a one-qubit preparation probability with three controls",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.2",
+  "baseline_commit": "1432cc523b950f8107b43d39f58e8b966c56f101",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Control a pair predicate with two marks, then estimate the success probability of the eighth-turn preparation with a reusable one-qubit meter.",
+      "sha256": {
+        "count/grover.qli": "7be6c27cded048660c1db0498ebe15a8b47eacf2587bca03d0a91d61c88d19a8",
+        "count/main.qli": "71a62be01e61753c2781dc6f0f37d0f7abdb9382998a8eb7b9f7d53ec0fb1fcd",
+        "estimate/evolution.qli": "42a42cb7942dd300fd15430f3a8204e970c1b8bd0c380a197da938c022dfa814",
+        "estimate/main.qli": "232d168cb4c636200bb5236be316c6f38e2af233c33c3ee9afccdf66236c6576",
+        "estimate/meter.qli": "3c3dfe08e4e3eac25dbc4e22e802b9c1265366d4daf7acd0a4bec3cdd6f7cebd"
+      },
+      "manifest_sha256": {
+        "count/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "estimate/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "count-check-01.json",
+        "count-run-01.json",
+        "estimate-check-01.json",
+        "estimate-run-01.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Reproduce the first intermediate project refusal when copying the meter before defining evolve.",
+      "sha256": {
+        "direct/evolution.qli": "8eea1a580be4a3b299ca34502cb3535201da647db0e361659e0d3ec1a3e7867c",
+        "direct/main.qli": "5ddb9759b9b79ba63c919ff76825ad5f2d87eccfc95bc8979a4481f49c41a37c",
+        "direct/meter.qli": "3c3dfe08e4e3eac25dbc4e22e802b9c1265366d4daf7acd0a4bec3cdd6f7cebd"
+      },
+      "manifest_sha256": {
+        "direct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "direct-check-02.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Delay the meter copy until the phase readout, leaving the initial direct measurement independent of evolve.",
+      "sha256": {
+        "direct/evolution.qli": "8eea1a580be4a3b299ca34502cb3535201da647db0e361659e0d3ec1a3e7867c",
+        "direct/main.qli": "5ddb9759b9b79ba63c919ff76825ad5f2d87eccfc95bc8979a4481f49c41a37c"
+      },
+      "manifest_sha256": {
+        "direct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "direct-check-03.json",
+        "direct-run-03.json"
+      ]
+    }
+  ]
+}

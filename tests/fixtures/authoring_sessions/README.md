@@ -49,6 +49,14 @@ refusal and the three bounded phase/entanglement distributions.
 
 # Authoring and repair observations
 
+The [counting and amplitude lessons](book-counting-v032/README.md) retain
+the first two readouts, a missing import in an intermediate project and
+the repair that delays copying the meter.
+
+The [textbook QFT lesson](book-qft-v032/session.json) records the
+three-qubit round trip with the standard inverse. The lesson regression
+checks the full operator separately.
+
 The [Shor 21 classical study](shor21-classical-v032/session.json) retains the
 first five-bit arithmetic experiment and the source work-limit refusal.
 

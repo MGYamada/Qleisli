@@ -1,0 +1,9 @@
+use evolution::prepare;
+use meter::phase3;
+
+observe fn main() -> ((Bit, Bit), Bit) {
+    let target = prepare(init0());
+    let (reading, target) = phase3(target);
+    discard(target);
+    reading
+}
