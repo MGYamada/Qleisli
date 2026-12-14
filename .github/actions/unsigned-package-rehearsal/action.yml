@@ -50,7 +50,7 @@ runs:
         cargo +1.99.1 metadata --locked --format-version 1 \
           --manifest-path research/rinf-scalar-gmp/Cargo.toml > /dev/null
 
-    - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+    - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
       with:
         lake-package-directory: lean-kernel
         auto-config: 'false'

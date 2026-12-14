@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Pin `leanprover/lean-action` v1.7.1 in CI and the shared Lean setup
+  actions. From v1.7.0 it refers to its own cache actions by commit, which
+  a repository policy requiring full-length SHA pins for Actions needs.
+
 - Announce the end of crates.io releases for the `qleisli` CLI after v0.3.1.
   Point readers to the GitHub releases for the CLI and matching native checker.
   The `qleisli-tooling` library continues on crates.io.
