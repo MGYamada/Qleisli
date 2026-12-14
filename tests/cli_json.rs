@@ -809,6 +809,18 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     assert_eq!(historical.matches(kernel_alias).count(), 1);
     let usage = historical
         .replace(
+            "  qleisli help ecosystem\n",
+            "  qleisli --version\n  qleisli help ecosystem\n",
+        )
+        .replace(
+            "  Help is text-only; invalid/extra flags, including --format=json, remain usage errors.",
+            concat!(
+                "  --version prints the product name and version without checking a project or loading Lean.\n",
+                "  It does not establish binary provenance or release qualification.\n",
+                "  Help and --version are text-only. Extra flags, including --format=json, are usage errors."
+            ),
+        )
+        .replace(
             project_shots,
             concat!(
                 "  Project and interop accept --shots=1..1000000 and --seed=0..18446744073709551615 (decimal, no leading zeros).\n",
@@ -954,38 +966,50 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
 )]
 #[test]
 fn runtime_limit_reports_text_and_json_without_a_partial_distribution() {
-    let mut source = String::from("use std::state::init0;  observe fn main() -> Unit {");
-    for i in 0..17 {
-        source.push_str(&format!("let q{i} = init0();"));
-    }
-    for i in 0..17 {
-        source.push_str(&format!("discard(q{i});"));
-    }
-    source.push_str("() }");
-    let root = SourceRoot::new(&source);
-    let text = cli(&["run".as_ref(), root.0.as_os_str()]);
-    assert_eq!(text.status.code(), Some(1));
-    assert!(text.stdout.is_empty());
-    assert_eq!(
-        String::from_utf8(text.stderr).unwrap(),
-        format!(
-            "{}: limit: simulation requires 17 qubits; limit is 16\n",
-            root.0.display()
-        )
-    );
+    // Both programs stop at the seventeenth allocation, even though the
+    // second program would keep seven more qubits live.
+    let message = "simulation needs 17 live qubits at this step, exceeding the limit of 16";
+    for width in [17, 24] {
+        let mut source = String::from("use std::state::init0; observe fn main() -> Unit {");
+        for i in 0..width {
+            source.push_str(&format!("let q{i} = init0();"));
+        }
+        for i in 0..width {
+            source.push_str(&format!("discard(q{i});"));
+        }
+        source.push_str("() }");
+        let root = SourceRoot::new(&source);
+        for command in ["run", "sample"] {
+            let mut args = vec![command.as_ref(), root.0.as_os_str()];
+            if command == "sample" {
+                args.push("--shots=4".as_ref());
+                args.push("--seed=0".as_ref());
+            }
+            let text = cli(&args);
+            assert_eq!(text.status.code(), Some(1), "{text:?}");
+            assert!(text.stdout.is_empty());
+            assert_eq!(
+                String::from_utf8(text.stderr).unwrap(),
+                format!("{}: limit: {message}\n", root.0.display())
+            );
 
-    let output = cli(&["run".as_ref(), root.0.as_os_str(), "--format=json".as_ref()]);
-    assert_eq!(output.status.code(), Some(1));
-    assert!(output.stderr.is_empty());
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        concat!(
-            "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"error\",",
-            "\"diagnostics\":[{\"code\":\"limit\",\"severity\":\"error\",",
-            "\"message\":\"simulation requires 17 qubits; limit is 16\",",
-            "\"primary\":null,\"related\":[]}],\"result\":null}\n"
-        )
-    );
+            args.push("--format=json".as_ref());
+            let output = cli(&args);
+            assert_eq!(output.status.code(), Some(1), "{output:?}");
+            assert!(output.stderr.is_empty());
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap(),
+                concat!(
+                    "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"COMMAND\",\"outcome\":\"error\",",
+                    "\"diagnostics\":[{\"code\":\"limit\",\"severity\":\"error\",",
+                    "\"message\":\"MESSAGE\",",
+                    "\"primary\":null,\"related\":[]}],\"result\":null}\n"
+                )
+                .replace("COMMAND", command)
+                .replace("MESSAGE", message)
+            );
+        }
+    }
 }
 
 #[cfg_attr(

@@ -931,10 +931,10 @@ impl NativeChecked {
     /// Execute the actual pure hierarchy accepted by the selected native kernel.
     /// Finite matrices come only from this retained artifact's native-checked
     /// original QIRF equations. One owned plan retains exact matrices and
-    /// literal dyadic phase parameters; execution borrows that same plan.
-    /// Rust performs bounded decoding and simulation; it does not rerun the
-    /// migrated IR/equality/isometry acceptance paths. Native comparison of the
-    /// actual plan remains pending under #362.
+    /// literal dyadic phase parameters. Execution borrows the same plan whose
+    /// encoded view Lean compared byte for byte in execution scope.
+    /// Rust performs bounded decoding and simulation without rerunning the
+    /// migrated IR, equality or isometry acceptance checks.
     pub fn execute_pure(
         &self,
         input: &[[f64; 2]],

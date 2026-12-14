@@ -9,6 +9,10 @@ use crate::ir::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+// A scalar is a list of four dyadic records. Each has a list header,
+// the "dyadic" tag, a nonempty decimal numerator and a natural exponent.
+pub(in crate::interchange) const MIN_SCALAR_BYTES: usize = 5 + 4 * (5 + 11 + 6 + 9);
+
 pub(in crate::interchange) struct View<'a> {
     writer: &'a mut Writer,
     dependencies: &'a BTreeMap<usize, usize>,

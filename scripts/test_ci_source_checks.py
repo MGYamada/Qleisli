@@ -242,6 +242,8 @@ class SourceChecksTests(unittest.TestCase):
 
     def test_repository_checks_keep_prior_coverage_and_separate_continuity(self):
         commands = checks.plan('repository-integrity')
+        self.assertEqual(checks.definition('repository-integrity')['lanes'], ['local-full', 'local-release'])
+        self.assertIn(['python3', 'scripts/check_fixture_archives.py', '--git-baseline'], commands)
         codec = ['python3', 'scripts/test_current_metadata.py']
         self.assertEqual(commands.count(codec), 1)
         successor = ['python3', 'scripts/test_check_successor_continuity.py']
@@ -277,6 +279,37 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('group repository-integrity', (checks.ROOT / 'scripts/validate_local.sh').read_text())
         self.assertIn('uses: ./.github/actions/source-check', workflow)
         self.assertIn('scripts/check_constitution.py "${base_args[@]}"', workflow)
+
+    def test_local_validation_rejects_a_changed_checkout_even_without_errexit(self):
+        # Run the actual final case arm and success message without the expensive
+        # build steps. Bash 3.2 can ignore errexit for a failed [[ ... ]].
+        source = (checks.ROOT / "scripts/validate_local.sh").read_text()
+        tail = source.split("if [[ $mode == release ]]; then site; else group book; fi", 1)[1]
+        script = """
+set +e
+mode=$1
+head=original
+out=fixture
+git() {
+  case $1 in
+    rev-parse) echo "$observed" ;;
+    status) echo "$changes"; return "$exit_code" ;;
+  esac
+}
+observed=$2
+changes=$3
+exit_code=$4
+case "$mode" in
+  full|release)
+""" + tail
+        for mode in ("full", "release"):
+            for head, changes, code, ok in (("original", "", "0", True), ("changed", "", "0", False),
+                                            ("original", "?? untracked", "0", False), ("original", "", "1", False)):
+                with self.subTest(mode=mode, head=head, changes=changes, code=code):
+                    result = subprocess.run(["/bin/bash", "-c", script, "validate", mode, head, changes, code],
+                                            text=True, capture_output=True, check=False)
+                    self.assertEqual(result.returncode == 0, ok, result.stderr)
+                    self.assertEqual("checks passed" in result.stdout, ok)
 
     def test_v032_local_modes_select_the_support_route_and_authenticate_before_builds(self):
         with tempfile.TemporaryDirectory() as directory:

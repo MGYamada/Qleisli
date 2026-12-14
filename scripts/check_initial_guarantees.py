@@ -475,6 +475,14 @@ def validate_current(root, proposal, archive, *, data=None):
     return record
 
 
+def replay_mode(profile):
+    if profile in continuity.RAW_FORMATS:
+        return "current-Lean-raw-basis-transport-and-source-identity"
+    if profile == continuity.BASIS_FORMAT:
+        return "current-Lean-basis-transport-and-source-identity"
+    return "current-Lean-identity-transport-and-source-identity"
+
+
 def check(root=ROOT, *, verify_lean=False, require_adopted=False):
     root = Path(root)
     proposal = json_object(checked_file(root, PROPOSAL_PATH, PROPOSAL_SHA256), "historical guarantee proposal")
@@ -497,11 +505,7 @@ def check(root=ROOT, *, verify_lean=False, require_adopted=False):
         require(read_file(root, CURRENT_PATH) == current_bytes, "current evidence changed during Lean replay")
     mode = "source-identity-only"
     if verify_lean:
-        mode = ("current-Lean-raw-basis-transport-and-source-identity"
-                if current["continuity"]["format"] == continuity.RAW_FORMAT
-                else "current-Lean-basis-transport-and-source-identity"
-                if current["continuity"]["format"] == continuity.BASIS_FORMAT
-                else "current-Lean-identity-transport-and-source-identity")
+        mode = replay_mode(current["continuity"]["format"])
     return {"mode": mode,
             "scoped_guarantees": 2, "admitted_by_this_check": 0, "source_revision": record["source_revision"]["sha256"],
             "current_evidence_sha256": digest(current_bytes)}
@@ -510,7 +514,7 @@ def check(root=ROOT, *, verify_lean=False, require_adopted=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--verify-lean", action="store_true", help="check actual type/axiom output and fixed identity or Basis transport in the already-built Lean environment")
+    parser.add_argument("--verify-lean", action="store_true", help="check actual type/axiom output and fixed identity, Basis or Raw/Basis transport in the already-built Lean environment")
     parser.add_argument("--require-adopted", action="store_true", help="fail: use check_constitution.py to validate the separate human admission event")
     args = parser.parse_args(argv)
     try:

@@ -93,12 +93,25 @@ fn selected_coefficient_refusals_distinguish_a_phase_from_entry_context() {
         "{refusal}"
     );
     assert!(refusal.contains(r#""primary":null,"related":[{"message":"selected specialization declared here","location":{"module":"main","path":"#), "{refusal}");
+    assert!(
+        refusal.contains(&format!(
+            r#""start":0,"end":{},"line":1,"column":1}}}}]"#,
+            multiple.trim_end().len()
+        )),
+        "{refusal}"
+    );
     let text = invoke("R_3", false);
     assert_eq!(text.status.code(), Some(1));
-    assert!(
-        String::from_utf8_lossy(&text.stderr)
-            .contains("main.qli:1:1: note: selected specialization declared here"),
-        "{text:?}"
+    assert!(text.stdout.is_empty());
+    let stderr = String::from_utf8(text.stderr).unwrap();
+    let (error, note) = stderr.split_once('\n').unwrap();
+    assert!(error.starts_with("coefficient_domain: "), "{stderr:?}");
+    assert_eq!(
+        note,
+        format!(
+            "{}:1:1: note: selected specialization declared here\n",
+            file.display()
+        )
     );
     result(invoke("R_infty", true), "check", true);
 

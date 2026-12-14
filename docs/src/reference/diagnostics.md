@@ -87,11 +87,18 @@ Rules:
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
   `location` is `null`.
-- A selected-entry diagnostic has an empty `related` array, or one such
-  pointer note.
+- A selected-entry diagnostic can carry up to two related notes. The array
+  is empty when neither applies. A JSON pointer note, when present, comes
+  first and has the same form as the artifact note above.
+- When a selected hierarchy's `coefficient_domain` refusal cannot identify
+  a single phase, `primary` is `null`. A note with the message
+  `selected specialization declared here` gives the selected declaration's
+  [location](#locations) as context. It follows the pointer note if present.
 
 Text errors and warnings escape control characters in paths and message text as
-`\u{...}`.
+`\u{...}`. When the specialization has a path and coordinates, the CLI prints
+the context note on the next line in the form
+`path:line:column: note: selected specialization declared here`.
 
 ### Portable artifact verification
 

@@ -21,7 +21,8 @@ case "$mode" in
   full|release|records)
     [[ $base =~ ^[0-9a-f]{40}$ && $base != "$head" ]] || { echo 'Supply a distinct reviewed base commit' >&2; exit 2; }
     git cat-file -e "$base^{commit}"
-    [[ -z $(git status --porcelain) ]] || { echo 'Use a clean checkout' >&2; exit 2; } ;;
+    status=$(git status --porcelain) || exit 2
+    [[ -z $status ]] || { echo 'Use a clean checkout' >&2; exit 2; } ;;
 esac
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
 stdlib_layout=$(PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python3 -c '
@@ -221,7 +222,13 @@ case "$mode" in
     bundle
     distribution
     if [[ $mode == release ]]; then site; else group book; fi
-    [[ $(git rev-parse HEAD) == "$head" && -z $(git status --porcelain) ]] ;;
+    # Bash 3.2 can continue past a failed [[ ... ]] even with errexit.
+    final_head=$(git rev-parse HEAD) || exit 1
+    status=$(git status --porcelain) || exit 1
+    if [[ $final_head != "$head" || -n $status ]]; then
+      echo "HEAD or working tree changed during local $mode validation" >&2
+      exit 1
+    fi ;;
   records)
     mathlib
     (cd lean-kernel && lake build)

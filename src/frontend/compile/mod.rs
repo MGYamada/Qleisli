@@ -342,10 +342,10 @@ impl<'a> Compiler<'a> {
         span: Span,
         amount: usize,
     ) -> Result<(), CompileError> {
-        let ceiling = if self.force_typed_root {
-            100_000
+        let (scope, ceiling) = if self.force_typed_root {
+            ("selected-entry producer", 100_000)
         } else {
-            MAX_WORK
+            ("project-wide", MAX_WORK)
         };
         if amount > ceiling.saturating_sub(*work) {
             let request_site = coordinates(
@@ -372,7 +372,7 @@ impl<'a> Compiler<'a> {
                 location,
                 ErrorCode::Limit,
                 format!(
-                    "source expansion exceeds the project-wide work limit of {ceiling}{context}; \
+                    "source expansion exceeds the {scope} work limit of {ceiling}{context}; \
                     {} units used, {amount} requested at {request_site}; \
                     each declaration is checked and each call is expanded separately",
                     *work

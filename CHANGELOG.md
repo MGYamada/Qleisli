@@ -6,6 +6,23 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Bound memory when decoding function evidence. Charge empty circuits before
+  allocating their results and share source rows across receipt keys
+  (#1147, #1148). Check protected bit indices before shifting and retain
+  the selected checker when explaining a contract refusal (#1168, #1169).
+- Add standalone `qleisli --version` (#1145). Keep selected-entry context
+  on a separate diagnostic line and document the corresponding JSON notes
+  (#1170, #1171). Report live qubits at the failing step, provider types
+  and the selected-entry producer budget (#1201, #1203, #1204).
+  Clarify how pure execution uses the compared hierarchy plan (#1224).
+- Check the primitive catalog and live native dispatch paths (#1151,
+  #1193–#1195). Include both manifest names in source fixture checks (#1197).
+  Require matching GitHub timestamps for owner decisions (#1152) and fail
+  local validation on changed checkouts under Bash 3.2 (#1175).
+  Correct the Lean replay label and the CI descriptions of archives, native
+  comparisons, evaluator tests and historical editions (#1176, #1177,
+  #1189, #1190, #1198).
+
 - Extend the Intermediate lessons from Shor to amplitude estimation.
   Vary phase precision, trace two Grover steps, count marked pairs and
   check two estimated probabilities against direct measurements.

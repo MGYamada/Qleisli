@@ -53,6 +53,95 @@ fn compile_selected(
         })
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn selected_entry_producer_work_names_the_limit_crossed_by_a_wrapper() {
+    // #1204. The same phase-estimation body runs directly under either name.
+    // One extra call adds declaration and expansion work to the typed producer.
+    let regs = "use std::state::init0;
+        use std::structure::{empty, consume_empty};
+        pub isometry fn zeros3() -> Q<Bits<3>> {
+            put_bit[3, 2](init0(), put_bit[2, 1](init0(), put_bit[1, 0](init0(), empty())))
+        }
+        pub unitary fn spread3(q: Q<Bits<3>>) -> Q<Bits<3>> {
+            qfor static k in 0..3 carry register = q {
+                let (b, rest) = take_bit[3, k](register);
+                yield put_bit[3, k](h(b), rest);
+            }
+        }
+        pub observe fn read3(q: Q<Bits<3>>) -> ((Bit, Bit), Bit) {
+            let (a, rest) = take_bit[3, 0](q);
+            let (b, rest) = take_bit[2, 0](rest);
+            let (c, rest) = take_bit[1, 0](rest);
+            consume_empty(rest);
+            ((measure_z(a), measure_z(b)), measure_z(c))
+        }";
+    let phase = "use regs::{zeros3, spread3, read3};
+        use std::gate::{s, t, x, z};
+        use std::state::init0;
+        use std::transform::qft;
+        pub observe fn estimate_t() -> ((Bit, Bit), Bit) {
+            let counting = spread3(zeros3());
+            let target = x(init0());
+            let (c, rest) = take_bit[3, 0](counting);
+            let (c, target) = controlled(t)(c, target);
+            let counting = put_bit[3, 0](c, rest);
+            let (c, rest) = take_bit[3, 1](counting);
+            let (c, target) = controlled(s)(c, target);
+            let counting = put_bit[3, 1](c, rest);
+            let (c, rest) = take_bit[3, 2](counting);
+            let (c, target) = controlled(z)(c, target);
+            let counting = put_bit[3, 2](c, rest);
+            discard(target);
+            read3(adjoint(qft[3])(counting))
+        }";
+    for (module, name) in [("pe", "run"), ("phase", "estimate_t")] {
+        let parsed = ParsedProgram::parse(
+            Edition::E2026,
+            BTreeMap::from([
+                ("regs".into(), regs.into()),
+                (module.into(), phase.replace("estimate_t", name)),
+            ]),
+        )
+        .unwrap();
+        let direct = compile_selected(&parsed, &format!("{module}::{name}"), None);
+        let values = run_closed(direct.program(), SimulationLimits::default()).unwrap();
+        assert!((values[&vec![true, false, false]] - 1.0).abs() < 1e-12);
+    }
+
+    let wrapper = "use phase::estimate_t;
+        pub observe fn run() -> ((Bit, Bit), Bit) { estimate_t() }";
+    let error = ParsedProgram::parse(
+        Edition::E2026,
+        BTreeMap::from([
+            ("regs".into(), regs.into()),
+            ("phase".into(), phase.into()),
+            ("pe".into(), wrapper.into()),
+        ]),
+    )
+    .unwrap()
+    .instantiate_runtime_with_types(
+        "pe::run",
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    )
+    .unwrap()
+    .compile_runtime_with_kernel(&kernel())
+    .unwrap_err();
+    assert_eq!(error.code, "limit", "{error:?}");
+    assert!(
+        error
+            .message
+            .contains("selected-entry producer work limit of 100000 while checking "),
+        "{error:?}"
+    );
+    assert!(!error.message.contains("project-wide"), "{error:?}");
+}
+
 fn recorded_inline_arm(project: &str, first_diagnostic: &str) -> ParsedProgram {
     assert!(first_diagnostic.contains(r#""outcome":"error""#));
     assert!(first_diagnostic.contains(r#""code":"invalid_ir""#));

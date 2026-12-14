@@ -203,7 +203,7 @@ pub struct FunctionEvidence {
     expanded_steps: usize,
     proof_identity: Arc<()>,
     subject: Arc<crate::interchange::native::Subject>,
-    snapshot_key: Arc<[u8]>,
+    snapshot_key: Arc<crate::interchange::FunctionSnapshotKey>,
 }
 
 // Proof dependencies are issued identities, not recursively expanded trees.
@@ -346,6 +346,7 @@ impl FunctionEvidence {
         implementation: RawProgram,
         specification: RawProgram,
         identity: RetainedIdentity,
+        snapshot_sources: &mut crate::interchange::SnapshotSources,
         budget: &mut Budget,
     ) -> Result<Self, ContractDiagnostic> {
         let bits = signature.bits()?;
@@ -357,13 +358,14 @@ impl FunctionEvidence {
         let expanded_steps = expanded_steps(&circuit)?;
         // Execution cache, never a Rust equation/isometry acceptance decision.
         let meaning = specified.matrix(budget)?;
-        let snapshot_key = crate::interchange::function_snapshot_key(
-            &signature,
-            &implementation,
-            &specification,
-            identity.parts(),
-        )
-        .map_err(native_error)?;
+        let snapshot_key = snapshot_sources
+            .key(
+                &signature,
+                &implementation,
+                &specification,
+                identity.parts(),
+            )
+            .map_err(native_error)?;
         Ok(Self {
             signature,
             implementation,
@@ -391,7 +393,7 @@ impl FunctionEvidence {
         Ok(self)
     }
 
-    pub(crate) fn snapshot_key(&self) -> &Arc<[u8]> {
+    pub(crate) fn snapshot_key(&self) -> &Arc<crate::interchange::FunctionSnapshotKey> {
         &self.snapshot_key
     }
 
@@ -537,8 +539,8 @@ pub(crate) fn validate_identity(
         RetainedIdentity::Shared { sources, .. } => {
             let names = implementation.len() + specification.len();
             budget.charge_source_storage(sources, bytes - names)?;
-            // Recheck every identity's bounds and path uniqueness above. The
-            // immutable source bytes are retained, not copied for each receipt.
+            // The metadata shares this allocation. Snapshot keys separately
+            // intern each canonical source row once per decoded graph.
             budget.charge(
                 names
                     + sources
@@ -667,14 +669,33 @@ fn preflight_ports(
                     bounded(ancilla_wires.len(), MAX_CLEAN_COMPUTATION_BITS)?;
                     bounded(function.len(), 1 << MAX_CLEAN_COMPUTATION_BITS)?;
                     bounded(use_ops.len(), MAX_CONTRACT_STEPS)?;
+                    // A total table fixes the source width. Extraction also checks
+                    // that width against the live register before reading any bits.
+                    if !function.len().is_power_of_two() {
+                        return Err(invalid("computed function needs a total source table"));
+                    }
+                    let source_bits = function.len().trailing_zeros() as usize;
+                    let check_bit = |bit: ProtectedBit| {
+                        let width = match bit.region {
+                            ProtectedRegion::Source => source_bits,
+                            ProtectedRegion::Ancilla => ancilla_wires.len(),
+                        };
+                        if usize::from(bit.index) >= width {
+                            return Err(invalid("protected bit index is outside its region"));
+                        }
+                        Ok(())
+                    };
                     for usage in use_ops {
                         match usage {
                             ProtectedUse::ControlledTargetGate { controls, .. }
                             | ProtectedUse::ControlledPhase { controls, .. } => {
                                 bounded(controls.len(), 2 * MAX_CLEAN_COMPUTATION_BITS)?;
                                 budget.charge(controls.len())?;
+                                for control in controls {
+                                    check_bit(control.bit)?;
+                                }
                             }
-                            ProtectedUse::ProtectedGate { .. } => (),
+                            ProtectedUse::ProtectedGate { bit, .. } => check_bit(*bit)?,
                         }
                     }
                     budget.charge(
@@ -1178,6 +1199,11 @@ impl Extraction<'_> {
         uses: &[ProtectedUse],
     ) -> Result<(), ContractError> {
         let source_axes = self.take(source)?;
+        if source_axes.len() > MAX_CLEAN_COMPUTATION_BITS
+            || function.len() != 1usize << source_axes.len()
+        {
+            return Err(invalid("computed table does not match the source width"));
+        }
         let mut target_axes = Vec::with_capacity(targets.len());
         for target in targets {
             target_axes.push(self.take(target.input)?);
@@ -1352,6 +1378,7 @@ fn remap(step: &CircuitStep, axes: &[usize]) -> Result<CircuitStep, ContractErro
 }
 
 fn protected_value(bit: ProtectedBit, label: usize, computed: u16) -> bool {
+    // preflight_ports bounded the index within a region of at most six bits.
     let value = match bit.region {
         ProtectedRegion::Source => label,
         ProtectedRegion::Ancilla => usize::from(computed),

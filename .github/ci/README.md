@@ -286,7 +286,7 @@ only within an invocation; it caches no test results or cross-run executables.
 
 The default local runner uses fresh standalone
 drivers pending equivalent execution, coverage and representative timing/shadow
-evidence. The 73-group/116-command manifest, cases, seeds, timeouts, work limits,
+evidence. The [native comparison manifest](native-comparisons.json), cases, seeds, timeouts, work limits,
 actual-definition proofs, policy audits and full release/manual replay remain.
 Use the existing clean-checkout and pinned-tool requirements, for example:
 
@@ -376,7 +376,9 @@ implementation packet and, on 2026-10-10, seven historical frontend validation
 log groups after reference and budget preflight. Each
 `*.archive.json` manifest binds the entire original inventory to the original
 Git commit; `check_fixture_archives.py --git-baseline` compares every byte and
-executable mode in CI. It rejects omitted, duplicate, nonregular, changed and
+executable mode in local `full` and `release` validation with full Git history.
+Hosted preflight checks fixture budgets and references. The local comparison
+rejects omitted, duplicate, nonregular, changed and
 out-of-prefix members. Each archive has an additional 150 MiB expanded-content
 and 18,000-member ceiling. This archive check supplements the stored-size gate;
 it does not waive budgets or authorize future automatic record deletion.
@@ -463,14 +465,24 @@ establish preservation. Review enforcement changes independently.
 
 Edition coverage distinguishes filesystem projects from exact historical
 experiments, including refused filesystem authoring attempts.
-`scripts/edition_history.json` pins the original routed
-control experiment, generator, 42 sources and 14 unused manifests. The generator
-passed source strings directly to `ParsedProgram`; its malformed manifests were
-never filesystem-admission evidence. The checker preserves those bytes and
-reports them separately. It also pins the operation-application study's
-first invalid manifest, source and actual CLI refusal; its separately corrected
-second attempt receives ordinary edition coverage. Changed or additional inputs do not inherit this
-classification; ordinary projects still require a valid schema-2 manifest.
+[`scripts/edition_history.json`](../../scripts/edition_history.json) pins the
+following six records under `tests/fixtures/`. The checker reports their
+31 historical manifests and 64 sources separately.
+
+| Record root relative to `tests/fixtures/` | Manifests | Sources |
+| --- | ---: | ---: |
+| `constitution_v030/routed-control-commutation` | 14 | 42 |
+| `authoring_sessions/operation-application-v030` | 1 | 1 |
+| `authoring_sessions/const-parameters-v030` | 8 | 8 |
+| `authoring_sessions/structured-exit-v030` | 6 | 6 |
+| `authoring_sessions/general-arrows-v030` | 1 | 6 |
+| `authoring_sessions/direct-arrow-adjoint-v030` | 1 | 1 |
+
+The routed control generator passed source strings directly to `ParsedProgram`
+and never read its manifests. The operation-application record includes the
+first invalid manifest, source and CLI refusal. Its corrected second attempt
+receives ordinary edition coverage. Only the pinned inputs qualify. Changed
+or additional inputs and ordinary projects require valid schema-2 manifests.
 
 The live v5 ledger retains the v4 separation of append-only admitted identities
 from current evidence bindings and adds the human-adopted, pending EXACT-2026-01
@@ -513,8 +525,10 @@ roots must match in `Tests.lean` and `Audit.lean`, and every test module must
 be reachable from those roots. Production modules cannot import this namespace;
 test reachability cannot satisfy a production module's root requirement. The
 same source restrictions and compiled ownership audit cover test declarations,
-including private and generated helpers. Test sources use kernel-checked
-reductions rather than `#eval` or native proof evaluation.
+including private and generated helpers. Test sources combine kernel-checked
+proofs with `#guard` assertions. Lean's evaluator checks each `#guard` Boolean.
+Passing this executable test supplies no kernel proof. The source policy
+forbids `#eval` and native proof evaluation.
 
 Concrete runtime static-header, Basis/Nat substitution and signature comparisons
 run in `tests/runtime_static.lean` through the existing compiled native harness.
@@ -765,7 +779,9 @@ separate. Continue to retain the immutable v0.3.1 reference.
    reported SHA-256 with the local SHA-256.
 3. Obtain the repository owner's decision as a comment on
    [#882](https://github.com/MGYamada/Qleisli/issues/882) with the following exact
-   text after substituting the full IDs and hashes.
+   text after substituting the full IDs and hashes. The publisher requires
+   matching GitHub `created_at` and `updated_at` timestamps. If the decision
+   needs correction, post a new comment and use its ID.
 
    ```text
    Approve Qleisli v0.3.2 Pages for `CANDIDATE_SHA` from release asset `ASSET_ID` with archive SHA-256 `ARCHIVE_SHA256` and manifest SHA-256 `MANIFEST_SHA256`.
@@ -818,10 +834,16 @@ python3 scripts/ci_profiles.py --checks rust-latest-lint-research --output "$qle
 ```
 
 Historical source consumers use explicit current-source mappings. The phase-layout
-first project remains immutable; `current_source_fixtures.py --check` validates
-its registered migration chain and records the selected source hashes before
-calling the supplied compiler. It propagates compiler refusal and rejects missing
-or changed mappings without falling back to the historical source.
+first project remains immutable. Before calling the supplied compiler,
+`current_source_fixtures.py --check` validates the registered migration chain
+and records project-relative hashes for `.qli`, `Qlirgo.toml` and `Qargo.toml`
+files in `source_sha256`. If the project root has no manifest,
+`ancestor_manifest_sha256` records the manifest or pair in the nearest enclosing
+directory with a manifest, using repository-relative paths. These observed
+ancestor hashes are separate from the pinned project snapshots. Before launching
+the compiler, `--check` refuses a missing in-repository manifest or a symlinked
+inherited manifest. The script propagates compiler refusal and rejects missing
+or changed mappings.
 
 The groups live in `source-checks.json`, with applicable producer lanes, required
 tool versions, prerequisites, preparation groups and per-command timeouts.
@@ -914,11 +936,11 @@ Cargo arguments. It fixes PATH, rustc, rustdoc and Clippy together. A separately
 queried Rustup version does not establish which compiler Cargo finds on PATH;
 local validation records must identify the tools that actually execute.
 
-The repository-integrity group retains 33 static checks formerly written in
-the documentation job. Local full validation also runs the entire release-policy
-suite. Hosted preflight checks that a smoke result cannot issue a release receipt. Its tools are
-Python 3.11+ and Git, with full history for the historical archive check; no
-Rust or Lean build is required. Constitutional continuity against the reviewed
+The local `full` and `release` modes run the 33 static checks in
+`repository-integrity` and the entire release-policy suite. The static checks
+use Python 3.11+ and Git with full history for the historical archive comparison.
+Hosted preflight checks that a smoke result cannot issue a release receipt.
+Constitutional continuity against the reviewed
 base is a separate `check_constitution.py --base-ref COMMIT` invocation because
 the base is supplied by the review or event, not chosen by a command manifest.
 A hosted push uses its previous commit. A new ref, or a forced push whose
@@ -972,11 +994,11 @@ and existing capacity cases. No new maximum-size corpus benchmark is added.
 The inventory regression pins the original command/environment coverage; only
 the four explicit record destinations change to isolated task directories.
 Direct native VM-27 request, lossless decoder and named-QPE host-fault
-regressions are added (69 commands total). Full hierarchy execution also compares native-only
+regressions extend that historical set. Full hierarchy execution also compares native-only
 decisions and named-QPE residual/reference coefficients against independent
 small-system oracles. These tests do not claim a universal parser/compiler proof.
 
-The current manifest contains 73 groups and 118 commands. The finite-carrier group
+The current manifest contains 72 groups and 122 commands. The finite-carrier group
 also executes 20 complete ordinary input/history controls against the actual
 compiled definitions, including omitted inputs and zero-probability histories.
 It compares 33 shared qmatch request shapes and two exact scalar controls with
@@ -1171,6 +1193,10 @@ Set `QLEISLI_RELEASE_APPROVAL_COMMIT` to that commit. The record binds the
 product version, requirements base and SHA-256 to the
 `approved-before-release` decision by the repository owner. The gate reads
 both immutable blobs and checks the linked comment through the GitHub API.
+Both v0.3.1 and v0.3.2 require an unedited owner comment. The gate requires
+GitHub to return identical `created_at` and `updated_at` timestamps. This
+checks for edits visible at GitHub's timestamp precision. To correct a
+decision, post a new comment and bind its URL in the approval record.
 The standalone owner comment uses the exact statement below with the selected
 commit and digest substituted.
 

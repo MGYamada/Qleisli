@@ -593,6 +593,8 @@ impl Kernel {
 
     /// Explicit QIRF version, type trees and independent request for raw callers.
     /// Returned bytes are exactly those accepted; no post-check reserialization.
+    /// Optional contract rejection diagnostics use this same checker and
+    /// coefficient selection, without resolving a default executable again.
     pub fn check_raw(
         &self,
         program: &RawProgram,
@@ -611,7 +613,7 @@ impl Kernel {
         .map_err(|mut failure| {
             // An explanation is optional and cannot reverse Lean's rejection.
             if failure.code == "contract" {
-                if let Some((pointer, detail)) = rejected_contract_detail(self.edition, program) {
+                if let Some((pointer, detail)) = rejected_contract_detail(self, program) {
                     failure.message.push_str(": ");
                     failure.message.push_str(&detail.to_string());
                     failure.json_pointer = pointer;
@@ -1270,13 +1272,13 @@ impl Kernel {
 }
 
 fn rejected_contract_detail(
-    edition: Edition,
+    kernel: &Kernel,
     raw: &RawProgram,
 ) -> Option<(String, crate::contract::ContractDiagnostic)> {
     use crate::contract::ContractDiagnostic;
     use crate::ir::RawOp;
     fn visit(
-        edition: Edition,
+        kernel: &Kernel,
         ops: &[RawOp],
         prefix: &str,
         budget: &mut crate::contract::exact::Budget,
@@ -1295,7 +1297,7 @@ fn rejected_contract_detail(
                 } if function.len().is_power_of_two() => {
                     let bits = function.len().trailing_zeros() as usize;
                     if let Err(diagnostic) = crate::contract::check_computed_diagnostic_with_budget(
-                        edition,
+                        crate::contract::ContractChecker::Selected(kernel),
                         bits,
                         function,
                         use_steps,
@@ -1311,8 +1313,8 @@ fn rejected_contract_detail(
                     then_ops, else_ops, ..
                 } => {
                     if let Some(found) =
-                        visit(edition, then_ops, &format!("{pointer}/then_ops"), budget).or_else(
-                            || visit(edition, else_ops, &format!("{pointer}/else_ops"), budget),
+                        visit(kernel, then_ops, &format!("{pointer}/then_ops"), budget).or_else(
+                            || visit(kernel, else_ops, &format!("{pointer}/else_ops"), budget),
                         )
                     {
                         return Some(found);
@@ -1324,7 +1326,7 @@ fn rejected_contract_detail(
         None
     }
     visit(
-        edition,
+        kernel,
         &raw.operations,
         "/operations",
         &mut crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),
