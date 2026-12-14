@@ -177,31 +177,17 @@ fn terminal_export_realizes_source_clean_and_dirty_workspaces() {
     );
     let round_trip = import_openqasm3(qleisli::edition::Edition::E2026, &emitted).unwrap();
     close(probability(&round_trip, &[true, false]), 1.0);
-    let cli = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
-        .args(["interop", "emit-qasm"])
+    let mut cli = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    cli.args(["interop", "emit-qasm"])
         .arg(&root.0)
-        .arg("--input=qli")
-        .output()
-        .unwrap();
-    assert!(
-        cli.status.success(),
-        "{}",
-        String::from_utf8_lossy(&cli.stdout)
-    );
+        .arg("--input=qli");
+    let output = common::run_cli_report(&mut cli, 0);
     let expected_text = emitted
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
         .replace('\n', "\\u000a");
-    let output = String::from_utf8(cli.stdout).unwrap();
     assert!(output.contains(&expected_text), "{output}");
-    let checked = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
-        .args(["interop", "emit-qasm"])
-        .arg(&root.0)
-        .args(["--input=qli", "--resources"])
-        .output()
-        .unwrap();
-    let json = String::from_utf8(checked.stdout).unwrap();
-    assert!(checked.status.success(), "{json}");
+    let json = common::run_cli_report(cli.arg("--resources"), 0);
     assert!(json.contains(&expected_text), "{json}");
     let (text, resources) = qleisli::interop::export_openqasm3_with_resources(&source_program)
         .expect("Lean checks the actual workspace target");

@@ -1793,24 +1793,6 @@ fn sized_bernstein_vazirani_matches_coherent_reference_columns() {
     }
 }
 
-fn sized_cli_report(output: std::process::Output, expected: i32) -> Result<String, String> {
-    // Preserve the exit status (including Unix signals) even when a child
-    // produces no JSON. A signal must never satisfy an expected refusal.
-    if output.status.code() != Some(expected)
-        || !output.stderr.is_empty()
-        || output.stdout.is_empty()
-        || std::str::from_utf8(&output.stdout).is_err()
-    {
-        return Err(format!(
-            "expected exit {expected}, got {}, stdout={:?}, stderr={:?}",
-            output.status,
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr),
-        ));
-    }
-    Ok(String::from_utf8(output.stdout).unwrap())
-}
-
 #[cfg(unix)]
 #[test]
 fn sized_cli_preserves_diagnostics_for_empty_and_signalled_replies() {
@@ -1822,14 +1804,20 @@ fn sized_cli_preserves_diagnostics_for_empty_and_signalled_replies() {
         stdout: vec![],
         stderr: vec![],
     };
-    let error = sized_cli_report(child.clone(), 0).unwrap_err();
+    let error = common::cli_report(child.clone(), 0).unwrap_err();
     assert!(error.contains(&child.status.to_string()), "{error}");
     assert!(error.contains(r#"stdout="", stderr="""#), "{error}");
     child.stdout = b"partial reply".to_vec();
     child.stderr = b"child diagnostic".to_vec();
-    let error = sized_cli_report(child, 1).unwrap_err();
+    let error = common::cli_report(child.clone(), 1).unwrap_err();
     assert!(error.contains("partial reply"), "{error}");
     assert!(error.contains("child diagnostic"), "{error}");
+    child.status = ExitStatus::from_raw(0);
+    child.stdout.clear();
+    child.stderr.clear();
+    assert!(common::cli_report(child.clone(), 0).is_err());
+    child.stdout = b"{}".to_vec();
+    assert_eq!(common::cli_report(child, 0).unwrap(), "{}");
 }
 
 #[cfg_attr(
@@ -1856,10 +1844,7 @@ fn sized_bernstein_vazirani_cli_preserves_readout_order_and_bounds() {
         if action == "sample" {
             cmd.args(["--shots=4", "--seed=0"]);
         }
-        let output = cmd
-            .output()
-            .unwrap_or_else(|error| panic!("{cmd:?} failed to start: {error}"));
-        sized_cli_report(output, expected).unwrap_or_else(|error| panic!("{cmd:?}: {error}"))
+        common::run_cli_report(&mut cmd, expected)
     };
 
     let report = invoke("run", "experiment::bernstein_vazirani", 0, 0, 0, 0);
