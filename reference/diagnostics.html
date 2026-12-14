@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-1227ab5e.js";
+            window.path_to_searchindex_js = "../searchindex-d1c5a886.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -272,11 +272,18 @@ source diagnostics have an empty <code>related</code> array.</li>
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
 <code>location</code> is <code>null</code>.</li>
-<li>A selected-entry diagnostic has an empty <code>related</code> array, or one such
-pointer note.</li>
+<li>A selected-entry diagnostic can carry up to two related notes. The array
+is empty when neither applies. A JSON pointer note, when present, comes
+first and has the same form as the artifact note above.</li>
+<li>When a selected hierarchy’s <code>coefficient_domain</code> refusal cannot identify
+a single phase, <code>primary</code> is <code>null</code>. A note with the message
+<code>selected specialization declared here</code> gives the selected declaration’s
+<a href="#locations">location</a> as context. It follows the pointer note if present.</li>
 </ul>
 <p>Text errors and warnings escape control characters in paths and message text as
-<code>\u{...}</code>.</p>
+<code>\u{...}</code>. When the specialization has a path and coordinates, the CLI prints
+the context note on the next line in the form
+<code>path:line:column: note: selected specialization declared here</code>.</p>
 <h3 id="portable-artifact-verification"><a class="header" href="#portable-artifact-verification">Portable artifact verification</a></h3>
 <p>For <code>verify-ir</code>, <code>format</code> identifies malformed UTF-8, JSON, or schema in a
 QIRF artifact or caller request. <code>invalid_ir</code> identifies a failed structural

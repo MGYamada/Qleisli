@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1227ab5e.js";
+            window.path_to_searchindex_js = "searchindex-d1c5a886.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c15ffe03.js"></script>
@@ -5203,11 +5203,18 @@ source diagnostics have an empty <code>related</code> array.</li>
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
 <code>location</code> is <code>null</code>.</li>
-<li>A selected-entry diagnostic has an empty <code>related</code> array, or one such
-pointer note.</li>
+<li>A selected-entry diagnostic can carry up to two related notes. The array
+is empty when neither applies. A JSON pointer note, when present, comes
+first and has the same form as the artifact note above.</li>
+<li>When a selected hierarchy’s <code>coefficient_domain</code> refusal cannot identify
+a single phase, <code>primary</code> is <code>null</code>. A note with the message
+<code>selected specialization declared here</code> gives the selected declaration’s
+<a href="#locations">location</a> as context. It follows the pointer note if present.</li>
 </ul>
 <p>Text errors and warnings escape control characters in paths and message text as
-<code>\u{...}</code>.</p>
+<code>\u{...}</code>. When the specialization has a path and coordinates, the CLI prints
+the context note on the next line in the form
+<code>path:line:column: note: selected specialization declared here</code>.</p>
 <h3 id="portable-artifact-verification"><a class="header" href="#portable-artifact-verification">Portable artifact verification</a></h3>
 <p>For <code>verify-ir</code>, <code>format</code> identifies malformed UTF-8, JSON, or schema in a
 QIRF artifact or caller request. <code>invalid_ir</code> identifies a failed structural
@@ -9199,8 +9206,11 @@ reports how many shots completed and returns no partial samples.</p>
 <ul>
 <li>The common work budget charges before source visits, for copied or allocated
 type and lexical cells, and for normalization and solver work.</li>
-<li>The selected producer applies a conservative work ceiling. The source,
-metadata and native caps are separate from it.</li>
+<li>The selected-entry producer charges declaration checks and call expansion
+separately against its 100,000-unit work ceiling. Even a function called
+once incurs both charges. Moving the same body into a helper can therefore
+take a selected entry over the ceiling. Source, metadata and native checks
+have separate limits.</li>
 <li>The expansion of a substitution is checked before copied trees are
 allocated. Retained type bindings and cache data count against the
 100000-cell preparation budget.</li>
@@ -18071,6 +18081,10 @@ separate helper interfaces. The table uses these names:</p>
 <li><code>native::Kernel</code> means <code>interchange::native::Kernel</code>.</li>
 <li>The ordinary <code>NativeChecked</code> of that kernel retains the artifact, the
 optional request, the checker identity and the reported work.</li>
+<li>When raw contract checking fails, any additional native check for a
+diagnostic uses the same selected kernel. An explicit selection takes
+precedence over <code>QLEISLI_KERNEL</code> throughout that invocation. An optional
+counterexample cannot change the refusal.</li>
 <li>An <strong>accepted handle</strong> is an <code>AcceptedProgram</code>. The handle retains its
 predecoded execution view only after the native checker has freshly
 compared that exact graph and its caches under QLV3. Inspection alone does
@@ -19719,6 +19733,14 @@ coefficient equations.</li>
 The value limit includes the representation overhead of one maximum-size
 dense matrix in the version 2 sparse coefficient wire.
 Transport, exact-work and process limits apply independently.</li>
+<li>Before allocating a function evidence matrix, Rust checks that even the
+smallest encoding of the accumulated matrices and source bytes fits the
+64 MiB execution view. A circuit with no steps charges one work unit per
+output cell before materializing its identity matrix or vacuum column.
+Snapshot keys share exact canonical source rows within the decoded graph.</li>
+<li>When rebuilding a protected operation, the host checks each protected bit
+index against the corresponding source or ancilla width before shifting.
+The native checker independently validates the original operation.</li>
 <li>Nominal carrier enumeration, exact sectors, computed workspaces,
 engineering comparisons, and exact-zero presentation use their own
 six-bit bounds. See the rules for each path and the independent limits on
@@ -19956,6 +19978,10 @@ ensemble to 65,536 components and the total retained amplitudes across the
 ensemble to 1,048,576 complex cells. Its execution budget is 1,000,000 steps,
 shared across components. This counts IR visits, expanded circuit steps and
 copied metadata entries.</li>
+<li>The simulation width diagnostic reports the number of live qubits required
+at the failing step. For example, a program that allocates 24 qubits one at
+a time reaches the limit on allocation 17. Execution stops at that step,
+before the eventual peak can be observed.</li>
 <li>Reset and discard trace out the last quantum axis by summing both hidden
 outcome weights. Visible measurements can produce multiple ensemble
 components for the same final output. Every numerically positive component,
@@ -20010,10 +20036,15 @@ baseline and lists the pre-publication beta checks and open proof obligations.</
 distinct classifications. Mixed boundary rows refer to individually
 classified paths. A public surface that contains a constructor or <code>doc</code> is
 not counted wholesale as native acceptance.</li>
-<li><code>scripts/check_production_coverage.py</code> checks five things: the reviewed
-public surface, complete path classifications, all native modes and
-dispatch targets, named source and declaration bindings and existing
-regression functions.</li>
+<li><code>scripts/check_production_coverage.py</code> checks the reviewed public surface,
+complete path classifications, native dispatch, named source and
+declaration bindings and existing regression functions.</li>
+<li>The native dispatch check covers the imports and <code>open</code> scope of <code>main</code>,
+the <code>Cli.runWith</code> arguments and the one-shot and stream calls through
+<code>VerificationRequest.reply</code> and <code>VerificationRequest.check</code> to
+<code>NativeContext.run</code>. It compares both flag and mode tables, every
+<code>NativeContext.check</code> mode-to-checker equation and the structural checker
+called in each hierarchy <code>checkCore</code> branch.</li>
 <li>The script fails on an omitted route, an exposed boundary that the inventory
 lacks, changed dispatch, a missing binding or a proposal misclassified as
 acceptance. The native-contract proof scope also retains the explicit
