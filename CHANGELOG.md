@@ -15,6 +15,8 @@ development milestones from the scope of their evidence.
   (#1170, #1171). Report live qubits at the failing step, provider types
   and the selected-entry producer budget (#1201, #1203, #1204).
   Clarify how pure execution uses the compared hierarchy plan (#1224).
+- Charge each exact phase request to the hierarchy execution budget before
+  dispatch, including requests in every shot of a sample batch (#1167).
 - Check the primitive catalog and live native dispatch paths (#1151,
   #1193–#1195). Include both manifest names in source fixture checks (#1197).
   Require matching GitHub timestamps for owner decisions (#1152) and fail

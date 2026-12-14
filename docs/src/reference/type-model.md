@@ -1399,8 +1399,19 @@ source preservation.
 | Built-in `qmatch` slice | Six joined bits, 1024 steps | Finite executable profile |
 | Operation Meaning bindings | 1024 bindings, 100000 aggregate provider bytes | `check_operation_meanings` |
 | Shots of `sample` | 1024 | Selected-entry route |
+| Execution work of a selected hierarchy | 10,000,000 steps for one run or the complete sample batch | Selected-entry hierarchy CLI |
 | Requested shots of `sample` | 1,000,000 | Project and interop routes |
 | Execution work of Raw sampling | 1,000,000 steps per shot and 10,000,000 across all shots in a request | Project, interop and selected-entry Raw sampling |
+
+In hierarchy execution, each exact phase request costs one step against
+`ExecutionLimits::max_steps` before dispatch. This adds to definition visits,
+amplitude work and any wide adjoint work. For R∞ the most recent checked
+rotation can be reused within the same execution only when the numerator,
+exponent and direction agree. Each change requires another decision from
+the checker that accepted the program. A sequence of four alternating phases
+costs four request steps. Eight fresh shots cost 32 request steps against
+the shared `SamplingLimits` work budget. The step count bounds the number
+of requests. It does not predict their wall-clock cost.
 
 The number of shots that can complete depends on the program and the executed
 branches. For example, the README Bell program uses 19 steps per shot and

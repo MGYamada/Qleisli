@@ -957,6 +957,114 @@ fn native_rinf_control_wide_step_reaches_the_later_view_comparison() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn native_phase_requests_share_execution_and_shot_budgets() {
+    use qleisli::edition::Edition;
+    use qleisli::frontend::compile::ParsedProgram;
+    use qleisli::interchange::hierarchical::{
+        Kernel, NativeChecked,
+        execution::{ExecutionLimits, SamplingError, SamplingLimits},
+    };
+    use qleisli::interchange::native::CoefficientParadigm as Domain;
+    use std::collections::BTreeMap;
+
+    let kernel = Kernel::new(std::env::var_os("QLEISLI_KERNEL").unwrap(), Edition::E2026);
+    let limits = ExecutionLimits {
+        max_amplitudes: 128,
+        max_steps: 10_000,
+    };
+    // The same actual program is valid in both paradigms. R3 provides
+    // the definition, amplitude and sampling work without phase requests.
+    for (angles, checks) in [([1, 3, 1, 3], 4), ([1, 1, 1, 1], 1)] {
+        let mut gates = String::new();
+        for j in angles {
+            writeln!(gates, "let q = phase[{j},3](q);").unwrap();
+        }
+        let propose = |source: String| {
+            ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), source)]))
+                .unwrap()
+                .instantiate("main::route", BTreeMap::new(), BTreeMap::new())
+                .unwrap()
+                .elaborate_with_sparse_phases()
+                .unwrap()
+                .lower()
+                .unwrap()
+        };
+        let pure = propose(format!(
+            "pub unitary fn route(q: Q<Bit>) -> Q<Bit> {{ {gates} q }}"
+        ));
+        let r3 = kernel
+            .check_against_native_in_paradigm(pure.payload(), pure.comparison_request(), Domain::R3)
+            .unwrap();
+        let wide = kernel.check_r3_inclusion_native(&r3).unwrap();
+        let input = [[0.0, 0.0], [1.0, 0.0]];
+        let run = |program: &NativeChecked, max_steps| {
+            program.execute_pure(
+                &input,
+                1,
+                ExecutionLimits {
+                    max_steps,
+                    ..limits
+                },
+            )
+        };
+        let base = run(&r3, limits.max_steps).unwrap();
+        let budget = base.steps + checks;
+        let result = run(&wide, budget).unwrap();
+        assert_eq!(result.amplitudes, base.amplitudes);
+        assert_eq!(result.steps, budget);
+        assert_eq!(run(&wide, budget - 1).unwrap_err().code, "limit");
+
+        let instrument = propose(format!(
+            "pub observe fn route() -> Bits<1> {{
+                let q = h(init0()); {gates}
+                prepend_bit[0](measure_z(h(q)), empty_bits())
+            }}"
+        ));
+        let r3 = kernel
+            .check_instrument_native_in_paradigm(
+                instrument.payload(),
+                instrument.comparison_request(),
+                Domain::R3,
+            )
+            .unwrap();
+        let wide = kernel.check_r3_inclusion_native(&r3).unwrap();
+        let shots = 3;
+        let sample = |program: &NativeChecked, max_steps| {
+            program.sample_normalized_shots(
+                &[[1.0, 0.0]],
+                1,
+                shots,
+                &mut || Ok::<u64, ()>(0),
+                SamplingLimits {
+                    max_shots: shots,
+                    execution: ExecutionLimits {
+                        max_steps,
+                        ..limits
+                    },
+                },
+            )
+        };
+        let base = sample(&r3, limits.max_steps).unwrap();
+        let budget = base.steps + shots * checks;
+        let result = sample(&wide, budget).unwrap();
+        assert_eq!(result.steps, budget);
+        assert_eq!(result.shots.len(), shots);
+        for (actual, expected) in result.shots.iter().zip(base.shots) {
+            assert_eq!(actual.outcome, expected.outcome);
+            assert_eq!(actual.amplitudes, expected.amplitudes);
+        }
+        assert!(matches!(
+            sample(&wide, budget - 1),
+            Err(SamplingError::Execution(error)) if error.code == "limit"
+        ));
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn native_large_phases_require_the_explicit_sparse_scope() {
     use qleisli::edition::Edition;
     use qleisli::frontend::compile::ParsedProgram;
