@@ -1524,8 +1524,7 @@ mod tests {
         let bytes = format!("[{}0]", "0,".repeat(1_524_287));
         assert_eq!(
             json::parse(bytes.as_bytes())
-                .err()
-                .expect("need a limit")
+                .expect_err("need a limit")
                 .code,
             "limit"
         );

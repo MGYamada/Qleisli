@@ -1793,6 +1793,45 @@ fn sized_bernstein_vazirani_matches_coherent_reference_columns() {
     }
 }
 
+fn sized_cli_report(output: std::process::Output, expected: i32) -> Result<String, String> {
+    // Preserve the exit status (including Unix signals) even when a child
+    // produces no JSON. A signal must never satisfy an expected refusal.
+    if output.status.code() != Some(expected)
+        || !output.stderr.is_empty()
+        || output.stdout.is_empty()
+        || std::str::from_utf8(&output.stdout).is_err()
+    {
+        return Err(format!(
+            "expected exit {expected}, got {}, stdout={:?}, stderr={:?}",
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        ));
+    }
+    Ok(String::from_utf8(output.stdout).unwrap())
+}
+
+#[cfg(unix)]
+#[test]
+fn sized_cli_preserves_diagnostics_for_empty_and_signalled_replies() {
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::{ExitStatus, Output};
+
+    let mut child = Output {
+        status: ExitStatus::from_raw(9),
+        stdout: vec![],
+        stderr: vec![],
+    };
+    let error = sized_cli_report(child.clone(), 0).unwrap_err();
+    assert!(error.contains(&child.status.to_string()), "{error}");
+    assert!(error.contains(r#"stdout="", stderr="""#), "{error}");
+    child.stdout = b"partial reply".to_vec();
+    child.stderr = b"child diagnostic".to_vec();
+    let error = sized_cli_report(child, 1).unwrap_err();
+    assert!(error.contains("partial reply"), "{error}");
+    assert!(error.contains("child diagnostic"), "{error}");
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
@@ -1801,7 +1840,7 @@ fn sized_bernstein_vazirani_matches_coherent_reference_columns() {
 fn sized_bernstein_vazirani_cli_preserves_readout_order_and_bounds() {
     let root =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/sized/katas_bernstein_vazirani");
-    let invoke = |action: &str, entry: &str, n, first, end| {
+    let invoke = |action: &str, entry: &str, n, first, end, expected| {
         let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"));
         cmd.args([action, "--format=json"])
             .arg(format!("--entry={entry}"))
@@ -1817,21 +1856,19 @@ fn sized_bernstein_vazirani_cli_preserves_readout_order_and_bounds() {
         if action == "sample" {
             cmd.args(["--shots=4", "--seed=0"]);
         }
-        let output = cmd.output().unwrap();
-        assert!(output.stderr.is_empty(), "{output:?}");
-        let report = String::from_utf8(output.stdout).unwrap();
-        (output.status.success(), report)
+        let output = cmd
+            .output()
+            .unwrap_or_else(|error| panic!("{cmd:?} failed to start: {error}"));
+        sized_cli_report(output, expected).unwrap_or_else(|error| panic!("{cmd:?}: {error}"))
     };
 
-    let (ok, report) = invoke("run", "experiment::bernstein_vazirani", 0, 0, 0);
-    assert!(ok, "{report}");
+    let report = invoke("run", "experiment::bernstein_vazirani", 0, 0, 0, 0);
     assert!(
         report.contains(r#""distribution":[{"bits":[],"probability":1}]"#),
         "{report}"
     );
     for (n, first, end, mask) in [(1, 0, 1, 1), (2, 0, 1, 1), (3, 2, 2, 0), (3, 1, 3, 6)] {
-        let (ok, report) = invoke("sample", "experiment::bernstein_vazirani", n, first, end);
-        assert!(ok, "{report}");
+        let report = invoke("sample", "experiment::bernstein_vazirani", n, first, end, 0);
         assert!(
             report.contains(&format!(r#""measured_bits":{n},"#)),
             "{report}"
@@ -1843,14 +1880,12 @@ fn sized_bernstein_vazirani_cli_preserves_readout_order_and_bounds() {
     }
 
     for (first, end, premise) in [(2, 1, "first <= end"), (1, 4, "end <= n")] {
-        let (ok, report) = invoke("check", "oracle::parity_phase", 3, first, end);
-        assert!(!ok, "{report}");
+        let report = invoke("check", "oracle::parity_phase", 3, first, end, 1);
         assert!(report.contains(r#""code":"size""#), "{report}");
         assert!(report.contains(premise), "{report}");
     }
     // Build and check a larger register structurally, without state simulation.
-    let (ok, report) = invoke("check", "oracle::parity_phase", 8, 7, 8);
-    assert!(ok, "{report}");
+    let report = invoke("check", "oracle::parity_phase", 8, 7, 8, 0);
     assert!(report.contains(r#""ir_profile":"hierarchy""#), "{report}");
     assert!(report.contains(r#""request_checked":true"#), "{report}");
 }
