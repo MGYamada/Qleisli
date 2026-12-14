@@ -12,6 +12,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from sparse_matrix_fixture import sparse_matrix
+
 ROOT = Path(__file__).resolve().parents[1]
 CAPTURE = ROOT / 'tests/fixtures/authoring_sessions/engineering-pure-native-v030/first-observations.json'
 NOTES = ROOT / 'tests/fixtures/authoring_sessions/engineering-pure-native-v030/README.md'
@@ -63,7 +65,11 @@ def baseline():
 
 
 def live(cli, kernel):
-    actual, original = baseline()
+    actual, historical = baseline()
+    original = copy.deepcopy(historical)
+    zero, one, eighth = (0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0)
+    original['actual']['matrix'] = sparse_matrix(2, 2, [one, zero, zero, eighth])
+    original['ideal']['matrix'] = sparse_matrix(2, 2, [one, zero, zero, one])
     count = 0
     with tempfile.TemporaryDirectory(prefix='qleisli-engineering-cli-') as directory:
         directory = Path(directory)
@@ -117,6 +123,7 @@ def live(cli, kernel):
             assert 'verified' not in report
             return document
 
+        assert invoke(historical, success=False)['diagnostics'][0]['code'] == 'format'
         invoke(original, success=True)
         invoke(original, success=True, text=True)
         tight = copy.deepcopy(original)

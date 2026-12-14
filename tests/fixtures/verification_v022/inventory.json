@@ -2388,7 +2388,7 @@
     {"path":"scripts/test_engineering_instrument_cli.py","sha256":"8bd6abc28da692db64eb6afe4dd65047b63ede470ac6885885420d6f7e9f01cc","group":"engineering-instrument","surface":null},
     {"path":"scripts/test_engineering_openqasm_cli.py","sha256":"0440d372f3aa3b55b0b042a2ed516a440975b5e3f8613ac366f9c4d7cbaae75b","group":"engineering-openqasm","surface":null},
     {"path":"scripts/test_engineering_openqasm_native.py","sha256":"c534493d920c8cbc860ae811067bc08f01cdc3765357ed328af3d7ba1fda5e67","group":"engineering-openqasm","surface":null},
-    {"path":"scripts/test_engineering_pure_cli.py","sha256":"39101268475aac828fda52f85d1425ea54341c85587bee01043258990b840466","group":"engineering-pure","surface":null},
+    {"path":"scripts/test_engineering_pure_cli.py","sha256":"4026f88804a81792e93ed08984fd95dbcc3871425174f72fc9a3c3e9be08829a","group":"engineering-pure","surface":null},
     {"path":"scripts/test_engineering_pure_tensor_cli.py","sha256":"94223b27f5a961da33e0d9a12c7108fb2885f29c68374dd376c97115d7a91aa6","group":"engineering-pure-tensor","surface":null},
     {"path":"scripts/test_engineering_pure_tensor_native.py","sha256":"1c492f81be828eb4bb78e7ae4edc65c8c6b507ee67e2e6c11c0e1b13b811892f","group":"engineering-pure-tensor","surface":null},
     {"path":"scripts/test_instrument_host.py","sha256":"e7ce1b47d1f3c9a41d6a135d49fe811962e5fa8a24f60661e248808f081bf610","group":"instrument","surface":null},
