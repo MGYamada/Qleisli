@@ -19,7 +19,7 @@ import tomllib
 
 # Use the reviewed controller's checks even with isolated Python imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_paired_native import (SYSTEM_PATH, check_image, defined_gmp_symbols, map_archives,
+from build_paired_native import (SYSTEM_PATH, audit_checker, check_image, defined_gmp_symbols, map_archives,
                                  run_logged, stage_compiler)
 from build_pinned_gmp import (build_environment, check_selection, configure_argv, file_digest, host_facts,
                               host_target, load_baselines, output, parse_check_log, parse_config_log,
@@ -204,8 +204,7 @@ def rehearse(args):
         variant = pool.submit(build_variant, work, entry, env, results)
         run_logged([lean / "lake", "-v", "build", "QleisliKernel", "qleisli-kernel"],
                    results / "lean-build.log", cwd=kernel, env=env)
-        run_logged([lean / "lake", "env", "lean", "-DwarningAsError=true", "Audit.lean"],
-                   results / "lean-audit.log", cwd=kernel, env=env)
+        audit_checker(lean / "lake", kernel, results, env)
         library = variant.result()
     original = kernel / ".lake/build/bin/qleisli-kernel"
     print("GMP tests and Lean audit passed. Relinking the checker, then the CLI.", flush=True)

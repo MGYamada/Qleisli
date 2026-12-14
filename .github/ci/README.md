@@ -538,9 +538,13 @@ Expanding a complete symbolic checker for each example is not needed to prove
 those general properties; compiled comparison success is not a kernel proof or
 source/runtime preservation claim.
 
-Full local bundle validation uses a fresh copy, audits every native declaration,
-runs relocated acceptance and rejection tests and freshly replays both roots.
-The manifest records source and file hashes and per-command times.
+Every native bundle lane uses a fresh copy, audits the compiled declarations
+and runs `leanchecker --fresh` on both `QleisliKernel` and `Main` before
+the relocated acceptance and rejection tests. The manifest records the lane,
+source and file hashes, replay results and per-command times. Only the full
+lane qualifies for release archiving. The paired build and GMP relinking
+exercise run the same two replays in the toolchain used to build the checker.
+The unlinked CI compilation job issues no checker or package receipt.
 
 ## Local MSRV tool selection
 

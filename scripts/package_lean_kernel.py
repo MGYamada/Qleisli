@@ -69,17 +69,16 @@ def library_builds(package):
 
 
 def validate(package, validation):
-    """Keep native build/audit in every lane; fresh replay belongs to full."""
+    """Every checker bundle must replay both compiled roots before relocation."""
     if validation not in ("tests", "model", "full"):
         raise ValueError(f"unknown validation lane: {validation}")
     commands = library_builds(package) + [
         ["lake", "build", "QleisliKernel"],
         ["lake", "build", "qleisli-kernel"],
         ["lake", "env", "lean", "-DwarningAsError=true", "Audit.lean"],
+        ["lake", "env", "leanchecker", "--fresh", "QleisliKernel"],
+        ["lake", "env", "leanchecker", "--fresh", "Main"],
     ]
-    if validation == "full":
-        commands += [["lake", "env", "leanchecker", "--fresh", "QleisliKernel"],
-                     ["lake", "env", "leanchecker", "--fresh", "Main"]]
     logs = []
     for command in commands:
         started = time.monotonic()
@@ -97,7 +96,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory; never overwrites")
     parser.add_argument("--validation", choices=("tests", "model", "full"), default="full",
-                        help="CI lane; every lane builds/audits, full also freshly replays both roots (default)")
+                        help="CI lane (default full). Every bundle builds, audits and freshly replays both roots.")
     return parser.parse_args(argv)
 
 
@@ -178,7 +177,7 @@ def main(argv=None):
                              expected_acceptance=accepted, input_sha256=hashlib.sha256(packet).hexdigest(),
                              stdout=result.stdout.decode(), stderr=result.stderr.decode()))
         manifest = dict(format="qleisli.native-bundle", version=1,
-                        validation=dict(lane=args.validation, fresh_replay=args.validation == "full",
+                        validation=dict(lane=args.validation, fresh_replay=True,
                                         scope="native package only; Mathlib proof maintenance is a separate CI job"),
                         package_version=tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"],
                         protocol="qleisli.native-result 4", toolchain=(package / "lean-toolchain").read_text().strip(),

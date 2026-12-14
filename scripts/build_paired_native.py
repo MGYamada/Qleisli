@@ -22,6 +22,7 @@ import tomllib
 from build_pinned_gmp import (BuildError, ROOT, file_digest, host_target, load_baselines, output, require,
                               verify_receipt)
 from check_distribution import clean_candidate, digest, extract_checked, git, tracked_files, verify_extracted_source
+from check_lean_kernel import check_kernel
 from stage_qlirgo_support import paired_feature
 
 CHECKER_BUILD = Path(".lake/build/bin/qleisli-kernel")
@@ -217,9 +218,20 @@ def stage_checker(root, commit, destination):
     return files
 
 
+def audit_checker(lake, kernel, evidence, environment):
+    """Keep the compiled audit and both replay logs with the build that supplied the checker."""
+    run_logged([str(lake), "env", "lean", "-DwarningAsError=true", "Audit.lean"], evidence / "lean-audit.log",
+               cwd=kernel, env=environment)
+    for root in ("QleisliKernel", "Main"):
+        run_logged([str(lake), "env", "leanchecker", "--fresh", root], evidence / f"lean-replay-{root}.log",
+                   cwd=kernel, env=environment)
+
+
 def build_checker(commit, work, evidence, library, darwin, floor, environment):
     source = work / "checker-source"
     files = stage_checker(ROOT, commit, source)
+    errors, _ = check_kernel(source)
+    require(not errors, "\n".join(errors))
     kernel = source / "lean-kernel"
     checker = kernel / CHECKER_BUILD
     stock, lean_version = stock_toolchain(kernel)
@@ -231,11 +243,10 @@ def build_checker(commit, work, evidence, library, darwin, floor, environment):
                             TMPDIR=environment.get("TMPDIR", "/tmp"))
     if darwin:
         lean_environment["MACOSX_DEPLOYMENT_TARGET"] = floor
-    lean_log, audit_log = evidence / "lean-build.log", evidence / "lean-audit.log"
+    lean_log = evidence / "lean-build.log"
     run_logged([str(copy / "bin/lake"), "-v", "build", "QleisliKernel", "qleisli-kernel"], lean_log,
                cwd=kernel, env=lean_environment)
-    run_logged([str(copy / "bin/lake"), "env", "lean", "-DwarningAsError=true", "Audit.lean"], audit_log,
-               cwd=kernel, env=lean_environment)
+    audit_checker(copy / "bin/lake", kernel, evidence, lean_environment)
     verify_extracted_source(files, source)
     log_text = lean_log.read_text(errors="replace")
     require(str(stock) not in log_text, "the Lean build used the runner's toolchain")
