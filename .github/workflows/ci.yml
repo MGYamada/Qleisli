@@ -92,7 +92,7 @@ jobs:
             env QLEISLI_ONLINE_NETNS="$online_netns" python3 scripts/test_audit_linux_native.py
       - name: Retain preflight results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-preflight-${{ github.sha }}-${{ github.run_attempt }}
           path: |
@@ -286,7 +286,7 @@ jobs:
         with:
           group: book
       - name: Retain the rendered book for review
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qleisli-book-${{ github.sha }}-${{ github.run_attempt }}
           path: target/mdbook/
@@ -352,7 +352,7 @@ jobs:
             --compiler "$work/compiler.metadata.json" --support "$work/support.metadata.json"
       - name: Retain maintained source and pinned workspace evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}
           path: |
@@ -466,7 +466,7 @@ jobs:
           if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
       - name: Upload the complete Pages archive
         if: steps.site.outputs.ready == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-pages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/artifact.tar
