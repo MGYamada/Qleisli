@@ -53,6 +53,17 @@ fn refusal(source: &str, code: &str, span: Span, message: &str) {
     assert_eq!(failure.message, selected.message());
 }
 
+fn check_refusal(root: &SourceRoot, json: bool) -> String {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    command.arg("check").arg(&root.0);
+    if json {
+        command.arg("--format=json");
+    }
+    let output = command.output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap()
+}
+
 #[test]
 fn non_endomorphic_adjoint_names_the_effect_obligation_without_guessing_body_effects() {
     for source in [
@@ -64,8 +75,42 @@ fn non_endomorphic_adjoint_names_the_effect_obligation_without_guessing_body_eff
             &source,
             "type_mismatch",
             Span::new(start, start + 1),
-            "inferred body effect Unitary; measurement cannot satisfy this obligation",
+            "`m` takes `Q<Bit>` and returns `Bit`. Its inferred body effect must also be Unitary.",
         );
+    }
+}
+
+#[test]
+fn mismatched_provider_types_explain_the_required_shape_without_blame_for_measurement() {
+    let prep = "isometry fn prep(q: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (q, init0()) }";
+    for (transform, client) in [
+        (
+            "controlled",
+            "pub isometry fn main(c: Q<Bit>, q: Q<Bit>) -> (Q<Bit>, (Q<Bit>, Q<Bit>)) { controlled(prep)(c, q) }",
+        ),
+        (
+            "adjoint",
+            "pub fn main(pair: (Q<Bit>, Q<Bit>)) -> Q<Bit> { adjoint(prep)(pair) }",
+        ),
+    ] {
+        let source = format!("{prep}\n{client}\n");
+        let start = source.rfind("prep").unwrap();
+        let message = format!(
+            "For this `{transform}` call, the operation's result type must equal its argument type. \
+             `prep` takes `Q<Bit>` and returns `(Q<Bit>,Q<Bit>)`. Its inferred body effect must also be Unitary."
+        );
+        refusal(
+            &source,
+            "type_mismatch",
+            Span::new(start, start + 4),
+            &message,
+        );
+        let root = SourceRoot::new(&source);
+        for json in [false, true] {
+            let text = check_refusal(&root, json);
+            assert!(text.contains(&message), "{text}");
+            assert!(!text.contains("measurement"), "{text}");
+        }
     }
 }
 
@@ -213,14 +258,7 @@ fn source_refusals_use_one_category_in_cli_text_and_json() {
     ] {
         let root = SourceRoot::new(source);
         for json in [false, true] {
-            let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
-            command.arg("check").arg(&root.0);
-            if json {
-                command.arg("--format=json");
-            }
-            let output = command.output().unwrap();
-            assert_eq!(output.status.code(), Some(1));
-            let text = String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap();
+            let text = check_refusal(&root, json);
             let marker = if json {
                 format!("\"code\":\"{code}\"")
             } else {

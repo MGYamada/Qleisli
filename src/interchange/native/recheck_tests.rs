@@ -695,3 +695,177 @@ fn exact_pure_replacement_rechecks_both_originals_and_preserves_global_phase() {
         assert_eq!(error.message, runtime::REJECTION_MESSAGE);
     }
 }
+
+// The root reaches each distinct evidence entry, which in turn uses the
+// same zero-step implementation and specification. This exercises staging
+// before opening a checker process.
+fn repeated_identity_subject(width: usize, count: usize, source: Option<&str>) -> Arc<Subject> {
+    let wires = (0..width).collect::<Vec<_>>();
+    let steps = (0..count)
+        .map(|i| format!(r#"{{"action":{{"adjoint":false,"evidence":{i},"indices":{wires:?},"tag":"contract"}},"controls":[]}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let (sources, rows) = match source {
+        Some(text) => (format!(r#"[{{"path":"m","text":"// {text}\n"}}]"#), "[0]"),
+        None => (String::from("[]"), "[]"),
+    };
+    let signature = if width == 1 {
+        r#"{"tag":"bit"}"#.to_string()
+    } else {
+        format!(r#"{{"tag":"bits","width":{width}}}"#)
+    };
+    let entry = format!(
+        r#"{{"identity":{{"implementation":"m::a","sources":{rows},"specification":"m::b"}},
+        "implementation":1,"signature":{signature},"specification":1,"tag":"circuit"}}"#
+    );
+    let evidence = vec![entry; count].join(",");
+    let artifact = format!(
+        r#"{{
+        "format":"qleisli.finite-ir","version":2,"profile":"finite-meaning-v1",
+        "root":0,"root_interface":null,"evidence":[{evidence}],"sources":{sources},
+        "programs":[
+            {{"classical_inputs":[],"classical_outputs":[],"declared_effect":"observe",
+              "operations":[{{"output":0,"tag":"pack_unit"}},
+                {{"input":0,"output":1,"output_wires":{wires:?},"table":[0],"tag":"lift_basis"}},
+                {{"input":1,"output":2,"steps":[{steps}],"tag":"apply_unitary"}},
+                {{"input":2,"tag":"discard"}}],"quantum_inputs":[],"quantum_outputs":[]}},
+            {{"classical_inputs":[],"classical_outputs":[],"declared_effect":"unitary",
+              "operations":[],"quantum_inputs":[{{"shape":{{"bits":{width}}},"token":0,"wires":{wires:?}}}],
+              "quantum_outputs":[0]}}
+        ]}}"#
+    );
+    Arc::new(Subject {
+        edition: Edition::E2026,
+        artifact: artifact.into_bytes().into(),
+        request: None,
+        checker: PathBuf::from("staging-only"),
+        decisions: None,
+        finite_selection: None,
+        exact_work_limit: crate::contract::DEFAULT_EXACT_WORK,
+    })
+}
+
+#[test]
+fn protected_evidence_bits_are_checked_before_staging_reads_them() {
+    use crate::interchange::json::{self, Value};
+
+    fn stage(table: &str, usage: &str) -> Result<Prepared> {
+        let mut subject = repeated_identity_subject(1, 1, None);
+        let mut graph = json::parse(subject.artifact()).unwrap();
+        let Value::Object(fields) = &mut graph else {
+            unreachable!()
+        };
+        let Some(Value::Array(programs)) = fields.get_mut("programs") else {
+            unreachable!()
+        };
+        let Value::Object(helper) = &mut programs[1] else {
+            unreachable!()
+        };
+        let operations = format!(
+            r#"[{{"tag":"compute_use_uncompute","source":0,"source_out":1,
+            "targets":[],"ancilla_wires":[1],"function":{table},"use_ops":[{usage}]}}]"#
+        );
+        helper.insert(
+            "operations".into(),
+            json::parse(operations.as_bytes()).unwrap(),
+        );
+        helper.insert(
+            "quantum_outputs".into(),
+            Value::Array(vec![Value::Number(1)]),
+        );
+        Arc::get_mut(&mut subject).unwrap().artifact = json::encode(&graph).unwrap().into();
+        Prepared::new(subject)
+    }
+
+    let valid = r#"{"tag":"protected_gate","bit":{"region":"source","index":0},"gate":"z"}"#;
+    stage("[0,1]", valid).unwrap();
+    for usage in [
+        r#"{"tag":"protected_gate","bit":{"region":"source","index":200},"gate":"z"}"#,
+        r#"{"tag":"controlled_phase","controls":[{"bit":{"region":"ancilla","index":64},"when_one":true}],"phase":"minus_one"}"#,
+        r#"{"tag":"controlled_target_gate","controls":[{"bit":{"region":"source","index":1},"when_one":true}],"target_index":0,"gate":"x"}"#,
+    ] {
+        let error = stage("[0,1]", usage).err().unwrap();
+        assert_eq!(error.code, "invalid_ir", "{error}");
+        assert_eq!(error.json_pointer, "/evidence/0", "{error}");
+        assert!(error.message.contains("protected bit index"), "{error}");
+    }
+    for table in ["[0,1,0]", "[0,1,0,1]"] {
+        let error = stage(table, valid).err().unwrap();
+        assert_eq!(error.code, "invalid_ir", "{error}");
+        assert!(error.message.contains("table"), "{error}");
+    }
+}
+
+#[test]
+fn identity_evidence_precharges_each_retained_matrix_and_bounds_the_graph() {
+    use crate::contract::{DEFAULT_EXACT_WORK, exact::Budget};
+    use crate::interchange::{decode_subject, execution_view::finite};
+    let subject = repeated_identity_subject(8, 2, None);
+    let mut too_small = Budget::new(256 * 256 + 32);
+    let error = decode_subject(&subject, &mut too_small).unwrap_err();
+    assert_eq!(error.code, "limit");
+    assert!(too_small.remaining() < 32);
+
+    // The smallest possible scalar still requires four QDV dyadics.
+    let size = |dimension| {
+        let matrix = crate::contract::exact::Matrix::identity(dimension).unwrap();
+        finite::without_dependencies(|view| view.matrix(&matrix))
+            .unwrap()
+            .len()
+    };
+    assert_eq!(size(2) - size(1), 3 * finite::MIN_SCALAR_BYTES);
+    let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+    let error = decode_subject(&repeated_identity_subject(8, 8, None), &mut budget).unwrap_err();
+    assert_eq!(error.code, "limit");
+    assert!(error.message.contains("execution view"));
+    assert!(DEFAULT_EXACT_WORK - budget.remaining() >= 7 * 256 * 256);
+}
+
+#[test]
+fn identity_evidence_shares_exact_source_bytes_across_snapshot_keys() {
+    use crate::interchange::{finish_proposal, json::Value};
+    let source = "π".repeat(50_000);
+    let prepared = Prepared::new(repeated_identity_subject(1, 2, Some(&source))).unwrap();
+    let evidence = &prepared.decoded.evidence;
+    let first = evidence[0].snapshot_key();
+    let second = evidence[1].snapshot_key();
+    assert!(!Arc::ptr_eq(first, second));
+    assert_eq!(first, second);
+    assert!(first.graph.len() < 1024);
+    assert!(Arc::ptr_eq(&first.sources[0], &second.sources[0]));
+    assert!(first.sources[0].len() > source.len());
+
+    // Source comparison still includes the exact text, and the original
+    // escaping and delimiters still count toward the same byte limit.
+    let mut encoder = Encoder::new(Version::V2);
+    encoder.entries.push(Value::Null);
+    let receipt = &evidence[0];
+    encoder
+        .evidence_fields(
+            0,
+            receipt.signature(),
+            receipt.implementation(),
+            receipt.specification(),
+            receipt.identity_parts(),
+            None,
+        )
+        .unwrap();
+    assert_eq!(
+        first.len(),
+        finish_proposal(0, None, encoder).unwrap().len()
+    );
+    let changed = Prepared::new(repeated_identity_subject(1, 1, Some("changed"))).unwrap();
+    assert_ne!(first, changed.decoded.evidence[0].snapshot_key());
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn identity_evidence_still_accepts_a_small_native_invocation() {
+    let kernel = Kernel::selected(Edition::E2026).unwrap();
+    kernel
+        .check(repeated_identity_subject(1, 1, Some("ok")).artifact(), None)
+        .unwrap();
+}

@@ -481,6 +481,53 @@ class ProductionCoverage(unittest.TestCase):
                 self.check_changed_source('lean-kernel/Protocol/NativeContext.lean', old, new,
                                           coverage.check_native_dispatch)
 
+    def test_hierarchy_calls_must_belong_to_their_own_checkcore_branches(self):
+        path = 'lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean'
+        for name, longer in (('Root', 'FourierRoot'), ('Instrument', 'QpeInstrument')):
+            call = f'let checked ← structural ({name}.checkAll '
+            for replacement in ('', f'let checked ← structural ({longer}.checkAll ',
+                                f'let checked ← structural ({name}.checkAllOther ',
+                                '-- ' + call):
+                with self.subTest(name=name, replacement=replacement), self.assertRaisesRegex(
+                        ValueError, 'hierarchy checkCore'):
+                    self.check_changed_source(path, call, replacement, coverage.check_native_dispatch)
+            # Keep the proof references and all other branches in place.
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'source binding changed'):
+                self.check_changed_source(path, call, f'let checked ← structural ({longer}.checkAll ')
+
+    def test_native_dispatch_checks_single_and_stream_requests_through_the_real_checker(self):
+        cli = 'lean-kernel/Cli/NativeContext.lean'
+        protocol = 'lean-kernel/Protocol/VerificationRequest.lean'
+        for path, call in (
+            (cli, '| .ok bytes => replyFor bytes'),
+            (cli, 'let (success, reply) := streamReply replyFor bytes'),
+            (cli, 'let reply := replyFor bytes'),
+            (protocol, 'let (result,left) := check request'),
+            (protocol, 'let checked := (NativeContext.run request.obligation productVersion request.packet).run request.work'),
+        ):
+            with self.subTest(call=call), self.assertRaisesRegex(ValueError, 'native dispatch call'):
+                self.check_changed_source(path, call, '-- ' + call, coverage.check_native_dispatch)
+        with self.assertRaisesRegex(ValueError, 'source binding changed'):
+            self.check_changed_source(cli, '| .ok bytes => replyFor bytes', '| .ok bytes => syntheticReply')
+        for row in self.data['paths']:
+            self.assertNotIn('runNativeContext', row['checker'])
+            if row['native_modes']:
+                cli_paths = {s['path'] for s in row['source_bindings'] if s['path'].startswith('lean-kernel/Cli/')}
+                self.assertEqual(cli_paths, {cli})
+        self.check_changed_source(cli, 'def runNativeContext ', 'def unusedAdapter ')
+
+    def test_native_checker_table_and_main_context_require_review(self):
+        for path, old, new in (
+            ('lean-kernel/Protocol/NativeContext.lean', '| .hierarchy mode => Native.hierarchy mode',
+             '| .hierarchy _ => Native.hierarchy .inspect'),
+            ('lean-kernel/Protocol/NativeContext.lean', '| .ordinary => Native.ordinary',
+             '| .ordinary => Native.contract'),
+            ('lean-kernel/Main.lean', 'open QleisliKernel in', 'open DifferentKernel in'),
+            ('lean-kernel/Main.lean', 'import Cli.NativeContext', 'import Other.NativeContext'),
+        ):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, 'native dispatch'):
+                self.check_changed_source(path, old, new, coverage.check_native_dispatch)
+
     def test_native_main_accepts_only_the_current_verification_dispatch(self):
         with self.assertRaisesRegex(ValueError, 'native dispatch'):
             self.check_changed_source('lean-kernel/Main.lean', 'Cli.runWith Protocol.VerificationRequest.reply args',

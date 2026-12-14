@@ -88,6 +88,36 @@ class InventoryTests(unittest.TestCase):
         finally:
             path.write_text(original)
 
+    def test_typed_catalog_decoys_and_generated_items_reject_after_refresh(self):
+        path = self.root/'src/frontend/primitive.rs'
+        original = path.read_text()
+        row = next(s for s in self.data['sources'] if s['path'] == 'src/frontend/primitive.rs')
+        start = original.index('#[derive(')
+        end = original.index('/// Migration guidance')
+        catalog = original[start:end]
+        grown = catalog.replace('pub enum PrimitiveId {', 'pub enum PrimitiveId{ ExtraSourceIdentity,')
+        cases = {
+            'inactive module': '#[cfg(any())] mod reviewed { use super::Effect;\n' + catalog + '}\n' + grown,
+            'unselected macro arm': ('macro_rules! declare { (unused) => {' + catalog
+                                     + '}; () => {' + grown + '}; } declare!();'),
+            'second declaration': catalog + 'pub enum /* another */ PrimitiveId{ ExtraSourceIdentity }',
+            'second ALL': catalog + 'impl PrimitiveId { pub const ALL: &[Self] = &[]; }',
+            'second spelling': catalog + 'impl PrimitiveId { pub fn /* new */ spelling(self) {} }',
+            'second lookup': catalog + 'impl PrimitiveId { pub fn lookup_unbound() {} }',
+            'extra macro invocation': catalog + 'declare_more!();',
+        }
+        for item in ('pub enum PrimitiveId', 'pub const ALL', 'pub fn spelling', 'pub fn lookup_unbound'):
+            cases[item] = catalog.replace(item, '#[cfg(any())] ' + item)
+        try:
+            for name, replacement in cases.items():
+                with self.subTest(name=name):
+                    mutated = original[:start] + replacement + original[end:]
+                    path.write_text(mutated)
+                    row.update(sha256=digest(path), surface=public_surface(mutated))
+                    self.bad('typed language primitive')
+        finally:
+            path.write_text(original)
+
     def test_typed_spelling_cannot_restore_a_retired_alias(self):
         path = self.root/'src/frontend/primitive.rs'
         original = path.read_text()

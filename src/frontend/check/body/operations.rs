@@ -198,21 +198,32 @@ impl Checker<'_, '_> {
                         "direct transform requires a complete quantum input group",
                     ));
                 }
-                normalize::expect(
+                if !normalize::equivalent(
                     &group,
                     &result,
                     &scope.context,
                     name.span,
                     &self.program.budget,
-                )
-                .map_err(|mut error| {
-                    // Effect inference needs typed bodies. Keep this shape
-                    // refusal, but expose the later obligation it would mask.
-                    if error.code == "type" {
-                        error.message.push_str("; adjoint/controlled also require an operation provider with inferred body effect Unitary; measurement cannot satisfy this obligation");
-                    }
-                    error
-                })?;
+                )? {
+                    // Effect inference needs typed bodies. Explain the obligation
+                    // without guessing the effect of this provider.
+                    let transform = match requested {
+                        Access::Apply => "power",
+                        Access::Adjoint => "adjoint",
+                        Access::Controlled => "controlled",
+                    };
+                    return Err(SourceError::new(
+                        "type",
+                        name.span,
+                        format!(
+                            "For this `{transform}` call, the operation's result type must equal its argument type. \
+                             `{}` takes `{}` and returns `{}`. Its inferred body effect must also be Unitary.",
+                            name.text,
+                            group.display(Stage::Runtime),
+                            result.display(Stage::Runtime)
+                        ),
+                    ));
+                }
                 access_mask(&mask, requested, span)?;
                 normalize::expect_static_operand(
                     normalize::equivalent(

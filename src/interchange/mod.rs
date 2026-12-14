@@ -149,11 +149,11 @@ struct Encoder {
     programs: Vec<Value>,
     entries: Vec<Value>,
     seen: BTreeMap<usize, usize>,
-    canonical_evidence: BTreeMap<Arc<[u8]>, usize>,
+    canonical_evidence: BTreeMap<Arc<FunctionSnapshotKey>, usize>,
     sources: Vec<(String, String)>,
     source_ids: BTreeMap<String, usize>,
     remaining: usize,
-    meanings: BTreeMap<Arc<[u8]>, FiniteMeaning>,
+    meanings: BTreeMap<Arc<FunctionSnapshotKey>, FiniteMeaning>,
     identity_remaining: usize,
     source_remaining: usize,
 }
@@ -307,18 +307,15 @@ impl Encoder {
     }
 }
 
+fn source_value((path, text): &(String, String)) -> Value {
+    Value::object([
+        ("path", Value::String(path.clone())),
+        ("text", Value::String(text.clone())),
+    ])
+}
+
 fn source_values(sources: &[(String, String)]) -> Value {
-    Value::Array(
-        sources
-            .iter()
-            .map(|(path, text)| {
-                Value::object([
-                    ("path", Value::String(path.clone())),
-                    ("text", Value::String(text.clone())),
-                ])
-            })
-            .collect(),
-    )
+    Value::Array(sources.iter().map(source_value).collect())
 }
 
 /// Export finite evidence as circuit entries. The retained canonical target IR
@@ -822,16 +819,70 @@ fn meaning(value: &Value, signature: BasisType) -> Result<FiniteMeaning> {
     }
 }
 
+/// The complete canonical graph, with its ordered source rows held separately.
+/// Exact byte comparison still includes each transitive source, even when
+/// distinct receipts share the same allocation.
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct FunctionSnapshotKey {
+    graph: Vec<u8>,
+    sources: Vec<Arc<[u8]>>,
+}
+
+impl FunctionSnapshotKey {
+    // Charge comparing the complete original JSON representation, including
+    // the commas between source rows. The empty array brackets remain in graph.
+    pub(crate) fn len(&self) -> usize {
+        self.graph.len()
+            + self.sources.len().saturating_sub(1)
+            + self.sources.iter().map(|row| row.len()).sum::<usize>()
+    }
+}
+
+/// Intern exact canonical source rows within a single immutable import.
+#[derive(Default)]
+pub(crate) struct SnapshotSources(BTreeMap<(String, String), Arc<[u8]>>);
+
+impl SnapshotSources {
+    pub(crate) fn key(
+        &mut self,
+        signature: &BasisType,
+        implementation: &RawProgram,
+        specification: &RawProgram,
+        identity: (&str, &str, crate::contract::function::SourceView<'_>),
+    ) -> Result<Arc<FunctionSnapshotKey>> {
+        use std::collections::btree_map::Entry;
+
+        let mut encoder = Encoder::new(Version::V2);
+        encoder.entries.push(Value::Null);
+        encoder.evidence_fields(0, signature, implementation, specification, identity, None)?;
+        let mut sources = Vec::with_capacity(encoder.sources.len());
+        for source in std::mem::take(&mut encoder.sources) {
+            let row = match self.0.entry(source) {
+                Entry::Occupied(row) => row.into_mut(),
+                Entry::Vacant(row) => {
+                    let mut bytes = json::encode(&source_value(row.key()))?;
+                    bytes.pop(); // Omit the JSON document's trailing newline.
+                    row.insert(bytes.into())
+                }
+            };
+            sources.push(Arc::clone(row));
+        }
+        let graph = finish_proposal(0, None, encoder)?;
+        let key = FunctionSnapshotKey { graph, sources };
+        if key.len() > json::MAX_BYTES {
+            return Err(Error::limit("artifact exceeds 16 MiB"));
+        }
+        Ok(Arc::new(key))
+    }
+}
+
 pub(crate) fn function_snapshot_key(
     signature: &BasisType,
     implementation: &RawProgram,
     specification: &RawProgram,
     identity: (&str, &str, crate::contract::function::SourceView<'_>),
-) -> Result<Arc<[u8]>> {
-    let mut encoder = Encoder::new(Version::V2);
-    encoder.entries.push(Value::Null);
-    encoder.evidence_fields(0, signature, implementation, specification, identity, None)?;
-    Ok(Arc::from(finish_proposal(0, None, encoder)?))
+) -> Result<Arc<FunctionSnapshotKey>> {
+    SnapshotSources::default().key(signature, implementation, specification, identity)
 }
 
 /// Fresh native acceptance of complete QIRF/request bytes. Source labels are data.
@@ -1188,6 +1239,8 @@ fn decode_subject_with_runtime(
         }
     }
     let mut snapshots = Snapshots::new();
+    let mut snapshot_sources = SnapshotSources::default();
+    let mut view_remaining = execution_view::MAX_BYTES;
     for node in schedule.order {
         let decoder = Decoder {
             evidence: &receipts,
@@ -1214,6 +1267,24 @@ fn decode_subject_with_runtime(
                     &mut identity_bytes,
                     &mut snapshots,
                 )?;
+                // Every retained evidence matrix and identity appears in the
+                // complete QDV graph. Reject an impossible view before allocating
+                // the dense matrix, even when the circuit has no steps.
+                let dimension = 1usize << signature.bits().map_err(contract_error)?;
+                let source_bytes = identity
+                    .parts()
+                    .2
+                    .iter()
+                    .map(|(path, text)| path.len() + text.len())
+                    .sum::<usize>();
+                view_remaining = view_remaining
+                    .checked_sub(
+                        dimension * dimension * execution_view::finite::MIN_SCALAR_BYTES
+                            + source_bytes,
+                    )
+                    .ok_or_else(|| {
+                        Error::limit("canonical execution view exceeds byte capacity")
+                    })?;
                 if entry_tag(entry, version)? == "circuit" {
                     let specification = checked
                         [index(entry.field("specification")?, programs.len())?]
@@ -1227,6 +1298,7 @@ fn decode_subject_with_runtime(
                             implementation,
                             specification,
                             identity,
+                            &mut snapshot_sources,
                             budget,
                         )
                         .map_err(|diagnostic| contract_error(diagnostic.error))?,
@@ -1240,6 +1312,7 @@ fn decode_subject_with_runtime(
                             implementation,
                             target.target_ir().map_err(contract_error)?,
                             identity,
+                            &mut snapshot_sources,
                             budget,
                         )
                         .map_err(|diagnostic| contract_error(diagnostic.error))?,

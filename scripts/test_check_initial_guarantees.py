@@ -320,6 +320,15 @@ class InitialGuaranteeEvidence(unittest.TestCase):
                 path.unlink()
                 path.write_bytes(original)
 
+    def test_replay_mode_names_each_supported_transport(self):
+        c = checker.continuity
+        for profile, name in (("qleisli.current-artifact-identity-transport", "identity"),
+                              (c.BASIS_FORMAT, "basis"), (c.RAW_FORMAT, "raw-basis"),
+                              (c.LEAN435_FORMAT, "raw-basis")):
+            with self.subTest(profile=profile):
+                self.assertEqual(checker.replay_mode(profile),
+                                 f"current-Lean-{name}-transport-and-source-identity")
+
     def test_replay_runs_only_fixed_review_command_and_compares_both_streams(self):
         stdout = (self.root / checker.REVIEW_STDOUT).read_bytes()
         def successful(argv, **kwargs):

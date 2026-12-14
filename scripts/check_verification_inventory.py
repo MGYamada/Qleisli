@@ -27,52 +27,60 @@ LANGUAGE_PRIMITIVES = {
 }
 
 
-def primitive_method(text, name):
-    """Borrow one bounded method body; comments/literals cannot invent braces."""
-    code = rust_code(text)
-    match = re.search(r'\bpub\s+fn\s+' + re.escape(name) + r'\b[^{}]*\{', code)
-    if match is None:
-        raise ValueError('missing typed primitive method: ' + name)
-    depth, end = 1, match.end()
-    while end < len(code) and depth:
-        depth += (code[end] == '{') - (code[end] == '}')
-        end += 1
-    if depth:
-        raise ValueError('unclosed typed primitive method: ' + name)
-    return text[match.end():end - 1]
-
-
 def check_language_primitives(root):
-    """Detect source catalog growth even after its digest/enum row is refreshed.
+    """Read the reviewed declarations in order, starting at module scope.
 
-    This intentionally recognizes the current explicit catalog, not arbitrary
-    Rust semantics. A new catalog representation requires reviewed guard changes.
+    This source guard accepts only the explicit catalog form. A conditional,
+    generated or reorganized catalog needs review even after a VM-22 refresh.
     """
     text = (root/LANGUAGE_PRIMITIVE_PATH).read_text()
-    actual = variants(text, 'PrimitiveId')
-    if actual != {name: name for name in LANGUAGE_PRIMITIVES}:
-        raise ValueError('unreviewed typed language primitive identity set')
+
+    def tokens(source):
+        # The catalog uses line comments, plain spelling literals and ASCII
+        # identifiers. Keep literal contents and token boundaries significant.
+        return [token for token in re.findall(r'//[^\n]*|"[^"\\\n]*"|\w+|\S', source)
+                if not token.startswith('//')]
+
+    actual = tokens(text)
+    offset = 0
+
+    def expect(declaration, message):
+        nonlocal offset
+        expected = tokens(declaration)
+        if actual[offset:offset + len(expected)] != expected:
+            raise ValueError(message)
+        offset += len(expected)
+
+    expect("""
+        use crate::ir::Effect;
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+        pub enum PrimitiveId {
+    """ + ''.join(name + ',' for name in LANGUAGE_PRIMITIVES) + '} impl PrimitiveId {',
+           'unreviewed typed language primitive identity set')
+    expect("pub const ALL: &'static [Self] = &["
+           + ''.join(f'Self::{name},' for name in LANGUAGE_PRIMITIVES) + '];',
+           'typed language primitive ALL drift')
+    expect("pub fn spelling(self) -> &'static str { match self {",
+           'typed language primitive spelling body must remain canonical')
+    expect(''.join(f'Self::{name} => "{spelling}",'
+                   for name, spelling in LANGUAGE_PRIMITIVES.items()) + '} }',
+           'typed language primitive spelling drift')
+    expect("""
+        pub fn lookup_unbound(name: &str) -> Option<Self> {
+            Self::ALL.iter().copied().find(|id| id.spelling() == name)
+        }
+    """, 'typed language primitive lookup must remain canonical unbound-only')
+
+    # Helpers can refer to these names. Count declarations across the file,
+    # masking comments and literals, and allow only the reviewed derive
+    # attribute and no macro expansions that could generate other items.
     code = rust_code(text)
-    match = re.search(r'\bpub\s+const\s+ALL\s*:[^=;]*=\s*&\[([^]]*)\]', code, re.S)
-    if match is None or re.findall(r'\bSelf::(\w+)', match[1]) != list(LANGUAGE_PRIMITIVES):
-        raise ValueError('typed language primitive ALL drift')
-    body = primitive_method(text, 'spelling')
-    masked = rust_code(body)
-    expected_body = 'matchself{' + ''.join('Self::' + name + '=>,' for name in LANGUAGE_PRIMITIVES) + '}'
-    if re.sub(r'\s+', '', masked) != expected_body:
-        raise ValueError('typed language primitive spelling body must remain canonical')
-    spellings = {}
-    for row in re.finditer(r'Self::(\w+)\s*=>\s*("[a-z_]+")\s*,', body):
-        if not masked[row.start():].startswith('Self::'):
-            continue
-        if row[1] in spellings:
-            raise ValueError('duplicate typed language primitive spelling')
-        spellings[row[1]] = json.loads(row[2])
-    if spellings != LANGUAGE_PRIMITIVES:
-        raise ValueError('typed language primitive spelling drift')
-    lookup = re.sub(r'\s+', '', rust_code(primitive_method(text, 'lookup_unbound')))
-    if lookup != 'Self::ALL.iter().copied().find(|id|id.spelling()==name)':
-        raise ValueError('typed language primitive lookup must remain canonical unbound-only')
+    declarations = (('enum', 'PrimitiveId'), ('const', 'ALL'),
+                    ('fn', 'spelling'), ('fn', 'lookup_unbound'))
+    if (code.count('#') != 1 or re.search(r'\bmacro\b|!(?!=)', code)
+            or any(len(re.findall(rf'\b{kind}\s+{name}\b', code)) != 1
+                   for kind, name in declarations)):
+        raise ValueError('unreviewed additional typed language primitive declaration')
 
 
 # Reviewed metadata for this separate engineering route. Identity checks do not

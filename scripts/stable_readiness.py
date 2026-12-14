@@ -151,6 +151,16 @@ def reviewed_next_scope(root, candidate, approved, snapshot):
     return sorted(deferred)
 
 
+def require_unedited_decision(comment):
+    """The REST author identifies the original poster, even after an edit."""
+    from check_release_ready import require
+
+    created = comment.get("created_at")
+    require(type(created) is str and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", created)
+            and comment.get("updated_at") == created,
+            "approval requires an unedited owner comment with matching GitHub timestamps")
+
+
 def verify_next_approval(approval, *, product_version="0.3.1", api=None):
     from check_release_ready import require
 
@@ -170,6 +180,7 @@ def verify_next_approval(approval, *, product_version="0.3.1", api=None):
             and type(user) is dict and user.get("login") == "MGYamada" and user.get("type") == "User"
             and comment.get("author_association") == "OWNER",
             f"v{product_version} decision is not the repository owner's comment")
+    require_unedited_decision(comment)
     expected = (f"Approve Qleisli v{product_version} release requirements `{approval['requirements_base']}` "
                 f"with SHA-256 `{approval['requirements_sha256']}`.")
     body = comment.get("body")

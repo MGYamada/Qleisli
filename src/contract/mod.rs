@@ -425,6 +425,9 @@ impl Circuit {
     pub fn matrix(&self, budget: &mut Budget) -> Result<Matrix, ContractError> {
         let dimension = 1usize << self.basis.bits()?;
         self.charge_columns(dimension, dimension, budget)?;
+        if self.steps.is_empty() {
+            return Ok(Matrix::identity(dimension)?);
+        }
         let mut matrix = vec![Exact::zero(); dimension * dimension];
         for column in 0..dimension {
             let values = self.column(dimension, column)?;
@@ -448,6 +451,12 @@ impl Circuit {
         columns: usize,
         budget: &mut Budget,
     ) -> Result<(), ContractError> {
+        // The first step already reserves at least three units per cell,
+        // covering the result, initial column and next column. With no steps
+        // we allocate only the identity matrix or the initial vacuum column.
+        if self.steps.is_empty() {
+            budget.charge(dimension * columns)?;
+        }
         for step in &self.steps {
             let cost = match &step.action {
                 CircuitAction::Contract { evidence, .. } => 3 * evidence.meaning().rows(),
@@ -632,6 +641,13 @@ struct ContractProposal {
     contract: Contract,
 }
 
+/// Standalone checks resolve the configured checker after local validation.
+/// A diagnostic for an existing decision must reuse the original selection.
+pub(crate) enum ContractChecker<'a> {
+    Default(crate::edition::Edition),
+    Selected(&'a crate::interchange::native::Kernel),
+}
+
 impl CheckedContract {
     fn accept_proposal(
         kernel: &crate::interchange::native::Kernel,
@@ -716,12 +732,12 @@ impl CheckedContract {
         contract: Contract,
         budget: &mut Budget,
     ) -> Result<Self, ContractError> {
-        Self::check_diagnostic(edition, circuit, contract, budget)
+        Self::check_diagnostic(ContractChecker::Default(edition), circuit, contract, budget)
             .map_err(|diagnostic| diagnostic.error)
     }
 
-    pub(crate) fn check_diagnostic(
-        edition: crate::edition::Edition,
+    fn check_diagnostic(
+        checker: ContractChecker<'_>,
         circuit: Circuit,
         contract: Contract,
         budget: &mut Budget,
@@ -731,12 +747,16 @@ impl CheckedContract {
                 ContractError::Type("circuit type does not match the physical encodings").into(),
             );
         }
-        Self::accept_proposal_diagnostic(
-            &crate::interchange::native::Kernel::selected(edition)
-                .map_err(|e| ContractError::InvalidCircuit(e.to_string()))?,
-            ContractProposal { circuit, contract },
-            budget,
-        )
+        let selected;
+        let kernel = match checker {
+            ContractChecker::Default(edition) => {
+                selected = crate::interchange::native::Kernel::selected(edition)
+                    .map_err(|e| ContractError::InvalidCircuit(e.to_string()))?;
+                &selected
+            }
+            ContractChecker::Selected(kernel) => kernel,
+        };
+        Self::accept_proposal_diagnostic(kernel, ContractProposal { circuit, contract }, budget)
     }
 
     /// Submit an identity proposal with the caller's encoding to Lean.
@@ -985,7 +1005,7 @@ pub(crate) fn check_computed_with_budget(
     budget: &mut Budget,
 ) -> Result<(), ContractError> {
     check_computed_diagnostic_with_budget(
-        edition,
+        ContractChecker::Default(edition),
         source_bits,
         function,
         use_steps,
@@ -996,7 +1016,7 @@ pub(crate) fn check_computed_with_budget(
 }
 
 pub(crate) fn check_computed_diagnostic_with_budget(
-    edition: crate::edition::Edition,
+    checker: ContractChecker<'_>,
     source_bits: usize,
     function: &[u16],
     use_steps: &[CircuitStep],
@@ -1006,7 +1026,7 @@ pub(crate) fn check_computed_diagnostic_with_budget(
     let available = budget.remaining().min(DEFAULT_EXACT_WORK);
     let mut local = Budget::new(available);
     let result = check_computed_inner(
-        edition,
+        checker,
         source_bits,
         function,
         use_steps,
@@ -1018,7 +1038,7 @@ pub(crate) fn check_computed_diagnostic_with_budget(
 }
 
 fn check_computed_inner(
-    edition: crate::edition::Edition,
+    checker: ContractChecker<'_>,
     source_bits: usize,
     function: &[u16],
     use_steps: &[CircuitStep],
@@ -1054,7 +1074,7 @@ fn check_computed_inner(
     let encoding = Encoding::new(data, physical, Matrix::new(2 * dim, dim, entries)?, budget)?;
     let meaning = logical.matrix(budget)?;
     let contract = Contract::new(encoding.clone(), encoding, meaning, budget)?;
-    CheckedContract::check_diagnostic(edition, implementation, contract, budget)?;
+    CheckedContract::check_diagnostic(checker, implementation, contract, budget)?;
     Ok(())
 }
 
@@ -1086,6 +1106,46 @@ pub(crate) fn invert_steps(steps: &mut [CircuitStep]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_circuits_precharge_matrix_and_vacuum_storage() {
+        let circuit = Circuit::new(BasisType::Bits(8), vec![]).unwrap();
+        let limit = ContractError::Arithmetic(ExactError::WorkLimit);
+        for work in [0, 256 * 256 - 1] {
+            assert_eq!(circuit.matrix(&mut Budget::new(work)).unwrap_err(), limit);
+        }
+        for work in [0, 255] {
+            assert_eq!(
+                circuit.vacuum_column(&mut Budget::new(work)).unwrap_err(),
+                limit
+            );
+        }
+        let mut budget = Budget::new(256);
+        let vacuum = circuit.vacuum_column(&mut budget).unwrap();
+        assert_eq!(vacuum[0], Exact::one());
+        assert_eq!(budget.remaining(), 0);
+
+        let bit = Circuit::new(BasisType::Bit, vec![]).unwrap();
+        let mut budget = Budget::new(4);
+        assert_eq!(
+            bit.matrix(&mut budget).unwrap(),
+            Matrix::identity(2).unwrap()
+        );
+        assert_eq!(budget.remaining(), 0);
+
+        // Preserve direct circuit pricing at the Rust/Lean boundary.
+        let hadamard = Circuit::new(
+            BasisType::Bit,
+            vec![CircuitStep {
+                controls: vec![],
+                action: CircuitAction::Hadamard { target: 0 },
+            }],
+        )
+        .unwrap();
+        let mut budget = Budget::new(24);
+        hadamard.matrix(&mut budget).unwrap();
+        assert_eq!(budget.remaining(), 0);
+    }
 
     #[test]
     fn counterexample_keeps_nested_owners_and_zero_width_factors_in_order() {
@@ -1127,7 +1187,7 @@ mod tests {
         )
         .unwrap_err();
         let diagnostic = check_computed_diagnostic_with_budget(
-            crate::edition::Edition::E2026,
+            ContractChecker::Default(crate::edition::Edition::E2026),
             1,
             &[0, 1],
             &use_steps,
@@ -1146,7 +1206,7 @@ mod tests {
 
         let mut exhausted = Budget::new(0);
         let diagnostic = check_computed_diagnostic_with_budget(
-            crate::edition::Edition::E2026,
+            ContractChecker::Default(crate::edition::Edition::E2026),
             1,
             &[0, 1],
             &use_steps,

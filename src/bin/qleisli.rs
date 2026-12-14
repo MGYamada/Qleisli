@@ -90,8 +90,15 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[std::ffi::OsString], trace: &mut verification_trace::Command) -> ExitCode {
-    // Discovery is documentation only and precedes every source/native route.
+    // Standalone discovery precedes every source/native route.
     // Exact standalone requests cannot swallow execution or format flags.
+    if args.len() == 1 && args[0] == "--version" {
+        trace.route = "version";
+        return write_stdout(
+            concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"), "\n").as_bytes(),
+            "product version",
+        );
+    }
     if args.len() == 1 && (args[0] == "--help" || args[0] == "help") {
         trace.route = "help";
         return write_stdout(format!("{}\n", options::USAGE).as_bytes(), "help");

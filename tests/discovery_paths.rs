@@ -19,6 +19,7 @@ fn standalone_help_discovers_native_tools_without_project_or_checker() {
         assert!(output.stderr.is_empty());
         let text = String::from_utf8(output.stdout).unwrap();
         assert!(text.contains("qleisli help ecosystem"));
+        assert!(text.contains("qleisli --version"));
         assert!(text.contains("qlirgo/qlilint/qlifmt/qlidoc"));
         for role in [
             "QLT: mathematical tests",
@@ -28,6 +29,33 @@ fn standalone_help_discovers_native_tools_without_project_or_checker() {
             assert!(text.contains(role));
         }
         assert!(text.contains("These analysis commands are planned for future releases."));
+    }
+}
+
+#[test]
+fn standalone_version_uses_package_metadata_without_a_project_or_checker() {
+    let output = run(&["--version"]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        output.stdout,
+        concat!("qleisli ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+    );
+    for args in [
+        &["--version", "--version"][..],
+        &["--version", "--format=json"],
+        &["--version", "check", "."],
+        &["check", ".", "--version"],
+        &["--version", "--lean-kernel=missing"],
+        &["--help", "--version"],
+    ] {
+        let output = run(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        if args.contains(&"--format=json") {
+            assert!(String::from_utf8_lossy(&output.stdout).contains(r#""code":"usage""#));
+        } else {
+            assert!(output.stdout.is_empty());
+        }
     }
 }
 

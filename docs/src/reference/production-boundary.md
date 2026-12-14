@@ -115,6 +115,10 @@ separate helper interfaces. The table uses these names:
 - `native::Kernel` means `interchange::native::Kernel`.
 - The ordinary `NativeChecked` of that kernel retains the artifact, the
   optional request, the checker identity and the reported work.
+- When raw contract checking fails, any additional native check for a
+  diagnostic uses the same selected kernel. An explicit selection takes
+  precedence over `QLEISLI_KERNEL` throughout that invocation. An optional
+  counterexample cannot change the refusal.
 - An **accepted handle** is an `AcceptedProgram`. The handle retains its
   predecoded execution view only after the native checker has freshly
   compared that exact graph and its caches under QLV3. Inspection alone does
@@ -1697,6 +1701,14 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   The value limit includes the representation overhead of one maximum-size
   dense matrix in the version 2 sparse coefficient wire.
   Transport, exact-work and process limits apply independently.
+- Before allocating a function evidence matrix, Rust checks that even the
+  smallest encoding of the accumulated matrices and source bytes fits the
+  64 MiB execution view. A circuit with no steps charges one work unit per
+  output cell before materializing its identity matrix or vacuum column.
+  Snapshot keys share exact canonical source rows within the decoded graph.
+- When rebuilding a protected operation, the host checks each protected bit
+  index against the corresponding source or ancilla width before shifting.
+  The native checker independently validates the original operation.
 - Nominal carrier enumeration, exact sectors, computed workspaces,
   engineering comparisons, and exact-zero presentation use their own
   six-bit bounds. See the rules for each path and the independent limits on
@@ -1928,6 +1940,10 @@ annotation of exact zeros.
   ensemble to 1,048,576 complex cells. Its execution budget is 1,000,000 steps,
   shared across components. This counts IR visits, expanded circuit steps and
   copied metadata entries.
+- The simulation width diagnostic reports the number of live qubits required
+  at the failing step. For example, a program that allocates 24 qubits one at
+  a time reaches the limit on allocation 17. Execution stops at that step,
+  before the eventual peak can be observed.
 - Reset and discard trace out the last quantum axis by summing both hidden
   outcome weights. Visible measurements can produce multiple ensemble
   components for the same final output. Every numerically positive component,
@@ -1977,10 +1993,15 @@ the repository against it.
   distinct classifications. Mixed boundary rows refer to individually
   classified paths. A public surface that contains a constructor or `doc` is
   not counted wholesale as native acceptance.
-- `scripts/check_production_coverage.py` checks five things: the reviewed
-  public surface, complete path classifications, all native modes and
-  dispatch targets, named source and declaration bindings and existing
-  regression functions.
+- `scripts/check_production_coverage.py` checks the reviewed public surface,
+  complete path classifications, native dispatch, named source and
+  declaration bindings and existing regression functions.
+- The native dispatch check covers the imports and `open` scope of `main`,
+  the `Cli.runWith` arguments and the one-shot and stream calls through
+  `VerificationRequest.reply` and `VerificationRequest.check` to
+  `NativeContext.run`. It compares both flag and mode tables, every
+  `NativeContext.check` mode-to-checker equation and the structural checker
+  called in each hierarchy `checkCore` branch.
 - The script fails on an omitted route, an exposed boundary that the inventory
   lacks, changed dispatch, a missing binding or a proposal misclassified as
   acceptance. The native-contract proof scope also retains the explicit
