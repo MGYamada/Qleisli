@@ -18,7 +18,7 @@ import tarfile
 import tempfile
 import tomllib
 
-from audit_linux_native import TARGET, audit, file_record, inventory, read_policy
+from audit_linux_native import TARGET, audit, file_record, inventory, read_policy, sha256
 from audit_linux_runtime import RuntimeAudit, add_network_arguments, network_snapshot
 from check_distribution import DistributionError, File, clean_candidate, digest, extract_checked, read_archive, require
 from check_ratification_packet import PacketError, json_object, read_file
@@ -198,8 +198,19 @@ def audit_extracted_package(expanded, work, version, captured_request, raw_polic
     return {"native": native, "first_use": observations, runtime_key: runtime_report, **wide_result}
 
 
+def development_digests(raw, commit):
+    """Bind a hosted rehearsal to its preceding build, independently of the staged files."""
+    pair = json_object(raw, "Linux paired native build")
+    require(pair.get("format") == "qleisli.paired-native-build"
+            and type(pair.get("version")) is int and pair["version"] == 1
+            and pair.get("target") == TARGET and pair.get("source_commit") == commit
+            and all(type(pair.get(key)) is dict and sha256(pair[key].get("sha256")) for key in ("cli", "checker")),
+            "expected a paired Linux build receipt for this commit")
+    return pair["cli"]["sha256"], pair["checker"]["sha256"]
+
+
 def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli_digest, kernel_digest,
-             *, online_netns, wide_phase=False):
+             *, online_netns, wide_phase=False, development_pair=None):
     network_snapshot(online_netns)
     source = source.resolve(strict=True)
     require(not payload.is_symlink(), "payload root must not be a symlink")
@@ -208,6 +219,18 @@ def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli
     require(output_directory.is_dir() and not output_directory.is_relative_to(source)
             and not output_directory.is_relative_to(payload), "output must be outside the source and staged payload")
     metadata = source_metadata(source)
+    if development_pair is not None:
+        require(online_netns is not None and baseline_digest is None and cli_digest is None and kernel_digest is None,
+                "development rehearsal requires offline isolation and its own build and runner inputs")
+        cli_digest, kernel_digest = development_digests(development_pair, metadata["source"]["commit"])
+        # The policy describes this runner. Its digest is an observation only.
+        baseline_digest = digest(raw_policy)
+        metadata["development_pair_sha256"] = digest(development_pair)
+        label = "qleisli.linux-development-package-rehearsal"
+    else:
+        require(all(sha256(value) for value in (baseline_digest, cli_digest, kernel_digest)),
+                "supply the trusted policy, CLI and checker SHA-256 inputs")
+        label = "qleisli.linux-online-package-rehearsal" if online_netns is None else "qleisli.linux-package-rehearsal"
     version = metadata["product_version"]
     captured_request = read_file(source, REQUEST)
     files = capture_payload(source, payload, cli_digest, kernel_digest)
@@ -226,7 +249,6 @@ def rehearse(source, payload, output_directory, raw_policy, baseline_digest, cli
         require(file_record(compressed)[0] == archive_record, "rehearsal changed the archive")
         require(clean_candidate(source) == metadata["source"], "source changed during package rehearsal")
         os.link(compressed, output)
-    label = "qleisli.linux-online-package-rehearsal" if online_netns is None else "qleisli.linux-package-rehearsal"
     return dict(format=label, version=1, target=TARGET, **metadata,
                 archive=dict(name=output.name, sha256=archive_record["sha256"], size=archive_record["size"]),
                 **observations)
@@ -238,16 +260,19 @@ def main():
     parser.add_argument("--payload", required=True, type=Path)
     parser.add_argument("--output-directory", required=True, type=Path)
     parser.add_argument("--policy", required=True, type=Path)
-    parser.add_argument("--policy-sha256", required=True)
-    parser.add_argument("--cli-sha256", required=True)
-    parser.add_argument("--checker-sha256", required=True)
+    parser.add_argument("--policy-sha256")
+    parser.add_argument("--cli-sha256")
+    parser.add_argument("--checker-sha256")
+    parser.add_argument("--development-pair", type=Path,
+                        help="use this paired build receipt with the runner policy for development only")
     add_network_arguments(parser)
     parser.add_argument("--wide-phase", action="store_true", help="run wide-phase probes (automatic for v0.3.2)")
     args = parser.parse_args()
     try:
         report = rehearse(args.source_root, args.payload, args.output_directory, args.policy.read_bytes(),
                           args.policy_sha256, args.cli_sha256, args.checker_sha256, online_netns=args.online_netns,
-                          wide_phase=args.wide_phase)
+                          wide_phase=args.wide_phase,
+                          development_pair=args.development_pair.read_bytes() if args.development_pair else None)
     except (DistributionError, PacketError, OSError, ValueError, KeyError, tarfile.TarError,
             subprocess.SubprocessError) as error:
         parser.exit(1, f"Linux package rehearsal failed: {error}\n")

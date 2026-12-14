@@ -21,16 +21,18 @@ import tomllib
 
 from build_pinned_gmp import (BuildError, ROOT, file_digest, host_target, load_baselines, output, require,
                               verify_receipt)
-from check_distribution import digest, extract_checked, git, tracked_files
+from check_distribution import clean_candidate, digest, extract_checked, git, tracked_files, verify_extracted_source
 from stage_qlirgo_support import paired_feature
 
-LEAN = ROOT / "lean-kernel"
-CHECKER_BUILD = LEAN / ".lake/build/bin/qleisli-kernel"
+CHECKER_BUILD = Path(".lake/build/bin/qleisli-kernel")
+CHECKER_FIXTURE = "tests/fixtures/interop/clean-reuse.qasm"
 RUST_TOOLCHAIN = "1.99.1"
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
-# Inputs that would change either link without appearing in this script's commands.
+# Reject explicit compiler, wrapper, flag, target and linker substitutions.
+# Both builders also start from a small environment independent of these names.
 REFUSED = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER",
-           "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "LEAN_CC", "LEAN_SYSROOT", "LEAN_PATH")
+           "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
+           "RUSTC", "CARGO_BUILD_RUSTC", "CARGO_BUILD_TARGET", "CC", "AR", "LEAN_CC", "LEAN_SYSROOT", "LEAN_PATH")
 REFUSED_PATTERN = re.compile(r"CARGO_TARGET_[A-Z0-9_]+_(?:RUSTFLAGS|LINKER)")
 # Build the exact commit's compiler and in-tree GMP crates unmodified.
 COMPILER_INPUTS = ("Cargo.toml", "Cargo.lock", "build.rs", "README.crates.md", "LICENSE", "NOTICE",
@@ -57,9 +59,9 @@ def gmp_prefix_symbol(darwin):
     return "___gmp" if darwin else "__gmp"
 
 
-def stock_toolchain():
-    prefix = Path(output(["lean", "--print-prefix"], cwd=LEAN).strip()).resolve(strict=True)
-    pinned = (LEAN / "lean-toolchain").read_text().strip().rsplit(":v", 1)[1]
+def stock_toolchain(lean):
+    prefix = Path(output(["lean", "--print-prefix"], cwd=lean).strip()).resolve(strict=True)
+    pinned = (lean / "lean-toolchain").read_text().strip().rsplit(":v", 1)[1]
     version = output([str(prefix / "bin/lean"), "--version"]).strip()
     require(f"version {pinned}," in version, f"expected Lean {pinned}, found {version}")
     require((prefix / "lib/libgmp.a").is_file() and not (prefix / "lib/libgmp.a").is_symlink(),
@@ -98,9 +100,9 @@ def runtime_gmp_imports(copy, darwin):
     return imports
 
 
-def link_command(log_text, copy):
+def link_command(log_text, copy, checker):
     lines = [line for line in log_text.splitlines()
-             if re.search(rf"-o {re.escape(str(CHECKER_BUILD))}( |$)", line)]
+             if re.search(rf"-o {re.escape(str(checker))}( |$)", line)]
     require(len(lines) == 1, "the Lean build log must hold one checker link command")
     require(f"{copy}/bin/clang " in lines[0], "the checker was not linked by the toolchain copy")
     return lines[0]
@@ -206,10 +208,21 @@ def prepare(args, baselines, environment):
     return darwin, floor, prefix, receipt_bytes, record
 
 
-def build_checker(work, evidence, library, darwin, floor, environment):
-    require(not CHECKER_BUILD.exists(),
-            f"remove {CHECKER_BUILD.relative_to(ROOT)}: an earlier link could stand in for this one")
-    stock, lean_version = stock_toolchain()
+def stage_checker(root, commit, destination):
+    """Include the source fixture read by SourceRuntimeComputed.lean, never the local Lake cache."""
+    files = tracked_files(root, commit, paths=("lean-kernel", CHECKER_FIXTURE))
+    require(CHECKER_FIXTURE in files and "lean-kernel/Audit.lean" in files, "missing Lean inputs")
+    require(not any(name.startswith("lean-kernel/.lake/") for name in files), "tracked Lean build cache")
+    extract_checked(files, destination)
+    return files
+
+
+def build_checker(commit, work, evidence, library, darwin, floor, environment):
+    source = work / "checker-source"
+    files = stage_checker(ROOT, commit, source)
+    kernel = source / "lean-kernel"
+    checker = kernel / CHECKER_BUILD
+    stock, lean_version = stock_toolchain(kernel)
     stock_digest = file_digest(stock / "lib/libgmp.a")
     copy = work / "lean-toolchain"
     copy_files = copy_toolchain(stock, copy, library, darwin)
@@ -220,16 +233,17 @@ def build_checker(work, evidence, library, darwin, floor, environment):
         lean_environment["MACOSX_DEPLOYMENT_TARGET"] = floor
     lean_log, audit_log = evidence / "lean-build.log", evidence / "lean-audit.log"
     run_logged([str(copy / "bin/lake"), "-v", "build", "QleisliKernel", "qleisli-kernel"], lean_log,
-               cwd=LEAN, env=lean_environment)
+               cwd=kernel, env=lean_environment)
     run_logged([str(copy / "bin/lake"), "env", "lean", "-DwarningAsError=true", "Audit.lean"], audit_log,
-               cwd=LEAN, env=lean_environment)
+               cwd=kernel, env=lean_environment)
+    verify_extracted_source(files, source)
     log_text = lean_log.read_text(errors="replace")
     require(str(stock) not in log_text, "the Lean build used the runner's toolchain")
-    command = link_command(log_text, copy)
-    searches = link_search(link_tokens(command, CHECKER_BUILD.with_name("qleisli-kernel.rsp")), copy)
+    command = link_command(log_text, copy, checker)
+    searches = link_search(link_tokens(command, checker.with_name("qleisli-kernel.rsp")), copy)
     lean = dict(version=lean_version, stock_prefix=str(stock), stock_gmp_sha256=stock_digest,
                 copy=str(copy), copy_gmp_files=copy_files, runtime_gmp_imports=imports)
-    return lean, dict(link_command=command, link_search=searches), stock
+    return checker, lean, dict(link_command=command, link_search=searches), stock
 
 
 def stage_compiler(root, commit, destination):
@@ -252,6 +266,20 @@ def stage_compiler(root, commit, destination):
                 lock_sha256=digest(files["Cargo.lock"].data))
 
 
+def cli_environment(environment, rust, floor):
+    """Use the selected toolchain and system tools for both pair and signed CLI builds."""
+    result = {key: environment[key] for key in ("HOME", "TMPDIR", "CARGO_HOME", "CARGO_NET_OFFLINE")
+              if key in environment}
+    result.update(PATH=f"{rust}{os.pathsep}{SYSTEM_PATH}", LC_ALL="C", RUSTC=str(rust / "rustc"),
+                  CC="/usr/bin/cc", AR="/usr/bin/ar")
+    if floor:
+        result["MACOSX_DEPLOYMENT_TARGET"] = floor
+        # rust-objcopy in the macOS toolchain needs its own LLVM library.
+        if (rust.parent / "lib/libLLVM.dylib").is_file():
+            result["DYLD_FALLBACK_LIBRARY_PATH"] = str(rust.parent / "lib")
+    return result
+
+
 def build_cli(commit, work, evidence, prefix, receipt, library, checker, darwin, floor, environment):
     """Stage the compiler at `commit`, link it against the prefix and read its link map."""
     compiler = work / "compiler"
@@ -260,19 +288,17 @@ def build_cli(commit, work, evidence, prefix, receipt, library, checker, darwin,
     rust = rust_toolchain_bin()
     link_map = work / "cli-link-map.txt"
     require(not link_map.exists(), f"choose a work directory without an earlier link map: {link_map}")
-    cargo_environment = dict(environment, PATH=f"{rust}{os.pathsep}{environment['PATH']}",
+    cargo_environment = dict(cli_environment(environment, rust, floor),
                              QLEISLI_GMP_PREFIX=str(prefix), QLEISLI_GMP_RECEIPT=str(receipt.resolve()),
                              QLEISLI_LINK_MAP=str(link_map),
                              QLEISLI_PACKAGED_KERNEL_BYTES=str(checker["size"]),
                              QLEISLI_PACKAGED_KERNEL_SHA256=checker["sha256"])
-    if darwin:
-        cargo_environment["MACOSX_DEPLOYMENT_TARGET"] = floor
-    rustc = output([str(rust / "rustc"), "--version", "--verbose"], env=cargo_environment)
+    rustc = output([cargo_environment["RUSTC"], "--version", "--verbose"], env=cargo_environment)
     feature = paired_feature(tomllib.loads((compiler / "Cargo.toml").read_text()))
     require(feature is not None, "staged compiler lost its reviewed packaged-checker feature")
     run_logged([str(rust / "cargo"), "build", "--manifest-path", str(compiler / "Cargo.toml"),
                 "--target-dir", str(compiler / "target"), "--locked", "--release", "--bin", "qleisli",
-                "--features", feature], evidence / "rust-build.log", env=cargo_environment)
+                "--features", feature], evidence / "rust-build.log", cwd=compiler, env=cargo_environment)
     text = link_map.read_text(errors="replace")
     archives = map_archives(text)
     require([Path(path).resolve() for path in archives] == [library],
@@ -286,7 +312,8 @@ def build_cli(commit, work, evidence, prefix, receipt, library, checker, darwin,
                                 gmp_archives=archives, gmp_archive_sha256=file_digest(library),
                                 gmp_excerpt=dict(file=excerpt.name, sha256=file_digest(excerpt))),
                   gmp_mpz_symbols=defined_gmp_symbols(built, darwin), minimum_macos=check_image(built, darwin, floor))
-    rust_record = dict(toolchain=RUST_TOOLCHAIN, rustc=rustc.strip().splitlines())
+    rust_record = dict(toolchain=RUST_TOOLCHAIN, rustc=rustc.strip().splitlines(),
+                       tools={key: cargo_environment[key] for key in ("RUSTC", "CC", "AR")})
     return built, record, rust_record
 
 
@@ -296,20 +323,22 @@ def write_receipt(path, receipt, gmp_receipt, receipt_bytes):
 
 
 def build_pair(args, baselines, environment=os.environ):
+    candidate = clean_candidate(ROOT)
+    commit = candidate["commit"]
     darwin, floor, prefix, receipt_bytes, gmp = prepare(args, baselines, environment)
     library = prefix / "lib/libgmp.a"
     work, evidence = args.work.resolve(strict=True), args.evidence.resolve(strict=True)
-    lean, link, stock = build_checker(work, evidence, library, darwin, floor, environment)
-    checker = dict(install(CHECKER_BUILD, args.checker_output), **link,
+    binary, lean, link, stock = build_checker(commit, work, evidence, library, darwin, floor, environment)
+    checker = dict(install(binary, args.checker_output), **link,
                    gmp_mpz_symbols=defined_gmp_symbols(args.checker_output, darwin),
                    minimum_macos=check_image(args.checker_output, darwin, floor))
     if not darwin:
         checker["gmp_symbol_sizes"] = compare_symbol_sizes(args.checker_output, library, stock / "lib/libgmp.a")
     require(file_digest(stock / "lib/libgmp.a") == lean["stock_gmp_sha256"], "the runner's Lean toolchain changed")
-    commit = output(["git", "rev-parse", "HEAD"], cwd=ROOT).strip()
     built, cli, rust = build_cli(commit, work, evidence, prefix, args.gmp_receipt, library, checker, darwin, floor,
                                 environment)
     cli.update(install(built, args.cli_output))
+    require(clean_candidate(ROOT) == candidate, "the paired source changed during the build")
     receipt = dict(format="qleisli.paired-native-build", version=1, target=args.target, source_commit=commit,
                    gmp=gmp, lean=lean, rust=rust, checker=checker, cli=cli)
     write_receipt(evidence / "paired-native-build.json", receipt, args.gmp_receipt, receipt_bytes)

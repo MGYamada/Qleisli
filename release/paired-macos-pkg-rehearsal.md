@@ -326,6 +326,12 @@ AC5 locks before the native build. The verified package artifact follows the
 compatibility checks and AC5. Failed runs retain diagnostic evidence under a
 separate artifact name.
 
+The hosted Linux rehearsal is development-only. It checks the staged
+executables against the paired build receipt for that commit, but measures
+the system library policy on the same runner. Its development record cannot
+qualify a public archive. The [Linux candidate procedure](../packaging/linux/README.md#assemble-and-rehearse-the-paired-archive)
+requires a separately reviewed policy and trusted executable digests.
+
 `packaging/baselines.toml` names the GMP 6.3.0 source digest and, for each
 target, its runner, the GMP triple, the fixed mpn path that configure must
 select and the minimum macOS release (15.0) or Linux baseline. Intel macOS uses
@@ -334,16 +340,38 @@ fails GMP's own tests on macOS.
 `scripts/build_pinned_gmp.py` verifies the source digest, builds GMP once for
 the target with that triple, runs `make check`, and writes
 `evidence/gmp-build.json` with the selected configuration, test summary and
-archive and header digests. It refuses ambient compiler flags, an mpn path
-other than the table's and, on macOS, an object whose minimum OS differs from
-the floor. Each configure, build, test and install step has a time limit.
+archive and header digests. It refuses a different mpn path and, on macOS,
+an object whose minimum OS differs from the floor. Each configure, build,
+test and install step has a time limit.
 
-`scripts/build_paired_native.py pair` then builds the lean-kernel checker with
-`lake` from a disposable copy of the Lean toolchain in which only
-`lib/libgmp.a` is replaced. The runner's own toolchain stays unchanged. It
-audits the checker with the stock `Audit.lean`, binds the Rust CLI to the
-checker's digest, and links the CLI against the same archive with a linker
-map. `evidence/paired-native-build.json` records the checker link command and
+These steps and the receipt's tool probes inherit only `PATH`, `HOME` and
+`TMPDIR`. The script sets `LC_ALL=C`, `ZERO_AR_DATE=1` and the reviewed
+deployment target on macOS. It rejects nonempty compiler or configuration
+overrides listed in `AMBIENT`, including `MAKEFLAGS`, `GNUMAKEFLAGS`,
+`MFLAGS`, `MAKEFILES`, `MAKE`, `AR`, `ARFLAGS`, `RANLIB`, `NM`, `M4`, `CPP`,
+`AS` and `LD`. Other unlisted variables are dropped. Tool selection still
+depends on the host and its executable search path.
+
+For the D12 baseline procedure, `scripts/build_paired_native.py pair`
+requires a clean checkout before the build and checks the same commit and
+clean state before recording the receipt. It extracts the checker,
+`Audit.lean`, the imported source fixture and the compiler from that commit.
+The checker builds in fresh staging without the checkout's Lake cache,
+using a disposable copy of the Lean toolchain in which only `lib/libgmp.a`
+is replaced. The runner's own toolchain stays unchanged.
+
+Both `pair` and the signed-checker `cli` command refuse compiler, wrapper,
+flag and linker overrides listed in `REFUSED` and `REFUSED_PATTERN`,
+including `RUSTC`, `CARGO_BUILD_RUSTC`, `CC` and `AR`. Cargo inherits only
+`HOME`, `TMPDIR`, `CARGO_HOME` and `CARGO_NET_OFFLINE`. The builder sets its
+own search path, selects the recorded Rust toolchain's `rustc`, fixes the
+shim tools to `/usr/bin/cc` and `/usr/bin/ar`, and records all three paths.
+When the selected macOS toolchain provides `libLLVM.dylib`, the builder
+sets the library fallback path for `rust-objcopy` to that toolchain's `lib`.
+Host tools and Cargo home configuration still require a trusted build host.
+
+The CLI embeds the audited checker's digest and links against the same GMP
+archive with a linker map. `evidence/paired-native-build.json` records the checker link command and
 search paths, the GMP archive that the CLI map names, the GMP symbols and
 minimum OS of both executables, and the Lean and Rust toolchains. The action
 then verifies first use and the wide-phase probes from the expanded package.

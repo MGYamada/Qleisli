@@ -439,7 +439,7 @@ The evidence classes are:
 | # | Obligation | Executed definition | Evidence |
 | --- | --- | --- | --- |
 | E1 | Lean does not trust the FFI result | `QleisliKernel.Protocol.ExecutionView.CheckedCoefficient.runPhase`, `QleisliKernel.RInfScalar.Wide.PhaseComputation.verify` | K `QleisliKernel.Protocol.ExecutionView.CheckedCoefficient.phaseComputation_exact`, `QleisliKernel.RInfScalar.Wide.PhaseComputation.verify_ok`, `QleisliKernel.RInfScalar.Wide.PhaseComputation.verify_complete`; QPTL `RInfScalarWideDenotation.verifiedPhase_evaluation`, `RInfScalarWideDenotation.verify_evaluation`; CI `job:lean-kernel`, `job:lean` |
-| E2 | No unchecked GMP value is consumed | `src/interchange/hierarchical/execution.rs::phase_rotation` | structural: `src/interchange/native/coefficient.rs::check_phase_computation` makes the only verified phase; T `scripts/check_gmp_boundary.py`, `scripts/check_wide_dependencies.py`; V `scripts/check_v032_wide_package.py` in `job:paired-package-rehearsal` |
+| E2 | No unchecked GMP value is consumed | `src/interchange/hierarchical/execution.rs::phase_rotation` | structural: `src/interchange/native/coefficient.rs::check_phase_computation` makes the only verified phase; T `scripts/check_gmp_boundary.py` in `job:distribution`, `scripts/check_wide_dependencies.py` in `job:check-qleisli`; V `scripts/check_v032_wide_package.py` in `job:paired-package-rehearsal` |
 | E3 | AC1: phase, conjugate and recovery | `QleisliKernel.RInfScalar.Wide.checkedPhase`, `QleisliKernel.RInfScalar.Wide.checkedConj` | K `QleisliKernel.RInfScalar.Wide.reduceSigned_sound`, `QleisliKernel.RInfScalar.Wide.reflect_involutive`, `QleisliKernel.RInfScalar.Wide.checkedConj_involutive`, `QleisliKernel.RInfScalar.Wide.checkedPhase_profile`; QPTL `RInfScalarWideDenotation.checkedPhase_evaluation`, `RInfScalarWideDenotation.checkedConj_evaluation`; T `tests/rinf_scalar.rs::signed_phase_reduces_before_applying_capacity`, `rinf-gmp/arithmetic/src/lib.rs::conjugation_crosses_the_word_boundary_in_both_directions` |
 | E4 | AC2: byte round trips | `QleisliKernel.RInfScalar.Wide.decodeWideBytes`, `rinf-gmp/arithmetic/src/lib.rs` | K `QleisliKernel.RInfScalar.Wide.wideUnsigned_eq_ok_iff`, `QleisliKernel.RInfScalar.Wide.decodeWideBytes_eq_ok_iff`, `QleisliKernel.RInfScalar.Wide.decodeWideBytes_encodeBytes`; QPTL `RInfScalarWideDenotation.decoded_evaluation_eq_iff_bytes`; T the independent oracle `scripts/check_wide_phase_cross.py` in `job:check-qleisli`, `tests/fixtures/rinf_scalar/WideConformance.lean` in `job:lean-kernel`, the goldens `tests/fixtures/rinf_scalar/wide-goldens.txt` replayed with Julia BigInt by `julia/test/test_rinf_scalar.jl` in `job:interop` |
 | E5 | AC3: keys above 128 bits and typed refusals | `QleisliKernel.RInfScalar.Wide.reduceSigned` | K `QleisliKernel.RInfScalar.Wide.reduceSigned_sound`, `QleisliKernel.RInfScalar.Wide.reduceSigned_exponent_le`; T `rinf-gmp/arithmetic/src/lib.rs::both_cutoff_values_and_wide_input_are_canonical`, the 131-bit probe of `scripts/check_v032_wide_package.py` |
@@ -460,7 +460,10 @@ hash every kernel file. The checker is built and audited from a copy of the
 toolchain at a clean commit and hashed, and the CLI embeds that digest. The
 GMP receipt matches the CLI map and the toolchain copy. The package check
 runs on the payload bytes before and after signing. `REVIEW.json` binds the
-reviewed FFI files by digest.
+reviewed FFI files by digest. For E14 the ordinary CI `distribution` job
+requires D7 approval with a named reviewer and matching digests. A pending
+review blocks that check, including after `--write-digests` records changed
+files.
 
 The ledger does not cover completeness (false refusals), in-process memory
 safety beside the host's decision binding, or correlated GMP faults: both
