@@ -90,6 +90,8 @@ impl Default for SimulationLimits {
     }
 }
 
+/// A simulation refusal. For `DimensionLimit`, `required` counts the live
+/// qubits needed at the refused step. The program's peak may be higher.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SimulationError {
     NotClosed(&'static str),
@@ -105,7 +107,10 @@ impl fmt::Display for SimulationError {
         match self {
             Self::NotClosed(reason) => write!(f, "a closed program is required: {reason}"),
             Self::DimensionLimit { required, max } => {
-                write!(f, "simulation requires {required} qubits; limit is {max}")
+                write!(
+                    f,
+                    "simulation needs {required} live qubits at this step, exceeding the limit of {max}"
+                )
             }
             Self::ComponentLimit { max } => {
                 write!(f, "simulation exceeds the {max}-component ensemble limit")

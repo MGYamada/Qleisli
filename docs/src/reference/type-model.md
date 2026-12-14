@@ -1411,8 +1411,11 @@ Limits that apply to these capacities:
 
 - The common work budget charges before source visits, for copied or allocated
   type and lexical cells, and for normalization and solver work.
-- The selected producer applies a conservative work ceiling. The source,
-  metadata and native caps are separate from it.
+- The selected-entry producer charges declaration checks and call expansion
+  separately against its 100,000-unit work ceiling. Even a function called
+  once incurs both charges. Moving the same body into a helper can therefore
+  take a selected entry over the ceiling. Source, metadata and native checks
+  have separate limits.
 - The expansion of a substitution is checked before copied trees are
   allocated. Retained type bindings and cache data count against the
   100000-cell preparation budget.

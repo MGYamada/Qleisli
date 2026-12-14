@@ -1,0 +1,12 @@
+use grover::step;
+use std::transform::hadamard2;
+use std::transform::qft2;
+
+observe fn main() -> (Bit, Bit) {
+    let work = hadamard2(join(init0(), init0()));
+    let (a, work) = controlled(step)(h(init0()), work);
+    let (b, work) = controlled(power(step, 2))(h(init0()), work);
+    discard(work);
+    let (a, b) = split(adjoint(qft2)(join(a, b)));
+    (measure_z(a), measure_z(b))
+}

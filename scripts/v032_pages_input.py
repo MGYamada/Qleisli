@@ -15,7 +15,7 @@ from check_ratification_packet import json_object
 from check_release_ready import digest, git, require
 from check_v032_requirements import REQUIREMENTS, check as check_requirements
 from qptl_project_pages import SEARCH_INDEX, check_project_reference
-from stable_readiness import github
+from stable_readiness import github, require_unedited_decision
 from v032_pages_evidence import check_pages_evidence
 
 REPOSITORY = "MGYamada/Qleisli"
@@ -44,6 +44,7 @@ def decision(comment_id, *, api=github):
             and comment.get("author_association") == "OWNER"
             and type(user) is dict and user.get("login") == "MGYamada" and user.get("type") == "User",
             "Pages promotion requires the owner's exact decision in Issue #882")
+    require_unedited_decision(comment)
     body = comment.get("body")
     match = APPROVAL.fullmatch(body.strip()) if type(body) is str else None
     require(match is not None, "Pages decision must approve the exact candidate, asset and digests")

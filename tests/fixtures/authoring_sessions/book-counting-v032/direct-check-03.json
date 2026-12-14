@@ -1,0 +1,10 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/book-counting-v032/attempt-03/direct"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-14T15:02:37.411696+00:00",
+  "transcript": "checked source: tests/fixtures/authoring_sessions/book-counting-v032/attempt-03/direct\nnative checks: IR structure, ownership, interface, classical scope and decoded execution view; 2 concrete local roots, 32 bundled roots\nchecker: $REPO/lean-kernel/.lake/build/bin/qleisli-kernel\nchecker identity: unpinned\nnative decisions: 71; native requests checked: 2\ncoefficient paradigm: R_infty\nentry request checked: false\nsource preservation: not proved\n"
+}

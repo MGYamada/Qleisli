@@ -357,7 +357,8 @@
     },
     "repository-integrity": {
       "lanes": [
-        "check-docs"
+        "local-full",
+        "local-release"
       ],
       "tools": [
         "python",

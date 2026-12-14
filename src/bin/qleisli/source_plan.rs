@@ -137,23 +137,30 @@ impl Failure {
         }
     }
 
-    fn located_text(&self) -> Option<String> {
-        let site = self.site.as_ref()?;
-        let (line, column) = site.coordinates?;
-        let path = site.path.as_deref()?;
-        if site.context {
-            return Some(format!(
-                "{}\n{}:{line}:{column}: note: {SPECIALIZATION_CONTEXT}",
-                self.text,
+    fn print_text(&self) {
+        let Some(SourceSite {
+            path: Some(path),
+            coordinates: Some((line, column)),
+            context,
+            ..
+        }) = self.site.as_deref()
+        else {
+            return super::print_diagnostic(&self.text);
+        };
+        if *context {
+            super::print_diagnostic(&self.text);
+            super::print_diagnostic(format_args!(
+                "{}:{line}:{column}: note: {SPECIALIZATION_CONTEXT}",
                 path.display()
             ));
+        } else {
+            super::print_diagnostic(format_args!(
+                "{}:{line}:{column}: {}: {}",
+                path.display(),
+                self.code,
+                self.message
+            ));
         }
-        Some(format!(
-            "{}:{line}:{column}: {}: {}",
-            path.display(),
-            self.code,
-            self.message
-        ))
     }
 
     fn diagnostic(&self, options: Option<&Options>) -> String {
@@ -968,9 +975,34 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
             } else if error.code == "usage" {
                 eprintln!("error: {}\n{}", error.text, options::USAGE);
             } else {
-                super::print_diagnostic(error.located_text().as_deref().unwrap_or(&error.text));
+                error.print_text();
             }
             status
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pointer_precedes_located_specialization_context_without_a_primary_site() {
+        let mut failure = Failure::new("coefficient_domain", "outside domain");
+        failure.pointer = Some("/request/0".into());
+        let mut site = SourceSite::in_module("main", Span::new(0, 91));
+        site.context = true;
+        site.path = Some("main.qli".into());
+        site.coordinates = Some((1, 1));
+        failure.site = Some(Box::new(site));
+        assert_eq!(
+            failure.diagnostic(None),
+            concat!(
+                r#"{"code":"coefficient_domain","severity":"error","message":"outside domain","#,
+                r#""primary":null,"related":[{"message":"json_pointer: /request/0","location":null},"#,
+                r#"{"message":"selected specialization declared here","location":{"module":"main","#,
+                r#""path":"main.qli","start":0,"end":91,"line":1,"column":1}}]}"#,
+            )
+        );
     }
 }

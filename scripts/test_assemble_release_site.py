@@ -256,6 +256,7 @@ class VersionedSite(unittest.TestCase):
         comment = {
             "id": 83, "html_url": url, "issue_url": "https://api.github.com/repos/MGYamada/Qleisli/issues/882",
             "author_association": "OWNER", "user": {"login": "MGYamada", "type": "User"},
+            "created_at": "2026-12-01T08:00:00Z", "updated_at": "2026-12-01T08:00:00Z",
             "body": (f"Approve Qleisli v0.3.2 Pages for `{selected['candidate']}` from release asset `59` "
                      f"with archive SHA-256 `{checksum}` and manifest SHA-256 `{manifest}`.\n"
                      f"Release requirements `{selected['criteria']}` and approval `{selected['approval']}`."),
@@ -312,6 +313,11 @@ class VersionedSite(unittest.TestCase):
             with self.assertRaisesRegex(PacketError, "archive differs"):
                 prepare(self.root, "83", failed, selected["candidate"], **args)
             self.assertFalse(failed.exists())
+            for changes in ({"updated_at": "2026-12-01T08:00:01Z"}, {"updated_at": None},
+                            {"created_at": None, "updated_at": None}):
+                with self.subTest(changes=changes), patch.dict(comment, changes), \
+                        self.assertRaisesRegex(PacketError, "unedited"):
+                    decision("83", api=api)
             comment["author_association"] = "MEMBER"
             with self.assertRaisesRegex(PacketError, "owner's exact decision"):
                 decision("83", api=api)

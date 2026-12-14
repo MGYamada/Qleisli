@@ -48,6 +48,7 @@ def next_owner_comment(approval):
     return dict(id=1, html_url=approval["record"],
                 issue_url="https://api.github.com/repos/MGYamada/Qleisli/issues/703",
                 user=dict(login="MGYamada", type="User"), author_association="OWNER",
+                created_at="2026-12-01T08:00:00Z", updated_at="2026-12-01T08:00:00Z",
                 body=f"Approve Qleisli v{approval['product_version']} release requirements `{approval['requirements_base']}` "
                      f"with SHA-256 `{approval['requirements_sha256']}`.")
 
@@ -72,6 +73,11 @@ class MaintainerApproval(unittest.TestCase):
 
         approval = next_approval("a" * 40, b"reviewed requirements")
         comment = next_owner_comment(approval)
+        verify_next_approval(approval, api=lambda _: encoded(comment))
+        for changes in ({"updated_at": "2026-12-01T08:00:01Z"}, {"created_at": None},
+                        {"updated_at": None}, {"created_at": "", "updated_at": ""}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(PacketError, "unedited"):
+                verify_next_approval(approval, api=lambda _: encoded(dict(comment, **changes)))
         for changes in (
             {"id": True},
             {"html_url": approval["record"].replace("/703#", "/704#")},

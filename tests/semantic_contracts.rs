@@ -857,6 +857,55 @@ fn raw_ir_contract_diagnostic_identifies_an_exact_counterexample() {
     );
 }
 
+#[cfg(not(feature = "packaged-kernel"))]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn raw_ir_contract_diagnostic_reuses_explicit_kernel() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm, Kernel};
+    use qleisli::interchange::{Version, verification_trace};
+
+    const CHILD: &str = "QLEISLI_TEST_EXPLICIT_CONTRACT_KERNEL";
+    if let Some(path) = std::env::var_os(CHILD) {
+        let kernel =
+            Kernel::new(path, Edition::E2026).with_coefficient_paradigm(CoefficientParadigm::R3);
+        let leakage = certified_program(1, vec![0, 1], vec![x(1)], vec![]);
+        let (result, trace) =
+            verification_trace::capture(|| kernel.check_raw(&leakage, None, Version::V2, None));
+        let error = result.unwrap_err();
+        assert_eq!(error.code, "contract", "{error}");
+        assert_eq!(error.json_pointer, "/operations/0", "{error}");
+        let witness = error.counterexample.unwrap();
+        assert_eq!((witness.input_column, witness.output_row), (0, 0));
+        assert_eq!(trace.requests.len(), 2);
+        assert_eq!(trace.requests[0].obligation, "--qirf-native+R_3");
+        assert_eq!(trace.requests[1].obligation, "--qirf-contract+R_3");
+        return;
+    }
+
+    // Isolate environment changes from other tests. The CLI executable is
+    // deliberately not a checker and cannot supply a contract decision.
+    for configured in [None, Some(env!("CARGO_BIN_EXE_qleisli"))] {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "raw_ir_contract_diagnostic_reuses_explicit_kernel",
+            ])
+            .env(CHILD, std::env::var_os("QLEISLI_KERNEL").unwrap())
+            .env_remove("QLEISLI_KERNEL");
+        if let Some(other) = configured {
+            child.env("QLEISLI_KERNEL", other);
+        }
+        let output = child.output().unwrap();
+        assert!(output.status.success(), "{configured:?}: {output:?}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+    }
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"

@@ -2,7 +2,7 @@
 //! Original indices are proposed bindings; only the native comparison may validate them.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use super::*;
-use crate::interchange::{MAX_NODES, RootInterface};
+use crate::interchange::{FunctionSnapshotKey, MAX_NODES, RootInterface};
 
 pub(in crate::interchange) struct Origin<'a> {
     root: &'a RawProgram,
@@ -93,7 +93,7 @@ impl<'a> Origin<'a> {
     pub(in crate::interchange) fn collect(
         root: &'a RawProgram,
         interface: Option<&'a RootInterface>,
-        canonical: &BTreeMap<Arc<[u8]>, usize>,
+        canonical: &BTreeMap<Arc<FunctionSnapshotKey>, usize>,
     ) -> Result<Self> {
         let mut remaining = MAX_NODES;
         let mut found = vec![];

@@ -6,8 +6,10 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+import stat
 
 ROOT = Path(__file__).resolve().parents[1]
+MANIFEST_NAMES = ("Qlirgo.toml", "Qargo.toml")
 MAP = ROOT / "tests/fixtures/frontend_v030/ordinary-type-client-integration/source-map.json"
 # Relative to ROOT at selection time, including isolated unit-test roots.
 NAMESPACE_MAP = "tests/fixtures/frontend_v030/stdlib-semantic-namespaces/namespace-source-map.json"
@@ -74,6 +76,10 @@ def _projects(data, before_field, label):
     return projects
 
 
+def _project_input(path):
+    return path.suffix == ".qli" or path.name in MANIFEST_NAMES
+
+
 def _recorded_files(entry, before_field):
     files = entry["files"]
     if not isinstance(files, list) or not files:
@@ -86,7 +92,7 @@ def _recorded_files(entry, before_field):
         _local(ROOT, path)
         if path in before:
             raise ValueError(f"duplicate source fixture file: {path}")
-        if not (PurePosixPath(path).suffix == ".qli" or PurePosixPath(path).name == "Qargo.toml"):
+        if not _project_input(PurePosixPath(path)):
             raise ValueError(f"non-source fixture file: {path}")
         for field in (before_field, "current_sha256"):
             if not isinstance(file[field], str) or not re.fullmatch(r"[0-9a-f]{64}", file[field]):
@@ -98,8 +104,8 @@ def _recorded_files(entry, before_field):
 
 def _inventory(directory):
     result = {}
-    for path in directory.rglob("*"):
-        if path.is_file() and (path.suffix == ".qli" or path.name == "Qargo.toml"):
+    for path in sorted(directory.rglob("*")):
+        if _project_input(path) and path.is_file():
             relative = path.relative_to(directory).as_posix()
             _local(directory, relative)
             result[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -215,10 +221,35 @@ def current_source_fixture(historical):
 
 
 def source_hashes(project):
-    """Record the actual project inputs selected for execution."""
-    return {p.relative_to(project).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(project.rglob("*"))
-            if p.is_file() and (p.suffix == ".qli" or p.name == "Qargo.toml")}
+    """Hash .qli, Qlirgo.toml and Qargo.toml files by project-relative path.
+
+    --check reports inherited manifests separately in ancestor_manifest_sha256.
+    """
+    return _inventory(project)
+
+
+def _ancestor_manifest_hashes(project, sources):
+    """Record the nearest inherited manifests without extending the pinned tree."""
+    if any(name in sources for name in MANIFEST_NAMES):
+        return {}
+    for directory in project.parents:
+        if not directory.is_relative_to(ROOT):
+            break
+        hashes = {}
+        for name in MANIFEST_NAMES:
+            path = directory / name
+            try:
+                mode = path.lstat().st_mode
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(mode):
+                raise ValueError(f"invalid inherited fixture manifest: {path}")
+            relative = path.relative_to(ROOT).as_posix()
+            _local(ROOT, relative)
+            hashes[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+        if hashes:
+            return hashes
+    raise ValueError(f"no fixture manifest in repository for {project}")
 
 
 def current_source_project(path):
@@ -276,9 +307,12 @@ def main(argv=None):
     try:
         project = current_source_project(args.project)
         command = [str(args.check.resolve()), "check", str(project)]
+        sources = source_hashes(project)
         print(json.dumps(dict(historical_project=str(args.project),
                               executed_project=str(project),
-                              source_sha256=source_hashes(project), command=command)), flush=True)
+                              source_sha256=sources,
+                              ancestor_manifest_sha256=_ancestor_manifest_hashes(project, sources),
+                              command=command)), flush=True)
         return subprocess.run(command, check=False).returncode
     except (OSError, ValueError) as error:
         parser.error(str(error))

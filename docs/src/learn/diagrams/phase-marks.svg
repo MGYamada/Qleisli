@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 192" role="img" aria-labelledby="title desc">
+  <title id="title">An eighth of a turn on two phase scales</title>
+  <desc id="desc">From 0 to half a turn, the first scale has marks a quarter turn apart. The second adds the odd eighths. The target phase lies halfway between marks on the first scale and on the first nonzero mark of the second.</desc>
+  <rect width="700" height="192" rx="12" fill="#f6f9fc"/>
+  <g fill="none" stroke="#637a8e" stroke-width="2">
+    <path d="M188 50 H642 M188 130 H642"/>
+    <path d="M192 40 V60 M416 40 V60 M640 40 V60 M192 120 V140 M416 120 V140 M528 120 V140 M640 120 V140"/>
+  </g>
+  <path d="M304 36 V130" stroke="#ad431e" stroke-dasharray="5 4" stroke-width="2"/>
+  <circle cx="304" cy="50" r="6" fill="#fff" stroke="#ad431e" stroke-width="3"/>
+  <circle cx="304" cy="130" r="7" fill="#ad431e"/>
+  <g font-family="system-ui, sans-serif" font-size="19" fill="#182f49">
+    <g font-weight="600">
+      <text x="24" y="56">2 controls</text>
+      <text x="24" y="136">3 controls</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="304" y="26" fill="#ad431e" font-weight="600">T · 1/8 turn</text>
+      <text x="192" y="85">0</text>
+      <text x="416" y="85">1/4</text>
+      <text x="640" y="85">2/4</text>
+      <text x="192" y="165">0</text>
+      <text x="304" y="165" fill="#ad431e" font-weight="600">1/8</text>
+      <text x="416" y="165">2/8</text>
+      <text x="528" y="165">3/8</text>
+      <text x="640" y="165">4/8</text>
+    </g>
+  </g>
+</svg>

@@ -2,6 +2,7 @@
 """Check reviewed production routes and historical release binding, not soundness.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+from functools import cache
 import hashlib
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ import re
 import sys
 import textwrap
 import tomllib
+from check_lean_kernel import lean_code
 from check_verification_inventory import INVENTORY, test_names
 from current_metadata import COVERAGE, read_json, write_json
 
@@ -784,7 +786,7 @@ PATHS = {
         ('src/bin/qleisli/source_plan.rs', ['fn raw_execute(', 'finite_kernel(options, kernel, proposal.source().edition())', 'kernel.accept(proposal.proposal())?', 'proposal.validate_source_steps(&checked)']),
         ('src/interchange/mod.rs', ['pub fn import(', 'pub fn convert(']),
         ('src/interop/openqasm.rs', ['pub fn import_openqasm3_with_kernel(']),
-        ('lean-kernel/Cli/Validity.lean', ['Native.ordinary bytes']),
+        ('lean-kernel/Protocol/NativeContext.lean', ['| .ordinary => Native.ordinary']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def ordinary ', 'theorem ordinary_original', 'theorem ordinary_root_safe']),
         ('src/interchange/native/binding.rs', [
             'fn check_bound_admission(', '.bind_with_caller(native, caller.cloned())',
@@ -850,7 +852,7 @@ PATHS = {
          'self.raw.operations[first..self.cursor].to_vec()', 'fn check_subject_with_meanings(']),
         ('src/frontend/specialize/raw.rs', ['instrument_calls:', 'preservation::check_subject_with_meanings(']),
         ('src/interchange/native.rs', ['source_instruments:', 'source_instrument_calls:', 'fn retain_instruments(', 'fn retain_instrument_calls(']),
-        ('lean-kernel/Cli/Validity.lean', ['Native.contract bytes']),
+        ('lean-kernel/Protocol/NativeContext.lean', ['| .contract => Native.contract']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def contract ', 'theorem contract_binding']),
         ('lean-kernel/Protocol/NativeContract.lean', ['def check ', 'def checkRetained ',
          'inductive RequestRetained ', 'theorem check_projection', 'theorem checkRetained_acceptance',
@@ -1173,8 +1175,7 @@ PATHS = {
          'check_serialized_with_kernel(&kernel, &actual, &request)',
          'source correspondence, instrument bound and target resource bound: not established']),
         ('src/bin/qleisli/digest.rs', ['pub(super) fn sha256(']),
-        ('lean-kernel/Cli/EngineeringPure.lean', ['def runEngineeringPure ', 'CheckedEngineeringPure.run bytes',
-         'qleisli.engineering-pure-native 1', 'engineering-checked']),
+        ('lean-kernel/Protocol/NativeContext.lean', ['| .engineeringPure => CheckedEngineeringPure.run']),
         ('lean-kernel/Protocol/EngineeringPure.lean', ['def prepare ', 'structure PreparedBinding ',
          'def checkRetained ', 'theorem checkRetained_bound', 'Qirf.read prepared.body',
          'Qirf.read decoded.expectedText.toUTF8', 'QleisliKernel.Qirf.EngineeringPure.check request']),
@@ -1217,8 +1218,7 @@ PATHS = {
          'pure phase agreement, coherent control, inverse, clean release and target resource bounds: not established']),
         ('scripts/test_engineering_instrument_cli.py', ['def baseline(', 'def live(',
          'qleisli.engineering-instrument-native-first-capture']),
-        ('lean-kernel/Cli/EngineeringInstrument.lean', ['def runEngineeringInstrument ', 'Native.engineeringInstrument bytes',
-         'qleisli.engineering-instrument-native 1', 'engineering-checked']),
+        ('lean-kernel/Protocol/NativeContext.lean', ['| .engineeringInstrument => Native.engineeringInstrument']),
         ('lean-kernel/Protocol/EngineeringInstrument.lean', ['def prepare ', 'structure PreparedBinding ',
          'def checkRetained ', 'theorem checkRetained_bound', 'Qirf.read prepared.body',
          'Qirf.read decoded.expectedText.toUTF8', 'QleisliKernel.Qirf.EngineeringInstrument.check request']),
@@ -1276,9 +1276,7 @@ PATHS['engineering-pure-tensor-check'] = path_rule(
             'Some("compare-pure-tensor") => return super::engineering_pure_tensor::run(args)']),
         ('src/bin/qleisli/engineering_pure_tensor.rs', ['fn execute(']),
         ('scripts/test_engineering_pure_tensor_native.py', ['def retained(', 'def live(']),
-        ('lean-kernel/Cli/EngineeringPureTensor.lean', [
-            'def runEngineeringPureTensor ', 'CheckedEngineeringPureTensor.run bytes',
-            'qleisli.engineering-pure-tensor-native 1', 'engineering-checked']),
+        ('lean-kernel/Protocol/NativeContext.lean', ['| .engineeringPureTensor => CheckedEngineeringPureTensor.run']),
         ('lean-kernel/Protocol/EngineeringPureTensor.lean', [
             'def decode ', 'def Retained.request ', 'def checkRetained ', 'theorem checkRetained_bound',
             'Qirf.read prepared.body', 'Qirf.read decoded.expectedText.toUTF8',
@@ -1340,11 +1338,7 @@ PATHS['engineering-openqasm-check'] = path_rule(
   ['fn execute(', 'target_artifact_sha256', 'source_preservation_verified']),
  ('scripts/test_engineering_openqasm_native.py', ['def retained(', 'def live(', 'def independent_oracle(', 'same-instrument-exceeds-t-limit']),
  ('scripts/test_engineering_openqasm_cli.py', ['def baseline(', 'def live(']),
- ('lean-kernel/Cli/EngineeringOpenQasm.lean',
-  ['def runEngineeringOpenQasm ',
-   'CheckedEngineeringOpenQasm.run bytes',
-   'qleisli.engineering-openqasm-native 1',
-   'engineering-checked']),
+ ('lean-kernel/Protocol/NativeContext.lean', ['| .engineeringOpenQasm => CheckedEngineeringOpenQasm.run']),
  ('lean-kernel/QleisliKernel/Semantics/CanonicalTerminalQasm.lean',
   ['def gateOp ',
    'def program ',
@@ -1404,19 +1398,23 @@ PATHS['engineering-openqasm-check'] = path_rule(
 
 # Each dedicated hierarchy protocol has its own request, checker and result;
 # none is silently covered by the QLV1 ordinary-root theorem.
-for _id, _boundaries, _mode, _method, _cli, _check, _test in [
-    ('hierarchy-inspect', 'hierarchy-inspect', '--hierarchy-pending', 'inspect_native', 'runHierarchy', 'Hierarchical.Conditional.checkAll', ('tests/hierarchical_host.rs', 'native_request_binds_reindexed_shared_powers_and_exact_meaning_bytes')),
-    ('hierarchy-request', 'hierarchy-inspect sized-source-proposal', '--hierarchy-request-pending', 'check_against_native', 'runHierarchyRequest', 'Hierarchical.Root.checkAll', ('tests/hierarchical_host.rs', 'native_request_binds_reindexed_shared_powers_and_exact_meaning_bytes')),
-    ('hierarchy-fourier', 'hierarchy-inspect sized-source-proposal', '--hierarchy-fourier-pending', 'check_against_native', 'runHierarchyFourier', 'Hierarchical.FourierRoot.checkAll', ('tests/sized_source.rs', 'reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference')),
-    ('hierarchy-instrument', 'instrument-composition sized-source-proposal', '--instrument-pending', 'check_instrument_native', 'runInstrument', 'Hierarchical.Instrument.checkAll', ('tests/hierarchical_host.rs', 'native_instrument_binds_all_stages_and_reconstructs_finite_obligations')),
-    ('hierarchy-qpe', 'named-qpe-components sized-source-proposal', '--qpe-instrument-pending', 'check_qpe_instrument_native', 'runQpeInstrument', 'Hierarchical.QpeInstrument.checkAll', ('tests/hierarchical_qpe_host.rs', 'native_qpe_instrument_binds_provider_phase_hadamards_and_all_boundaries')),
+HIERARCHY_CHECKS = {}
+for _id, _boundaries, _mode, _method, _arm, _check, _test in [
+    ('hierarchy-inspect', 'hierarchy-inspect', '--hierarchy-pending', 'inspect_native', '.inspect', 'Conditional.checkAll', ('tests/hierarchical_host.rs', 'native_request_binds_reindexed_shared_powers_and_exact_meaning_bytes')),
+    ('hierarchy-request', 'hierarchy-inspect sized-source-proposal', '--hierarchy-request-pending', 'check_against_native', '.request | .controlRequest', 'Root.checkAll', ('tests/hierarchical_host.rs', 'native_request_binds_reindexed_shared_powers_and_exact_meaning_bytes')),
+    ('hierarchy-fourier', 'hierarchy-inspect sized-source-proposal', '--hierarchy-fourier-pending', 'check_against_native', '.fourier', 'FourierRoot.checkAll', ('tests/sized_source.rs', 'reordered_fourier_roots_and_inverses_preserve_native_phase_and_reference')),
+    ('hierarchy-instrument', 'instrument-composition sized-source-proposal', '--instrument-pending', 'check_instrument_native', '.instrument', 'Instrument.checkAll', ('tests/hierarchical_host.rs', 'native_instrument_binds_all_stages_and_reconstructs_finite_obligations')),
+    ('hierarchy-qpe', 'named-qpe-components sized-source-proposal', '--qpe-instrument-pending', 'check_qpe_instrument_native', '.qpeInstrument', 'QpeInstrument.checkAll', ('tests/hierarchical_qpe_host.rs', 'native_qpe_instrument_binds_provider_phase_hadamards_and_all_boundaries')),
 ]:
+    HIERARCHY_CHECKS[_arm] = _check
     PATHS[_id] = path_rule('native-hierarchy-check', _boundaries, _mode, [
         ('src/interchange/hierarchical.rs', [f'pub fn {_method}(', 'pub struct NativeChecked']),
         ('src/interchange/hierarchical/runtime.rs', [f'"{_mode}"']),
-        ('lean-kernel/Cli/Hierarchical.lean', [f'def {_cli} ', 'Native.hierarchy mode bytes']),
+        ('lean-kernel/Protocol/NativeContext.lean', ['| .hierarchy mode => Native.hierarchy mode']),
         ('lean-kernel/Protocol/ExecutionView/Native.lean', ['def hierarchy ', 'theorem hierarchy_binding']),
-        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [_check.removeprefix('Hierarchical.'), 'HierarchyView.reconstructLeaves', 'native (core.extra sparseCoefficients arithmetic)']),
+        ('lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean', [
+            f'let checked ← structural ({_check} ', 'HierarchyView.reconstructLeaves',
+            'native (core.extra sparseCoefficients arithmetic)']),
         ('lean/Qleisli/NativeHierarchy.lean', ['theorem checkLeaves_semantics']),
     ], [_test])
 
@@ -1651,8 +1649,53 @@ NATIVE_DISPATCH = {
 }
 
 
+# Bind each call inside the definition main reaches, not in a proof, a
+# neighboring adapter or a helper that main no longer uses.
+REQUEST_CALLS = {
+    'lean-kernel/Cli/NativeContext.lean': {
+        'runVerificationRequest': '| .ok bytes => replyFor bytes',
+        'runVerificationStream': 'let (success, reply) := streamReply replyFor bytes',
+        'streamReply': 'let reply := replyFor bytes',
+    },
+    'lean-kernel/Protocol/VerificationRequest.lean': {
+        'reply': 'let (result,left) := check request',
+        'check': 'let checked := (NativeContext.run request.obligation productVersion request.packet).run request.work',
+    },
+}
+
+
+def lean_definition(code, name):
+    """Read one top-level def and its indented continuation lines."""
+    matches = re.findall(r'^(?:private )?def ' + re.escape(name) + r' [^\n]*(?:\n(?: [^\n]*|$))*',
+                         code, re.MULTILINE)
+    if len(matches) != 1:
+        raise ValueError('unreviewed native dispatch definition: ' + name)
+    return matches[0].strip()
+
+
+def check_request_dispatch(root):
+    for path, calls in REQUEST_CALLS.items():
+        code = lean_code((root/path).read_text())
+        for function, call in calls.items():
+            lines = lean_definition(code, function).splitlines()
+            if [line.strip() for line in lines].count(call) != 1:
+                raise ValueError('unreviewed native dispatch call in ' + function)
+
+    code = lean_code((root/'lean-kernel/Protocol/ExecutionView/CheckedHierarchy.lean').read_text())
+    core = lean_definition(code, 'checkCore')
+    arms = re.split(r'^  \| (.+) =>[ \t]*$', core, flags=re.MULTILINE)
+    if arms[1::2] != list(HIERARCHY_CHECKS):
+        raise ValueError('unreviewed hierarchy checkCore branches')
+    for arm, body in zip(arms[1::2], arms[2::2]):
+        calls = re.findall(r'^    let checked ← structural \((\S+) ', body, re.MULTILINE)
+        if calls != [HIERARCHY_CHECKS[arm]]:
+            raise ValueError('unreviewed hierarchy checkCore call in ' + arm)
+
+
 def check_native_dispatch(root):
-    """Review the complete current tables and their actual Main adapter.
+    """Review Main imports and open scope, QLR1 request calls and dispatch.
+
+    Bind flag ↔ Mode, Mode → checker and hierarchy arm → structural checker.
 
     This recognizes one explicit source shape, not arbitrary Lean semantics.
     Extra clauses (including aliases without `--`), accepting defaults and
@@ -1682,21 +1725,72 @@ def check_native_dispatch(root):
                 for flag, mode in NATIVE_DISPATCH.items()]
     require(sorted(names) == sorted(expected), 'unreviewed native mode names')
 
-    def dispatch_body(path, header, end=None):
+    # Match all checker equations, including the inner hierarchy mode.
+    check = lean_definition(lean_code(text), 'check')
+    expected = """
+def check : (mode : Mode) → ByteArray → CheckM (Value mode)
+  | .finiteCoefficient paradigm => checkFinite paradigm
+  | .coefficient => CheckedCoefficient.run
+  | .hierarchyCoefficient => CheckedHierarchyCoefficient.run
+  | .hierarchyEquivalence => CheckedHierarchyEquivalence.run
+  | .hierarchyInstrumentEquivalence => CheckedHierarchyInstrumentEquivalence.run
+  | .hierarchyOpenQasm => CheckedHierarchyOpenQasm.run
+  | .ordinary => Native.ordinary
+  | .contract => Native.contract
+  | .hierarchy mode => Native.hierarchy mode
+  | .engineeringPure => CheckedEngineeringPure.run
+  | .engineeringPureTensor => CheckedEngineeringPureTensor.run
+  | .engineeringInstrument => Native.engineeringInstrument
+  | .engineeringOpenQasm => CheckedEngineeringOpenQasm.run
+  | .engineeringOpenQasmGate => CheckedEngineeringOpenQasmGate.run
+  | .readout => readout
+  | .preparation => preparation
+  | .carrierPure => CheckedCarrier.run
+  | .ordinaryRoot => CheckedOrdinaryRoot.run
+  | .runtimeRoot => CheckedRuntimeRoot.run
+  | .qmatchSource => CheckedQmatch.run
+  | .qmatchSourceV5 => CheckedQmatchV5.run
+  | .openQasmPlacement => fun bytes => do
+    return ⟨bytes,← CheckedQmatchV5.PlacementPacket.check bytes⟩
+"""
+    require(check == expected.strip(), 'unreviewed native dispatch checker table')
+
+    main = lean_code((root/'lean-kernel/Main.lean').read_text())
+    expected = """
+import Protocol.ExecutionView.CheckedContract
+import Protocol.ExecutionView.CheckedCaller
+import Protocol.ExecutionView.CheckedHierarchy
+import Protocol.ExecutionView.Contracts
+import Cli.NativeContext
+import Cli.Validity
+import Cli.Hierarchical
+import Cli.EngineeringPure
+import Cli.EngineeringPureTensor
+import Cli.EngineeringInstrument
+import Cli.EngineeringOpenQasm
+import Protocol.Product
+import Protocol.ExecutionView.CheckedFinite
+import Protocol.ExecutionView.CheckedQmatch
+import Protocol.ExecutionView.QmatchV5
+import Protocol.NativeContext.Bindings
+open QleisliKernel in
+def main (args : List String) : IO UInt32 :=
+  Cli.runWith Protocol.VerificationRequest.reply args
+"""
+    require(main.split() == expected.split(), 'unreviewed native dispatch entry point')
+    check_request_dispatch(root)
+
+    def dispatch_body(path, header, end):
         source = (root/path).read_text()
         require(source.count(header) == 1, 'unreviewed native dispatch structure')
         body = source.split(header, 1)[1]
-        if end is not None:
-            require(body.count(end) == 1 and not body.split(end, 1)[1].strip(),
-                    'unreviewed native dispatch structure')
-            body = body.split(end, 1)[0]
+        require(body.count(end) == 1 and not body.split(end, 1)[1].strip(),
+                'unreviewed native dispatch structure')
+        body = body.split(end, 1)[0]
         # Ignore only complete comment lines; keep flag literals intact.
         return textwrap.dedent('\n'.join(line for line in body.splitlines()
                                          if not line.lstrip().startswith('--'))).strip()
 
-    main = dispatch_body('lean-kernel/Main.lean', 'def main (args : List String) : IO UInt32 :=')
-    require(main == 'Cli.runWith Protocol.VerificationRequest.reply args',
-            'unreviewed native dispatch entry point')
     body = dispatch_body('lean-kernel/Cli/NativeContext.lean',
                          'def runWith (replyFor : ByteArray → Protocol.NativeContext.Reply) (args : List String) : IO UInt32 :=',
                          'end QleisliKernel.Cli')
@@ -1722,7 +1816,7 @@ for _id, _mode, _parser, _check, _test in [
     ('preparation-component', '--preparation-check', 'parsePreparation', 'Preparation.check', ('scripts/test_hierarchical_preparation.py', 'test_zero_reference')),
 ]:
     PATHS[_id] = path_rule('lean-component', _id, _mode, [
-        ('lean-kernel/Cli/Hierarchical.lean', [f'Protocol.Hierarchical.{_parser}', f'Hierarchical.{_check}']),
+        ('lean-kernel/Protocol/NativeContext.lean', [f'Protocol.Hierarchical.{_parser}', f'Hierarchical.{_check}']),
     ], [_test])
 
 
@@ -2508,15 +2602,13 @@ PATHS['finite-coefficient-selection'] = path_rule(
         ('src/interchange/native/recheck_tests.rs', 'finite_inclusion_rechecks_the_original_caller_and_nonempty_aliases'),
         ('src/interchange/native/recheck_tests.rs', 'finite_contract_recheck_keeps_unitary_and_rectangular_requests')])
 
-# Main routes all native modes through this common adapter. The retained older
-# IO modules above remain in the source/audit inventory; their existence is not
-# evidence that Main dispatches through them.
+# Main passes the same VerificationRequest.reply to the one-shot and
+# streaming adapters. Each request checks the parsed obligation and packet.
 for _rule in PATHS.values():
     if _rule['native_modes']:
+        _rule['source_bindings'].extend(
+            dict(path=path, markers=list(calls.values())) for path, calls in REQUEST_CALLS.items())
         _rule['source_bindings'].extend([
-            dict(path='lean-kernel/Cli/NativeContext.lean', markers=[
-                'def runNativeContext ', 'Protocol.NativeContext.run mode requestedProduct bytes',
-                'Protocol.NativeContext.reply mode work result left']),
             dict(path='lean-kernel/Protocol/NativeContext.lean', markers=[
                 'def run ', 'guard (requestedProduct == productVersion) .version\n'
                 '  let input ← lift (Packet.read bytes)\n'
@@ -2702,6 +2794,9 @@ def check(root, data=None, inventory=None):
     require(set(ROUTES) == set(boundaries), 'unreviewed public boundary route')
     require({boundary for rule in PATHS.values() for boundary in rule['boundaries']} == set(boundaries),
             'public boundary missing detailed route classification')
+    # Native routes share many test files. Scan each file once per check,
+    # keeping mutated test sources visible on the next call.
+    names = cache(test_names)
     paths = data['paths']
     require(len(paths) == len(PATHS) and {row['id'] for row in paths} == set(PATHS),
             'missing, duplicate or extra production path')
@@ -2750,7 +2845,7 @@ def check(root, data=None, inventory=None):
             require(all(marker in text for marker in source['markers']),
                     'production source binding changed: ' + source['path'])
         for test in rule['tests']:
-            require((root/test['path']).is_file() and test['test'] in test_names(root/test['path']),
+            require((root/test['path']).is_file() and test['test'] in names(root/test['path']),
                     'missing production path regression: ' + test['path'] + ':' + test['test'])
     # Unknown dispatch additions/removals fail even before a public API changes.
     modes = check_native_dispatch(root)
@@ -2764,7 +2859,7 @@ def check(root, data=None, inventory=None):
                 'reviewed selected route was omitted or misclassified')
         require(row.get('selection') and row.get('legacy') == 'removed; no Rust acceptance fallback', 'selection/removal scope must be explicit')
         require(row.get('route_test') == dict(path=route[0], test=route[1]), 'unreviewed selected-path regression')
-        require(route[1] in test_names(root/route[0]), 'missing selected-path regression')
+        require(route[1] in names(root/route[0]), 'missing selected-path regression')
     require(not (root/'src/verify.rs').exists() and not (root/'src/interchange/dual.rs').exists(),
             'retired Rust acceptance implementation remains')
     require({g['id'] for g in data['gates']} == GATES and len(data['gates']) == len(GATES), 'missing transfer gate')

@@ -28,6 +28,7 @@ Documentation: https://github.com/MGYamada/Qleisli/blob/main/docs/src/introducti
 /// Full command help shown on request or after a text usage diagnostic.
 pub(super) const USAGE: &str = "usage:
   qleisli --help | qleisli help
+  qleisli --version
   qleisli help ecosystem
   qleisli check <source-root> [--format=json] [source-options]
   qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]
@@ -76,7 +77,9 @@ discovery: qleisli help ecosystem introduces language/tools without a project/ke
   These analysis commands are planned for future releases.
   qlirgo/qlilint/qlifmt/qlidoc are separate tooling; names grant no semantic authority.
   Documentation: https://github.com/MGYamada/Qleisli/blob/main/docs/src/introduction.md
-  Help is text-only; invalid/extra flags, including --format=json, remain usage errors.";
+  --version prints the product name and version without checking a project or loading Lean.
+  It does not establish binary provenance or release qualification.
+  Help and --version are text-only. Extra flags, including --format=json, are usage errors.";
 
 pub(super) struct Options {
     pub command: String,

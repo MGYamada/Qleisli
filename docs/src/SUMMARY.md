@@ -15,9 +15,22 @@
 - [Stating what an operation means](learn/contracts.md)
 - [Working with the tools](learn/tools.md)
 
+---
+
+- [Choosing qubits in a register](learn/registers.md)
+- [Repeating a gate across a register](learn/static-loops.md)
+- [Making a phase visible](learn/phase.md)
+
 # Intermediate
 
-- [Shor's algorithm in Qleisli](learn/shor.md)
+- [Building the quantum Fourier transform](learn/qft.md)
+- [Reading an angle with phase estimation](learn/qpe.md)
+- [Factoring 15 with Shor's algorithm](learn/shor.md)
+- [Factoring 21 with Shor's algorithm](learn/shor21.md)
+- [When the phase falls between two values](learn/precision.md)
+- [Amplitude amplification](learn/amplification.md)
+- [Quantum counting](learn/counting.md)
+- [Quantum amplitude estimation](learn/amplitude-estimation.md)
 
 # Reference
 

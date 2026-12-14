@@ -312,7 +312,7 @@ class SourceFixtureIdentity(unittest.TestCase):
 
     def test_extra_source_or_manifest_rejects_in_either_snapshot(self):
         for directory in (self.original, self.current):
-            for name in ("unused.qli", "nested/Qargo.toml"):
+            for name in ("unused.qli", "Qlirgo.toml", "nested/Qlirgo.toml", "nested/Qargo.toml"):
                 with self.subTest(directory=directory.name, file=name):
                     extra = directory / name
                     extra.parent.mkdir(exist_ok=True)
@@ -322,6 +322,30 @@ class SourceFixtureIdentity(unittest.TestCase):
                             fixtures.current_source_fixture(self.original)
                     finally:
                         extra.unlink()
+
+    def test_registered_canonical_manifest_is_hashed_and_checked_in_both_snapshots(self):
+        for directory in (self.original, self.current):
+            shutil.copyfile(directory / "Qargo.toml", directory / "Qlirgo.toml")
+        self.entry["files"].append(dict(path="Qlirgo.toml",
+                                        historical_sha256=self.sha(self.original / "Qlirgo.toml"),
+                                        current_sha256=self.sha(self.current / "Qlirgo.toml")))
+        self.write_map([self.entry])
+        (self.root / "Qargo.toml").write_text("shadowed ancestor")
+        record = self.check_record()
+        self.assertEqual(record["source_sha256"], {
+            file["path"]: file["current_sha256"] for file in self.entry["files"]})
+        self.assertEqual(record["ancestor_manifest_sha256"], {})
+        for directory in (self.original, self.current):
+            with self.subTest(directory=directory.name):
+                manifest = directory / "Qlirgo.toml"
+                original = manifest.read_bytes()
+                manifest.write_bytes(original + b"\n")
+                try:
+                    with self.assertRaisesRegex(ValueError, "identity changed"):
+                        fixtures.current_source_project(self.original)
+                    self.assertEqual(fixtures.source_hashes(directory)["Qlirgo.toml"], self.sha(manifest))
+                finally:
+                    manifest.write_bytes(original)
 
     def test_missing_source_or_manifest_rejects_in_either_snapshot(self):
         for directory in (self.original, self.current):
@@ -450,7 +474,7 @@ class SourceFixtureIdentity(unittest.TestCase):
 
     def test_namespace_extra_source_or_manifest_rejects(self):
         self.namespace_entry()
-        for name in ("unused.qli", "nested/Qargo.toml"):
+        for name in ("unused.qli", "Qlirgo.toml", "nested/Qlirgo.toml", "nested/Qargo.toml"):
             with self.subTest(file=name):
                 extra = self.selected / name
                 extra.parent.mkdir(exist_ok=True)
@@ -620,6 +644,51 @@ class SourceFixtureIdentity(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "ambiguous|unordered|cyclic"):
                 fixtures.current_source_project(self.selected)
 
+
+    def check_record(self):
+        with (patch("subprocess.run") as run,
+              contextlib.redirect_stdout(io.StringIO()) as output):
+            run.return_value.returncode = 0
+            self.assertEqual(fixtures.main(["--check", "compiler", str(self.original)]), 0)
+        run.assert_called_once()
+        return json.loads(output.getvalue())
+
+    def remove_project_manifests(self):
+        self.entry["files"] = [file for file in self.entry["files"] if file["path"] != "Qargo.toml"]
+        self.write_map([self.entry])
+        for directory in (self.original, self.current):
+            (directory / "Qargo.toml").unlink()
+
+    def test_check_command_records_only_nearest_inherited_manifests(self):
+        parent = self.root / "projects"
+        parent.mkdir()
+        self.current = self.current.rename(parent / "current")
+        self.entry["current_path"] = "projects/current"
+        self.remove_project_manifests()
+        (self.root / "Qargo.toml").write_text("shadowed ancestor")
+        self.assertEqual(self.check_record()["ancestor_manifest_sha256"],
+                         {"Qargo.toml": self.sha(self.root / "Qargo.toml")})
+        expected = {}
+        for name in ("Qlirgo.toml", "Qargo.toml"):
+            (parent / name).write_text('schema-version = 2\n[qrate]\nedition = "2026"\n')
+            expected[f"projects/{name}"] = self.sha(parent / name)
+            record = self.check_record()
+            self.assertEqual(record["source_sha256"], {"main.qli": self.sha(self.current / "main.qli")})
+            self.assertEqual(record["ancestor_manifest_sha256"], expected)
+
+    def test_check_command_refuses_missing_or_symlinked_inherited_manifest(self):
+        self.remove_project_manifests()
+
+        def refuses(message):
+            with (patch("subprocess.run") as run, contextlib.redirect_stderr(io.StringIO()) as error,
+                  self.assertRaises(SystemExit)):
+                fixtures.main(["--check", "compiler", str(self.original)])
+            self.assertIn(message, error.getvalue())
+            run.assert_not_called()
+
+        refuses("no fixture manifest in repository")
+        (self.root / "Qlirgo.toml").symlink_to(self.current / "main.qli")
+        refuses("invalid inherited fixture manifest")
 
     def test_check_command_uses_current_project_and_propagates_compiler_refusal(self):
         self.checked_project_entry()
@@ -1078,7 +1147,7 @@ class RepositoryMigrationTests(unittest.TestCase):
             before, current = (fixtures.ROOT / entry[key] for key in ("before_path", "current_path"))
             fixtures._verify_pair(before, current, entry, "before_sha256")
             for row in entry["files"]:
-                if row["path"].endswith("Qargo.toml"):
+                if Path(row["path"]).name in fixtures.MANIFEST_NAMES:
                     self.assertEqual((before / row["path"]).read_bytes(), (current / row["path"]).read_bytes())
                 else:
                     selected = fixtures.current_source_file(before / row["path"])
