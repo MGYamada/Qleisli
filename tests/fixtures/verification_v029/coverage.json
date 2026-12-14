@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "bc8b984a17ca5d3dd46f7234652448e4f95476f04cf3a86d80442086e2a732f6"
+      "surface_sha256": "f2fbb6945ad5ec9a2b62d6d487bf70da0ebbac3190dcc1df87cf350b1629651a"
     },
     {
       "id": "finite-leaf",
@@ -271,7 +271,7 @@
       "evidence": ["tests/hierarchical_execution.rs","src/interchange/hierarchical/execution.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "726d484abc17c694ae5039896a24c9a7d80bf3dac21b103f7c157d9de5eef9ad"
+      "surface_sha256": "b4ed17effd834792fa05b03f66fe309217505b5775e24ac38e73eec58ba9975b"
     },
     {
       "id": "sized-source",
