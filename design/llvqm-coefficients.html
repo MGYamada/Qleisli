@@ -1,0 +1,561 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Exact coefficients at the LLVQM boundary - Qleisli Programming Language</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="A guide to structured quantum programming in Qleisli.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-3ff91c15.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-566df6b9.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Qleisli Programming Language</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/MGYamada/Qleisli" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="exact-coefficients-at-the-llvqm-boundary"><a class="header" href="#exact-coefficients-at-the-llvqm-boundary">Exact coefficients at the LLVQM boundary</a></h1>
+<p><strong>Coefficient descent</strong> asks whether an operator over a larger ring has a
+matrix over the chosen Qleisli ring with exactly the same entries. This
+chapter proposes a test for that question at the boundary between QIRF and
+LLVQM IR 1 (<code>.llq</code>). It covers finite unitary circuits and their ordered
+terminal readout. It gives no additional authority to accept a program.</p>
+<p>Consider <code>phase[1,3]</code>. The corresponding LLVQM call, <code>gate p pi/4 q</code>, has
+the same matrix as T. The half-angle character at π/4 takes a primitive
+sixteenth root of unity as its value. T needs only an eighth root.
+The call <code>gate crz pi/4 c q</code> retains the sixteenth root in its
+matrix. A test on the written angle alone cannot distinguish these cases.</p>
+<h2 id="the-two-systems-of-rings"><a class="header" href="#the-two-systems-of-rings">The two systems of rings</a></h2>
+<p>Fix complex conjugation as the involution. Write D for the rationals with
+power-of-two denominators. Choose the positive orientation of every root.</p>
+<p>\[
+D=\mathbb Z[1/2],\qquad \zeta_n=\exp(2\pi i/n),\qquad
+A_n=D[\zeta_n],\qquad R_k=A_{2^k}.
+\]</p>
+<p>For positive n dividing m, the inclusion from the n-th to the m-th stage
+fixes D and sends the chosen root to the power m/n of the m-th root.
+LLVQM takes the directed union over divisibility. Qleisli takes the
+subsystem indexed by powers of two.</p>
+<p>\[
+R_3=A_8 \hookrightarrow
+R_\infty=\varinjlim_{k\geq 3} R_k
+\xrightarrow{\ \iota\ } A=\varinjlim_{(\mathbb{N}_{&gt;0},\mid)} A_n
+\hookrightarrow \mathbb C .
+\]</p>
+<p>The inclusions of the dyadic stages into A agree on overlaps. The universal
+property of their colimit gives a unique map ι with those restrictions.
+Its composite with the inclusion into the complex numbers is the original
+complex evaluation, so ι is injective. Conjugation preserves each stage,
+so ι commutes with conjugation.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Qleisli ring</th><th>QPTL model under complex evaluation</th><th>LLVQM subring</th></tr>
+</thead>
+<tbody>
+<tr><td>R₃</td><td><code>Level 2</code></td><td><code>Coeff.stage Coeff.eighth</code></td></tr>
+<tr><td>Rₖ for k ≥ 1</td><td><code>Level (k-1)</code></td><td><code>Coeff.stage</code> at index 2ᵏ</td></tr>
+<tr><td>R∞</td><td><code>DyadicCyclotomic.rInfinity</code></td><td>Union of the power-of-two stages in <code>Coeff.A</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The index shift comes from the polynomial for <code>Level l</code>, which is
+<code>X^(2^l) + 1</code>. Its chosen root has order <code>2^(l+1)</code>.
+QPTL starts over D. LLVQM adjoins both 1/2 and the root over the integers.
+These constructions have the same image in the complex numbers.
+The legacy scalar <code>a + b√2 + i(c + d√2)</code> has coordinates
+<code>(a, b+d, c, d-b)</code> in the basis of the first four powers of ζ₈.</p>
+<p>There is no unital ring map from A to R∞. Such a map would send ζ₃ to a
+root of <code>X² + X + 1</code>. Both roots have order three, whereas each element
+of R∞ with absolute value one has power-of-two order. The same obstruction
+at index three rules out LLVQM’s full <code>Phase.Cyclotomic</code> law over R∞.
+Even the named <code>t</code> gate requests that law in IR 1. The coefficient model for
+the file and the smallest ring containing its matrix serve different roles.</p>
+<h2 id="choosing-a-model"><a class="header" href="#choosing-a-model">Choosing a model</a></h2>
+<p>The Lawvere theory of a program p has a morphism from n to m for each
+m-tuple of terms in n variables modulo its equations. Composition substitutes
+terms. A model evaluates the terms by a functor that preserves finite products.
+Each closed coefficient is an arrow from 0 to 1. LLVQM constructs the gate
+entries in the ring <code>Closed p</code> before choosing an assignment.</p>
+<p>For the proposed export profile, choose the default H binding and no extra
+equations. Use <code>baseAssignment</code> with <code>formal</code> and <code>formal_supports</code>.
+On import, a custom binding or extra equations require an assignment for
+that presentation and evidence that it agrees with the chosen coefficients.
+For instance, the equations <code>h* = h</code> and <code>2h² = 1</code> allow either sign.
+Qleisli needs the particular value</p>
+<p>\[
+h=(\zeta_8+\zeta_8^{-1})/2=1/\sqrt{2}.
+\]</p>
+<p>LLVQM uses the group ring S = A[E]. An exponent in E is a finitely
+supported rational vector indexed by strings. The empty string stands
+for one radian. The other coordinates stand for named parameters.
+Write [e] for the basis element at exponent e. For a rational q, the
+half-angle character u and the involution satisfy</p>
+<p>\[
+u(q\pi+e)=\exp(2\pi i q/4)[e],\qquad
+(c[e])^\ast=\overline c[-e],\qquad u(a+b)=u(a)u(b).
+\]</p>
+<p>The exponential here is a root of unity in A. The inclusion
+<code>j_R : R → S</code> for either Qleisli ring sends x to the constant term
+<code>ι(x)[0]</code>, restricting ι to R₃ when necessary. Every real parameter
+assignment θ satisfies <code>specialize θ (j_R x) = x</code> under complex evaluation.</p>
+<h3 id="maps-to-other-models"><a class="header" href="#maps-to-other-models">Maps to other models</a></h3>
+<p>Let B be a commutative ring with involution, an inverse of two fixed by
+the involution, and a half-angle character satisfying all cyclotomic laws.
+The map on each stage sends ζₙ to the character at 4π/n. The cyclotomic
+law makes this map well defined on the quotient by the n-th cyclotomic
+polynomial. The character laws give compatibility under divisibility and
+preservation of conjugation.</p>
+<p><code>Coeff.colimit</code> combines these maps into a unique integer-algebra map
+from A to B. To prove it preserves the involution, choose a stage
+containing the argument and apply the result for that stage.
+The character on the other exponents extends this map to S by the
+universal property of the group ring. Preservation of the selected H
+coefficient requires agreement with the displayed value of h.</p>
+<p>For the Qleisli inclusion, restrict the theory to the operations shared
+by both models. These include the ring operations, the involution, 1/2,
+the chosen dyadic roots up to the available level, and the specified h.
+Applying <code>j_R</code> to each coordinate commutes with every term in this theory.
+These component maps form a natural transformation of the restricted
+models. <code>Exact.map_gate</code> and <code>Exact.map_circuit</code> require agreement on
+spin for every affine angle. The restricted transformation alone does
+not supply that hypothesis.</p>
+<h2 id="preserving-the-qirf-operator"><a class="header" href="#preserving-the-qirf-operator">Preserving the QIRF operator</a></h2>
+<p>For a matrix M with output rows and input columns, let J apply <code>j_R</code> to
+every entry. This is extension of scalars on finite free modules with
+chosen bases. Finite sums, products, zero, one and conjugation commute
+with <code>j_R</code>. It follows that</p>
+<p>\[
+J(VU)=J(V)J(U),\quad J(U\otimes V)=J(U)\otimes J(V),\quad
+J(U^\dagger)=J(U)^\dagger,\quad J(I\oplus U)=I\oplus J(U).
+\]</p>
+<p>The last identity preserves coherent control whenever the source has
+controlled access. For a finite path sum, move <code>j_R</code> through the sum
+over paths and the product along each path. This reduces the proof to
+local gate identities and induction over the circuit. In LLVQM the
+tail of a call list multiplies the first gate on the left.</p>
+<p>Let q be an admitted QIRF operation with matrix M. Decode the exact bytes
+emitted for q and evaluate the resulting program p in the selected model.
+Call its matrix U. With input and output basis permutations B, the
+proposed assembly obligation is</p>
+<p>\[
+U=B_{\mathrm{out}}J(M)B_{\mathrm{in}}^{-1}.
+\]</p>
+<p>With clean workspace, use embeddings that include the required initial
+and final workspace states and the axis order. The obligation becomes</p>
+<p>\[
+U E_{\mathrm{in}}=E_{\mathrm{out}} J(M).
+\]</p>
+<p>This equation covers all input columns and excludes leakage out of the
+specified output space. For dirty workspace, include the identity on
+the borrowed state and preserve its correlations with external references.
+Tensoring the equation with an identity preserves it. Equal widths do
+not determine the <a href="../reference/type-model.html">source interface</a>.</p>
+<p>For IR 1’s zero input, the weight of an ordered readout r is the sum of
+<code>conj(U[y,0]) · U[y,0]</code> over all basis outputs y projecting to r.
+The same map preserves these weights. Equality of these weights alone
+cannot detect a global phase or establish the operator equation.</p>
+<p>For a width-indexed generator, prove the equation for every width and
+prove that assembly commutes with specialization. The finite coefficient
+stage may depend on the width. Emit a concrete file after specialization
+subject to the representation limits. A family proof can use structural
+induction without enumerating inputs or constructing dense matrices.</p>
+<h2 id="deciding-descent"><a class="header" href="#deciding-descent">Deciding descent</a></h2>
+<p>For a fixed interface and chosen R, a matrix U over S <strong>descends</strong> if
+there is a matrix V over R with J(V) = U. Equivalently, every entry is in
+the image of <code>j_R</code>. Choosing each preimage gives existence. Injectivity
+gives uniqueness of the matrix. If U is unitary, applying injectivity to
+both unitary identities proves that V is unitary too.</p>
+<p>First apply any exact parameter bindings and collect equal exponents in
+each entry. A constant matrix requires every nonzero exponent to have
+zero coefficient. For example, <code>p theta</code> followed by <code>p -theta</code> passes
+this test for every θ. Equality at one sampled θ cannot establish that
+cancellation for an open parameter.</p>
+<h3 id="a-finite-test-for-the-constant-terms"><a class="header" href="#a-finite-test-for-the-constant-terms">A finite test for the constant terms</a></h3>
+<p>Choose a common cyclotomic stage for the finitely many constant entries
+using <code>Coeff.exists_common_stage</code>. Enlarge its index to a multiple of
+eight. Write its index as N = 2ˢm with s ≥ 3 and m odd. Then</p>
+<p>\[
+\boxed{A_{2^s m}\cap R_\infty=R_s.}
+\]</p>
+<p>Set <code>X = ζ_(2^s)</code> and <code>Y = ζ_m</code>. Choose integers a and b
+with <code>am + b·2^s = 1</code>. Then <code>ζ_N = X^a Y^b</code>. Reduce powers modulo their
+orders and use the two monic relations <code>X^(2^(s-1)) = -1</code> and <code>Φ_m(Y) = 0</code>.
+This gives the following coordinates over D.</p>
+<p>\[
+c=\sum_{r=0}^{2^{s-1}-1}\sum_{t=0}^{\varphi(m)-1} c_{rt}X^rY^t,
+\qquad c_{rt}\in D .
+\]</p>
+<p>The monomials span the ring by the identity for ζ_N. Their number is
+<code>2^(s-1) φ(m) = φ(N)</code>, the degree of the cyclotomic field over the
+rationals. They therefore form a basis over the rationals and are
+linearly independent over D. Monic reduction keeps coefficients in D.
+A field membership test alone would let 1/3 pass.</p>
+<p>If c also belongs to R∞, choose a level ℓ ≥ s with c in <code>R_ℓ</code>. At the
+larger stage of index <code>2^ℓ m</code>, each basis pair <code>(r,t)</code> maps to
+<code>(2^(ℓ-s) r,t)</code>. Distinct pairs stay distinct. Membership in <code>R_ℓ</code> forces
+all terms with t positive to vanish at that stage, hence also at the
+original stage. Conversely, terms with t = 0 belong to <code>R_s</code>.
+This proves the intersection formula and gives the smaller-stage test.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Target</th><th>Required for every nonzero coordinate</th></tr>
+</thead>
+<tbody>
+<tr><td>R∞</td><td>t = 0</td></tr>
+<tr><td>Rₖ for 3 ≤ k ≤ s</td><td>t = 0 and <code>2^(s-k)</code> divides r</td></tr>
+<tr><td>R₃</td><td>t = 0 and <code>2^(s-3)</code> divides r</td></tr>
+</tbody>
+</table>
+</div>
+<p>For entries already in the common stage, an independent test uses
+the automorphisms <code>ζ_N ↦ ζ_N^d</code> for units d modulo N. Fixing every
+entry under all d congruent to 1 modulo 2ˢ tests descent to R∞.
+Their fixed field is the field generated by X. The basis argument
+identifies its intersection with the stage ring. Use modulus 8 in
+the congruence for R₃.</p>
+<h3 id="from-a-matrix-to-a-candidate"><a class="header" href="#from-a-matrix-to-a-candidate">From a matrix to a candidate</a></h3>
+<p>Apply the test to the operator the interface exposes. A gate exposed
+separately needs its own proof. Internal gates may use a larger ring if
+the complete block descends. For a logical operation with workspace,
+prove the embedding equation on its specified input space. Descent of
+the full physical matrix would impose an extra condition on unused inputs.</p>
+<p>The inverse on the image determines one matrix. Many QIRF programs may
+realize it. A practical importer can propose a decomposition and check
+the operator equation compositionally. The finite test supplies a reference
+for small examples. Qleisli must independently check the candidate’s
+types, ownership, effects, capabilities, workspace, ordered outputs and
+resource contract. Distinguish a coefficient outside the ring from a
+missing proof, an unresolved model or a capacity limit.</p>
+<h2 id="phase-sensitive-examples"><a class="header" href="#phase-sensitive-examples">Phase-sensitive examples</a></h2>
+<p>For <code>phase[j,k]</code>, let the angle α be <code>2πj/2^k</code>. Emit the reduced rational
+multiple of π. Write v for <code>exp(iα/2)</code> and w for its square.
+With the control first, use the ordered basis 00, 01, 10, 11.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operation</th><th>Matrix</th></tr>
+</thead>
+<tbody>
+<tr><td>H</td><td><code>h · [[1, 1], [1, −1]]</code></td></tr>
+<tr><td>T or <code>p pi/4</code></td><td><code>diag(1, ζ₈)</code></td></tr>
+<tr><td><code>global_phase_eighth</code> or <code>gphase pi/4</code></td><td><code>ζ₈ I</code></td></tr>
+<tr><td>P(α)</td><td><code>diag(1, w)</code></td></tr>
+<tr><td>Rz(α)</td><td><code>diag(v⁻¹, v)</code></td></tr>
+<tr><td>CP(α)</td><td><code>diag(1, 1, 1, w)</code></td></tr>
+<tr><td>CRz(α)</td><td><code>diag(1, 1, v⁻¹, v)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>For a reduced fraction j/2ᵏ with k ≥ 1, w has order 2ᵏ and v has order
+2ᵏ⁺¹. P and CP use level k. Rz and CRz use level k+1.
+The LLVQM definition <code>Exact.turn</code> evaluates <code>spin d (a+a)</code> directly.
+It need not construct v to obtain w. At π/4 the two values are ζ₁₆
+and ζ₈ respectively. The second diagonal entry of P uses only ζ₈.
+<code>Exact.rz</code> uses both signs of the half angle. The global phase relating
+the two one-qubit gates becomes a phase on the control under coherent
+control.</p>
+<p>\[
+P(\alpha)=vR_z(\alpha),\qquad
+CR_z(\alpha)=(P(-\alpha/2)\otimes I)\cdot CP(\alpha).
+\]</p>
+<p>With the requisite access, the correction uses numerator −j modulo
+<code>2^(k+1)</code> at level k+1 on the control. Reducing α modulo 2π before
+forming its half angle can change the sign. For example, CRz(2π)
+equals <code>Z ⊗ I</code>, and CRz(4π) equals the identity.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operator</th><th>R₃</th><th>R∞</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr><td>H, T, CP(π/4), HTH</td><td>Yes</td><td>Yes</td><td>All entries use eighth roots and dyadic coefficients.</td></tr>
+<tr><td>P(3π/8)</td><td>No</td><td>Yes</td><td>The second diagonal entry is a primitive sixteenth root.</td></tr>
+<tr><td>CRz(π/4), CRx(π/4)</td><td>No</td><td>Yes</td><td>Conjugating the target by H interchanges these rotations.</td></tr>
+<tr><td>CRz(π/4) squared</td><td>Yes</td><td>Yes</td><td>The last two entries become ζ₈⁻¹ and ζ₈.</td></tr>
+<tr><td>P(2π/3), global phase 2π/3</td><td>No</td><td>No</td><td>The primitive third root survives.</td></tr>
+<tr><td>P(2π/3) P(−5π/12)</td><td>Yes</td><td>Yes</td><td>The sum of the angles is π/4. Neither factor descends to R∞.</td></tr>
+<tr><td><code>gate p 1 q</code></td><td>No</td><td>No</td><td>One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational.</td></tr>
+</tbody>
+</table>
+</div>
+<p>For an interference check, HTH has diagonal entries <code>(1 + ζ₈)/2</code>
+and off-diagonal entries <code>(1 − ζ₈)/2</code>. This checks both sums and
+relative signs across the two paths.</p>
+<h2 id="status-and-limits"><a class="header" href="#status-and-limits">Status and limits</a></h2>
+<p>This design describes a proposed correspondence. It changes no
+<a href="../reference/production-boundary.html">production acceptance rule</a>.
+The table separates available Lean results from the proofs needed for
+this correspondence.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Available results</th><th>Additional proof needed</th></tr>
+</thead>
+<tbody>
+<tr><td>QPTL <code>complexEvaluation_injective</code>, <code>complexEvaluation_range</code>, <code>scalarEvaluation_atLevel</code></td><td>Identify each evaluation image with the corresponding LLVQM stage and identify their dyadic unions.</td></tr>
+<tr><td>QPTL <code>fitsLevel_iff_mem</code>, <code>rInfinity_unit_iff_dyadic_turn</code></td><td>Prove the mixed basis and intersection test and verify extraction of canonical sparse coordinates.</td></tr>
+<tr><td><code>LegacyR3.inclusion_evaluation</code> and the wide scalar evaluation lemmas</td><td>Relate successful decoding to the same stage, including sign, conjugation and representation bounds.</td></tr>
+<tr><td>LLVQM <code>Coeff.colimit</code>, <code>Coeff.star_mem_stage</code>, <code>Coeff.zeta_map</code></td><td>Lift preservation of the involution and prove that the constant embedding reflects equality.</td></tr>
+<tr><td><code>Closed.gate_entry</code>, <code>Module.evaluate_matrix</code>, <code>Exact.map_wire</code>, <code>pi_quarter</code></td><td>Bind the assignment, H sign, dyadic phases and controlled rotations to the QIRF axes.</td></tr>
+<tr><td><code>PathSum.compile_sound</code>, <code>Exact.gate_eval_symbolic</code>, <code>Exact.specialize_circuit</code>, <code>Exact.specialize_readout</code></td><td>Sum all paths, prove symbolic assembly for every input, and commute with family specialization.</td></tr>
+<tr><td><code>Module.parse_render</code>, <code>Module.parse_sound</code></td><td>Connect accepted QIRF to the emitted bytes and prove the reverse check against the imported bytes.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>PathSum.compile_sound</code> covers fixed path choices in the 256th-root phase
+profile. A symbolic gate equality after complex specialization need not
+imply equality in S. The assembly proof needs the latter before
+specialization. The example matrices are algebraic test cases. They
+supply no end-to-end evidence for either compiler.</p>
+<p>Qleisli owns assembly and emission through the versioned <code>.llq</code> bytes.
+LLVQM owns subsequent parsing, target lowering and hardware qualification.
+Qleisli checks imports independently. The proposed boundary keeps LLVQM
+and Mathlib outside the Qleisli constitutional verifier and preserves
+the projects’ separate Lean toolchains. IR 1 cannot encode reset,
+feedback or repeated measurement of one wire. Unsupported effects
+require rejection or a qualified schema extension.</p>
+<p><code>gate_reducePi</code> proves periodicity of the gate matrix before rounding.
+<code>Module.lower</code> then substitutes a binary64 approximation of π and rounds
+the angle. <code>Call.ofMachine_matrix</code> preserves the meaning of a machine
+value on import. It cannot recover a symbolic π lost to rounding.
+An exact target claim needs a proved encoding or decomposition.
+<a href="../reference/authority.html#exact-constitutional-obligations">Exactness obligations</a>
+and device safety each require their own evidence.</p>
+<h2 id="history"><a class="header" href="#history">History</a></h2>
+<p><a href="https://github.com/MGYamada/Qleisli/issues/1116">Qleisli #1116</a> selects
+the file boundary for v0.5.0. <a href="https://github.com/llvqm/llvqm/pull/2">LLVQM #2</a>
+introduces the <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/docs/IR.md">IR 1 presentation</a>. This proposal uses the following
+sources to identify the mathematical definitions on each side.</p>
+<ul>
+<li>Qleisli <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/qptl/QPTL/DyadicCyclotomic.lean">dyadic stages</a>, <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/qptl/QPTL/RInfCanonical.lean">canonical membership</a>,
+<a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/qptl/QPTL/DyadicUnitPhase.lean">unit phases</a>, <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/research/rinf-scalar-denotation/LegacyR3.lean">legacy coordinates</a>, <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/research/rinf-scalar-denotation/WideRuntime.lean">wide arithmetic</a>
+and <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/lean-kernel/QleisliKernel/PathSum.lean">path compilation</a>.</li>
+<li>LLVQM <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Coefficients.lean">coefficient stages</a>, <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Lawvere.lean">Lawvere evaluation</a>,
+<a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Symbolic.lean">symbolic phases</a>, <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Gates.lean">gate matrices</a>, <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Map.lean">transport</a>
+and <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/Lowering.lean">numerical lowering</a>.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/operations.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../imaginary-v1/index.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/operations.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../imaginary-v1/index.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

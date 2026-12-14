@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c88c0c5.js";
+            window.path_to_searchindex_js = "searchindex-3ff91c15.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-7c4c0a5e.js"></script>
+        <script src="toc-566df6b9.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -15163,6 +15163,329 @@ four were open design issues. It was reviewed against source and Issue text
 only. It claimed no Rust or Lean execution, proof result, release readiness or
 guarantee discharge.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="exact-coefficients-at-the-llvqm-boundary"><a class="header" href="#exact-coefficients-at-the-llvqm-boundary">Exact coefficients at the LLVQM boundary</a></h1>
+<p><strong>Coefficient descent</strong> asks whether an operator over a larger ring has a
+matrix over the chosen Qleisli ring with exactly the same entries. This
+chapter proposes a test for that question at the boundary between QIRF and
+LLVQM IR 1 (<code>.llq</code>). It covers finite unitary circuits and their ordered
+terminal readout. It gives no additional authority to accept a program.</p>
+<p>Consider <code>phase[1,3]</code>. The corresponding LLVQM call, <code>gate p pi/4 q</code>, has
+the same matrix as T. The half-angle character at π/4 takes a primitive
+sixteenth root of unity as its value. T needs only an eighth root.
+The call <code>gate crz pi/4 c q</code> retains the sixteenth root in its
+matrix. A test on the written angle alone cannot distinguish these cases.</p>
+<h2 id="the-two-systems-of-rings"><a class="header" href="#the-two-systems-of-rings">The two systems of rings</a></h2>
+<p>Fix complex conjugation as the involution. Write D for the rationals with
+power-of-two denominators. Choose the positive orientation of every root.</p>
+<p>\[
+D=\mathbb Z[1/2],\qquad \zeta_n=\exp(2\pi i/n),\qquad
+A_n=D[\zeta_n],\qquad R_k=A_{2^k}.
+\]</p>
+<p>For positive n dividing m, the inclusion from the n-th to the m-th stage
+fixes D and sends the chosen root to the power m/n of the m-th root.
+LLVQM takes the directed union over divisibility. Qleisli takes the
+subsystem indexed by powers of two.</p>
+<p>\[
+R_3=A_8 \hookrightarrow
+R_\infty=\varinjlim_{k\geq 3} R_k
+\xrightarrow{\ \iota\ } A=\varinjlim_{(\mathbb{N}_{&gt;0},\mid)} A_n
+\hookrightarrow \mathbb C .
+\]</p>
+<p>The inclusions of the dyadic stages into A agree on overlaps. The universal
+property of their colimit gives a unique map ι with those restrictions.
+Its composite with the inclusion into the complex numbers is the original
+complex evaluation, so ι is injective. Conjugation preserves each stage,
+so ι commutes with conjugation.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Qleisli ring</th><th>QPTL model under complex evaluation</th><th>LLVQM subring</th></tr>
+</thead>
+<tbody>
+<tr><td>R₃</td><td><code>Level 2</code></td><td><code>Coeff.stage Coeff.eighth</code></td></tr>
+<tr><td>Rₖ for k ≥ 1</td><td><code>Level (k-1)</code></td><td><code>Coeff.stage</code> at index 2ᵏ</td></tr>
+<tr><td>R∞</td><td><code>DyadicCyclotomic.rInfinity</code></td><td>Union of the power-of-two stages in <code>Coeff.A</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The index shift comes from the polynomial for <code>Level l</code>, which is
+<code>X^(2^l) + 1</code>. Its chosen root has order <code>2^(l+1)</code>.
+QPTL starts over D. LLVQM adjoins both 1/2 and the root over the integers.
+These constructions have the same image in the complex numbers.
+The legacy scalar <code>a + b√2 + i(c + d√2)</code> has coordinates
+<code>(a, b+d, c, d-b)</code> in the basis of the first four powers of ζ₈.</p>
+<p>There is no unital ring map from A to R∞. Such a map would send ζ₃ to a
+root of <code>X² + X + 1</code>. Both roots have order three, whereas each element
+of R∞ with absolute value one has power-of-two order. The same obstruction
+at index three rules out LLVQM’s full <code>Phase.Cyclotomic</code> law over R∞.
+Even the named <code>t</code> gate requests that law in IR 1. The coefficient model for
+the file and the smallest ring containing its matrix serve different roles.</p>
+<h2 id="choosing-a-model"><a class="header" href="#choosing-a-model">Choosing a model</a></h2>
+<p>The Lawvere theory of a program p has a morphism from n to m for each
+m-tuple of terms in n variables modulo its equations. Composition substitutes
+terms. A model evaluates the terms by a functor that preserves finite products.
+Each closed coefficient is an arrow from 0 to 1. LLVQM constructs the gate
+entries in the ring <code>Closed p</code> before choosing an assignment.</p>
+<p>For the proposed export profile, choose the default H binding and no extra
+equations. Use <code>baseAssignment</code> with <code>formal</code> and <code>formal_supports</code>.
+On import, a custom binding or extra equations require an assignment for
+that presentation and evidence that it agrees with the chosen coefficients.
+For instance, the equations <code>h* = h</code> and <code>2h² = 1</code> allow either sign.
+Qleisli needs the particular value</p>
+<p>\[
+h=(\zeta_8+\zeta_8^{-1})/2=1/\sqrt{2}.
+\]</p>
+<p>LLVQM uses the group ring S = A[E]. An exponent in E is a finitely
+supported rational vector indexed by strings. The empty string stands
+for one radian. The other coordinates stand for named parameters.
+Write [e] for the basis element at exponent e. For a rational q, the
+half-angle character u and the involution satisfy</p>
+<p>\[
+u(q\pi+e)=\exp(2\pi i q/4)[e],\qquad
+(c[e])^\ast=\overline c[-e],\qquad u(a+b)=u(a)u(b).
+\]</p>
+<p>The exponential here is a root of unity in A. The inclusion
+<code>j_R : R → S</code> for either Qleisli ring sends x to the constant term
+<code>ι(x)[0]</code>, restricting ι to R₃ when necessary. Every real parameter
+assignment θ satisfies <code>specialize θ (j_R x) = x</code> under complex evaluation.</p>
+<h3 id="maps-to-other-models"><a class="header" href="#maps-to-other-models">Maps to other models</a></h3>
+<p>Let B be a commutative ring with involution, an inverse of two fixed by
+the involution, and a half-angle character satisfying all cyclotomic laws.
+The map on each stage sends ζₙ to the character at 4π/n. The cyclotomic
+law makes this map well defined on the quotient by the n-th cyclotomic
+polynomial. The character laws give compatibility under divisibility and
+preservation of conjugation.</p>
+<p><code>Coeff.colimit</code> combines these maps into a unique integer-algebra map
+from A to B. To prove it preserves the involution, choose a stage
+containing the argument and apply the result for that stage.
+The character on the other exponents extends this map to S by the
+universal property of the group ring. Preservation of the selected H
+coefficient requires agreement with the displayed value of h.</p>
+<p>For the Qleisli inclusion, restrict the theory to the operations shared
+by both models. These include the ring operations, the involution, 1/2,
+the chosen dyadic roots up to the available level, and the specified h.
+Applying <code>j_R</code> to each coordinate commutes with every term in this theory.
+These component maps form a natural transformation of the restricted
+models. <code>Exact.map_gate</code> and <code>Exact.map_circuit</code> require agreement on
+spin for every affine angle. The restricted transformation alone does
+not supply that hypothesis.</p>
+<h2 id="preserving-the-qirf-operator"><a class="header" href="#preserving-the-qirf-operator">Preserving the QIRF operator</a></h2>
+<p>For a matrix M with output rows and input columns, let J apply <code>j_R</code> to
+every entry. This is extension of scalars on finite free modules with
+chosen bases. Finite sums, products, zero, one and conjugation commute
+with <code>j_R</code>. It follows that</p>
+<p>\[
+J(VU)=J(V)J(U),\quad J(U\otimes V)=J(U)\otimes J(V),\quad
+J(U^\dagger)=J(U)^\dagger,\quad J(I\oplus U)=I\oplus J(U).
+\]</p>
+<p>The last identity preserves coherent control whenever the source has
+controlled access. For a finite path sum, move <code>j_R</code> through the sum
+over paths and the product along each path. This reduces the proof to
+local gate identities and induction over the circuit. In LLVQM the
+tail of a call list multiplies the first gate on the left.</p>
+<p>Let q be an admitted QIRF operation with matrix M. Decode the exact bytes
+emitted for q and evaluate the resulting program p in the selected model.
+Call its matrix U. With input and output basis permutations B, the
+proposed assembly obligation is</p>
+<p>\[
+U=B_{\mathrm{out}}J(M)B_{\mathrm{in}}^{-1}.
+\]</p>
+<p>With clean workspace, use embeddings that include the required initial
+and final workspace states and the axis order. The obligation becomes</p>
+<p>\[
+U E_{\mathrm{in}}=E_{\mathrm{out}} J(M).
+\]</p>
+<p>This equation covers all input columns and excludes leakage out of the
+specified output space. For dirty workspace, include the identity on
+the borrowed state and preserve its correlations with external references.
+Tensoring the equation with an identity preserves it. Equal widths do
+not determine the <a href="#ordinary-types-quantum-owners-and-equality">source interface</a>.</p>
+<p>For IR 1’s zero input, the weight of an ordered readout r is the sum of
+<code>conj(U[y,0]) · U[y,0]</code> over all basis outputs y projecting to r.
+The same map preserves these weights. Equality of these weights alone
+cannot detect a global phase or establish the operator equation.</p>
+<p>For a width-indexed generator, prove the equation for every width and
+prove that assembly commutes with specialization. The finite coefficient
+stage may depend on the width. Emit a concrete file after specialization
+subject to the representation limits. A family proof can use structural
+induction without enumerating inputs or constructing dense matrices.</p>
+<h2 id="deciding-descent"><a class="header" href="#deciding-descent">Deciding descent</a></h2>
+<p>For a fixed interface and chosen R, a matrix U over S <strong>descends</strong> if
+there is a matrix V over R with J(V) = U. Equivalently, every entry is in
+the image of <code>j_R</code>. Choosing each preimage gives existence. Injectivity
+gives uniqueness of the matrix. If U is unitary, applying injectivity to
+both unitary identities proves that V is unitary too.</p>
+<p>First apply any exact parameter bindings and collect equal exponents in
+each entry. A constant matrix requires every nonzero exponent to have
+zero coefficient. For example, <code>p theta</code> followed by <code>p -theta</code> passes
+this test for every θ. Equality at one sampled θ cannot establish that
+cancellation for an open parameter.</p>
+<h3 id="a-finite-test-for-the-constant-terms"><a class="header" href="#a-finite-test-for-the-constant-terms">A finite test for the constant terms</a></h3>
+<p>Choose a common cyclotomic stage for the finitely many constant entries
+using <code>Coeff.exists_common_stage</code>. Enlarge its index to a multiple of
+eight. Write its index as N = 2ˢm with s ≥ 3 and m odd. Then</p>
+<p>\[
+\boxed{A_{2^s m}\cap R_\infty=R_s.}
+\]</p>
+<p>Set <code>X = ζ_(2^s)</code> and <code>Y = ζ_m</code>. Choose integers a and b
+with <code>am + b·2^s = 1</code>. Then <code>ζ_N = X^a Y^b</code>. Reduce powers modulo their
+orders and use the two monic relations <code>X^(2^(s-1)) = -1</code> and <code>Φ_m(Y) = 0</code>.
+This gives the following coordinates over D.</p>
+<p>\[
+c=\sum_{r=0}^{2^{s-1}-1}\sum_{t=0}^{\varphi(m)-1} c_{rt}X^rY^t,
+\qquad c_{rt}\in D .
+\]</p>
+<p>The monomials span the ring by the identity for ζ_N. Their number is
+<code>2^(s-1) φ(m) = φ(N)</code>, the degree of the cyclotomic field over the
+rationals. They therefore form a basis over the rationals and are
+linearly independent over D. Monic reduction keeps coefficients in D.
+A field membership test alone would let 1/3 pass.</p>
+<p>If c also belongs to R∞, choose a level ℓ ≥ s with c in <code>R_ℓ</code>. At the
+larger stage of index <code>2^ℓ m</code>, each basis pair <code>(r,t)</code> maps to
+<code>(2^(ℓ-s) r,t)</code>. Distinct pairs stay distinct. Membership in <code>R_ℓ</code> forces
+all terms with t positive to vanish at that stage, hence also at the
+original stage. Conversely, terms with t = 0 belong to <code>R_s</code>.
+This proves the intersection formula and gives the smaller-stage test.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Target</th><th>Required for every nonzero coordinate</th></tr>
+</thead>
+<tbody>
+<tr><td>R∞</td><td>t = 0</td></tr>
+<tr><td>Rₖ for 3 ≤ k ≤ s</td><td>t = 0 and <code>2^(s-k)</code> divides r</td></tr>
+<tr><td>R₃</td><td>t = 0 and <code>2^(s-3)</code> divides r</td></tr>
+</tbody>
+</table>
+</div>
+<p>For entries already in the common stage, an independent test uses
+the automorphisms <code>ζ_N ↦ ζ_N^d</code> for units d modulo N. Fixing every
+entry under all d congruent to 1 modulo 2ˢ tests descent to R∞.
+Their fixed field is the field generated by X. The basis argument
+identifies its intersection with the stage ring. Use modulus 8 in
+the congruence for R₃.</p>
+<h3 id="from-a-matrix-to-a-candidate"><a class="header" href="#from-a-matrix-to-a-candidate">From a matrix to a candidate</a></h3>
+<p>Apply the test to the operator the interface exposes. A gate exposed
+separately needs its own proof. Internal gates may use a larger ring if
+the complete block descends. For a logical operation with workspace,
+prove the embedding equation on its specified input space. Descent of
+the full physical matrix would impose an extra condition on unused inputs.</p>
+<p>The inverse on the image determines one matrix. Many QIRF programs may
+realize it. A practical importer can propose a decomposition and check
+the operator equation compositionally. The finite test supplies a reference
+for small examples. Qleisli must independently check the candidate’s
+types, ownership, effects, capabilities, workspace, ordered outputs and
+resource contract. Distinguish a coefficient outside the ring from a
+missing proof, an unresolved model or a capacity limit.</p>
+<h2 id="phase-sensitive-examples"><a class="header" href="#phase-sensitive-examples">Phase-sensitive examples</a></h2>
+<p>For <code>phase[j,k]</code>, let the angle α be <code>2πj/2^k</code>. Emit the reduced rational
+multiple of π. Write v for <code>exp(iα/2)</code> and w for its square.
+With the control first, use the ordered basis 00, 01, 10, 11.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operation</th><th>Matrix</th></tr>
+</thead>
+<tbody>
+<tr><td>H</td><td><code>h · [[1, 1], [1, −1]]</code></td></tr>
+<tr><td>T or <code>p pi/4</code></td><td><code>diag(1, ζ₈)</code></td></tr>
+<tr><td><code>global_phase_eighth</code> or <code>gphase pi/4</code></td><td><code>ζ₈ I</code></td></tr>
+<tr><td>P(α)</td><td><code>diag(1, w)</code></td></tr>
+<tr><td>Rz(α)</td><td><code>diag(v⁻¹, v)</code></td></tr>
+<tr><td>CP(α)</td><td><code>diag(1, 1, 1, w)</code></td></tr>
+<tr><td>CRz(α)</td><td><code>diag(1, 1, v⁻¹, v)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>For a reduced fraction j/2ᵏ with k ≥ 1, w has order 2ᵏ and v has order
+2ᵏ⁺¹. P and CP use level k. Rz and CRz use level k+1.
+The LLVQM definition <code>Exact.turn</code> evaluates <code>spin d (a+a)</code> directly.
+It need not construct v to obtain w. At π/4 the two values are ζ₁₆
+and ζ₈ respectively. The second diagonal entry of P uses only ζ₈.
+<code>Exact.rz</code> uses both signs of the half angle. The global phase relating
+the two one-qubit gates becomes a phase on the control under coherent
+control.</p>
+<p>\[
+P(\alpha)=vR_z(\alpha),\qquad
+CR_z(\alpha)=(P(-\alpha/2)\otimes I)\cdot CP(\alpha).
+\]</p>
+<p>With the requisite access, the correction uses numerator −j modulo
+<code>2^(k+1)</code> at level k+1 on the control. Reducing α modulo 2π before
+forming its half angle can change the sign. For example, CRz(2π)
+equals <code>Z ⊗ I</code>, and CRz(4π) equals the identity.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operator</th><th>R₃</th><th>R∞</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr><td>H, T, CP(π/4), HTH</td><td>Yes</td><td>Yes</td><td>All entries use eighth roots and dyadic coefficients.</td></tr>
+<tr><td>P(3π/8)</td><td>No</td><td>Yes</td><td>The second diagonal entry is a primitive sixteenth root.</td></tr>
+<tr><td>CRz(π/4), CRx(π/4)</td><td>No</td><td>Yes</td><td>Conjugating the target by H interchanges these rotations.</td></tr>
+<tr><td>CRz(π/4) squared</td><td>Yes</td><td>Yes</td><td>The last two entries become ζ₈⁻¹ and ζ₈.</td></tr>
+<tr><td>P(2π/3), global phase 2π/3</td><td>No</td><td>No</td><td>The primitive third root survives.</td></tr>
+<tr><td>P(2π/3) P(−5π/12)</td><td>Yes</td><td>Yes</td><td>The sum of the angles is π/4. Neither factor descends to R∞.</td></tr>
+<tr><td><code>gate p 1 q</code></td><td>No</td><td>No</td><td>One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational.</td></tr>
+</tbody>
+</table>
+</div>
+<p>For an interference check, HTH has diagonal entries <code>(1 + ζ₈)/2</code>
+and off-diagonal entries <code>(1 − ζ₈)/2</code>. This checks both sums and
+relative signs across the two paths.</p>
+<h2 id="status-and-limits-16"><a class="header" href="#status-and-limits-16">Status and limits</a></h2>
+<p>This design describes a proposed correspondence. It changes no
+<a href="#current-production-verification-boundary">production acceptance rule</a>.
+The table separates available Lean results from the proofs needed for
+this correspondence.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Available results</th><th>Additional proof needed</th></tr>
+</thead>
+<tbody>
+<tr><td>QPTL <code>complexEvaluation_injective</code>, <code>complexEvaluation_range</code>, <code>scalarEvaluation_atLevel</code></td><td>Identify each evaluation image with the corresponding LLVQM stage and identify their dyadic unions.</td></tr>
+<tr><td>QPTL <code>fitsLevel_iff_mem</code>, <code>rInfinity_unit_iff_dyadic_turn</code></td><td>Prove the mixed basis and intersection test and verify extraction of canonical sparse coordinates.</td></tr>
+<tr><td><code>LegacyR3.inclusion_evaluation</code> and the wide scalar evaluation lemmas</td><td>Relate successful decoding to the same stage, including sign, conjugation and representation bounds.</td></tr>
+<tr><td>LLVQM <code>Coeff.colimit</code>, <code>Coeff.star_mem_stage</code>, <code>Coeff.zeta_map</code></td><td>Lift preservation of the involution and prove that the constant embedding reflects equality.</td></tr>
+<tr><td><code>Closed.gate_entry</code>, <code>Module.evaluate_matrix</code>, <code>Exact.map_wire</code>, <code>pi_quarter</code></td><td>Bind the assignment, H sign, dyadic phases and controlled rotations to the QIRF axes.</td></tr>
+<tr><td><code>PathSum.compile_sound</code>, <code>Exact.gate_eval_symbolic</code>, <code>Exact.specialize_circuit</code>, <code>Exact.specialize_readout</code></td><td>Sum all paths, prove symbolic assembly for every input, and commute with family specialization.</td></tr>
+<tr><td><code>Module.parse_render</code>, <code>Module.parse_sound</code></td><td>Connect accepted QIRF to the emitted bytes and prove the reverse check against the imported bytes.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>PathSum.compile_sound</code> covers fixed path choices in the 256th-root phase
+profile. A symbolic gate equality after complex specialization need not
+imply equality in S. The assembly proof needs the latter before
+specialization. The example matrices are algebraic test cases. They
+supply no end-to-end evidence for either compiler.</p>
+<p>Qleisli owns assembly and emission through the versioned <code>.llq</code> bytes.
+LLVQM owns subsequent parsing, target lowering and hardware qualification.
+Qleisli checks imports independently. The proposed boundary keeps LLVQM
+and Mathlib outside the Qleisli constitutional verifier and preserves
+the projects’ separate Lean toolchains. IR 1 cannot encode reset,
+feedback or repeated measurement of one wire. Unsupported effects
+require rejection or a qualified schema extension.</p>
+<p><code>gate_reducePi</code> proves periodicity of the gate matrix before rounding.
+<code>Module.lower</code> then substitutes a binary64 approximation of π and rounds
+the angle. <code>Call.ofMachine_matrix</code> preserves the meaning of a machine
+value on import. It cannot recover a symbolic π lost to rounding.
+An exact target claim needs a proved encoding or decomposition.
+<a href="#exact-constitutional-obligations">Exactness obligations</a>
+and device safety each require their own evidence.</p>
+<h2 id="history-14"><a class="header" href="#history-14">History</a></h2>
+<p><a href="https://github.com/MGYamada/Qleisli/issues/1116">Qleisli #1116</a> selects
+the file boundary for v0.5.0. <a href="https://github.com/llvqm/llvqm/pull/2">LLVQM #2</a>
+introduces the <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/docs/IR.md">IR 1 presentation</a>. This proposal uses the following
+sources to identify the mathematical definitions on each side.</p>
+<ul>
+<li>Qleisli <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/qptl/QPTL/DyadicCyclotomic.lean">dyadic stages</a>, <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/qptl/QPTL/RInfCanonical.lean">canonical membership</a>,
+<a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/qptl/QPTL/DyadicUnitPhase.lean">unit phases</a>, <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/research/rinf-scalar-denotation/LegacyR3.lean">legacy coordinates</a>, <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/research/rinf-scalar-denotation/WideRuntime.lean">wide arithmetic</a>
+and <a href="https://github.com/MGYamada/Qleisli/blob/66846f4c8c2d0b6b4c5f98b824fe58fbc8041be7/lean-kernel/QleisliKernel/PathSum.lean">path compilation</a>.</li>
+<li>LLVQM <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Coefficients.lean">coefficient stages</a>, <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Lawvere.lean">Lawvere evaluation</a>,
+<a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Symbolic.lean">symbolic phases</a>, <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Gates.lean">gate matrices</a>, <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/IR/Map.lean">transport</a>
+and <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/LLVQM/Lowering.lean">numerical lowering</a>.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="v1-algorithm-goals"><a class="header" href="#v1-algorithm-goals">V1 algorithm goals</a></h1>
 <p>Six algorithm families guide the design of Qleisli 1.0.0. The names below
 identify proposed standard-library APIs. The shared goal is to express the
@@ -15690,7 +16013,7 @@ protection for an accepted guarantee. Identity, continuity, production coverage
 and required evidence belong in mechanical enforcement, with their actual
 limitations exposed. The CI checks implement parts of that harness.
 Constitutional CI and the release gate have unfinished requirements.
-<a href="#history-14">History</a> links to them.</p>
+<a href="#history-15">History</a> links to them.</p>
 <p>Pre-v1 proof maturity permits the truthful disclosure of incomplete coverage.
 It never permits any of these: withdrawing an admitted guarantee, treating a
 failed check as successful, or advertising an unproved scope as
@@ -15814,7 +16137,7 @@ record. An unresolved constitutional case that existing interpretations do not
 cover requires the concrete human judgment. Ordinary implementation within
 existing interpretations is maintenance.
 No design document gains constitutional authority by completing this checklist.</p>
-<h2 id="history-14"><a class="header" href="#history-14">History</a></h2>
+<h2 id="history-15"><a class="header" href="#history-15">History</a></h2>
 <ul>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/254">Issue #254</a> specified this
 principle.</li>
@@ -16130,7 +16453,7 @@ section on a mode lists the theorems under the label “Proof scope” and the
 open obligations under the label “Not established”.</p>
 <p>The chapter is subordinate to three documents: the
 <a href="#authority-and-constitutional-obligations">authority hierarchy</a>, the adopted single-verifier decision that
-<a href="#history-15">History</a> cites, and repository <code>TRUSTBOUNDARY.md</code>. It does not
+<a href="#history-16">History</a> cites, and repository <code>TRUSTBOUNDARY.md</code>. It does not
 discharge a constitutional obligation or widen an existing theorem. Source
 paths identify files in the
 <a href="https://github.com/MGYamada/Qleisli">Qleisli repository</a>.</p>
@@ -17381,7 +17704,7 @@ bindings and supported helper calls.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> One retained development regression, for two-qubit
 general composition, has an explicit exception for preparation work.
-<a href="#history-15">History</a> cites it. The regression runs two steps separately:
+<a href="#history-16">History</a> cites it. The regression runs two steps separately:
 source preparation, which accepts nothing, and the unchanged whole-body
 action under the normal budget. It reports aggregate work and independently
 checks all sixteen exact I4 entries. It issues no handle and is not one
@@ -17830,7 +18153,7 @@ production namespace or supply alternative source acceptance.</li>
 <li>Edition 2026 identifies the constitutional regime. Source, API and protocol
 compatibility is versioned separately.</li>
 </ul>
-<h2 id="status-and-limits-16"><a class="header" href="#status-and-limits-16">Status and limits</a></h2>
+<h2 id="status-and-limits-17"><a class="header" href="#status-and-limits-17">Status and limits</a></h2>
 <h3 id="publication-and-proof-are-separate"><a class="header" href="#publication-and-proof-are-separate">Publication and proof are separate</a></h3>
 <ul>
 <li>Five things are distinct evidence: the unification of the implementation,
@@ -18256,7 +18579,7 @@ The entry retains the request hash, obligation, and outcome or diagnostic ID.
 Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.</p>
-<h2 id="history-15"><a class="header" href="#history-15">History</a></h2>
+<h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
 <ul>
 <li>The <a href="https://github.com/MGYamada/Qleisli/issues/622">0.3.0 stable cutover</a>
 converged native dispatch. <a href="https://github.com/MGYamada/Qleisli/issues/625">Raw emitter convergence</a>
@@ -18531,7 +18854,7 @@ specific boundaries.</p>
 <code>interchange::native::qmatch::tests</code>. The third also uses the production
 locator decoder tests and the <code>source_evidence_diagnostics</code> integration
 suite. All three routes retain the existing native mode’s acceptance check.</p>
-<h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
+<h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/628">Stage 1</a> and the
 <a href="https://github.com/MGYamada/Qleisli/issues/627">nine-stage decision</a> define
 this contract. The logical-width work is tracked in
@@ -18610,7 +18933,7 @@ hierarchy payload keeps its original bridge encoding. The envelope does not
 change how these inner payloads are checked: the existing definitions check
 them.</p>
 <p>The mode <code>--openqasm-placement-check</code> is the exception. It reads a packet
-that nests the envelope. <a href="#status-and-limits-17">Status and limits</a> lists that
+that nests the envelope. <a href="#status-and-limits-18">Status and limits</a> lists that
 packet.</p>
 <p>An alias index proposes an entry of the original evidence table for one piece
 of function evidence that a caller retains.
@@ -18688,7 +19011,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-evidence-v2</code></a></td></tr>
 <tr><td><code>--engineering-openqasm-check</code></td><td>1</td><td><a href="#the-engineering-openqasm-view"><code>engineering-openqasm</code></a></td></tr>
 <tr><td><code>--qmatch-source-check</code></td><td>1</td><td><a href="#the-named-arm-qmatch-component-view-version-4"><code>finite-source-qmatch-context-v4</code></a></td></tr>
-<tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits-17">Status and limits</a></td></tr>
+<tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits-18">Status and limits</a></td></tr>
 <tr><td><code>--readout-check</code>, <code>--preparation-check</code></td><td>0</td><td>None</td></tr>
 <tr><td><code>--coefficient-check</code></td><td>0</td><td>None; see <a href="#scalar-coefficient-check">Scalar coefficient check</a></td></tr>
 </tbody>
@@ -19756,7 +20079,7 @@ position of each source event and the sites of the selections.</p>
 <p>The internal mode <code>--qmatch-source-check</code> reads a strict internal
 <code>qleisli.qmatch-request</code> version 4 with profile
 <code>finite-source-qmatch-context-v4</code>. This section specifies version 4 only.
-<a href="#status-and-limits-17">Status and limits</a> lists version 5 among the formats
+<a href="#status-and-limits-18">Status and limits</a> lists version 5 among the formats
 that this chapter does not specify.</p>
 <h3 id="the-version-4-request"><a class="header" href="#the-version-4-request">The version-4 request</a></h3>
 <p>The request has exactly these keys: <code>format</code>, <code>version</code>, <code>profile</code>, <code>source</code>,
@@ -19916,7 +20239,7 @@ result, encodes it and compares exact byte arrays inside Lean. It
 distinguishes <code>invalidView</code>, packet errors, native checker errors, encoding
 failures and <code>decodedView</code>.</p>
 </blockquote>
-<h2 id="status-and-limits-17"><a class="header" href="#status-and-limits-17">Status and limits</a></h2>
+<h2 id="status-and-limits-18"><a class="header" href="#status-and-limits-18">Status and limits</a></h2>
 <h3 id="limits-2"><a class="header" href="#limits-2">Limits</a></h3>
 <p>This table collects the limits that the sections above state.</p>
 <div class="table-wrapper">
@@ -20161,7 +20484,7 @@ guarantee admission, full QS/PR/RS/EXACT discharge or release approval.</li>
 constitutional proof.</li>
 <li>This wire contract is not a release or a broader proof claim.</li>
 </ul>
-<h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
+<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
 <ul>
 <li>This chapter is the implementation contract for
 <a href="https://github.com/MGYamada/Qleisli/issues/362">#362</a>.</li>
@@ -20207,7 +20530,7 @@ fixed capacities. This chapter names two of them. The <strong>finite adapter</st
 lowers a program to finite Raw IR. The <strong>selected adapter</strong> prepares a
 selected entry concretely for the ordinary Raw gate or a dedicated hierarchy
 gate. The capacities and the supported forms of an adapter are its
-<strong>concrete profile</strong>. <a href="#status-and-limits-18">Status and limits</a> gives both
+<strong>concrete profile</strong>. <a href="#status-and-limits-19">Status and limits</a> gives both
 profiles.</p>
 <h2 id="meaning-spelling-and-implementation"><a class="header" href="#meaning-spelling-and-implementation">Meaning, spelling and implementation</a></h2>
 <p>An operation has a meaning, a spelling in source and an implementation. This
@@ -20403,7 +20726,7 @@ arguments <code>j</code> and <code>k</code> are exact dyadic arguments.</p>
 <ul>
 <li>The argument must have type <code>Q&lt;Bit&gt;</code> (<code>type</code>).</li>
 <li>The static arguments must pass the coefficient and profile checks of the
-concrete adapter. <a href="#status-and-limits-18">Status and limits</a> gives them.</li>
+concrete adapter. <a href="#status-and-limits-19">Status and limits</a> gives them.</li>
 <li><code>phase</code> is a relative phase on a Bit. It is distinct from a scalar.</li>
 </ul>
 <p>Project <code>check</code> and <code>run</code> use the finite Raw phase profile, which admits
@@ -21069,7 +21392,7 @@ the refusal checks of the retired foundation paths,
 <code>unit_has_scalar_phase_and_a_distinct_owned_type</code> and
 <code>tensor_proofs_keep_low_order_axes_and_allow_a_correlated_reference</code>.</li>
 </ul>
-<h2 id="status-and-limits-18"><a class="header" href="#status-and-limits-18">Status and limits</a></h2>
+<h2 id="status-and-limits-19"><a class="header" href="#status-and-limits-19">Status and limits</a></h2>
 <p>The common checker types all 13 identities. Each concrete profile has its own
 capacities, and the table gives them. A code in the table is the code that
 the adapter reports.</p>
@@ -21137,7 +21460,7 @@ status of the constitutional obligations.</p>
 of the finite adapter, and <code>src/frontend/specialize/elaborate.rs</code> enforces
 the bounds of the selected adapter.</p>
 </blockquote>
-<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
+<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
 <ul>
 <li>Release <code>0.3.0-beta</code> is the release that this chapter describes.</li>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/369">#369</a> and
@@ -21594,7 +21917,7 @@ applicable rule and its history.</p>
 <a href="https://github.com/MGYamada/Qleisli/blob/main/governance/README.md">constitutional record procedure</a>.
 It records the responsible human decision and the applicable proof or
 evidence under the authority of the Constitution.</p>
-<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
+<h2 id="history-20"><a class="header" href="#history-20">History</a></h2>
 <p>This policy supersedes the v0.2.3 wording about Issues and Discussions.
 The <a href="https://github.com/MGYamada/Qleisli/blob/fe8f326af9f4ede8189c5cc60e91a5dbdc388f5e/CHANGELOG.md#L3566-L3567">v0.2.3 changelog</a>
 records the earlier wording. The <a href="https://github.com/MGYamada/Qleisli/issues/492">legislation ledger issue</a>
@@ -21617,7 +21940,7 @@ categorical semantics is a separate technical claim that must be specified
 and justified independently under the <a href="#authority-and-constitutional-obligations">authority hierarchy</a>.
 The name itself changes no language acceptance rule or proof obligation.</p>
 <p><strong>The Q changes the world, not the pronunciation.</strong></p>
-<h2 id="history-20"><a class="header" href="#history-20">History</a></h2>
+<h2 id="history-21"><a class="header" href="#history-21">History</a></h2>
 <ul>
 <li>This wording follows the decision in
 <a href="https://github.com/MGYamada/Qleisli/issues/234">Issue #234</a> for Qleisli
