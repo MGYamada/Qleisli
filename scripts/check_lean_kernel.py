@@ -13,7 +13,7 @@ import re
 import sys
 import tomllib
 
-from check_docs import lean_imports
+from check_docs import LEAN_NAME, lean_imports
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +33,8 @@ FORBIDDEN = {
     "builtin_initialize", "run_elab", "run_meta",
 }
 TOKEN = re.compile(r"[^\W\d][\w'.]*", re.UNICODE)
+RAW_START = re.compile(r'r(#*)"')
+CHAR_LITERAL = re.compile(r"'(?:\\(?:x[\da-fA-F]{2}|u[\da-fA-F]{4}|.)|[^'\\])'", re.DOTALL)
 
 
 def lake_config_errors(package: Path) -> list[str]:
@@ -74,8 +76,24 @@ def lean_code(text: str) -> str:
             if result[index] != "\n":
                 result[index] = " "
 
+    # Each interpolated string alternates between its literal text (depth 0)
+    # and a Lean expression (positive brace depth). Expressions can contain
+    # other interpolations. Keep even literal text visible to token policy.
+    interpolations = []
+    previous = ""
     index = 0
     while index < len(text):
+        if interpolations and not interpolations[-1]:
+            char = text[index]
+            if char == '"':
+                interpolations.pop()
+            elif char == "{":
+                interpolations[-1] = 1
+            index += 2 if char == "\\" else 1
+            continue
+        if text[index].isspace():
+            index += 1
+            continue
         start = index
         if text.startswith("--", index):
             end = text.find("\n", index)
@@ -94,20 +112,24 @@ def lean_code(text: str) -> str:
                     index += 1
             if depth:
                 raise ValueError("unterminated block comment")
-        elif raw := re.match(r'r(#+)?"', text[index:]):
-            terminator = '"' + (raw[1] or "")
-            end = text.find(terminator, index + len(raw[0]))
+        elif raw := RAW_START.match(text, index):
+            terminator = '"' + raw[1]
+            end = text.find(terminator, raw.end())
             if end < 0:
                 raise ValueError("unterminated raw string")
             index = end + len(terminator)
-        elif text[index] == '"' and index > 0 and text[index - 1] == "!":
-            # Keep the whole interpolated body visible to token policy. This
-            # can conservatively reject forbidden words in its literal text.
-            index += 1
-            while index < len(text) and text[index] != '"':
-                index += 2 if text[index] == "\\" else 1
-            if index >= len(text):
-                raise ValueError("unterminated interpolated string")
+            previous = ""
+        elif name := LEAN_NAME.match(text, index):
+            # Consume primes, final 'r' and «quoted» components as part of
+            # the identifier before looking for a new literal or comment.
+            previous = name[0]
+            index = name.end()
+            continue
+        elif text[index] == "«":
+            raise ValueError("unterminated identifier escape")
+        elif text[index] == '"' and (previous.endswith("!") or previous == "dbg_trace"):
+            interpolations.append(0)
+            previous = ""
             index += 1
             continue
         elif text[index] == '"':
@@ -117,13 +139,19 @@ def lean_code(text: str) -> str:
             if index >= len(text):
                 raise ValueError("unterminated string")
             index += 1
-        elif text[index] == "'" and (
-                match := re.match(r"'(?:\\.|[^'\\])'", text[index:], re.DOTALL)):
-            index += len(match[0])
+            previous = ""
+        elif text[index] == "'" and (match := CHAR_LITERAL.match(text, index)):
+            index = match.end()
+            previous = ""
         else:
+            if interpolations and text[index] in "{}":
+                interpolations[-1] += 1 if text[index] == "{" else -1
+            previous = text[index]
             index += 1
             continue
         mask(start, index)
+    if interpolations:
+        raise ValueError("unterminated interpolated string")
     return "".join(result)
 
 

@@ -8,7 +8,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 from check_docs import check_source_doc_references, check_python_readme_version, check_agents_budget, check_corpus_overview, check_lean, check_links, check_release_doc_links, check_project_metadata, check_docs_layout, check_retired_doc_links, markdown_anchors, markdown_paths
-from check_docs import check_project_attribution
+from check_docs import check_project_attribution, lean_imports
 
 
 class DocumentationReferences(unittest.TestCase):
@@ -509,9 +509,27 @@ public meta import Qleisli.Fourth
                     "Lean module absent from root import/audit: Qleisli.Hidden"
                 ])
 
-    def test_lean_unsupported_quoted_names_cannot_supply_a_module_prefix(self):
+    def test_lean_quoted_components_keep_the_rest_of_the_header(self):
+        source = """module
+public meta import «Qleisli».A
+import all Qleisli.«B».Leaf
+import«all»
+import «a /- -- b»
+import Qleisli.C
+"""
+        self.assertEqual(lean_imports(source), [
+            "Qleisli.A", "Qleisli.B.Leaf", "all", "a /- -- b", "Qleisli.C",
+        ])
+
+    def test_lean_quoted_names_cannot_supply_a_module_prefix(self):
         self.write("lean/Qleisli/Prefix.lean", "")
-        for name in ["Qleisli.Prefix.«Quoted»", "«Qleisli.Prefix»"]:
+        self.write("lean/Qleisli.lean", "import Qleisli.Prefix.«Quoted»\n")
+        errors, _ = check_lean(self.root)
+        self.assertEqual(errors, [
+            "missing Lean module: Qleisli.Prefix.Quoted",
+            "Lean module absent from root import/audit: Qleisli.Prefix",
+        ])
+        for name in ["Qleisli.Prefix.«Unclosed", "«Qleisli.Prefix»"]:
             with self.subTest(name=name):
                 self.write("lean/Qleisli.lean", f"import {name}\n")
                 errors, _ = check_lean(self.root)

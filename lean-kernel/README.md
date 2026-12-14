@@ -134,7 +134,8 @@ The layout/request envelopes are `qleisli.layout` and `qleisli.layout-request`
 version 1/profile `typed-layout-v1`. Exact prefix type trees, ordered axes,
 owner/axis maps and their artifact inverses retain zero-width owners. The pure
 checker bounds each interface to 64 owners/16 axes, each type to 128 atoms,
-32 tuple levels and Bits width 8, and combined type atoms to 512. Work is charged
+32 tuple levels and a total width of 16 bits, and combined type atoms to 512.
+A single `Bits` atom can occupy all 16 axes. Work is charged
 conservatively before validation, with a 2,000,000-unit ceiling. Layout DAGs
 use `qleisli.layout-dag 1 typed-layout-dag-v1`, cap 256 definitions, 4,096 visits
 and depth 64, and bind both call adapters and actual composition order. The

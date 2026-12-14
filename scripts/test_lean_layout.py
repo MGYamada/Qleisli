@@ -235,6 +235,10 @@ class LayoutTests(unittest.TestCase):
         self.invoke(good, accepted=False, code="limit", stage="artifact")
 
     def test_sixteen_axes_and_capacity_without_dense_matrices(self):
+        boundary = self.invoke(layout(["Bits16"]))
+        self.assertEqual(boundary["stats"]["axes"], 16)
+        self.assertEqual(boundary["stats"]["type_atoms"], 2)
+        self.invoke(layout(["Bits17"]), accepted=False, code="limit", stage="artifact")
         for n, m in [(1, 3), (2, 4), (8, 8), (13, 3)]:
             value = layout([f"Bits{n}", f"Bits{m}"], [1, 0],
                            list(range(n, n + m)) + list(range(n)))

@@ -4478,10 +4478,11 @@ theorem checkedNormalize_idempotent (raw : List Term) (result : Scalar)
 namespace Wide
 
 /-! Wide phase-numerator transport over the production scalar types (#823).
-This block is additive: it changes no earlier declaration and no earlier declaration sees
-it. No checker route calls it until a later #823 change wires it, except for the
-term-equality instances below, which `CoefficientParadigm.checkInclusion` already used
-before they moved here. Only the phase-numerator reader is width-specific: the framing,
+R∞ admission (tag 1) calls `decodeWideBytes`. Phase computation (tag 3)
+recomputes the phase with `checkedPhase` and decodes the proposed value with
+`decodeWideBytes`. R∞ control products use `checkedMul`. Both operations
+validate the resulting terms with `checkedTerms`.
+Only the phase-numerator reader is width-specific. The framing,
 the other three field readers and the row validation are the word decoder's own
 definitions, and the row reader and fold are parameterized copies that equal the word
 ones by `rfl` at `unsigned`. -/
