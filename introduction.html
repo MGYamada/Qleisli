@@ -37,10 +37,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-161b98b7.js";
+            window.path_to_searchindex_js = "searchindex-1227ab5e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-566df6b9.js"></script>
+        <script src="toc-c15ffe03.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -201,7 +201,7 @@ checks the proposal before anything runs. A program you write and a program
 a tool generates pass through the same checks.</li>
 </ul>
 <h2 id="how-to-use-this-book"><a class="header" href="#how-to-use-this-book">How to use this book</a></h2>
-<p><strong>Beginner</strong> is a course of nine lessons. If you can read a function
+<p><strong>Beginner</strong> starts with nine lessons. If you can read a function
 and use a terminal, start with <a href="learn/first-qubit.html">Measuring your first qubit</a>.
 You’ll meet the quantum operations as you use them. Each lesson tells you
 which file to open, asks you to predict a result, and lets you run the
@@ -224,9 +224,51 @@ program to check.</p>
 </tbody>
 </table>
 </div>
-<p><strong>Intermediate</strong> applies that material to
-<a href="learn/shor.html">Shor’s algorithm</a>. You start with a controlled gate, run
-order finding, and recover factors from a measured word.</p>
+<p>The last three <strong>Beginner</strong> lessons prepare you for the Fourier
+transform. Keep the practice directory you used above.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="learn/registers.html">Choosing qubits in a register</a></td><td>Make a Bell pair by selecting two axes of one register</td></tr>
+<tr><td><a href="learn/static-loops.html">Repeating a gate across a register</a></td><td>Pass a register through a loop to entangle three qubits</td></tr>
+<tr><td><a href="learn/phase.html">Making a phase visible</a></td><td>Use interference to see the effect of a controlled rotation</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Intermediate</strong> has eight lessons. The first four show how a
+measurement can reveal a repeating pattern and help us find factors.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="learn/qft.html">Building the quantum Fourier transform</a></td><td>Encode a number in phases and recover it with the inverse transform</td></tr>
+<tr><td><a href="learn/qpe.html">Reading an angle with phase estimation</a></td><td>Turn controlled applications of a gate into a two-bit estimate</td></tr>
+<tr><td><a href="learn/shor.html">Factoring 15 with Shor’s algorithm</a></td><td>Read the measured bits, check a period by hand and recover 3 and 5</td></tr>
+<tr><td><a href="learn/shor21.html">Factoring 21 with Shor’s algorithm</a></td><td>Pass a reading between programs and decide when to measure again</td></tr>
+</tbody>
+</table>
+</div>
+<p>The next four connect phase estimation to the Grover search you built
+in Beginner. How can measuring a rotation tell us how many inputs
+match a rule, or how often a circuit will succeed?</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="learn/precision.html">When the phase falls between two values</a></td><td>Compare taking more shots with adding a control</td></tr>
+<tr><td><a href="learn/amplification.html">Amplitude amplification</a></td><td>See why a second Grover step can undo the gain from the first</td></tr>
+<tr><td><a href="learn/counting.html">Quantum counting</a></td><td>Estimate how many pairs open a lock and spot a misleading reading</td></tr>
+<tr><td><a href="learn/amplitude-estimation.html">Quantum amplitude estimation</a></td><td>Estimate the probability of 1 and check it with a direct measurement</td></tr>
+</tbody>
+</table>
+</div>
 <p>Use <strong>Reference</strong> whenever you need a language rule, an API, or an
 explanation of the implementation.
 <a href="architecture/system.html">System architecture</a> names the parts.

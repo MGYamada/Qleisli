@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-161b98b7.js";
+            window.path_to_searchindex_js = "searchindex-1227ab5e.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-566df6b9.js"></script>
+        <script src="toc-c15ffe03.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -202,7 +202,7 @@ checks the proposal before anything runs. A program you write and a program
 a tool generates pass through the same checks.</li>
 </ul>
 <h2 id="how-to-use-this-book"><a class="header" href="#how-to-use-this-book">How to use this book</a></h2>
-<p><strong>Beginner</strong> is a course of nine lessons. If you can read a function
+<p><strong>Beginner</strong> starts with nine lessons. If you can read a function
 and use a terminal, start with <a href="#measuring-your-first-qubit">Measuring your first qubit</a>.
 You’ll meet the quantum operations as you use them. Each lesson tells you
 which file to open, asks you to predict a result, and lets you run the
@@ -225,9 +225,51 @@ program to check.</p>
 </tbody>
 </table>
 </div>
-<p><strong>Intermediate</strong> applies that material to
-<a href="#shors-algorithm-in-qleisli">Shor’s algorithm</a>. You start with a controlled gate, run
-order finding, and recover factors from a measured word.</p>
+<p>The last three <strong>Beginner</strong> lessons prepare you for the Fourier
+transform. Keep the practice directory you used above.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="#choosing-qubits-in-a-register">Choosing qubits in a register</a></td><td>Make a Bell pair by selecting two axes of one register</td></tr>
+<tr><td><a href="#repeating-a-gate-across-a-register">Repeating a gate across a register</a></td><td>Pass a register through a loop to entangle three qubits</td></tr>
+<tr><td><a href="#making-a-phase-visible">Making a phase visible</a></td><td>Use interference to see the effect of a controlled rotation</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Intermediate</strong> has eight lessons. The first four show how a
+measurement can reveal a repeating pattern and help us find factors.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="#building-the-quantum-fourier-transform">Building the quantum Fourier transform</a></td><td>Encode a number in phases and recover it with the inverse transform</td></tr>
+<tr><td><a href="#reading-an-angle-with-phase-estimation">Reading an angle with phase estimation</a></td><td>Turn controlled applications of a gate into a two-bit estimate</td></tr>
+<tr><td><a href="#factoring-15-with-shors-algorithm">Factoring 15 with Shor’s algorithm</a></td><td>Read the measured bits, check a period by hand and recover 3 and 5</td></tr>
+<tr><td><a href="#factoring-21-with-shors-algorithm">Factoring 21 with Shor’s algorithm</a></td><td>Pass a reading between programs and decide when to measure again</td></tr>
+</tbody>
+</table>
+</div>
+<p>The next four connect phase estimation to the Grover search you built
+in Beginner. How can measuring a rotation tell us how many inputs
+match a rule, or how often a circuit will succeed?</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="#when-the-phase-falls-between-two-values">When the phase falls between two values</a></td><td>Compare taking more shots with adding a control</td></tr>
+<tr><td><a href="#amplitude-amplification">Amplitude amplification</a></td><td>See why a second Grover step can undo the gain from the first</td></tr>
+<tr><td><a href="#quantum-counting">Quantum counting</a></td><td>Estimate how many pairs open a lock and spot a misleading reading</td></tr>
+<tr><td><a href="#quantum-amplitude-estimation">Quantum amplitude estimation</a></td><td>Estimate the probability of 1 and check it with a direct measurement</td></tr>
+</tbody>
+</table>
+</div>
 <p>Use <strong>Reference</strong> whenever you need a language rule, an API, or an
 explanation of the implementation.
 <a href="#system-architecture">System architecture</a> names the parts.
@@ -1255,140 +1297,1622 @@ every command and option.</p>
 which it did not.</li>
 <li>Nothing proves that the checked form matches what you wrote.</li>
 </ul>
-<p>Why is the system built this way? The next part of the book answers by
-following a project through it. Start with
+<p>To see why the system works this way, follow a project through
 <a href="#system-architecture">System architecture</a>.</p>
+<p>To prepare for the Fourier transform, go back to the Bell pair. Can
+you get the same two outcomes while keeping both qubits in one
+register? Next, <a href="#choosing-qubits-in-a-register">choose qubits in a register</a>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="shors-algorithm-in-qleisli"><a class="header" href="#shors-algorithm-in-qleisli">Shor’s algorithm in Qleisli</a></h1>
-<p>Build a controlled operation, measure an order-finding register, and use the
-result to split a small composite number. The examples use the owners and
-measurement results from <a href="#measuring-your-first-qubit">Measuring your first qubit</a> and
-<a href="#building-a-bell-pair">Building a Bell pair</a>. The mathematical reference is
-Mathpedia’s <a href="https://math.jp/glossaries/vjKm1cbhjie1hz8OwN32">Shorのアルゴリズム (Shor’s algorithm)</a>.
-It derives the circuit, explains the continued-fraction step and analyzes the
-probability of success.</p>
-<h2 id="control-a-work-qubit"><a class="header" href="#control-a-work-qubit">Control a work qubit</a></h2>
-<p>Create a <code>controlled-x</code> directory and give it this <code>Qlirgo.toml</code>.</p>
-<pre><code class="language-toml">schema-version = 2
-
-[qrate]
-edition = "2026"
+<h1 id="choosing-qubits-in-a-register"><a class="header" href="#choosing-qubits-in-a-register">Choosing qubits in a register</a></h1>
+<p>In <a href="#building-a-bell-pair">Building a Bell pair</a>, two measurements always agreed.
+Can we get the same result if one name holds both qubits? We’ll put the
+qubits in a <strong>register</strong>, a collection of qubits with numbered positions.
+Each position is an <strong>axis</strong>. We’ll use the same numbers to read the
+answers in Shor’s algorithm.</p>
+<h2 id="start-with-two-separate-owners"><a class="header" href="#start-with-two-separate-owners">Start with two separate owners</a></h2>
+<p>From the <a href="#prepare-and-measure">practice directory</a>, make a
+project for these experiments. Keep <code>bit-lab</code> and <code>bell-lab</code> as they are.</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons"
+mkdir -p register-lab
+cp bit-lab/Qlirgo.toml register-lab/
 </code></pre>
-<p>Save this program as <code>controlled-x/main.qli</code>.</p>
-<pre><code class="language-qli">use std::gate::x;
-use std::state::init0;
+<p>Save the original Bell circuit in <code>register-lab/main.qli</code>.</p>
+<pre><code class="language-qli">observe fn main() -&gt; (Bit, Bit) {
+    let (a, b) = cnot(h(init0()), init0());
+    (measure_z(a), measure_z(b))
+}
+</code></pre>
+<p>Which pairs should be absent from the distribution?</p>
+<pre><code class="language-sh">qleisli check register-lab
+qleisli run register-lab
+</code></pre>
+<p>Only <code>00</code> and <code>11</code> occur, each with probability ½. The first qubit
+controls a flip of the second. Keep that result for comparison.</p>
+<h2 id="give-the-qubits-positions"><a class="header" href="#give-the-qubits-positions">Give the qubits positions</a></h2>
+<p>First leave out the flip. Replace <code>register-lab/main.qli</code> with this file.</p>
+<pre><code class="language-qli">use std::structure::{empty, consume_empty};
 
 observe fn main() -&gt; (Bit, Bit) {
+    let reg = put_bit[1, 0](init0(), empty());
+    let reg = put_bit[2, 1](init0(), reg);
+    h(excl reg[0]);
+    let (a, reg) = take_bit[2, 0](reg);
+    let (b, rest) = take_bit[1, 0](reg);
+    consume_empty(rest);
+    (measure_z(a), measure_z(b))
+}
+</code></pre>
+<p>Read the middle line first. <code>h(excl reg[0]);</code> applies H to axis 0.
+<code>excl</code> gives the gate exclusive access to that position for this call.
+The updated qubit stays in <code>reg</code>. Can the second measurement ever be 1?</p>
+<p>Run the same two commands. You should see <code>00</code> and <code>10</code>, each with
+probability ½. We return axis 0 first, so the <strong>left</strong> digit changes.
+Axis 1 always gives zero.</p>
+<p>Here is how the lines around the gate keep track of the register.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>What comes back</th></tr>
+</thead>
+<tbody>
+<tr><td><code>empty()</code></td><td>A register with zero qubits</td></tr>
+<tr><td><code>put_bit[1, 0]</code></td><td>A register of width 1 with the supplied qubit at axis 0</td></tr>
+<tr><td><code>put_bit[2, 1]</code></td><td>A register of width 2 with the next qubit at axis 1</td></tr>
+<tr><td><code>take_bit[2, 0]</code></td><td>The qubit at axis 0 and the other qubit in a register of width 1</td></tr>
+<tr><td><code>take_bit[1, 0]</code></td><td>The last qubit and an empty register</td></tr>
+</tbody>
+</table>
+</div>
+<p>The first number is the width of the larger register. The second is
+the position to insert or remove. After removing axis 0, the old axis 1
+moves down to 0. That’s why both removals use index 0.
+<code>consume_empty(rest)</code> finishes the empty owner.</p>
+<p>The register with two qubits has type <code>Q&lt;Bits&lt;2&gt;&gt;</code>. You can choose
+positions inside it while the checker tracks the whole owner.</p>
+<h2 id="put-the-flip-back"><a class="header" href="#put-the-flip-back">Put the flip back</a></h2>
+<p>Immediately after <code>h(excl reg[0]);</code> insert this line.</p>
+<pre><code class="language-qli">    cnot(ctrl reg[0], excl reg[1]);
+</code></pre>
+<p>Predict which of the two outcomes changes. Check and run again.</p>
+<pre><code class="language-sh">qleisli check register-lab
+qleisli run register-lab
+</code></pre>
+<p>The <code>00</code> component stays put. The <code>10</code> component becomes <code>11</code>.
+That gives the same two probabilities as the original Bell circuit.</p>
+<p><code>ctrl</code> uses the first axis as a quantum control. It does not read a
+classical bit or measure that axis. The second axis can flip, so the
+call takes exclusive access to it. The two positions must be distinct.
+After the call you can use <code>reg</code> again, even when its qubits are entangled.</p>
+<p>Keep the file with the flip in place. Next, <a href="#repeating-a-gate-across-a-register">extend the correlation to
+three qubits</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="repeating-a-gate-across-a-register"><a class="header" href="#repeating-a-gate-across-a-register">Repeating a gate across a register</a></h1>
+<p>How many different answers can three measurements give if each qubit
+controls a flip of its neighbour? Start with the two gates from
+<a href="#choosing-qubits-in-a-register">Choosing qubits in a register</a>, then follow the state
+through one more gate. We’ll use a loop to describe the repeating part.</p>
+<h2 id="leave-one-qubit-alone"><a class="header" href="#leave-one-qubit-alone">Leave one qubit alone</a></h2>
+<p>Work in <code>$HOME/qleisli-lessons</code>. Make a separate project so that you can
+compare the two circuits.</p>
+<pre><code class="language-sh">mkdir -p chain-lab
+cp register-lab/Qlirgo.toml chain-lab/
+</code></pre>
+<p>Save this as <code>chain-lab/main.qli</code>. Look for the extra insertion and
+removal. The circuit between them acts on just two axes.</p>
+<pre><code class="language-qli">use std::structure::{empty, consume_empty};
+
+observe fn main() -&gt; ((Bit, Bit), Bit) {
+    let reg = put_bit[1, 0](init0(), empty());
+    let reg = put_bit[2, 1](init0(), reg);
+    let reg = put_bit[3, 2](init0(), reg);
+    h(excl reg[0]);
+    cnot(ctrl reg[0], excl reg[1]);
+    let (a, reg) = take_bit[3, 0](reg);
+    let (b, reg) = take_bit[2, 0](reg);
+    let (c, rest) = take_bit[1, 0](reg);
+    consume_empty(rest);
+    ((measure_z(a), measure_z(b)), measure_z(c))
+}
+</code></pre>
+<p>The result groups the first two measurements into a pair, then pairs
+that with the third. Which digit should always be zero?</p>
+<pre><code class="language-sh">qleisli check chain-lab
+qleisli run chain-lab
+</code></pre>
+<p>You get <code>000</code> and <code>110</code> with equal probability. Axis 2 has yet to take
+part in a gate.</p>
+<h2 id="pass-the-control-along"><a class="header" href="#pass-the-control-along">Pass the control along</a></h2>
+<p>After the <code>cnot</code> line add <code>cnot(ctrl reg[1], excl reg[2]);</code>. For each
+row in the previous run, look at its middle digit. What happens to the
+last digit? Check and run again.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Before the extra gate</th><th>Control on axis 1</th><th>After the extra gate</th></tr>
+</thead>
+<tbody>
+<tr><td><code>000</code></td><td>0</td><td><code>000</code></td></tr>
+<tr><td><code>110</code></td><td>1</td><td><code>111</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Both outcomes have probability ½. Before measurement, the superposition
+of these two components with equal positive amplitudes is a three-qubit
+<strong>GHZ state</strong>. The gates kept the components coherent. No intermediate
+measurement chose a row.</p>
+<h2 id="replace-the-two-calls-with-a-loop"><a class="header" href="#replace-the-two-calls-with-a-loop">Replace the two calls with a loop</a></h2>
+<p>Keep H and the readout. Replace just the two <code>cnot</code> lines with this block.</p>
+<pre><code class="language-qli">    let reg = qfor static i in 0..2 carry reg = reg {
+        cnot(ctrl reg[i], excl reg[i + 1]);
+        yield reg;
+    };
+</code></pre>
+<p>A <code>qfor static</code> loop uses a range known when the program is checked.
+The upper limit is excluded. Fill in the two axis numbers for each
+iteration before you run it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>i</code></th><th>Control <code>i</code></th><th>Target <code>i + 1</code></th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>1</td></tr>
+<tr><td>1</td><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+</div>
+<p>In <code>carry reg = reg</code> the right side supplies the initial register.
+The left side names the owner inside one iteration. Each <code>yield reg;</code>
+passes the updated register to the next iteration. The outer <code>let reg</code>
+receives the last one. There’s one register throughout.</p>
+<pre><code class="language-sh">qleisli check chain-lab
+qleisli run chain-lab
+</code></pre>
+<p>You should recover <code>000</code> and <code>111</code>. Change only <code>0..2</code> to <code>0..1</code>.
+Which gate disappears? Verify that <code>110</code> returns in place of <code>111</code>.
+Restore <code>0..2</code> for later use.</p>
+<p>In the Fourier circuit we’ll repeat gates with different amounts of
+rotation. First, <a href="#making-a-phase-visible">make a phase change visible</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="making-a-phase-visible"><a class="header" href="#making-a-phase-visible">Making a phase visible</a></h1>
+<p>In <a href="#mark-one-candidate">Searching four inputs</a> a gate changed a
+sign, but all four probabilities stayed the same. How could we tell that
+the gate did anything? Let’s try it with just one qubit. The circuit
+will also give us the controlled rotations for the Fourier transform.</p>
+<h2 id="change-a-sign"><a class="header" href="#change-a-sign">Change a sign</a></h2>
+<p>From <code>$HOME/qleisli-lessons</code>, create a project.</p>
+<pre><code class="language-sh">mkdir -p phase-lab
+cp bit-lab/Qlirgo.toml phase-lab/
+</code></pre>
+<p>Save this in <code>phase-lab/main.qli</code>.</p>
+<pre><code class="language-qli">observe fn main() -&gt; Bit {
+    let q = h(init0());
+    let q = phase[1, 1](q);
+    measure_z(q)
+}
+</code></pre>
+<p>H gives the components for 0 and 1 equal positive amplitudes. Think of
+each amplitude as an arrow. Its length determines the probability, and
+its angle is its <strong>phase</strong>. The gate <code>phase[1, 1]</code> turns just the arrow
+for 1 by half a turn. It points in the opposite direction. Which
+probability changes?</p>
+<pre><code class="language-sh">qleisli check phase-lab
+qleisli run phase-lab
+</code></pre>
+<p>Neither length changed. Both outcomes have probability ½. Remove the
+line containing <code>phase[1, 1]</code> and run again to check.</p>
+<h2 id="let-the-amplitudes-interfere"><a class="header" href="#let-the-amplitudes-interfere">Let the amplitudes interfere</a></h2>
+<p>With the phase line removed, change <code>measure_z(q)</code> to <code>measure_z(h(q))</code>.
+You have applied H twice. Predict the result from
+<a href="#change-the-preparation">the first lesson</a>, then check and
+run. You should get 0 every time.</p>
+<p>Put the half-turn line back between the two H gates. Run again.
+This time you get 1 every time. Why?</p>
+<p>The second H adds the two incoming amplitudes for its 0 output and
+subtracts them for its 1 output, with the same scale factor in both
+cases. Equal arrows cancel in the difference. Opposite arrows cancel in
+the sum. This is <strong>interference</strong>. It makes a relative phase visible in
+the probabilities.</p>
+<h2 id="choose-the-size-of-the-turn"><a class="header" href="#choose-the-size-of-the-turn">Choose the size of the turn</a></h2>
+<p>The rotation <code>R_k</code> adds 1/2ᵏ of a turn to the 1 component. Write it
+as <code>phase[1, k]</code>. The first number counts steps. The second tells us
+how many times to halve a full turn to get one step.</p>
+<p>Change only the second number, check and run after each change, and
+compare your prediction with the last column. Keep both H gates.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Between the H gates</th><th>Turn</th><th>Probability of 1</th></tr>
+</thead>
+<tbody>
+<tr><td>No gate</td><td>0</td><td>0</td></tr>
+<tr><td><code>phase[1, 1]</code></td><td>1/2</td><td>1</td></tr>
+<tr><td><code>phase[1, 2]</code></td><td>1/4</td><td>1/2</td></tr>
+<tr><td><code>phase[1, 3]</code></td><td>1/8</td><td>About 0.1464</td></tr>
+</tbody>
+</table>
+</div>
+<p>With a quarter turn the arrows are perpendicular. The sum and
+difference have the same length. With an eighth turn the arrows are
+closer together, so their difference is shorter.</p>
+<h2 id="use-a-qubit-to-choose-whether-to-turn"><a class="header" href="#use-a-qubit-to-choose-whether-to-turn">Use a qubit to choose whether to turn</a></h2>
+<p><a href="#move-the-function-into-a-module">Give the gates their own module</a>.
+Save this file as <code>phase-lab/turns.qli</code>.</p>
+<pre><code class="language-qli">unitary fn rk[const k: Nat](q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    phase[1, k](q)
+}
+
+pub unitary fn cphase[const k: Nat](control: Q&lt;Bit&gt;, target: Q&lt;Bit&gt;)
+        -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;) {
+    controlled(rk[k])(control, target)
+}
+</code></pre>
+<p><code>const k: Nat</code> says the caller chooses a natural number when the
+program is checked. <code>rk[2]</code> names the quarter turn. <code>controlled(rk[2])</code>
+performs it on the component where the control is 1. The public function
+<code>cphase</code> gives that two-qubit operation a name we can also call on axes
+of a register. Both owners come back, control first.</p>
+<p>Replace <code>phase-lab/main.qli</code> with the following. Which outcome should
+you get with the control set to zero?</p>
+<pre><code class="language-qli">use turns::cphase;
+
+observe fn main() -&gt; (Bit, Bit) {
+    let control = init0();
+    let target = h(init0());
+    let (control, target) = cphase[1](control, target);
+    (measure_z(control), measure_z(h(target)))
+}
+</code></pre>
+<pre><code class="language-sh">qleisli check phase-lab
+qleisli run phase-lab
+</code></pre>
+<p>The control selects no turn. The two H gates on the target cancel and
+you get <code>00</code>. Change the first line inside <code>main</code> to
+<code>let control = x(init0());</code>. Predict the second bit, then check and run.
+You get <code>11</code>. Leave the control at 1 and try <code>cphase[2]</code>. This time
+<code>10</code> and <code>11</code> are equally likely.</p>
+<p>Keep <code>turns.qli</code>. In <a href="#building-the-quantum-fourier-transform">the quantum Fourier transform</a> you will
+choose a different <code>k</code> for each distance between two axes.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="building-the-quantum-fourier-transform"><a class="header" href="#building-the-quantum-fourier-transform">Building the quantum Fourier transform</a></h1>
+<p>Suppose you send 1 or 2 into a circuit. In both cases you measure four
+equally likely answers. Has the circuit lost the input? We’ll recover
+it, then build the same kind of circuit on three qubits.</p>
+<p>The <strong>quantum Fourier transform</strong> (QFT) turns a basis label into a
+pattern of phases. As you move from one output label to the next, the
+phase advances by a fixed fraction of a turn. The input sets that
+fraction. The inverse QFT reads the pattern back.</p>
+<h2 id="start-with-one-qubit"><a class="header" href="#start-with-one-qubit">Start with one qubit</a></h2>
+<p>A one-qubit QFT is H. Use the <a href="#making-a-phase-visible">phase project</a> as a starting
+point. From your practice directory, make a copy of its manifest and
+the module defining <code>cphase</code>.</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons"
+mkdir -p qft-lab
+cp phase-lab/Qlirgo.toml phase-lab/turns.qli qft-lab/
+</code></pre>
+<p>Save this as <code>qft-lab/main.qli</code>.</p>
+<pre><code class="language-qli">observe fn main() -&gt; Bit {
+    let input = init0();
+    let output = h(input);
+    measure_z(output)
+}
+</code></pre>
+<p>Run once with input 0. Then change the first line inside <code>main</code> to
+<code>let input = x(init0());</code> and repeat. Can the two distributions tell
+you which input you used?</p>
+<pre><code class="language-sh">qleisli check qft-lab
+qleisli run qft-lab
+</code></pre>
+<p>Both runs give 0 and 1 with equal probability. For input 0 the two
+amplitudes point the same way. For input 1 they point in opposite
+directions, half a turn apart.</p>
+<p>With input 1, change the last expression to <code>measure_z(h(output))</code>.
+Predict the answer and run both commands again. You get 1 with
+probability one. H is its own inverse. The two gates must act in the
+same run, with no measurement between them.</p>
+<h2 id="give-four-outputs-different-phases"><a class="header" href="#give-four-outputs-different-phases">Give four outputs different phases</a></h2>
+<p>With two qubits, axis 0 has weight 1 and axis 1 has weight 2. We’ll
+call them <code>low</code> and <code>high</code>. The pair <code>(1, 0)</code> represents the number</p>
+<ol>
+<li>We want its four output amplitudes to advance by 1/4 turn at a time.</li>
+</ol>
+<p>Replace <code>qft-lab/main.qli</code> with this program.</p>
+<pre><code class="language-qli">use turns::cphase;
+use std::measurement::measure_z2;
+use std::structure::permute_axes;
+use std::transform::qft2;
+
+unitary fn forward2(pair: Q&lt;(Bit, Bit)&gt;) -&gt; Q&lt;(Bit, Bit)&gt; {
+    let (low, high) = split(pair);
+    let high = h(high);
+    let (low, high) = cphase[2](low, high);
+    let low = h(low);
+    permute_axes(join(low, high))
+}
+
+observe fn main() -&gt; (Bit, Bit) {
+    let input = join(x(init0()), init0());
+    let output = forward2(input);
+    measure_z2(output)
+}
+</code></pre>
+<p>Follow <code>forward2</code> on input 1. Keep the order of the two names in view.</p>
+<ol>
+<li>H on <code>high</code> gives two components with the same phase.</li>
+<li><code>low</code> is 1, so <code>cphase[2]</code> turns the component with <code>high</code> equal to 1
+by a quarter turn.</li>
+<li>H on <code>low</code> turns its input 1 into two components half a turn apart.</li>
+<li><code>permute_axes</code> exchanges the output positions. The quarter turn
+goes to the position of weight 1 and the half turn to weight 2.</li>
+</ol>
+<p>When both output bits are 1, add the two turns. Fill in the last row
+before checking the table.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Output label</th><th>Printed pair, low first</th><th>Phase in turns</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td><code>00</code></td><td>0</td></tr>
+<tr><td>1</td><td><code>10</code></td><td>1/4</td></tr>
+<tr><td>2</td><td><code>01</code></td><td>1/2</td></tr>
+<tr><td>3</td><td><code>11</code></td><td>3/4</td></tr>
+</tbody>
+</table>
+</div>
+<p>Predict what a measurement of these four equal-length amplitudes can
+show. Run <code>qleisli check qft-lab</code> and <code>qleisli run qft-lab</code>. Each pair
+has probability 1/4. Keep the table for the next chapter.</p>
+<h2 id="read-the-pattern-back"><a class="header" href="#read-the-pattern-back">Read the pattern back</a></h2>
+<p>Replace the last expression in <code>main</code> with
+<code>measure_z2(adjoint(qft2)(output))</code>. The library’s <code>qft2</code> is the
+forward transform on a pair. <code>adjoint(qft2)</code> applies its inverse.</p>
+<pre><code class="language-sh">qleisli check qft-lab
+qleisli run qft-lab
+</code></pre>
+<p>You get <code>10</code>, the original 1. Try these changes one at a time. Check
+and run after each edit.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Change in <code>main</code></th><th>Predict, then compare</th></tr>
+</thead>
+<tbody>
+<tr><td>Prepare <code>join(init0(), x(init0()))</code></td><td><code>01</code>, the number 2</td></tr>
+<tr><td>Restore <code>join(x(init0()), init0())</code></td><td><code>10</code>, the number 1</td></tr>
+<tr><td>Replace <code>adjoint(qft2)</code> with <code>qft2</code></td><td><code>11</code>, the number 3</td></tr>
+</tbody>
+</table>
+</div>
+<p>The inverse cancels the quarter-turn steps. A second forward transform
+reads them with the opposite sign. Going back one place around a circle
+of four labels lands on 3. Unlike H, the two-qubit QFT can tell the
+two directions apart.</p>
+<h2 id="trace-the-three-qubit-circuit"><a class="header" href="#trace-the-three-qubit-circuit">Trace the three-qubit circuit</a></h2>
+<p>Open Figure 5.1 in Nielsen and Chuang, <em>Quantum Computation and
+Quantum Information</em>, p. 219, or follow the table below. The figure
+starts at the highest weight. For <code>n</code> qubits its wire <code>|j_m⟩</code>
+is <code>reg[n - m]</code>. In our register axis <code>i</code> has weight <code>2^i</code>.
+For three qubits the top wire is axis 2.</p>
+<p>Each stage applies H to one target. Then lower axes control rotations
+on that target, starting at its nearest neighbour. How many controls
+will the last stage need?</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Target <code>hi</code></th><th>After H, in order</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>2</td><td>Axis 1 controls R₂ (1/4 turn), then axis 0 controls R₃ (1/8 turn)</td></tr>
+<tr><td>1</td><td>1</td><td>Axis 0 controls R₂</td></tr>
+<tr><td>2</td><td>0</td><td>No controls</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read this circuit from left to right. Each dot controls the rotation
+above it. The two crosses mark the final exchange of positions.</p>
+<pre><code class="language-text">axis 2 ──H──R₂──R₃─────────────────×──
+            │   │                  │
+axis 1 ─────●───┼───H──R₂──────────┼──
+                │      │           │
+axis 0 ─────────●──────●───H───────×──
+</code></pre>
+<p>The distance from control to target is <code>hi - lo</code>. Add 1 to get the
+index of the rotation. In the first row, the two distances are 1
+and 2. That gives <code>cphase[2]</code> and <code>cphase[3]</code>.</p>
+<h2 id="turn-the-table-into-two-loops"><a class="header" href="#turn-the-table-into-two-loops">Turn the table into two loops</a></h2>
+<p>Save this as <code>qft-lab/fourier.qli</code>. Read <code>qft_stages</code> first. Its outer
+<a href="#repeating-a-gate-across-a-register">static loop</a> visits rows. Its inner loop visits the
+controls in one row.</p>
+<pre><code class="language-qli">use turns::cphase;
+use std::structure::transpose_axes;
+
+pub unitary fn qft_stages[const n: Nat](q: Q&lt;Bits&lt;n&gt;&gt;) -&gt; Q&lt;Bits&lt;n&gt;&gt;
+        requires n &gt;= 1 {
+    qfor static stage in 0..n carry reg = q {
+        static let hi = n - 1 - stage;
+        h(excl reg[hi]);
+        yield qfor static step in 0..hi carry reg = reg {
+            static let lo = hi - 1 - step;
+            cphase[hi - lo + 1](ctrl reg[lo], excl reg[hi]);
+            yield reg;
+        };
+    }
+}
+
+pub unitary fn forward3(q: Q&lt;Bits&lt;3&gt;&gt;) -&gt; Q&lt;Bits&lt;3&gt;&gt; {
+    transpose_axes[3, 0, 2](qft_stages[3](q))
+}
+</code></pre>
+<p><code>requires n &gt;= 1</code> rules out an empty input. <code>static let</code> names an
+index known at checking time. Trace stage 0 with <code>n = 3</code>. The outer
+loop sets <code>hi = 2</code>. The inner loop takes steps 0 and 1, giving <code>lo = 1</code>
+and then <code>lo = 0</code>. Its <code>yield reg;</code> passes the register along the row.
+The outer <code>yield</code> passes the result of the whole row to the next one.</p>
+<p>For <code>hi = 0</code> the inner range is empty. The register passes through
+unchanged after H. Compare this case with the last row of the table.</p>
+<h2 id="reverse-the-axes-and-test-the-result"><a class="header" href="#reverse-the-axes-and-test-the-result">Reverse the axes and test the result</a></h2>
+<p>The figure leaves the final swaps out of the drawing. Read <code>forward3</code>
+separately. The stages put the smallest phase step on axis 2. To get
+the expected output order, exchange axes 0 and 2. Axis 1 stays in
+place. <code>transpose_axes[3, 0, 2]</code> changes which output position each
+wire occupies.</p>
+<p>Replace <code>qft-lab/main.qli</code> with the following. Here <code>qft[3]</code> takes a
+register. The earlier <code>qft2</code> took a pair. Both use weight 1 for the
+first axis.</p>
+<pre><code class="language-qli">use fourier::forward3;
+use std::structure::{empty, consume_empty};
+use std::transform::qft;
+
+observe fn main() -&gt; ((Bit, Bit), Bit) {
+    let reg = put_bit[1, 0](x(init0()), empty());
+    let reg = put_bit[2, 1](init0(), reg);
+    let reg = put_bit[3, 2](init0(), reg);
+    let reg = adjoint(qft[3])(forward3(reg));
+    let (a, reg) = take_bit[3, 0](reg);
+    let (b, reg) = take_bit[2, 0](reg);
+    let (c, rest) = take_bit[1, 0](reg);
+    consume_empty(rest);
+    ((measure_z(a), measure_z(b)), measure_z(c))
+}
+</code></pre>
+<p>The input is 1. Which of the three printed positions will hold the 1
+after the round trip?</p>
+<pre><code class="language-sh">qleisli check qft-lab
+qleisli run qft-lab
+</code></pre>
+<p>Expect <code>100</code> with probability one. To see why the reversal matters,
+remove the outer <code>transpose_axes[3, 0, 2]</code> call in <code>forward3</code>. Keep
+its argument, the call to <code>qft_stages[3]</code>, as the function’s result.
+Run the same commands. The inverse receives the
+right turns on the wrong axes. The probability of <code>100</code> falls to
+about 0.0214. Which output has the largest probability? Look for
+<code>001</code> at about 0.4268. Restore the call to <code>transpose_axes</code> and
+check that <code>100</code> returns on its own.</p>
+<h2 id="what-did-the-round-trip-check"><a class="header" href="#what-did-the-round-trip-check">What did the round trip check?</a></h2>
+<p>We tested a particular input. To compare two three-qubit transforms
+exactly, we need the complex amplitudes for all eight inputs in the
+same axis order. The <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/qft_hierarchy/book.rs">lesson test</a>
+compares the complete operation with the standard QFT. It also tries
+the inverse, skips the reversal and omits R₃ in three separate checks.
+Each change must break equality. A table of measurement probabilities
+alone would miss phase differences.</p>
+<p>In <a href="#reading-an-angle-with-phase-estimation">phase estimation</a> we’ll produce the quarter-turn pattern
+without calling <code>forward2</code>. The inverse QFT will tell us the angle.
+<a href="#factoring-15-with-shors-algorithm">Shor’s algorithm</a> uses the same idea to find a period.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="reading-an-angle-with-phase-estimation"><a class="header" href="#reading-an-angle-with-phase-estimation">Reading an angle with phase estimation</a></h1>
+<p>In <a href="#give-four-outputs-different-phases">the Fourier experiment</a>
+we started with the number 1 and made a sequence of quarter turns.
+Can we start with a gate that makes a quarter turn and recover the
+number 1? <strong>Quantum phase estimation</strong> (QPE) uses controlled applications
+of a gate to make that sequence, then reads it with an inverse QFT.</p>
+<h2 id="look-at-the-control"><a class="header" href="#look-at-the-control">Look at the control</a></h2>
+<p>From <code>$HOME/qleisli-lessons</code> make a project with the same manifest as
+before.</p>
+<pre><code class="language-sh">mkdir -p angle-lab
+cp qft-lab/Qlirgo.toml angle-lab/
+</code></pre>
+<p>Save this as <code>angle-lab/main.qli</code>.</p>
+<pre><code class="language-qli">observe fn main() -&gt; (Bit, Bit) {
+    let target = x(init0());
+    let control = h(init0());
+    let (control, target) = controlled(z)(control, target);
+    (measure_z(h(control)), measure_z(target))
+}
+</code></pre>
+<p>The <a href="#use-a-qubit-to-choose-whether-to-turn">phase experiment</a>
+put the target in a superposition. This time the <strong>control</strong> is in a
+superposition and the target starts at 1. Z makes a half turn on 1.
+Will the last H return the control to 0?</p>
+<pre><code class="language-sh">qleisli check angle-lab
+qleisli run angle-lab
+</code></pre>
+<p>You get <code>11</code> every time. Follow the two components just before the
+last H. The first digit is the control.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Component</th><th>Action on the target</th><th>Amplitude relative to the first row</th></tr>
+</thead>
+<tbody>
+<tr><td><code>01</code></td><td>Skip Z</td><td>Same sign</td></tr>
+<tr><td><code>11</code></td><td>Apply Z to 1</td><td>Opposite sign</td></tr>
+</tbody>
+</table>
+</div>
+<p>Both components have the same target, 1. The sign distinguishes the
+two values of the control. H converts that sign difference to a 1
+on the control. This transfer of a phase to the control is called
+<strong>phase kickback</strong>.</p>
+<p>Try <code>let target = init0();</code> instead. Z leaves 0 alone, so the signs
+agree and the answer is <code>00</code>. Check and run to confirm.</p>
+<h2 id="make-a-quarter-turn-visible-on-two-controls"><a class="header" href="#make-a-quarter-turn-visible-on-two-controls">Make a quarter turn visible on two controls</a></h2>
+<p>An <strong>eigenstate</strong> of a gate is a state the gate returns unchanged
+apart from an overall phase. For the S gate, the state 1 is an
+eigenstate with a quarter turn. Applying S twice gives a half turn.
+Let’s find out how much one application contributes.</p>
+<p>Replace <code>angle-lab/main.qli</code> with this program. It prepares two
+controls, each with H, and uses the same target for both calls.</p>
+<pre><code class="language-qli">use std::gate::s;
+use std::transform::qft2;
+
+unitary fn evolve(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    s(q)
+}
+
+observe fn main() -&gt; ((Bit, Bit), Bit) {
+    let target = x(init0());
+    let (a, target) = controlled(evolve)(h(init0()), target);
+    let (b, target) = controlled(power(evolve, 2))(h(init0()), target);
+    let pair = join(a, b);
+    let (a, b) = split(pair);
+    ((measure_z(a), measure_z(b)), measure_z(target))
+}
+</code></pre>
+<p>The first control, <code>a</code>, has weight 1. The second, <code>b</code>, has weight 2.
+<code>power(evolve, 2)</code> applies the same operation twice. Count how many
+applications act on the target in each component.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>(a, b)</code></th><th>Applications</th><th>Phase in turns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>(0, 0)</code></td><td>0</td><td>0</td></tr>
+<tr><td><code>(1, 0)</code></td><td>1</td><td>1/4</td></tr>
+<tr><td><code>(0, 1)</code></td><td>2</td><td>1/2</td></tr>
+<tr><td><code>(1, 1)</code></td><td>1 + 2</td><td>3/4</td></tr>
+</tbody>
+</table>
+</div>
+<p>The target stays at 1 in every row. Compare the last column with
+<a href="#give-four-outputs-different-phases">the four phases of input 1</a>.
+Which part of the output can you predict with certainty before using
+the inverse QFT?</p>
+<p>Run <code>qleisli check angle-lab</code> and <code>qleisli run angle-lab</code>. You should
+see <code>001</code>, <code>011</code>, <code>101</code> and <code>111</code> with probability 1/4 each. The
+last bit is always 1. The first two give no preference to any row yet.</p>
+<h2 id="decode-the-phase"><a class="header" href="#decode-the-phase">Decode the phase</a></h2>
+<p>Change only <code>let (a, b) = split(pair);</code> to the following line.</p>
+<pre><code class="language-qli">    let (a, b) = split(adjoint(qft2)(pair));
+</code></pre>
+<p>The inverse QFT receives the entire pattern before any measurement.
+Which input produced that pattern in the previous chapter?</p>
+<pre><code class="language-sh">qleisli check angle-lab
+qleisli run angle-lab
+</code></pre>
+<p>Expect <code>101</code> with probability one. Read the result in two groups.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Printed bits</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>10</code></td><td>The two controls give 1 × 1 + 0 × 2 = 1</td></tr>
+<tr><td><code>1</code></td><td>The target is 1</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two controls distinguish four evenly spaced angles. Divide the integer
+from the controls by 4 to get the phase in turns. Here it is 1/4.
+Only the first two digits belong in this calculation.</p>
+<h2 id="try-a-different-gate"><a class="header" href="#try-a-different-gate">Try a different gate</a></h2>
+<p>In <code>evolve</code> replace <code>s(q)</code> with <code>z(q)</code>. Z makes a half turn on 1.
+Which of the two controls should give a 1 after the inverse QFT?</p>
+<p>Check and run. You get <code>011</code>. The first two bits are <code>01</code>, the integer
+2, so the estimate is 2/4. Try changing the target to <code>init0()</code>. You
+should see <code>000</code> because Z gives 0 no turn.</p>
+<p>These angles fit the four available positions exactly. An angle
+between positions can give several outcomes. A target made from
+different eigenstates can also give several outcomes, even if each
+angle fits exactly. We’ll meet the second case in
+<a href="#factoring-15-with-shors-algorithm">Shor’s algorithm</a>.</p>
+<h2 id="optional-exercise-read-an-eighth-turn"><a class="header" href="#optional-exercise-read-an-eighth-turn">Optional exercise: read an eighth turn</a></h2>
+<p>Save your two-control version first. Change the operation to <code>t(q)</code>
+with target 1. To read 1/8 exactly, build a third control for the
+fourth power, join the three controls as <code>join(join(a, b), c)</code>, and
+use the inverse of <code>std::transform::qft3</code>. Split the result twice.
+Adapt the return type to include the third control.</p>
+<p>Predict the first three bits, then check your work against the
+<a href="https://github.com/MGYamada/Qleisli/tree/main/examples/phase_estimation">three-control example</a>.
+The controls should read <code>100</code> and the target 1. The denominator is
+eight. The next chapter uses just two controls.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="factoring-15-with-shors-algorithm"><a class="header" href="#factoring-15-with-shors-algorithm">Factoring 15 with Shor’s algorithm</a></h1>
+<p><a id="shors-algorithm-in-qleisli"></a></p>
+<p>How can a measurement help us find a divisor? We’ll split 15 by hand,
+then see how a quantum circuit gives us the information we used.
+By the end you’ll be able to tell which readings lead to 3 and 5
+and which ones call for another try.</p>
+<p>Keep the <a href="#decode-the-phase">two-control phase experiment</a> handy.
+For the derivation and the probability of success, see Mathpedia’s
+<a href="https://math.jp/glossaries/vjKm1cbhjie1hz8OwN32">Shorのアルゴリズム (Shor’s algorithm)</a>.</p>
+<h2 id="control-a-work-qubit"><a class="header" href="#control-a-work-qubit">Control a work qubit</a></h2>
+<p>Start with a switch you can test. The work qubit starts at 0. If the
+control is 1, what should happen to the work qubit?</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons"
+mkdir -p controlled-x
+cp bit-lab/Qlirgo.toml controlled-x/
+</code></pre>
+<p>Save this in <code>controlled-x/main.qli</code>.</p>
+<pre><code class="language-qli">observe fn main() -&gt; (Bit, Bit) {
     let control = x(init0());
     let work = init0();
     let (control, work) = controlled(x)(control, work);
     (measure_z(control), measure_z(work))
 }
 </code></pre>
-<p><code>controlled(x)</code> takes both owners and returns the updated pair. The two
-bindings on the left take ownership of those results. The first measurement
-returns the control bit. The other returns the work bit.</p>
 <pre><code class="language-sh">qleisli check controlled-x
 qleisli run controlled-x
 </code></pre>
-<p>The run reports <code>11</code> with probability one. Change the control preparation to
-<code>let control = init0();</code>, then check and run again. The result is <code>00</code>.</p>
+<p>The answer is <code>11</code>. Change the first line inside <code>main</code> to
+<code>let control = init0();</code>. Check and run again. You get <code>00</code>.
+<code>controlled(x)</code> does the same job as the CNOT from the Bell circuit.</p>
+<p>We’ll give the control a larger job. The work register will hold a
+number. The operation will multiply that number by 2 and keep the
+remainder after division by 15.</p>
 <h2 id="find-the-order-of-2-modulo-15"><a class="header" href="#find-the-order-of-2-modulo-15">Find the order of 2 modulo 15</a></h2>
-<p>Open the <a href="https://github.com/MGYamada/Qleisli/tree/main/examples/shor15_lesson">Shor 15 project</a>.
-The work register has type <code>Q&lt;Bits&lt;4&gt;&gt;</code> and starts at basis label 1.
-Its labels cycle through 1, 2, 4 and 8 under multiplication by 2 modulo 15.
-The order is four. Rotating the four wires moves each input bit to the next
-higher position and moves the highest bit to position zero. This implements
-multiplication by 2 modulo 15 on labels below 15 and fixes the padding
-label 15. The entire basis map is reversible.</p>
-<p>One phase bit controls <code>multiply_by_two</code>. The other controls its square
-through <code>power(multiply_by_two, 2)</code>. Each call returns the updated work owner.
-After both calls, <code>discard(work)</code> explicitly gives up that register.</p>
-<p>The example represents an eight-bit readout. On this prepared period-four
-input, higher controlled powers act as identity. The inverse Fourier
-transform puts weight only on multiples of 64. Apply <code>adjoint(qft2)</code> to the
-two active phase bits and put their measurements at positions six and seven.
-The six low output positions are zero. The shortcut uses the period-four
-input and its supported output subspace.</p>
-<pre><code class="language-sh">qleisli check examples/shor15_lesson
-qleisli run examples/shor15_lesson
-</code></pre>
-<p>Read the printed word from lowest to highest weight. The simulator reports
-each of the four outcomes at about 0.25.</p>
+<p>Start with 1. Double it, divide by 15 and keep the remainder. Repeat
+until you return to 1. Try filling in the last two entries.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Printed word</th><th>Integer y</th></tr>
+<tr><th>Number of doublings</th><th>Power of 2</th><th>Remainder modulo 15</th></tr>
 </thead>
 <tbody>
-<tr><td><code>00000000</code></td><td>0</td></tr>
-<tr><td><code>00000010</code></td><td>64</td></tr>
-<tr><td><code>00000001</code></td><td>128</td></tr>
-<tr><td><code>00000011</code></td><td>192</td></tr>
+<tr><td>0</td><td>1</td><td>1</td></tr>
+<tr><td>1</td><td>2</td><td>2</td></tr>
+<tr><td>2</td><td>4</td><td>4</td></tr>
+<tr><td>3</td><td>8</td><td>8</td></tr>
+<tr><td>4</td><td>16</td><td>1</td></tr>
 </tbody>
 </table>
 </div>
-<p>The source returns the measurements. For example, <code>64/256 = 1/4</code> supplies a
-candidate denominator of four. Checking <code>2^4 mod 15 = 1</code> and taking <code>gcd(4−1,15)</code>
-gives 3. The <a href="https://github.com/MGYamada/Qleisli/blob/main/julia/examples/shor15.jl">independent Julia calculation</a>
-computes the same distribution with exact coefficients.</p>
-<h2 id="split-21-using-a-measured-word"><a class="header" href="#split-21-using-a-measured-word">Split 21 using a measured word</a></h2>
-<p>Use <code>N = 21</code>, base <code>a = 8</code>, and two phase bits, so <code>Q = 4</code>. Open the three
-checked projects in <a href="https://github.com/MGYamada/Qleisli/tree/main/examples/shor21">the Shor 21 exercise</a>.
-Run the phase project first.</p>
-<pre><code class="language-sh">qleisli check examples/shor21/phase
-qleisli run examples/shor21/phase
-qleisli sample examples/shor21/phase --shots=16 --seed=21
+<p>All later values repeat. The smallest positive exponent that brings
+us back to 1 is the <strong>order</strong> of 2 modulo 15. Here the order, or
+period, is <code>r = 4</code>.</p>
+<h2 id="why-go-halfway-around-the-cycle"><a class="header" href="#why-go-halfway-around-the-cycle">Why go halfway around the cycle?</a></h2>
+<p>The number halfway around is <code>x = 2² = 4</code>. Its square leaves remainder
+1, so 15 divides <code>x² − 1</code>. Factor that expression into <code>(x − 1)(x + 1)</code>.
+A factor of 15 can be hiding in either neighbour of 4.</p>
+<p>The <strong>greatest common divisor</strong> (GCD) of two numbers is the largest
+positive integer that divides both. Try both neighbours.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Neighbour</th><th>Common divisor with 15</th></tr>
+</thead>
+<tbody>
+<tr><td>4 − 1 = 3</td><td>gcd(3, 15) = 3</td></tr>
+<tr><td>4 + 1 = 5</td><td>gcd(5, 15) = 5</td></tr>
+</tbody>
+</table>
+</div>
+<p>The product is 15. This is the classical part of Shor’s algorithm.
+The quantum part helps us find the period that gave us 4.</p>
+<h2 id="get-a-working-copy-of-the-examples"><a class="header" href="#get-a-working-copy-of-the-examples">Get a working copy of the examples</a></h2>
+<p>Use the Qleisli source that matches your tools. If you installed just
+the tools, open the <a href="https://github.com/MGYamada/Qleisli">repository</a>.
+Use the version selector to match your release. Choose <strong>Code</strong>, then
+<strong>Download ZIP</strong>, and extract the archive.</p>
+<p>Run these commands <strong>from the repository root</strong>, the directory that
+contains <code>examples</code>. We’ll make edits in the practice copy.</p>
+<pre><code class="language-sh">mkdir -p "$HOME/qleisli-lessons/shor-lab"
+cp -R examples/shor15_lesson examples/shor21 "$HOME/qleisli-lessons/shor-lab/"
+cd "$HOME/qleisli-lessons/shor-lab"
 </code></pre>
-<p>The work register has five bits. The permutation takes <code>z &lt; 21</code> to
-<code>8z mod 21</code> and fixes labels 21 through 31. The second controlled power is
-identity because <code>8² mod 21 = 1</code>. The source applies <code>qft2</code>, which has the
-positive Fourier sign. The occupied output labels are 0 and 2. The
-Fourier phase on each of those output labels is real, so the inverse
-sign gives the same result on this period-two input.</p>
-<p><code>run</code> prints <code>00</code> and <code>01</code> at about 0.5 each. <code>sample</code> gives a finite set
-of trials from that distribution. For the next step, use the displayed
-tuple order. <code>01</code> means <code>(0, 1)</code> and therefore <code>y = 2</code>.</p>
-<p>Put that pair in the last line of <code>examples/shor21/period/main.qli</code>.
-The helper <code>decode_le_bits</code> records the order explicitly. The convergent
-of <code>2/4</code> gives denominator 2. The program checks the even denominator with
-<code>std::classical::pow_mod</code> and returns the residue of the half-power with a
-validity Bit.</p>
-<pre><code class="language-sh">qleisli check examples/shor21/period
-qleisli run examples/shor21/period
+<p>All commands below start in <code>$HOME/qleisli-lessons/shor-lab</code>. You
+should have these four project directories, each with its own
+<code>Qlirgo.toml</code> and <code>main.qli</code>.</p>
+<pre><code class="language-text">shor15_lesson/
+shor21/phase/
+shor21/period/
+shor21/factors/
 </code></pre>
-<p>The default input prints <code>010100010</code>. Read it in three groups
-<code>010 1 00010</code>. These are the candidate 2, its valid flag, and the
-half-power <code>x = 8</code>. A zero word gives no usable candidate.</p>
-<p>Put the flag and the five-bit half-power in
-<code>examples/shor21/factors/main.qli</code>. The last project tries
-<code>gcd(x−1,21)</code> and <code>gcd(x+1,21)</code>. For a square root of one modulo the odd
-number 21, the prime-power factors split between these two GCDs.
-The project accepts both proper divisors and returns the first divisor
-and its cofactor.</p>
-<pre><code class="language-sh">qleisli check examples/shor21/factors
-qleisli run examples/shor21/factors
+<h2 id="follow-the-moving-bit"><a class="header" href="#follow-the-moving-bit">Follow the moving bit</a></h2>
+<p>Open <a href="https://github.com/MGYamada/Qleisli/blob/main/examples/shor15_lesson/main.qli"><code>shor15_lesson/main.qli</code></a>.
+Start at the four <code>put_bit</code> calls in <code>main</code>. Only axis 0 starts at 1.
+In order of increasing weight the register reads <code>1000</code>.
+The other three axes have weights 2, 4 and 8.</p>
+<p>Find <code>multiply_by_two</code>. Its three calls to <code>transpose_axes</code> exchange
+positions 2 and 3, then 1 and 2, then 0 and 1. Follow the single 1
+through a complete call, then start again.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input, low axis first</th><th>Output</th><th>Arithmetic</th></tr>
+</thead>
+<tbody>
+<tr><td><code>1000</code></td><td><code>0100</code></td><td>1 doubles to 2</td></tr>
+<tr><td><code>0100</code></td><td><code>0010</code></td><td>2 doubles to 4</td></tr>
+<tr><td><code>0010</code></td><td><code>0001</code></td><td>4 doubles to 8</td></tr>
+<tr><td><code>0001</code></td><td><code>1000</code></td><td>16 leaves remainder 1</td></tr>
+</tbody>
+</table>
+</div>
+<p>This works for every label below 15. Each bit moves up one weight,
+and the bit of weight 8 wraps to weight 1 because 16 and 1 have
+the same remainder. The unused label 15 has four ones and stays
+fixed. We can undo the rotation, so it gives a reversible operation.</p>
+<h2 id="measure-a-doubling-on-its-own"><a class="header" href="#measure-a-doubling-on-its-own">Measure a doubling on its own</a></h2>
+<p>Can you see that cycle in the simulator? Make a separate copy so
+you can measure the work register without disturbing the Shor circuit.</p>
+<pre><code class="language-sh">mkdir -p rotation-lab
+cp shor15_lesson/Qlirgo.toml shor15_lesson/main.qli rotation-lab/
 </code></pre>
-<p>The result <code>11110011000</code> reads as <code>1 11100 11000</code>, a success flag and
-the factors 7 and 3. A candidate of four passes the modular period
-check, but its half-power is one. The GCDs are 21 and 1, so the factor
-project reports failure for that input. The checked programs stay in
-three source projects so each stage fits the finite source expansion budget.</p>
-<h2 id="connect-the-exercise-to-the-general-algorithm"><a class="header" href="#connect-the-exercise-to-the-general-algorithm">Connect the exercise to the general algorithm</a></h2>
-<p>For a general integer, classical preprocessing can recognize primes,
-split even inputs and reduce perfect powers. For an odd composite input
-and a chosen base, a GCD with the input can already expose a factor.
-Otherwise prepare the phase register, apply the controlled powers of
-modular multiplication, apply the inverse Fourier transform, and measure.
-Read the candidate from a convergent, check the modular power and try the
-two GCDs. A trivial divisor or an inconclusive word calls for another
-reading or a different base. For a full prime factorization, repeat on
-each composite factor.</p>
-<p>The general precision condition is <code>Q &gt;= N²</code>. The smaller choice <code>Q = 4</code>
-in the exercise works because the order is two and divides four.
-Mathpedia’s <code>N = 21, a = 2, Q = 512</code> example gives a mathematical comparison.
-Its order is six. The peaks lie near multiples of <code>512/6</code> because six
-does not divide 512.</p>
+<p>In <code>rotation-lab/main.qli</code>, keep everything above <code>observe fn main</code>.
+Replace that function, including its signature, with the following.
+The four insertions and removals work just like the ones in
+<a href="#give-the-qubits-positions">the register lesson</a>.</p>
+<pre><code class="language-qli">observe fn main() -&gt; ((Bit, Bit), (Bit, Bit)) {
+    let work = put_bit[1, 0](x(init0()), empty());
+    let work = put_bit[2, 1](init0(), work);
+    let work = put_bit[3, 2](init0(), work);
+    let work = put_bit[4, 3](init0(), work);
+    let work = multiply_by_two(work);
+    let (a, work) = take_bit[4, 0](work);
+    let (b, work) = take_bit[3, 0](work);
+    let (c, work) = take_bit[2, 0](work);
+    let (d, rest) = take_bit[1, 0](work);
+    std::structure::consume_empty(rest);
+    ((measure_z(a), measure_z(b)), (measure_z(c), measure_z(d)))
+}
+</code></pre>
+<p>Predict the position of the 1. Check and run after each edit.</p>
+<pre><code class="language-sh">qleisli check rotation-lab
+qleisli run rotation-lab
+</code></pre>
+<ol>
+<li>With one doubling, expect <code>0100</code>, the number 2.</li>
+<li>Change <code>multiply_by_two(work)</code> inside <code>main</code> to
+<code>power(multiply_by_two, 2)(work)</code>. Two doublings give <code>0010</code>, or 4.</li>
+<li>Change the exponent in <code>power</code> to 4. Four doublings return <code>1000</code>,
+our starting value. That’s the period we found by hand.</li>
+</ol>
+<p>Each run starts from 1. The exponent counts applications of the
+operation. The next experiment lets the controls choose that count
+in superposition.</p>
+<h2 id="find-the-phase-estimation-circuit"><a class="header" href="#find-the-phase-estimation-circuit">Find the phase estimation circuit</a></h2>
+<p>Return to the unedited <code>shor15_lesson/main.qli</code>. Compare the middle
+of <code>main</code> with the
+<a href="#make-a-quarter-turn-visible-on-two-controls">quarter-turn experiment</a>.
+Call one application of <code>multiply_by_two</code> U.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part of QPE</th><th>In the experiment</th><th>In the 15 circuit</th></tr>
+</thead>
+<tbody>
+<tr><td>Work input</td><td>One qubit set to 1</td><td>Four qubits representing 1</td></tr>
+<tr><td>First control</td><td>S</td><td>U, one doubling</td></tr>
+<tr><td>Second control</td><td>S²</td><td><code>power(multiply_by_two, 2)</code>, two doublings</td></tr>
+<tr><td>Readout</td><td>Inverse QFT on two controls</td><td>The same <code>adjoint(qft2)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>One important detail changed. S leaves the target 1 in place up to a
+phase. U sends 1 to 2. The four possible control values are attached
+to four <strong>different</strong> work labels, 1, 2, 4 and 8. The work register
+and controls are entangled.</p>
+<p><code>discard(work)</code> gives up the work register. It does not select one
+of the four labels for us. For the controls alone, each of the four
+basis labels has weight 1/4 and there is no interference between
+different work labels. Each such input to the inverse QFT spreads
+evenly across its four outputs. So all four readings are equally likely.</p>
+<p>Why do these readings say anything about a period? Four applications
+of U bring the work state back. A phase step that returns to its
+starting point after four steps can be 0, 1/4, 2/4 or 3/4 of a turn.
+The starting state combines all four possibilities. A single run of
+phase estimation can give any of them.</p>
+<h2 id="read-two-bits-in-an-eight-bit-word"><a class="header" href="#read-two-bits-in-an-eight-bit-word">Read two bits in an eight-bit word</a></h2>
+<p>This is a <strong>compiled</strong> example of Shor’s algorithm. It uses the known
+period of four to shrink the circuit to two active controls. Finding
+an unknown period in general needs more work. See Smolin, Smith and
+Vargo, <a href="https://doi.org/10.1038/nature12290">Oversimplifying quantum factoring</a>.</p>
+<p>Why eight bits? A common choice for a number N is to use at least
+N² possible labels. For 15 we need at least 225, and eight bits
+give us 256. In an eight-control version the higher powers would start at U⁴.
+They act as the identity on this cycle. The exact fractions above
+fit on the four-point grid. On a grid of 256 points the same
+fractions occur at multiples of 64.</p>
+<p>Find <code>output_word</code>. It keeps the two measured bits and prepends six
+zeros. Since the lowest weight prints first, the measured bits have
+weights 64 and 128. Those six zeros come from ordinary code. Only two
+qubits are measured.</p>
+<p>Predict the four printed words, then check the project and run it.</p>
+<pre><code class="language-sh">qleisli check shor15_lesson
+qleisli run shor15_lesson
+</code></pre>
+<p>Match each line with a row by its printed word. Each has probability 1/4.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Measured pair</th><th>Printed word</th><th>Integer y</th><th>Fraction y/256</th></tr>
+</thead>
+<tbody>
+<tr><td><code>00</code></td><td><code>00000000</code></td><td>0</td><td>0</td></tr>
+<tr><td><code>10</code></td><td><code>00000010</code></td><td>64</td><td>1/4</td></tr>
+<tr><td><code>01</code></td><td><code>00000001</code></td><td>128</td><td>1/2</td></tr>
+<tr><td><code>11</code></td><td><code>00000011</code></td><td>192</td><td>3/4</td></tr>
+</tbody>
+</table>
+</div>
+<p>For an independent calculation, compare the
+<a href="https://github.com/MGYamada/Qleisli/blob/main/julia/examples/shor15.jl">Julia example</a>.</p>
+<h2 id="test-a-denominator-before-using-it"><a class="header" href="#test-a-denominator-before-using-it">Test a denominator before using it</a></h2>
+<p>Take <code>00000010</code>. Reducing 64/256 gives 1/4. The denominator suggests
+4. Check it by hand. The remainder of 2⁴ on division by 15 is 1.
+We can use the halfway value 2² and recover 3 and 5.</p>
+<p>Try <code>00000001</code> instead. Its fraction reduces to 1/2. Does 2 work?
+The remainder of 2² is 4, so this candidate fails. The fraction lost
+a factor of two when we reduced it. In this exercise, take another
+reading. You can also explain why 3/4 works and why 0 gives no useful
+information.</p>
+<h2 id="optional-exercise-rebuild-the-two-control-readout"><a class="header" href="#optional-exercise-rebuild-the-two-control-readout">Optional exercise: rebuild the two-control readout</a></h2>
+<p>Work on a copy of <code>shor15_lesson</code>. Keep <code>multiply_by_two</code> and the
+four lines that prepare the work register. Use your QPE program to
+build the two controlled calls and the inverse QFT. Give up the work
+register and return just the two measurements as <code>(Bit, Bit)</code>.</p>
+<p>Predict the four probabilities. Compare your result with the
+<strong>measured pair</strong> column of <a href="#read-two-bits-in-an-eight-bit-word">the eight-bit table</a>.
+Which two readings give a denominator of four? To check your wiring,
+compare with <a href="https://github.com/MGYamada/Qleisli/blob/main/examples/shor15_lesson/main.qli">the original source</a>.</p>
+<p><a id="split-21-using-a-measured-word"></a>
+<a id="connect-the-exercise-to-the-general-algorithm"></a></p>
+<h2 id="from-one-circuit-to-three-programs"><a class="header" href="#from-one-circuit-to-three-programs">From one circuit to three programs</a></h2>
+<p>You checked a candidate period and found the factors by hand. Next,
+<a href="#factoring-21-with-shors-algorithm">use Qleisli to factor 21</a>. You’ll pass the measured bits
+to a program that checks the period, then use its output to find the
+factors. We’ll also see <a href="#connect-the-exercise-to-the-general-algorithm-1">how to handle a peak between two labels</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="factoring-21-with-shors-algorithm"><a class="header" href="#factoring-21-with-shors-algorithm">Factoring 21 with Shor’s algorithm</a></h1>
+<p>When we <a href="#factoring-15-with-shors-algorithm">factored 15</a>, we checked the period and calculated
+two greatest common divisors by hand. Can we get Qleisli to do those
+steps too? We’ll follow a single measurement through three programs,
+then change the measurement to see when to try again.</p>
+<p>Use the <a href="#get-a-working-copy-of-the-examples">working copy of the examples</a>
+from the previous lesson. If you’re returning to the project, start here.</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons/shor-lab"
+</code></pre>
+<p>We’ll multiply by 8 modulo 21. The three projects below each fit within
+the source expansion limit. You’ll copy ordinary bits between them.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Project</th><th>Input</th><th>Output to keep</th></tr>
+</thead>
+<tbody>
+<tr><td><code>phase</code></td><td>A work register starting at 1</td><td>Two measured bits</td></tr>
+<tr><td><code>period</code></td><td>Those two bits</td><td>A validity bit and a five-bit number</td></tr>
+<tr><td><code>factors</code></td><td>The validity bit and the number</td><td>A success bit and two factors</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="1-get-a-reading"><a class="header" href="#1-get-a-reading">1. Get a reading</a></h2>
+<p>Compute the first two remainders. One multiplication gives 8. The
+next gives 64, which is 1 modulo 21. Predict the period.</p>
+<p>Open <code>shor21/phase/permutation.qli</code> and start at <code>phase_word21</code> near
+the end. <code>mul8</code> multiplies labels below 21 by 8 modulo 21 and leaves
+21 through 31 fixed. Since 8² gives 1 modulo 21, the second controlled
+power would do nothing. The second control only needs its H gate.</p>
+<pre><code class="language-sh">qleisli check shor21/phase
+qleisli run shor21/phase
+qleisli sample shor21/phase --shots=16 --seed=21
+</code></pre>
+<p><code>run</code> gives <code>00</code> and <code>01</code> with probability ½ each. <code>sample</code> draws
+16 readings. Their counts need not be equal. Work through <code>01</code> first,
+then we’ll try <code>00</code>.</p>
+<p>Why only those two readings? After zero or two multiplications the
+work label is 1. After one or three it is 8. Within each pair of
+control labels, the labels are two places apart. On the four-point
+Fourier grid their contributions reinforce at 0 and 2 and cancel
+at 1 and 3.</p>
+<p>This also explains the <code>qft2</code> call in this project. The peaks are at
+zero and half a turn. A half turn has the same effect in either
+direction, so reversing the Fourier sign keeps these two peaks in
+place. For a quarter turn, <a href="#read-the-pattern-back">the direction matters</a>.</p>
+<h2 id="2-check-the-period-candidate"><a class="header" href="#2-check-the-period-candidate">2. Check the period candidate</a></h2>
+<p>The pair <code>01</code> means <code>(0, 1)</code>. Its value is 0 × 1 + 1 × 2 = 2.
+Divide by the four possible labels to get 2/4 = 1/2. Which denominator
+should the next program test?</p>
+<p>Open <code>shor21/period/main.qli</code>. In the last expression of <code>main</code>,
+make sure the argument of <code>validate[8, 21]</code> is <code>(0, 1)</code>. The supplied
+file already uses that reading.</p>
+<pre><code class="language-sh">qleisli check shor21/period
+qleisli run shor21/period
+</code></pre>
+<p>Read <code>010100010</code> in three groups, starting from the left.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Bits</th><th>Meaning</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>010</code></td><td>Candidate denominator</td><td>2</td></tr>
+<tr><td><code>1</code></td><td>The check succeeded</td><td>Yes</td></tr>
+<tr><td><code>00010</code></td><td>8 raised to half the candidate, modulo 21</td><td>8</td></tr>
+</tbody>
+</table>
+</div>
+<p>Find the three calls inside <code>validate</code>. <code>decode_le_bits</code> computes the
+integer we just read. <code>continued_fraction_candidates</code> finds simple
+fractions that approximate the reading. Here 1/2 already fits exactly.
+<code>pow_mod</code> tests the candidate by modular exponentiation. The test
+passes because 8² leaves remainder 1. The halfway value is 8¹ = 8.</p>
+<h2 id="3-recover-the-factors"><a class="header" href="#3-recover-the-factors">3. Recover the factors</a></h2>
+<p>Open <code>shor21/factors/main.qli</code>. Pass on just the last two groups.
+The first binding in <code>main</code> should read as follows.</p>
+<pre><code class="language-qli">    let (valid, root) = (1, (0, 0, 0, 1, 0));
+</code></pre>
+<p>Calculate the two GCDs before you run the program. The neighbours of
+8 are 7 and 9. Both have a common divisor with 21, but only one of
+them divides 21 itself.</p>
+<pre><code class="language-sh">qleisli check shor21/factors
+qleisli run shor21/factors
+</code></pre>
+<p>Split <code>11110011000</code> as <code>1 11100 11000</code>. The first 1 indicates success.
+The next five bits give 1 + 2 + 4 = 7. The last five give 1 + 2 = 3.
+Compare with gcd(7, 21) = 7 and gcd(9, 21) = 3. Multiply the answers
+to check that you have split 21.</p>
+<h2 id="4-try-the-other-reading"><a class="header" href="#4-try-the-other-reading">4. Try the other reading</a></h2>
+<p>In <code>shor21/period/main.qli</code> change only <code>(0, 1)</code> in the last call to
+<code>(0, 0)</code>. Which bit in the result decides whether to continue?</p>
+<pre><code class="language-sh">qleisli check shor21/period
+qleisli run shor21/period
+</code></pre>
+<p>The first three bits are <code>000</code> and the validity bit is 0. Stop here
+and take another reading. Trying the factor step with the previous
+run’s value of 8 would mix two different trials.</p>
+<p>There is a second way to fail. As a <strong>manual test input</strong> only, try
+<code>(1, 0)</code> in the period project. The phase circuit above never produces
+it. The candidate 4 passes the power test, but its halfway value
+is 8² modulo 21, or 1. The two GCDs are 21 and 1. Neither splits 21.
+This is why the factors project checks for proper divisors too.
+Restore <code>(0, 1)</code> in the period project when you finish.</p>
+<h2 id="connect-the-exercise-to-the-general-algorithm-1"><a class="header" href="#connect-the-exercise-to-the-general-algorithm-1">Connect the exercise to the general algorithm</a></h2>
+<p>The circuits for 15 and 21 both used a period that divides four. What happens
+when it doesn’t? Keep 21 but change the base to 2 <strong>on paper</strong>.
+Successive remainders are 1, 2, 4, 8, 16, 11, 1. The order is six.</p>
+<p>In <a href="https://math.jp/glossaries/vjKm1cbhjie1hz8OwN32">Mathpedia’s example</a>
+the counting register has 512 possible labels.
+The first nonzero peak is near 512/6, between 85 and 86. A reading of
+85 gives 85/512. Reducing it does not give a useful denominator.
+A continued fraction instead gives a sequence of approximations.
+Here 512 = 6 × 85 + 2, so the first nonzero approximation is 1/6.
+Test 6 before using it. The halfway value 2³ is 8, which gives us
+the same GCDs as before.</p>
+<p>For a general odd composite N, first take the GCD of your chosen
+base and N. If they share a proper divisor, you have already found
+a factor. Otherwise, use controlled powers of modular multiplication
+and the <a href="#read-the-pattern-back">inverse QFT</a>. The usual
+precision choice gives the counting register at least N² labels.
+Check each candidate, use an even period and try both neighbours
+of the halfway value. An inconclusive reading can call for another
+trial. An odd order or a trivial split can call for a different base.</p>
+<p>A complete factoring procedure also handles even numbers, primes and
+perfect powers classically, and repeats on composite factors.</p>
+<p>Why did the reading land near 85 instead of giving us 1/6 exactly?
+Try a <a href="#when-the-phase-falls-between-two-values">smaller phase experiment</a> where you can see
+every possible reading.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="when-the-phase-falls-between-two-values"><a class="header" href="#when-the-phase-falls-between-two-values">When the phase falls between two values</a></h1>
+<p>In <a href="#connect-the-exercise-to-the-general-algorithm-1">factoring 21</a>,
+a phase of 1/6 of a turn gave a peak near 85/512. Why did the circuit
+give us a nearby fraction? We can see the effect with just two controls.
+We will keep the target in one eigenstate so we know it has only one phase.</p>
+<h2 id="read-four-marks-on-a-dial"><a class="header" href="#read-four-marks-on-a-dial">Read four marks on a dial</a></h2>
+<p>Start with the quarter turn from <a href="#decode-the-phase">phase estimation</a>.
+From <code>$HOME/qleisli-lessons</code>, make a separate project. You can start here
+even if you skipped the eighth-turn exercise.</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons"
+mkdir -p precision-lab
+cp bit-lab/Qlirgo.toml precision-lab/
+</code></pre>
+<p>Put the gate in <code>precision-lab/evolution.qli</code> so we can change it
+without editing the controls.</p>
+<pre><code class="language-qli">use std::gate::s;
+
+pub unitary fn evolve(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    s(q)
+}
+</code></pre>
+<p>Save this as <code>precision-lab/main.qli</code>.</p>
+<pre><code class="language-qli">use evolution::evolve;
+use std::transform::qft2;
+
+observe fn main() -&gt; ((Bit, Bit), Bit) {
+    let target = x(init0());
+    let (a, target) = controlled(evolve)(h(init0()), target);
+    let (b, target) = controlled(power(evolve, 2))(h(init0()), target);
+    let (a, b) = split(adjoint(qft2)(join(a, b)));
+    ((measure_z(a), measure_z(b)), measure_z(target))
+}
+</code></pre>
+<p>The first two digits give a number <code>y = a + 2b</code>. The last digit
+measures the target. Which two digits should encode a quarter turn?</p>
+<pre><code class="language-sh">qleisli check precision-lab
+qleisli run precision-lab
+</code></pre>
+<p>The checker accepts the project. Read <code>101</code> as <code>10</code> followed by <code>1</code>.
+The controls give y = 1 on a dial with four marks. That is 1/4 of a
+turn. The target stayed at 1.</p>
+<h2 id="put-the-phase-halfway-between-marks"><a class="header" href="#put-the-phase-halfway-between-marks">Put the phase halfway between marks</a></h2>
+<p>In <code>evolution.qli</code> replace <code>use std::gate::s;</code> with <code>use std::gate::t;</code>
+and <code>s(q)</code> with <code>t(q)</code>. T makes an eighth turn on 1. Which two marks
+are closest to 1/8?</p>
+<p>Check and run again. Group the lines by the value of y.
+The table rounds the probabilities.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Output</th><th>y</th><th>Mark (turns)</th><th>Probability</th></tr>
+</thead>
+<tbody>
+<tr><td><code>001</code></td><td>0</td><td>0</td><td>42.68%</td></tr>
+<tr><td><code>101</code></td><td>1</td><td>1/4</td><td>42.68%</td></tr>
+<tr><td><code>011</code></td><td>2</td><td>1/2</td><td>7.32%</td></tr>
+<tr><td><code>111</code></td><td>3</td><td>3/4</td><td>7.32%</td></tr>
+</tbody>
+</table>
+</div>
+<p>The inverse QFT compares the pattern of phases on the controls
+with four <a href="#give-four-outputs-different-phases">Fourier patterns</a>.
+A perfect match adds up in one output and cancels in the others.
+Here there is no perfect match. The nearest two patterns tie, and
+even the other two have some overlap. All four lines end in <code>1</code>.</p>
+<h2 id="take-more-shots-then-add-a-control"><a class="header" href="#take-more-shots-then-add-a-control">Take more shots, then add a control</a></h2>
+<p>Try eight shots. Can any shot give you 1/8 on this dial?</p>
+<pre><code class="language-sh">qleisli sample precision-lab --shots=8 --seed=0
+</code></pre>
+<p>Try <code>--shots=32</code>. More shots help you estimate how often each line
+occurs. Each shot has the same four marks to choose from.</p>
+<p>Keep T. To add the mark at 1/8 we need eight marks, so add a third
+control with weight 4. Save this file as <code>precision-lab/meter.qli</code>.</p>
+<pre><code class="language-qli">use evolution::evolve;
+use std::transform::qft3;
+
+pub observe fn phase3(q: Q&lt;Bit&gt;) -&gt; (((Bit, Bit), Bit), Q&lt;Bit&gt;) {
+    let (a, q) = controlled(evolve)(h(init0()), q);
+    let (b, q) = controlled(power(evolve, 2))(h(init0()), q);
+    let (c, q) = controlled(power(evolve, 4))(h(init0()), q);
+    let (ab, c) = split(adjoint(qft3)(join(join(a, b), c)));
+    let (a, b) = split(ab);
+    (((measure_z(a), measure_z(b)), measure_z(c)), q)
+}
+</code></pre>
+<p>Follow the added control <code>c</code>. It selects four applications of <code>evolve</code>.
+The inverse QFT takes <code>((a, b), c)</code>, so we join twice and split twice.
+The function measures the three controls and returns the target owner
+to the caller. We will reuse that choice in <a href="#quantum-amplitude-estimation">amplitude estimation</a>.</p>
+<p>Replace <code>precision-lab/main.qli</code> with the following. Predict the first
+three digits using <code>y = a + 2b + 4c</code>.</p>
+<pre><code class="language-qli">use meter::phase3;
+
+observe fn main() -&gt; (((Bit, Bit), Bit), Bit) {
+    let (reading, target) = phase3(x(init0()));
+    (reading, measure_z(target))
+}
+</code></pre>
+<pre><code class="language-sh">qleisli check precision-lab
+qleisli run precision-lab
+</code></pre>
+<p>You get <code>1001</code> with probability 1. The reading <code>100</code> gives 1/8 and
+the last <code>1</code> is the target. Compare the first half of each dial.
+The orange dots sit at the same angle.</p>
+<p><label class="checkbox-label"><input class="checkbox-img" type="checkbox"><img src="learn/diagrams/phase-marks.svg" alt="An eighth turn falls between 0 and 1/4 with two controls. With three controls it lands on the first mark after zero."><span class="img-wrapper"><img src="learn/diagrams/phase-marks.svg" alt="An eighth turn falls between 0 and 1/4 with two controls. With three controls it lands on the first mark after zero."></span></label></p>
+<p>On paper, add one more control. Which of
+the sixteen marks would represent the same turn? It is 2/16.
+Keep <code>meter.qli</code> for later.</p>
+<h2 id="go-back-to-85"><a class="header" href="#go-back-to-85">Go back to 85</a></h2>
+<p>For the last example in the Shor lesson, work on paper. A sixth of
+512 is 85 and a third. A reading of 85 lands just below 1/6. How many
+more controls would make the dial land exactly on 1/6?</p>
+<p>Each added control doubles the number of marks. A power of two can
+never contain the factor 3 in the denominator 6. We can get closer
+without ever landing on that fraction.</p>
+<p>This is why the <a href="#connect-the-exercise-to-the-general-algorithm-1">continued fraction step</a>
+gives us a candidate to test. For 85/512, the division
+512 = 6 × 85 + 2 suggests 1/6. Check the candidate period 6 by
+computing 2⁶ = 64, which leaves remainder 1 modulo 21.</p>
+<p>We will meet 1/6 again in a surprising place. Start with
+<a href="#amplitude-amplification">the four candidates from Grover search</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="amplitude-amplification"><a class="header" href="#amplitude-amplification">Amplitude amplification</a></h1>
+<p>In <a href="#searching-four-inputs">Searching four inputs</a>, one Grover step found <code>11</code>
+with certainty. What happens if we take a second step?
+<strong>Amplitude amplification</strong> uses two reflections to move amplitude
+toward a chosen group of outcomes. We will see how a step can
+also take us past the best place to stop.</p>
+<h2 id="start-with-zero-steps"><a class="header" href="#start-with-zero-steps">Start with zero steps</a></h2>
+<p>From <code>$HOME/qleisli-lessons</code>, make a project. We will use <code>11</code> as
+the answer even if you changed the combination in the earlier lesson.</p>
+<pre><code class="language-sh">mkdir -p amplify-lab
+cp bit-lab/Qlirgo.toml amplify-lab/
+</code></pre>
+<p>Save <code>amplify-lab/grover.qli</code>. The first two functions
+<a href="#mark-one-candidate">mark the answer</a>. The last function
+names one round of the search.</p>
+<pre><code class="language-qli">use std::gate::z;
+use std::reflection::reflect_uniform2;
+
+classical fn marked((a, b): (Bit, Bit)) -&gt; Bit { a and b }
+
+pub unitary fn mark(q: Q&lt;(Bit, Bit)&gt;) -&gt; Q&lt;(Bit, Bit)&gt; {
+    with_computed(q, marked) { |flag| z(flag) }
+}
+
+pub unitary fn step(q: Q&lt;(Bit, Bit)&gt;) -&gt; Q&lt;(Bit, Bit)&gt; {
+    reflect_uniform2(mark(q))
+}
+</code></pre>
+<p>Save <code>amplify-lab/main.qli</code>. What chance does <code>11</code> have before we use
+either function?</p>
+<pre><code class="language-qli">use grover::mark;
+use grover::step;
+use std::measurement::measure_z2;
+use std::transform::hadamard2;
+
+observe fn main() -&gt; (Bit, Bit) {
+    let prepared = hadamard2(join(init0(), init0()));
+    measure_z2(prepared)
+}
+</code></pre>
+<pre><code class="language-sh">qleisli check amplify-lab
+qleisli run amplify-lab
+</code></pre>
+<p>The checker accepts the project. Each pair has probability 1/4.
+Replace <code>measure_z2(prepared)</code> with <code>measure_z2(mark(prepared))</code>.
+Predict the line for <code>11</code> and run both commands again. It has
+probability 1/4 again. Its amplitude changed from +1/2 to −1/2.</p>
+<h2 id="take-one-step"><a class="header" href="#take-one-step">Take one step</a></h2>
+<p>Change the last line of the body to <code>measure_z2(step(prepared))</code>.
+Read <code>step</code> from the inside out. First <code>mark</code> changes a sign.
+Then <code>reflect_uniform2</code> reflects the four amplitudes about their
+<a href="#turn-the-sign-into-a-measurable-difference">mean</a>.
+Which three lines should disappear?</p>
+<p>Check and run. You get <code>11</code> with probability 1. Its amplitude is +1
+and the other three amplitudes are zero.</p>
+<p>Notice where we put <code>init0()</code> and <code>measure_z2</code>. Only <code>main</code> prepares
+and measures. The <code>unitary</code> function <code>step</code> takes a pair and returns
+a pair, so we can feed its result directly into another step.</p>
+<h2 id="take-a-second-step"><a class="header" href="#take-a-second-step">Take a second step</a></h2>
+<p>Replace the final expression with <code>measure_z2(step(step(prepared)))</code>.
+Before running, mark <code>11</code> again on paper. The four amplitudes are
+0, 0, 0 and −1. Their mean is −1/4. The reflection takes each
+amplitude to twice the mean minus that amplitude.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Candidate</th><th>After marking again</th><th>After reflecting again</th></tr>
+</thead>
+<tbody>
+<tr><td><code>11</code></td><td>−1</td><td>−1/2 − (−1) = +1/2</td></tr>
+<tr><td>Each other pair</td><td>0</td><td>−1/2 − 0 = −1/2</td></tr>
+</tbody>
+</table>
+</div>
+<p>Square the last column. Should the distribution match the one at
+the start or the one after a single step?</p>
+<pre><code class="language-sh">qleisli check amplify-lab
+qleisli run amplify-lab
+</code></pre>
+<p>All four pairs have probability 1/4, just as they did at the start.
+The three unmarked amplitudes have the opposite sign from their
+starting values. Equal probabilities can hide that difference.</p>
+<p>Try the same two steps with <code>measure_z2(power(step, 2)(prepared))</code>.
+Check and run to compare the distributions. Keep <code>grover.qli</code> for
+the next lesson.</p>
+<h2 id="see-a-step-as-a-rotation"><a class="header" href="#see-a-step-as-a-rotation">See a step as a rotation</a></h2>
+<p>The three unmarked amplitudes always agree in this example. We can
+draw one horizontal component for the uniform combination of the
+three unmarked pairs, and one vertical component for <code>11</code>.
+The squared length of each component gives the probability of its
+whole group. The arrow has length 1.</p>
+<p><label class="checkbox-label"><input class="checkbox-img" type="checkbox"><img src="learn/diagrams/grover-steps.svg" alt="After zero, one and two steps the arrow points at 30, 90 and 150 degrees. Its height goes from one half to one and back to one half."><span class="img-wrapper"><img src="learn/diagrams/grover-steps.svg" alt="After zero, one and two steps the arrow points at 30, 90 and 150 degrees. Its height goes from one half to one and back to one half."></span></label></p>
+<p>At the start the height is 1/2, which puts the arrow 30° above
+the horizontal. Marking flips it down from 30° to −30°. The second
+reflection uses the <strong>starting direction</strong> at 30° as its mirror.
+The arrow was 60° below the mirror, so it ends 60° above it, at 90°.</p>
+<p>Try this again from 90°. Marking sends the arrow to −90°.
+Reflecting across the same 30° line sends it to 150°. We passed
+the vertical and the height fell to 1/2. That explains why the
+second step brought the success probability back to 1/4.</p>
+<p>Each pair of reflections turns the arrow by twice the starting
+angle. Here that is 60°, or <strong>1/6 of a turn</strong>. If the starting angle
+tells us how many pairs are marked, can we learn it by measuring
+the turn? Try <a href="#quantum-counting">quantum counting</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="quantum-counting"><a class="header" href="#quantum-counting">Quantum counting</a></h1>
+<p>How many of the four pairs open the lock? In <a href="#searching-four-inputs">Grover search</a>
+we measured a candidate. In <strong>quantum counting</strong> we measure the phase
+of a Grover step and use it to estimate how many candidates are marked.
+We will try a lock with two answers, then keep just one of them.</p>
+<h2 id="count-the-answers-by-hand"><a class="header" href="#count-the-answers-by-hand">Count the answers by hand</a></h2>
+<p>From <code>$HOME/qleisli-lessons</code>, copy the <a href="#start-with-zero-steps">Grover step</a>.
+Keep the original project for comparison.</p>
+<pre><code class="language-sh">mkdir -p count-lab
+cp amplify-lab/Qlirgo.toml amplify-lab/grover.qli count-lab/
+</code></pre>
+<p>In <code>count-lab/grover.qli</code> change the body of <code>marked</code> from <code>a and b</code>
+to <code>not a</code>. Work out the answers before building the phase circuit.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Pair</th><th><code>not a</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>00</code></td><td>1</td></tr>
+<tr><td><code>01</code></td><td>1</td></tr>
+<tr><td><code>10</code></td><td>0</td></tr>
+<tr><td><code>11</code></td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p>There are two answers. With a uniform start the chance of a match
+is 2/4. We will use that fact to check the circuit.</p>
+<h2 id="read-a-probability-from-a-turn"><a class="header" href="#read-a-probability-from-a-turn">Read a probability from a turn</a></h2>
+<p>Picture the <a href="#see-a-step-as-a-rotation">arrow from the last lesson</a>.
+Half the probability is in each group. The two components have
+equal length, so the arrow starts at 45°. One Grover step rotates
+it by twice that angle, or 90°. How much of a full turn is that?</p>
+<p>A quarter turn. There are two ways a rotation shows up in phase
+estimation. The starting arrow combines two eigenstates of the step.
+One gains a phase of +1/4 of a turn and the other gains −1/4.
+Going back 1/4 lands at the same mark as going forward 3/4.
+Either reading gives the same height when we halve the angle.</p>
+<p><label class="checkbox-label"><input class="checkbox-img" type="checkbox"><img src="learn/diagrams/counting-height.svg" alt="Halving a quarter turn gives 45 degrees. Halving three quarters of a turn gives 135 degrees. The two arrows reach the same height."><span class="img-wrapper"><img src="learn/diagrams/counting-height.svg" alt="Halving a quarter turn gives 45 degrees. Halving three quarters of a turn gives 135 degrees. The two arrows reach the same height."></span></label></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Phase reading</th><th>Turn in degrees</th><th>Half the angle</th><th>Height squared</th></tr>
+</thead>
+<tbody>
+<tr><td>1/4</td><td>90°</td><td>45°</td><td>1/2</td></tr>
+<tr><td>3/4</td><td>270°</td><td>135°</td><td>1/2</td></tr>
+</tbody>
+</table>
+</div>
+<p>Here is the recipe for any reading. On a unit circle the height
+at an angle is its <strong>sine</strong>. For a reading of φ turns, the angle is
+360° × φ. Halve it, then square the sine to get the estimated
+success probability.</p>
+<ol>
+<li>Read the controls as the integer y. Divide by the number of
+marks to get φ.</li>
+<li>In degree mode, compute <code>sin(180° × φ)²</code>. In radians the same
+calculation is <code>sin(π × φ)²</code>.</li>
+<li>Multiply the probability by 4, since we started with four
+equally likely pairs.</li>
+</ol>
+<h2 id="measure-the-controls"><a class="header" href="#measure-the-controls">Measure the controls</a></h2>
+<p>Save this as <code>count-lab/main.qli</code>. The target of
+<a href="#make-a-quarter-turn-visible-on-two-controls">phase estimation</a>
+is a pair this time. We prepare it once and control only <code>step</code>
+and its powers.</p>
+<pre><code class="language-qli">use grover::step;
+use std::transform::hadamard2;
+use std::transform::qft2;
+
+observe fn main() -&gt; (Bit, Bit) {
+    let work = hadamard2(join(init0(), init0()));
+    let (a, work) = controlled(step)(h(init0()), work);
+    let (b, work) = controlled(power(step, 2))(h(init0()), work);
+    discard(work);
+    let (a, b) = split(adjoint(qft2)(join(a, b)));
+    (measure_z(a), measure_z(b))
+}
+</code></pre>
+<p>We give up the pair with <code>discard(work)</code> after its last use.
+The inverse QFT acts on the two controls. Predict their printed
+digits for 1/4 and 3/4, with the weight-1 bit first.</p>
+<pre><code class="language-sh">qleisli check count-lab
+qleisli run count-lab
+</code></pre>
+<p>The checker accepts the project. The simulator prints</p>
+<pre><code class="language-text">10: 5.000000000000e-1
+11: 5.000000000000e-1
+</code></pre>
+<p>Neither line is a pair that opens the lock! The controls <code>10</code> give
+y = 1 and <code>11</code> gives y = 3. The table above gives probability 1/2
+for either reading. Multiply by four to recover <strong>two answers</strong>.</p>
+<details>
+<summary>Why does a single step give two possible phases?</summary>
+<p>For this lock a step rotates the arrow through 90°. It sends a pair
+of components <code>(x, y)</code> to <code>(−y, x)</code>. Try it with the imaginary unit
+<code>i</code>, where <code>i² = −1</code>. We can leave out a common scale factor.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input direction</th><th>After one step</th><th>Phase factor</th></tr>
+</thead>
+<tbody>
+<tr><td><code>(1, −i)</code></td><td><code>(i, 1)</code></td><td><code>i</code>, a quarter turn</td></tr>
+<tr><td><code>(1, i)</code></td><td><code>(−i, 1)</code></td><td><code>−i</code>, a negative quarter turn</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each output is its input times one factor. These are the two
+<a href="#make-a-quarter-turn-visible-on-two-controls">eigenstates</a>
+that the meter can distinguish. The starting arrow has equal weight
+in the two directions, so the readings have equal probabilities.</p>
+</details>
+<h2 id="keep-just-one-answer"><a class="header" href="#keep-just-one-answer">Keep just one answer</a></h2>
+<p>In <code>grover.qli</code> change only <code>not a</code> to <code>not a and b</code>. Which pair
+survives? How far does one step turn the arrow?</p>
+<p>Only <code>01</code> survives. As in the last lesson, one marked pair means
+a 60° rotation. The two phases are 1/6 and 5/6. Check and run
+<code>count-lab</code> again. Read the output in order of y.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Controls</th><th>φ</th><th>Probability of this reading</th><th>Estimated count</th></tr>
+</thead>
+<tbody>
+<tr><td><code>00</code></td><td>0</td><td>18.75%</td><td>0</td></tr>
+<tr><td><code>10</code></td><td>1/4</td><td>37.50%</td><td>2</td></tr>
+<tr><td><code>01</code></td><td>2/4</td><td>6.25%</td><td>4</td></tr>
+<tr><td><code>11</code></td><td>3/4</td><td>37.50%</td><td>2</td></tr>
+</tbody>
+</table>
+</div>
+<p>For example, <code>10</code> occurs in 37.50% of trials. Its phase of 1/4
+gives an estimated success probability of 1/2, hence a count of 2.
+The chance of seeing a reading and the estimate you get from it
+are two different numbers.</p>
+<p>Look for 1 in the last column. With four marks, no single reading
+can give that count by this recipe. Taking more shots leaves the
+last column unchanged.</p>
+<h2 id="double-the-number-of-marks"><a class="header" href="#double-the-number-of-marks">Double the number of marks</a></h2>
+<p>Keep <code>01</code> as the only answer. Add the control for the fourth
+power and switch to the three-qubit inverse QFT, just as in
+<a href="#take-more-shots-then-add-a-control">the precision experiment</a>.
+Replace <code>count-lab/main.qli</code> with this version.</p>
+<pre><code class="language-qli">use grover::step;
+use std::transform::hadamard2;
+use std::transform::qft3;
+
+observe fn main() -&gt; ((Bit, Bit), Bit) {
+    let work = hadamard2(join(init0(), init0()));
+    let (a, work) = controlled(step)(h(init0()), work);
+    let (b, work) = controlled(power(step, 2))(h(init0()), work);
+    let (c, work) = controlled(power(step, 4))(h(init0()), work);
+    discard(work);
+    let (ab, c) = split(adjoint(qft3)(join(join(a, b), c)));
+    let (a, b) = split(ab);
+    ((measure_z(a), measure_z(b)), measure_z(c))
+}
+</code></pre>
+<p>Which eighths are closest to 1/6 and 5/6? Predict their bit strings.</p>
+<pre><code class="language-sh">qleisli check count-lab
+qleisli run count-lab
+</code></pre>
+<p>The two largest lines are <code>100</code> and <code>111</code>. Try the first one by hand.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Step</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Read <code>100</code> with weights 1, 2 and 4</td><td>y = 1</td></tr>
+<tr><td>Divide by eight</td><td>φ = 1/8</td></tr>
+<tr><td>Find the height squared</td><td>sin(22.5°)² ≈ 0.1464</td></tr>
+<tr><td>Multiply by four</td><td>About 0.586</td></tr>
+<tr><td>Round to the nearest integer</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+<p>For <code>111</code>, the angle after halving is 157.5°. It gives the same
+height. Both readings lead to the right count after rounding.
+The probability estimate of 14.64% is quite far from the true
+1/4, even though the rounded count is right.</p>
+<h2 id="check-another-reading"><a class="header" href="#check-another-reading">Check another reading</a></h2>
+<p>Try <code>010</code>. Work out the count before reading the last column.
+The table groups readings that give the same estimate.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Controls</th><th>Probability per line</th><th>Estimated count before rounding</th></tr>
+</thead>
+<tbody>
+<tr><td><code>000</code></td><td>4.69%</td><td>0</td></tr>
+<tr><td><code>100</code>, <code>111</code></td><td>35.32%</td><td>0.586</td></tr>
+<tr><td><code>010</code>, <code>011</code></td><td>9.38%</td><td>2</td></tr>
+<tr><td><code>110</code>, <code>101</code></td><td>2.18%</td><td>3.414</td></tr>
+<tr><td><code>001</code></td><td>1.56%</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+<p>The middle bit of <code>010</code> gives y = 2. A quarter turn gives a count
+of 2, so this trial misses. Only <code>100</code> and <code>111</code> round to 1.
+Add their probabilities before rounding the display values.
+Together they account for about 70.65% of trials.</p>
+<p>We used a uniform start to convert a probability into a count.
+What if all we want is the probability itself?
+In <a href="#quantum-amplitude-estimation">amplitude estimation</a> we will stop
+one step earlier and revisit a single qubit.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="quantum-amplitude-estimation"><a class="header" href="#quantum-amplitude-estimation">Quantum amplitude estimation</a></h1>
+<p>You can estimate the chance of measuring 1 even when the starting
+state gives the two outcomes different weights. <strong>Quantum amplitude
+estimation</strong> uses phase estimation to find the squared length of
+the successful component. We will check the method against a familiar
+probability, then try it before looking at the answer.</p>
+<h2 id="measure-the-preparation-directly"><a class="header" href="#measure-the-preparation-directly">Measure the preparation directly</a></h2>
+<p>From <code>$HOME/qleisli-lessons</code>, make a project for the two experiments.</p>
+<pre><code class="language-sh">mkdir -p estimate-lab
+cp bit-lab/Qlirgo.toml estimate-lab/
+</code></pre>
+<p>Start <code>estimate-lab/evolution.qli</code> with the circuit from
+<a href="#choose-the-size-of-the-turn">Making a phase visible</a>.
+Call the preparation A. We will need its inverse, so <code>prepare</code>
+takes a qubit and leaves initialization to the caller.</p>
+<pre><code class="language-qli">pub unitary fn prepare(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    h(phase[1, 3](h(q)))
+}
+</code></pre>
+<p>Save this as <code>estimate-lab/main.qli</code>. We count a measurement of 1 as
+success. Which line do you expect to have the smaller probability?</p>
+<pre><code class="language-qli">use evolution::prepare;
+
+observe fn main() -&gt; Bit {
+    measure_z(prepare(init0()))
+}
+</code></pre>
+<pre><code class="language-sh">qleisli check estimate-lab
+qleisli run estimate-lab
+</code></pre>
+<p>The checker accepts the project. The line for 1 has probability
+about 0.1464. Write down <strong>14.64%</strong> for comparison. This run measured
+the target immediately after preparation.</p>
+<h2 id="build-a-step-around-the-preparation"><a class="header" href="#build-a-step-around-the-preparation">Build a step around the preparation</a></h2>
+<p>The Grover step needs two reflections. For one qubit we can use
+the same gate twice. Z changes the sign of 1 and leaves 0 alone.
+It marks success. It can also reflect about 0. To reflect about
+the prepared state, undo A, reflect about 0 and redo A.</p>
+<p>Add <code>use std::gate::z;</code> at the top of <code>evolution.qli</code>.
+Keep <code>prepare</code> and append this function below it.</p>
+<pre><code class="language-qli">pub unitary fn evolve(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; {
+    let q = z(q);
+    let q = adjoint(prepare)(q);
+    let q = z(q);
+    prepare(q)
+}
+</code></pre>
+<p>Read the four calls from top to bottom.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td>First <code>z</code></td><td>Mark success</td></tr>
+<tr><td><code>adjoint(prepare)</code></td><td>Take the prepared direction back to 0</td></tr>
+<tr><td>Second <code>z</code></td><td>Reflect about 0</td></tr>
+<tr><td><code>prepare</code></td><td>Take 0 back to the prepared direction</td></tr>
+</tbody>
+</table>
+</div>
+<p>Written as a product acting from right to left, the step is
+<code>G = A Z A† Z</code>. The last three calls in the program play the role
+of <code>reflect_uniform2</code> in <a href="#take-one-step">amplitude amplification</a>.</p>
+<p>Run the two commands again. Should the probability have changed?
+It is 14.64% as before. We have defined the step, but <code>main</code> has
+only called <code>prepare</code>.</p>
+<h2 id="read-the-phase-of-the-step"><a class="header" href="#read-the-phase-of-the-step">Read the phase of the step</a></h2>
+<p>Copy the <a href="#take-more-shots-then-add-a-control">three-control meter</a>.
+It imports <code>evolve</code> from <code>evolution.qli</code>, where we just defined the step.</p>
+<pre><code class="language-sh">cp precision-lab/meter.qli estimate-lab/
+</code></pre>
+<p>Replace <code>estimate-lab/main.qli</code> with the following. The target
+starts in the state prepared by A. The meter calls <code>evolve</code> for
+the controlled step and its powers. We only need the three controls,
+so give up the target when it comes back.</p>
+<pre><code class="language-qli">use evolution::prepare;
+use meter::phase3;
+
+observe fn main() -&gt; ((Bit, Bit), Bit) {
+    let target = prepare(init0());
+    let (reading, target) = phase3(target);
+    discard(target);
+    reading
+}
+</code></pre>
+<p>In <a href="#double-the-number-of-marks">quantum counting</a>, which
+two readings gave us a probability estimate of 14.64%?</p>
+<pre><code class="language-sh">qleisli check estimate-lab
+qleisli run estimate-lab
+</code></pre>
+<p>Look for <code>100</code> and <code>111</code>. Each has probability 1/2. You may also
+see lines of order <code>1e-31</code> from floating-point roundoff. Their
+theoretical probability is zero.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Controls</th><th>y</th><th>φ</th><th>Estimated chance of 1</th></tr>
+</thead>
+<tbody>
+<tr><td><code>100</code></td><td>1</td><td>1/8</td><td>sin(22.5°)² ≈ 14.64%</td></tr>
+<tr><td><code>111</code></td><td>7</td><td>7/8</td><td>sin(157.5°)² ≈ 14.64%</td></tr>
+</tbody>
+</table>
+</div>
+<p>Stop here. We wanted a probability, so there is no count to multiply
+out. Each of the two readings leads to the same estimate.</p>
+<p>Why was 14.64% too low in the previous lesson? There we measured
+phases of 1/6 and 5/6 on an eight-mark dial. Here the phases of G
+are 1/8 and 7/8. Both land on marks. Only the decimal display
+needs rounding.</p>
+<h2 id="change-one-rotation"><a class="header" href="#change-one-rotation">Change one rotation</a></h2>
+<p>In <code>estimate-lab/evolution.qli</code> change <code>phase[1, 3]</code> to <code>phase[3, 3]</code>.
+This changes A everywhere it occurs, including inside the inverse.
+Leave <code>main.qli</code> and <code>meter.qli</code> alone.</p>
+<p>Do you expect the chance of 1 to rise or fall? Check and run the
+project. Write down the two readings with probability close to 1/2.
+Fill in one row for each before measuring directly.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Controls <code>abc</code></th><th>y = a + 2b + 4c</th><th>φ = y/8</th><th>Angle = 180° × φ</th><th>Sine squared</th></tr>
+</thead>
+<tbody>
+<tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+<tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="check-your-prediction"><a class="header" href="#check-your-prediction">Check your prediction</a></h2>
+<p>Return to the <a href="#measure-the-preparation-directly">first version of main.qli</a>.
+Keep the changed rotation in <code>evolution.qli</code>. Prepare a fresh qubit
+and measure it directly. Which line should agree with your estimate?</p>
+<pre><code class="language-sh">qleisli check estimate-lab
+qleisli run estimate-lab
+</code></pre>
+<details>
+<summary>Compare your two calculations with the direct run</summary>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Controls</th><th>y</th><th>φ</th><th>Angle</th><th>Sine squared</th></tr>
+</thead>
+<tbody>
+<tr><td><code>110</code></td><td>3</td><td>3/8</td><td>67.5°</td><td>≈ 0.8536</td></tr>
+<tr><td><code>101</code></td><td>5</td><td>5/8</td><td>112.5°</td><td>≈ 0.8536</td></tr>
+</tbody>
+</table>
+</div>
+<p>The weight-1 bit comes first, so <code>110</code> means 1 + 2, and <code>101</code>
+means 1 + 4. Both estimates agree with the line for 1 in the
+direct run, about <strong>85.36%</strong>. The two phase readings each occur
+half the time. That 50% describes the meter.</p>
+</details>
+<p>You used the same meter to read a gate in the precision lesson
+and a pair of reflections here. Changing the operation it controls
+changed what you could learn from the same three bits.</p>
+<p><strong>Optional exercise.</strong> Choose a different entry from the
+<a href="#choose-the-size-of-the-turn">table of turns</a>.
+Build both readouts yourself. Predict the phase readings first,
+then compare your estimate with the direct probability of 1.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="system-architecture"><a class="header" href="#system-architecture">System architecture</a></h1>
 <p>In <a href="#working-with-the-tools">Working with the tools</a> every report named a separate
