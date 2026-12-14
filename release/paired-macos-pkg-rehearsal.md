@@ -351,8 +351,11 @@ It checks the rehearsed pair against the pinned v0.3.1 checker for its target
 in `evidence/legacy-compatibility.json`: the published `aarch64-apple-darwin`
 archive, or on Intel a rebuild from the v0.3.1 tag that must match the pinned
 digest in `packaging/legacy-kernels.toml` (#823, D15). All three hosts also
-retain the finite-matrix and gate comparisons in
-`evidence/legacy-r3-compatibility.json` and `evidence/r3-gate-compatibility.json`.
+retain the finite-matrix and gate comparisons in `evidence/matrix-wire-cutover.json`.
+The report checks version 1 with the pinned v0.3.1 reader and version 2 with
+the candidate. It also records the candidate's refusal of version-1 matrices.
+Earlier rehearsal reports remain in `evidence/legacy-r3-compatibility.json` and
+`evidence/r3-gate-compatibility.json`.
 The Mac artifacts retain the pinned checker as a negative control in
 `evidence/v0.3.1-compatibility-checker` outside the installer.
 The same pair is then

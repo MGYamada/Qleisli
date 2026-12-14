@@ -275,7 +275,7 @@ printf 'unreviewed archive' > "$2"
         order = ('Verify the Linux archive from its extracted payload offline',
                  'Verify the macOS installer from its extracted payload',
                  'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
-                 'scripts/check_legacy_r3_compatibility.py', 'scripts/check_r3_gate_compatibility.py',
+                 'scripts/check_sparse_matrix_cutover.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
@@ -317,10 +317,8 @@ printf 'unreviewed archive' > "$2"
                 subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
                 readers = ['--reference', str(old), '--reference-sha256', reference, '--candidate',
                            str(work / 'stage/bin/qleisli-kernel'), '--candidate-sha256', checker]
-                self.assertEqual((evidence / 'legacy-r3-compatibility.json').read_text().splitlines(),
-                                 ['scripts/check_legacy_r3_compatibility.py', *readers])
-                self.assertEqual((evidence / 'r3-gate-compatibility.json').read_text().splitlines(),
-                                 ['scripts/check_r3_gate_compatibility.py', *readers, '--compiler',
+                self.assertEqual((evidence / 'matrix-wire-cutover.json').read_text().splitlines(),
+                                 ['scripts/check_sparse_matrix_cutover.py', *readers, '--compiler',
                                   str(work / 'stage/bin/qleisli'), '--compiler-sha256', cli])
                 control = evidence / 'v0.3.1-compatibility-checker'
                 if target.endswith('-apple-darwin'):
