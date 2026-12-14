@@ -162,11 +162,12 @@ fields for the exact-work budget, product-version byte length and obligation
 selector byte length. The product version and selector are followed by the
 complete inner packet. It carries the edition, scope and original evidence.
 The native checker rechecks that packet under the chosen obligation.
+
 The exact-work ceiling is 20,000,000 units, with one exception. Only
 `--qirf-contract` in execution scope (1) may pass the frame check with a
 larger budget, up to 40,000,000. After reading the contract, the checker
 requires a `pure-leaf` with eight-bit domain and codomain for that allowance.
-Root validation still uses at most 20,000,000 units from the same budget.
+Root validation uses at most 20,000,000 units from the same budget.
 See [source evidence](source-evidence.md) for the circuit restrictions.
 `--readout-check` and `--preparation-check` require the budget field to equal
 20,000,000 and retain their own visit budgets.
