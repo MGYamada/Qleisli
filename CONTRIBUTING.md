@@ -107,6 +107,43 @@ Include the registry README and API doctests in that validation. Local release
 preparation alone does not authorize an upload; the 0.2.1 upload was separately
 authorized by the user on 2026-09-30, subject to rechecking.
 
+## Tags and releases
+
+GitHub Immutable Releases are enabled for this repository from 2026-12-14. A
+published release's assets cannot be modified or deleted, and its tag name can
+never be used again, even after the release is deleted. Releases up to v0.3.2
+are not covered, and their tags stay unsigned annotated tags.
+
+Signing a tag, pushing it and publishing the release are separate steps, each
+with its own authorization. Create every release in this order:
+
+1. Create a signed tag for the checked release commit and verify it before
+   pushing. The `protect-release-tags` ruleset refuses to update or delete a
+   `v*` tag, so a pushed tag cannot be signed again.
+2. Create the release as a draft for the pushed tag with `--verify-tag`. Do
+   not let GitHub create the tag with `--target`: that tag is lightweight and
+   unsigned.
+3. Attach every approved asset to the draft. Compare each asset's reported
+   SHA-256 `digest` with the local file and with the release's checksums.
+4. Publish the draft. Never publish first and attach afterward; correct a
+   mistake with a new version.
+
+```sh
+git tag -s vVERSION -m "Qleisli vVERSION" RELEASE_COMMIT
+git tag -v vVERSION
+git push origin vVERSION
+gh release create vVERSION --draft --verify-tag \
+  --title "Qleisli vVERSION" --notes-file NOTES ASSETS...
+git ls-remote origin 'refs/tags/vVERSION^{}'
+gh release view vVERSION --json tagName,isDraft,assets
+gh release edit vVERSION --draft=false
+```
+
+Signing needs a GPG or SSH key that Git signs with (`user.signingkey`, and
+`gpg.format ssh` for an SSH key), registered on the maintainer's GitHub account
+as a signing key. For an SSH key, `git tag -v` also needs
+`gpg.ssh.allowedSignersFile`.
+
 ## Version and source-binding maintenance
 
 Preview all product-version edits and exact-source review requirements with:

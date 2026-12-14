@@ -61,7 +61,7 @@ class CIActions(unittest.TestCase):
     def test_all_hosted_paths_fit_the_budget_and_keep_eight_real_checks(self):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
-                         ['ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
+                         ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
                           'unsigned-package-macos-intel.yml'])
         workflow = (workflows / 'ci.yml').read_text()
@@ -96,6 +96,24 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_dependency_audit_is_read_only_pinned_and_covers_every_lockfile(self):
+        workflow = (ROOT / '.github/workflows/audit.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n', 1)
+        self.assertIn('\npermissions:\n  contents: read\n', header)
+        self.assertIn('  schedule:\n', header)
+        self.assertNotIn('pull_request_target', header)
+        self.assertIn('    timeout-minutes: 15\n', jobs)
+        self.assertIn('          persist-credentials: false\n', jobs)
+        uses = re.findall(r'(?m)^\s+(?:- )?uses: (\S+)', jobs)
+        self.assertEqual(len(uses), 2)
+        for reference in uses:
+            self.assertRegex(reference, r'@[0-9a-f]{40}$')
+        manifests = re.findall(r'(?m)^          - (\S*Cargo\.toml)$', jobs)
+        locks = subprocess.run(['git', 'ls-files', '*Cargo.lock'], cwd=ROOT, check=True,
+                               capture_output=True, text=True).stdout.split()
+        self.assertEqual(sorted(manifests), sorted(lock[:-len('lock')] + 'toml' for lock in locks))
+        self.assertTrue((ROOT / 'deny.toml').is_file())
 
     def test_macos_signing_readiness_requires_manual_and_environment_approval(self):
         workflow = (ROOT / '.github/workflows/macos-signing-readiness.yml').read_text()
