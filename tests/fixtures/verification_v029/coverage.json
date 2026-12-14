@@ -271,7 +271,7 @@
       "evidence": ["tests/hierarchical_execution.rs","src/interchange/hierarchical/execution.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "64648845236d3850c7f01b26d65a5be348e3c0b2c84c5027f6211c1a41090437"
+      "surface_sha256": "b4ed17effd834792fa05b03f66fe309217505b5775e24ac38e73eec58ba9975b"
     },
     {
       "id": "sized-source",
