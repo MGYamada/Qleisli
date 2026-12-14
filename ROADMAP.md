@@ -2,298 +2,490 @@
 
 # Qleisli roadmap
 
-Status: the design principles are fixed. Goal 1: a quantum language for the AI era and goal 2: structuring quantum algorithms remain in development. Layer 3: a standard algorithm vocabulary has a v1 contract ledger and finite static-operation implementations. Stage 0 is complete as documentation; Stage 1 has a normative finite-core v0 specification but unfinished proofs; Stages 2–4 are partially implemented. Alongside minimal examples such as Bell, shared components build finite Grover, BV, bit-flip correction, QPE, and N=15 order-finding examples. Completion is judged against documented criteria and evidence. The frontend documentation distinguishes executed `.qli` from unimplemented syntax proposals.
+The goal is to write a quantum algorithm once, explain what it should do
+independently of the implementation, and check that the program, its
+realizations and its resource bounds meet their respective contracts.
+The **Qleisli Dependent Type System (QDTS)** connects the interfaces,
+semantics and resources of a family as its parameters change.
 
-This is the English development plan. Current targets and implementation boundaries do not adopt future syntax or imply completed proofs. The verification migration plan and fixture records distinguish bounded checks from pending guarantees; source validation, tagging and publication remain separate.
+For what works today, start with the [Book](docs/src/SUMMARY.md),
+[standard library](STDLIB.md), [executable corpus](corpus/README.md)
+and [installation guide](docs/src/learn/install.md). The [changelog](CHANGELOG.md)
+distinguishes development work from releases. The linked issues own the
+design decisions, open questions and acceptance criteria. A target version
+here conveys no publication date, release approval, new language rule or
+proof admission.
 
-The [latest stable release](https://github.com/MGYamada/Qleisli/releases/latest)
-has its own installation and verification records.
-[v0.3.1](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.1) ships the
-compiler, bundled standard library and matching native checker. See the
-[installation guide](docs/src/learn/install.md#install-v031) for host-specific
-instructions.
-[v0.3.0](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.0) included
-the [manifest cutover](https://github.com/MGYamada/Qleisli/issues/349)
-and followed the [stable readiness gate](https://github.com/MGYamada/Qleisli/issues/698).
+## Development by version
 
+| Target | What changes | Principal decisions |
+| --- | --- | --- |
+| v0.3.x | Exercise bounded programs and their native evidence. Prepare analysis tools and qualify the paired distribution. | [#276](https://github.com/MGYamada/Qleisli/issues/276), [#497](https://github.com/MGYamada/Qleisli/issues/497), [#858](https://github.com/MGYamada/Qleisli/issues/858) |
+| v0.4.0 | Use ordinary functions for checked generation, introduce Nat-indexed QIRF and specify classical outcome laws. | [#61](https://github.com/MGYamada/Qleisli/issues/61), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#1125](https://github.com/MGYamada/Qleisli/issues/1125), [#744](https://github.com/MGYamada/Qleisli/issues/744), [#884](https://github.com/MGYamada/Qleisli/issues/884) |
+| v0.4.1–v0.4.9 | Build one Lean 4 DSL for classical computation and proofs. Qualify Lean interoperability on a parallel schedule. | [#1094](https://github.com/MGYamada/Qleisli/issues/1094), [#1017](https://github.com/MGYamada/Qleisli/issues/1017) |
+| v0.5.0 | Extend QDTS to every classical index type, check dependent specifications and establish supported-profile Core Soundness and symbolic verification. | [#1124](https://github.com/MGYamada/Qleisli/issues/1124), [#1113](https://github.com/MGYamada/Qleisli/issues/1113), [#1060](https://github.com/MGYamada/Qleisli/issues/1060), [#202](https://github.com/MGYamada/Qleisli/issues/202), [#624](https://github.com/MGYamada/Qleisli/issues/624) |
+| v0.6.0–v0.9.x | Develop dependent interfaces, semantic proofs and resource proofs toward a reviewed general calculus. | [#783](https://github.com/MGYamada/Qleisli/issues/783), [#356](https://github.com/MGYamada/Qleisli/issues/356) |
+| v1.0.0 | Rebuild the compiler from the normative design. Demonstrate constructive QDTS, six algorithms, proof-carrying linking and late specialization. | [#286](https://github.com/MGYamada/Qleisli/issues/286), [#908](https://github.com/MGYamada/Qleisli/issues/908), [#1134](https://github.com/MGYamada/Qleisli/issues/1134), [#1133](https://github.com/MGYamada/Qleisli/issues/1133), [#1146](https://github.com/MGYamada/Qleisli/issues/1146) |
+| v1+ | Investigate wider scalar and realization profiles, adaptive applications and quantum systems software. | [#310](https://github.com/MGYamada/Qleisli/issues/310), [#313](https://github.com/MGYamada/Qleisli/issues/313), [#1135](https://github.com/MGYamada/Qleisli/issues/1135), [#1138](https://github.com/MGYamada/Qleisli/issues/1138) |
 
-## Selected v0.3.0-alpha: prerelease preparation and documentation cleanup
+## The v0.3.x starting point
 
-Selected 2026-10-04: synchronize the product versions to `0.3.0-alpha` and
-complete the planned documentation cleanup. At the time of that selection,
-the alpha was unpublished and the latest published release was 0.2.9.
-Its implementation and validation records remain the baseline,
-including identical checked Codex/Claude rules, TRUSTBOUNDARY.md and nine small
-translations from frozen corpus sources (87 total).
-Local validation and publication remain separate. Selected source/raw/foreign/
-Python paths now reach Lean, and sized hierarchy execution no longer repeats
-Rust finite-leaf acceptance. Actual native acceptance also implies independent
-classical scope safety. After the bounded timing and acceptance comparisons,
-the user approved [Decision #276](https://github.com/MGYamada/Qleisli/issues/276):
-a one-time breaking v0.2.9 migration to a single Lean production verifier.
-The [adopted order and cutover criteria](https://github.com/MGYamada/Qleisli/issues/276)
-separate implementation unification from the unfinished v0.5.0 Soundness
-milestone. Production callers now use native acceptance, including retained
-function evidence, encoded contracts and finite leaves. The Rust verifier,
-`VerifiedProgram` and `interchange::dual` have been removed. All release gates,
-platform distribution validation and full-profile proofs remain explicit;
-implementation unification alone is not a theorem or a published release.
+<a id="3-qli-フロントエンド"></a>
+<a id="4-参照実行系"></a>
 
-The earlier VM-22–29 packet results remain beside their fixtures. The adopted
-v0.2.9 exception supersedes the former Rust-authoritative transition schedule.
-The deleted migration-plan document is not an active specification. Source and
-runtime preservation and full Soundness remain separate obligations; no external
-schema has been enabled.
+Rust prepares source, candidate IR and evidence. A **single native Lean
+verifier** decides production acceptance for the supported profiles.
+Missing, failed or incompatible verification stops the request. The same
+boundary applies to bundled, user-written and generated programs. Small
+ideal simulations and independent reference calculations can expose bugs.
+For example, the [Bernstein–Vazirani family](corpus/sized/katas_bernstein_vazirani/README.md)
+tests a coherent query and ordered readout across register sizes. A
+successful run only exercises its selected instance.
 
-## v0.3.0: Qleisli type-system specification
+The [v0.3.0 manifest migration](https://github.com/MGYamada/Qleisli/issues/349)
+established `Qlirgo.toml`. v0.3.1 is the final crates.io release of the
+`qleisli` CLI. Keep the [v0.3.2 candidate review](release/v0.3.2-requirements-review.md)
+and its evidence specific to that candidate. For v0.3.3, [#858](https://github.com/MGYamada/Qleisli/issues/858) and [#497](https://github.com/MGYamada/Qleisli/issues/497)
+require full validation on the exact candidate, a paired CLI and matching
+native checker, and qualification of the signed, notarized and stapled
+macOS installer on both Apple Silicon and Intel. After separate authorization to expose the
+qualified GitHub Releases assets, verify public downloads, offline first
+use and the actual published companion pair before promotion. The support
+library, qlirgo and qleisliup retain their distinct crates.io routes.
 
-The [Constitution and governance adoption](docs/src/design/ratification.md)
-took effect on 2026-10-04 (Asia/Tokyo), including the initial Guardian appointment.
-Work now proceeds through the [authority hierarchy](docs/src/reference/authority.md).
-The initial QS/PR/RS interpretations were separately adopted as three binding
-pending obligations. Two narrower QLV1 ownership and classical-scope guarantees
-were subsequently admitted after proof review and explicit human approval; the
-[guarantee record](docs/src/design/initial-guarantees.md) states their exact
-scope and assumptions. The three broader obligations remain pending. The
-[release-readiness umbrella](https://github.com/MGYamada/Qleisli/issues/142)
-fixes the user-approved beta audit at **127 entries**, including the original
-111 and 16 additions. At the 2026-10-12 checkpoint, 81 were open and 46 closed;
-every applicable acceptance criterion and evidence binding must be audited,
-including closed Issues. GitHub status is not completion evidence.
-The maintainer excludes #39 and #63 from all v0.3.0, including beta, and the
-current development goal. Retain both among the 127 audit entries as approved
-exclusions, without implementation credit; **125 applicable Issues** retain
-their completion criteria. This supersedes #39's earlier beta resumption.
-[#83](https://github.com/MGYamada/Qleisli/issues/83) remains resumed for beta:
-separate operation/Meaning ports, ordinary project integration and independently
-checked rectangular pure equations. The remaining work and exact candidate
-evidence live in #142; no separate backlog is maintained here. Related fixes may
-proceed in parallel and share one PR, with each Issue's criteria and evidence
-assessed separately.
-Historical alpha approval and the original 111-entry inventory remain historical
-records and cannot authorize beta readiness. Selecting beta supplies no
-completion credit for unfinished implementation, proof or validation criteria.
-The maintainer has excluded QFT implementation completion, generic QFT public
-integration and fixed/generic QFT equivalence from v0.3.0 and the current
-development goal. No future target is selected. #317 retains its namespace and
-admission work; existing fixed-QFT code, proofs and regression records remain.
-The current scope override is recorded in #317 and #142. It earns no completion
-credit and does not itself change the Issue count.
-Trial code and historical experiment archives are retained only under
-experimental/qft; this directory does not expose a canonical stdlib API.
-Edition 2026 identifies the constitutional
-regime and remains unchanged by the syntax, type-system and CLI migration.
+### Analysis and debugging
 
-**Documentation cleanup completed for v0.3.0-alpha:** the maintained book
-sources live in `docs/src/`, including the `imaginary-v1/` tree. The temporary
-`docs-old/` tree is deleted, with no redirects or replacement copies of retired
-prose. Executable source, proofs, counterexamples, validation artifacts and
-notices remain in their source/fixture locations. Write new documentation in
-`docs/` from adopted decisions, code, proofs and executable examples; consult
-Git history for retired documents. The
-[documentation policy](AGENTS.md#documentation-after-the-v030-cleanup) governs new work.
+The [analysis suite](docs/src/reference/packages-and-artifacts.md#observation-tools)
+uses shared subject identities and explicit profiles ([#105](https://github.com/MGYamada/Qleisli/issues/105), [#106](https://github.com/MGYamada/Qleisli/issues/106)).
+[QLT](qlt/PLAN.md) tests behavior ([#50](https://github.com/MGYamada/Qleisli/issues/50)), [QDB](qdb/PLAN.md) investigates
+mathematical obligations and counterexamples ([#51](https://github.com/MGYamada/Qleisli/issues/51)), and [QCP](qcp/PLAN.md)
+reports circuit resources ([#103](https://github.com/MGYamada/Qleisli/issues/103)). [QPTL](qptl/README.md) supplies reusable
+Lean mathematics and tactics. None of these tools can grant admission.
 
-**User-selected plan, 2026-09-29:** formulate the Qleisli type system as part
-of the v0.3.0 breaking-change release. Specify concrete rules, checking
-obligations and public migrations before implementation; the
-current finite contract remains in force. This target
-builds on the migrated checker and requires corresponding rule/proof updates
-before adoption.
-At that decision, QLT implementation was scheduled for v0.4.0 or later,
-after the type-system work. The analysis suite now follows the later release
-sequence below.
+The v0.3.2 prototypes use a selected finite source subject. Plans extend
+from bounded CLI work in v0.3.3 to a QDB proof obligation and QLT's
+closed-program numerical bridge in v0.3.5 ([#442](https://github.com/MGYamada/Qleisli/issues/442)), then an
+[exact QFT2 exercise](qlt/PLAN.md#exact-qft2-cross-tool-qualification)
+across all three tools in v0.3.9. v0.4.0 targets public analysis contracts,
+qlirgo integration ([#107](https://github.com/MGYamada/Qleisli/issues/107)) and requalification against the canonical Core.
 
-## v0.3.1: corpus expansion with bit registers
+**QDB-5 is a v0.4.0 release gate** ([#51](https://github.com/MGYamada/Qleisli/issues/51), [#61](https://github.com/MGYamada/Qleisli/issues/61)). Start from an independently
+established failure of a specification, law or access requirement. Freeze
+the requirement and context, propose bounded changes to the implementation,
+and independently recheck the repaired program against all original
+obligations. Qualify deterministic offline search and replay on pinned
+positive and negative cases with the candidate tools. An inconclusive proof
+attempt cannot trigger a claim that a law is false. Optional model
+suggestions carry no authority.
 
-Expand the executable [corpus](corpus/README.md#register-representation-in-qli-translations)
-using `Bits<n>` for classical bit registers and `Q<Bits<n>>` for quantum
-registers. Reuse size-parameterized source across widths where the checked
-contract applies. Compare small systems with independent semantic oracles and
-build larger instances structurally within the supported profiles. The
-[Bernstein–Vazirani family](corpus/sized/katas_bernstein_vazirani/README.md)
-adds an interval parity oracle, a coherent query and measured readout.
-
-## v0.3.2–v0.4.0: analysis suite and proof library
-
-The [shared plan](qdb/PLAN.md) starts in v0.3.2 with internal subject identity
-and a provisional report on the accepted artifact boundary, a finite exact
-[QLT](qlt/PLAN.md) assertion, and a structural [QCP](qcp/PLAN.md) profile.
-The bounded CLI work begins in v0.3.3. [QPTL](qdb/QPTL-PLAN.md) develops its
-finite circuit proofs and tactics in v0.3.2–v0.3.4. In v0.3.5, QDB connects
-its first Lean obligation and QLT uses the
-[closed-program bridge](https://github.com/MGYamada/Qleisli/issues/442)
-for bounded numerical observations. The v0.3.9 candidate runs the separate
-[exact QFT2 case](qlt/PLAN.md#exact-qft2-cross-tool-qualification) across
-QLT, QDB and QCP. v0.4.0 freezes the public analysis contracts and CLI,
-integrates qlirgo and requalifies those workflows against the canonical Core.
-
-## v0.5.0: Qleisli Soundness Theorem and community foundation
-
-**Adopted target, 2026-09-29:** prove the **Qleisli Soundness Theorem** in Lean
-for the complete declared production verification profile. The implementation
-authority transfer is advanced to v0.2.9 under Decision #276. The S05-C1–C5 gates
-require actual-checker soundness, complete coverage, reproducible proof/audit,
-artifact binding and independent review. The theorem remains unproved; the
-current phase-word theorem is an initial component.
-
-The revised 0.2.2–0.2.9 sequence migrates verification implementation and
-native integration; later type-system changes and full-profile proof
-composition feed this milestone. During 0.4.x, prepare contributor
-onboarding, review responsibilities and maintenance/release procedures.
-**From v0.5 onward, expand individual development into a full-scale,
-community-oriented open-source project** on that verified foundation.
-Broader source/optimizer preservation remains a target from v0.6.0, separately
-from the implementation language of those passes. Apache-2.0 licensing is already in
-place. This selects a future milestone, not a release date or a version bump.
-
-By v1, also prove the
-Physical Realizability Theorem
-for admitted realizations: derive CPTP semantics as a soundness corollary,
-construct an isometric dilation and prove its synthesis over the declared gate
-set. K4 must connect the actual emitted circuit to the checked meaning, with
-explicit exact/approximate contracts and remaining device assumptions. The
-implementation language of a producer does not discharge these requirements;
-the actual accepted realization and emitted artifact must have the required
-checked correspondence. PR-C1–C4 remain v1 gates without changing M0–M5's
-algorithm dependencies.
-
-The **2026-09-30 amendment** adds the
-Resource Safety Theorem
-as the third pillar toward v1, **to prove** under RS-C1–C5. Establish finite,
-statically computed resource bounds and preserve their contracts through
-actual lowering, optimization and emission. Develop
-resource semantics alongside types, meanings and
-effects. Current ownership checks, work limits and cost reports do not prove
-this target; the trusted/untrusted partition remains unchanged.
-
-## Long-term goal: backend implementation in Lean 4
-
-[Decision #350](https://github.com/MGYamada/Qleisli/issues/350) retires the
-v0.3.x non-verifier backend migration commitment. A broader backend implemented
-in Lean 4, with proofs checked by its kernel, remains a long-term goal with no
-selected release or completion date. It is not a v0.3.x release prerequisite.
-
-The Mathlib-free Lean production verifier remains required under
-[#276](https://github.com/MGYamada/Qleisli/issues/276). Rust can continue to
-implement source preparation, untrusted candidate/evidence generation,
-transformations, simulation and experimental output adapters. Moving those
-implementations into Lean is not required for v0.3.x. Implementing a pass in
-Lean does not itself prove preservation; each claimed checked transformation
-or realization still needs its actual input/output and artifact correspondence.
-The QS, PR, quantitative RS and EXACT obligations and the two admitted scoped
-QLV1 guarantees retain their adopted meanings, premises and proof status.
-
-The separate generic-contract integration in
-[#273](https://github.com/MGYamada/Qleisli/issues/273) and checked realization
-experiment in [#132](https://github.com/MGYamada/Qleisli/issues/132) retain their
-own scope. They do not impose a blanket rewrite of backend producers in Lean.
-Existing executable components, proofs, audits, independent oracles and
-historical evidence remain in place.
+## What the theorems must establish
 
 <a id="採用したリリース到達条件2026-09-27"></a>
 
-## Implementation stages
+The [Constitution](CONSTITUTION.md) fixes three permanent obligations.
+[Governance](GOVERNANCE.md) reserves binding interpretation and adequacy
+decisions to the human Constitution Guardian Office. The
+[adoption records](governance/README.md), [guarantee ledger](governance/guarantees.json)
+and [authority hierarchy](docs/src/reference/authority.md) govern their
+scope. The [two admitted QS guarantees](docs/src/design/initial-guarantees.md)
+cover ownership and classical scope of the original selected root under
+ordinary QLV1 validity checking, with or without an optional request. The
+[broader obligations](docs/src/design/initial-interpretations.md) remain
+pending. EXACT-2026-01 applies across all three. It preserves exact
+contracts, including phase, throughout the claimed scope.
 
-| Stage | Current boundary |
-| --- | --- |
-| 0. Source organization | Specified modules, imports and sealed APIs. |
-| 1. Language specification | Finite rules and paper soundness; general implementation adequacy remains open. |
-| 2. Typed IR | Rust proposals; native Lean acceptance for IR and evidence. |
-| 3. Frontend | Finite source and bounded experimental sized source; independent IR checking. |
-| 4. Execution | Small ideal reference tests and fresh-shot clients; no hardware guarantee. |
-| 5. Backends | Experimental foreign-format test adapters; v1 realization proof obligations remain separate from long-term Lean implementation. |
+* **Qleisli Soundness (QS-2026-01).** The internal type-level theorem
+  relates a checked Core to its independently defined typing, ownership,
+  effect and semantic obligations. The implementation proof must show that
+  the actual Core checker establishes those premises. An external
+  functional claim also needs the independently supplied specification
+  bound to that same implementation ([#202](https://github.com/MGYamada/Qleisli/issues/202)).
+* **Physical Realizability (PR-2026-01).** The internal theorem goes
+  forward from a checked, admitted typed realization witness to a proof
+  that it realizes the **identical accepted Core** under its mathematical
+  target profile. Preserve ordered ports, outcomes, phase, gates, clean
+  and dirty workspace and the stated premises ([#281](https://github.com/MGYamada/Qleisli/issues/281), [#306](https://github.com/MGYamada/Qleisli/issues/306), [#1079](https://github.com/MGYamada/Qleisli/issues/1079)).
+  Certification of an emitted or executable artifact additionally requires
+  a checked bridge from the exact circuit or bytes to that realization.
+  Transport and execution on an actual device need their own evidence.
+  Constructing a dilation or proving synthesis completeness for a gate set
+  is a separate, profile-specific mathematical problem.
+* **Resource Safety (RS-2026-01).** Establish quantitative bounds under
+  explicit measures and target assumptions for every permitted path.
+  Count live workspace even if restored. Composition, lowering, optimization
+  and emission must preserve or independently justify replacement bounds
+  for the resulting artifact. Families need justified bound functions.
+  Ownership checks, checker timeouts and sampled costs prove no such bound
+  ([#280](https://github.com/MGYamada/Qleisli/issues/280)).
 
-Future QLT, QDB and QCP work is tracked in Issues
-[#50](https://github.com/MGYamada/Qleisli/issues/50),
-[#51](https://github.com/MGYamada/Qleisli/issues/51) and
-[#103](https://github.com/MGYamada/Qleisli/issues/103).
-The [analysis suite reference](docs/src/reference/packages-and-artifacts.md#observation-tools)
-defines the four names and the Core boundary. The tooling milestones depend
-on the shared artifact identity and analysis envelope
-[#105](https://github.com/MGYamada/Qleisli/issues/105) and
-[#106](https://github.com/MGYamada/Qleisli/issues/106).
-The evidence and release boundaries follow
-[#169](https://github.com/MGYamada/Qleisli/issues/169),
-[#230](https://github.com/MGYamada/Qleisli/issues/230),
-[#280](https://github.com/MGYamada/Qleisli/issues/280) and
-[#281](https://github.com/MGYamada/Qleisli/issues/281).
-Capabilities and evidence must be specified and reviewed before future syntax
-or library APIs are adopted.
-Historical development reports are available in Git history and published tags;
-actual first sources, counterexamples, proofs and validation fixtures remain intact.
+The [trust boundary](TRUSTBOUNDARY.md) and [constitutional CI](CONSTITUTIONALCI.md)
+apply throughout. v0.4.0 prepares the independent Lean 4 constitutional
+environment ([#677](https://github.com/MGYamada/Qleisli/issues/677)). The planned statement capsule ([#306](https://github.com/MGYamada/Qleisli/issues/306)) keeps the
+mathematical judgments meaningful independently of compiler, checker and
+proof code. Under [#1079](https://github.com/MGYamada/Qleisli/issues/1079), the implementation and refinement proofs for all
+three theorems in `lean-constitutional/` depend directly on the minimal
+authoritative production `lean-core` among Qleisli implementation packages.
+The Source Evidence Checker (SEC), interop and user proof authoring stay
+outside that trusted core. Correctness of SEC and interop is outside the
+premises and conclusions of internal QS and PR. Mandatory source evidence
+still applies ([#627](https://github.com/MGYamada/Qleisli/issues/627), [#636](https://github.com/MGYamada/Qleisli/issues/636)). A failed source check cannot fall back to a
+Core-only claim.
 
-## 0. Source and standard-library organization
+The type-level formulations are design targets subject to Guardian review.
+Keep the v0.5.0 supported QS milestone and the separate v1 realization and
+quantitative resource obligations. A theorem about an abstract model
+alone cannot discharge the actual implementation obligations.
 
-The source organization described in [README.md](README.md), [STDLIB.md](STDLIB.md)
-and the executable examples uses:
-
-- The role/encoding of `.qli`, one-file/one-module correspondence, top-level declarations, visibility, imports, and entry functions.
-- Minimal standard-library modules and automatically available names; boundaries between ordinary `.qli`, sealed operations, and language forms.
-- Local module resolution, cycles, and initial treatment of external dependencies and host I/O.
-- Multifile Bell preparation/measurement and phase-oracle design examples, identifying operations with quantum premises.
-
-**Completion:** consistent documented choices, with examples readable under the same module rules. Grammar/type-checker implementation is not a Stage 0 condition.
-
-Multifile Bell/phase-oracle examples exercise public declarations and root-relative
-`use` rules. Their executable acceptance tests remain the current conformance evidence.
+## v0.4.0 · One language for programs and generation
 
 <a id="1-言語仕様"></a>
-
-## 1. Language specification
-
-The finite-core v0 specification and normative grammar align with Stage 0 modules/sealed APIs. Finite-core acceptance/rejection rules are specified. Conformance and formalization distinguish specified contracts, implementation, and proof targets. Inference rules and resource rules cover all syntax, but correspondence to all accepted paths and general proofs remain open.
-
-- Formalize effectful transformations of classical values and quantum resources from the design philosophy using input/output contexts and composition. Investigate the precise structure of Kleisli-inspired composition and its relationship/limits with free-vector-space `bind`.
-- Specify grammar and name resolution for all examples.
-- Give inferable type/effect rules for `basis`, `isometry`, `unitary`, and `observe`, and ownership rules for classical branches and `qif`.
-- Specify `split/join`, restricted `with_computed` protection, measurement's termination of logical ownership, and auxiliary evidence. General borrowing syntax/signatures belong to a later specification.
-- Address the central open problem: separate ownership contexts from global-state correlations and specify function-boundary checks for local operations, partial measurement, discard, and pure release. Initial support does not require general entanglement inference.
-- Specify pure isometries, measurement-bearing instruments, and translation to typed IR.
-- State finite-core soundness targets as theorems. Prove resource preservation, complete positivity for each classical outcome, and summed trace preservation under sealed-primitive and certified-release premises.
-- Check accepted/rejected examples and finite Bell/phase-oracle/feedback distributions, including one-sided measurement/discard and unsupported pure release after splitting a Bell pair.
-
-**Completion:** Stage 0 examples can be typed or rejected with unambiguous effects and IR translation. Finite-core resource safety and instrument soundness have theorem statements and proofs. Ownership separation must not imply state separation; partial Bell measurement/discard is interpreted globally, and pure release without evidence is rejected. Arbitrary free-vector-space `bind` is not an execution API.
-
 <a id="2-型付き-ir"></a>
 
-## 2. Typed IR
+### One definition, three uses
 
-Represent ownership tokens, logical wire IDs, effects, phases, and checkable constructors in Rust. The verifier rechecks injectivity, gate types, protected-region/target conflicts, nonuse of measurement-consumed handles, and structured `ComputeUseUncompute` zero-return conditions. This does not implement general source borrowing. Do not expose a standalone `Release0`. Document each constructor's ideal semantics and the trusted primitive boundary. The prototype records implemented checks and unachieved guarantees; the finite-IR paper proof records constructor semantics and implementation obligations.
+[#669](https://github.com/MGYamada/Qleisli/issues/669) and [#1125](https://github.com/MGYamada/Qleisli/issues/1125) precede the joint proof and computation work. Retire
+`classical fn` in favor of ordinary `fn`. Use one inventory of permitted
+operations, one set of typing and evaluation rules, and check eligibility
+for each use on the actual resolved definition and its dependencies.
+For example, the same parity function can compute a static value, run on
+ordinary inputs or specify a finite basis map.
 
-**Completion:** accept valid small IR and reject intentionally constructed duplication, implicit discard, invalid release, and effect violations. Apply the same verifier to handwritten/external IR regardless of origin, and show that accepted IR meaning satisfies Stage 1 theorem premises.
+| Use | What must be checked |
+| --- | --- |
+| Type computation and generation | Static inputs, authorized reduction, purity and constructive totality, including cleanup. |
+| Runtime | Executable representation, declared effects, ownership, loans and cleanup on each exit. |
+| Basis synthesis | A pure total map on an ordered finite interface, checked synthesis correspondence, and any required reversibility, access, phase and workspace evidence. |
 
-<a id="3-qli-フロントエンド"></a>
+Ordinary classical functions construct program descriptions. Quantum
+functions define executable algorithms. Staging uses the same language ([#60](https://github.com/MGYamada/Qleisli/issues/60), [#61](https://github.com/MGYamada/Qleisli/issues/61)).
+Higher-order functions and checked access replace public `Op`, dedicated
+`Meaning`, `impl` and `qimpl` ([#328](https://github.com/MGYamada/Qleisli/issues/328), [#338](https://github.com/MGYamada/Qleisli/issues/338), [#838](https://github.com/MGYamada/Qleisli/issues/838)). A mathematical law
+about a provider does not supply an executable inverse or controlled
+implementation. The qrate's `Qlirgo.toml` names one hand-written public
+interface file versioned with that qrate ([#671](https://github.com/MGYamada/Qleisli/issues/671), [#672](https://github.com/MGYamada/Qleisli/issues/672)). Check declared
+effects and capabilities against the selected providers.
 
-## 3. `.qli` frontend
+Use explicit const generics such as `<const N: Nat, const m: Nat>` in the
+proposed source notation ([#396](https://github.com/MGYamada/Qleisli/issues/396)). Each member of a Nat-indexed
+QIRF family is a typed program over the canonical first-order Core IR
+([#382](https://github.com/MGYamada/Qleisli/issues/382), [#884](https://github.com/MGYamada/Qleisli/issues/884), [#888](https://github.com/MGYamada/Qleisli/issues/888)). The legacy Raw and QIRF compatibility formats stay
+behind untrusted adapters ([#625](https://github.com/MGYamada/Qleisli/issues/625)). Building the structure for a large
+width, admitting one closed instance and proving a family theorem
+answer three different questions ([#751](https://github.com/MGYamada/Qleisli/issues/751)). Checked structural induction
+can establish a supported family claim. General production symbolic
+acceptance has a later milestone.
 
-Implement parsing, module resolution, and type/effect/ownership checking under Stage 0 file rules, producing verified IR.
+The adopted v0.4.0 runtime forms are classical `loop` and `while`, quantum
+`qloop` and classically guarded `qwhile`. Only the two quantum loops admit
+`qbreak`, which transfers the complete ordered carry to the result ([#885](https://github.com/MGYamada/Qleisli/issues/885),
+[#980](https://github.com/MGYamada/Qleisli/issues/980)). A partial channel can lose probability mass to nontermination.
+Trace preservation needs a termination argument ([#344](https://github.com/MGYamada/Qleisli/issues/344)). A coherent guard
+and runtime `qfor` lie outside v0.4.0.
 
-Within the finite-core v0 profile, all-declaration name resolution, call-cycle rejection, type/effect/linear-ownership checking, and IR generation are implemented. Ordinary calls are expanded. The two-argument `with_computed` path checks the actual one-Bit ancilla body against an exact eighth-root diagonal, retaining scalar phase before canonical protected Z/T lowering; the explicit logical-contract path is specified in SC. Classical branches merge results and surrounding live resources through φ. Public entry points are `check_project`, `compile_project`, and `qleisli check/run`; all generated IR obtains independent native Lean acceptance. Static adjoints/control/repetition lower to ApplyUnitary in the finite implementation. The frontend reference records rules, diagnostic codes, limits, and unsupported features.
+Keep `qfor static` for finite generation, including the required
+`carry mut` binding for mutable carry ([#870](https://github.com/MGYamada/Qleisli/issues/870)). The `oracle fn` decision
+([#1208](https://github.com/MGYamada/Qleisli/issues/1208)) marks a checked classical body for type-level query counting.
+Static iteration multiplies the count by the number of iterations.
+The four runtime loops reject oracle uses, including through calls.
 
-Review work limited internal values/types to 4,096 nodes and depth 64, charging copied trees to the work budget. Ordinary-call argument errors point to caller actual arguments or the call expression. Regressions include reproducers and accepted in-limit cases.
+For the v0.4.0 terminology in [#341](https://github.com/MGYamada/Qleisli/issues/341), a `contract` can describe a
+classical result. A `qontract` can require an exact relation on the
+quantum program. For example, `Z` and `−Z` induce the same channel, but
+they differ as operators. An equality of instruments cannot supply the
+phase-sensitive equality needed to substitute one controlled operation
+for another.
 
-**Completion:** automatically classify Stage 1 accepted/rejected examples, with file locations and machine-readable results. Pass frontend output through Stage 2 IR verification without varying checks by code origin.
+### What a distribution specification promises
 
-<a id="4-参照実行系"></a>
+Fix the actual quantum provider, its classical experiment and the full
+finite outcome interface. In [#744](https://github.com/MGYamada/Qleisli/issues/744) and [#332](https://github.com/MGYamada/Qleisli/issues/332), the independent classical
+`spec` gives a total, uniformly computable family
+`S(N,m) : A_N → Distribution<m, B_N>`. At each precision, check that
+weights in R∞ are real and nonnegative and sum to exactly one. This
+nonnegative cone includes more than rational or dyadic probabilities.
+Embed each finite distribution into the real probability simplex of the
+mathematical completion `CC = completion(R∞)` ([#886](https://github.com/MGYamada/Qleisli/issues/886)).
 
-## 4. Reference execution
+The reference needs an independently certified effective Cauchy limit.
+For each size, one threshold must work for **every input** and every
+higher precision. With total variation measured over the entire outcome
+law, the required statement is
 
-Execute instruments including measurement/reset/discard using finite-dimensional vectors and density operators or an equivalent mixed-state representation. The Rust prototype runs verified closed IR as ensembles of unnormalized pure states. Bell, phase-oracle, and feedback projects compile from `.qli` and match expected distributions; finite IR tests for partial discard/reset are retained. Values are approximate `f64`; exact zero probabilities and an independent literal execution check of auxiliary wires remain open.
+```text
+∀ N, ∃ M(N), ∀ m ≥ M(N), ∀ a : A_N,
+  dTV(Obs(f_N, a), embed_m(S(N,m)(a))) ≤ 2^(-m).
+```
 
-The finite algorithm examples check all two-bit Grover targets/iteration counts, all BV hidden strings, reference correlations in bit-flip correction, and parity-measurement coherence. Their success conditions are separate from type/resource safety.
+Omit `N` for a fixed interface. This implies exact agreement with the
+limit. Retain a constructive threshold or equivalent modulus wherever
+computation uses it. The default exact finite reference is constant in
+`m`. Checked constancy and exact pointwise equality give zero error with
+`M = 0`. Nonconstant families cover limits beyond R∞. A sample or a single
+precision cannot establish the eventual bound. Conditional probabilities
+involving division and partial or unbounded computations need their own
+hypotheses.
 
-**Completion:** execute compiled closed `.qli` programs and match analytically known distributions, distinguishing finite checks from general soundness proofs.
+Precision is independent of register width, problem size, algorithmic
+failure, synthesis tolerance and device noise. Even identical measurement
+distributions can hide a relative phase. Exact coherent denotation,
+provider identity, access and workspace obligations remain independent.
 
+### Programs and proof evidence
+
+In the initial qrate layout, `src/*.qli` contains programs and requirements,
+and `proofs/*.lean` supplies external Lean evidence. Reconstruct the
+proposition from the actual QIRF, provider, dependencies and context.
+**Official** rechecks the proof with pinned Lean 4.35.0. **Fast** uses
+matching, qualified `nanoda_bin` on its supported exports ([#332](https://github.com/MGYamada/Qleisli/issues/332), [#470](https://github.com/MGYamada/Qleisli/issues/470)).
+Both routes must check the same obligation and audit the transitive
+statement, proof and witness dependencies. Final quantum admission stays
+with the single production checker.
+
+[#1000](https://github.com/MGYamada/Qleisli/issues/1000) allows approved proof-only classical reasoning, including indirect
+`Classical.choice` through mathlib. Reject unauthorized axioms, `sorryAx`,
+checker bypasses and noncomputable choices feeding executable data such as
+a provider, precision modulus or result. The executable checker stays
+mathlib-free. Constitutional proofs retain their own assumptions and
+audit policy.
+
+## v0.4.1–v0.4.9 · Two independent workstreams
+
+<a id="long-term-goal-backend-implementation-in-lean-4"></a>
 <a id="5-外部バックエンド"></a>
 
-## 5. External backends
+QLP and LLVCM (Low-Level Virtual Classical Machine) are the proof and
+computation views of **one Lean 4 DSL** ([#1094](https://github.com/MGYamada/Qleisli/issues/1094)). Programs remain in
+`.qli`. The `proofs/*.qlp` frontend elaborates proofs in Lean alongside
+reusable `proofs/*.lean` developments. The native `.qli` proof language,
+its proof compiler and inline tactics were withdrawn ([#935](https://github.com/MGYamada/Qleisli/issues/935), [#937](https://github.com/MGYamada/Qleisli/issues/937), [#945](https://github.com/MGYamada/Qleisli/issues/945),
+[#946](https://github.com/MGYamada/Qleisli/issues/946)). Dependent programming and executable witnesses remain.
 
-Explicitly check target-format/device capabilities. Emit output only when fresh logical-wire allocation on measured physical elements and dynamic feedback can be implemented correctly.
+The parallel interop plan ([#1017](https://github.com/MGYamada/Qleisli/issues/1017)) scopes a specific migration following
+the retirement of the v0.3.x general backend schedule ([#350](https://github.com/MGYamada/Qleisli/issues/350)). A blanket
+migration of all producers to Lean has no selected release. Each
+translation must bind its proof to its actual inputs and outputs.
 
-**Completion:** reject unsupported features clearly and compare supported program meaning with reference execution.
+| Version | Shared QLP and LLVCM definitions | Independent Lean interop |
+| --- | --- | --- |
+| v0.4.1 | Pair a classical definition with its proof goal through separate entry points ([#1095](https://github.com/MGYamada/Qleisli/issues/1095)). | Fix profiles, indexed interfaces and reference denotations ([#1018](https://github.com/MGYamada/Qleisli/issues/1018)). |
+| v0.4.2 | Generate definitions and bind goals to the actual QIRF family ([#1096](https://github.com/MGYamada/Qleisli/issues/1096)). | Model OpenQASM 3 and check text transport ([#1019](https://github.com/MGYamada/Qleisli/issues/1019)). |
+| v0.4.3 | Elaborate terms and tactic proofs together ([#1097](https://github.com/MGYamada/Qleisli/issues/1097)). | Model QIR and check LLVM transport ([#1020](https://github.com/MGYamada/Qleisli/issues/1020)). |
+| v0.4.4 | Replay the shared dependency closure and audit executable projections ([#1098](https://github.com/MGYamada/Qleisli/issues/1098)). | Check QIRF ↔ OpenQASM 3 ([#1021](https://github.com/MGYamada/Qleisli/issues/1021)). |
+| v0.4.5 | Transfer supported properties to the original source ([#1099](https://github.com/MGYamada/Qleisli/issues/1099)). | Check QIRF ↔ QIR ([#1022](https://github.com/MGYamada/Qleisli/issues/1022)). |
+| v0.4.6 | Construct the selected adjoint and prove its laws ([#1100](https://github.com/MGYamada/Qleisli/issues/1100)). | Check standalone OpenQASM 3 ↔ QIR ([#1023](https://github.com/MGYamada/Qleisli/issues/1023)). |
+| v0.4.7 | Generate a QFT family and prove its Fourier law ([#1101](https://github.com/MGYamada/Qleisli/issues/1101)). | Lift all six directions to Nat-indexed families ([#1024](https://github.com/MGYamada/Qleisli/issues/1024)). |
+| v0.4.8 | Exercise joint builds, invalidation and source diagnostics ([#1102](https://github.com/MGYamada/Qleisli/issues/1102)). | Prove family preservation and three-format coherence with PathSum ([#1025](https://github.com/MGYamada/Qleisli/issues/1025)). |
+| v0.4.9 | Qualify both views for QDTS integration ([#1103](https://github.com/MGYamada/Qleisli/issues/1103)). | Qualify the replacement, cut over and retire the covered legacy converters ([#1026](https://github.com/MGYamada/Qleisli/issues/1026)). |
+
+### Following a generator into a theorem
+
+Under Curry–Howard, the computation supplies a definition `f : A` and
+the proof supplies `p : P f` about **that definition**. A parity lemma
+can refer directly to the classical function above. For a generator of
+Fourier circuits, more links are needed. The following notation describes
+the proof obligations, independently of source spelling.
+
+1. Check the pure classical generator `G`, its termination and its cost.
+   Given an admissible width `n` with proof `h : C n`, evaluate
+   `out n h = denote G ⟨n, h⟩ ()`. The proof restricts the index. All
+   executable choices stay in data.
+2. Establish `bind : ∀ n h, out n h = Φ n h` for the actual lowered QIRF
+   family `Φ`, or prove a checked transport between representations.
+3. Independently establish `ok : ∀ n h, Accepted (Γ n) (Φ n h)`. The
+   context fixes the dependency root, providers, ordered interface,
+   ownership, effects, phase, coefficients and workspace. Package
+   `F n h = ⟨Φ n h, ok n h⟩` as the verified subject, `VerifiedQIRF`.
+4. Prove the Fourier law about `F n h`. A concrete acceptance proof only
+   supports its own instance. A source claim additionally needs checked
+   correspondence to the original program and a proof that this property
+   transfers. Without those links, report only the verified IR theorem.
+
+## v0.5.0 · Dependent programs and supported production verification
+
+### Classical indices and source requirements
+
+[#1124](https://github.com/MGYamada/Qleisli/issues/1124) integrates the definitions qualified by [#1103](https://github.com/MGYamada/Qleisli/issues/1103). LLVCM covers every
+classical function, including explicit runtime effects. Every well-formed
+classical type `T` can index a family, including abstract types, records
+and functions. Both `T` and a value `x : T` can occur in later types.
+Formation requires neither enumeration nor decidable equality. Binding
+an effectful function does not execute it during conversion. Check predicative
+universe levels, substitution, static totality and safe erasure while
+preserving linear quantum ownership ([#938](https://github.com/MGYamada/Qleisli/issues/938), [#939](https://github.com/MGYamada/Qleisli/issues/939), [#940](https://github.com/MGYamada/Qleisli/issues/940), [#943](https://github.com/MGYamada/Qleisli/issues/943), [#944](https://github.com/MGYamada/Qleisli/issues/944)).
+
+For a non-Nat example, index a generator by a classical record containing
+an ordered register shape and a selected provider. Restrict the domain by
+a compatibility condition on the two fields. At each admissible record,
+check the generated interface, its link to the actual output and its
+independent acceptance. Changing the provider changes the subject even
+when the width stays fixed. Replacing only the proof of compatibility
+must leave the generated program unchanged.
+
+[#1113](https://github.com/MGYamada/Qleisli/issues/1113) is the first public `requires` consumer. The one-way Curry–Howard
+interpretation maps a supported requirement to a Lean proposition.
+To discharge `IsAdjointable(f)`, resolve the actual verified reverse
+program and access path, then prove the adjoint laws for that pair.
+Retain the implementation for execution. An existence proof cannot choose
+the reverse program ([#1066](https://github.com/MGYamada/Qleisli/issues/1066)). The shared declaration design ([#1127](https://github.com/MGYamada/Qleisli/issues/1127), [#1132](https://github.com/MGYamada/Qleisli/issues/1132))
+separates predicates (`contract`, `qontract`), operations with proof
+fields (`capability`, `qapability`) and cost models (`cost`, `qost`).
+General source `Prop` syntax remains unscheduled.
+
+[#1060](https://github.com/MGYamada/Qleisli/issues/1060) extends `spec` to independent mathematical specifications indexed
+by inputs. For example, when factorization succeeds, the **actual decoded
+list** must contain only primes and multiply back to the input, including
+multiplicities. This relation leaves the algorithm and the probabilities
+of valid answers open. Success probability, failure behavior and
+termination need separate claims. A distribution specification retains
+the entire v0.4.x guarantee, including its effective limit and uniform
+error bound.
+
+### Required profiles and experiments
+
+The integrated milestones ([#779](https://github.com/MGYamada/Qleisli/issues/779), [#781](https://github.com/MGYamada/Qleisli/issues/781)) distinguish what the compiler
+infers, what it can build, and what the independent verifier can prove.
+
+* **Inference.** Both P0 and bounded P1 are required ([#667](https://github.com/MGYamada/Qleisli/issues/667), [#964](https://github.com/MGYamada/Qleisli/issues/964), [#965](https://github.com/MGYamada/Qleisli/issues/965),
+  [#966](https://github.com/MGYamada/Qleisli/issues/966)). P0 handles scoped structural unification and direct symbolic
+  arguments. P1 adds dependent context, expected results and exact affine
+  Nat constraints. Review and check [#943](https://github.com/MGYamada/Qleisli/issues/943)'s conversion profile for total
+  static expressions built from literals, scoped variables, successor,
+  addition and multiplication by numerals. Compare normalized affine
+  forms. Preserve ordered shapes and reject unresolved ambiguity.
+* **Cleanup.** In the opt-in experimental qRAII profile, both P0 and
+  bounded P1 are required ([#747](https://github.com/MGYamada/Qleisli/issues/747), [#969](https://github.com/MGYamada/Qleisli/issues/969), [#970](https://github.com/MGYamada/Qleisli/issues/970), [#971](https://github.com/MGYamada/Qleisli/issues/971)). Generate the structural
+  adjoint of the compute region. Establish that the actual intervening
+  block preserves the clean image and implements the specified live
+  action, including phase. Proof-Carrying Quantum Resource Management
+  ([#778](https://github.com/MGYamada/Qleisli/issues/778)) tracks ownership, effects, reference-sensitive restoration and
+  resource obligations. Modular quantum Hoare logic for all six algorithms
+  remains a separate v1 goal ([#975](https://github.com/MGYamada/Qleisli/issues/975)).
+* **Iteration.** Runtime `qfor` over classical iterators is a v0.5.0-beta
+  design ([#988](https://github.com/MGYamada/Qleisli/issues/988)). Verify `qmap`, `qpartition` and `qfold` ([#415](https://github.com/MGYamada/Qleisli/issues/415)). With
+  zero-based even indices, a partition of length `N` returns ordered
+  lengths `⌈N/2⌉` and `⌊N/2⌋` symbolically. Check the index maps and
+  reassembly, retaining both owners even at zero length.
+* **Mathematical notation.** Review the Unicode candidates in [#953](https://github.com/MGYamada/Qleisli/issues/953),
+  including [#954](https://github.com/MGYamada/Qleisli/issues/954)–[#963](https://github.com/MGYamada/Qleisli/issues/963) and [#866](https://github.com/MGYamada/Qleisli/issues/866)–[#869](https://github.com/MGYamada/Qleisli/issues/869). A glyph for a binder, sum, type,
+  tensor or adjoint needs a defined underlying operation and the same
+  checks as its ordinary spelling. Notation review adds no primitive,
+  implementation or new proof rule to the minimal calculus.
+
+**The assurance target** is full Core Soundness for the declared supported
+production profile, with actual checker refinement and production
+symbolic verification ([#202](https://github.com/MGYamada/Qleisli/issues/202), [#624](https://github.com/MGYamada/Qleisli/issues/624)). Check the whole resolved dependency
+root first, including ordered uses, providers, specializations and proof
+dependencies ([#672](https://github.com/MGYamada/Qleisli/issues/672)). Keep family editing authority separate from access
+or ownership of live quantum values. [#1142](https://github.com/MGYamada/Qleisli/issues/1142) targets reproducible assembly
+of sealed function families across qrates. Compositional linking and
+broader source-to-Core or optimizer correspondence have their own work
+([#1134](https://github.com/MGYamada/Qleisli/issues/1134), [#356](https://github.com/MGYamada/Qleisli/issues/356)).
+
+### The external backend
+
+The internal classical VM can manipulate descriptions of quantum
+instruments as classical data ([#1064](https://github.com/MGYamada/Qleisli/issues/1064)). **LLVQM** is the independent,
+external interop project. [#1116](https://github.com/MGYamada/Qleisli/issues/1116) takes the qualified [#1026](https://github.com/MGYamada/Qleisli/issues/1026) implementation as its
+compatibility and preservation baseline. Qleisli assembles accepted IR
+into an actual `.llq` artifact and checks the correspondence. The planned
+one-command compilation route then asks LLVQM to generate OpenQASM 3 for
+a qualified target. LLVQM owns subsequent translation, lowering and
+hardware assurance within its explicit profiles. It sits outside the
+constitutional trusted core. Check actual artifact identities at the
+adapter, and independently admit every imported candidate in Qleisli.
+Neither the backend cutover nor typed QS or PR establishes device safety.
+
+## Packages, distribution and participation
+
+* **Through v0.4.4**, align the official Qleisli and qlirgo pair by default
+  and qualify the actual combination ([#700](https://github.com/MGYamada/Qleisli/issues/700)).
+* **At v0.4.5**, [#1040](https://github.com/MGYamada/Qleisli/issues/1040) and the [#1041](https://github.com/MGYamada/Qleisli/issues/1041) release gate separate qlirgo and
+  individually versioned companion qrates from the Qleisli version.
+  Keep compiler, matching native checker, bundled standard library, QLT,
+  QDB and QCP together. Qualify protocol compatibility, immutable locked
+  inputs, offline use and explicit updates. Independently managed qrates
+  use GitHub repositories with native Git SHA-256 object format.
+* **From v0.5.0**, stabilize packaging ([#53](https://github.com/MGYamada/Qleisli/issues/53)) and develop integrated
+  resolution, builds and verified publication in stages ([#1043](https://github.com/MGYamada/Qleisli/issues/1043)). Generate
+  the classical effect entries of the public interface from `!{...}`
+  clauses ([#1059](https://github.com/MGYamada/Qleisli/issues/1059)). The official x86-64 Windows route is a v0.5.0 release
+  gate ([#688](https://github.com/MGYamada/Qleisli/issues/688)). Broader participation requires maintainer governance,
+  protected standard-library review and ecosystem validation ([#97](https://github.com/MGYamada/Qleisli/issues/97), [#148](https://github.com/MGYamada/Qleisli/issues/148),
+  [#150](https://github.com/MGYamada/Qleisli/issues/150), [#151](https://github.com/MGYamada/Qleisli/issues/151)). Ordinary project maintenance remains separate from
+  constitutional authority.
+
+## v0.6.0–v0.9.x · Toward a general constructive calculus
+
+These are directions in [#783](https://github.com/MGYamada/Qleisli/issues/783). The exact calculus and its adequacy still
+need review. Each builds on the v0.5.0 index rule.
+
+| Stage | Question for the design |
+| --- | --- |
+| v0.6.0 · Interfaces | How do dependent data, shapes and checked transport preserve ordered interfaces? |
+| v0.7.0 · Semantics | How do specifications compose over provider choices, phase lists and rectangular interfaces? |
+| v0.8.0 · Resources | How do recurrences, ownership and cleanup justify bounds that depend on the actual provider? |
+| v0.9.x · Specification candidate | Which constructive type formers, eliminators, conversion rules, recursion principles and effects have sufficient metatheory and implementation evidence? |
+
+Broader correspondence for source translation and optimization ([#356](https://github.com/MGYamada/Qleisli/issues/356))
+remains separately scoped. The producer's implementation language can
+never establish this correspondence by itself.
+
+## v1.0.0 · A compiler rebuilt from the reviewed specification
+
+[#783](https://github.com/MGYamada/Qleisli/issues/783) targets a general-purpose constructive dependent type theory with
+linear quantum interfaces. Establish checked formation, substitution,
+positivity, termination, conversion, preservation, staging and evidence
+binding. Induction is useful where an eliminator exists. A family need
+not have an inductive index. The [clean compiler rebuild](https://github.com/MGYamada/Qleisli/issues/286)
+must establish actual implementation correspondence. Lean 4 proof
+authoring continues in `proofs/*.qlp` and `proofs/*.lean`.
+
+The [six algorithm families](docs/src/imaginary-v1/index.md) exercise
+the calculus. They cover prime factorization ([#318](https://github.com/MGYamada/Qleisli/issues/318)), phase estimation
+([#319](https://github.com/MGYamada/Qleisli/issues/319)), marked search ([#320](https://github.com/MGYamada/Qleisli/issues/320)), Markov quantization ([#321](https://github.com/MGYamada/Qleisli/issues/321)), quantum singular
+value transformation or QSVT ([#322](https://github.com/MGYamada/Qleisli/issues/322)), and amplitude estimation ([#323](https://github.com/MGYamada/Qleisli/issues/323)).
+Use certified QIRF transformers, provider-bound evidence and modular
+proofs ([#901](https://github.com/MGYamada/Qleisli/issues/901), [#906](https://github.com/MGYamada/Qleisli/issues/906), [#908](https://github.com/MGYamada/Qleisli/issues/908), [#975](https://github.com/MGYamada/Qleisli/issues/975)). Quantum Algorithm Mine ([#929](https://github.com/MGYamada/Qleisli/issues/929)) investigates
+discovery by searching for an inhabitant of a requested QIRF type.
+Independently check any proposed witness. Generality of the programming
+language leaves the executable quantum profiles explicitly bounded.
+
+Three related objectives govern reuse across builds and jobs.
+
+* **qlink** ([#1134](https://github.com/MGYamada/Qleisli/issues/1134)) composes separately built, proof-carrying families
+  in Lean while parameters remain open. Check substitutions and interfaces
+  and export the linked result with its transitive dependencies.
+* **qJIT** ([#1133](https://github.com/MGYamada/Qleisli/issues/1133)) takes a classical runtime result as a static parameter
+  of the **next** compilation stage. Specialize the previously proved
+  family and check the concrete instance before execution.
+* **Quantum ABI stability** ([#1146](https://github.com/MGYamada/Qleisli/issues/1146)) is an independent v1.0.0 release gate.
+  With the Lean backend fixed, prove in Lean that compatible compiler
+  versions can use earlier supported libraries without rebuilding from
+  source, and that compatible library upgrades preserve compiled client
+  contracts. Bind the proof to the actual codec, compatibility checker,
+  importer and link path. This gate adds no constitutional theorem.
+
+## v1+ · Separate research and architecture
 
 <a id="その先の個別仕様"></a>
 
-## Further individual specifications
+**Scalars and realizations.** The v1 QSVT design admits phase tables
+written exactly in R∞, including dyadic tables. Exact non-cyclotomic phases such as a
+one-third turn belong to the later `CC ≃ ℂ` paradigm ([#310](https://github.com/MGYamada/Qleisli/issues/310), [#313](https://github.com/MGYamada/Qleisli/issues/313)).
+Build on the proof-level completion in [#886](https://github.com/MGYamada/Qleisli/issues/886) with constructive precision-indexed
+families of exact scalars or QIRFs, ε–δ evidence and uniform precision and
+resource bounds ([#1047](https://github.com/MGYamada/Qleisli/issues/1047)). A mathematical limit needs a constructive
+witness for computation. `FastFloat32`, `FastFloat64`, `FastComplex32`
+and `FastComplex64` require separate finite-precision checks. Certified
+approximation cannot satisfy an exact constitutional contract. Review
+individual realization profiles and hidden measurement with their own
+semantic, workspace and resource evidence ([#159](https://github.com/MGYamada/Qleisli/issues/159), [#283](https://github.com/MGYamada/Qleisli/issues/283)).
 
-Protocol properties such as state preservation in teleportation, algorithmic correctness/success probability, and noisy hardware/calibration are separate specification and proof tasks. They are not consequences of the basic resource-safety and quantum-soundness theorem.
+**Applications and systems.** Recursive QAOA ([#1135](https://github.com/MGYamada/Qleisli/issues/1135)) would use the
+measured correlations from one completed job to specialize the next,
+building on qlink and qJIT. The reusable library and systems goals
+([#1138](https://github.com/MGYamada/Qleisli/issues/1138), [#1139](https://github.com/MGYamada/Qleisli/issues/1139)) cover quantum memory management, resource scheduling,
+runtime feedback and distributed execution. Building quantum operating
+systems and fault-tolerant quantum computing infrastructure from scratch
+([#1140](https://github.com/MGYamada/Qleisli/issues/1140)) is a longer-term research objective. These projects add no
+v1.0.0 release gates.
