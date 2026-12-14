@@ -17,6 +17,7 @@ import tempfile
 import time
 import tomllib
 
+from sparse_matrix_fixture import negated_matrix, sparse_matrix
 from test_hierarchical_qft import SharedGradientCircuit, port, side, text
 from test_hierarchical_request import replace_word
 from test_hierarchical_wiring import closure
@@ -182,11 +183,10 @@ def host_cases(directory):
                     if fault=='negative-h':
                         tokens=[raw['quantum_inputs'][0]['token'],1000,1001,1002,1003,raw['quantum_outputs'][0]]
                         raw['operations']=[dict(tag='gate',gate=g,input=tokens[j],output=tokens[j+1]) for j,g in enumerate(['h','x','z','x','z'])]
-                        for entry in matrix['entries']:
-                            for coefficient in entry: coefficient['numerator']=str(-int(coefficient['numerator']))
+                        matrix = negated_matrix(matrix)
                     else:
                         raw['operations'][0]['gate']='x'
-                        matrix['entries']=[[dict(numerator=str(v if k==0 else 0),denominator_bits=0) for k in range(4)] for v in [0,1,1,0]]
+                        matrix = sparse_matrix(2, 2, [(value, 0, 0, 0) for value in (0, 1, 1, 0)])
                     b['program']=text(program);m['description']=text(matrix);break
         add(fault,bad,inspect='invalid_ir' if fault=='empty-owner' else 'ok',outcome='invalid_ir' if fault=='empty-owner' else 'ok' if fault=='commuting-swaps' else 'contract')
     # Definition numbering is independent of proof and meaning numbering.

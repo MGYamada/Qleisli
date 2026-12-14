@@ -537,7 +537,7 @@ def main():
         assert [exact.decoded(v) for v in m['entries']]==[v for row in expected for v in row],case['name']
         assert exact.oracle_compose(exact.oracle_adjoint(expected),expected)==finite.identity(len(expected[0])),case['name']
         if other and other['matrix']:
-            values=[[[v['numerator'],v['denominator_bits']] for v in s] for s in other['matrix']['entries']]
+            values = exact.rust_shape(("matrix",), {"ok": other["matrix"]})["ok"]["entries"]
             assert values==m['entries'],case['name']
         matrices+=1
     pure_tags=sorted({o['tag'] for c in all_cases if c['expected']
