@@ -13,6 +13,10 @@ development milestones from the scope of their evidence.
   items go to a "Security-sensitive leads" section for the maintainer, without
   an exploit or input file, instead of the Issue-form findings.
 
+- Pin `leanprover/lean-action` v1.7.1 in CI and the shared Lean setup
+  actions. From v1.7.0 it refers to its own cache actions by commit, which
+  a repository policy requiring full-length SHA pins for Actions needs.
+
 - Announce the end of crates.io releases for the `qleisli` CLI after v0.3.1.
   Point readers to the GitHub releases for the CLI and matching native checker.
   The `qleisli-tooling` library continues on crates.io.
@@ -65,9 +69,10 @@ development milestones from the scope of their evidence.
   other quantum owners. Deterministic documentation examples can use this
   result when simulation reports a small residual probability.
 
-- Check the proposed sparse dyadic matrix wire with a shared Rust and Lean
-  fixture, including exact coefficients wider than a machine word.
-  The production matrix wire remains version 1 pending the #458 cutover.
+- Replace the version 1 exact matrix wire with the sparse dyadic version 2
+  wire in the CLI, Lean checker and GMP-free qlirgo support crate (#458).
+  Reissue stored matrix requests in version 2 when rechecking their
+  original QIRF artifacts.
 
 - Use the registered source migrations in two opt-in capacity tests. Preserve
   the original trajectory and shared-source load. Record the eleven historical

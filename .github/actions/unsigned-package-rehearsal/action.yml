@@ -50,7 +50,7 @@ runs:
         cargo +1.99.1 metadata --locked --format-version 1 \
           --manifest-path research/rinf-scalar-gmp/Cargo.toml > /dev/null
 
-    - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1
+    - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
       with:
         lake-package-directory: lean-kernel
         auto-config: 'false'
@@ -163,15 +163,11 @@ runs:
           --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
           --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
           > "$work/evidence/legacy-compatibility.json"
-        readers=(
-          --reference "$LEGACY_KERNEL" --reference-sha256 "$LEGACY_KERNEL_SHA256"
-          --candidate "$work/stage/bin/qleisli-kernel" --candidate-sha256 "$checker_sha256"
-        )
-        python3 scripts/check_legacy_r3_compatibility.py "${readers[@]}" \
-          > "$work/evidence/legacy-r3-compatibility.json"
-        python3 scripts/check_r3_gate_compatibility.py "${readers[@]}" \
+        python3 scripts/check_sparse_matrix_cutover.py \
+          --reference "$LEGACY_KERNEL" --reference-sha256 "$LEGACY_KERNEL_SHA256" \
+          --candidate "$work/stage/bin/qleisli-kernel" --candidate-sha256 "$checker_sha256" \
           --compiler "$work/stage/bin/qleisli" --compiler-sha256 "$cli_sha256" \
-          > "$work/evidence/r3-gate-compatibility.json"
+          > "$work/evidence/matrix-wire-cutover.json"
         if [[ "$REHEARSAL_TARGET" == *-apple-darwin ]]; then
           # Keep the signed installation's wrong-version control outside the payload.
           control="$work/evidence/v0.3.1-compatibility-checker"

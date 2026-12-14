@@ -6,7 +6,7 @@ use crate::interchange::{Decoder, codec::Codec, execution_view, json};
 fn vectors() -> json::Value {
     json::parse(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/verification_v030/execution-view-binding/contract-walker-vectors.json"
+        "/tests/fixtures/rinf_scalar/contract-walker-v2-vectors.json"
     )))
     .unwrap()
 }
@@ -248,7 +248,7 @@ fn typed_obligation_changes_preserve_neither_encoding_phase_ports_types_nor_iden
     let mutations: Vec<(usize, Vec<&str>, json::Value)> = vec![
         (
             0,
-            vec!["contract", "input", "map", "entries", "0", "0", "numerator"],
+            vec!["contract", "input", "map", "entries", "0", "0", "2"],
             Text("-1".into()),
         ),
         (
@@ -258,14 +258,14 @@ fn typed_obligation_changes_preserve_neither_encoding_phase_ports_types_nor_iden
         ),
         (
             0,
-            vec!["contract", "logical", "entries", "0", "0", "numerator"],
+            vec!["contract", "logical", "entries", "0", "0", "2"],
             Text("-1".into()),
         ),
         (1, vec!["input", "token"], Number(99)),
         (1, vec!["output", "token"], Number(99)),
         (
             1,
-            vec!["matrix", "entries", "0", "0", "numerator"],
+            vec!["matrix", "entries", "0", "0", "2"],
             Text("1".into()),
         ),
         (
@@ -276,8 +276,8 @@ fn typed_obligation_changes_preserve_neither_encoding_phase_ports_types_nor_iden
         (2, vec!["output", "wires", "0"], Number(3)),
         (
             2,
-            vec!["matrix", "entries", "1", "1", "numerator"],
-            Text("-1".into()),
+            vec!["matrix", "entries", "1"],
+            json::parse(br#"[["1",3,"-1",1],["3",3,"1",1]]"#).unwrap(),
         ),
         (3, vec!["axes", "0"], Number(0)),
         (

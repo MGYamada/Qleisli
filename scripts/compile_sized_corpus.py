@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 
+from sparse_matrix_fixture import sparse_matrix
 from test_hierarchical_qft import Circuit, SharedGradientCircuit, hadamard_matrix, port, text, wires
 
 
@@ -772,10 +773,7 @@ class Producer(Circuit):
         if gate == 'h':
             matrix = hadamard_matrix()
         else:
-            entries = [[dict(numerator=str(v if i == 0 else 0), denominator_bits=0)
-                        for i in range(4)] for v in (0, 1, 1, 0)]
-            matrix = text(dict(format='qleisli.finite-matrix', version=1,
-                domain='zeta8-dyadic-v1', rows=2, cols=2, entries=entries))
+            matrix = text(sparse_matrix(2, 2, [(value, 0, 0, 0) for value in (0, 1, 1, 0)]))
         leaf = self.add([target.port], [output.port], dict(tag='leaf', program=text(program)),
                         dict(tag='finite', description=matrix), 'finite')
         # A closed target boundary is required by coherent control.

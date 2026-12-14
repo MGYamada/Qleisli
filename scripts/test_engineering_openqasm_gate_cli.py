@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from native_packet import run_verification, envelope, parse_reply
+from sparse_matrix_fixture import from_finite_coordinates
 from test_engineering_openqasm_native import ONE, VERSION, ZERO, digest, dyadic, encoded, gate_matrix, gate_op, inner, port
 from test_engineering_pure_tensor_native import dyadic_view, graph_view, leaf_view
 from test_native_execution_protocol import qdv
@@ -50,10 +51,7 @@ def ideal(gate=None):
         evidence=[], sources=[], root=0, root_interface=dict(input=basis, output=basis),
     )
     entries = (ONE, ZERO, ZERO, ONE) if gate is None else gate_matrix(gate)
-    matrix = dict(
-        format="qleisli.finite-matrix", version=1, rows=2, cols=2, domain="zeta8-dyadic-v1",
-        entries=[[dyadic(coefficient) for coefficient in scalar] for scalar in entries],
-    )
+    matrix = from_finite_coordinates(2, 2, entries)
     return dict(
         leaf=dict(input=port(0, [7]), output=port(finish, [7]), matrix=matrix),
         expected_artifact=encoded(artifact).decode() + "\n",

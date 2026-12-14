@@ -6,6 +6,7 @@ No algorithm name or floating-point oracle issues acceptance evidence.
 import argparse
 import cmath
 import copy
+from fractions import Fraction
 import hashlib
 import json
 import math
@@ -13,6 +14,8 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+
+from sparse_matrix_fixture import sparse_matrix
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -46,12 +49,8 @@ def hadamard_program(owner, output, axis):
 
 
 def hadamard_matrix():
-    entries = []
-    for sign in [1, 1, 1, -1]:
-        entries.append([dict(numerator=str(sign if i == 1 else 0),
-                             denominator_bits=1 if i == 1 else 0) for i in range(4)])
-    return text(dict(format='qleisli.finite-matrix', version=1, domain='zeta8-dyadic-v1',
-                     rows=2, cols=2, entries=entries))
+    half = Fraction(1, 2)
+    return text(sparse_matrix(2, 2, [(0, sign * half, 0, -sign * half) for sign in (1, 1, 1, -1)]))
 
 
 class Circuit:
@@ -355,7 +354,7 @@ def main():
     builder = SharedGradientCircuit if shared else Circuit
     artifacts = {n: builder().qft(n) for n in (range(1,9) if shared else [1,2,3,4,8])}
     semantic = semantic_probes(artifacts)
-    kernel = ROOT/'lean-kernel/.lake/build/bin/qleisli-kernel'
+    kernel = Path(os.environ.get('QLEISLI_KERNEL', ROOT/'lean-kernel/.lake/build/bin/qleisli-kernel'))
     with tempfile.TemporaryDirectory(prefix='qleisli-qft-hierarchy-') as directory:
         for width, artifact in artifacts.items():
             Path(directory, f'qft-{width}.json').write_text(text(artifact))

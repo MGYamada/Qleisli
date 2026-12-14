@@ -16,6 +16,7 @@ import tarfile
 import tomllib
 
 from native_packet import run_verification, envelope, parse_reply
+from sparse_matrix_fixture import finite_coordinates, sparse_entries, sparse_matrix
 from test_native_execution_protocol import qdv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,32 +146,17 @@ def conjugate(a):
     return a[0], -a[3], -a[2], -a[1]
 
 
-def matrix(rows, cols, entries):
-    assert len(entries) == rows * cols
-    # The independent oracle uses 1,zeta,zeta²,zeta³. The existing wire format
-    # uses 1,sqrt(2),i,i*sqrt(2); convert exactly, including global phases.
-    converted = [(a, (b - d) / 2, c, (b + d) / 2) for a, b, c, d in entries]
-    return dict(format='qleisli.finite-matrix', version=1, domain='zeta8-dyadic-v1',
-                rows=rows, cols=cols, entries=[[dyadic(c) for c in x] for x in converted])
-
-
-def entries(m):
-    values = [tuple(Fraction(int(c['numerator']), 2 ** c['denominator_bits']) for c in row)
-              for row in m['entries']]
-    return [(a, b + d, c, d - b) for a, b, c, d in values]
-
-
 def tensor(a, b):
     """Independent low-first tensor coordinates: low + dimension * high."""
-    ae, be = entries(a), entries(b)
+    ae, be = sparse_entries(a), sparse_entries(b)
     rows, cols = a['rows'] * b['rows'], a['cols'] * b['cols']
-    return matrix(rows, cols, [multiply(ae[(r % a['rows']) * a['cols'] + c % a['cols']],
+    return sparse_matrix(rows, cols, [multiply(ae[(r % a['rows']) * a['cols'] + c % a['cols']],
         be[(r // a['rows']) * b['cols'] + c // a['cols']])
         for r in range(rows) for c in range(cols)])
 
 
 def independently_isometric(m):
-    values = entries(m)
+    values = sparse_entries(m)
     for a in range(m['cols']):
         for b in range(m['cols']):
             total = ZERO
@@ -233,9 +219,9 @@ def simple(kind, exponent):
             dict(tag='gate', gate='x', input=1, output=2),
             dict(tag='apply_unitary', input=2, output=3, steps=phase_steps(exponent))]
         return literal(basis(kind), basis('bit'), port(0, []), port(3, [0]), operations,
-                       matrix(2, 1, [ZERO, phase(exponent)]), 'iso')
+                       sparse_matrix(2, 1, [ZERO, phase(exponent)]), 'iso')
     unit = kind == 'unit'
-    meaning = matrix(1, 1, [phase(exponent)]) if unit else matrix(2, 2, [ONE, ZERO, ZERO, phase(exponent)])
+    meaning = sparse_matrix(1, 1, [phase(exponent)]) if unit else sparse_matrix(2, 2, [ONE, ZERO, ZERO, phase(exponent)])
     return literal(basis(kind), basis(kind), port(0, [] if unit else [0]), port(1, [] if unit else [0]),
         [dict(tag='apply_unitary', input=0, output=1, steps=phase_steps(exponent, unit))], meaning)
 
@@ -307,8 +293,10 @@ def port_view(value):
 
 
 def matrix_view(value):
+    # The execution view still binds the four mathematical finite coordinates.
+    coordinates = finite_coordinates(value)
     return ['matrix', value['rows'], value['cols'],
-            [[['dyadic', c['numerator'], c['denominator_bits']] for c in row] for row in value['entries']]]
+            [[dyadic_view(dyadic(x)) for x in entry] for entry in coordinates]]
 
 
 def leaf_view(value):
@@ -507,7 +495,7 @@ def live(kernel, record=None):
     for side in ('left', 'right'):
         for field in ('actual', 'ideal'):
             data = copy.deepcopy(base)
-            data[side][field]['matrix'] = matrix(2, 2, [ONE, ZERO, ZERO, phase(4)])
+            data[side][field]['matrix'] = sparse_matrix(2, 2, [ONE, ZERO, ZERO, phase(4)])
             invoke('stale-' + side + '-' + field + '-matrix', actual, data)
     for exponent, label in [(7, 'parent-phase'), (4, 'changed-parent')]:
         data = copy.deepcopy(base)

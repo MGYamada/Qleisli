@@ -17,6 +17,7 @@ import tempfile
 import tomllib
 
 from compact_sized_graph import remap
+from sparse_matrix_fixture import negated_matrix, sparse_matrix
 from compile_sized_corpus import Operation
 from compile_sized_instrument import compile_instrument
 from test_hierarchical_artifact import ROOT
@@ -146,8 +147,7 @@ def test_named_host(record=None):
         program['programs'][0]['operations'][0]['gate']='x'
         graph['definitions'][index]['body']['program']=json.dumps(program)
         proof=next(x for x in graph['proofs'] if x['implementation']==index)
-        matrix=json.loads(graph['meanings'][proof['meaning']]['body']['description'])
-        matrix['entries']=[[dict(numerator=str(int(k in (1,2) and j==0)),denominator_bits=0) for j in range(4)] for k in range(4)]
+        matrix = sparse_matrix(2, 2, [(value, 0, 0, 0) for value in (0, 1, 1, 0)])
         graph['meanings'][proof['meaning']]['body']['description']=json.dumps(matrix)
     mutate('coordinated-wrong-H',replace_h)
     def negative_h(p,r,c):
@@ -160,15 +160,11 @@ def test_named_host(record=None):
         graph['definitions'][index]['body']['program']=json.dumps(program)
         proof=next(x for x in graph['proofs'] if x['implementation']==index)
         matrix=json.loads(graph['meanings'][proof['meaning']]['body']['description'])
-        for entry in matrix['entries']:
-            for coefficient in entry:coefficient['numerator']=str(-int(coefficient['numerator']))
-        graph['meanings'][proof['meaning']]['body']['description']=json.dumps(matrix)
+        graph['meanings'][proof['meaning']]['body']['description']=json.dumps(negated_matrix(matrix))
     mutate('coordinated-H-global-phase',negative_h)
     def wrong_finite(p,r,c):
         m=next(x for x in r['provider']['meanings'] if x['body']['tag']=='finite');matrix=json.loads(m['body']['description'])
-        for entry in matrix['entries']:
-            for coeff in entry:coeff['numerator']=str(-int(coeff['numerator']))
-        m['body']['description']=json.dumps(matrix)
+        m['body']['description']=json.dumps(negated_matrix(matrix))
     mutate('independent-provider-global-phase',wrong_finite,base='finite-provider')
     with tempfile.TemporaryDirectory(prefix='qleisli-qpe-host-') as directory:
         directory=Path(directory)

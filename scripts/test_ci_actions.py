@@ -275,7 +275,7 @@ printf 'unreviewed archive' > "$2"
         order = ('Verify the Linux archive from its extracted payload offline',
                  'Verify the macOS installer from its extracted payload',
                  'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
-                 'scripts/check_legacy_r3_compatibility.py', 'scripts/check_r3_gate_compatibility.py',
+                 'scripts/check_sparse_matrix_cutover.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
@@ -317,10 +317,8 @@ printf 'unreviewed archive' > "$2"
                 subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
                 readers = ['--reference', str(old), '--reference-sha256', reference, '--candidate',
                            str(work / 'stage/bin/qleisli-kernel'), '--candidate-sha256', checker]
-                self.assertEqual((evidence / 'legacy-r3-compatibility.json').read_text().splitlines(),
-                                 ['scripts/check_legacy_r3_compatibility.py', *readers])
-                self.assertEqual((evidence / 'r3-gate-compatibility.json').read_text().splitlines(),
-                                 ['scripts/check_r3_gate_compatibility.py', *readers, '--compiler',
+                self.assertEqual((evidence / 'matrix-wire-cutover.json').read_text().splitlines(),
+                                 ['scripts/check_sparse_matrix_cutover.py', *readers, '--compiler',
                                   str(work / 'stage/bin/qleisli'), '--compiler-sha256', cli])
                 control = evidence / 'v0.3.1-compatibility-checker'
                 if target.endswith('-apple-darwin'):
@@ -359,8 +357,13 @@ printf 'unreviewed archive' > "$2"
         self.assertIn("toolchain: '1.99.1'", block)
         # The only hosted run of these native tests, with run_kernel_tests.py's zero-skip guard.
         native_tests = ('          python3 scripts/run_kernel_tests.py -- \\\n'
-                        '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli --test sim\n')
+                        '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli '
+                        '--test sim --test finite_matrix --test verification_boundary '
+                        '--test hierarchical_host\n')
         self.assertEqual(block.count(native_tests), 1)
+        execution_fixture = ('cargo +1.99.1 test --locked --test hierarchical_execution '
+                             '\\\n            frozen_finite_leaf_executes_through_its_actual_definition_index -- --exact')
+        self.assertEqual(block.count(execution_fixture), 1)
         self.assertLess(block.index('uses: ./.github/actions/native-runtime'), block.index(native_tests))
         self.assertLess(block.index(native_tests), block.index('python3 scripts/check_maintained_support.py'))
         self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
@@ -372,6 +375,12 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('/maintained-support/*.json', block)
         self.assertIn('--work "$RUNNER_TEMP/maintained-support" --stage-stdlib', block)
         self.assertIn('/maintained-support/stdlib/', block)
+        sparse_gate_test = ('python3 scripts/check_sparse_matrix_gates.py '
+                            '--cli target/debug/qleisli --kernel "$QLEISLI_KERNEL"')
+        self.assertEqual(block.count(sparse_gate_test), 1)
+        self.assertLess(block.index(native_tests), block.index(sparse_gate_test))
+        self.assertLess(block.index(sparse_gate_test), block.index('python3 scripts/check_maintained_support.py'))
+        self.assertIn('/native-runtime/sparse-matrix-gates.json', block)
         self.assertNotIn('--approved-release-pair', block)
 
     def test_prebuilt_mathlib_is_checked_before_compiling_project_code(self):

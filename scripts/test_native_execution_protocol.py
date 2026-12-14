@@ -17,6 +17,7 @@ from check_production_coverage import check_native_dispatch
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/fixtures/verification_v030/execution-view-binding'
+CONTRACT_VECTORS = ROOT / 'tests/fixtures/rinf_scalar/contract-walker-v2-vectors.json'
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 EXACT_WORK_LIMIT = 20_000_000
 
@@ -238,7 +239,7 @@ def finite_selection(kernel):
 def contracts(probe):
     selected = Probe(probe.kernel, edition=probe.edition)
     inclusion = '--qirf-contract+R_3-inclusion'
-    sources = json.loads((FIXTURE / 'contract-walker-vectors.json').read_text())
+    sources = json.loads(CONTRACT_VECTORS.read_text())
     for row in json.loads((FIXTURE / 'complete-contract-vectors.json').read_text()):
         source = sources[row['source_index']]
         request = source['request'] | ({'expected_artifact': row['expected_artifact']}

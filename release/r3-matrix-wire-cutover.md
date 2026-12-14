@@ -2,10 +2,12 @@
 
 [Issue #458](https://github.com/MGYamada/Qleisli/issues/458) records the
 decision to retire `zeta8-dyadic-v1` and keep `qleisli-tooling` GMP-free.
-This note describes the candidate format and the first implemented boundary.
-The current request decoder still selects the
-[version-1 reader](../docs/src/reference/execution-view.md#the-zeta8-dyadic-v1-matrix-reader).
-The wire switch targets a reviewed breaking release. Published packages and
+The Rust and Lean request paths use the
+[sparse finite matrix reader](../docs/src/reference/execution-view.md#the-sparse-finite-matrix-reader).
+The maintainer approved the cutover for v0.3.3 on 2026-12-14 as an explicit
+exception to the earlier v0.4.0 target. The version-1 reader and writer retire
+together. When upgrading, reissue matrix-bearing requests in version 2 and use
+the checker and tooling built from the same cutover. Published packages and
 their original receipt inputs remain available at their original versions.
 The [v0.3.2 caller inventory](v0.3.2-tooling-inventory.md) traces the
 production codec through the Rust and Lean entry points and identifies
@@ -36,8 +38,9 @@ The existing `rinfty-sparse-v1` scalar wire cannot represent all those
 coefficients under its signed 64-bit coefficient bound.
 
 This finite matrix profile retains the 1 through 256 dimension bound.
-It charges four work units per entry before reading its terms. The request
-scanner will bound and check the JSON framing separately. On decoding, the
+It charges four work units per entry before reading its terms. The JSON
+scanner allows 1,524,288 values, accounting for eight additional values per
+entry of one maximum-size matrix. The 16 MiB document cap remains in effect. On decoding, the
 four sparse coordinates give the original exact value by the checked inverse
 basis change. The resulting executable coordinates must satisfy the existing
 finite matrix admission bounds. The parsed matrix supplies mathematical
@@ -52,20 +55,19 @@ artifact and independent request.
    in the sparse scalar library. The tests cover old i128 extremes,
    alignment across 126 denominator bits, phase boundaries, malformed
    descriptions, exhausted work and refusal of a valid version-1 matrix.
-   The fixture is compiled in CI independently of the production reader.
-2. The [Rust candidate codec](../src/interchange/finite_matrix/sparse.rs)
+   The fixture exercises the production reader in CI.
+2. The [Rust codec](../src/interchange/finite_matrix/sparse.rs)
    reads and writes the existing exact matrix type using bounded decimal
    arithmetic and the same phase order. A single
    [fixture](../tests/fixtures/rinf_scalar/sparse-matrix-boundary.json) checks
    51 entries across Rust and Lean, including mixed scales. The expected
    sparse coefficients were computed with rational arithmetic using
    `b + d` and `d - b`. Both readers check the work consumed, and the Rust
-   writer must match the fixture byte for byte. Wire the version into normal
-   entry points only after review of the cutover.
-3. On the cutover, remove the old reader, writer and accepted wire selectors.
-   Replace the current success fixtures with newly identified candidate
-   inputs. Retain an old-wire refusal case and keep historical bytes
-   associated with the release that produced them.
+   writer must match the fixture byte for byte.
+3. The native validation accepts the sparse requests and refuses the paired
+   version-1 inputs. The version 2 snapshots were computed independently from
+   the frozen VM-22 dyadics using rational arithmetic. The original fixtures
+   remain associated with the release that produced them.
 4. Inspect the normalized support crate and the pinned qlirgo dependency
    graph. Exercise packaged qlirgo and the external checker with GMP absent
    from the tooling build, including wide coefficient transport, malformed

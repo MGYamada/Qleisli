@@ -225,10 +225,17 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-fn frozen(name: &str, generated: &[u8]) -> Vec<u8> {
+const HISTORICAL_FINITE: &str = "tests/fixtures/verification_v022/finite";
+const SPARSE_FINITE: &str = "tests/fixtures/rinf_scalar/verification_boundary";
+
+fn frozen_bytes(directory: &str, name: &str) -> Vec<u8> {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/verification_v022/finite")
+        .join(directory)
         .join(name);
+    std::fs::read(&fixture).unwrap_or_else(|e| panic!("{}: {e}", fixture.display()))
+}
+
+fn frozen(directory: &str, name: &str, generated: &[u8]) -> Vec<u8> {
     // An explicit local capture only; CI and ordinary tests never refresh data.
     if let Some(directory) = std::env::var_os("QLEISLI_VM22_CAPTURE") {
         let directory = PathBuf::from(directory);
@@ -236,7 +243,7 @@ fn frozen(name: &str, generated: &[u8]) -> Vec<u8> {
         std::fs::write(directory.join(name), generated).unwrap();
         return generated.to_vec();
     }
-    let bytes = std::fs::read(&fixture).unwrap_or_else(|e| panic!("{}: {e}", fixture.display()));
+    let bytes = frozen_bytes(directory, name);
     assert_eq!(
         bytes, generated,
         "frozen bytes changed: {name}; review the independent request and inventory"
@@ -251,8 +258,11 @@ fn frozen(name: &str, generated: &[u8]) -> Vec<u8> {
 #[test]
 fn frozen_finite_artifacts_match_independent_phase_exact_requests() {
     for case in cases() {
+        let name = format!("{}.matrix.json", case.name);
+        let legacy = frozen_bytes(HISTORICAL_FINITE, &name);
         let request = frozen(
-            &format!("{}.matrix.json", case.name),
+            SPARSE_FINITE,
+            &name,
             &finite_matrix::encode(&case.required).unwrap(),
         );
         let wrong = Matrix::new(
@@ -266,6 +276,7 @@ fn frozen_finite_artifacts_match_independent_phase_exact_requests() {
         )
         .unwrap();
         let wrong = frozen(
+            SPARSE_FINITE,
             &format!("{}.wrong-phase.json", case.name),
             &finite_matrix::encode(&wrong).unwrap(),
         );
@@ -279,7 +290,11 @@ fn frozen_finite_artifacts_match_independent_phase_exact_requests() {
                 version,
             )
             .unwrap();
-            let artifact = frozen(&format!("{}.{tag}.qirf", case.name), &artifact);
+            let artifact = frozen(
+                HISTORICAL_FINITE,
+                &format!("{}.{tag}.qirf", case.name),
+                &artifact,
+            );
             check_serialized_unitary(
                 qleisli::edition::Edition::E2026,
                 &artifact,
@@ -299,6 +314,18 @@ fn frozen_finite_artifacts_match_independent_phase_exact_requests() {
                 .unwrap_err()
                 .code,
                 "contract"
+            );
+            assert_eq!(
+                check_serialized_unitary(
+                    qleisli::edition::Edition::E2026,
+                    &artifact,
+                    &case.boundary,
+                    &legacy,
+                    &mut Budget::new(DEFAULT_EXACT_WORK),
+                )
+                .unwrap_err()
+                .code,
+                "format"
             );
             assert!(
                 check_serialized_unitary(
@@ -383,7 +410,7 @@ fn frozen_request_rejects_axis_identity_type_and_domain_changes() {
     }
     let wrong_domain = String::from_utf8(request)
         .unwrap()
-        .replace("zeta8-dyadic-v1", "phase256-word-v1");
+        .replace("rinfty-dyadic", "phase256-word-v1");
     assert_eq!(
         check_serialized_unitary(
             qleisli::edition::Edition::E2026,
