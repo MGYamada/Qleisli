@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3ff91c15.js";
+            window.path_to_searchindex_js = "../searchindex-161b98b7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-566df6b9.js"></script>
@@ -684,11 +684,10 @@ a budget, which is a closed canonical nonnegative dyadic number.</p>
 <p>Rules:</p>
 <ul>
 <li>Ports and matrices use the native pure-leaf request encodings.</li>
-<li>The exact finite-matrix carrier is R8, the four-coordinate
-<a href="execution-view.html#the-zeta8-dyadic-v1-matrix-reader"><code>zeta8-dyadic-v1</code></a>
-domain. R8 is the level-3 fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the
-canonical cyclotomic carrier. The profile identifiers keep their R8 names.
-The profile adds no arbitrary-angle syntax and no coefficient extension.</li>
+<li>Matrices use the
+<a href="execution-view.html#the-sparse-finite-matrix-reader">sparse finite matrix wire</a>.
+The R8 profile name denotes the level-3 fragment R₃ = D[ζ₈], with
+D = ℤ[1/2], of the canonical cyclotomic carrier.</li>
 <li>The comparison refuses a malformed or open budget, a false body matrix, and
 insufficient arithmetic or work capacity.</li>
 <li>Hidden observation, reset or discard must not acquire a pure label through

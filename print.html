@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3ff91c15.js";
+            window.path_to_searchindex_js = "searchindex-161b98b7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-566df6b9.js"></script>
@@ -13684,11 +13684,10 @@ a budget, which is a closed canonical nonnegative dyadic number.</p>
 <p>Rules:</p>
 <ul>
 <li>Ports and matrices use the native pure-leaf request encodings.</li>
-<li>The exact finite-matrix carrier is R8, the four-coordinate
-<a href="#the-zeta8-dyadic-v1-matrix-reader"><code>zeta8-dyadic-v1</code></a>
-domain. R8 is the level-3 fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the
-canonical cyclotomic carrier. The profile identifiers keep their R8 names.
-The profile adds no arbitrary-angle syntax and no coefficient extension.</li>
+<li>Matrices use the
+<a href="#the-sparse-finite-matrix-reader">sparse finite matrix wire</a>.
+The R8 profile name denotes the level-3 fragment R₃ = D[ζ₈], with
+D = ℤ[1/2], of the canonical cyclotomic carrier.</li>
 <li>The comparison refuses a malformed or open budget, a false body matrix, and
 insufficient arithmetic or work capacity.</li>
 <li>Hidden observation, reset or discard must not acquire a pure label through
@@ -18192,7 +18191,9 @@ code exceeds its work allowance. Observing contract reconstruction allows
 at most seven quantum bits in its input, residual output and event
 matrices. It checks every hidden history and the complete applicable
 coefficient equations.</li>
-<li>The finite JSON reader limits its input to 16 MiB and one million values.
+<li>The finite JSON reader limits its input to 16 MiB and 1,524,288 values.
+The value limit includes the representation overhead of one maximum-size
+dense matrix in the version 2 sparse coefficient wire.
 Transport, exact-work and process limits apply independently.</li>
 <li>Nominal carrier enumeration, exact sectors, computed workspaces,
 engineering comparisons, and exact-zero presentation use their own
@@ -19336,22 +19337,17 @@ and execution-view checks and returns the exact selector after success. The
 host matches the selector and the QLR1 digest before issuing the handle.
 The report names the domain confirmed by Lean. Rechecks retain the original
 domain and the complete original typed request.</p>
-<p>Finite QIRF carries the legacy four-coordinate domain, which embeds in both
-choices before sparse wire capacity limits apply. This domain is the level-3
-fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the canonical carrier. Exact
-matrices use the versioned
-<a href="#the-zeta8-dyadic-v1-matrix-reader"><code>zeta8-dyadic-v1</code> wire</a>. The Lean theorem
-<code>FiniteCoefficientEmbedding.legacy_basis_denotation</code> equates the two complex
-interpretations on all coordinate tuples, including their global phase.
-Higher dyadic phases use the selected hierarchy profile.</p>
-<p>The checked conversion also preserves the full denotation after normalizing
-coefficients and removing zero terms. The executable finite addition,
-multiplication, conjugation and equality carry that denotation when the
-sparse conversions succeed. The legacy matrix reader admits an R₃ value
-with <code>b = d = 2^62</code>. Its second sparse-basis coefficient is <code>b + d = 2^63</code>,
-which exceeds signed sparse coefficient storage. This witness distinguishes
-level-3 admission from representability in the sparse wire. A replacement
-must cover the full legacy admission and refusal behavior.</p>
+<p>Finite QIRF checks exact matrices in R₃ = D[ζ₈], with D = ℤ[1/2]. This is
+the level-3 fragment of the canonical carrier. Both selected domains use the
+same <a href="#the-sparse-finite-matrix-reader">sparse finite matrix wire</a> for these
+matrices. Higher dyadic phases use the selected hierarchy profile.</p>
+<p>The Lean theorem <code>FiniteCoefficientEmbedding.legacy_basis_denotation</code>
+equates the denotations of the two coordinate bases, including global phase.
+In the sparse basis the coefficients of ζ₈ and ζ₈³ are <code>u = b + d</code> and
+<code>v = d - b</code>. Exact decoding recovers <code>b = (u - v)/2</code> and <code>d = (u + v)/2</code>.
+The wire can carry values such as <code>b = d = 2^62</code> through <code>u = 2^63</code>. Exact
+finite arithmetic applies its signed i128 coordinate bounds after this
+basis change.</p>
 <p><code>native::Kernel::check_r3_inclusion</code> takes a live finite <code>R_3</code> execution
 handle. It submits the same artifact, complete original request and retained
 execution view with the <code>+R_3-inclusion</code> selector. Lean checks the original
@@ -19536,53 +19532,45 @@ bounded writer accounts for nesting and total storage across all three
 fields. Production uses private unbound staging and moves the compared graph
 into the accepted handle only after native success.</p>
 </blockquote>
-<h3 id="the-zeta8-dyadic-v1-matrix-reader"><a class="header" href="#the-zeta8-dyadic-v1-matrix-reader">The <code>zeta8-dyadic-v1</code> matrix reader</a></h3>
+<h3 id="the-sparse-finite-matrix-reader"><a class="header" href="#the-sparse-finite-matrix-reader">The sparse finite matrix reader</a></h3>
 <p>The required matrix of a <code>leaf</code> or <code>pure-leaf</code> request, and each map and
-logical matrix of an encoded contract, is a JSON value in the versioned
-<code>zeta8-dyadic-v1</code> wire. Lean reads it with <code>FiniteCodec.readMatrixValue</code> in
-<code>lean-kernel/Protocol/FiniteCodec.lean</code>. Each entry is one legacy R₃ scalar
-<code>a + b sqrt(2) + i(c + d sqrt(2))</code>.</p>
-<p>The value has exactly these fields:</p>
+logical matrix of an encoded contract, use version 2 of the finite matrix
+wire. Lean reads it through <code>FiniteCodec.readMatrixValue</code> in
+<code>lean-kernel/Protocol/FiniteCodec.lean</code>. The Rust CLI and support crate share
+the matrix codec in <code>src/interchange/finite_matrix/sparse.rs</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Field</th><th>Value</th></tr>
 </thead>
 <tbody>
-<tr><td><code>format</code>, <code>version</code></td><td><code>qleisli.finite-matrix</code>, <code>1</code></td></tr>
-<tr><td><code>domain</code></td><td><code>zeta8-dyadic-v1</code></td></tr>
-<tr><td><code>rows</code>, <code>cols</code></td><td>JSON naturals within u64</td></tr>
-<tr><td><code>entries</code></td><td><code>rows * cols</code> entries in row-major order. Each entry is an array of four coefficients in <code>a,b,c,d</code> order.</td></tr>
+<tr><td><code>format</code>, <code>version</code></td><td><code>qleisli.finite-matrix</code>, <code>2</code></td></tr>
+<tr><td><code>domain</code></td><td><code>rinfty-dyadic</code></td></tr>
+<tr><td><code>rows</code>, <code>cols</code></td><td>JSON naturals from 1 through 256</td></tr>
+<tr><td><code>entries</code></td><td><code>rows * cols</code> term arrays in row-major order</td></tr>
 </tbody>
 </table>
 </div>
-<p>A coefficient has exactly the fields <code>numerator</code> and <code>denominator_bits</code>. It
-denotes <code>numerator / 2^denominator_bits</code>.</p>
-<p>Rules:</p>
+<p>A term is <code>[phase_numerator, phase_exponent, numerator, denominator_bits]</code>.
+It denotes the coefficient <code>numerator / 2^denominator_bits</code> times the root
+of unity with angle <code>2π * phase_numerator / 2^phase_exponent</code>. The allowed
+keys in order are <code>["0",0]</code>, <code>["1",3]</code>, <code>["1",2]</code>, and <code>["3",3]</code>.
+They represent 1, ζ₈, i, and ζ₈³.</p>
 <ul>
-<li><code>numerator</code> is a JSON string. It holds a canonical signed decimal of at
-most 40 characters: an optional <code>-</code>, then ASCII digits with no leading zero.
-<code>-0</code> is not canonical. The value lies in the <code>i128</code> range, from <code>-2^127</code> to
-<code>2^127 - 1</code>.</li>
-<li><code>rows</code>, <code>cols</code> and <code>denominator_bits</code> are canonical JSON naturals within
-u64: ASCII digits with no leading zero, at most <code>2^64 - 1</code>. The request
-scanner rejects any other JSON number before the matrix is decoded.</li>
-<li><code>denominator_bits</code> is at most 126.</li>
-<li>Zero has <code>denominator_bits</code> 0. A nonzero coefficient with positive
-<code>denominator_bits</code> has an odd numerator. The reader never reduces a
-coefficient. It rejects an unreduced one.</li>
-<li><code>rows</code> and <code>cols</code> each lie between 1 and 256.</li>
-<li>The request scanner rejects duplicate fields, including escaped spellings,
-and trailing JSON before the matrix is decoded.</li>
-<li>Before it reads any coefficient, the reader charges four work units per
-entry to the shared exact-work allowance of the request.</li>
-<li>The reader admits every value within these bounds. This includes values
-whose canonical sparse coefficients exceed signed 64-bit storage, such as
-<code>b = d = 2^62</code>.</li>
-<li>A <code>leaf</code> or <code>pure-leaf</code> check compares all four coordinates of every
-required entry exactly with the checked result, including global phase.
-An encoded contract also composes its matrices with the bounded legacy
-arithmetic.</li>
+<li>Each entry has up to four terms, in strictly increasing key order. Omit
+zero coefficients. An empty term array represents zero.</li>
+<li><code>numerator</code> is a nonzero signed decimal string with at most 78 ASCII bytes,
+including the optional minus sign. Leading zeroes are invalid. Its
+magnitude must be strictly less than <code>2^255</code>.</li>
+<li>The exponent fields are canonical unsigned JSON integers within u64. The
+denominator exponent is at most 126. A positive denominator exponent
+requires an odd numerator.</li>
+<li>The reader charges four work units per matrix entry before inspecting the
+term arrays. It changes basis exactly and checks the reduced coordinates
+against the signed i128 and denominator bounds of finite arithmetic.</li>
+<li>The JSON framing accepts up to 1,524,288 values and 16 MiB per document.
+A maximum-size matrix can contain four terms per entry. Exact comparison
+includes global phase. Duplicate keys and trailing JSON are rejected.</li>
 </ul>
 <p>Under <code>--qirf-contract</code> and its finite selectors, the
 <a href="#the-native-reply">native reply</a> reports these refusals:</p>
@@ -19592,28 +19580,19 @@ arithmetic.</li>
 <tr><th>Code</th><th>Cause</th></tr>
 </thead>
 <tbody>
-<tr><td><code>invalid_ir</code></td><td>A missing, extra or duplicate field, a JSON number that is not a canonical natural within u64, another format, version or domain, a wrong entry or coefficient count, a noncanonical or out-of-range numerator, <code>denominator_bits</code> above 126, or an unreduced dyadic</td></tr>
-<tr><td><code>limit</code></td><td><code>rows</code> or <code>cols</code> of 0 or from 257 to <code>2^64 - 1</code>, a charge that exceeds the unspent work allowance, or an arithmetic capacity failure</td></tr>
-<tr><td><code>contract</code></td><td>A well-formed matrix whose exact equation with the checked result fails</td></tr>
+<tr><td><code>invalid_ir</code></td><td>Malformed JSON, wrong fields or entry count, an unsupported format, version or domain, a noncanonical coefficient, or an unknown, duplicate or unordered term key</td></tr>
+<tr><td><code>limit</code></td><td>An out-of-range dimension, numerator magnitude or denominator exponent, exhausted work, or a coordinate outside the exact arithmetic bounds</td></tr>
+<tr><td><code>contract</code></td><td>The reconstructed matrix disagrees with the checked result</td></tr>
 </tbody>
 </table>
 </div>
-<p>Hierarchy modes read the same wire with <code>FiniteCodec.readMatrix</code>. They report
-a malformed or noncanonical description as <code>format</code>, as the native reply
-states.</p>
-<p>The checker reads a matrix only under this exact format, version and domain.
-To verify a stored artifact again, a consumer sends its original bytes and
-matrix in a fresh request. The reply binds the SHA-256 of that complete
-request, and the request names the product version. The consumer interprets
-only the reply to the request that it has just sent. It rejects a reply with
-another reply version or request digest, and a successful reply that names
-another product version. A stored receipt therefore never stands in for the
-fresh decision.</p>
-<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/scripts/check_legacy_r3_compatibility.py">wire replay</a>
-and the <a href="https://github.com/MGYamada/Qleisli/blob/main/scripts/check_r3_gate_compatibility.py">gate replay</a>
-send the same requests to the v0.3.1 checker and to a candidate checker.
-They compare decisions, typed refusals and exact work. The wire replay
-includes in-profile boundary coefficients that must reach exact comparison.</p>
+<p>Hierarchy modes read the same wire with <code>FiniteCodec.readMatrix</code> and report
+malformed matrix data as <code>format</code>.</p>
+<p>To recheck a stored QIRF artifact, submit its original bytes and a fresh
+matrix request in version 2. A version 1 matrix description is an unsupported
+format. Each reply binds the complete request by SHA-256 and the request
+names the product version. Rechecking requires a reply to the submitted
+request.</p>
 <h2 id="the-caller-view"><a class="header" href="#the-caller-view">The caller view</a></h2>
 <p>The caller view describes what a caller actually holds: its root program, its
 optional interface and the function evidence that it retains. An alias pairs
@@ -20493,8 +20472,8 @@ The production cutover rejects old native request/reply frames: old external
 QLV2/QLV1 requests and old replies reject without compatibility retry.</li>
 <li>The #255 migration requires complete helper, ecosystem, current-evidence and
 CI validation before completion.</li>
-<li><a href="https://github.com/MGYamada/Qleisli/issues/458">#458</a> records the
-plan to retire <code>zeta8-dyadic-v1</code>. This chapter specifies the version-1 wire.</li>
+<li><a href="https://github.com/MGYamada/Qleisli/issues/458">#458</a> replaces the
+version 1 <code>zeta8-dyadic-v1</code> matrix descriptions with the sparse version 2 wire.</li>
 </ul>
 <p>Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -21414,7 +21393,7 @@ the adapter reports.</p>
 <ul>
 <li>The finite adapter rejects an unsupported phase coefficient. It never
 rounds.</li>
-<li>R8 names the legacy four-coordinate finite carrier. It is the level-3
+<li>R8 names the finite eighth-root carrier. It is the level-3
 fragment R₃ = D[ζ₈], with D = ℤ[1/2], of the canonical cyclotomic carrier.
 An integral eighth-root exponent keeps the phase inside R₃. A phase outside
 R₃ is not represented there, and Clifford+T T counts are never inferred from
