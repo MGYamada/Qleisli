@@ -18,8 +18,8 @@
         "estimate/meter.qli": "3c3dfe08e4e3eac25dbc4e22e802b9c1265366d4daf7acd0a4bec3cdd6f7cebd"
       },
       "manifest_sha256": {
-        "count/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
-        "estimate/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+        "attempt-01/count/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/estimate/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
       },
       "observations": [
         "count-check-01.json",
@@ -37,7 +37,7 @@
         "direct/meter.qli": "3c3dfe08e4e3eac25dbc4e22e802b9c1265366d4daf7acd0a4bec3cdd6f7cebd"
       },
       "manifest_sha256": {
-        "direct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+        "attempt-02/direct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
       },
       "observations": [
         "direct-check-02.json"
@@ -51,7 +51,7 @@
         "direct/main.qli": "5ddb9759b9b79ba63c919ff76825ad5f2d87eccfc95bc8979a4481f49c41a37c"
       },
       "manifest_sha256": {
-        "direct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+        "attempt-03/direct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
       },
       "observations": [
         "direct-check-03.json",
