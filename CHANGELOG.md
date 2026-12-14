@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Make the weekly adversarial review static. It no longer builds or runs
+  Qleisli in its sandbox, so its allowed hosts shrink to the clone and the
+  Issue titles. The pinned GMP build, which the run of 2026-12-14 could not
+  fetch, and its source checks stay in the required CI jobs. High and medium
+  items go to a "Security-sensitive leads" section for the maintainer, without
+  an exploit or input file, instead of the Issue-form findings.
+
 - Pin `leanprover/lean-action` v1.7.1 in CI and the shared Lean setup
   actions. From v1.7.0 it refers to its own cache actions by commit, which
   a repository policy requiring full-length SHA pins for Actions needs.

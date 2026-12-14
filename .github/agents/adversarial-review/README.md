@@ -1,10 +1,11 @@
 # Adversarial review agent
 
-A Claude Managed Agents deployment that attacks `main` once a week and reports
-only what it reproduced. It follows item 3 of the [trust boundary](../../../TRUSTBOUNDARY.md):
-it is an untrusted finder. It accepts nothing, gates no merge or release, and
-adopts no interpretation or guarantee. A run with no findings is not evidence
-of security.
+A Claude Managed Agents deployment that attacks `main` once a week by reading
+it. The review is static: it builds and runs nothing, and it reports candidates
+traced in the code for the maintainer to reproduce. It follows item 3 of the
+[trust boundary](../../../TRUSTBOUNDARY.md): it is an untrusted finder. It
+accepts nothing, gates no merge or release, and adopts no interpretation or
+guarantee. A run with no findings is not evidence of security.
 
 No API key is stored in GitHub; the maintainer applies and runs these files
 from a local `ant` login. Anthropic hosts the agent loop and the sandbox and
@@ -19,6 +20,13 @@ keeps each session's history until it is deleted.
   could still send data to an allowed host.
 - "Send nothing out" in `agent.md` is an instruction to the model, not an
   enforced control.
+- "Build and run nothing" is an instruction too. The host list backs it only in
+  part: without the toolchain and crate hosts the sandbox cannot install Lean
+  or fetch the locked crates, but it ships Rust and Python.
+- The builds stay in CI. The required jobs `rust`, `rust-msrv`, `macos-source`
+  and `check-qleisli` build the pinned GMP through
+  `.github/actions/pinned-gmp`, which checks the source's URL, size and
+  SHA-256 against `packaging/baselines.toml`, and build and test the checker.
 
 What bounds the damage is that the sandbox has nothing secret to send. Its
 inputs are this public repository and the titles of public Issues. Keep it
@@ -74,9 +82,9 @@ ant beta:deployments unpause --deployment-id DEPLOYMENT_ID
 `ant beta:deployments run --deployment-id DEPLOYMENT_ID` starts a run, also
 while paused. `ant beta:deployment-runs list --deployment-id DEPLOYMENT_ID`
 gives each run's session. `ant beta:files list --scope-id SESSION_ID --beta
-managed-agents-2026-04-01` lists `findings.md`, the reproducers and the
-probes, and `ant beta:files download --file-id FILE_ID --output PATH` fetches
-one.
+managed-agents-2026-04-01` lists `findings.md`, the probes and any suggested
+reproductions, and `ant beta:files download --file-id FILE_ID --output PATH`
+fetches one.
 
 ## Pre-tag run
 
@@ -95,35 +103,42 @@ sed "s/CANDIDATE_SHA/$CANDIDATE/" agents/adversarial-review/kickoff-release.yaml
 
 The report header must show the same commit. Before relying on this for a
 release, run it once against a known commit and check that the report and the
-reproducers can be retrieved.
+probes can be retrieved.
 
 ## Triage
 
 The report uses four classes, with the same meaning in `agent.md` and in the
-rubric.
+rubric. Nothing in the report was run, so every item is a lead until it is
+reproduced.
 
-- **Finding**: reproduced behaviour that violates a clear, applicable contract.
-- **Spec conflict**: reproduced behaviour on which applicable contracts
-  contradict each other. Both sides are quoted.
-- **Spec gap**: reproduced behaviour where the contracts are silent or
+- **Finding**: a path traced in the code that violates a clear, applicable
+  contract.
+- **Spec conflict**: a traced path on which applicable contracts contradict
+  each other. Both sides are quoted.
+- **Spec gap**: a traced path where the contracts are silent or
   underspecified.
-- **Unverified lead**: a suspected defect that was not reproduced.
+- **Unverified lead**: a suspected defect that was not traced to the decision.
 
 Read the header first. A search status of `partial` or `blocked` with no
 findings says little, and a deduplication status of `partial` or `unavailable`
 means repeats are likely.
 
-Reproduce each finding locally at the reported commit. File only confirmed
+"Security-sensitive leads" holds every high or medium item, whatever its
+class, in prose and without an exploit or input file. Reproduce one locally
+before acting on it, and file a confirmed one as a draft security advisory,
+not as a public Issue.
+
+Reproduce each low finding locally at the reported commit. File only confirmed
 ones as Issues in the Problem, reproduction and Acceptance form of the
 existing review Issues, and keep the reproducer as a regression. The agent
 files no Issues itself.
 
 Read "Spec questions" with the same care. Spec conflicts and spec gaps are
-reproduced too, and each carries the severity it would have if the question
-is settled against the behaviour. Settling it is the maintainer's part, so a
-serious counterexample can sit there.
+traced too, and each carries the severity it would have if the question is
+settled against the behaviour; the high and medium ones are under
+"Security-sensitive leads". Settling the question is the maintainer's part.
 
-"Potential duplicates" holds reproduced candidates that may match a known
+"Potential duplicates" holds traced candidates that may match a known
 Issue. The agent sees titles only, and a similar title does not establish the
 same cause. The maintainer decides.
 
