@@ -92,6 +92,19 @@ class ReviewedTable(unittest.TestCase):
             build_environment(linux, {"CC": "clang", "CFLAGS": "-march=native"})
         self.assertNotIn("MACOSX_DEPLOYMENT_TARGET", build_environment(linux, {"MACOSX_DEPLOYMENT_TARGET": "15.0"}))
 
+    def test_environment_refuses_make_and_tool_overrides(self):
+        for name in ("MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKEFILES", "MAKE", "AR", "ARFLAGS",
+                     "RANLIB", "NM", "M4", "CPP", "AS", "LD"):
+            with self.subTest(name=name), self.assertRaisesRegex(BuildError, f"unset {name}:"):
+                build_environment(self.baselines["targets"][ARM], {name: "CFLAGS=-O1"})
+
+    def test_only_host_paths_and_fixed_values_reach_the_build(self):
+        paths = dict(PATH="/usr/bin:/bin", HOME="/home/builder", TMPDIR="/tmp/build")
+        ambient = dict(paths, MAKEFLAGS="", MAKEOVERRIDES="CFLAGS=-O1", LIBRARY_PATH="/some/lib",
+                       ac_cv_prog_CC="other-cc", LC_ALL="fr_FR", ZERO_AR_DATE="0")
+        self.assertEqual(build_environment(self.baselines["targets"][LINUX], ambient),
+                         dict(paths, LC_ALL="C", ZERO_AR_DATE="1"))
+
 
 class ConfigureReadout(unittest.TestCase):
     def setUp(self):

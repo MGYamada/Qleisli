@@ -153,4 +153,14 @@ archive, ELF metadata, the GMP and paired build receipts, the pinned `gmp.h`
 and `libgmp.a`, and the result of running the extracted pair inside a separate
 network namespace.
 
+The hosted job writes a development record with format
+`qleisli.linux-development-package-rehearsal`. Its `--development-pair`
+input is the preceding `paired-native-build.json` for the same commit and
+target. Both staged executable hashes must match that receipt. The runner
+measures its own loader and system libraries, so the resulting policy
+digest describes that run only. Public archive verification rejects this
+record even if its exact digest is supplied. Produce a separate candidate
+rehearsal using the independently reviewed policy and trusted build inputs
+[above](#assemble-and-rehearse-the-paired-archive).
+
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.

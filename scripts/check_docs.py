@@ -215,13 +215,20 @@ def check_links(root: Path, docs: list[Path], *, text_overrides: dict[Path, str]
     return errors, counts
 
 
-LEAN_MODULE_NAME = re.compile(r"[^\W\d][\w']*(?:\.[^\W\d][\w']*)*")
+# Lean 4.35 Init/Meta/Defs.lean, isIdFirst and isIdRest. Python's \w
+# omits some letter-like symbols and includes characters Lean treats as syntax.
+LEAN_FIRST = (r"a-zA-Z_\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f"
+              r"\u0391-\u039f\u03a1-\u03a2\u03a4-\u03a9\u03b1-\u03ba\u03bc-\u03fb"
+              r"\u1f00-\u1ffe\u2100-\u214f\U0001d49c-\U0001d59f")
+LEAN_REST = LEAN_FIRST + r"0-9'!?\u2080-\u2089\u2090-\u209c\u1d62-\u1d6a\u2c7c"
+LEAN_NAME_PART = rf"(?:[{LEAN_FIRST}][{LEAN_REST}]*|«[^»]*»)"
+LEAN_NAME = re.compile(rf"{LEAN_NAME_PART}(?:\.{LEAN_NAME_PART})*")
 
 
 def lean_imports(text: str) -> list[str]:
     """Read the initial import header without requiring Lean in the docs job.
 
-    Support the repository's unquoted module names and Lean 4's optional
+    Support bare and «quoted» module components and Lean 4's optional
     module/prelude and public/meta/all modifiers. Ordinary comments are header
     whitespace; nested block comments are counted, not parsed as code. A doc
     comment or any other command ends the header, as in Lean's parser. In
@@ -254,14 +261,17 @@ def lean_imports(text: str) -> list[str]:
                     else:
                         position += 1
             else:
-                match = LEAN_MODULE_NAME.match(text, position)
+                match = LEAN_NAME.match(text, position)
                 if match is None:
                     return None
                 end = match.end()
+                # Quoting can delimit adjacent tokens, as in
+                # import«Std»import Init. Never accept a partial dotted name.
                 if end < len(text) and not (
-                    text[end].isspace() or text.startswith(("--", "/-"), end)
+                    text[end].isspace() or text.startswith(("--", "/-", "«"), end)
+                    or (text[end - 1] == "»" and text[end] != ".")
                 ):
-                    return None  # Never count a prefix of an unsupported name.
+                    return None
                 position = end
                 return match[0]
         return None
@@ -284,7 +294,11 @@ def lean_imports(text: str) -> list[str]:
             dependency = token()
         if dependency is None:
             break
-        imports.append(dependency)
+        # Resolve quotes only after parsing the keywords (import «all»).
+        # A dot inside a quoted component is data, never a module separator.
+        imports.append(re.sub(r"«([^»]*)»",
+                              lambda part: part[0] if "." in part[1] else part[1],
+                              dependency))
         current = token()
     return imports
 

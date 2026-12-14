@@ -25,6 +25,11 @@ development milestones from the scope of their evidence.
   Correct the Lean replay label and the CI descriptions of archives, native
   comparisons, evaluator tests and historical editions (#1176, #1177,
   #1189, #1190, #1198).
+- Check retained Pages manifests against registered digests and require
+  an approved GMP review after digest refreshes. Build GMP and the paired
+  tools with explicit inputs. Compare the locked dependency graphs in CI
+  and distinguish Linux rehearsal evidence from public packages
+  (#1181–#1184, #1186–#1188).
 
 - Extend the Intermediate lessons from Shor to amplitude estimation.
   Vary phase precision, trace two Grover steps, count marked pairs and
@@ -42,6 +47,13 @@ development milestones from the scope of their evidence.
   `cargo-deny` audit of every Cargo workspace (advisories, yanked versions,
   licenses and sources), Dependabot version updates for the pinned Actions,
   and the signed tag and draft release order to `CONTRIBUTING.md`.
+- Diagnose malformed QLV3 frames before unsupported editions (#1223).
+  Document the exact-work allowance, error details, source locators and
+  all eight native reply claims (#1165, #1166, #1225). Clarify the
+  layout width bound and the wide R∞ arithmetic paths (#1162, #1163).
+- Check quoted imports and keep the Lean source audit aligned across
+  primed identifiers, raw strings and interpolated expressions
+  (#1149, #1150).
 - Update `serde`, `serde_core` and `serde_derive` from the yanked 1.0.229 to
   1.0.230 in the root and `research/rinf-scalar-gmp` lockfiles. No other
   dependency changes. `rustix` stays at 1.1.3, pinned with the qlirgo

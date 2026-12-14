@@ -63,16 +63,24 @@ cargo test --locked --manifest-path rinf-gmp/Cargo.toml --workspace \
   appear only in `ffi.rs`, and that the Rust externs equal the shim's exports
   and the reviewed list in [`REVIEW.json`](backend/REVIEW.json). The record
   binds the reviewed files by SHA-256 and names the shim functions the
-  execution path reaches. Its status records the maintainer's D7 code review
-  (`approved`, with the reviewer). `--write-digests` records new digests and
-  reopens the review as `pending`, so a changed file needs a new review.
+  execution path reaches. Ordinary CI requires a recorded maintainer D7
+  approval (`approved`, with the reviewer's name) in the `distribution`
+  job's `ci-preflight` checks. When any reviewed file changes,
+  `--write-digests` updates the hashes, clears the reviewer and reopens the
+  review as `pending`. The command then exits with a failure, as does CI
+  until the new review is recorded. The check cannot authenticate the
+  reviewer's identity or establish memory safety.
 - [`check_rinf_limits.py`](../scripts/check_rinf_limits.py) checks that the
   wire, exponent, term, product and work limits agree across the word codec,
   this crate and the Lean kernel.
+- [`check_wide_dependencies.py`](../scripts/check_wide_dependencies.py) runs in
+  `check-qleisli` on locked Cargo metadata for the ordinary compiler and its
+  staged support crate. Both must resolve the same registry graph. Only the
+  compiler may add the two local GMP crates, both with no features enabled.
 - [`check_wide_phase_cross.py`](../scripts/check_wide_phase_cross.py) compares
   the codec, through its [wire tool example](arithmetic/examples/wire_tool.rs), with exact
   rational arithmetic and a built checker.
-- The `wide-linux` CI job runs these checks. It also runs the crate tests on
-  Rust 1.99.1 and 1.85.0 and under Valgrind, and the wide build's lints and
-  tests. Finally it checks the staged payload against the published v0.3.1
-  checker.
+- The `distribution` job checks the boundary and limits. `check-qleisli`
+  cross-checks the codec. The `rust` and `rust-msrv` jobs run the crate tests
+  on Rust 1.99.1 and 1.85.0, with Valgrind in `rust`. The paired package
+  rehearsal checks the staged payload against the published v0.3.1 checker.

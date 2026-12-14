@@ -204,6 +204,23 @@ def finite(probe):
         probe.check('--qirf-native', good[:4] + struct.pack('<I', edition) + good[8:], error='edition')
 
 
+def frame_errors(kernel):
+    # VerificationRequest v1 gives framing errors priority over edition errors.
+    # Probe.request checks both the version-4 header and the original digest.
+    probe = Probe(kernel, edition='2026')
+    for edition in (2026, 2027):
+        def frame(scope=0, size=2, graph=b'', aliases=()):
+            header = struct.pack('<6I', edition, scope, size, len(graph), 0, len(aliases))
+            return b'QLV3' + header + b'{}' + graph + b''.join(struct.pack('<I', i) for i in aliases)
+
+        for packet in (frame() + b'x', frame(size=3), frame(scope=3), frame(graph=b'x'),
+                       frame(aliases=(0,)), frame(scope=1), frame(scope=2, graph=b'x')):
+            probe.check('--qirf-native', packet, error='format')
+        if edition == 2027:
+            probe.check('--qirf-native', frame(), error='edition')
+    return probe.count
+
+
 def finite_selection(kernel):
     row = json.loads((FIXTURE / 'finite-graph-vectors.json').read_text())[0]
     body = envelope('2026', inner(row['artifact']), qdv(row['view']))
@@ -236,6 +253,26 @@ def finite_selection(kernel):
     return probe.count + 4
 
 
+def contract_allowance(probe, source, view):
+    # Deliberately retain the small matrix. A contract refusal shows the
+    # checker got past the allowance check without building a dense 8-bit case.
+    mode = '--qirf-contract'
+    bits = dict(tag='bits', width=8)
+    request = source['request'] | dict(domain=bits, codomain=bits)
+    original = inner(source['artifact'], request)
+    wide = envelope('2026', original, qdv(view))
+    inspection = envelope('2026', original)
+    narrow = envelope('2026', inner(source['artifact'], source['request']), qdv(view))
+    other = envelope('2026', inner(source['artifact'], request | dict(kind='leaf')), qdv(view))
+    for packet, budget, error in (
+            (wide, 20_000_001, 'contract'), (wide, 40_000_000, 'contract'),
+            (wide, 40_000_001, 'limit'), (inspection, 20_000_001, 'limit'),
+            (narrow, 20_000_001, 'limit'), (other, 20_000_001, 'limit')):
+        result, frame = probe.request(mode, packet, budget=budget)
+        assert (result.returncode, frame) == (1, f'qleisli.native-result 3\nerror\n{error}\n'.encode()), result
+        probe.count += 1
+
+
 def contracts(probe):
     selected = Probe(probe.kernel, edition=probe.edition)
     inclusion = '--qirf-contract+R_3-inclusion'
@@ -251,6 +288,7 @@ def contracts(probe):
         probe.check('--qirf-contract', execution, 'execution')
         if request['kind'] == 'pure-leaf':
             probe.budget('--qirf-contract', execution, 'execution')
+            contract_allowance(selected, source, view)
         selected.check(inclusion, envelope('2026', original), error='format')
         selected.check(inclusion, envelope('2026', original, qdv(view)), 'execution')
         wrong_request = ['wrong-request', *source['view'][1:]]
@@ -393,7 +431,7 @@ def main():
     selected_count = contracts(probe)
     callers(probe)
     qmatch(probe)
-    count = probe.count + selected_count + finite_selection(kernel) + scalar_coefficients(kernel)
+    count = probe.count + selected_count + finite_selection(kernel) + scalar_coefficients(kernel) + frame_errors(kernel)
     print(f'VerificationRequest v1 finite/contract/caller/qmatch/coefficient checks: {count} passed')
 
 

@@ -12,7 +12,7 @@
       "evidence": ["tests/finite_matrix.rs","lean/Qleisli/EngineeringInstrumentComposition.lean","lean/Qleisli/EngineeringInstrumentPureComparison.lean","lean/Qleisli/EngineeringInstrumentTensor.lean","lean/Qleisli/Semantics/EngineeringInstrumentComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "8a98a6869d44509cb6966685894da6fff7d93e4a022bc4d7c0021b8069eb4308"
+      "surface_sha256": "1d061d98a45d5b101ec3c4071ff8b0a18e9a3e87db9e197fd883860a25c93ee4"
     },
     {
       "id": "finite-contract",
@@ -356,7 +356,7 @@
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "9948f20d516dc4c8e4e7f13d52a817fbb6adc671d5f0f265f858d46c1a8ce965"
+      "surface_sha256": "6433605ac09ded461f04748db58b3ab890cfd0f44b2db571cf1414555d4f07d4"
     },
     {
       "id": "engineering-pure",

@@ -7,11 +7,13 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (CHECKER_BUILD, COMPILER_INPUTS, compare_symbol_sizes, copy_toolchain, link_command,
-                                 link_search, link_tokens, map_archives, refuse_ambient, runtime_gmp_imports,
+from build_paired_native import (CHECKER_BUILD, CHECKER_FIXTURE, COMPILER_INPUTS, SYSTEM_PATH, build_pair,
+                                 cli_environment, compare_symbol_sizes, copy_toolchain, link_command, link_search,
+                                 link_tokens, map_archives, refuse_ambient, runtime_gmp_imports, stage_checker,
                                  stage_compiler)
 from build_pinned_gmp import BuildError
 from check_distribution import DistributionError
@@ -46,12 +48,13 @@ class CheckerLink(unittest.TestCase):
     copy = Path("/work/lean-toolchain")
 
     def test_requires_one_link_by_the_copy(self):
-        line = f"trace: .> MACOSX_DEPLOYMENT_TARGET=15.0 {self.copy}/bin/clang -o {CHECKER_BUILD} @{CHECKER_BUILD}.rsp"
-        self.assertEqual(link_command(f"info\n{line}\n", self.copy), line)
+        checker = Path("/work/checker-source/lean-kernel") / CHECKER_BUILD
+        line = f"trace: .> MACOSX_DEPLOYMENT_TARGET=15.0 {self.copy}/bin/clang -o {checker} @{checker}.rsp"
+        self.assertEqual(link_command(f"info\n{line}\n", self.copy, checker), line)
         with self.assertRaisesRegex(BuildError, "one checker link"):
-            link_command("info\n", self.copy)
+            link_command(line, self.copy, Path("/wrong") / CHECKER_BUILD)
         with self.assertRaisesRegex(BuildError, "not linked by the toolchain copy"):
-            link_command(line.replace(str(self.copy), "/home/runner/.elan/toolchains/lean"), self.copy)
+            link_command(line.replace(str(self.copy), "/home/runner/.elan/toolchains/lean"), self.copy, checker)
 
     def test_search_paths_stay_inside_the_copy(self):
         tokens = ["-L", f"{self.copy}/lib/lean", "--sysroot", str(self.copy), f"-L{self.copy}/lib", "-lleanrt",
@@ -141,10 +144,34 @@ class ToolchainCopy(unittest.TestCase):
 class Environment(unittest.TestCase):
     def test_refuses_flags_wrappers_and_linkers_that_bypass_the_receipt(self):
         refuse_ambient({"PATH": "/usr/bin", "RUSTFLAGS": ""})
-        for name in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "RUSTC_WRAPPER", "LEAN_CC",
+        for name in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "RUSTC_WRAPPER",
+                     "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
+                     "RUSTC", "CARGO_BUILD_RUSTC", "CARGO_BUILD_TARGET", "CC", "AR", "LEAN_CC",
+                     "LEAN_SYSROOT", "LEAN_PATH",
                      "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS"):
             with self.subTest(name=name), self.assertRaisesRegex(BuildError, name):
                 refuse_ambient({name: "set"})
+
+    def test_cargo_and_the_shim_use_the_selected_tools_in_a_fresh_environment(self):
+        paths = dict(HOME="/home/ci", CARGO_HOME="/cargo", TMPDIR="/scratch", CARGO_NET_OFFLINE="true")
+        ambient = dict(paths, PATH="/other", RUSTC="", CC="", CARGO_PROFILE_RELEASE_LTO="off",
+                       QLEISLI_KERNEL="/other/kernel", LIBRARY_PATH="/other/lib", MACOSX_DEPLOYMENT_TARGET="15.0")
+        rust = Path("/rust/bin")
+        expected = dict(paths, LC_ALL="C", PATH=f"{rust}:{SYSTEM_PATH}", RUSTC="/rust/bin/rustc",
+                        CC="/usr/bin/cc", AR="/usr/bin/ar")
+        self.assertEqual(cli_environment(ambient, rust, None), expected)
+        self.assertEqual(cli_environment(ambient, rust, "15.0"), dict(expected, MACOSX_DEPLOYMENT_TARGET="15.0"))
+
+    def test_macos_objcopy_uses_only_the_selected_toolchains_llvm(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rust = Path(directory) / "bin"
+            library = rust.parent / "lib"
+            library.mkdir()
+            key = "DYLD_FALLBACK_LIBRARY_PATH"
+            self.assertNotIn(key, cli_environment({key: "/other"}, rust, "15.0"))
+            (library / "libLLVM.dylib").touch()
+            self.assertEqual(cli_environment({key: "/other"}, rust, "15.0")[key], str(library))
+            self.assertNotIn(key, cli_environment({key: "/other"}, rust, None))
 
 
 class CompilerSource(unittest.TestCase):
@@ -160,12 +187,46 @@ class CompilerSource(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(manifest if name == "Cargo.toml" else name + "\n")
         (root / "unrelated.txt").write_text("not a compiler input\n")
+        for name in ("lean-kernel/Audit.lean", "lean-kernel/Main.lean", CHECKER_FIXTURE):
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+        (root / ".gitignore").write_text("/lean-kernel/.lake/\n")
         for args in (("init", "-q"), ("add", "-A"),
                      ("-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
                       "commit", "-qm", "fixture")):
             subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
         return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True,
                               capture_output=True, text=True).stdout.strip()
+
+    def test_pair_refuses_dirty_checker_or_audit_before_building(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            self.commit(root, self.MANIFEST)
+            args = SimpleNamespace(evidence=Path(directory))
+            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", CHECKER_FIXTURE):
+                with (self.subTest(name=name), patch("build_paired_native.ROOT", root),
+                      patch("build_paired_native.build_checker") as build):
+                    (root / name).write_text("uncommitted\n")
+                    with self.assertRaisesRegex(DistributionError, "candidate is dirty"):
+                        build_pair(args, {})
+                    build.assert_not_called()
+                    self.assertFalse((args.evidence / "paired-native-build.json").exists())
+                    (root / name).write_text(name)
+
+    def test_checker_staging_uses_the_commit_without_the_ignored_lake_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            commit = self.commit(root, self.MANIFEST)
+            staged = Path(directory) / "checker-source"
+            cached = root / "lean-kernel" / CHECKER_BUILD
+            cached.parent.mkdir(parents=True)
+            cached.write_text("stale")
+            (root / "lean-kernel/Audit.lean").write_text("changed")
+            stage_checker(root, commit, staged)
+            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", CHECKER_FIXTURE):
+                self.assertEqual((staged / name).read_text(), name)
+            self.assertFalse((staged / "lean-kernel/.lake").exists())
 
     def test_stages_the_exact_commit_inputs_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

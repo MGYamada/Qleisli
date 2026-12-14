@@ -4,8 +4,8 @@
 The compiler and the arithmetic crate forbid `unsafe`. The backend crate
 denies it, with one `allow(unsafe_code)` on its `ffi` module, and only that
 module may contain `unsafe`, `extern` or `#[link]`. Its extern list must equal
-the reviewed list and the shim's exported functions, and the reviewed files
-must still have the digests in `rinf-gmp/backend/REVIEW.json`.
+the reviewed list and the shim's exported functions. CI requires a named D7
+approval covering the file digests in `rinf-gmp/backend/REVIEW.json`.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -29,7 +29,6 @@ LIB = f"{BACKEND}/src/lib.rs"
 SHIM = f"{BACKEND}/mpz.c"
 REVIEW = f"{BACKEND}/REVIEW.json"
 REVIEWED_FILES = (FFI, LIB, SHIM, f"{BACKEND}/build.rs", f"{BACKEND}/Cargo.toml")
-STATUSES = ("pending", "approved")
 BACKEND_LINTS = {"rust": {"unsafe_code": "deny", "unsafe_op_in_unsafe_fn": "deny"},
                  "clippy": {"undocumented_unsafe_blocks": "deny", "missing_safety_doc": "deny"}}
 FORBIDDEN = re.compile(r"\bunsafe\b|\bextern\b|#\s*!?\[\s*link\b")
@@ -99,8 +98,9 @@ def check(root=ROOT):
     if (review.get("format"), review.get("version")) != ("qleisli.gmp-boundary-review", 1):
         problems.append(f"{REVIEW} has an unknown format")
         return problems
-    if review.get("status") not in STATUSES or (review["status"] == "approved") != bool(review.get("reviewer")):
-        problems.append(f"{REVIEW} status must be pending, or approved with a named reviewer")
+    reviewer = review.get("reviewer")
+    if review.get("status") != "approved" or not isinstance(reviewer, str) or not reviewer.strip():
+        problems.append(f"{REVIEW} must be approved with a named reviewer before CI can pass")
     externs = rust_externs((root / FFI).read_text())
     exports = shim_exports((root / SHIM).read_text())
     reviewed = review.get("externs", [])
@@ -131,19 +131,19 @@ def write(root=ROOT):
     path.write_text(json.dumps(review, indent=2) + "\n")
 
 
-def main():
+def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--write-digests", action="store_true",
-                        help="record the current file digests (the review itself stays pending)")
-    args = parser.parse_args()
+                        help="record new digests and fail the check until the reopened review is approved")
+    args = parser.parse_args(argv)
     if args.write_digests:
-        write()
-    problems = check()
+        write(root)
+    problems = check(root)
     for problem in problems:
         print(f"GMP boundary: {problem}", file=sys.stderr)
     if problems:
         sys.exit(1)
-    print("GMP boundary: one allow site, the reviewed externs and digests")
+    print("GMP boundary: one allow site, matching externs and digests, recorded D7 approval")
 
 
 if __name__ == "__main__":

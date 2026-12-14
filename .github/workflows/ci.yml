@@ -344,6 +344,12 @@ jobs:
           python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
             --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
             --work "$RUNNER_TEMP/maintained-support" --stage-stdlib
+          work="$RUNNER_TEMP/maintained-support"
+          cargo metadata --locked --format-version 1 > "$work/compiler.metadata.json"
+          cargo metadata --locked --format-version 1 --manifest-path "$work/support-source/Cargo.toml" \
+            > "$work/support.metadata.json"
+          python3 scripts/check_wide_dependencies.py \
+            --compiler "$work/compiler.metadata.json" --support "$work/support.metadata.json"
       - name: Retain maintained source and pinned workspace evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -273,6 +273,65 @@ class LinuxPublicArchiveTests(unittest.TestCase):
         return verify_public_archive(self.source, self.download, url or self.url, blob,
                                      candidate_digest or digest(blob), self.policy, online_netns=online_netns)
 
+    def test_hosted_build_receipt_binds_payload_but_cannot_qualify_public_archive(self):
+        payload, output = self.root / "payload", self.root / "output"
+        output.mkdir()
+        files = dict(self.files)
+        files.update({name: File(b"test license") for name in LICENSES})
+        for name in ("LICENSE", "NOTICE"):
+            (self.source / name).write_bytes(name.encode())
+            files[f"share/licenses/Qleisli/{name}"] = File(name.encode())
+        extract_checked(files, payload)
+        pair = dict(format="qleisli.paired-native-build", version=1, target=TARGET,
+                    source_commit=self.commit["commit"], cli={"sha256": digest(b"compiler")},
+                    checker={"sha256": digest(b"checker")})
+
+        def run_development(record):
+            return rehearse(self.source, payload, output, self.policy, None, None, None,
+                            online_netns="net:[1]", development_pair=json.dumps(record).encode())
+
+        with (patch("rehearse_linux_package.network_snapshot"),
+              patch("rehearse_linux_package.audit_extracted_package", return_value=self.observation) as audit):
+            for key, value in (("target", "other"), ("source_commit", "c" * 40), ("version", True)):
+                with self.subTest(key=key), self.assertRaisesRegex(DistributionError, "paired Linux build"):
+                    run_development(pair | {key: value})
+            for name in EXECUTABLES:
+                with self.subTest(name=name):
+                    path = payload / name
+                    path.write_bytes(b"replacement")
+                    with self.assertRaisesRegex(DistributionError, "executable bytes differ"):
+                        run_development(pair)
+                    path.write_bytes(files[name].data)
+            audit.assert_not_called()
+            self.assertEqual(list(output.iterdir()), [])
+            self.record = run_development(pair)
+            audit.assert_called_once()
+        self.assertEqual(self.record["format"], "qleisli.linux-development-package-rehearsal")
+        self.assertEqual(self.record["development_pair_sha256"], digest(json.dumps(pair).encode()))
+        self.assertEqual(audit.call_args.args[5], digest(self.policy))
+        self.download = output / self.record["archive"]["name"]
+        with patch("verify_linux_public_archive.audit_extracted_package") as audit:
+            with self.assertRaisesRegex(DistributionError, "unknown Linux candidate"):
+                self.verify()
+            self.record["format"] = "qleisli.linux-package-rehearsal"
+            with self.assertRaisesRegex(DistributionError, "unknown Linux candidate"):
+                self.verify()
+            audit.assert_not_called()
+
+    def test_manual_rehearsal_requires_separate_trusted_digests(self):
+        payload, output = self.root / "payload", self.root / "output"
+        payload.mkdir()
+        output.mkdir()
+        with patch("rehearse_linux_package.network_snapshot"):
+            for missing in range(3):
+                inputs = ["b" * 64] * 3
+                inputs[missing] = None
+                with self.subTest(missing=missing), self.assertRaisesRegex(DistributionError, "trusted policy"):
+                    rehearse(self.source, payload, output, self.policy, *inputs, online_netns="net:[1]")
+            with self.assertRaisesRegex(DistributionError, "development rehearsal requires offline"):
+                rehearse(self.source, payload, output, self.policy, None, None, None, online_netns=None,
+                         development_pair=b"{}")
+
     def test_observes_the_download_directly_and_binds_it_to_the_candidate(self):
         def audit_download(expanded, work, version, request, raw_policy, baseline, network, *, source):
             self.assertEqual(source, self.source.resolve())

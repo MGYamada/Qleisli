@@ -46,6 +46,7 @@ def verify_public_archive(source, download, asset_url, raw_candidate, candidate_
     require(digest(raw_candidate) == candidate_digest, "candidate record differs from the trusted SHA-256")
     candidate = json_object(raw_candidate, "Linux candidate rehearsal")
     require(candidate.get("format") == "qleisli.linux-package-rehearsal"
+            and "development_pair_sha256" not in candidate
             and type(candidate.get("version")) is int and candidate["version"] == 1
             and candidate.get("target") == TARGET, "unknown Linux candidate rehearsal format or target")
     source = source.resolve(strict=True)

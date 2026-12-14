@@ -45,6 +45,11 @@ V031_PAGES_COMMIT = "37f3cb7b62d62f92e3fa26517819357fb719cc37"
 V031_MANIFEST_SHA256 = "6cef6dd1055aa39d8b345a4bccddc806a1d94bd8f7b039b6a97a04208b867bb1"
 
 
+def published_manifests():
+    """Record successful promotions here from their independent approved inputs."""
+    return {"v0.3.1": V031_MANIFEST_SHA256}
+
+
 def file_digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -439,6 +444,10 @@ def check_retained_release(root, manifest_sha256=None):
 
 def compose(book, retained, release, output, *, release_manifest_sha256=None):
     """Build the full Pages payload without changing any published input directory."""
+    _compose(book, retained, release, output, published_manifests(), release_manifest_sha256)
+
+
+def _compose(book, retained, release, output, published, release_manifest_sha256=None):
     output = output.resolve()
     require((release is None and release_manifest_sha256 is None)
             or (release is not None and isinstance(release_manifest_sha256, str) and SHA.fullmatch(release_manifest_sha256)),
@@ -459,24 +468,37 @@ def compose(book, retained, release, output, *, release_manifest_sha256=None):
     if needs_baseline:
         require(any(folder.name == "v0.3.1" for folder in retained_releases),
                 "native Pages release requires the published v0.3.1 baseline")
+    # Only a separately verified manual promotion may introduce a new digest.
+    # Never discover either a trusted version or its digest from the mirror.
+    approved = published.copy()
+    versions = {folder.name for folder in retained_releases}
+    if release is not None:
+        require(approved.get(release.name, release_manifest_sha256) == release_manifest_sha256,
+                "cannot replace an immutable Pages release manifest")
+        approved[release.name] = release_manifest_sha256
+        versions.add(release.name)
+    require(not versions - approved.keys(),
+            f"unregistered Pages release: {sorted(versions - approved.keys())}")
+    require(not approved.keys() - versions,
+            f"missing published Pages release: {sorted(approved.keys() - versions)}")
     with tempfile.TemporaryDirectory(prefix="qleisli-pages-", dir=output.parent) as temporary:
         staging = Path(temporary).resolve()
         staged = staging / "full-site"
         shutil.copytree(book, staged)
         require(inventory(staged) == root_files, "main Book changed during staging")
         for folder in retained_releases:
-            expected = V031_MANIFEST_SHA256 if needs_baseline and folder.name == "v0.3.1" else None
+            expected = approved[folder.name]
+            require(isinstance(expected, str) and SHA.fullmatch(expected),
+                    f"missing approved Pages manifest digest: {folder.name}")
             record = check_retained_release(folder, expected)
             shutil.copytree(folder, staged / folder.name)
             require(check_retained_release(staged / folder.name, expected) == record, "release changed during retention")
         if release is not None:
             record = check_retained_release(release, release_manifest_sha256)
             target = staged / release.name
-            if target.exists():
-                require(check_retained_release(target) == record, "cannot replace an immutable Pages release")
-            else:
+            if not target.exists():
                 shutil.copytree(release, target)
-                require(check_retained_release(target) == record, "release changed during staging")
+            require(check_retained_release(target, release_manifest_sha256) == record, "release changed during staging")
             if new_native:
                 check_release_mount(target, record["candidate"], record["witness"], staging,
                                     retained_v031=staged / "v0.3.1")
@@ -498,7 +520,9 @@ def rehearse(book, release, manifest_sha256, *, baseline=None):
         first_index = index.read_bytes()
         index.write_bytes(first_index + b"\n<!-- rehearsal of a later main Book build -->\n")
         refreshed = work / "refreshed"
-        compose(next_book, published, None, refreshed)
+        # Simulate registering the checked rehearsal input, without publishing it.
+        pins = published_manifests() | {release.name: manifest_sha256}
+        _compose(next_book, published, None, refreshed, pins)
         retained = refreshed / release.name
         receipt = check_retained_release(retained, manifest_sha256)
         require((refreshed / "index.html").read_bytes() == index.read_bytes()
