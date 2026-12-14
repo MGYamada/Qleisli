@@ -1447,8 +1447,15 @@ mod tests {
             json::parse(br#""\ud83e\udd80""#).unwrap(),
             Value::String("🦀".into())
         );
-        let bytes = format!("[{}0]", "0,".repeat(1_000_000));
-        assert_eq!(json::parse(bytes.as_bytes()).unwrap_err().code, "limit");
+        // The array itself and its final element also count as JSON values.
+        let bytes = format!("[{}0]", "0,".repeat(1_524_287));
+        assert_eq!(
+            json::parse(bytes.as_bytes())
+                .err()
+                .expect("need a limit")
+                .code,
+            "limit"
+        );
         let bytes = format!("{}0{}", "[".repeat(128), "]".repeat(128));
         json::parse(bytes.as_bytes()).unwrap();
         assert_eq!(
