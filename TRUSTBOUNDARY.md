@@ -216,7 +216,9 @@ check their closed siblings. This Rust preparation supplies no operation
 capability, and provider/inverse/control preparation retains its separate
 finite constraints. The v5 source check compares original nominal basis rows
 with the actual Raw interval. When the checked root has no coherent selection,
-Lean requires an original basis event and the report names the basis scope.
+the basis scope requires an original basis or computed event in the emitted
+body, including its named calls and branches. An event confined to a
+transform's separate forward witness cannot establish this scope.
 In selected coherent arms, a classical Meaning helper with built-in ports
 may use nominal intermediate values. Its original value and actual applied
 operator are compared by the same v5 gate. Standalone Meaning applications

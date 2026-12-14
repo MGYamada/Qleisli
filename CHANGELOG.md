@@ -46,6 +46,11 @@ development milestones from the scope of their evidence.
 - Check quoted imports and keep the Lean source audit aligned across
   primed identifiers, raw strings and interpolated expressions
   (#1149, #1150).
+- Validate source indices before writing the usage map (#1155). Require
+  a basis event in the emitted body for the standalone basis scope (#1154).
+  Check whole-owner access effects, exponent grouping, the isometry spelling,
+  adjacent marks, Unicode comments and every nested power count when
+  replaying original source (#1156–#1161).
 - Update `serde`, `serde_core` and `serde_derive` from the yanked 1.0.229 to
   1.0.230 in the root and `research/rinf-scalar-gmp` lockfiles. No other
   dependency changes. `rustix` stays at 1.1.3, pinned with the qlirgo

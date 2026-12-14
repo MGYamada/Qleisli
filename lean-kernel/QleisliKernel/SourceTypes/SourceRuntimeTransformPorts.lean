@@ -46,6 +46,7 @@ def read (parameters : List Semantics.RuntimeType.Tree) (result : Semantics.Runt
 
 def product (counts : List Nat) : Except String Nat :=
   counts.foldlM (fun accumulated count => do
+    if count > 4096 then throw "runtime power count exceeds 4096"
     let result := accumulated*count
     if result > 4294967295 then throw "runtime transparent power intermediate overflow"
     return result) 1

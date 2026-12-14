@@ -306,7 +306,8 @@ private def readNodeWith (sources : Sources) (context : Context) (description : 
       ⟨c.paths.controllable,c.paths.controllable,c.paths.controllable⟩
   | .power index count =>
     let c ← readChild index
-    guard (c.input == c.output && count ≤ 4294967295) .request
+    guard (c.input == c.output) .request
+    guard (count ≤ 4096) .limit
     result c.input c.output c.effect c.paths
   | .thenOp left right =>
     let a ← readChild left

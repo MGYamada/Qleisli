@@ -21,10 +21,26 @@ def provenance (artifact : Artifact) (owner name : String) (arguments : StaticTy
   exactWork (Exact.charge (artifact.entries.size +
     (artifact.entries.toList.map (·.sources.length)).sum +
     (sourceBytes artifact + artifact.sources.size + 1) * (signatureRows.length + 1)))
+  -- This coverage pass precedes graph checking. Its bitmap is indexed by
+  -- the original receipt rows, whose u32 indices have only been decoded.
+  guard (artifact.entries.all fun entry => entry.sources.all (· < artifact.sources.size))
   if Validity.sourcesUsedWithSources artifact signatureRows then
     return signatureRows
   let body ← SourceRuntimeTrace.read artifact.sources owner name arguments original
   SourceTrace.retainStaticRows (signatureRows ++ body.signature.sourceRows ++ body.summary.staticRows)
+
+theorem provenance_indices (artifact : Artifact) (owner name : String)
+    (arguments : StaticTypes.Arguments) (signatureRows rows : Rows)
+    (original : Option (OrdinarySignature.Original artifact.sources owner name)) (before after : Nat)
+    (ok : (provenance artifact owner name arguments signatureRows original).run before = (.ok rows,after)) :
+    ∀ entry ∈ artifact.entries, ∀ index ∈ entry.sources, index < artifact.sources.size := by
+  unfold provenance at ok
+  obtain ⟨_,_,_,ok⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,_,inside,_⟩ := bind_success _ _ _ _ _ ok
+  intro entry member
+  obtain ⟨i,lt,rfl⟩ := Array.mem_iff_getElem.mp member
+  simpa only [List.all_eq_true, decide_eq_true_eq] using
+    (Array.all_eq_true.mp (guard_success _ _ _ _ inside).1 i lt)
 
 structure Binding (artifact : Artifact) (order : Array Nat) (owner name : String)
     (arguments : StaticTypes.Arguments) (signatureRows : Rows) (root : Validity.Root)

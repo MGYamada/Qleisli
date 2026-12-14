@@ -1071,7 +1071,7 @@ selects. The accepted program records the checked profile, which
 | --- | --- |
 | `finite-source-qmatch-context-v5` | A body with checked selections |
 | `finite-source-meaning-context-v5` | A standalone Meaning application. The native traversal binds an actual application interval and discharges the original Meaning duties of the selected invocation. Other roots retain their pending positions for separate checks. |
-| `finite-source-basis-context-v5` | A body with no selection or Meaning context and with an actual checked basis lift or computed interval. The check discharges the original duties of the selected invocation and retains pending positions that belong to other invocations. |
+| `finite-source-basis-context-v5` | A body with no selection or Meaning context. The checked basis lift or computed interval must occur in the emitted body, a named call or a branch. A transform's separate forward program cannot earn this scope. The check discharges the selected invocation's original duties and keeps other invocations' pending positions. |
 | `finite-source-access-context-v5` | A standalone original access body. The native replay finds an access receipt in the actual checked steps of the selected invocation, its named calls or its branches. |
 
 Rules:

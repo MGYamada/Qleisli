@@ -797,6 +797,9 @@ Rules:
   (`effect`). Outside the original module of the callee, that effect is the
   public contract. Inside that module, it is the internal inference, which is
   checked independently.
+- This requirement also applies to a whole owner passed with `excl`. Both the
+  generic and the concrete native readers check the visible effect even when
+  the call returns an owner of exactly the original type.
 - An annotation does not override body checking. Inlining or cache reuse
   cannot sharpen an external contract.
 - The result of the callee must have exactly the original owner type for one

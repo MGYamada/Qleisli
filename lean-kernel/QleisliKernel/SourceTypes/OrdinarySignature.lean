@@ -67,7 +67,7 @@ private def headerTokens (occurrence : BodyOccurrence) (declarationTokens : List
   let (effect,ordinaryOnly,tokens) := match tokens with
     | effect :: rest => match effect.text with
       | "unitary" => (some Effect.unitary,false,rest)
-      | "isometry" | "iso" => (some Effect.iso,false,rest)
+      | "isometry" => (some Effect.iso,false,rest)
       | "observe" => (some Effect.observe,false,rest)
       | "classical" => (some Effect.unitary,true,rest)
       | _ => (none,false,tokens)
