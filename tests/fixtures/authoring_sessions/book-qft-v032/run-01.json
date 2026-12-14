@@ -1,0 +1,10 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/book-qft-v032/attempt-01"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-14T14:27:49.863271+00:00",
+  "transcript": "100: 1.000000000000e0\n"
+}

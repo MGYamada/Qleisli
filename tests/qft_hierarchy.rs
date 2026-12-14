@@ -3,6 +3,8 @@
 //! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use qleisli::interchange::hierarchical::Kernel;
 
+#[path = "qft_hierarchy/book.rs"]
+mod book;
 mod common;
 
 #[cfg_attr(

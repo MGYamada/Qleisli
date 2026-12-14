@@ -24,7 +24,7 @@ You will meet three ideas again and again in this book.
 
 ## How to use this book
 
-**Beginner** is a course of nine lessons. If you can read a function
+**Beginner** starts with nine lessons. If you can read a function
 and use a terminal, start with [Measuring your first qubit](learn/first-qubit.md).
 You'll meet the quantum operations as you use them. Each lesson tells you
 which file to open, asks you to predict a result, and lets you run the
@@ -42,9 +42,35 @@ program to check.
 | [Stating what an operation means](learn/contracts.md) | A meaning, two implementations and a caller that accepts either |
 | [Working with the tools](learn/tools.md) | Every `qleisli` command you need, on the projects you built |
 
-**Intermediate** applies that material to
-[Shor's algorithm](learn/shor.md). You start with a controlled gate, run
-order finding, and recover factors from a measured word.
+The last three **Beginner** lessons prepare you for the Fourier
+transform. Keep the practice directory you used above.
+
+| Lesson | What you learn |
+| --- | --- |
+| [Choosing qubits in a register](learn/registers.md) | Make a Bell pair by selecting two axes of one register |
+| [Repeating a gate across a register](learn/static-loops.md) | Pass a register through a loop to entangle three qubits |
+| [Making a phase visible](learn/phase.md) | Use interference to see the effect of a controlled rotation |
+
+**Intermediate** has eight lessons. The first four show how a
+measurement can reveal a repeating pattern and help us find factors.
+
+| Lesson | What you learn |
+| --- | --- |
+| [Building the quantum Fourier transform](learn/qft.md) | Encode a number in phases and recover it with the inverse transform |
+| [Reading an angle with phase estimation](learn/qpe.md) | Turn controlled applications of a gate into a two-bit estimate |
+| [Factoring 15 with Shor's algorithm](learn/shor.md) | Read the measured bits, check a period by hand and recover 3 and 5 |
+| [Factoring 21 with Shor's algorithm](learn/shor21.md) | Pass a reading between programs and decide when to measure again |
+
+The next four connect phase estimation to the Grover search you built
+in Beginner. How can measuring a rotation tell us how many inputs
+match a rule, or how often a circuit will succeed?
+
+| Lesson | What you learn |
+| --- | --- |
+| [When the phase falls between two values](learn/precision.md) | Compare taking more shots with adding a control |
+| [Amplitude amplification](learn/amplification.md) | See why a second Grover step can undo the gain from the first |
+| [Quantum counting](learn/counting.md) | Estimate how many pairs open a lock and spot a misleading reading |
+| [Quantum amplitude estimation](learn/amplitude-estimation.md) | Estimate the probability of 1 and check it with a direct measurement |
 
 Use **Reference** whenever you need a language rule, an API, or an
 explanation of the implementation.

@@ -184,6 +184,9 @@ You have seen the same few lines after every command.
   which it did not.
 - Nothing proves that the checked form matches what you wrote.
 
-Why is the system built this way? The next part of the book answers by
-following a project through it. Start with
+To see why the system works this way, follow a project through
 [System architecture](../architecture/system.md).
+
+To prepare for the Fourier transform, go back to the Bell pair. Can
+you get the same two outcomes while keeping both qubits in one
+register? Next, [choose qubits in a register](registers.md).

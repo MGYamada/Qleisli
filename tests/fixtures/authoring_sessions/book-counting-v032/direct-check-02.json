@@ -1,0 +1,10 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/book-counting-v032/attempt-02/direct"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-14T15:02:37.023846+00:00",
+  "transcript": "$REPO/tests/fixtures/authoring_sessions/book-counting-v032/attempt-02/direct/meter.qli:1:16: project: module `evolution` has no name `evolve`\n"
+}

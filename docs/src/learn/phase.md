@@ -1,0 +1,125 @@
+# Making a phase visible
+
+In [Searching four inputs](search.md#mark-one-candidate) a gate changed a
+sign, but all four probabilities stayed the same. How could we tell that
+the gate did anything? Let's try it with just one qubit. The circuit
+will also give us the controlled rotations for the Fourier transform.
+
+## Change a sign
+
+From `$HOME/qleisli-lessons`, create a project.
+
+```sh
+mkdir -p phase-lab
+cp bit-lab/Qlirgo.toml phase-lab/
+```
+
+Save this in `phase-lab/main.qli`.
+
+```qli
+observe fn main() -> Bit {
+    let q = h(init0());
+    let q = phase[1, 1](q);
+    measure_z(q)
+}
+```
+
+H gives the components for 0 and 1 equal positive amplitudes. Think of
+each amplitude as an arrow. Its length determines the probability, and
+its angle is its **phase**. The gate `phase[1, 1]` turns just the arrow
+for 1 by half a turn. It points in the opposite direction. Which
+probability changes?
+
+```sh
+qleisli check phase-lab
+qleisli run phase-lab
+```
+
+Neither length changed. Both outcomes have probability ½. Remove the
+line containing `phase[1, 1]` and run again to check.
+
+## Let the amplitudes interfere
+
+With the phase line removed, change `measure_z(q)` to `measure_z(h(q))`.
+You have applied H twice. Predict the result from
+[the first lesson](first-qubit.md#change-the-preparation), then check and
+run. You should get 0 every time.
+
+Put the half-turn line back between the two H gates. Run again.
+This time you get 1 every time. Why?
+
+The second H adds the two incoming amplitudes for its 0 output and
+subtracts them for its 1 output, with the same scale factor in both
+cases. Equal arrows cancel in the difference. Opposite arrows cancel in
+the sum. This is **interference**. It makes a relative phase visible in
+the probabilities.
+
+## Choose the size of the turn
+
+The rotation `R_k` adds 1/2ᵏ of a turn to the 1 component. Write it
+as `phase[1, k]`. The first number counts steps. The second tells us
+how many times to halve a full turn to get one step.
+
+Change only the second number, check and run after each change, and
+compare your prediction with the last column. Keep both H gates.
+
+| Between the H gates | Turn | Probability of 1 |
+| --- | --- | --- |
+| No gate | 0 | 0 |
+| `phase[1, 1]` | 1/2 | 1 |
+| `phase[1, 2]` | 1/4 | 1/2 |
+| `phase[1, 3]` | 1/8 | About 0.1464 |
+
+With a quarter turn the arrows are perpendicular. The sum and
+difference have the same length. With an eighth turn the arrows are
+closer together, so their difference is shorter.
+
+## Use a qubit to choose whether to turn
+
+[Give the gates their own module](functions-and-modules.md#move-the-function-into-a-module).
+Save this file as `phase-lab/turns.qli`.
+
+```qli
+unitary fn rk[const k: Nat](q: Q<Bit>) -> Q<Bit> {
+    phase[1, k](q)
+}
+
+pub unitary fn cphase[const k: Nat](control: Q<Bit>, target: Q<Bit>)
+        -> (Q<Bit>, Q<Bit>) {
+    controlled(rk[k])(control, target)
+}
+```
+
+`const k: Nat` says the caller chooses a natural number when the
+program is checked. `rk[2]` names the quarter turn. `controlled(rk[2])`
+performs it on the component where the control is 1. The public function
+`cphase` gives that two-qubit operation a name we can also call on axes
+of a register. Both owners come back, control first.
+
+Replace `phase-lab/main.qli` with the following. Which outcome should
+you get with the control set to zero?
+
+```qli
+use turns::cphase;
+
+observe fn main() -> (Bit, Bit) {
+    let control = init0();
+    let target = h(init0());
+    let (control, target) = cphase[1](control, target);
+    (measure_z(control), measure_z(h(target)))
+}
+```
+
+```sh
+qleisli check phase-lab
+qleisli run phase-lab
+```
+
+The control selects no turn. The two H gates on the target cancel and
+you get `00`. Change the first line inside `main` to
+`let control = x(init0());`. Predict the second bit, then check and run.
+You get `11`. Leave the control at 1 and try `cphase[2]`. This time
+`10` and `11` are equally likely.
+
+Keep `turns.qli`. In [the quantum Fourier transform](qft.md) you will
+choose a different `k` for each distance between two axes.

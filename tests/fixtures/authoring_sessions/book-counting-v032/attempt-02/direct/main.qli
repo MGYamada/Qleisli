@@ -1,0 +1,5 @@
+use evolution::prepare;
+
+observe fn main() -> Bit {
+    measure_z(prepare(init0()))
+}
