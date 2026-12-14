@@ -972,8 +972,12 @@ commands after a failure. Versions are checked before and after execution;
 missing or mismatched tools fail before checks are run. Build preparation can
 replace its declared native checker, whose bytes are bound before its consumers.
 The common runner retains the native runner's bounded Cargo settings, omits
-ambient compiler overrides, and records the selected environment. A local
-`CARGO_TARGET_DIR` may select a separate build directory for each toolchain.
+ambient compiler overrides, and records the selected environment. The local
+Rust stage builds the source-check CLI with the same debug and incremental
+settings. The nested VM22 integration test can otherwise replace the selected
+binary at `target/debug/qleisli`. The final compiler digest must still match.
+A local `CARGO_TARGET_DIR` may select a separate build directory for each
+toolchain.
 Source checks accept a development working tree and reject changes during the
 run. Their reports are diagnostic evidence, not release receipts.
 Both source checks and native comparisons use `ci_runtime.py` for their fixed
