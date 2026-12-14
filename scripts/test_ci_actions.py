@@ -361,8 +361,11 @@ printf 'unreviewed archive' > "$2"
         native_tests = ('          python3 scripts/run_kernel_tests.py -- \\\n'
                         '            cargo +1.99.1 test --locked --test rinf_scalar --test selected_source_cli '
                         '--test sim --test finite_matrix --test verification_boundary '
-                        '--test hierarchical_host --test hierarchical_execution\n')
+                        '--test hierarchical_host\n')
         self.assertEqual(block.count(native_tests), 1)
+        execution_fixture = ('cargo +1.99.1 test --locked --test hierarchical_execution '
+                             '\\\n            frozen_finite_leaf_executes_through_its_actual_definition_index -- --exact')
+        self.assertEqual(block.count(execution_fixture), 1)
         self.assertLess(block.index('uses: ./.github/actions/native-runtime'), block.index(native_tests))
         self.assertLess(block.index(native_tests), block.index('python3 scripts/check_maintained_support.py'))
         self.assertLess(block.index('uses: ./.github/actions/native-runtime'),
