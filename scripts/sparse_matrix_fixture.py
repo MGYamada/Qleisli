@@ -43,6 +43,13 @@ def sparse_entries(matrix):
     return entries
 
 
+def negated_matrix(matrix):
+    """Preserve the sparse keys and shape while negating all coefficients."""
+    return dict(matrix, entries=[[[key, level, str(-int(n)), exponent]
+                                  for key, level, n, exponent in entry]
+                                 for entry in matrix["entries"]])
+
+
 def finite_coordinates(matrix):
     """Recover 1, sqrt(2), i and i*sqrt(2) coordinates for exact oracles."""
     return [(a, (u - v) / 2, c, (u + v) / 2) for a, u, c, v in sparse_entries(matrix)]

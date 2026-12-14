@@ -19,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 
+from sparse_matrix_fixture import finite_coordinates
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/verification_v023"
 
@@ -396,7 +398,8 @@ def rust_shape(case, record):
     if "error" in record or record["ok"] is None or isinstance(record["ok"], bool):
         return record
     matrix = record["ok"]
-    es = [[[d["numerator"], d["denominator_bits"]] for d in s] for s in matrix["entries"]]
+    es = [[[str(value.numerator), value.denominator.bit_length() - 1] for value in entry]
+          for entry in finite_coordinates(matrix)]
     if case[0] in ["make", "add", "mul", "neg", "conjugate", "phase"]:
         return dict(ok=es[0])
     return dict(ok=dict(rows=matrix["rows"], cols=matrix["cols"], entries=es))
