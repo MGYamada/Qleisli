@@ -66,6 +66,7 @@ private theorem initial_classical {program state} (empty : program.classicalInpu
   rw [empty] at returned
   change (pure ({quantum} : State) : WorkM State).run _ = (.ok state,left) at returned
   rw [(pure_success _ _ _ _ returned).1]
+  rfl
 
 /-- The actual caller prefix contains exactly the first pure operations in
 its block. The successful prefix read preserves the empty ordinary frame. -/

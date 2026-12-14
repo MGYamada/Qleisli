@@ -4,7 +4,7 @@
   "authority": "Lean",
   "external_schemas_enabled": false,
   "groups": [
-    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"5e4bc5bc712a5088fd649181bcc66f3f312cb67ec67889c91ed998f4c14433ad"},
+    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"50fb58f92018834ce7f615c59f840d8ab4fe6a5aacbdd441a90a312c512f23c6"},
     {
       "id": "scalar",
       "status": "untrusted-host",
@@ -482,7 +482,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "d801bdee5e45133a85639a0ea5dd18f29a510ce044857bd2c1faa58886b868d9"
+      "surface_sha256": "e326048dd545e0f92135e0be9f02ce4e9412e9ca26818897160a314deaced0fb"
     },
     {
       "id": "runtime-result",

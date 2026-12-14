@@ -4,6 +4,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
 import argparse
+import gzip
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,7 @@ import time
 import tomllib
 import unittest
 
-from native_packet import envelope, verification_projection, verification_request
+from native_packet import envelope, parse_reply, verification_projection, verification_request
 from test_native_execution_protocol import FIXTURE, inner, qdv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +72,43 @@ class NativeRequestStream(unittest.TestCase):
     def packet(self, *, product=None, budget=20_000_000, mode="--qirf-native", execution=True):
         body = envelope("2026", self.original, self.view if execution else b"")
         return verification_request(product or self.product, mode, body, budget=budget)
+
+    def test_classical_history_and_work_are_local_to_each_root(self):
+        # Reuse the bounded 6,000-constant regression, including its last ID.
+        source = ROOT / "tests/fixtures/review_v030alpha/classical-6000.qirf.gz"
+        artifact = json.loads(gzip.decompress(source.read_bytes()))
+        program = artifact["programs"][0]
+        self.assertEqual(len(program["operations"]), 6000)
+        self.assertEqual(program["classical_outputs"], [5999])
+
+        def packet(budget):
+            original = envelope("2026", inner(artifact))
+            return verification_request(self.product, "--qirf-native", original, budget=budget)
+
+        exact = packet(12016)
+        short = packet(12015)
+        # Every instruction reads its predecessor. A duplicate at the very
+        # end must fail even when the original output is still in scope.
+        program["operations"][1:] = [
+            dict(tag="classical_not", input=i - 1, output=i) for i in range(1, 6000)
+        ]
+        chain = packet(12016)
+        program["operations"][-1]["output"] = 0
+        program["classical_outputs"] = [0]
+        duplicate = packet(20_000_000)
+        packets = [exact, short, chain, duplicate, exact]
+        stream = self.run_kernel("--verify-request-stream", b"".join(map(framed, packets)))
+        self.assertEqual(stream.returncode, 0)
+        rows = replies(stream.stdout)
+        self.assertEqual([status for status, _ in rows], [0, 1, 0, 1, 0])
+        self.assertEqual(rows[0], rows[-1])
+        for item, (_, output), error in zip(
+                packets, rows, [None, "limit", None, "invalid_ir", None], strict=True):
+            reply = parse_reply(verification_projection(output, item), edition="2026",
+                                product=self.product, mode="--qirf-native", scope="inspection")
+            self.assertEqual(reply.error, error)
+            if error is None:
+                self.assertEqual((reply.claim, reply.payload), ("accepted", ("12016", "0")))
 
     def test_mixed_modes_and_rejections_match_independent_replies(self):
         packets = [self.packet(), self.packet(product="99.0.0"), self.packet(mode="--qirf-native+R_infty"),

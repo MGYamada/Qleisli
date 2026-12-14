@@ -1,4 +1,5 @@
-import QleisliKernel.Semantics.Observation
+import Std.Data.ExtTreeMap.Lemmas
+import QleisliKernel.Raw.ObservationLayer
 import QleisliKernel.Raw.Pure
 
 /-! VM-26 ownership, effects, global SSA freshness, lexical branches and phis.
@@ -7,24 +8,150 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Raw.Observation
 open Semantics.Raw Semantics.Observation Semantics.Finite Finite
 
+/-- The verifier owns the index. Only the chronological list is exposed to
+the independent scope semantics. No index or scope comes from a caller. -/
+structure ClassicalHistory where
+  newest : List (Nat × Nat)
+  scopes : Std.ExtTreeMap Nat Nat
+  exactIndex : ∀ id scope, scopes[id]? = some scope ↔ (id,scope) ∈ newest
+  deriving Repr
+
+namespace ClassicalHistory
+
+def empty : ClassicalHistory := ⟨[],∅,by simp⟩
+
+def entries (issued : ClassicalHistory) : List (Nat × Nat) := issued.newest.reverse
+
+theorem lookup (issued : ClassicalHistory) (id scope : Nat) :
+    issued.scopes[id]? = some scope ↔ (id,scope) ∈ issued.entries := by
+  simpa only [entries,List.mem_reverse] using issued.exactIndex id scope
+
+/-- Two equal classical views cannot conceal different lookup tables. -/
+theorem entries_inj {a b : ClassicalHistory} : a.entries = b.entries ↔ a = b := by
+  constructor
+  · intro same
+    have maps : a.scopes = b.scopes := by
+      apply Std.ExtTreeMap.ext_getElem?
+      intro id
+      apply Option.ext
+      intro scope
+      rw [a.lookup,b.lookup,same]
+    have logs : a.newest = b.newest := by simpa [entries] using same
+    cases a
+    cases b
+    simp_all
+  · rintro rfl; rfl
+
+theorem fresh (issued : ClassicalHistory) (id : Nat) :
+    issued.scopes[id]? = none ↔ id ∉ issued.entries.map Prod.fst := by
+  simp only [List.mem_map]
+  constructor
+  · rintro absent ⟨⟨value,scope⟩,member,rfl⟩
+    have found := (issued.lookup value scope).mpr member
+    simp [absent] at found
+  · intro missing
+    cases found : issued.scopes[id]? with
+    | none => rfl
+    | some scope => exact False.elim (missing ⟨(id,scope),(issued.lookup _ _).mp found,rfl⟩)
+
+private def extend (issued : ClassicalHistory) (id scope : Nat)
+    (absent : issued.scopes[id]? = none) : ClassicalHistory :=
+  ⟨(id,scope) :: issued.newest,issued.scopes.insert id scope,by
+    intro value owner
+    rw [Std.ExtTreeMap.getElem?_insert,List.mem_cons,Prod.mk.injEq,← issued.exactIndex]
+    by_cases same : id = value
+    · subst value
+      simp [absent,eq_comm]
+    · simp [same,Ne.symm same]⟩
+
+def insert (issued : ClassicalHistory) (id scope : Nat) : Raw.Check ClassicalHistory :=
+  if id ≤ 4294967295 then
+    if absent : issued.scopes[id]? = none then .ok (issued.extend id scope absent)
+    else .error .invalid
+  else .error .invalid
+
+/-- Projecting the actual indexed update recovers the list check on successes
+and failures, including out-of-range IDs and previously hidden arm locals. -/
+theorem insert_eq (issued : ClassicalHistory) (id scope : Nat) :
+    (issued.insert id scope).map entries =
+      (do
+        Raw.require (id ≤ 4294967295 && !(issued.entries.map (·.1)).contains id)
+        return issued.entries ++ [(id,scope)] : Raw.Check (List (Nat × Nat))) := by
+  unfold insert
+  by_cases small : id ≤ 4294967295
+  · by_cases absent : issued.scopes[id]? = none
+    · have missing := (issued.fresh id).mp absent
+      simp [small,absent,Raw.require,missing]
+      change Except.ok (issued.extend id scope absent).entries = Except.ok (issued.entries ++ [(id,scope)])
+      simp [entries,extend]
+    · have present : id ∈ issued.entries.map Prod.fst :=
+        Decidable.byContradiction fun h => absent ((issued.fresh id).mpr h)
+      simp [small,absent,Raw.require,present]
+      rfl
+  · simp [small,Raw.require]
+    rfl
+
+def test (issued : ClassicalHistory) (id : Nat) (allowed : Nat → Bool) : Bool :=
+  issued.scopes[id]?.any allowed
+
+theorem test_eq (issued : ClassicalHistory) (id : Nat) (allowed : Nat → Bool) :
+    issued.test id allowed =
+      issued.entries.any fun (value,scope) => value == id && allowed scope := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [test,Option.any_eq_true,List.any_eq_true,Bool.and_eq_true,beq_iff_eq]
+  constructor
+  · rintro ⟨scope,found,valid⟩
+    exact ⟨(id,scope),(issued.lookup _ _).mp found,rfl,valid⟩
+  · rintro ⟨⟨value,scope⟩,member,same,valid⟩
+    exact ⟨scope,(issued.lookup _ _).mpr (same ▸ member),valid⟩
+
+end ClassicalHistory
+
 structure State where
   quantum : Raw.State := {}
-  classical : List (Nat × Nat) := []
+  issued : ClassicalHistory := .empty
   active : List Nat := [0]
   scope : Nat := 0
   nextScope : Nat := 1
   observe : Bool := false
   deriving Repr
 
+/-- The ordered list is reconstructed for the independent predicates and
+the adjacent runtime views, never on the instruction lookup path. -/
+def State.classical (state : State) := state.issued.entries
+
 def visible (state : State) (id : Nat) : Bool :=
-  state.classical.any fun (value,scope) => value == id && state.active.contains scope
+  state.issued.test id fun scope => state.active.contains scope
 
 def visibleArm (state : State) (arm id : Nat) : Bool :=
-  state.classical.any fun (value,scope) => value == id && (scope == arm || state.active.contains scope)
+  state.issued.test id fun scope => scope == arm || state.active.contains scope
+
+theorem visible_eq (state : State) (id : Nat) :
+    visible state id = state.classical.any fun (value,scope) =>
+      value == id && state.active.contains scope :=
+  state.issued.test_eq id _
+
+theorem visibleArm_eq (state : State) (arm id : Nat) :
+    visibleArm state arm id = state.classical.any fun (value,scope) =>
+      value == id && (scope == arm || state.active.contains scope) :=
+  state.issued.test_eq id _
 
 def insertClassical (state : State) (id : Nat) : Raw.Check State := do
-  Raw.require (id ≤ 4294967295 && !(state.classical.map (·.1)).contains id)
-  return {state with classical := state.classical ++ [(id,state.scope)]}
+  let issued ← state.issued.insert id state.scope
+  return {state with issued}
+
+theorem classical_fresh (state next : State) (id : Nat)
+    (ok : insertClassical state id = .ok next) :
+    id ∉ state.classical.map (·.1) ∧ next.classical = state.classical ++ [(id,state.scope)] := by
+  obtain ⟨issued,inserted,returned⟩ := except_bind_success _ _ _ ok
+  have projected := state.issued.insert_eq id state.scope
+  rw [inserted] at projected
+  obtain ⟨_,success,result⟩ := except_bind_success _ _ _ projected.symm
+  have valid := Raw.require_success _ success
+  have same := Except.ok.inj returned
+  subst next
+  simp only [Bool.and_eq_true] at valid
+  exact ⟨by simpa [State.classical] using valid.2,(Except.ok.inj result).symm⟩
 
 def enter (state : State) : State :=
   {state with scope := state.nextScope,active := state.active ++ [state.nextScope],nextScope := state.nextScope+1}
@@ -71,16 +198,18 @@ theorem historySubset_eq {α : Type} [BEq α] [LawfulBEq α] (before after : Lis
     exact (List.isPrefixOf_iff_prefix.mp hprefix).subset
   · simp [historySubset,hprefix]
 
-def history (before after : State) : Bool :=
+def quantumHistory (before after : State) : Bool :=
   historySubset before.quantum.seenTokens after.quantum.seenTokens &&
-  historySubset before.quantum.seenWires after.quantum.seenWires &&
-  historySubset before.classical after.classical
+  historySubset before.quantum.seenWires after.quantum.seenWires
+
+def history (before after : State) : Bool :=
+  quantumHistory before after && historySubset before.classical after.classical
 
 theorem history_eq (before after : State) : history before after =
     (before.quantum.seenTokens.all after.quantum.seenTokens.contains &&
     before.quantum.seenWires.all after.quantum.seenWires.contains &&
     before.classical.all after.classical.contains) := by
-  simp only [history,historySubset_eq]
+  simp only [history,quantumHistory,historySubset_eq]
 
 /-- Arm states share the monotonically growing global identity store. Only
 their live quantum frame/effect is restored to the common branch entry. -/
@@ -140,6 +269,79 @@ def checkAction (dependencies : List Dependency)
     let next := {right with quantum := merged,observe := left.observe || right.observe}
     lift (classical.foldlM (fun next phi => insertClassical next phi.output) next)
 
+/-- An instruction can only extend the global classical history. In
+particular it cannot discard either arm's bindings on a branch exit. -/
+def KeepsClassical (read : State → List Semantics.Observation.Op → WorkM State) : Prop :=
+  ∀ state ops next work left, (read state ops).run work = (.ok next,left) →
+    state.classical ⊆ next.classical
+
+private theorem consume_keeps {state next : State} {input : Nat} {port : Port}
+    (ok : consume state input = .ok (port,next)) : state.classical = next.classical := by
+  obtain ⟨⟨_,_⟩,_,h⟩ := except_bind_success _ _ _ ok
+  cases Except.ok.inj h
+  rfl
+
+private theorem insert_keeps {state next : State} {id : Nat}
+    (ok : insertClassical state id = .ok next) : state.classical ⊆ next.classical := by
+  rw [(classical_fresh _ _ _ ok).2]
+  exact List.subset_append_left _ _
+
+private theorem phis_keep (phis : List ClassicalPhi) (state next : State)
+    (ok : phis.foldlM (fun s phi => insertClassical s phi.output) state = .ok next) :
+    state.classical ⊆ next.classical := by
+  induction phis generalizing state with
+  | nil => cases Except.ok.inj ok; exact List.Subset.refl _
+  | cons phi rest ih =>
+    rw [List.foldlM_cons] at ok
+    obtain ⟨middle,first,tail⟩ := except_bind_success _ _ _ ok
+    exact List.Subset.trans (insert_keeps first) (ih middle tail)
+
+theorem checkAction_keeps (dependencies : List Dependency)
+    (recurse : State → List Semantics.Observation.Op → WorkM State) (sound : KeepsClassical recurse)
+    (state result : State) (op : Semantics.Observation.Op) (work left : Nat)
+    (ok : (checkAction dependencies recurse state op).run work = (.ok result,left)) :
+    state.classical ⊆ result.classical := by
+  cases op with
+  | pure operation =>
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    rw [(pure_success _ _ _ _ h).1]
+    exact List.Subset.refl _
+  | measure input output =>
+    obtain ⟨⟨port,consumed⟩,_,hc,h⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,hf,h⟩ := bind_success _ _ _ _ _ h
+    rw [(pure_success _ _ _ _ h).1,consume_keeps (lift_success _ _ _ _ hc).1]
+    have inserted := insert_keeps (lift_success _ _ _ _ hf).1
+    exact inserted
+  | reset input output wire =>
+    obtain ⟨⟨port,consumed⟩,_,hc,h⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    rw [(pure_success _ _ _ _ h).1,consume_keeps (lift_success _ _ _ _ hc).1]
+    exact List.Subset.refl _
+  | discard input =>
+    obtain ⟨⟨port,consumed⟩,_,hc,h⟩ := bind_success _ _ _ _ _ ok
+    rw [(pure_success _ _ _ _ h).1,consume_keeps (lift_success _ _ _ _ hc).1]
+    exact List.Subset.refl _
+  | constant _ _ => exact insert_keeps (lift_success _ _ _ _ ok).1
+  | not _ _ | xor _ _ _ | and _ _ _ =>
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ ok
+    exact insert_keeps (lift_success _ _ _ _ h).1
+  | branch condition thenOps elseOps quantum classical =>
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,ht,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,he,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    have first := sound _ _ _ _ _ ht
+    have second := sound _ _ _ _ _ he
+    have merged := phis_keep classical _ _ (lift_success _ _ _ _ h).1
+    exact List.Subset.trans first (List.Subset.trans second merged)
+
 /-- One original instruction with its shared work and boundary checks. -/
 def checkStep (dependencies : List Dependency)
     (recurse : State → List Semantics.Observation.Op → WorkM State)
@@ -148,14 +350,46 @@ def checkStep (dependencies : List Dependency)
   exactWork (Exact.charge (1 + state.quantum.seenTokens.length + state.quantum.seenWires.length))
   guard (Raw.stateValid state.quantum)
   let next ← checkAction dependencies recurse state op
-  guard (Raw.stateValid next.quantum && history state next)
+  guard (Raw.stateValid next.quantum && quantumHistory state next)
   pure next
 
 def checkOps (dependencies : List Dependency) (fuel : Nat) : State → List Semantics.Observation.Op → WorkM State :=
   Nat.rec (fun _ _ => throw .limit) (fun _ recurse initial operations => do
     let result ← operations.foldlM (checkStep dependencies recurse) initial
-    guard (Raw.stateValid result.quantum && history initial result)
+    guard (Raw.stateValid result.quantum && quantumHistory initial result)
     return result) fuel
+
+theorem fold_keeps (dependencies : List Dependency)
+    (recurse : State → List Semantics.Observation.Op → WorkM State) (sound : KeepsClassical recurse)
+    (state result : State) (ops : List Semantics.Observation.Op) (work left : Nat)
+    (ok : (ops.foldlM (checkStep dependencies recurse) state).run work = (.ok result,left)) :
+    state.classical ⊆ result.classical := by
+  induction ops generalizing state work with
+  | nil =>
+    rw [(pure_success _ _ _ _ ok).1]
+    exact List.Subset.refl _
+  | cons op rest ih =>
+    rw [List.foldlM_cons] at ok
+    obtain ⟨middle,b,step,tail⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ step
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨next,_,action,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    have same := (pure_success _ _ _ _ h).1
+    subst middle
+    exact List.Subset.trans (checkAction_keeps _ _ sound _ _ _ _ _ action) (ih next b tail)
+
+theorem checkOps_keeps (dependencies : List Dependency) (fuel : Nat) :
+    KeepsClassical (checkOps dependencies fuel) := by
+  induction fuel with
+  | zero => intro _ _ _ _ _ ok; cases ok
+  | succ fuel ih =>
+    intro state ops result work left ok
+    unfold checkOps at ok
+    obtain ⟨after,_,body,h⟩ := bind_success _ _ _ _ _ ok
+    obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+    rw [(pure_success _ _ _ _ h).1]
+    exact fold_keeps _ _ ih _ _ _ _ _ body
 
 def outputValid (program : Semantics.Observation.Program) (state : State) : Bool :=
   Raw.outputValid ⟨program.inputs,[],program.outputs,program.effect⟩ state.quantum &&
@@ -178,26 +412,49 @@ def verify (dependencies : List Dependency) (program : Semantics.Observation.Pro
   let initial ← lift (program.classicalInputs.foldlM insertClassical {quantum})
   let state ← checkOps dependencies 65 initial program.operations
   guard (outputValid program state)
-  let prepared ← lift (readOption (Semantics.Observation.read program))
+  let prepared ← lift (readOption (ObservationAgreement.readBuffered program))
   guard (prepared.state.live == state.quantum.live && prepared.state.frame == state.quantum.frame)
   return ⟨program,state,prepared⟩
 
-theorem classical_fresh (state next : State) (id : Nat)
-    (ok : insertClassical state id = .ok next) :
-    id ∉ state.classical.map (·.1) ∧ next.classical = state.classical ++ [(id,state.scope)] := by
-  unfold insertClassical at ok
-  obtain ⟨_,checked,h⟩ := except_bind_success _ _ _ ok
-  have condition := Raw.require_success _ checked
-  have same := Except.ok.inj h
-  subst next
-  refine ⟨?_,rfl⟩
-  simp only [Bool.and_eq_true] at condition
-  simpa using condition.2
+private theorem bind_on_success (read : WorkM State) (left right : State → WorkM State)
+    (same : ∀ next work remaining, read.run work = (.ok next,remaining) → left next = right next) :
+    (read >>= left) = (read >>= right) := by
+  funext work
+  change (read >>= left).run work = (read >>= right).run work
+  rw [bind_run,bind_run]
+  cases h : read.run work with
+  | mk outcome remaining =>
+    cases outcome with
+    | error => rfl
+    | ok next => exact congrArg (fun action : WorkM State => action.run remaining) (same next _ _ h)
+
+/-- Recover the full list guard for any action that preserves all issued
+classical bindings. Equality is on the whole computation including failures
+and remaining work, for every initial budget. -/
+theorem restore_history_guard (state : State) (action : WorkM State)
+    (keeps : ∀ next work left, action.run work = (.ok next,left) →
+      state.classical ⊆ next.classical) :
+    (do
+      let next ← action
+      guard (Raw.stateValid next.quantum && quantumHistory state next)
+      pure next : WorkM State) =
+    (do
+      let next ← action
+      guard (Raw.stateValid next.quantum && history state next)
+      pure next : WorkM State) := by
+  apply bind_on_success
+  intro next work left h
+  have retained := keeps _ _ _ h
+  have same : history state next = quantumHistory state next := by
+    simp only [history,historySubset_eq,Bool.and_eq_left_iff_imp,List.all_eq_true,List.contains_iff_mem]
+    exact fun _ => retained
+  rw [same]
 
 theorem checkOps_invariants (dependencies : List Dependency) (fuel : Nat) (initial final : State)
     (ops : List Semantics.Observation.Op) (work left : Nat)
     (ok : (checkOps dependencies fuel initial ops).run work = (.ok final,left)) :
     Raw.stateValid final.quantum = true ∧ history initial final = true := by
+  have kept := checkOps_keeps dependencies fuel _ _ _ _ _ ok
   cases fuel with
   | zero => cases ok
   | succ fuel =>
@@ -206,7 +463,10 @@ theorem checkOps_invariants (dependencies : List Dependency) (fuel : Nat) (initi
     obtain ⟨_,_,hg,h⟩ := bind_success _ _ _ _ _ h
     have same := (pure_success _ _ _ _ h).1
     subst final
-    simpa only [Bool.and_eq_true] using (guard_success _ _ _ _ hg).1
+    have good := (guard_success _ _ _ _ hg).1
+    simp only [Bool.and_eq_true] at good
+    simp only [history,Bool.and_eq_true,historySubset_eq,List.all_eq_true,List.contains_iff_mem]
+    exact ⟨good.1,good.2,kept⟩
 
 /-- Globally issued quantum tokens, wires and classical values survive every
 exclusive branch. Consuming an owner never makes its identity fresh again. -/
@@ -228,7 +488,7 @@ theorem exclusive_arms_history (dependencies : List Dependency) (fuel : Nat)
     (∀ id ∈ left.quantum.seenTokens, id ∈ right.quantum.seenTokens) ∧
     (∀ wire ∈ left.quantum.seenWires, wire ∈ right.quantum.seenWires) ∧
     (∀ value ∈ left.classical, value ∈ right.classical) := by
-  simpa only [enter,restore] using checkOps_history _ _ _ _ _ _ _ ok
+  simpa only [enter,restore,State.classical] using checkOps_history _ _ _ _ _ _ _ ok
 
 /-- Structural facts retained for composition with independent denotations.
 Independent OwnershipSafe, full EffectSound and quantitative resource bounds
@@ -256,6 +516,7 @@ theorem verify_postcondition (dependencies : List Dependency) (program : Semanti
   subst checked
   have original : Semantics.Observation.read program = some prepared := by
     have reader := (lift_success _ _ _ _ read).1
+    rw [ObservationAgreement.readBuffered_eq] at reader
     unfold readOption at reader
     cases source : Semantics.Observation.read program <;> simp_all
   have frames := (guard_success _ _ _ _ aligned).1

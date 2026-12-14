@@ -1,4 +1,4 @@
-import QleisliKernel.Raw.ObservationLayer
+import QleisliKernel.Raw.ObservationAgreement
 
 /-! One actual observing-reader step retains dependency agreement. Both
 original branch reads and their final phi permutations remain present.

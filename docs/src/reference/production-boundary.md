@@ -1697,6 +1697,14 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   at most seven quantum bits in its input, residual output and event
   matrices. It checks every hidden history and the complete applicable
   coefficient equations.
+- Each ordinary Raw observation instruction spends one work unit plus
+  the counts of issued quantum tokens and wires, before any operation-specific
+  charges. The checker indexes classical IDs by their defining scope.
+  Leaving an arm hides its local bindings while keeping those IDs unavailable
+  for reuse. A lookup checks the active scopes or the designated phi arm.
+  A fresh binding extends the history without copying its prefix.
+  The checker buffers events in reverse and restores their original order
+  for each block. These work units do not specify a time or memory bound.
 - The finite JSON reader limits its input to 16 MiB and 1,524,288 values.
   The value limit includes the representation overhead of one maximum-size
   dense matrix in the version 2 sparse coefficient wire.

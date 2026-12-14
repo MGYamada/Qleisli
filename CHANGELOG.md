@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Index classical IDs and buffer observation events in the ordinary Raw
+  checker. Preserve lexical scope, global freshness, event order and the
+  existing work limits for classical instruction chains (#1164).
 - Bound memory when decoding function evidence. Charge empty circuits before
   allocating their results and share source rows across receipt keys
   (#1147, #1148). Check protected bit indices before shifting and retain
