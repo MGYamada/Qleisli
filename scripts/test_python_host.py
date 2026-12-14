@@ -174,7 +174,12 @@ class HostBoundary(unittest.TestCase):
                                 subprocess.CompletedProcess([], 0, data.encode(), b''))
         with response(json.dumps(valid)):
             self.assertEqual(client._call('check', 'qirf', edition="2026"), scope)
+        paired = scope | {"checker_identity": "package-bound-sha256-v1"}
+        with response(json.dumps(valid | {"result": paired})):
+            self.assertEqual(client.from_ir(b"{}").check(), paired)
         malformed = [json.dumps(valid | {'version': version}) for version in (True, 1.0, '1', 0, 2, None)]
+        malformed += [json.dumps(valid | {"result": scope | {"checker_identity": identity}})
+                      for identity in ("package-bound-sha256-v2", "attested", "", None, True, [])]
         malformed += [json.dumps(valid).replace('"version": 1', '"version": 2, "version": 1'),
                       json.dumps(valid).replace('"request_checked": false', '"request_checked": true, "request_checked": false'),
                       json.dumps(valid).replace('"request_checked": false', '"request_checked": NaN'),

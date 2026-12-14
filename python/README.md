@@ -38,7 +38,13 @@ foreign inputs instead receive the explicit `--edition=2026` selection.
 Missing, floating and unsupported editions reject. `Client.edition` is
 read-only, and every `Program` retains its own immutable edition for subsequent
 fresh checks. Host objects remain untrusted data, not acceptance receipts.
-The existing `qleisli.result` v1 envelope and result fields are unchanged.
+The `qleisli.result` v1 envelope and field types are unchanged. For a paired
+installation, omit `lean_kernel`. The updated `Program.check()` accepts
+`checker_identity` values `unpinned` and `package-bound-sha256-v1`. The latter
+reports that the bundled checker matched the CLI's embedded byte count and
+SHA-256. It does not authenticate the publisher. The client rejects unknown
+identity values. Clients that only understand `unpinned` must be updated
+before using a paired CLI that reports the new value.
 
 `from_qir(text_or_bitcode)` requires the optional `qir` extra
 (PyQIR 0.12.5, MIT, with its LLVM dependency notices). It supports the declared
@@ -69,7 +75,8 @@ or add `--lean-kernel=/path/to/qleisli-kernel` to the Python CLI. Every input pa
 (including QIR text/bitcode) and every subsequent `Program` method then requires
 fresh native acceptance. Missing executables, rejection and malformed responses fail;
 there is no fallback. Output IR is the exact checked artifact, and execution or
-foreign emission uses its reconstructed program. Clients without an explicit path require `QLEISLI_KERNEL`. Cargo and the Python
+foreign emission uses its reconstructed program. A source build without an
+explicit checker path requires `QLEISLI_KERNEL`. Cargo and the Python
 wheel do not install or download the checker. A prebuilt native bundle needs no
 Lean development installation. Missing and incompatible product versions reject.
 

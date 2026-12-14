@@ -64,6 +64,106 @@ fn checker() -> PathBuf {
     std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap()
 }
 
+// Run this same test with the developer build and with packaged-kernel
+// configured for the exact QLEISLI_KERNEL used here.
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn checker_identity_tracks_the_actual_selection() {
+    let root = SourceRoot::new("pub unitary fn step(q: Q<Bit>) -> Q<Bit> { h(q) }");
+    let package = SourceRoot::new("");
+    let bin = Path::new(env!("CARGO_BIN_EXE_qleisli"));
+    let paired = cfg!(feature = "packaged-kernel");
+    let (cli, kernel, identity) = if paired {
+        let prefix = package.0.canonicalize().unwrap();
+        let cli = prefix.join("qleisli");
+        let kernel = prefix.join("qleisli-kernel");
+        std::fs::copy(bin, &cli).unwrap();
+        std::fs::copy(checker(), &kernel).unwrap();
+        (cli, kernel, "package-bound-sha256-v1")
+    } else {
+        (bin.to_owned(), checker(), "unpinned")
+    };
+    let invoke = |profile: Option<&str>, json: bool| {
+        let mut command = Command::new(&cli);
+        command.arg("check").env("QLEISLI_KERNEL", "unavailable");
+        if !paired {
+            command.arg(format!("--lean-kernel={}", kernel.display()));
+        }
+        if let Some(profile) = profile {
+            command
+                .arg("--entry=main::step")
+                .arg(format!(
+                    "--module=main={}",
+                    root.0.join("main.qli").display()
+                ))
+                .arg(format!("--ir-profile={profile}"));
+        } else {
+            command.arg(&root.0);
+        }
+        if json {
+            command.arg("--format=json");
+        }
+        command.output().unwrap()
+    };
+    for profile in [None, Some("raw"), Some("hierarchy")] {
+        for json in [false, true] {
+            let report = success(invoke(profile, json));
+            if json || profile.is_some() {
+                // The selected route prints the result object even in text mode.
+                assert!(
+                    report.contains(&format!(r#""checker_identity":"{identity}""#)),
+                    "{report}"
+                );
+                assert!(
+                    report.contains(r#""source_preservation_verified":false"#),
+                    "{report}"
+                );
+            } else {
+                assert!(
+                    report
+                        .lines()
+                        .any(|line| line == format!("checker identity: {identity}")),
+                    "{report}"
+                );
+            }
+        }
+    }
+    if paired {
+        // Only alter the private copy. A same-length change must hit the digest check.
+        use std::io::{Read, Seek, Write};
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&kernel)
+            .unwrap();
+        let mut first = [0u8; 1];
+        file.read_exact(&mut first).unwrap();
+        file.rewind().unwrap();
+        file.write_all(&[first[0] ^ 1]).unwrap();
+        drop(file);
+        let refuse = |reason: &str| {
+            for profile in [None, Some("raw")] {
+                let output = invoke(profile, true);
+                assert!(!output.status.success(), "{output:?}");
+                let report = String::from_utf8(output.stdout).unwrap();
+                assert!(
+                    report.contains(reason) && report.contains(r#""result":null"#),
+                    "{report}"
+                );
+                assert!(!report.contains("checker_identity"), "{report}");
+            }
+        };
+        refuse("SHA-256 differs");
+        std::fs::write(&kernel, b"wrong checker").unwrap();
+        refuse("file length differs");
+        std::fs::remove_file(&kernel).unwrap();
+        refuse("reinstall the matching package");
+    }
+}
+
 #[test]
 #[cfg_attr(
     not(qleisli_native_tests),

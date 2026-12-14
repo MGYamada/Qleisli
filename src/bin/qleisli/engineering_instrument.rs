@@ -34,7 +34,7 @@ fn json_report(report: &EngineeringInstrumentReport) -> Result<String, Error> {
             "\"epsilon\":{{\"numerator\":{},\"denominator_bits\":{}}},",
             "\"identity_algorithm\":\"sha256\",\"actual_artifact_sha256\":{},",
             "\"ideal_artifact_sha256\":{},\"request_sha256\":{},",
-            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"native_exact_work\":{},",
+            "\"checker_path\":{},\"checker_identity\":\"{}\",\"native_exact_work\":{},",
             "\"native_check_scope\":\"both-original-instruments-and-complete-adjoint-bound\",",
             "\"instrument_bound_verified\":true,\"pure_phase_bound_verified\":false,",
             "\"source_preservation_verified\":false,\"exact_source_correspondence_verified\":false,",
@@ -57,6 +57,7 @@ fn json_report(report: &EngineeringInstrumentReport) -> Result<String, Error> {
         quoted(&super::digest::sha256(report.ideal_artifact())),
         quoted(&super::digest::sha256(report.request_bytes())),
         quoted(checker),
+        super::check_report::checker_identity(report.checker()),
         report.exact_work()
     ))
 }
@@ -93,7 +94,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
             concat!(
                 "instrument engineering bound checked: {} <= {}/2^{}\n",
                 "profile: {}; {}; {}\nactual sha256: {}\nideal sha256: {}\nrequest sha256: {}\n",
-                "checker: {} (unpinned); native work: {}\n",
+                "checker: {} ({}); native work: {}\n",
                 "source correspondence, pure phase agreement, coherent control, inverse, clean release and target resource bounds: not established\n",
                 "sampling, algorithmic resolution and numerical runtime error: not claimed\n"
             ),
@@ -107,6 +108,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
             super::digest::sha256(report.ideal_artifact()),
             super::digest::sha256(report.request_bytes()),
             checker_text(report.checker()),
+            super::check_report::checker_identity(report.checker()),
             report.exact_work()
         );
         super::write_stdout(text.as_bytes(), "engineering instrument result")

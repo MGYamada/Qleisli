@@ -17,6 +17,8 @@ mod native_context;
 mod native_packet;
 pub mod ordinary_root;
 mod packaged;
+#[doc(hidden)]
+pub use packaged::verified_package_checker;
 pub mod pure_leaf;
 pub mod qmatch;
 pub mod runtime_root;

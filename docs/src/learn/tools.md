@@ -41,8 +41,8 @@ The counts depend on your program and on the bundled standard library.
 | --- | --- |
 | `checked source` | The project directory that the command read. |
 | `native checks` | The checks that the native verifier ran, and the number of functions it checked. One is yours. The others belong to the standard library. |
-| `checker` | The path of the native verifier, the separate executable that made the decisions. It is the one you named in `QLEISLI_KERNEL`. |
-| `checker identity` | `unpinned` means the tool ran that file without comparing it to a known build. |
+| `checker` | The path of the native verifier that made the decisions. This example uses a development build and `QLEISLI_KERNEL`. |
+| `checker identity` | `unpinned` gives no package byte check. A paired CLI reports `package-bound-sha256-v1` when the sibling verifier matches its embedded size and SHA-256. This does not authenticate the publisher. |
 | `native decisions` | The number of times the verifier accepted something during this check. Repeated decisions count each time. |
 | `entry request checked` | `false` means the verifier checked `main` without a separate request. A request asks the verifier to check one more stated property of an artifact. Without one, the decision covers the checks on the `native checks` line. |
 | `source preservation` | `not proved` means the checks cover the program that the compiler handed to the verifier. They do not prove that it matches your source. |

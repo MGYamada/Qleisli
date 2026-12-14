@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "219b86dacc263a558b8f5b51d40696641bc7046f678e7cd0250262a3f8ebcdc2"
+      "surface_sha256": "8679da5b2f96273f9a7a6031f4029f0a56ced8785506fc9bd249684f994206d5"
     },
     {
       "id": "finite-leaf",
@@ -111,7 +111,7 @@
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "surface_sha256": "ae64b3128e193df05b22e754ec2ab7cc8d933d5fcd1a456d5a237708852b15d4"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8bfbe8a3218bfa2aab8e420cda197e07e62b375ecec0da4536d612bc58e6cb14"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"b9c3aa2751218bf66eb068f9b0b4592d82b6fccb8220057e3afabc3a2b7c2a5d"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"b1596a72ad779f2fff4892dd010779ad06e3cc03acc8171dec94588c59bfdb72"},
     {
       "id": "execution",
@@ -365,7 +365,7 @@
       "evidence": ["src/interchange/engineering_pure.rs","src/interchange/engineering_pure/tests.rs","src/interchange/engineering_pure/runtime.rs","tests/engineering_pure_cli.rs","scripts/test_engineering_pure_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringPure.lean","lean/Qleisli/NativeEngineeringPureProtocol.lean","lean/Qleisli/EngineeringPureComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "1b7bc7fd97d846bc3e3f7bec3cc55b9a9b58b4d196db239efc139b6de6cb852b"
+      "surface_sha256": "ff1224598d59144044813d385421ebf6bc6514f936b6cef97091229eb2ff1283"
     },
     {
       "id": "engineering-instrument",
@@ -374,7 +374,7 @@
       "evidence": ["src/interchange/engineering_instrument.rs","src/interchange/engineering_instrument/tests.rs","src/interchange/engineering_instrument/runtime.rs","tests/engineering_instrument_cli.rs","scripts/test_engineering_instrument_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringInstrument.lean","lean/Qleisli/NativeEngineeringInstrumentProtocol.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "c6ddd6e1204aa559c163c06cdb52ec0eb72398ffb24af82050c0a32fc9132f67"
+      "surface_sha256": "ed8d452523ccef3262eb441fd2720d2e487d33d937250afd22d00c6ba4862bde"
     },
     {
       "id": "engineering-pure-tensor",
@@ -399,7 +399,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "4dca2d1dc24bc00831b43fcb915dd59fc3c97f002c4ee11517da23101ed38e5e"
+      "surface_sha256": "d91f71f57942f63feff3978e5f62b10f69a6de22cdd912c3f83abac1e89323ce"
     },
     {
       "id": "engineering-openqasm",
@@ -431,7 +431,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "af0c215c3d32d1ac81f83a7fddda321d2727b770aee9cd7d1aff2ebf645ed42f"
+      "surface_sha256": "1530e0bb9fc32c16d4284836476e4e796360f03ac9603406bda10d1d49b21912"
     },
     {
       "id": "finite-carrier",
@@ -519,7 +519,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "88319fa34a93e4ca1f4c52dbb2cfa74a1cfe2ce5a613f0821d6174354b504e45"
+      "surface_sha256": "2e4de267055e49c617685a093dcb3e57e554c562071b3a267ecfb83c60f6cb1a"
     },
     {"id":"coefficient-paradigm","status":"lean-component","blocker":"Exact bounded membership and canonical scalar inclusion. Program verification is a separate obligation.","evidence":["tests/rinf_scalar.rs","lean-kernel/rinf-scalar.md"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8716ddea93d992f86da02b5605c966028ff43f9c2bb0d3f3195276d0e04ff311"},
     {

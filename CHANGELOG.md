@@ -22,6 +22,9 @@ development milestones from the scope of their evidence.
 - Emit an exact swap for a three-bit reversal, bound generated OpenQASM
   with the import scanner, and document the order of diagonal merging and
   target simplification (#1202, #1143, #1173).
+- Report the verified sibling checker in paired CLI and Python check
+  results. Keep developer selections unpinned and distinguish a matching
+  package digest from issuer authentication (#1144).
 - Check the primitive catalog and live native dispatch paths (#1151,
   #1193–#1195). Include both manifest names in source fixture checks (#1197).
   Require matching GitHub timestamps for owner decisions (#1152) and fail

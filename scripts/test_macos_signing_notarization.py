@@ -151,7 +151,28 @@ class CheckerSelectionTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, int(report["outcome"] == "error"), json.dumps(report).encode())
 
         pin = identity_of(legacy)["sha256"]
-        result = smoke(cli, checker, legacy=(legacy, pin), runner=run)
+        # The current package rehearsal requires positive binding evidence
+        # for both direct and ambient-override probes.
+        def current(command, **options):
+            process = run(command, **options)
+            if command[1] == "check" and not process.returncode:
+                payload = json.loads(process.stdout)
+                payload["result"]["checker_identity"] = "package-bound-sha256-v1"
+                process.stdout = json.dumps(payload).encode()
+            return process
+
+        with self.assertRaisesRegex(PacketError, "verified sibling identity"):
+            smoke(cli, checker, runner=run, require_bound_identity=True)
+
+        def stale_ambient(command, **options):
+            process = current(command, **options)
+            if command[1] == "check" and "QLEISLI_KERNEL" in options["env"] and not process.returncode:
+                process.stdout = process.stdout.replace(b"package-bound-sha256-v1", b"unpinned")
+            return process
+
+        with self.assertRaisesRegex(PacketError, "verified sibling identity"):
+            smoke(cli, checker, runner=stale_ambient, require_bound_identity=True)
+        result = smoke(cli, checker, legacy=(legacy, pin), runner=current, require_bound_identity=True)
         self.assertEqual(cases, ["modified", "legacy"])
         self.assertEqual(result["legacy_kernel_sha256"], pin)
         self.assertEqual(set(result["refusals"]), {"explicit", "missing", "symlink", "modified", "wrong_release"})

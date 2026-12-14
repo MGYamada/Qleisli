@@ -513,10 +513,10 @@ Rules:
   profile value is refused (`format`).
 - Each comparison accepts execution scope only. It refuses inspection scope
   and caller scope.
-- A report names the selected checker path. The checker identity is unpinned
-  under the provenance limitation. A hash identifies the reported bytes. It
-  establishes neither the correctness of the native binary nor human
-  authority.
+- A report names the selected checker path and uses the same
+  [checker identity values](production-boundary.md#checker-selection-and-report-compatibility)
+  as the source checks. A package byte match establishes neither the
+  correctness of the native binary nor human authority.
 - Serialized CLI output is an inert report. It is never reusable native
   acceptance.
 
@@ -783,7 +783,7 @@ The checker does not establish:
   unestablished.
 
 Text and `--format=json` disclose the complete instrument bound, the digests
-of the actual inputs and the unpinned checker identity. For example:
+of the actual inputs and the checker identity. For example:
 
 ```sh
 qleisli engineering compare-instrument actual.qirf --edition=2026 --against=comparison.json --lean-kernel=PATH
