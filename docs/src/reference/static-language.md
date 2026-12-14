@@ -1366,6 +1366,8 @@ not quantum resource bounds.
 | Emitted source-order steps | 10,000 | Selected-entry route |
 | Charged storage | 100,000 cells | Selected-entry route |
 | Work of finite lowering | 1,000,000 units | Project route |
+| Shared depth of expressions and ordinary function expansion | 64 per expansion, with a fresh counter for [iterative self-calls](functional-boundary.md#recursion-and-finite-elaboration) | Project route |
+| Distinct ordinary closed specializations | 256 across the project and bundled modules | Project route |
 
 Limits that apply to these capacities:
 
@@ -1384,6 +1386,10 @@ Limits that apply to these capacities:
 - On the project route, finite lowering charges its original natural visits
   and its helper work to the project-wide 1,000,000-unit allowance. It does
   not import the counters of the selected-entry route.
+- A specialization reached only by checked decreasing direct runtime
+  self-calls without operation parameters consumes work and storage but
+  no ordinary specialization slot. Its first ordinary use consumes one
+  slot, even when a recursive call already used the same complete identity.
 - Cache reuse does not remove call accounting.
 - A capacity failure introduces no modular arithmetic.
 - The parser, the constraint procedure, lowering, native checking and

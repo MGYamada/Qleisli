@@ -205,6 +205,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
                     diagnostic.message
                 ));
             } else {
+                let related = source_commands::related_message(diagnostic.code);
                 report(source_root, diagnostic);
                 if let Some(location) = error.declaration {
                     print_diagnostic(format_args!(
@@ -212,7 +213,7 @@ fn render_text(outcome: source_commands::Outcome) -> ExitCode {
                         location.path.display(),
                         location.line,
                         location.column,
-                        source_commands::PUBLIC_EFFECT_DECLARATION,
+                        related,
                     ));
                 }
             }

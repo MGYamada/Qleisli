@@ -102,7 +102,13 @@ impl From<DiagnosticWithRelated> for Failure {
     }
 }
 
-pub(super) const PUBLIC_EFFECT_DECLARATION: &str = "checked public effect declared here";
+pub(super) fn related_message(code: &str) -> &'static str {
+    if code == "limit" {
+        "recursive expansion started at this call"
+    } else {
+        "checked public effect declared here"
+    }
+}
 
 fn execute(
     options: &Options,

@@ -181,6 +181,118 @@ fn retained_raw(
 }
 
 impl Frame {
+    /// A pending plain Raw specialization is also lowered in the caller.
+    /// Submit that exact complete segment as its own fresh native root, before
+    /// it can count as checked. Typed roots, aliased classical inputs and
+    /// operation supplies still use independent standalone materialization.
+    pub(in crate::frontend::compile::lower) fn check_recursive_body(
+        &self,
+        lower: &mut Lowerer<'_, '_>,
+        module: &str,
+        span: Span,
+        value: &Value,
+        effect: Effect,
+    ) -> Result<(), CompileError> {
+        if lower.uses_qmatch_v5()
+            || lower.compiler.force_typed_root
+            || lower.compiler.concrete_context.finite_transform
+            || !lower.nominal_modules.borrow().is_empty()
+            || self.source_gate
+            || self.contains_selections
+            || self.needs_qmatch_v5
+            || self.contains_meaning_applications
+            || self.requires_mixed_access_replay
+            || !self.classical_inputs.is_empty()
+            || !self.supplies.is_empty()
+            || !matches!(value, Value::Quantum(..))
+            || ordinary::has_nominal(&value.ty())
+            || lower.compiler.nominal_basis_roots.contains(&self.key)
+            || lower.compiler.nominal_meaning_roots.contains(&self.key)
+        {
+            return Ok(());
+        }
+        let Some(record) = lower.specialization_record() else {
+            return Ok(());
+        };
+        let Some((instance, _, _)) = lower.compiler.concrete_context.pending_calls.get(&record)
+        else {
+            return Ok(());
+        };
+        let instance = Arc::clone(instance);
+        if !instance.interface.bases.is_empty()
+            || !instance.operations.is_empty()
+            || instance.definition != self.key
+            || lower.compiler.source.interfaces[&self.key].declares_access
+            || instance.interface.parameters.len() != self.inputs.len()
+            || !instance
+                .interface
+                .parameters
+                .iter()
+                .all(|ty| matches!(ty.kind, Kind::Q(_)) && !ordinary::has_nominal(ty))
+        {
+            return Ok(());
+        }
+        // A runtime branch merges *every* live register, including those
+        // held by a suspended caller. Such spectator phis are outside this
+        // signature. Leave that root queued for standalone materialization,
+        // including when the branch occurs in a helper.
+        if lower.raw.registers.len() > 1 {
+            let segment = &lower.raw.operations[self.start..];
+            lower.compiler.charge(module, span, segment.len())?;
+            if segment
+                .iter()
+                .any(|op| matches!(op, RawOp::ClassicalBranch { .. }))
+            {
+                return Ok(());
+            }
+        }
+        lower
+            .compiler
+            .validate_body_instance(&instance, module, span)?;
+        lower.compiler.charge(
+            module,
+            span,
+            total_size(self.inputs.iter().map(|input| input.port.wires.len() + 3)),
+        )?;
+        let raw = retained_raw(
+            lower,
+            module,
+            span,
+            &self.inputs,
+            &[],
+            self.start,
+            value,
+            effect,
+        )?;
+        lower
+            .compiler
+            .kernel
+            .accept_raw_with_budget(raw, &mut lower.compiler.exact_work)
+            .map_err(|failure| {
+                let limit = failure.code == "limit";
+                verification_error_in_segment(
+                    lower.compiler,
+                    &lower.operation_sources,
+                    self.start,
+                    module,
+                    span,
+                    failure,
+                    limit,
+                )
+            })?;
+        lower
+            .compiler
+            .concrete_context
+            .pending_calls
+            .remove(&record);
+        lower
+            .compiler
+            .concrete_context
+            .checked_decreasing
+            .insert(record);
+        Ok(())
+    }
+
     pub(in crate::frontend::compile::lower) fn start(
         lower: &mut Lowerer<'_, '_>,
         key: Key,

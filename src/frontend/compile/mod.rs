@@ -1327,6 +1327,9 @@ fn process_loaded_project_recording(
             failure.code = ErrorCode::Project;
             failure.message = error.to_string();
         }
+        if failure.code == ErrorCode::Limit {
+            *related = compiler.concrete_context.expansion_site.take();
+        }
         failure
     })?;
     let effects = compiler
@@ -1398,6 +1401,7 @@ fn check_project_bodies(
     compiler.check_dormant_operations()?;
     compiler.check_dormant_controls()?;
     compiler.check_dormant_function_contracts()?;
+    compiler.drain_decreasing_calls()?;
     Ok(main)
 }
 

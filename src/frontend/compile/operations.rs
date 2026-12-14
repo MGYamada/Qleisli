@@ -305,6 +305,7 @@ impl Compiler<'_> {
             },
             module,
             span,
+            false,
         )?;
         Ok(())
     }

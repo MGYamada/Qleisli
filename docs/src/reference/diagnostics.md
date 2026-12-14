@@ -81,8 +81,12 @@ Rules:
 
 - When the callee's checked public effect exceeds the effect required by a
   call, the project-route `effect` diagnostic may carry one related note. Its
-  `location` points to the callee's declaration name. Other project-route
-  source diagnostics have an empty `related` array.
+  `location` points to the callee's declaration name.
+- A project-route `limit` diagnostic during recursive expansion may carry
+  one note with the message `recursive expansion started at this call`.
+  Its `location` points to the outer call in local source when available.
+  The primary diagnostic describes the failed check.
+- Other project-route source diagnostics have an empty `related` array.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose

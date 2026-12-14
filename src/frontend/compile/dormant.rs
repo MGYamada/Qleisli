@@ -17,6 +17,7 @@ mod tests;
 
 #[derive(Default)]
 pub(super) struct DormantSites {
+    direct_recursion: bool,
     obligations: Vec<usize>,
     body_statics: Vec<NodeId>,
     static_calls: Vec<UseSiteId>,
@@ -369,7 +370,13 @@ impl<'a> Compiler<'a> {
                         if !inactive
                             || !self.instance_is_active(&instance, module, operation.span)?
                         {
-                            self.materialize_instance(instance, module, operation.span)?;
+                            let body = self.materialize_instance(instance, module, operation.span);
+                            if matches!(&body, Err(error) if error.code == ErrorCode::Limit)
+                                && self.has_direct_recursion(target)
+                            {
+                                self.record_expansion_site(module, operation.span);
+                            }
+                            body?;
                         }
                     }
                     return Ok(());
@@ -482,7 +489,14 @@ impl<'a> Compiler<'a> {
         module: &str,
         span: Span,
     ) -> Result<(), CompileError> {
-        self.check_dormant_instance_with_replay(instance, module, span, false)
+        self.check_dormant_instance_with_replay(
+            instance,
+            module,
+            span,
+            false,
+            instances::Expansion::Ordinary,
+        )?;
+        self.drain_decreasing_calls()
     }
 
     pub(super) fn check_dormant_instance_with_replay(
@@ -491,15 +505,40 @@ impl<'a> Compiler<'a> {
         module: &str,
         span: Span,
         replay_mixed_control: bool,
+        expansion: instances::Expansion,
     ) -> Result<(), CompileError> {
         let owner = instance.definition;
-        let frame = self.enter_instance(instance, module, span)?;
+        let frame = self.enter_instance_for(instance, module, span, expansion)?;
         let result = (|| {
             let sites = self.dormant_sites(owner, module, span)?;
             self.check_dormant_operations_inner(Some(&sites))?;
             self.check_dormant_controls_inner(Some(&sites), replay_mixed_control)
         })();
         self.leave_instance(frame);
+        result
+    }
+
+    pub(super) fn drain_decreasing_calls(&mut self) -> Result<(), CompileError> {
+        if self.concrete_context.iterating.is_some()
+            || self.concrete_context.draining
+            || self.concrete_context.pending_calls.is_empty()
+        {
+            return Ok(());
+        }
+        // Finish every independent closed-body check before returning to
+        // the caller. Discovering another decreasing call adds work here
+        // instead of recursively materializing another native root.
+        self.concrete_context.draining = true;
+        let result = (|| {
+            while let Some((record, (instance, module, span))) =
+                self.concrete_context.pending_calls.pop_first()
+            {
+                self.materialize_instance(instance, &module, span)?;
+                self.concrete_context.checked_decreasing.insert(record);
+            }
+            Ok(())
+        })();
+        self.concrete_context.draining = false;
         result
     }
 
@@ -556,6 +595,16 @@ impl<'a> Compiler<'a> {
         Ok(span)
     }
 
+    pub(super) fn has_direct_recursion(&self, owner: Key) -> bool {
+        !self.force_typed_root
+            && self.concrete_context.iterating != Some(owner)
+            && self
+                .dormant_sites_by_owner
+                .as_ref()
+                .and_then(|index| index.get(&owner))
+                .is_some_and(|sites| sites.direct_recursion)
+    }
+
     fn dormant_sites(
         &mut self,
         owner: Key,
@@ -582,7 +631,9 @@ impl<'a> Compiler<'a> {
                 index.entry(plan.owner).or_default().body_statics.push(node);
             }
             for (&site, plan) in &self.source.static_calls {
-                index.entry(plan.owner).or_default().static_calls.push(site);
+                let sites = index.entry(plan.owner).or_default();
+                sites.static_calls.push(site);
+                sites.direct_recursion |= plan.owner == plan.target;
             }
             self.dormant_sites_by_owner = Some(
                 index
@@ -775,6 +826,39 @@ impl<'a> Compiler<'a> {
                             return Ok(());
                         }
                     }
+                    // Active direct Nat recursion is already proved decreasing.
+                    // Each complete identity still needs its own native body.
+                    if !inactive
+                        && !compiler.force_typed_root
+                        && !compiler.concrete_context.finite_transform
+                        && instance.definition == owner
+                        && instance.operations.is_empty()
+                        && compiler.decreases(owner, &instance.interface.naturals)
+                    {
+                        if let Some(record) = instance.record {
+                            compiler.charge(
+                                &module,
+                                span,
+                                2 + compiler.instances.len().max(1).ilog2() as usize,
+                            )?;
+                            if !compiler
+                                .concrete_context
+                                .checked_decreasing
+                                .contains(&record)
+                                && !compiler
+                                    .concrete_context
+                                    .pending_calls
+                                    .contains_key(&record)
+                            {
+                                compiler.charge(&module, span, module.len() + 2)?;
+                                compiler
+                                    .concrete_context
+                                    .pending_calls
+                                    .insert(record, (instance, module.clone(), span));
+                            }
+                            return Ok(());
+                        }
+                    }
                     // All actuals and their formal contracts were checked by
                     // the binder. An inactive edge back to this exact active
                     // instance cannot execute; its selected body is already
@@ -785,8 +869,15 @@ impl<'a> Compiler<'a> {
                         // are independently checked by the enclosing v5 root.
                         let selected = compiler.force_typed_root;
                         compiler.force_typed_root &= instance.operations.is_empty();
+                        let target = instance.definition;
                         let body = compiler.materialize_instance(instance, &module, span);
                         compiler.force_typed_root = selected;
+                        if matches!(&body, Err(error) if error.code == ErrorCode::Limit)
+                            && compiler.has_direct_recursion(target)
+                        {
+                            let usage = compiler.source.lexical[&owner].usage(site).span;
+                            compiler.record_expansion_site(&module, usage);
+                        }
                         body?;
                     }
                 }

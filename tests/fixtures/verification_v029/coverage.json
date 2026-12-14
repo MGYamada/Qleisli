@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "219b86dacc263a558b8f5b51d40696641bc7046f678e7cd0250262a3f8ebcdc2"
+      "surface_sha256": "bf44a5cd4491284abd45fdae112def3e07c59ef1e53ee8f45025673d0df7df70"
     },
     {
       "id": "finite-leaf",
@@ -109,9 +109,9 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "ae64b3128e193df05b22e754ec2ab7cc8d933d5fcd1a456d5a237708852b15d4"
+      "surface_sha256": "de8e74552ef76531f936539109bc50bf9472aac6a80aa719a5d154e08b5eef58"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"8bfbe8a3218bfa2aab8e420cda197e07e62b375ecec0da4536d612bc58e6cb14"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"6611281b70c43f3fd0487ab54787fd45ad6b1458ded83e2cfb43e1478476059a"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"b1596a72ad779f2fff4892dd010779ad06e3cc03acc8171dec94588c59bfdb72"},
     {
       "id": "execution",
@@ -2228,7 +2228,8 @@
         },
         {"path":"src/frontend/compile/lower/quantum_match/nominal/arms.rs","markers":["fn prepare(","ArmBody::Physical","Access::Controlled","circuit::flatten(","operations::controlled(","retained_sources("]},
         {"path":"src/frontend/compile/carriers.rs","markers":["fn carrier_description(","equivalent_by_budgeted(","carrier_description_budgeted(","self.work = work;"]},
-        {"path":"src/frontend/compile/lower/mod.rs","markers":["Frame::start(self, *key, &args)?","frame.finish(self, &value)?","self.nominal_qmatch = caller_qmatch;"]}
+        {"path":"src/frontend/compile/lower/mod.rs","markers":["Frame::start(self, *key, &args)?","self.finish_source_context(&value)?","frame.finish(self, value)?","self.restore_caller(caller);","self.nominal_qmatch = caller.qmatch;"]},
+        {"path":"src/frontend/compile/lower/recursive.rs","markers":["Frame::start(self, key, &values)?","frame.check_recursive_body(","self.finish_source_context(&value)?","self.restore_caller(saved.caller);"]}
       ],
       "tests": [
         {"path":"src/interchange/qmatch/v5/tests.rs","test":"body_cannot_masquerade_as_old_context_or_claim_an_effect_or_success"},

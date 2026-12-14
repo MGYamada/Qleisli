@@ -123,7 +123,7 @@ impl Lowerer<'_, '_> {
         span: Span,
         record: &RecordValue<E>,
         env: &mut Env,
-        evaluate: fn(&mut Self, &str, &E, &mut Env) -> Result<Value, CompileError>,
+        mut evaluate: impl FnMut(&mut Self, &str, &E, &mut Env) -> Result<Value, CompileError>,
     ) -> Result<Value, CompileError> {
         let ty = self
             .compiler

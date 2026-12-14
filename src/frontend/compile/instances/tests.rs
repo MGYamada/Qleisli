@@ -262,6 +262,19 @@ fn nested_context_and_fold_index_restore_without_refunding_work() {
         .unwrap();
     assert!(compiler.instance_is_active(&outer, "main", span).unwrap());
     assert!(!compiler.instance_is_active(&inner, "main", span).unwrap());
+    // Even while the walker is active, a provider or dormant transform
+    // descending into the same declaration still uses a host frame.
+    compiler.concrete_context.iterating = Some(key);
+    let depth = std::mem::replace(&mut compiler.concrete_context.depth, MAX_DEPTH);
+    let refused = compiler.enter_instance(Arc::clone(&inner), "main", span);
+    assert!(matches!(refused, Err(error) if error.code == ErrorCode::Limit));
+    let suspended = compiler
+        .enter_instance_for(Arc::clone(&inner), "main", span, Expansion::Suspended)
+        .unwrap();
+    assert_eq!(compiler.concrete_context.depth, MAX_DEPTH);
+    compiler.leave_instance(suspended);
+    compiler.concrete_context.iterating = None;
+    compiler.concrete_context.depth = depth;
     assert_eq!(
         compiler
             .push_natural_binding(&n, 1, span)
@@ -544,4 +557,37 @@ fn generic_provider_rechecks_the_requested_body_profile() {
         assert_eq!(compiler.instances.len(), 1);
         assert_eq!(instance.record, Some(record));
     }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn external_reuse_of_a_recursive_identity_still_needs_an_ordinary_slot() {
+    let project = project("unitary fn hold[const n:Nat](q:Q<Bit>)->Q<Bit>{q}");
+    let mut compiler = super::super::snapshot_tests::compiler(&project);
+    let definition = compiler.source.resolution.qualified("main::hold").unwrap();
+    let span = compiler.declarations[&definition].span;
+    let identity = |number| Identity {
+        definition,
+        arguments: vec![Argument::Natural(number)],
+        source_effect: Effect::Unitary,
+    };
+    let mut record = |number, decreasing| {
+        compiler.record_instance_identity(identity(number), "main", span, decreasing)
+    };
+    let first = record(0, true).unwrap();
+    let last = record(256, true).unwrap();
+    for n in 0..256 {
+        let ordinary = record(n, false).unwrap();
+        assert_eq!(ordinary, record(n, true).unwrap());
+        assert_eq!(ordinary, record(n, false).unwrap());
+    }
+    assert_eq!(first, record(0, false).unwrap());
+    assert_eq!(last, record(256, true).unwrap());
+    assert_eq!(record(256, false).unwrap_err().code, ErrorCode::Limit);
+    assert_eq!(record(257, false).unwrap_err().code, ErrorCode::Limit);
+    assert_eq!(compiler.concrete_context.ordinary_count, 256);
+    assert_eq!(compiler.instances.len(), 257);
 }

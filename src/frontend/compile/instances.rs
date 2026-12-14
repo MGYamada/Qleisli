@@ -39,6 +39,7 @@ pub(super) enum BodyState {
     Ready(AcceptedProgram),
 }
 pub(super) struct Record {
+    ordinary: bool,
     identity: Identity,
     // Body and provider caches distinguish the typed root and the required
     // finite representation. Source/substitution identity is shared.
@@ -54,14 +55,28 @@ pub(super) struct ClosedInstance {
 }
 #[derive(Default)]
 pub(super) struct Context {
+    natural_records: BTreeMap<(Key, Effect, u32), usize>,
+    ordinary_count: usize,
+    pub iterating: Option<Key>,
+    pub draining: bool,
+    pub pending_calls: BTreeMap<usize, (Arc<ClosedInstance>, String, Span)>,
+    // Records a completed obligation in this compilation only. It carries
+    // neither an accepted program nor authority for a provider or typed root.
+    pub checked_decreasing: BTreeSet<usize>,
+    pub expansion_site: Option<Box<SourceLocation>>,
     pub owner: Option<Key>,
     pub finite_transform: bool,
     pub project_library_call: Option<(Arc<str>, Span)>,
     pub current: Option<Arc<ClosedInstance>>,
     pub naturals: BTreeMap<BinderKey, u32>,
-    active: Vec<usize>,
+    active: BTreeSet<usize>,
     depth: usize,
     conditional_naturals: bool,
+}
+#[derive(Clone, Copy)]
+pub(super) enum Expansion {
+    Ordinary,
+    Suspended,
 }
 pub(super) struct Frame {
     project_library_call: Option<(Arc<str>, Span)>,
@@ -140,23 +155,38 @@ impl Compiler<'_> {
         identity: Identity,
         module: &str,
         span: Span,
+        decreasing: bool,
     ) -> Result<usize, CompileError> {
-        let mut work = self.work;
-        let found = (|| {
-            for (ordinal, record) in self.instances.iter().enumerate() {
-                if record.identity.same(&identity, &mut |cells| {
-                    self.charge_at(&mut work, module, span, cells)
-                })? {
-                    return Ok(Some(ordinal));
-                }
+        // For a single Nat, this tuple is the entire specialization identity.
+        // Index it directly rather than scanning every previously visited level.
+        let natural_key = match identity.arguments.as_slice() {
+            [Argument::Natural(n)] => Some((identity.definition, identity.source_effect, *n)),
+            _ => None,
+        };
+        if let Some(key) = natural_key {
+            let levels = self.concrete_context.natural_records.len().max(1).ilog2() as usize + 1;
+            self.charge(module, span, levels * 3 + 1)?;
+            if let Some(&ordinal) = self.concrete_context.natural_records.get(&key) {
+                return self.count_instance(ordinal, decreasing, module, span);
             }
-            Ok::<_, CompileError>(None)
-        })();
-        self.work = work;
-        if let Some(ordinal) = found? {
-            return Ok(ordinal);
+        } else {
+            let mut work = self.work;
+            let found = (|| {
+                for (ordinal, record) in self.instances.iter().enumerate() {
+                    if record.identity.same(&identity, &mut |cells| {
+                        self.charge_at(&mut work, module, span, cells)
+                    })? {
+                        return Ok(Some(ordinal));
+                    }
+                }
+                Ok::<_, CompileError>(None)
+            })();
+            self.work = work;
+            if let Some(ordinal) = found? {
+                return self.count_instance(ordinal, decreasing, module, span);
+            }
         }
-        if self.instances.len() >= 256 {
+        if !decreasing && self.concrete_context.ordinary_count >= 256 {
             return Err(self.error(
                 module,
                 span,
@@ -170,12 +200,56 @@ impl Compiler<'_> {
         }
         self.charge(module, span, 3)?;
         let ordinal = self.instances.len();
+        if let Some(key) = natural_key {
+            self.charge(module, span, 4)?;
+            self.concrete_context.natural_records.insert(key, ordinal);
+        }
         self.instances.push(Record {
+            ordinary: !decreasing,
             identity,
             bodies: std::array::from_fn(|_| BodyState::Unprepared),
             providers: std::array::from_fn(|_| Vec::new()),
         });
+        self.concrete_context.ordinary_count += usize::from(!decreasing);
         Ok(ordinal)
+    }
+
+    // A recursive-only record must take an ordinary slot on its first use
+    // from outside the decreasing chain, regardless of discovery order.
+    fn count_instance(
+        &mut self,
+        ordinal: usize,
+        decreasing: bool,
+        module: &str,
+        span: Span,
+    ) -> Result<usize, CompileError> {
+        if !decreasing && !self.instances[ordinal].ordinary {
+            if self.concrete_context.ordinary_count >= 256 {
+                return Err(self.error(
+                    module,
+                    span,
+                    ErrorCode::Limit,
+                    "project exceeds 256 distinct operation specializations",
+                ));
+            }
+            self.concrete_context.ordinary_count += 1;
+            self.instances[ordinal].ordinary = true;
+        }
+        Ok(ordinal)
+    }
+
+    pub(super) fn decreases(&self, target: Key, next: &BTreeMap<BinderKey, u32>) -> bool {
+        !self.force_typed_root
+            && !self.in_inactive_region()
+            && self.concrete_context.current.as_ref().is_some_and(|outer| {
+                let previous = &outer.interface.naturals;
+                outer.definition == target
+                    && previous.len() == next.len()
+                    && previous != next
+                    && next
+                        .iter()
+                        .all(|(key, n)| previous.get(key).is_some_and(|old| n <= old))
+            })
     }
 
     pub(super) fn prepare_instance(
@@ -188,7 +262,7 @@ impl Compiler<'_> {
         span: Span,
     ) -> Result<Arc<ClosedInstance>, CompileError> {
         self.prepare_instance_with_basis_transport(
-            definition, bases, naturals, operations, module, span, false,
+            definition, bases, naturals, operations, module, span, false, false,
         )
     }
 
@@ -206,7 +280,7 @@ impl Compiler<'_> {
             .iter()
             .all(|formal| !matches!(formal.kind, StaticKind::Operation { .. }));
         self.prepare_instance_with_basis_transport(
-            definition, bases, naturals, operations, module, span, typed,
+            definition, bases, naturals, operations, module, span, typed, false,
         )
     }
 
@@ -220,6 +294,7 @@ impl Compiler<'_> {
         module: &str,
         span: Span,
         typed: bool,
+        decreasing: bool,
     ) -> Result<Arc<ClosedInstance>, CompileError> {
         let source_effect = self.effect_in_module(module, definition).ok_or_else(|| {
             self.error(
@@ -301,7 +376,7 @@ impl Compiler<'_> {
         let record = if identity.arguments.is_empty() {
             None
         } else {
-            Some(self.record_instance_identity(identity, module, span)?)
+            Some(self.record_instance_identity(identity, module, span, decreasing)?)
         };
         self.charge(module, span, 1)?;
         Ok(Arc::new(ClosedInstance {
@@ -327,7 +402,11 @@ impl Compiler<'_> {
         module: &str,
         span: Span,
     ) -> Result<bool, CompileError> {
-        self.charge(module, span, self.concrete_context.active.len() + 1)?;
+        self.charge(
+            module,
+            span,
+            1 + self.concrete_context.active.len().max(1).ilog2() as usize,
+        )?;
         Ok(instance
             .record
             .is_some_and(|record| self.concrete_context.active.contains(&record)))
@@ -339,8 +418,28 @@ impl Compiler<'_> {
         module: &str,
         span: Span,
     ) -> Result<Frame, CompileError> {
-        self.charge(module, span, self.concrete_context.active.len() + 2)?;
-        if self.concrete_context.depth >= MAX_DEPTH {
+        self.enter_instance_for(instance, module, span, Expansion::Ordinary)
+    }
+
+    pub(super) fn enter_instance_for(
+        &mut self,
+        instance: Arc<ClosedInstance>,
+        module: &str,
+        span: Span,
+        expansion: Expansion,
+    ) -> Result<Frame, CompileError> {
+        // Account for membership, insertion and eventual removal without a
+        // linear scan of all suspended callers at every self-call.
+        let levels = 1 + self.concrete_context.active.len().max(1).ilog2() as usize;
+        self.charge(module, span, 2 + 3 * levels)?;
+        // The iterative evaluator has no host call frame for a decreasing
+        // edge. Its exact identity remains on the active stack and is charged.
+        // Only the walker's explicit step can claim that exemption. Dormant
+        // checks, providers and transforms nested inside it use ordinary depth.
+        let decreasing = matches!(expansion, Expansion::Suspended)
+            && self.concrete_context.iterating == Some(instance.definition)
+            && self.decreases(instance.definition, &instance.interface.naturals);
+        if !decreasing && self.concrete_context.depth >= MAX_DEPTH {
             return Err(self.error(
                 module,
                 span,
@@ -383,14 +482,10 @@ impl Compiler<'_> {
         };
         let naturals = instance.interface.naturals.clone();
         if let Some(record) = instance.record {
-            if self.concrete_context.active.len() == self.concrete_context.active.capacity() {
-                self.charge(module, span, self.concrete_context.active.len() + 1)?;
-                self.concrete_context.active.reserve_exact(1);
-            }
-            self.concrete_context.active.push(record);
+            assert!(self.concrete_context.active.insert(record));
         }
         let depth = self.concrete_context.depth;
-        self.concrete_context.depth += 1;
+        self.concrete_context.depth += usize::from(!decreasing);
         Ok(Frame {
             project_library_call: std::mem::replace(
                 &mut self.concrete_context.project_library_call,
@@ -414,7 +509,14 @@ impl Compiler<'_> {
         self.concrete_context.depth = frame.depth;
         self.concrete_context.conditional_naturals = frame.conditional_naturals;
         if let Some(record) = frame.record {
-            assert_eq!(self.concrete_context.active.pop(), Some(record));
+            assert_eq!(
+                self.concrete_context
+                    .current
+                    .as_ref()
+                    .and_then(|c| c.record),
+                Some(record)
+            );
+            assert!(self.concrete_context.active.remove(&record));
         }
         self.concrete_context.current = frame.current;
         self.checking = frame.checking;
