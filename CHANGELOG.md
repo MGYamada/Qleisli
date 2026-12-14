@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Announce the end of crates.io releases for the `qleisli` CLI after v0.3.1.
+  Point readers to the GitHub releases for the CLI and matching native checker.
+  The `qleisli-tooling` library continues on crates.io.
+
 - Add an optional manual GMP relinking exercise for Intel macOS and Ubuntu
   to collect evidence for the v0.3.2 distribution review (#823 D12).
 
