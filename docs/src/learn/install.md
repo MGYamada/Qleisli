@@ -176,9 +176,10 @@ the checker.
 Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and `cargo install qleisli`
-cannot select a release after v0.3.1. This guide adds the steps for such a
-release only after its package passes qualification and the release becomes
-the default.
+cannot select a release after v0.3.1. For v0.3.2, follow the
+[installation and verification guide in the release](https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md).
+The [`qleisli-tooling` Rust library](https://crates.io/crates/qleisli-tooling)
+continues to be published on crates.io.
 
 qlirgo and qleisliup are separate products with their own routes. They
 publish their releases on crates.io, and Cargo installs them. To test an

@@ -23,6 +23,7 @@ from check_release_ready import Snapshot, digest
 from pages_release_input import parse_request
 from qptl_project_pages import SEARCH_INDEX, check_project_reference, stage_project_reference
 from release_site_readiness import artifact_name, verify_site
+from v032_pages_evidence import EvidenceFacts, check_pages_evidence
 from v032_pages_input import ASSET_NAME, decision, prepare
 from stage_stdlib_api import source_id
 from stdlib_site import ASSETS, BOOK_LINK, EVIDENCE, HEADING, NATIVE_ROOT, SEARCH, TRANSFORM, TRANSFORM_SOURCE
@@ -185,8 +186,56 @@ class VersionedSite(unittest.TestCase):
                 compose(self.first_book, None, None, output)
         self.assertFalse(output.exists())
 
+    def reviewed_evidence(self, native):
+        commit = self.identity["commit"]
+        page = native / NATIVE_ROOT / EVIDENCE
+        examples = "".join(
+            f'<section id="{name}"><dl><dt>Ordinary check</dt><dd>Passed</dd>'
+            '<dt>Execution</dt><dd>Matched</dd></dl></section>'
+            for name in ("identity-measurement", "bell-pair"))
+        proof = (f'<dl><dt>Proof source commit</dt><dd>{commit}</dd>'
+                 '<dt>Lean replay</dt><dd>Verified</dd></dl>')
+        data = (f'<dl><dt>Qleisli source commit</dt><dd>{commit}</dd></dl>' + examples
+                + page.read_text().replace("</section>", proof + "</section>"))
+        page.write_text(data, encoding="utf-8")
+        return data
+
+    def test_v032_pages_rejects_failed_stale_and_ambiguous_evidence(self):
+        native = self.native_release()
+        data = self.reviewed_evidence(native)
+        for old, new in (
+            ("Verified", "Failed"), ("Passed", "Mismatched record"), ("Matched", "Failed"),
+            ("a" * 40, "b" * 40), ("Proof source commit", "Missing source"),
+            ("identity-measurement", "bell-pair"), ("bell-pair", "unknown"),
+            ("</section>", ""), ("<dd>Matched</dd>", ""),
+            ("<dd>Verified</dd>", "<dd>Verified</dd><dt>Lean replay</dt><dd>Verified</dd>"),
+        ):
+            with self.subTest(old=old), self.assertRaises(PacketError):
+                parser = EvidenceFacts()
+                parser.feed(data.replace(old, new, 1))
+                parser.verify(self.identity["commit"])
+
+    def test_v032_pages_review_covers_the_producer_and_all_native_assets(self):
+        native = self.native_release()
+        self.reviewed_evidence(native)
+        meta = json.loads((native / RECEIPT).read_bytes()) | {"files": inventory(native, omit=RECEIPT)}
+        files = inventory(native / NATIVE_ROOT)
+        inputs = dict(reference_sha256=meta["inputs"]["stdlib-html"], native=files)
+        check_pages_evidence(native, meta, {"pages_evidence": inputs})
+        for change in ({}, inputs | {"reference_sha256": "4" * 64},
+                       inputs | {"native": files | {ASSETS[0]: "0" * 64}},
+                       inputs | {"native": files | {"extra": "1" * 64}}):
+            with self.subTest(change=change), self.assertRaisesRegex(PacketError, "independently reviewed"):
+                check_pages_evidence(native, meta, {"pages_evidence": change})
+        with self.assertRaisesRegex(PacketError, "independently reviewed"):
+            check_pages_evidence(native, meta, {})
+        (native / NATIVE_ROOT / EVIDENCE).write_text("changed")
+        with self.assertRaisesRegex(PacketError, "changed during verification"):
+            check_pages_evidence(native, meta, {"pages_evidence": inputs})
+
     def test_v032_pages_input_checks_independent_decision_and_archive(self):
         native = self.native_release()
+        self.reviewed_evidence(native)
         qptl = native / "api/qptl"
         (qptl / "search/index.js").unlink()
         write_json(qptl / SEARCH_INDEX, self.qptl_project(qptl))
@@ -195,6 +244,9 @@ class VersionedSite(unittest.TestCase):
         original["witness"]["asset"] = SEARCH_INDEX
         write_json(native / RECEIPT, original | {"files": inventory(native)})
         selected = {"candidate": self.identity["commit"], "criteria": "c" * 40, "approval": "d" * 40}
+        scope = dict(pages_evidence=dict(reference_sha256=original["inputs"]["stdlib-html"],
+                                         native=inventory(native / NATIVE_ROOT)))
+        reviewed = json.dumps({"scope": scope}).encode()
         source = self.root / ASSET_NAME
         with tarfile.open(source, "w:gz") as tar:
             tar.add(native, arcname=native.name)
@@ -225,13 +277,20 @@ class VersionedSite(unittest.TestCase):
         def validate_requirements(root, criteria, approval, *, api, candidate):
             self.assertEqual((criteria, approval, candidate),
                              (selected["criteria"], selected["approval"], selected["candidate"]))
+            return {"requirements_sha256": digest(reviewed)}
+
+        def git_input(root, *args):
+            if args[1] == "show":
+                self.assertEqual(args[2], selected["criteria"] + ":release/v0.3.2-requirements.json")
+                return reviewed
+            return self.identity["tree"].encode()
 
         self.assertEqual(parse_request("345:1"), ("345", "1"))
         self.assertEqual(parse_request("v0.3.2:83"), ("v0.3.2", "83"))
         with self.assertRaisesRegex(PacketError, "RUN_ID:ATTEMPT"):
             parse_request("v0.3.2:83\nasset=91")
         with patch("v032_pages_input.check_requirements", side_effect=validate_requirements), \
-                patch("v032_pages_input.git", return_value=self.identity["tree"].encode()):
+                patch("v032_pages_input.git", side_effect=git_input):
             output = self.root / "promotion" / "v0.3.2"
             args = {"api": api, "fetch": lambda *_: None, "download": download}
             self.assertEqual(prepare(self.root, "83", output, selected["candidate"], **args), manifest)
@@ -239,6 +298,16 @@ class VersionedSite(unittest.TestCase):
             with self.assertRaisesRegex(PacketError, "different release tag"):
                 prepare(self.root, "83", output, "e" * 40, **args)
             failed = self.root / "failed" / "v0.3.2"
+            with patch("v032_pages_input.git", return_value=b"{}"), \
+                    self.assertRaisesRegex(PacketError, "approved bytes"):
+                prepare(self.root, "83", failed, selected["candidate"], **args)
+            self.assertFalse(failed.exists())
+            approved = reviewed
+            reviewed = b'{"scope":{}}'
+            with self.assertRaisesRegex(PacketError, "independently reviewed"):
+                prepare(self.root, "83", failed, selected["candidate"], **args)
+            self.assertFalse(failed.exists())
+            reviewed = approved
             asset["size"] += 1
             with self.assertRaisesRegex(PacketError, "archive differs"):
                 prepare(self.root, "83", failed, selected["candidate"], **args)

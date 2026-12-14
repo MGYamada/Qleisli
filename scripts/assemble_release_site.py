@@ -28,9 +28,10 @@ from qptl_project_pages import SEARCH_INDEX, stage_project_reference
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import COMMIT, SHA, capture_context, envelope, require, write_json
 from stdlib_site import (
-    API_CHAPTER, NATIVE_PATHS, NATIVE_ROOT, TRANSFORM, parse, reference_format, verify_book_link,
+    API_CHAPTER, EVIDENCE, NATIVE_PATHS, NATIVE_ROOT, TRANSFORM, parse, reference_format, verify_book_link,
     verify_native_anchors,
 )
+from v032_pages_evidence import verify_pair
 
 ROOT = Path(__file__).resolve().parents[1]
 MOUNT = "/Qleisli/"
@@ -335,7 +336,7 @@ def check_release_mount(site, identity, witness, staging, *, retained_v031=None)
 
 
 def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, witness, output,
-             *, support_audit=None, support_package=None, baseline=None):
+             *, support_audit=None, support_package=None, baseline=None, pages_replay=None):
     root, output = root.resolve(), output.resolve()
     identity, context = candidate(root), current_context(root)
     require(not any(output.is_relative_to(path.resolve()) for path in (root, stdlib, qptl)),
@@ -355,9 +356,16 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
         require(support_audit is not None and support_package is not None,
                 "native stdlib API requires its maintained support audit and exact support package")
         support_inputs = (support_audit, support_package)
-        support_digests = verify_stdlib_support(root, report, identity, context, *support_inputs)
+        if pages_replay is None:
+            require("pages_replay" not in report, "Pages replay requires the original maintained support audit")
+            support_digests = verify_stdlib_support(root, report, identity, context, *support_inputs)
+        else:
+            require("pages_replay" in report, "missing Pages replay record")
+            support_digests = verify_pair(root, report, identity, context, *support_inputs, pages_replay,
+                                          (stdlib / EVIDENCE).read_bytes())
+            support_inputs += (pages_replay / "ordinary/stdlib/reference.json", pages_replay / "ordinary/report.json")
     else:
-        require(support_audit is None and support_package is None,
+        require(support_audit is None and support_package is None and pages_replay is None,
                 "Markdown stdlib API uses the versioned compiler package qualification")
     qptl_files, qptl_sha256 = read_qptl(root, qptl, qptl_record, identity, context)
     with tempfile.TemporaryDirectory(prefix="qleisli-release-site-", dir=output.parent) as temporary:

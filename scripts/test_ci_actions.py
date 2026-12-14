@@ -139,7 +139,7 @@ class CIActions(unittest.TestCase):
         positions = [protected.index(step) for step in (
             'stage_github_macos_signing_input.py stage', 'sign-checker --work',
             'build_paired_native.py cli', '.cli.link_map.gmp_archive_sha256', 'sign-product --work', 'notarize --work',
-            'verify-installed --install-rehearsal', 'uses: actions/upload-artifact@',
+            'verify-installed --install-"$mode"', 'uses: actions/upload-artifact@',
         )]
         self.assertEqual(positions, sorted(positions))
         install_input = triggers.split('      verify_installed:\n', 1)[1]
@@ -150,7 +150,7 @@ class CIActions(unittest.TestCase):
         self.assertIn("TARGET: ${{ inputs.target }}", install)
         self.assertIn('test "$(jq -er .route.target "$receipt")" = "$TARGET"', install)
         self.assertIn('--target "$TARGET"', install)
-        self.assertIn('verify-installed --install-rehearsal --offline-first-use', install)
+        self.assertIn('verify-installed --install-"$mode" --offline-first-use', install)
         self.assertIn('Wrong-release refusal is unverified.', install)
         self.assertNotIn('secrets.', install)
         self.assertIn('.archive.sha256 "$receipt"', install)
@@ -171,8 +171,8 @@ class CIActions(unittest.TestCase):
         step = workflow.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
         script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
         stubs = 'jq() { echo "$TARGET"; }\npython3() { printf "%s\\n" "$@"; }\n'
-        for legacy in (False, True):
-            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
+        for legacy, distribution in ((False, False), (True, False), (True, True)):
+            with self.subTest(legacy=legacy, distribution=distribution), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
                 work = Path(tmp) / 'macos-signed-rehearsal'
                 (work / 'receipts').mkdir(parents=True)
                 checker = work / 'staged' / 'legacy-checker'
@@ -181,11 +181,15 @@ class CIActions(unittest.TestCase):
                     checker.touch()
                 env = dict(os.environ, RUNNER_TEMP=tmp, TARGET='aarch64-apple-darwin',
                            GITHUB_STEP_SUMMARY=str(Path(tmp) / 'summary'))
+                env['DISTRIBUTION_CANDIDATE'] = str(distribution).lower()
                 result = subprocess.run(['/bin/bash', '-c', stubs + script], cwd=tmp, env=env,
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual('Wrong-release refusal is unverified.' in result.stdout, not legacy)
                 args = (work / 'receipts/native-installation.json').read_text().splitlines()
+                mode = 'distribution' if distribution else 'rehearsal'
+                self.assertIn('--install-' + mode, args)
+                self.assertEqual(args[args.index('--archive') + 1], str(work / f'stapled-{mode}.pkg'))
                 self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')],
                                  ['--legacy-kernel', str(checker)] if legacy else [])
 

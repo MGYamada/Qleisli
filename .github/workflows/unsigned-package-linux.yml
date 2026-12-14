@@ -3,6 +3,10 @@ name: Unsigned package rehearsal (Ubuntu x86_64)
 on:
   workflow_dispatch:
     inputs:
+      d12_relink:
+        description: Run only the v0.3.2 D12 relink test against c194dfdaf
+        type: boolean
+        default: false
       source_commit:
         description: Full commit ID at the selected ref
         type: string
@@ -13,7 +17,7 @@ permissions:
 
 jobs:
   paired-package-rehearsal:
-    if: github.repository == 'MGYamada/Qleisli'
+    if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
     name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -26,3 +30,18 @@ jobs:
         with:
           target: x86_64-unknown-linux-gnu
           source-commit: ${{ inputs.source_commit }}
+
+  d12-relink:
+    if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
+    name: Rehearse D12 relinking (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/d12-relink
+        with:
+          target: x86_64-unknown-linux-gnu
+          workflow-commit: ${{ inputs.source_commit }}

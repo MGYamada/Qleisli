@@ -12,10 +12,11 @@ import tempfile
 from assemble_release_site import check_retained_release, file_digest
 from check_distribution import extract_checked, read_archive
 from check_ratification_packet import json_object
-from check_release_ready import git, require
-from check_v032_requirements import check as check_requirements
+from check_release_ready import digest, git, require
+from check_v032_requirements import REQUIREMENTS, check as check_requirements
 from qptl_project_pages import SEARCH_INDEX, check_project_reference
 from stable_readiness import github
+from v032_pages_evidence import check_pages_evidence
 
 REPOSITORY = "MGYamada/Qleisli"
 TAG = "v0.3.2"
@@ -78,7 +79,10 @@ def prepare(root, comment_id, output, tag_commit, *, api=github, fetch=fetch_com
     require(output.name == TAG and not os.path.lexists(output), "choose a new v0.3.2 site directory")
     endpoint, size = read_asset(selected, api=api)
     fetch(root, selected)
-    check_requirements(root, selected["criteria"], selected["approval"], api=api, candidate=tag_commit)
+    approval = check_requirements(root, selected["criteria"], selected["approval"], api=api, candidate=tag_commit)
+    raw = git(root, "--no-replace-objects", "show", f"{selected['criteria']}:{REQUIREMENTS}")
+    require(digest(raw) == approval["requirements_sha256"], "Pages requirements differ from the approved bytes")
+    scope = json_object(raw, REQUIREMENTS)["scope"]
     commit_tree = git(root, "--no-replace-objects", "rev-parse", f"{tag_commit}^{{tree}}").decode().strip()
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="qleisli-v032-pages-", dir=output.parent) as temporary:
@@ -94,5 +98,6 @@ def prepare(root, comment_id, output, tag_commit, *, api=github, fetch=fetch_com
                 "Pages manifest belongs to a different candidate tree")
         require(report["witness"]["asset"] == SEARCH_INDEX, "the Pages archive must check QPTL project search")
         check_project_reference(extracted / "api/qptl")
+        check_pages_evidence(extracted, report, scope)
         extracted.rename(output)
     return selected["manifest"]

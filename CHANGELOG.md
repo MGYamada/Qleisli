@@ -6,8 +6,24 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Announce the end of crates.io releases for the `qleisli` CLI after v0.3.1.
+  Point readers to the GitHub releases for the CLI and matching native checker.
+  The `qleisli-tooling` library continues on crates.io.
+
 - Document the proposed extension of QIRF coefficients into LLVQM IR 1
   and the test for descending an operator back to R₃ or R∞ (#1116).
+
+- Add an optional manual GMP relinking exercise for Intel macOS and Ubuntu
+  to collect evidence for the v0.3.2 distribution review (#823 D12).
+
+- Rebuild the v0.3.2 documentation tools in a separate Pages rehearsal,
+  retain the original support audit and verify the example and Lean records.
+  Require the independently reviewed native files and receipt before Pages
+  promotion (#882). The proposed v0.3.2 criteria bind the receipt and all
+  21 native files to the replay for candidate `c194dfdaf`.
+
+- Propose a candidate-specific review of the local validation failures in
+  #1122. Preserve the failed runs and require all remaining checks.
 
 - Bind the v0.3.2 review to the candidate with the corrected primitive
   catalog check. Keep retained rehearsal installers out of public assets.
