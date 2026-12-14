@@ -17,7 +17,8 @@ development milestones from the scope of their evidence.
   Clarify how pure execution uses the compared hierarchy plan (#1224).
 - Bound coordinate storage before native verification and reject deep
   manifest trees before parsing (#752, #1174). Isolate the checker process
-  and distinguish a bad reply from a refusal (#758, #1206).
+  and distinguish a bad reply from a refusal (#758, #1206). Check the
+  entire hierarchy response before requesting any finite leaf.
 - Emit an exact swap for a three-bit reversal, bound generated OpenQASM
   with the import scanner, and document the order of diagonal merging and
   target simplification (#1202, #1143, #1173).
