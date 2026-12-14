@@ -7,6 +7,11 @@
 # sandbox shares its egress addresses and most requests are rate-limited, so
 # the agent retries in the background. PyPI is not reachable. Add a host only
 # when a run reports it as blocked; do not switch to unrestricted.
+#
+# The run of 2026-12-14 reported ftp.gnu.org and mirrors.kernel.org as blocked.
+# From v0.3.2 `cargo build --locked` needs the pinned GMP 6.3.0 build, and
+# scripts/build_pinned_gmp.py fetches its source from the two origins in
+# packaging/baselines.toml. Both serve the tarball without a redirect.
 name: qleisli-adversarial-review
 config:
   type: cloud
@@ -29,3 +34,6 @@ config:
       - crates.io
       - index.crates.io
       - static.crates.io
+      # The pinned GMP source, in the order of packaging/baselines.toml
+      - ftp.gnu.org
+      - mirrors.kernel.org
