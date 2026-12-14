@@ -216,6 +216,75 @@ class HostBoundary(unittest.TestCase):
                 self.assertEqual((error['outcome'], error['result'], error['diagnostics'][0]['code']),
                                  ('error', None, 'project'))
 
+    def test_qir_reader_limits_before_translation(self):
+        # Model Linux without changing this harness's own resource limits.
+        import contextlib
+        from unittest import mock
+        from qleisli import _qir
+
+        def run(inherited, *, platform="linux", denied=False, exhausted=False):
+            events = []
+            resource = mock.Mock(RLIMIT_AS=9, RLIM_INFINITY=-1)
+            resource.getrlimit.return_value = inherited
+
+            def apply(which, limits):
+                self.assertEqual(which, resource.RLIMIT_AS)
+                events.append(limits)
+                if denied:
+                    raise OSError("cannot apply child limit")
+
+            def translate(data):
+                events.append(data)
+                if exhausted:
+                    raise MemoryError()
+                return "translated"
+
+            resource.setrlimit.side_effect = apply
+            output = io.StringIO()
+            stdin = mock.Mock(buffer=io.BytesIO(b"input"))
+            with (mock.patch.dict(sys.modules, resource=resource),
+                  mock.patch.object(_qir, "sys", mock.Mock(platform=platform, stdin=stdin)),
+                  mock.patch.object(_qir, "translate", translate),
+                  contextlib.redirect_stdout(output)):
+                status = _qir.main()
+            return status, json.loads(output.getvalue()), events
+
+        cap = 512 * 1024 * 1024
+        for inherited, expected in [((-1, -1), cap), ((cap // 2, cap * 2), cap // 2),
+                                    ((0, 0), 0), ((cap * 2, -1), cap)]:
+            with self.subTest(inherited=inherited):
+                status, output, events = run(inherited)
+                self.assertEqual(events, [(expected, expected), b"input"])
+                self.assertEqual((status, output), (0, {"qasm": "translated"}))
+        for failure, expected in [({"denied": True}, [(cap, cap)]),
+                                  ({"exhausted": True}, [(cap, cap), b"input"])]:
+            status, output, events = run((-1, -1), **failure)
+            self.assertEqual(events, expected)
+            self.assertEqual((status, output["code"]), (1, "limit"))
+
+        status, output, events = run((-1, -1), platform="darwin")
+        self.assertEqual((status, output, events), (0, {"qasm": "translated"}, [b"input"]))
+
+        if sys.platform == "linux":
+            # Check the live limit in a disposable child even without PyQIR.
+            import resource
+            before = resource.getrlimit(resource.RLIMIT_AS)
+            target = min([cap] + [n for n in before if n != resource.RLIM_INFINITY])
+            probe = (
+                "import resource\n"
+                "from qleisli import _qir\n"
+                "def observe(data):\n"
+                "    return str(resource.getrlimit(resource.RLIMIT_AS))\n"
+                "_qir.translate = observe\n"
+                "raise SystemExit(_qir.main())\n"
+            )
+            result = subprocess.run([sys.executable, "-P", "-c", probe], input=b"input",
+                                    env=os.environ | {"PYTHONPATH": str(ROOT / "python")},
+                                    capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {"qasm": str((target, target))})
+            self.assertEqual(resource.getrlimit(resource.RLIMIT_AS), before)
+
     def test_reader_is_bound_to_imported_installation(self):
         client = Client(str(ROOT / "target/debug/qleisli"), edition="2026")
         with self.assertRaises(QleisliError) as original:
