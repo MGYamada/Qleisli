@@ -221,12 +221,15 @@ def compare_protected_projection(output, reviewed):
 
 
 BASIS_FORMAT = "qleisli.current-artifact-basis-transport"
-TRANSPORT_SOURCE = "lean/Qleisli/FiniteBasisTransport.lean"
-TRANSPORT_SHA256 = "3d234023de811671edf63cc1aeaf739e7dd3a8658d9de3c3a82dcf5aac6d89e9"
-TRANSPORT_REVIEW = f"{FIXTURE}/BasisTransportReview.lean"
-TRANSPORT_REVIEW_SHA256 = "fa907a0e7f43c2d507cae261eac81c8c97705e10e96a22decfb8d4a742bed95f"
-TRANSPORT_STDOUT = f"{FIXTURE}/basis-transport.stdout.txt"
-TRANSPORT_STDOUT_SHA256 = "b9c89e48a5afbe82cde1fd1ae948331e9fe7ed405f5106308850e757d101d336"
+TRANSPORT_SOURCE = "lean/Qleisli/HistoricalRawBasisReview.lean"
+TRANSPORT_SHA256 = "f5404fa0fd2997bdd88a25c6349ab7384ce3bf95e1deae5d7d3fdfeba1481c93"
+TRANSPORT_REVIEW = f"{FIXTURE}/SuccessorReview.lean"
+TRANSPORT_REVIEW_SHA256 = "faf7c5fcce367f1f18c764b0d0a5dc62accce4e22d66cc60796614c35a63f078"
+TRANSPORT_STDOUT = f"{FIXTURE}/successor-transport.stdout.txt"
+TRANSPORT_STDOUT_SHA256 = "08508311b2d5fcbf4b62515b9d4b64b1f953ef727bacfbe8eb9197e3c2315204"
+DENOTATION_REVIEW = f"{FIXTURE}/RecoveredBasisReview.lean"
+DENOTATION_REVIEW_SHA256 = "8b57bbd9d849bb823dad8bf8b27462224a85e044b2b00fa2c69cd8648ab84537"
+DENOTATION_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{DENOTATION_REVIEW}"]
 TRANSPORT_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{TRANSPORT_REVIEW}"]
 QIRF_SEMANTICS = "lean-kernel/QleisliKernel/Semantics/Qirf.lean"
 QIRF_SEMANTICS_SHA256 = "1ea57e0728752984c35e51db44b4136374f50c1c6be9d6f47b0143556bacff60"
@@ -243,6 +246,15 @@ def validate(root, binding, revision, archive):
     return validate_basis_record(root, binding, revision, archive)
 
 
+def basis_transport_record():
+    return dict(
+        source=dict(path=TRANSPORT_SOURCE, sha256=TRANSPORT_SHA256),
+        review=dict(path=TRANSPORT_REVIEW, sha256=TRANSPORT_REVIEW_SHA256),
+        stdout=dict(path=TRANSPORT_STDOUT, sha256=TRANSPORT_STDOUT_SHA256),
+        stderr=dict(path=STDERR_PATH, sha256=digest(b"")),
+        command=dict(argv=TRANSPORT_ARGV, cwd="lean", exit_code=0))
+
+
 def validate_basis_record(root, binding, revision, archive, *, projection=None, raw_container=False, lean435=False):
     projection = compare_protected_projection if projection is None else projection
     exact_keys(binding, {"format", "version", "baseline", "extractor", "source_revision_sha256",
@@ -252,6 +264,17 @@ def validate_basis_record(root, binding, revision, archive, *, projection=None, 
     require_fields(binding["baseline"], dict(path=BASELINE_PATH, sha256=BASELINE_SHA256), "immutable baseline")
     require_fields(binding["extractor"], dict(path=EXTRACTOR_PATH, sha256=EXTRACTOR_SHA256), "fixed extractor")
     require(binding["source_revision_sha256"] == revision["sha256"], "stale continuity extraction")
+    # Check proof identities before decoding and comparing the expression snapshots.
+    require(type(binding["transport"]) is dict
+            and type(binding["transport"].get("command")) is dict
+            and type(binding["transport"]["command"].get("exit_code")) is int,
+            "invalid transport exit code type")
+    require_fields(binding["transport"], basis_transport_record(), "fixed checked basis transport")
+    for path, sha in ((TRANSPORT_SOURCE, TRANSPORT_SHA256), (TRANSPORT_REVIEW, TRANSPORT_REVIEW_SHA256),
+                      (TRANSPORT_STDOUT, TRANSPORT_STDOUT_SHA256), (QIRF_SEMANTICS, QIRF_SEMANTICS_SHA256)):
+        checked_file(root, path, sha)
+    require(revision["files"].get(TRANSPORT_SOURCE) == TRANSPORT_SHA256,
+            "transport proof missing from current source closure")
     expected = baseline(root, archive, lean435=lean435)
     if raw_container:
         # Only validate_raw enables this; identity/Basis retain their gzip checks.
@@ -270,21 +293,6 @@ def validate_basis_record(root, binding, revision, archive, *, projection=None, 
             and type(binding["command"].get("exit_code")) is int,
             "invalid extraction exit code type")
     require_fields(binding["command"], dict(argv=ARGV, cwd="lean", exit_code=0), "fixed extraction command")
-    require(type(binding["transport"]) is dict
-            and type(binding["transport"].get("command")) is dict
-            and type(binding["transport"]["command"].get("exit_code")) is int,
-            "invalid transport exit code type")
-    require_fields(binding["transport"], dict(
-        source=dict(path=TRANSPORT_SOURCE, sha256=TRANSPORT_SHA256),
-        review=dict(path=TRANSPORT_REVIEW, sha256=TRANSPORT_REVIEW_SHA256),
-        stdout=dict(path=TRANSPORT_STDOUT, sha256=TRANSPORT_STDOUT_SHA256),
-        stderr=dict(path=STDERR_PATH, sha256=digest(b"")),
-        command=dict(argv=TRANSPORT_ARGV, cwd="lean", exit_code=0)), "fixed checked basis transport")
-    for path, sha in ((TRANSPORT_SOURCE, TRANSPORT_SHA256), (TRANSPORT_REVIEW, TRANSPORT_REVIEW_SHA256),
-                      (TRANSPORT_STDOUT, TRANSPORT_STDOUT_SHA256), (QIRF_SEMANTICS, QIRF_SEMANTICS_SHA256)):
-        checked_file(root, path, sha)
-    require(revision["files"].get(TRANSPORT_SOURCE) == TRANSPORT_SHA256,
-            "transport proof missing from current source closure")
     return expected
 
 
@@ -352,7 +360,9 @@ RAW_REVIEW_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{RAW_REV
 RAW_STDOUT = f"{FIXTURE}/raw-transport.stdout.txt"
 RAW_STDOUT_SHA256 = "3d8928a7f0b9ddf58e67687be42e25f21e407503968fb35090a6946e4c1107e4"
 RAW_SOURCES = {
-    "lean/Qleisli/RawRepresentationTransport.lean": "e1c5e8c3ca71732ba3dc3bca97f2b869dfabdd0c6e401367aecfc67f1738629a",
+    "lean/Qleisli/HistoricalBasis.lean": "59d0e7c16c5d0a9d03bee464557e6983eb2a94bb30fdd496114e228187486687",
+    "lean/Qleisli/HistoricalDenotation.lean": "e58527bf80f34c759c2deaa540012061ac0aa6750c29b1449b09669659f75573",
+    "lean/Qleisli/RawRepresentationTransport.lean": "dd6058a6839ee50632650ca927df6cddbe8dbea78d10c0cdfe3e55d636d3b262",
     "lean/Qleisli/Semantics/RawLegacy/Raw.lean": "f3b619f251d22725772affb0a225ca2b7acf2dda0cb53a635a8e227d06769e17",
     "lean/Qleisli/Semantics/RawLegacy/RawTrace.lean": "4c5263502ef1cf7194942501767a8165a6b147c1d2705eda596dbc48d3dc1e4b",
     "lean/Qleisli/Semantics/RawLegacy/Observation.lean": "6eb819974ade42498ca64347e86df9d0f7e07c9380e708d1a5df1d7f13777873",
@@ -446,8 +456,15 @@ def compare_raw_projection(output, reviewed):
     return dict(independent_meaning_declarations=len(protected), protected_bindings=len(bindings))
 
 
+def recovered_basis_record():
+    empty = dict(path=STDERR_PATH, sha256=digest(b""))
+    return dict(review=dict(path=DENOTATION_REVIEW, sha256=DENOTATION_REVIEW_SHA256),
+                stdout=empty, stderr=empty.copy(),
+                command=dict(argv=DENOTATION_ARGV, cwd="lean", exit_code=0))
+
+
 def raw_transport_record():
-    return dict(sources=RAW_SOURCES, review=dict(path=RAW_REVIEW, sha256=RAW_REVIEW_SHA256),
+    return dict(sources=RAW_SOURCES.copy(), recovered_basis=recovered_basis_record(), review=dict(path=RAW_REVIEW, sha256=RAW_REVIEW_SHA256),
                 stdout=dict(path=RAW_STDOUT, sha256=RAW_STDOUT_SHA256),
                 stderr=dict(path=STDERR_PATH, sha256=digest(b"")),
                 command=dict(argv=RAW_REVIEW_ARGV, cwd="lean", exit_code=0))
@@ -496,17 +513,21 @@ def validate_raw(root, binding, revision, archive):
     require_fields(adapted["command"], dict(argv=argv, cwd="lean", exit_code=0), "fixed Raw extraction command")
     adapted.update(format=BASIS_FORMAT, extractor=dict(path=EXTRACTOR_PATH, sha256=EXTRACTOR_SHA256),
                    command=dict(argv=ARGV, cwd="lean", exit_code=0))
-    expected = validate_basis_record(root, adapted, revision, archive, projection=compare_raw_projection,
-                                     raw_container=True, lean435=lean435)
     require_fields(raw_transport, raw_transport_record(), "fixed checked Raw transport")
     require(type(raw_transport["command"]["exit_code"]) is int, "invalid Raw transport exit code type")
+    require(type(raw_transport["recovered_basis"]["command"]["exit_code"]) is int,
+            "invalid denotation review exit code type")
+    retired = {"lean/Qleisli/FiniteBasisTransport.lean", "lean/Qleisli/HistoricalBasisReview.lean"}
+    require(retired.isdisjoint(revision["files"]), "retired basis proof in current source closure")
+    checked_file(root, DENOTATION_REVIEW, DENOTATION_REVIEW_SHA256)
     for path, sha in RAW_SOURCES.items():
         checked_file(root, path, sha)
         require(revision["files"].get(path) == sha, "Raw transport proof missing from current source closure")
     for path, sha in ((extractor["path"], extractor["sha256"]), (RAW_REVIEW, RAW_REVIEW_SHA256),
                       (RAW_STDOUT, RAW_STDOUT_SHA256)):
         checked_file(root, path, sha)
-    return expected
+    return validate_basis_record(root, adapted, revision, archive, projection=compare_raw_projection,
+                                  raw_container=True, lean435=lean435)
 
 
 def replay_raw(root, binding, revision, archive):
@@ -514,6 +535,7 @@ def replay_raw(root, binding, revision, archive):
     replay_transport(root)
     _, extraction_argv = raw_extraction(binding["format"])
     for argv, expected_stdout, label in (
+        (DENOTATION_ARGV, b"", "recovered basis denotation review"),
         (RAW_REVIEW_ARGV, checked_file(root, RAW_STDOUT, RAW_STDOUT_SHA256), "Raw typed transport review"),
         (extraction_argv, raw_snapshot(root, binding["stdout"]), "Raw extraction"),
     ):

@@ -760,7 +760,13 @@ class CheckedRawTransportProfile(unittest.TestCase):
             command=dict(argv=c.RAW_ARGV, cwd="lean", exit_code=0),
             stdout=dict(path=c.CURRENT_PATH, compression="gzip", sha256=c.digest(self.compressed),
                         uncompressed_sha256=c.digest(self.output)),
-            raw_transport=dict(sources=c.RAW_SOURCES,
+            transport=c.basis_transport_record(),
+            raw_transport=dict(sources=c.RAW_SOURCES.copy(),
+                recovered_basis=dict(
+                    review=dict(path=c.DENOTATION_REVIEW, sha256=c.DENOTATION_REVIEW_SHA256),
+                    command=dict(argv=c.DENOTATION_ARGV, cwd="lean", exit_code=0),
+                    stdout=dict(path=c.STDERR_PATH, sha256=c.digest(b"")),
+                    stderr=dict(path=c.STDERR_PATH, sha256=c.digest(b""))),
                 review=dict(path=c.RAW_REVIEW, sha256=c.RAW_REVIEW_SHA256),
                 stdout=dict(path=c.RAW_STDOUT, sha256=c.RAW_STDOUT_SHA256),
                 stderr=dict(path=c.STDERR_PATH, sha256=c.digest(b"")),
@@ -849,6 +855,12 @@ class CheckedRawTransportProfile(unittest.TestCase):
         mutations = (
             lambda b: b.pop("raw_transport"),
             lambda b: b["raw_transport"].update(sources={}),
+            lambda b: b["raw_transport"].pop("recovered_basis"),
+            lambda b: b["raw_transport"]["recovered_basis"]["command"].update(exit_code=False),
+            lambda b: b["raw_transport"]["recovered_basis"]["command"].update(argv=checker.continuity.RAW_REVIEW_ARGV),
+            lambda b: b["raw_transport"]["recovered_basis"]["review"].update(sha256="0" * 64),
+            lambda b: b["transport"].update(review=b["raw_transport"]["review"]),
+            lambda b: b.pop("transport"),
             lambda b: b["raw_transport"]["command"].update(exit_code=False),
             lambda b: b["raw_transport"].update(review={}),
             lambda b: b["extractor"].update(sha256="0" * 64),
@@ -866,16 +878,35 @@ class CheckedRawTransportProfile(unittest.TestCase):
         with self.assertRaisesRegex(PacketError, "source closure"):
             self.validate()
 
+    def test_no_missing_or_substituted_successor_or_retired_source(self):
+        c = checker.continuity
+        files = self.revision["files"]
+        for name in (*c.RAW_SOURCES, c.TRANSPORT_SOURCE):
+            digest = files.pop(name)
+            with self.subTest(missing=name), self.assertRaisesRegex(PacketError, "source closure"):
+                self.validate()
+            files[name] = "1" * 64
+            with self.subTest(mismatch=name), self.assertRaisesRegex(PacketError, "source closure"):
+                self.validate()
+            files[name] = digest
+        for name in ("lean/Qleisli/FiniteBasisTransport.lean", "lean/Qleisli/HistoricalBasisReview.lean"):
+            files[name] = "2" * 64
+            with self.subTest(retired=name), self.assertRaisesRegex(PacketError, "retired basis proof"):
+                self.validate()
+            del files[name]
+
     def test_live_review_and_extraction_both_required(self):
         c = checker.continuity
         read = checker.read_file
         def contents(root, name):
             return self.compressed if name == self.binding["stdout"]["path"] else read(root, name)
-        outputs = {tuple(c.TRANSPORT_ARGV): read(ROOT, c.TRANSPORT_STDOUT),
+        outputs = {tuple(c.TRANSPORT_ARGV): read(ROOT, c.TRANSPORT_STDOUT), tuple(c.DENOTATION_ARGV): b"",
                    tuple(c.RAW_REVIEW_ARGV): read(ROOT, c.RAW_STDOUT), tuple(c.RAW_ARGV): self.output}
-        for fail in (None, "typed", "extraction", "warning", "exit"):
+        for fail in (None, "typed", "denotation", "extraction", "warning", "exit"):
             def run(argv, **kwargs):
                 output = outputs[tuple(argv)]
+                if fail == "denotation" and argv == c.DENOTATION_ARGV:
+                    output += b"unchecked"
                 if fail == "typed" and argv == c.RAW_REVIEW_ARGV:
                     output += b"forged"
                 if fail == "extraction" and argv == c.RAW_ARGV:
@@ -888,7 +919,7 @@ class CheckedRawTransportProfile(unittest.TestCase):
                 if fail is None:
                     c.replay(ROOT, self.binding, self.revision, {})
                     self.assertEqual([call.args[0] for call in commands.call_args_list],
-                                     [c.TRANSPORT_ARGV, c.RAW_REVIEW_ARGV, c.RAW_ARGV])
+                                     [c.TRANSPORT_ARGV, c.DENOTATION_ARGV, c.RAW_REVIEW_ARGV, c.RAW_ARGV])
                 else:
                     with self.assertRaises(PacketError):
                         c.replay(ROOT, self.binding, self.revision, {})
