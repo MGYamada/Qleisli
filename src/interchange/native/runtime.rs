@@ -211,7 +211,23 @@ fn invoke_mode(
     invocation: Invocation<'_>,
     limits: TransportLimits,
 ) -> AdmissionResult<Decision> {
-    invoke_mode_reply(executable, packet, mode, invocation, limits)?.map_err(
+    // Only the outer error describes a failed exchange. A bound rejection
+    // carrying the same "format" code still describes the caller's input.
+    let reply =
+        invoke_mode_reply(executable, packet, mode, invocation, limits).map_err(|mut error| {
+            if error.code == "format" {
+                error.code = "io";
+            }
+            error
+        });
+    match &reply {
+        Err(error) => crate::interchange::process::record_failure(executable, error),
+        Ok(Err(rejection)) => {
+            crate::interchange::process::record_failure(executable, &rejection.diagnostic)
+        }
+        Ok(Ok(_)) => {}
+    }
+    reply?.map_err(
         |Rejection {
              code, diagnostic, ..
          }| match code {
@@ -493,7 +509,7 @@ mod tests {
             ("large-output", "limit"),
             ("sleep", "limit"),
             ("inherited-pipe", "limit"),
-            ("empty", "format"),
+            ("empty", "io"),
         ] {
             let executable = directory.join(case);
             symlink(&fixture, &executable).unwrap();
@@ -525,7 +541,7 @@ mod tests {
             invoke(&legacy_checker, vec![0; 64], false, Duration::from_secs(2)).unwrap_err();
         assert!(matches!(&failure, AdmissionFailure::Infrastructure(_)));
         let error = failure.into_diagnostic();
-        assert_eq!(error.code, "format");
+        assert_eq!(error.code, "io");
         assert!(error.message.contains("request identity"));
         let unavailable = invoke(
             &directory.join("absent"),

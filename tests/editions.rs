@@ -11,6 +11,30 @@ use std::{collections::BTreeMap, fs, process::Command};
 const SOURCE: &str = "observe fn main() -> Bit { 1 }";
 
 #[test]
+fn deeply_nested_dotted_manifest_keys_fail_with_a_project_diagnostic() {
+    let root = SourceRoot::new(SOURCE);
+    let key = vec!["a"; 79].join(".");
+    let value = (0..79).fold("1".to_owned(), |value, _| format!("{{{key}={value}}}"));
+    let source = format!("schema-version=2\nx={value}\n[qrate]\nedition='2026'\n");
+    assert!(source.len() < 65_536);
+    // Isolate the CLI so a stack overflow regression cannot abort this suite.
+    for name in ["Qargo.toml", "Qlirgo.toml"] {
+        root.write(name, &source);
+        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("check")
+            .arg(&root.0)
+            .arg("--format=json")
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{output:?}");
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains(r#""code":"project""#), "{text}");
+        assert!(text.contains("manifest nesting limit"), "{text}");
+        assert!(text.contains(name), "{text}");
+    }
+}
+
+#[test]
 fn canonical_and_legacy_manifest_selection_agree_across_entry_points() {
     use qleisli::frontend::project::QrateSource;
 

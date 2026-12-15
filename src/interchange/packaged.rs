@@ -3,7 +3,6 @@
 
 use super::{Error, Result};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const DIGEST: Option<&str> = option_env!("QLEISLI_BUILTIN_KERNEL_SHA256");
 
@@ -24,7 +23,7 @@ pub(super) fn select(explicit: Option<&Path>) -> Result<Option<PathBuf>> {
     Ok(Some(binding(digest)?.path.clone()))
 }
 
-pub(super) fn prepare_spawn(executable: &Path, command: &mut Command) -> Result<()> {
+pub(super) fn prepare_spawn(executable: &Path) -> Result<()> {
     let Some(digest) = bound_digest() else {
         return Ok(());
     };
@@ -34,12 +33,6 @@ pub(super) fn prepare_spawn(executable: &Path, command: &mut Command) -> Result<
             "kernel",
             "this installation can start only its bundled Lean checker",
         ));
-    }
-    for (key, _) in std::env::vars_os() {
-        let name = key.as_encoded_bytes();
-        if name.starts_with(b"DYLD_") || name.starts_with(b"LD_") {
-            command.env_remove(key);
-        }
     }
     binding.recheck()
 }

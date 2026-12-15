@@ -4,10 +4,12 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
+import cmath
 from dataclasses import replace
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 from current_source_fixtures import current_source_fixture
@@ -20,6 +22,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 from qleisli import Client, QleisliError
+from test_review_v024 import decode, simulate
 
 FIXTURES = ROOT / "tests/fixtures/interop"
 BINARY = ROOT / "target/debug/qleisli"
@@ -108,6 +111,33 @@ class PublicNative(unittest.TestCase):
             source = (FIXTURES / f"{name}.qasm").read_bytes()
             self.assertEqual(self.cli("run", "qasm", data=source),
                              self.cli("run", "qasm", data=source, kernel=KERNEL))
+
+    def test_three_bit_phase_estimation_export(self):
+        project = ROOT / "examples/phase_estimation"
+        flags = ("--expect-edition=2026",)
+        reference = self.cli("run", "qli", project, extra=flags)["result"]["distribution"]
+        self.assertEqual(reference, [{"bits": [True, False, False, True], "probability": 1}])
+        text = self.cli("emit-qasm", "qli", project, extra=flags)["result"]["text"]
+        width, gates, axes = decode(text)
+        self.assertEqual(axes, [1, 3, 4, 0])
+        self.assertEqual(text.splitlines()[-4:],
+                         [f"c[{i}] = measure q[{axis}];" for i, axis in enumerate(axes)])
+
+        # Check all complex amplitudes directly from the emitted gates. Before
+        # the inverse QFT, controlled powers of T give omega^x / sqrt(8).
+        start = gates.index(("swap", [axes[0], axes[2]]))
+        before = simulate(width, gates[:start])
+        after = simulate(width, gates)
+        expected = [0j] * (1 << width)
+        for x in range(8):
+            row = (1 << axes[3]) | sum(((x >> i) & 1) << axes[i] for i in range(3))
+            expected[row] = cmath.exp(1j * math.pi * x / 4) / math.sqrt(8)
+        output = sum(bit << axis for bit, axis in zip(reference[0]["bits"], axes))
+        for row, amplitude in enumerate(expected):
+            self.assertLess(abs(before[row] - amplitude), 2e-12)
+            self.assertLess(abs(after[row] - int(row == output)), 2e-12)
+        imported = self.cli("run", "qasm", data=text.encode())["result"]["distribution"]
+        self.assertEqual(imported, reference)
 
     def test_qirf_emission_keeps_the_exact_checked_snapshot(self):
         for version in (1, 2):

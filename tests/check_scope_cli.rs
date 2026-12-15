@@ -290,11 +290,8 @@ fn artifact_success_distinguishes_absent_matching_and_wrong_requests() {
 fn forwarding_checker(root: &SourceRoot, name: &std::ffi::OsStr) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = root.0.join(name);
-    std::fs::write(
-        &path,
-        "#!/bin/sh\nexec \"$QLEISLI_TEST_FORWARD_KERNEL\" \"$@\"\n",
-    )
-    .unwrap();
+    std::os::unix::fs::symlink(checker(), root.0.join("real-kernel")).unwrap();
+    std::fs::write(&path, "#!/bin/sh\nexec \"${0%/*}/real-kernel\" \"$@\"\n").unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
     path
 }
@@ -317,7 +314,6 @@ fn json_names_the_canonical_invoked_checker_and_escapes_its_path() {
         .arg(&root.0)
         .arg(format!("--lean-kernel={}", alias.display()))
         .arg("--format=json")
-        .env("QLEISLI_TEST_FORWARD_KERNEL", checker())
         .output()
         .unwrap();
     let json = success(output);
@@ -337,7 +333,6 @@ fn json_names_the_canonical_invoked_checker_and_escapes_its_path() {
             .arg("check")
             .arg(&root.0)
             .arg(format!("--lean-kernel={}", alias.display()))
-            .env("QLEISLI_TEST_FORWARD_KERNEL", checker())
             .output()
             .unwrap(),
     );
@@ -370,8 +365,7 @@ fn non_utf8_checker_refuses_json_before_artifact_creation() {
             .arg("--format=json")
             // The environment selection retains OS bytes; CLI flag values
             // deliberately keep their existing UTF-8 grammar.
-            .env("QLEISLI_KERNEL", &wrapper)
-            .env("QLEISLI_TEST_FORWARD_KERNEL", checker());
+            .env("QLEISLI_KERNEL", &wrapper);
         if command == "emit-ir" {
             process.arg(format!("--output={}", emitted.display()));
         }
