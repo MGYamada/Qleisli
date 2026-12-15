@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 from check_verification_inventory import ROOT, check
+from run_kernel_tests import require_passed
 from check_input_corpus import current_project as current_corpus_project
 
 FIXTURES = ROOT/'tests/fixtures/verification_v022'
@@ -52,6 +53,8 @@ def invoke(args, expected=0, timeout=60, env=None):
         stdout,stderr=out.read(1_048_577),err.read(1_048_577)
     if len(stdout)>1_048_576 or len(stderr)>1_048_576: raise ValueError('process output limit exceeded')
     if result.returncode!=expected: raise ValueError(f'process exit {result.returncode}, expected {expected}: {stderr.decode(errors="replace")} {stdout.decode(errors="replace")}')
+    if command[:2] == ['cargo', 'test'] and expected == 0:
+        require_passed(stdout.decode().splitlines(), command)
     return stdout.decode(),stderr.decode()
 
 

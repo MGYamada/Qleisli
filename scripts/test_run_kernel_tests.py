@@ -10,8 +10,58 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+class SelectedTestGateTests(unittest.TestCase):
+    zero = "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 3 filtered out;"
+    one = "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out;"
+
+    def test_hosted_filter_must_report_a_pass(self):
+        wrapper = ROOT / "scripts/run_selected_tests.py"
+        self.assertIn("python3 scripts/run_selected_tests.py cargo +1.85.0 test --locked --lib source_file::tests",
+                      (ROOT / ".github/workflows/ci.yml").read_text())
+        for stdout, status, expected in [(self.zero, 0, 1), ("", 0, 1), (self.one, 7, 7),
+                                          (self.zero + "\n" + self.one, 0, 0)]:
+            with self.subTest(stdout=stdout, status=status):
+                program = "import sys; print(sys.argv[1]); sys.exit(int(sys.argv[2]))"
+                result = subprocess.run([sys.executable, wrapper, sys.executable, "-c", program,
+                                         stdout, str(status), "missing_filter"],
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, expected, result)
+                if expected == 1:
+                    self.assertIn("no Rust tests passed", result.stderr)
+
+    def test_dedicated_fourier_schedule_rejects_empty_filter(self):
+        from test_hierarchical_fourier_base import reconstruct
+
+        def empty(command, **kwargs):
+            self.assertIn("reconstruct_bound_hadamard_requests", command)
+            return subprocess.CompletedProcess(command, 0, self.zero, "")
+
+        with patch("run_kernel_tests.subprocess.run", side_effect=empty):
+            with self.assertRaisesRegex(ValueError, "no Rust tests passed"):
+                reconstruct({}, [], [])
+
+    def test_tooling_phase_has_an_exact_frozen_nonempty_selection(self):
+        import check_tooling_phase as tooling
+
+        self.assertIn('python3 scripts/check_tooling_phase.py --commit "$head"',
+                      (ROOT / "scripts/validate_local.sh").read_text())
+
+        def empty(command, *, cwd, **kwargs):
+            self.assertEqual(command, ["cargo", "test", "--frozen", "--lib", tooling.PHASE_TEST,
+                                       "--", "--exact"])
+            self.assertEqual((cwd / "tests/fixtures").resolve(), ROOT / "tests/fixtures")
+            return subprocess.CompletedProcess(command, 0, self.zero, "")
+
+        with patch.object(tooling, "support_files", return_value=({}, {})), \
+             patch.object(tooling, "extract_checked", side_effect=lambda files, path: path.mkdir()), \
+             patch("run_kernel_tests.subprocess.run", side_effect=empty):
+            with self.assertRaisesRegex(ValueError, "no Rust tests passed"):
+                tooling.check(ROOT, "a" * 40)
 
 
 class NativeTestGateTests(unittest.TestCase):

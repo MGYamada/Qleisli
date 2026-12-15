@@ -10,7 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
+from run_kernel_tests import run_selected
 import tempfile
 
 from probe_hierarchical_qft_cost import artifact as lean_artifact, array
@@ -122,7 +122,7 @@ def reconstruct(cases, leaf_rows, commands):
         env['QLEISLI_HADAMARD_FIXTURES'] = str(directory)
         env['QLEISLI_HIERARCHY_KERNEL'] = str(ROOT/'lean-kernel/.lake/build/bin/qleisli-kernel')
         command = ['cargo', 'test', '--test', 'qft_hierarchy', 'reconstruct_bound_hadamard_requests', '--', '--ignored', '--nocapture']
-        result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        result = run_selected(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         commands.append(dict(argv=command, exit_code=result.returncode, stdout=result.stdout, stderr=result.stderr))
     return result
 

@@ -164,8 +164,8 @@ struct Decision {
 /// ```
 /// ```compile_fail
 /// use qleisli::interchange::engineering_pure::EngineeringPureReport;
-/// fn deserialize_success() -> EngineeringPureReport {
-///     EngineeringPureReport { exact_work: 0 }
+/// fn rewrite_work(original: EngineeringPureReport) -> EngineeringPureReport {
+///     EngineeringPureReport { exact_work: 0, ..original }
 /// }
 /// ```
 #[derive(Debug)]

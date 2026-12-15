@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 import struct
-import subprocess
+from run_kernel_tests import run_selected
 from native_packet import run_verification, envelope, parse_reply
 import tempfile
 import tomllib
@@ -161,7 +161,7 @@ def test_source_connection(kernel):
             (directory/f'{name}.request.json').write_text(json.dumps(request))
         (directory/'cases.txt').write_text(''.join(f'{name}|{expected}\n' for name,(_,_,expected) in rows.items()))
         command=['cargo','test','--test','sized_corpus','check_source_instrument_contracts','--','--ignored','--nocapture']
-        run=subprocess.run(command,cwd=ROOT,env=os.environ | {'QLEISLI_HIERARCHY_KERNEL':str(kernel),
+        run=run_selected(command,cwd=ROOT,env=os.environ | {'QLEISLI_HIERARCHY_KERNEL':str(kernel),
             'QLEISLI_SIZED_INSTRUMENT':str(directory)},text=True,capture_output=True,timeout=120)
         assert run.returncode == 0,run.stdout+run.stderr
     semantics={name:probes(proposals[name],n,m,1,3,kind) for name,n,m,kind in [
@@ -184,7 +184,7 @@ def main():
     budget=test_shared_decoder_allowance(args.record)
     source_connection=test_source_connection(kernel)
     command=['cargo','test','--test','hierarchical_host','instrument','--','--include-ignored','--nocapture']
-    run=subprocess.run(command,cwd=ROOT,env=os.environ | {'QLEISLI_HIERARCHY_KERNEL':str(kernel)},
+    run=run_selected(command,cwd=ROOT,env=os.environ | {'QLEISLI_HIERARCHY_KERNEL':str(kernel)},
                        text=True,capture_output=True,timeout=120)
     assert run.returncode == 0,run.stdout+run.stderr
     report=dict(format='qleisli.instrument-host-validation',version=1,status='passed',

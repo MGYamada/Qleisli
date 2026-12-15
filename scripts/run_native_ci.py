@@ -7,6 +7,7 @@ can authorize a task skip. Each task keeps its own log and record directory.
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 import hashlib
 import json
 import os
@@ -18,7 +19,9 @@ import time
 import native_harness
 import native_driver_bundle
 from ci_runtime import (LEAN_TOOLCHAIN, RUST_TOOLCHAIN, execution_environment,
-                        launch_command, record_command, run_task)
+                        is_cargo_test, launch_command, record_command, run_task as run_ci_task)
+
+run_task = partial(run_ci_task, require_rust_tests=True)
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / ".github/ci/native-comparisons.json"
@@ -110,6 +113,10 @@ def verify_coverage(report: dict, tasks: list[dict], binding: dict, manifest_has
             command = record_command(template, Path(result["log"]).parent)
             if observed.get("command") != command or observed.get("executed_command") != launch_command(command) or observed.get("exit_code") != 0:
                 raise ValueError(f"wrong or failed comparison command: {task['id']}")
+            if is_cargo_test(launch_command(command)):
+                count = observed.get("tests_passed")
+                if type(count) is not int or count <= 0:
+                    raise ValueError(f"missing positive test count: {task['id']}")
 
 
 def canonical_task_environment(task: dict, root: Path) -> dict:

@@ -77,8 +77,8 @@ impl PureBoundary {
 ///
 /// ```compile_fail
 /// use qleisli::interchange::pure_leaf::{CheckedPureLeaf, PureBoundary};
-/// fn bypass(boundary: PureBoundary) -> CheckedPureLeaf {
-///     CheckedPureLeaf { boundary }
+/// fn bypass(original: CheckedPureLeaf, boundary: PureBoundary) -> CheckedPureLeaf {
+///     CheckedPureLeaf { boundary, ..original }
 /// }
 /// ```
 #[derive(Debug)]

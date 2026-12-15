@@ -19,8 +19,14 @@ bytes and bundled std without a second compiler source tree. It derives the
 version and exact registry dependency constraints from the compiler manifest
 and preserves all dependency pins when renaming the local package in the
 lock. The package has one library target. It ships no CLI, kernel, compiler
-build script or native library. Qleisli's root Rust tests exercise the shared
-implementation with the repository's test fixtures.
+build script or native library. The compiler's Rust tests select GMP.
+In local `rust` and `full` validation, `scripts/check_tooling_phase.py`
+stages the support sources from the exact commit and explicitly selects
+the library test harness. It requires the GMP-free structural phase conversion
+test to run and pass, including its zero wide-work charge. The test uses
+the shared amplitude conversion as a reference. It checks argument handling
+and accounting. Repository fixture files are available for compilation in
+this temporary tree only.
 
 The source record in the `.crate` contains the selected commit, tree and hash
 inventory of the inputs. The verifier reconstructs those inputs directly

@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 import time
 
+from run_kernel_tests import require_passed
+
 RUST_TOOLCHAIN = "1.99.1"
 LEAN_TOOLCHAIN = "leanprover/lean4:v4.35.0"
 
@@ -47,11 +49,16 @@ def launch_command(command: list[str]) -> list[str]:
     return command
 
 
+def is_cargo_test(executed: list[str]) -> bool:
+    return Path(executed[0]).name == "cargo" and executed[1:2] == ["test"]
+
+
 def record_command(template: list[str], directory: Path) -> list[str]:
     return [arg.replace("{record}", str(directory / "record.json")) for arg in template]
 
 
-def run_task(task: dict, root: Path, directory: Path, timeout: float, environment: dict) -> dict:
+def run_task(task: dict, root: Path, directory: Path, timeout: float, environment: dict, *,
+             require_rust_tests: bool = False) -> dict:
     directory.mkdir()
     started = time.monotonic()
     results = [dict(command=record_command(template, directory), status="not-run",
@@ -69,6 +76,7 @@ def run_task(task: dict, root: Path, directory: Path, timeout: float, environmen
                 executed = launch_command(command)
                 log.write(json.dumps(dict(command=command, executed_command=executed)) + "\n")
                 log.flush()
+                start_of_output = log.tell()
                 before = time.monotonic()
                 result = results[number] = dict(command=command, executed_command=executed, status="failed")
                 with subprocess.Popen(executed, cwd=root, env=task_environment,
@@ -90,10 +98,16 @@ def run_task(task: dict, root: Path, directory: Path, timeout: float, environmen
                         except ProcessLookupError:
                             pass
                         process.wait()
-                result.update(exit_code=code, seconds=time.monotonic() - before,
-                              status="passed" if code == 0 else "failed")
+                result.update(exit_code=code, seconds=time.monotonic() - before)
                 if code != 0:
                     raise ValueError(f"command exited {code}")
+                if require_rust_tests and is_cargo_test(executed):
+                    # Each task has one log. An earlier command's successful
+                    # summary cannot discharge the next selection.
+                    with log_path.open(errors="replace") as output:
+                        output.seek(start_of_output)
+                        result["tests_passed"] = require_passed(output, command)
+                result["status"] = "passed"
         return dict(id=task["id"], status="passed", commands=results,
                     seconds=time.monotonic() - started, log=str(log_path))
     except (OSError, ValueError, TimeoutError) as failure:

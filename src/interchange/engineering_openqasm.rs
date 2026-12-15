@@ -119,7 +119,9 @@ struct Decision {
 /// ```
 /// ```compile_fail
 /// use qleisli::interchange::engineering_openqasm::EngineeringOpenQasmReport;
-/// fn deserialize_success() -> EngineeringOpenQasmReport { EngineeringOpenQasmReport { exact_work: 0 } }
+/// fn rewrite_work(original: EngineeringOpenQasmReport) -> EngineeringOpenQasmReport {
+///     EngineeringOpenQasmReport { exact_work: 0, ..original }
+/// }
 /// ```
 #[derive(Debug)]
 pub struct EngineeringOpenQasmReport {

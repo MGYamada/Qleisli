@@ -44,6 +44,9 @@ development milestones from the scope of their evidence.
   Correct the Lean replay label and the CI descriptions of archives, native
   comparisons, evaluator tests and historical editions (#1176, #1177,
   #1189, #1190, #1198).
+- Reject empty Rust test selections, run the structural phase test in the
+  GMP-free tooling build and check field privacy with complete struct updates
+  (#1178, #1179, #1180).
 - Check retained Pages manifests against registered digests and require
   an approved GMP review after digest refreshes. Build GMP and the paired
   tools with explicit inputs. Compare the locked dependency graphs in CI
