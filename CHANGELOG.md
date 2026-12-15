@@ -25,6 +25,10 @@ development milestones from the scope of their evidence.
   native requests and all eight outcomes with and without the final
   axis reversal (#1109).
 
+- Authenticate v0.3.3 acquisition inputs for candidate, public and
+  companion trials. Check issued records separately from trial inputs
+  and keep the historical v0.3.2 signature namespace (#858, #700).
+
 - Exercise static GMP relinking on all three 0.3.3 hosts with separate
   commit and tree checks. Preserve the fixed 0.3.2 replay (#823, #860).
 
