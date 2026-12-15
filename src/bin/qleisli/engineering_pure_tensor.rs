@@ -34,7 +34,7 @@ fn json_report(report: &EngineeringPureTensorReport) -> Result<String, Error> {
             "\"composition\":{},\"error_category\":{},\"epsilon\":{},\"component_epsilons\":[{},{}],",
             "\"identity_algorithm\":\"sha256\",\"actual_artifact_sha256\":{},\"ideal_artifact_sha256\":{},",
             "\"component_artifact_sha256\":[{{\"actual\":{},\"ideal\":{}}},{{\"actual\":{},\"ideal\":{}}}],",
-            "\"request_sha256\":{},\"checker_path\":{},\"checker_identity\":\"unpinned\",\"native_exact_work\":{},",
+            "\"request_sha256\":{},\"checker_path\":{},\"checker_identity\":\"{}\",\"native_exact_work\":{},",
             "\"native_check_scope\":\"six-original-pure-artifacts-ordered-tensor-equations-and-additive-component-bounds\",",
             "\"source_preservation_verified\":false,\"exact_source_correspondence_verified\":false,",
             "\"phase_agreement_verified\":false,\"control_access_verified\":false,\"inverse_access_verified\":false,",
@@ -60,6 +60,7 @@ fn json_report(report: &EngineeringPureTensorReport) -> Result<String, Error> {
         quoted(&digests[5]),
         quoted(&super::digest::sha256(report.request_bytes())),
         quoted(checker),
+        super::check_report::checker_identity(report.checker()),
         report.exact_work()
     ))
 }
@@ -102,7 +103,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
                 let right = report.request().right().epsilon();
                 let digests = report.artifacts().map(super::digest::sha256);
                 let text = format!(
-                    "engineering tensor bound checked: {} <= {}/2^{}\ncomponent budgets: {}/2^{} + {}/2^{}\nprofile: {}; {}; {}\nnative scope: six original pure artifacts, both ordered tensor equations and additive component bounds\nparent actual sha256: {}\nparent ideal sha256: {}\nleft actual sha256: {}\nleft ideal sha256: {}\nright actual sha256: {}\nright ideal sha256: {}\nrequest sha256: {}\nchecker: {} (unpinned); native work: {}\nsource correspondence, exact phase agreement, control/inverse access, cleanup, instrument bound, target realization/resource bound and constitutional PR/RS: not established\nsampling, algorithmic resolution and numerical runtime error: not claimed\n",
+                    "engineering tensor bound checked: {} <= {}/2^{}\ncomponent budgets: {}/2^{} + {}/2^{}\nprofile: {}; {}; {}\nnative scope: six original pure artifacts, both ordered tensor equations and additive component bounds\nparent actual sha256: {}\nparent ideal sha256: {}\nleft actual sha256: {}\nleft ideal sha256: {}\nright actual sha256: {}\nright ideal sha256: {}\nrequest sha256: {}\nchecker: {} ({}); native work: {}\nsource correspondence, exact phase agreement, control/inverse access, cleanup, instrument bound, target realization/resource bound and constitutional PR/RS: not established\nsampling, algorithmic resolution and numerical runtime error: not claimed\n",
                     report.metric(),
                     bound.numerator(),
                     bound.denominator_bits(),
@@ -121,6 +122,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
                     digests[5],
                     super::digest::sha256(report.request_bytes()),
                     checker_text(report.checker()),
+                    super::check_report::checker_identity(report.checker()),
                     report.exact_work()
                 );
                 super::write_stdout(text.as_bytes(), "engineering tensor result")

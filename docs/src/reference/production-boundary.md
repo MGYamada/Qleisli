@@ -1759,7 +1759,7 @@ The `result` of a whole-project source check has these fields:
 | Field | Meaning |
 | --- | --- |
 | `checker_paths` | The distinct canonical paths of the executables. The report captures them from the actual successful native invocations and does not resolve them again after checking. Several paths can occur if a selected symlink changes between invocations. |
-| `checker_identity` | `"unpinned"`: the executable was selected and invoked, but its bytes were not checked against a trusted binary identity. A canonical path is not attestation. |
+| `checker_identity` | `"package-bound-sha256-v1"` for the verified sibling checker of a paired CLI, or `"unpinned"` when the report establishes no such binding. See the selection rules below. |
 | `native_decisions.count` | Number of successful native acceptance decisions observed during this source check, including repeated decisions and decisions for partial source contracts. |
 | `native_decisions.requests_checked` | Number of those decisions with a separate native request payload checked by Lean. This counts decisions, not distinct source declarations or whole-source meanings. |
 | `native_decisions.complete` | Whether the metadata covers every successful decision and its checker path. If false, the bounded report is incomplete and its path list or counts must not be treated as exhaustive. |
@@ -1771,7 +1771,31 @@ The `result` of a whole-project source check has these fields:
 | `concrete_ir_roots.local`, `concrete_ir_roots.bundled` | Counts of the checked roots of concrete ordinary functions. The two fields separate loaded project and dependency modules from bundled library modules. |
 | `source_preservation_verified` | `false`: this command does not prove source-to-IR preservation. |
 
-Rules for reading the counts:
+#### Checker selection and report compatibility
+
+The text and JSON reports use the same identity value. A paired CLI reports
+`package-bound-sha256-v1` only when the successful decision names the same
+canonical executable as the recorded package check. That check compares the
+regular executable beside the CLI with the byte count and SHA-256 embedded in
+the CLI. The launch guard checks the file identity before spawning the
+checker. A project report requires complete decision metadata with exactly
+one distinct matching path. Rendering the report never resolves a path again.
+
+In a source build, both an explicit path and a checker selected by
+`QLEISLI_KERNEL` give `unpinned`, even if the file has the same name or
+bytes as a packaged checker. In a paired build, failure to verify the sibling
+prevents a successful check. The binding says nothing about the authenticity
+of the CLI itself, a release signature, issuer provenance, the correctness
+of the checker or the file's contents after the check.
+
+The `qleisli.result` version-1 envelope, field names and types are unchanged.
+The `v1` suffix versions the package binding independently of the envelope.
+The published Qleisli 0.3.2 CLI reports `unpinned` for both selections.
+Consumers that accept only that literal, including the 0.3.2 Python client,
+need support for `package-bound-sha256-v1` to read both forms. An unknown
+identity value grants no binding.
+
+#### Reading the counts
 
 - All loaded bundled concrete functions are checked, including unused ones.
   Their decisions and roots therefore contribute to the report.
@@ -1799,7 +1823,7 @@ Reports of the other commands:
 - On the [selected-entry route](diagnostics.md#routes), `check --entry ...`
   reports four fields beside its `verification` scope and `request_origin`:
   the singular actual `checker_path` of the selected root,
-  `checker_identity: "unpinned"`, `request_checked` and
+  `checker_identity` under the same selection rules, `request_checked` and
   `source_preservation_verified: false`. These fields describe the receipt of
   the selected root.
   They are not an aggregate of every native decision made while preparing and
@@ -1814,7 +1838,7 @@ Reports of the other commands:
   request. It does not assert an independent specification of the Meaning of
   the source. `source_meaning_verified: false` stays explicit.
 - `verify-ir` reports the singular actual `checker_path` of the checked
-  artifact, `checker_identity: "unpinned"` and `request_checked`. With
+  artifact, `checker_identity` and `request_checked`. With
   `--against`, the request result applies to that exact supplied pair of
   artifact and request.
 - `emit-ir` reports its output `path` with the checker and request metadata of

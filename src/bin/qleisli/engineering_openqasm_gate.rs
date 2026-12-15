@@ -62,7 +62,7 @@ fn json_report(report: &EngineeringOpenQasmGateReport) -> Result<String, Error> 
             "\"composition\":{},\"error_category\":{},\"epsilon\":{},{}",
             "\"identity_algorithm\":\"sha256\",\"target_artifact_sha256\":{},",
             "\"ideal_artifact_sha256\":[{}],\"request_sha256\":{},",
-            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"native_exact_work\":{},",
+            "\"checker_path\":{},\"checker_identity\":\"{}\",\"native_exact_work\":{},",
             "\"engineering_resource_model\":{},",
             "\"engineering_resource_limits\":{{\"gates\":{},\"t_gates\":{}}},",
             "\"engineering_resource_counts\":{{\"wires\":{},\"gates\":{},\"t_gates\":{}}},",
@@ -84,6 +84,7 @@ fn json_report(report: &EngineeringOpenQasmGateReport) -> Result<String, Error> 
         ideals,
         quoted(&super::digest::sha256(report.request_bytes())),
         quoted(checker),
+        super::check_report::checker_identity(report.checker()),
         report.exact_work(),
         quoted(RESOURCE_MODEL),
         limits.gates,
@@ -120,7 +121,7 @@ fn text_report(report: &EngineeringOpenQasmGateReport) -> String {
             "profile: {}; {}; {}\n{}",
             "literal resources ({}): {} wires, {} <= {} gates, {} <= {} T/TDG gates\n",
             "target sha256: {}\nideal sha256 (ordered): {}\nrequest sha256: {}\n",
-            "checker: {} (unpinned); native work: {}\n",
+            "checker: {} ({}); native work: {}\n",
             "Scope: phase-sensitive engineering comparison of ordered gate definitions and literal resources.\n",
             "Source correspondence, source capabilities and constitutional PR/RS: not established.\n"
         ),
@@ -141,6 +142,7 @@ fn text_report(report: &EngineeringOpenQasmGateReport) -> String {
         ideals,
         super::digest::sha256(report.request_bytes()),
         checker_text(report.checker()),
+        super::check_report::checker_identity(report.checker()),
         report.exact_work(),
     )
 }

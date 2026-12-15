@@ -28,6 +28,9 @@ development milestones from the scope of their evidence.
 - Expand decreasing direct Nat self-calls in ordinary quantum bodies
   without a separate recursion depth limit. Point to the outer source
   call when expansion exhausts a budget (#1200).
+- Report the verified sibling checker in paired CLI and Python check
+  results. Keep developer selections unpinned and distinguish a matching
+  package digest from issuer authentication (#1144).
 - Check the primitive catalog and live native dispatch paths (#1151,
   #1193–#1195). Include both manifest names in source fixture checks (#1197).
   Require matching GitHub timestamps for owner decisions (#1152) and fail

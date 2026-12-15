@@ -5,8 +5,33 @@ use std::path::{Path, PathBuf};
 
 use qleisli::frontend::compile::ProjectCheckReport;
 use qleisli::frontend::diagnostic::Diagnostic;
+use qleisli::interchange::native::NativeDecisionSummary;
+use qleisli::interchange::verified_package_checker;
 
 use super::json::quoted;
+
+// Only the successful byte check in this process can name a bound checker.
+// Use paths retained by the completed native decisions. Never resolve them
+// again or infer a binding from a filename, environment or build flag.
+fn identity_for(checker: &Path, verified: Option<&Path>) -> &'static str {
+    if Some(checker) == verified {
+        "package-bound-sha256-v1"
+    } else {
+        "unpinned"
+    }
+}
+
+pub(super) fn checker_identity(checker: &Path) -> &'static str {
+    identity_for(checker, verified_package_checker())
+}
+
+fn project_identity(native: &NativeDecisionSummary) -> &'static str {
+    let mut paths = native.checker_paths();
+    match paths.next() {
+        Some(path) if paths.len() == 0 && native.complete() => checker_identity(path),
+        _ => "unpinned",
+    }
+}
 
 fn utf8_path(path: &Path) -> Result<&str, Diagnostic> {
     path.to_str().ok_or_else(|| Diagnostic {
@@ -44,7 +69,8 @@ pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagno
     let source_body = scope_json(report.entry_source_body_scope());
     let coefficient = coefficient_json(native.coefficient_paradigm());
     Ok(format!(
-        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"unpinned\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false{coefficient}}}",
+        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"{}\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false{coefficient}}}",
+        project_identity(native),
         native.decisions(),
         native.requests_checked(),
         native.complete(),
@@ -70,7 +96,7 @@ pub(super) fn project_text(root: &Path, report: &ProjectCheckReport) -> String {
     for path in native.checker_paths() {
         writeln!(text, "checker: {}", path_text(path)).unwrap();
     }
-    writeln!(text, "checker identity: unpinned").unwrap();
+    writeln!(text, "checker identity: {}", project_identity(native)).unwrap();
     writeln!(
         text,
         "native decisions: {}; native requests checked: {}",
@@ -159,8 +185,9 @@ impl ArtifactReport {
                 format!(",\"coefficient_paradigm\":{}", quoted(paradigm))
             });
         Ok(format!(
-            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{},\"source_preservation_verified\":false{}{coefficients}",
+            "\"checker_path\":{},\"checker_identity\":\"{}\",\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{},\"source_preservation_verified\":false{}{coefficients}",
             quoted(utf8_path(&self.checker)?),
+            checker_identity(&self.checker),
             self.requested,
             self.ordinary_result,
             self.runtime_result,
@@ -175,7 +202,12 @@ impl ArtifactReport {
         };
         text.push_str("native checks: IR structure, ownership, interface, classical scope and decoded execution view\n");
         writeln!(text, "checker: {}", path_text(&self.checker)).unwrap();
-        text.push_str("checker identity: unpinned\n");
+        writeln!(
+            text,
+            "checker identity: {}",
+            checker_identity(&self.checker)
+        )
+        .unwrap();
         writeln!(text, "artifact root request checked: {}", self.requested).unwrap();
         if self.ordinary_result {
             text.push_str("ordinary result: original declared type, classical storage order and all hidden histories checked; no external algorithm specification\n");
@@ -197,6 +229,20 @@ impl ArtifactReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_requires_both_observed_verification_and_the_same_checker() {
+        let sibling = Path::new("/a/qleisli-kernel");
+        assert_eq!(identity_for(sibling, None), "unpinned");
+        assert_eq!(
+            identity_for(Path::new("/b/qleisli-kernel"), Some(sibling)),
+            "unpinned"
+        );
+        assert_eq!(
+            identity_for(sibling, Some(sibling)),
+            "package-bound-sha256-v1"
+        );
+    }
 
     #[test]
     fn text_path_controls_cannot_create_a_success_scope_line() {
