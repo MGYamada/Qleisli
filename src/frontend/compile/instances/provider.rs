@@ -36,8 +36,14 @@ impl Compiler<'_> {
         // Select the representation before preparing the provider. The finite
         // transform and its ordinary native evidence both use this same body.
         let previous = std::mem::replace(&mut self.concrete_context.finite_transform, true);
+        let target = instance.definition;
         let result = self.materialize_instance(instance, module, span);
         self.concrete_context.finite_transform = previous;
+        if matches!(&result, Err(error) if error.code == ErrorCode::Limit)
+            && self.has_direct_recursion(target)
+        {
+            self.record_expansion_site(module, span);
+        }
         result
     }
 
@@ -45,14 +51,12 @@ impl Compiler<'_> {
         usize::from(self.force_typed_root) + 2 * usize::from(self.concrete_context.finite_transform)
     }
 
-    fn materialize_instance_with_basis_body(
+    pub(in crate::frontend::compile) fn validate_body_instance(
         &mut self,
-        instance: Arc<ClosedInstance>,
+        instance: &ClosedInstance,
         module: &str,
         span: Span,
-        reuse_basis_body: bool,
-    ) -> Result<AcceptedProgram, CompileError> {
-        let profile = self.instance_body_profile();
+    ) -> Result<(), CompileError> {
         if self.effect_in_module(module, instance.definition) != Some(instance.source_effect) {
             return Err(self.error(
                 module,
@@ -96,6 +100,18 @@ impl Compiler<'_> {
             }
             self.validate_required_operation(requirement, operation, module, span)?;
         }
+        Ok(())
+    }
+
+    fn materialize_instance_with_basis_body(
+        &mut self,
+        instance: Arc<ClosedInstance>,
+        module: &str,
+        span: Span,
+        reuse_basis_body: bool,
+    ) -> Result<AcceptedProgram, CompileError> {
+        let profile = self.instance_body_profile();
+        self.validate_body_instance(&instance, module, span)?;
         self.check_dormant_instance(Arc::clone(&instance), module, span)?;
         if reuse_basis_body && instance.record.is_none() && !self.concrete_context.finite_transform
         {

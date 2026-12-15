@@ -378,3 +378,207 @@ fn missing_native_checker_cannot_accept_a_newly_eligible_empty_register_root() {
     let error = compile_project_with_kernel(&root.0, SourcePolicy::Legacy, &kernel).unwrap_err();
     assert_eq!(error.code, "project", "{error:?}");
 }
+
+fn decreasing_project(allocator: bool, count: usize) -> String {
+    let source = if allocator {
+        r#"use std::structure::empty;
+isometry fn zeros[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 { empty() } else {
+        put_bit[n, n - 1](init0(), zeros[n - 1]())
+    }
+}
+observe fn main() -> Bit {
+    let (b, rest) = take_bit[WIDTH, 0](zeros[WIDTH]());
+    discard(rest);
+    measure_z(b)
+}"#
+    } else {
+        r#"unitary fn hs[const n: Nat](q: Q<Bit>) -> Q<Bit> {
+    if static n == 0 { q } else { h(hs[n - 1](q)) }
+}
+observe fn main() -> Bit {
+    measure_z(hs[WIDTH](init0()))
+}"#
+    };
+    source.replace("WIDTH", &count.to_string())
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn decreasing_calls_do_not_accumulate_expression_depth() {
+    for allocator in [true, false] {
+        let counts: &[usize] = if allocator {
+            &[14, 15, 56]
+        } else {
+            &[14, 15, 56, 256, 257]
+        };
+        for &count in counts {
+            let checked = report(&decreasing_project(allocator, count));
+            assert!(checked.native_decisions().complete());
+            assert!(checked.native_decisions().decisions() > count);
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn decreasing_calls_keep_sibling_scopes_order_and_return_checks() {
+    let source = r#"
+unitary fn restore(q:Q<Bit>) -> Q<Bit> { h(h(q)) }
+unitary fn nested[const n:Nat](q:Q<Bit>) -> Q<Bit> {
+    if static n == 0 { q } else {
+        let q = nested[n - 1](q);
+        restore(x(q))
+    }
+}
+observe fn main() -> Bit {
+    measure_z(nested[24](nested[25](init0())))
+}"#;
+    let root = SourceRoot::new(source);
+    let program = compile_project(&root.0).unwrap();
+    assert_eq!(
+        program
+            .raw()
+            .operations
+            .iter()
+            .filter(|op| matches!(op, RawOp::Gate { .. }))
+            .count(),
+        4 * 49
+    );
+    let distribution = run_closed(&program, SimulationLimits::default()).unwrap();
+    assert!((distribution[&vec![true]] - 1.0).abs() < 1e-10);
+    for (mutant, code) in [
+        (
+            "unitary fn a(q:Q<Bit>)->Q<Bit>{b(q)} unitary fn b(q:Q<Bit>)->Q<Bit>{a(q)}".to_string(),
+            ErrorCode::RecursiveCall,
+        ),
+        (source.replace("n - 1", "n"), ErrorCode::RecursiveCall),
+        (source.replace("x(q)", "x(init0())"), ErrorCode::Ownership),
+        (
+            format!(
+                "use std::state::reset;\n{}",
+                source.replace("h(h(q))", "reset(q)")
+            ),
+            ErrorCode::Effect,
+        ),
+    ] {
+        let error = check_project(&SourceRoot::new(&mutant).0).unwrap_err();
+        assert_eq!(error.code, code, "{error}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn decreasing_calls_keep_project_work_limits_and_locate_the_outer_call() {
+    // Both requests exhaust work during descent, before producing large roots.
+    for (allocator, call) in [(false, "hs[2048]"), (true, "zeros[2048]")] {
+        let source = decreasing_project(allocator, 2048);
+        let root = SourceRoot::new(&source);
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("check")
+            .arg(&root.0)
+            .arg("--format=json")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains("\"code\":\"limit\""), "{text}");
+        assert!(
+            text.contains("project-wide work limit of 1000000"),
+            "{text}"
+        );
+        let note = format!(
+            "\"related\":[{{\"message\":\"recursive expansion started at this call\",\"location\":{{\"path\":\"main.qli\",\"start\":{}",
+            source.rfind(call).unwrap()
+        );
+        assert!(text.contains(&note), "{text}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn decreasing_calls_resume_boolean_operands_in_order() {
+    for body in [
+        "not (flips[n - 1](b))",
+        "1 xor (flips[n - 1](b) and 1)",
+        "if flips[n - 1](b) { 0 } else { 1 }",
+        "not Wrapped { value: flips[n - 1](b) }.value",
+    ] {
+        let source = format!(
+            "struct Wrapped {{ value: Bit }}
+             unitary fn flips[const n: Nat](b: Bit) -> Bit {{
+                if static n == 0 {{ b }} else {{ {body} }}
+             }}
+             observe fn main() -> Bit {{ flips[25](0) }}"
+        );
+        let root = SourceRoot::new(&source);
+        let program = compile_project(&root.0).unwrap();
+        let distribution = run_closed(&program, SimulationLimits::default()).unwrap();
+        assert_eq!(distribution[&vec![true]], 1.0);
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn decreasing_calls_keep_caller_registers_out_of_standalone_branch_roots() {
+    for selected in ["if 1 { h(q) } else { q }", "choose(q)"] {
+        let source = format!(
+            "unitary fn choose(q: Q<Bit>) -> Q<Bit> {{ if 1 {{ h(q) }} else {{ q }} }}
+             unitary fn a[const n: Nat](q: Q<Bit>) -> Q<Bit> {{
+                if static n == 0 {{ {selected} }} else {{ a[n - 1](q) }}
+             }}
+             observe fn main() -> (Bit, Bit) {{
+                let s = init0();
+                let q = a[1](init0());
+                (measure_z(s), measure_z(q))
+             }}"
+        );
+        let root = SourceRoot::new(&source);
+        let program = compile_project(&root.0).unwrap();
+        let distribution = run_closed(&program, SimulationLimits::default()).unwrap();
+        for bit in [false, true] {
+            assert!((distribution[&vec![false, bit]] - 0.5).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn decreasing_calls_resume_the_original_fold_and_index() {
+    for fold in [
+        "qfor static k in 0..1 carry r=q {
+            let r=a[n - 1](r);
+            yield if static k == 0 { r } else { h(r) };
+        }",
+        "qfor static k in 0..1 carry r=a[n - 1](q) { yield r; }",
+    ] {
+        let source = format!(
+            "unitary fn a[const n: Nat](q: Q<Bit>) -> Q<Bit> {{
+                if static n == 0 {{ q }} else {{ h({fold}) }}
+             }}
+             observe fn main() -> Bit {{ measure_z(a[24](init0())) }}"
+        );
+        let root = SourceRoot::new(&source);
+        let program = compile_project(&root.0).unwrap();
+        let distribution = run_closed(&program, SimulationLimits::default()).unwrap();
+        assert!((distribution[&vec![false]] - 1.0).abs() < 1e-10);
+    }
+}

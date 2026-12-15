@@ -852,8 +852,11 @@ impl Compiler<'_> {
         if !complete {
             return Ok(None);
         }
+        // Only original direct runtime edges can share the decreasing
+        // expansion budget. Providers and external calls retain their slots.
+        let decreasing = typed && environment.owner == target && self.decreases(target, &naturals);
         self.prepare_instance_with_basis_transport(
-            target, bases, naturals, operations, module, span, typed,
+            target, bases, naturals, operations, module, span, typed, decreasing,
         )
         .map(Some)
     }

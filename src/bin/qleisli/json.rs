@@ -149,7 +149,7 @@ fn located_diagnostic_json(
         .map(|location| {
             format!(
                 "{{\"message\":{},\"location\":{location}}}",
-                quoted(super::source_commands::PUBLIC_EFFECT_DECLARATION),
+                quoted(super::source_commands::related_message(code)),
             )
         });
     format!(
