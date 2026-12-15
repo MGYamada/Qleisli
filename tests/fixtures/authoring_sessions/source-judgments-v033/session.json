@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Check a complete two-module source derivation including an unused exact port tree and a dormant static branch (#630).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.2",
+  "baseline_commit": "c1ffd338cf5133264915a2f930b70608b69fb074",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Start with an imported provider, static Nat and Op parameters and an unused nested tuple signature.",
+      "sha256": {
+        "leaf.qli": "f33c2f44bf2872539d85d84ba4bf0531e7318f954b2c75eeee2c189cbe838b16",
+        "main.qli": "5d0007fee15f96a31703f99eeb29e8370fa84a969a7f7ee2826b3db3507f6483"
+      },
+      "manifest_sha256": {
+        "attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "check-01.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Remove the implicit prelude and isolate the provider with an open quantum input.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "b399a1b6c06a90c5a64f33923fedba59ebdf9142bfa0c7daa5af36520c81a2c0"
+      },
+      "manifest_sha256": {
+        "attempt-02/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "check-02.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Repair the project entry with a closed one-qubit basis preparation.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "95e41ef2e0eb6e8ed8fe1752b1135ef5ff87b3b9041d0f41c11caba06f0cd0ef"
+      },
+      "manifest_sha256": {
+        "attempt-03/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "check-03.json"
+      ]
+    },
+    {
+      "id": "attempt-04",
+      "reason": "Call the import through a local provider so the original QIRF retains both source rows.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "ed00d134583f9b3d5c0d8491e7ac4575d614fa3095be70afcd8c0f816178c0bd"
+      },
+      "manifest_sha256": {
+        "attempt-04/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-04.json"
+      ]
+    },
+    {
+      "id": "attempt-05",
+      "reason": "Add a bounded natural premise alongside Applicable, keeping the selected actual and the other arm.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "9a1c32a387141a95cb9088672f2533c8409358b6527b9e6c9c1c3aa1dcb64831"
+      },
+      "manifest_sha256": {
+        "attempt-05/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-05.json"
+      ]
+    }
+  ],
+  "packet": "caller.qlv3.hex",
+  "artifact": "project.qirf"
+}

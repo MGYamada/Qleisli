@@ -1,5 +1,6 @@
 import QleisliKernel
 import QleisliKernel.Tests.FiniteRestriction
+import QleisliKernel.Tests.SourceJudgmentFixture
 import QleisliKernel.Tests.RawSector
 import QleisliKernel.Tests.QirfSector
 import QleisliKernel.Tests.HierarchyControl
@@ -162,6 +163,7 @@ import QleisliKernel.Tests.OrdinaryInputs
 import QleisliKernel.Tests.WideScalar
 import QleisliKernel.Qirf.ControlAccess
 import Protocol.NativeContext.Bindings
+import Protocol.SourceJudgment
 
 /-! Pure kernel regressions. Copyright 2026 Qleisli Project Contributors. Apache-2.0. -/
 
@@ -2250,4 +2252,181 @@ private def inspect (body : ByteArray) (work : Nat := 20000000) : Except Finite.
 #guard inspect (artifact 4) 1 == .error (.arithmetic .workLimit)
 #guard ((Qirf.readAll (artifact 17 false 1)).run 20000000).1 matches .error .limit
 
+-- Two uses of a shared child must charge its expanded cost twice. Isolate
+-- this limit from the combined graph depth and the per-decision work budget.
+private def twice (cost : Nat) : Except Finite.Error Nat :=
+  let step : Semantics.Finite.Step := ⟨[], .contract [0] 0 false⟩
+  (([step, step].foldlM (Raw.Function.countStep [cost]) 0).run 100).1
+
+#guard twice 500000 == .ok 1000000
+#guard twice 500001 == .error .limit
+#guard ((Raw.Function.countStep [500001] 500000 ⟨[], .contract [0] 0 false⟩).run 100).1 ==
+    .error .limit
+
+-- Same input at its exact native charge and one unit below, independent of
+-- the separate closed-sampling budget. Neither test builds a quantum state.
+private def fitsExactly (ops : List String) (outputs : String) : Bool :=
+  let body := (r#"{"format":"qleisli.finite-ir","version":2,"profile":"finite-meaning-v1","sources":[],"root":0,"# ++
+    r#""root_interface":null,"evidence":[],"programs":[{"quantum_inputs":[],"classical_inputs":[],"operations":["# ++
+    ",".intercalate ops ++ "]," ++ outputs ++ "}]}").toUTF8
+  let size := ByteArray.mk ((List.range 4).map fun shift => (body.size / 256^shift % 256).toUInt8).toArray
+  let check := Validity.check ("QLV1".toUTF8 ++ size ++ ByteArray.mk #[0,0,0,0] ++ body)
+  let (result, left) := check.run 20000000
+  let used := 20000000 - left
+  match result, check.run used, (check.run (used - 1)).1 with
+  | .ok false, (.ok false, 0), .error (.arithmetic .workLimit) => true
+  | _, _, _ => false
+
+private def allocate (n : Nat) : String :=
+  r#"{"tag":"init0","output":"# ++ toString n ++ r#","wire":"# ++ toString n ++ "}"
+
+#guard fitsExactly ((List.range 8).map allocate)
+  r#""quantum_outputs":[0,1,2,3,4,5,6,7],"classical_outputs":[],"declared_effect":"iso""#
+
+#guard
+  let gates := (List.range 16).map fun n =>
+    r#"{"tag":"gate","gate":"h","input":"# ++ toString n ++ r#","output":"# ++ toString (n+1) ++ "}"
+  fitsExactly ([allocate 0] ++ gates ++ [r#"{"tag":"measure_z","input":16,"output":0}"#])
+    r#""quantum_outputs":[],"classical_outputs":[0],"declared_effect":"observe""#
+
 end QleisliKernel.Tests.QirfGraphLimits
+
+namespace QleisliKernel.Tests.SourceJudgment
+open QleisliKernel.Protocol.SourceJudgment QleisliKernel.SourceTypes
+open Judgment SourceEffectClosure
+
+/- The version-independent QLV3 caller packet came from the project CLI.
+   Recreate the outer product field using the actual local version. -/
+open Fixture
+private def digit (b : UInt8) := if b ≤ 57 then b-48 else b-87
+private def packet : ByteArray :=
+  let bytes := hex.toUTF8.data.filter (· != 10)
+  ⟨(List.range (bytes.size/2)).toArray.map fun i => (16 : UInt8) * digit bytes[2*i]! + digit bytes[2*i+1]!⟩
+
+private def le (n : Nat) : ByteArray :=
+  ByteArray.mk ((List.range 4).map fun shift => (n / 256^shift % 256).toUInt8).toArray
+
+private def request (packet : ByteArray) (work : Nat := exactWorkLimit)
+    (selector : String := "--qirf-native+R_infty") : ByteArray :=
+  "QLR1".toUTF8 ++ le work ++ le Protocol.productVersion.utf8ByteSize ++ le selector.utf8ByteSize ++
+    Protocol.productVersion.toUTF8 ++ selector.toUTF8 ++ packet
+
+private def subject : Subject := ⟨profile,qrate,("main","main"),#[("leaf",leaf),("main",root)],request packet⟩
+
+private def slice (source : String) (start stop : Nat) : List LocatedToken :=
+  ((lexLocated source).toOption.getD []).filter fun t =>
+    start ≤ t.span.startByte && t.span.endByte ≤ stop
+
+private def turn : DefId := ("leaf","turn")
+private def spare : DefId := ("leaf","spare")
+private def forward : DefId := ("main","forward")
+private def choose : DefId := ("main","choose")
+private def entry : DefId := ("main","main")
+private def bit : GenericValues.Value := [.owner [.fixed .bit]]
+private def nested : GenericValues.Value :=
+  [.owner [.fixed .pair, .fixed .bit, .fixed .pair, .fixed .bit, .fixed .bit]]
+private def unary (header : List LocatedToken) (exported : Bool)
+    (ty := bit) (deps : List DefId := []) : Signature :=
+  ⟨header,exported,[],[],[ty],ty,some .unitary,.unitary,deps⟩
+private def generic : Signature :=
+  { unary (slice root 178 279) false with
+    formals := [⟨"n",0,.natural⟩,⟨"U",1,.operation ["Bit"]⟩]
+    premises := [(.applicable,"U")] }
+private def actual (n : Int) (ordinal : Nat) (scope : List String) (provider : DefId) : Row :=
+  .application entry choose (slice root 411 429) scope
+    [(⟨"main","choose",0⟩,⟨n,[]⟩)] [(⟨"main","choose",ordinal⟩,provider)]
+
+/-- Hand-listed original derivation. Only the literal token slices use the
+lexer. The producer never runs the catalogue or the judgment enumerator. -/
+private def positive : List Row := [
+  .dependency ("main","turn") turn,
+  .declaration turn (unary (slice leaf 85 149) true),
+  .expression turn [] (some ⟨152,156⟩) (.call (slice leaf 152 153)),
+  .expression turn [0] (some ⟨154,155⟩) (.move [.name "q"]),
+  .declaration spare (unary (slice leaf 160 229) true nested),
+  .expression spare [] (some ⟨232,233⟩) (.move [.name "d"]),
+  .declaration forward (unary (slice root 125 164) false bit [turn]),
+  .expression forward [] (some ⟨167,174⟩) (.call (slice root 167 171)),
+  .expression forward [0] (some ⟨172,173⟩) (.move [.name "q"]),
+  .application forward turn (slice root 167 171) ["q"] [] [],
+  .declaration choose generic,
+  .expression choose [] (some ⟨286,322⟩) .staticConditional,
+  .expression choose [0] (some ⟨305,309⟩) (.call (slice root 305 306)),
+  .expression choose [0,0] (some ⟨307,308⟩) (.move [.name "q"]),
+  .expression choose [1] (some ⟨319,320⟩) (.move [.name "q"]),
+  .declaration entry ⟨slice root 326 354,true,[],[],[],[.ordinary [.fixed .bit]],
+    some .observe,.observe,[choose,forward]⟩,
+  .expression entry [] (some ⟨361,453⟩) (.binding (slice root 365 366)),
+  .expression entry [0] (some ⟨369,394⟩) .basis,
+  .expression entry [0,0] (some ⟨375,383⟩) (.call (slice root 375 379)),
+  .expression entry [0,0,0] (some ⟨380,382⟩) .group,
+  .expression entry [0,1] (some ⟨391,392⟩) (.literal false),
+  .expression entry [1] (some ⟨400,453⟩) (.binding (slice root 404 408)),
+  .expression entry [1,0] (some ⟨411,432⟩) (.call (slice root 411 429)),
+  .expression entry [1,0,0] (some ⟨430,431⟩) (.move [.name "q"]),
+  .expression entry [1,1] (some ⟨438,453⟩) (.call (slice root 438 447)),
+  .expression entry [1,1,0] (some ⟨448,452⟩) (.move [.name "next"]),
+  .application entry forward (slice root 421 428) ["q"] [] [],
+  actual 0 1 ["q"] forward,
+  .applicable choose choose 178 (.formalAccess ⟨"main","choose",1⟩) (.formal ⟨"main","choose",1⟩),
+  .applicable choose choose 305 .application (.formal ⟨"main","choose",1⟩),
+  .applicable entry choose 178 (.formalAccess ⟨"main","choose",1⟩) (.provider "main" "forward" [] [] [] [])]
+
+private def refusal (rows : List Row) (s : Subject := subject) (claimed : Subject := subject) :
+    Option Protocol.SourceJudgment.Error :=
+  match check s ⟨claimed,rows⟩ with
+  | .ok _ => none
+  | .error e => some e
+
+#guard match check subject ⟨subject,positive⟩ with
+  | .ok result => result.derivation.input.value.body.data == artifact.toUTF8.data
+  | _ => false
+
+-- Keep exactly the same source, request, graph and surviving judgments.
+#guard refusal (positive.take 4 ++ positive.drop 6) == some (.judgment .missing)
+#guard refusal (positive.eraseIdx 14) == some (.judgment .missing)
+#guard refusal (positive.eraseIdx 29) == some (.judgment .missing)
+#guard refusal positive.tail == some (.judgment .missing)
+#guard refusal (positive ++ positive.take 1) == some (.judgment .invalid)
+#guard refusal (positive.reverse) == some (.judgment .invalid)
+
+-- Same physical width, different port tree. Forged syntax, visibility,
+-- effect, static values, provider, ordinal and caller scope also fail.
+#guard
+  let reassociated : GenericValues.Value :=
+    [.owner [.fixed .pair, .fixed .pair, .fixed .bit, .fixed .bit, .fixed .bit]]
+  let bad := [(4,Row.declaration spare (unary (slice leaf 160 229) true reassociated)),
+    (14,.expression choose [1] (some ⟨319,320⟩) (.literal false)),
+    (0,.dependency ("main","turn") spare),
+    (10,.declaration choose { generic with exported := true }),
+    (10,.declaration choose { generic with inferred := .observe }),
+    (10,.declaration choose { generic with premises := [] }),
+    (27,actual 1 1 ["q"] forward), (27,actual 0 0 ["q"] forward),
+    (27,actual 0 1 ["next"] forward), (27,actual 0 1 ["q"] turn)]
+  bad.all fun (i,row) => refusal (positive.set i row) == some (.judgment .invalid)
+
+#guard refusal positive {subject with sources := subject.sources.reverse} == some .identity
+#guard refusal positive {subject with request := request (packet.push 0)} matches some (.native .packet)
+#guard refusal positive subject {subject with sources := subject.sources.reverse} == some .identity
+#guard refusal positive {subject with fragment := "unreviewed"} == some (.judgment .unsupported)
+#guard refusal positive {subject with qrate := qrate.replace "2026" "2027"} == some (.judgment .unsupported)
+#guard refusal positive {subject with request := request packet 0} matches some (.native (.native (.arithmetic .workLimit)))
+#guard refusal positive {subject with request := request packet exactWorkLimit "--qirf-native+R_3"} ==
+  some (.judgment .unsupported)
+
+-- Feed altered original bytes directly to the independent source reader.
+-- These refusals cannot be explained by stale artifact or view digests.
+private def rejectsSource (mainText leafText : String) : Bool :=
+  ((GenericCatalogue.read #[("leaf",leafText),("main",mainText)]).run exactWorkLimit).1 matches .error .request
+
+#guard rejectsSource (root.replace "choose[0," "choose[2,") leaf
+#guard rejectsSource (root.replace "else { q }" "else { next }") leaf
+#guard rejectsSource root (leaf.replace "{ d }" "{ missing }")
+#guard rejectsSource root (leaf.replace "pub unitary fn turn" "unitary fn turn")
+#guard rejectsSource (root.replace "observe fn main" "unitary fn main") leaf
+
+#print axioms Protocol.SourceJudgment.check_binding
+#print axioms Protocol.SourceJudgment.Original.caller_binding
+#print axioms Protocol.SourceJudgment.missing_rows
+
+end QleisliKernel.Tests.SourceJudgment

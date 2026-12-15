@@ -1,3 +1,7 @@
+The [finite source judgment study](source-judgments-v033/README.md) records
+five attempts to retain both original source rows, the open-entry diagnostic,
+the caller packet and an independently listed derivation for #630.
+
 The [runtime signature first history](runtime-signature-v030/README.md) retains
 seven complete programs, fourteen real prior-CLI observations, the first strict
 compiler failures and separate complete-type metadata repairs. Type/header

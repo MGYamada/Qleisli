@@ -359,7 +359,14 @@ impl<'a> Compiler<'a> {
                 || module.to_owned(),
                 |(line, column)| format!("{module}:{line}:{column}"),
             );
-            let (owner, location, context) = match &self.checking {
+            let root = self.concrete_context.expansion_root.or(self.checking);
+            let nested = self
+                .checking
+                .filter(|key| Some(*key) != root)
+                .map_or_else(String::new, |key| {
+                    format!(" expanding {};", self.source.resolution.path(key))
+                });
+            let (owner, location, context) = match &root {
                 Some(key) => (
                     self.source.resolution.declaration(*key).name.0.as_str(),
                     self.declarations[key].span,
@@ -372,7 +379,7 @@ impl<'a> Compiler<'a> {
                 location,
                 ErrorCode::Limit,
                 format!(
-                    "source expansion exceeds the {scope} work limit of {ceiling}{context}; \
+                    "source expansion exceeds the {scope} work limit of {ceiling}{context};{nested} \
                     {} units used, {amount} requested at {request_site}; \
                     each declaration is checked and each call is expanded separately",
                     *work
@@ -1391,7 +1398,10 @@ fn check_project_bodies(
                 FnKind::Classical | FnKind::Meaning
             )
         {
-            let program = lower::lower_function(compiler, &key)?;
+            let prior = compiler.concrete_context.expansion_root.replace(key);
+            let result = lower::lower_function(compiler, &key);
+            compiler.concrete_context.expansion_root = prior;
+            let program = result?;
             if Some(key) == entry {
                 main = Some(program.clone());
             }

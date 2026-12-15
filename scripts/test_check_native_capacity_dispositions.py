@@ -59,8 +59,13 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(check(ROOT), [])
         self.assertEqual(check(self.root, self.data), [])
         self.assertEqual(len(self.data['cases']), 11)
-        self.assertEqual({case['disposition'] for case in self.data['cases']},
-                         {'pending-maintainer-decision'})
+        self.assertEqual([i for i, case in enumerate(self.data['cases'], 1)
+                          if case['disposition'] == 'controlled-regression'], [2, 4, 8, 11])
+
+    def test_reviewed_status_is_specific_to_its_case(self):
+        rows = self.data['cases']
+        rows[0]['disposition'], rows[1]['disposition'] = rows[1]['disposition'], rows[0]['disposition']
+        self.bad('disposition is not a recorded status for this case')
 
     def test_every_issue_case_needs_exactly_one_row(self):
         del self.data['cases'][0]

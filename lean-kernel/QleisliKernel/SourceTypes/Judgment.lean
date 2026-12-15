@@ -1,0 +1,172 @@
+import QleisliKernel.SourceTypes.GenericCatalogue
+
+/-! The finite-project source-judgment fragment. Original syntax, inference,
+scope and static call premises come from the complete checked catalogue.
+These rows expose a bounded comparison with a producer's claims. They confer
+no evidence of emitted intervals, accepted handles or operational access.
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
+namespace QleisliKernel.SourceTypes.Judgment
+
+open SourceEffectClosure GenericTypeTrace Semantics.SymbolicBasis
+
+inductive Failure where
+  | unsupported | capacity | missing | invalid
+  deriving BEq, DecidableEq, Repr
+
+structure Signature where
+  header : List LocatedToken
+  exported : Bool
+  formals : List StaticHeaders.Formal
+  premises : List (StaticHeaders.Access × String)
+  ports : List GenericValues.Value
+  result : GenericValues.Value
+  declared : Option Semantics.Raw.Effect
+  inferred : Semantics.Raw.Effect
+  references : List DefId
+  deriving BEq, DecidableEq, Repr
+
+inductive Node where
+  | empty
+  | literal (value : Bool)
+  | move (term : QuantumMoves.Term)
+  | group
+  | call (callee : List LocatedToken)
+  | binding (pattern : List LocatedToken)
+  | sequence
+  | conditional
+  | staticConditional
+  | basis
+  deriving BEq, DecidableEq, Repr
+
+/-- Header tokens retain the complete original `requires` clause. Natural
+actuals are in the target's mixed ordinal space. Even a name-only provider
+keeps its defining module and the source location where it was supplied. -/
+inductive Row where
+  | dependency (localName target : DefId)
+  | declaration (id : DefId) (signature : Signature)
+  | expression (id : DefId) (path : List Nat) (span : Option SourceSpan) (node : Node)
+  | application (caller target : DefId) (written : List LocatedToken) (scope : List String)
+      (naturals : List (Parameter × Semantics.SourceAffine.Form))
+      (operations : List (Parameter × DefId))
+  | applicable (body origin : DefId) (offset : Nat) (kind : GenericOperation.RequirementKind)
+      (subject : GenericOperation.Node)
+  deriving BEq, DecidableEq, Repr
+
+private def extent (tokens : List LocatedToken) : Option SourceSpan := do
+  return ⟨(← tokens.head?).span.startByte, (← tokens.getLast?).span.endByte⟩
+
+/-- Paths index children in source order. Static selection never removes
+the unchosen subtree. An exhausted traversal cannot return a partial list. -/
+private def expressions (id : DefId) : Nat → List Nat → {tokens : List LocatedToken} →
+    SourceSyntax.Tree tokens → Except Failure (List Row) :=
+  Nat.rec (fun _ {_} _ => throw .capacity) (fun _ next path {tokens} tree => do
+    let here := Row.expression id path (extent tokens)
+    let child := fun (i : Nat) {ts : List LocatedToken} (t : SourceSyntax.Tree ts) => next (path ++ [i]) t
+    let children := fun (trees : List (Sigma SourceSyntax.Tree)) =>
+      (trees.zipIdx.mapM fun pair => child pair.2 pair.1.2).map List.flatten
+    match tree with
+    | .empty .. => return [here .empty]
+    | .literal _ value _ => return [here (.literal value)]
+    | .move _ term _ => return [here (.move term)]
+    | .group _ args => return here .group :: (← children args.trees)
+    | .call parsed args => return here (.call parsed.call.callee) :: (← children args.trees)
+    | .binding parsed rhs rest =>
+      return here (.binding parsed.statement.pattern) :: ((← child 0 rhs) ++ (← child 1 rest))
+    | .sequence _ first rest => return here .sequence :: ((← child 0 first) ++ (← child 1 rest))
+    | .basis _ input body => return here .basis :: ((← child 0 input) ++ (← child 1 body))
+    | .conditional _ condition yes no =>
+      return here .conditional :: ((← child 0 condition) ++ (← child 1 yes) ++ (← child 2 no))
+    | .staticConditional _ yes no =>
+      return here .staticConditional :: ((← child 0 yes) ++ (← child 1 no))
+    | _ => throw .unsupported)
+
+private def signature {sources} (c : GenericCatalogue.Checked sources)
+    (i : Fin c.records.length) : Signature :=
+  let body := c.records[i.val]'i.isLt
+  let defn := body.definition
+  let original := defn.original.envelope
+  ⟨original.occurrence.header,original.declaration.isPublic,defn.original.header.formals,
+    defn.original.header.access,defn.parameters,defn.result,original.parsedHeader.effect,
+    (c.all.get i).inferredEffect,GenericCatalogue.bodyReferences body⟩
+
+private def eligible (s : Signature) : Bool :=
+  s.premises.all (·.1 == .applicable) && s.formals.all fun f =>
+    match f.kind with
+    | .natural => true
+    | .operation ["Bit"] => s.premises.contains (.applicable,f.name)
+    | _ => false
+
+private def bitOwner : GenericValues.Value := [.owner [.fixed .bit]]
+
+private def application {sources} (entries : List (DefId × Signature)) (caller : DefId)
+    (a : GenericOperation.ApplicationSource sources) : Except Failure Row := do
+  let target := (a.owner,a.name)
+  let some s := entries.lookup target | throw .invalid
+  let key := fun (f : StaticHeaders.Formal) => (⟨a.owner,a.name,f.ordinal⟩ : Parameter)
+  let naturals := (s.formals.filter (·.kind == .natural)).map key
+  let operations := (s.formals.filter (·.kind == .operation ["Bit"])).map key
+  if !a.basisActuals.isEmpty || naturals.length != a.naturalActuals.length ||
+      operations != a.operationActuals.map (·.original) then throw .invalid
+  if !a.naturalActuals.all (fun n => n.coefficients.all (· == 0) && n.constant ≥ 0) then
+    throw .unsupported
+  let providers ← a.operationActuals.mapM fun actual => do
+    let [.provider owner name [] [] [] []] := actual.subject.nodes | throw .unsupported
+    let some p := entries.lookup (owner,name) | throw .invalid
+    if actual.subject.root != 0 || !p.formals.isEmpty || p.declared != some .unitary ||
+        p.inferred != .unitary || p.ports != [bitOwner] || p.result != bitOwner then throw .invalid
+    pure (actual.original,(owner,name))
+  return .application caller target a.tokens a.scope (naturals.zip a.naturalActuals) providers
+
+private def applicable {sources} (body : DefId) (duty : GenericOperation.Duty sources) :
+    Except Failure Row := do
+  let .access ⟨true,false,false⟩ := duty.requirement | throw .unsupported
+  let [node] := duty.subject.nodes | throw .unsupported
+  if duty.subject.root != 0 then throw .invalid
+  match duty.kind,node with
+  | .formalAccess _,.formal _ | .formalAccess _,.provider _ _ [] [] [] [] | .application,.formal _ =>
+    let env := duty.origin.state
+    return .applicable body (env.owner,env.name) duty.origin.offset duty.kind node
+  | _,_ => throw .unsupported
+
+/-- No traversal starts from an entry's reachability set. Include every
+import and every original body in source-table order, including unused ones. -/
+def rows {sources} (c : GenericCatalogue.Checked sources) : Except Failure (List Row) := do
+  if c.records.length > 64 || c.auxiliary.length > 64 then throw .capacity
+  if !c.modules.all (fun m => m.disabled && identifier m.owner) then throw .unsupported
+  let entries := (List.finRange c.records.length).map fun i =>
+    ((c.records[i.val]'i.isLt).id,signature c i)
+  let some entry := entries.lookup ("main","main") | throw .invalid
+  if !entry.exported || !entry.ports.isEmpty || !entry.formals.isEmpty ||
+      entry.result != [.ordinary [.fixed .bit]] || entry.declared != some .observe then
+    throw .unsupported
+  let imports ← c.auxiliary.mapM fun item => do
+    let .imported owner name resolved _ := item | throw .unsupported
+    let target := (resolved.moduleName,resolved.declaration.name)
+    let some s := entries.lookup target | throw .invalid
+    if !s.exported then throw .invalid
+    pure (.dependency (owner,name) target : Row)
+  let bodies ← c.records.mapM fun body => do
+    let some s := entries.lookup body.id | throw .invalid
+    if !eligible s || !body.outcome.recursions.isEmpty ||
+        !(GenericCatalogue.bodyMeanings body).isEmpty then throw .unsupported
+    let syntaxRows ← expressions body.id 65 [] body.tree
+    let calls ← (GenericCatalogue.bodyApplications body).mapM (application entries body.id)
+    pure (.declaration body.id s :: (syntaxRows ++ calls) : List Row)
+  let access ← c.records.mapM fun body => (GenericCatalogue.bodyDuties body).mapM (applicable body.id)
+  return imports ++ bodies.flatten ++ access.flatten
+
+/-- Equality is decisive. Only an otherwise exact ordered omission is
+classified as missing coverage. A replacement, duplicate or reorder fails. -/
+def compare (supplied expected : List Row) : Except Failure Unit :=
+  if supplied = expected then .ok ()
+  else if supplied.isSublist expected then .error .missing
+  else .error .invalid
+
+theorem compare_exact (supplied expected : List Row) (ok : compare supplied expected = .ok ()) :
+    supplied = expected := by
+  unfold compare at ok
+  split at ok
+  · assumption
+  · split at ok <;> cases ok
+
+end QleisliKernel.SourceTypes.Judgment

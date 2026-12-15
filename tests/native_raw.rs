@@ -108,6 +108,9 @@ fn bounded_live_wires_keep_output_order_and_reject_reused_wire_ids() {
         let checked =
             accept(valid.clone()).expect("distinct live wires must pass structural checking");
         assert_eq!(checked.program(), &valid);
+        // The faster prefix comparison must not discount either history.
+        let n = count as usize;
+        assert_eq!(checked.native_exact_work(), 2 * n * n + 4 * n + 15);
 
         let mut reused = valid;
         reused.operations.push(RawOp::Init0 {

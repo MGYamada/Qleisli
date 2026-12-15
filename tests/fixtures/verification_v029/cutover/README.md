@@ -139,17 +139,17 @@ and an over-limit component reached by complete graph traversal.
 
 | Historical case | Checked coverage | Remaining scope for #278 |
 | --- | --- | --- |
-| 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Isolate the 60-second timeout before attributing it to duplicate checks. |
-| 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Review repeatability and the cost of automated coverage for 8,000 branches. |
-| Evidence depth and expanded work | Bounded native checks distinguish dependency depth from malformed cycles and work exhaustion. The shared dependency test counts both calls and retains one receipt for the shared child. | Review the combined graph limit against both historical success bounds. |
-| Export capacity | The all-targets run checks terminal export width independently of Raw acceptance. The terminal gate-accounting regression reaches 4,096 gates through the shared OpenQASM and QIR profile, then checks the typed refusal and unchanged gate list on the first excess gate. | Review restoring the two passing exporter checks to automation. |
-| Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Isolate expansion work before qualifying the 6,144-pair sampling run. |
-| Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Isolate the flat-form native refusal and retain both execution checks. |
-| Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Isolate the extra matrix work from the 300 KB comment. |
-| Localized capacity diagnostics | Static capacity failures retain the original obligation span. A one-qubit contract with 256 Hadamard and phase pairs reports native exact-arithmetic exhaustion as a limit at its `apply_contract` call. | Resolve expansion attribution and the exact arithmetic diagnostic. |
-| 256 specializations with 100 KB of source | Eight native specializations retain their exact 32 KB source in one QIRF row. Adding an unrelated comment preserves the artifact bytes in QIRF1 and QIRF2. | Separate expansion work from the 256-specialization boundary. |
-| Distinct contract pairs and static providers | Eight static specializations, eight explicit contracts, and four of each retain distinct receipts and one original source row. QIRF1 and QIRF2 round trips preserve the deterministic outcome. | Isolate expansion work in both explicit and mixed provider programs. |
-| 1,024 directly expanded TH pairs | The recurrence agrees through 1,024 static repetitions and with 16 and 192 directly expanded pairs. | Review repeated Linux coverage after the two passing toolchains. |
+| 80,000 live wire owners | The bounded Raw regression preserves the complete program with 16, 64 and 256 live wires and rejects a repeated wire ID with `invalid_ir` at each count. | Keep the native work ceiling. Check history uniqueness and work growth at small sizes, retaining 80,000 owners for a controlled run. |
+| 8,000 branches | A 129-branch chain reverses both inputs and rejects leaked or reused arm-local IDs. | Retain 8,000 branches as a controlled regression for the bounded scope and freshness check. |
+| Evidence depth and expanded work | Bounded native checks distinguish dependency depth from malformed cycles and work exhaustion. The shared dependency test counts both calls and retains one receipt for the shared child. | Keep combined graph depth and one million expanded steps. Exercise the last passing and first failing counts independently. |
+| Export capacity | The all-targets run checks terminal export width independently of Raw acceptance. The terminal gate-accounting regression reaches 4,096 gates through the shared OpenQASM and QIR profile, then checks the typed refusal and unchanged gate list on the first excess gate. | Retain the 4,097-gate and 13-qubit checks as a controlled export regression. |
+| Long source sampling | Six one-qubit trajectories through 96 pairs match the recurrence and the seeded CLI results. | Keep project expansion bounded. Check source attribution separately from short trajectories and retain the 6,144-pair run. |
+| Flat and compound identity | Both 256-gate forms preserve the closed outcome and expected execution charges. | Keep the native work ceiling. Check the different flat and compound charges independently of the 12,000-gate run. |
+| Many shared-source receipts | The focused round trip and six CLI cases check exact bindings for up to 16 receipt pairs and a 20,000-byte comment. | Keep the shared budget. Check the exact aggregate boundary and one unit short, retaining the 300 KB variant separately. |
+| Localized capacity diagnostics | Static capacity failures retain the original obligation span. A one-qubit contract with 256 Hadamard and phase pairs reports native exact-arithmetic exhaustion as a limit at its `apply_contract` call. | Check the actual declaration, the nested expansion and the exact arithmetic cause. Keep the original sizes in the controlled run. |
+| 256 specializations with 100 KB of source | Eight native specializations retain their exact 32 KB source in one QIRF row. Adding an unrelated comment preserves the artifact bytes in QIRF1 and QIRF2. | Check project expansion below 256 specializations, independent of the one-snapshot and instance-count controls. |
+| Distinct contract pairs and static providers | Eight static specializations, eight explicit contracts, and four of each retain distinct receipts and one original source row. QIRF1 and QIRF2 round trips preserve the deterministic outcome. | Check explicit, static and mixed calls separately for expansion, storage and binding. Keep the original loads in the controlled run. |
+| 1,024 directly expanded TH pairs | The recurrence agrees through 1,024 static repetitions and with 16 and 192 directly expanded pairs. | Retain inline 1,024 as a controlled regression. Ordinary tests compare structural repetition with the independent recurrence. |
 
 ### v0.3.2 status of the historical cases
 
@@ -178,16 +178,78 @@ different capacity limits. The permission covered this investigation only.
 The [disposition ledger](capacity-dispositions.json) records each historical
 test with its exact ignore reason, its historical dimensions, the active
 small-size tests that exist today and its remaining scope from the table above.
-Every disposition is pending a maintainer decision. The ledger does not claim
-that the small tests are equivalent to the historical cases.
+The v0.3.3 decision below keeps the original success criteria separate from
+the bounded tests. A limit result never counts as recovered capacity.
 [`scripts/check_native_capacity_dispositions.py`](../../../../scripts/check_native_capacity_dispositions.py)
 checks the ledger against the test sources and this table.
+
+## v0.3.3 capacity decision, 2026-12-15
+
+The maintainer reviewed the following dispositions in #278 order. Keep the
+60-second native deadline, 20,000,000 native work units, 1,000,000 project
+expansion units and existing graph and function limits. Rows 1, 3, 5, 6, 7,
+9 and 10 retain their original success assertions as controlled tests.
+Their bounded replacements check the specific boundaries in the table above.
+The large inputs have **not** regained their previous acceptance. Rows 2, 4
+and 11 remain controlled comparisons. Row 8 requires a specific diagnostic.
+
+The authorized baseline used clean `aba8c36426daae03d6c28e3832c0e60e7d1ee3ca`
+on macOS 27.3 arm64, Rust 1.99.1 and Lean 4.35.0. The audited kernel SHA-256
+was `c2c3c5fe99a1abcdbe6eb950000ae870795a5f3cc58ab541180d2a286aec6437`.
+Each exact test ran separately in order, with stable source, test binary,
+CLI and kernel hashes. Wall seconds exclude compilation. Darwin `wait4`
+reports peak RSS in bytes. The first failure can preempt later assertions.
+
+| Row | Seconds | Peak RSS | Original result before repairs |
+| --- | ---: | ---: | --- |
+| 1 | 60.324 | 205160448 | Failed at the native deadline. |
+| 2 | 0.917 | 143343616 | Passed scope and freshness checks. |
+| 3 | 0.604 | 43630592 | Failed during dependency construction, before expansion checks. |
+| 4 | 1.221 | 59244544 | Passed both exporter checks. |
+| 5 | 0.305 | 50053120 | Project expansion limit before sampling. |
+| 6 | 1.519 | 61587456 | Native limit on the flat form before the compound comparison. |
+| 7 | 3.047 | 409714688 | Matrix work exhausted at `main::main` on the padded source. |
+| 8 | 0.307 | 49709056 | Expected `main::main`, observed `main::d0` before later checks. |
+| 9 | 0.917 | 65650688 | Project expansion limit before the instance-count assertion. |
+| 10 | 0.913 | 64487424 | Project expansion limit before all compositions could be checked. |
+| 11 | 0.917 | 58261504 | Passed the inline recurrence. |
+
+The Raw repair replaces repeated uniqueness and membership searches while
+preserving the original predicate for every state (`Raw.Ownership.stateValid_eq`).
+Small checks retain the charged growth for live wires and flat and compound
+identities. Eight live wires and sixteen flat gates each pass at the measured
+charge and fail one unit below it. The graph tests check depth separately
+from two calls to a shared child at and above one million expanded steps.
+Repeated receipt checks likewise require their full combined work even when
+they share storage. Separate one-source tests exercise explicit, static and
+mixed calls before the specialization limit.
+
+The original row 8 expected the entry declaration. Complete checking exhausts
+expansion **before** that declaration while checking `main::d9` and inlining
+`main::d0`. Require the actual body span, both names and the nested request
+site. The same test retains both structural repetitions and the exact
+arithmetic refusal. A fresh decision is required even for shared source.
+
+### Controlled replay
+
+First run the active coverage, the bounded CLI replay and the frozen 799-pair
+comparison. Only after separate permission for the named rows, select the
+matching local checker with `QLEISLI_KERNEL`. From a clean checkout run
+[the stress driver](../../../../scripts/run_native_capacity_stress.py) with
+`--authorized-case N` once per permitted row, `--audited-kernel-sha256 HASH`
+and `--record DIR` for a fresh directory outside the checkout. Monitor host
+load during the run. The driver checks build freshness, repeats the kernel
+audit, verifies the exact ignored test selection, and retains input hashes,
+per-case logs, process status, CPU, elapsed time and peak RSS on Darwin or
+Linux. A failed historical assertion makes the run fail. Review each log
+before attributing a limit. An input change invalidates a run. No measurement
+or disposition grants standing permission to repeat the stress tests.
 
 ## Controlled native capacity replay, 2026-12-12 JST
 
 The maintainer authorized each of the eleven [#278](https://github.com/MGYamada/Qleisli/issues/278)
 cases for this investigation. Three passed and eight failed. Each
-[disposition](capacity-dispositions.json) remains pending. Ordinary CI still
+[disposition](capacity-dispositions.json) was still pending on that date. Ordinary CI still
 runs the bounded tests. These measurements grant no standing permission to
 run the historical sizes or change a limit.
 

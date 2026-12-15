@@ -45,16 +45,33 @@ deriving instance ReflBEq, LawfulBEq for State
 /-- Largest port representable in the Raw transport width field. -/
 def maxPortBits : Nat := 255
 
+/-- New owners and wires are normally in issuance order. Comparing a common
+prefix avoids a separate full history search for every entry. The general
+case still permits reordered live wires and gaps left by consumed owners. -/
+def coveredIds (ids issued : List Nat) : Bool :=
+  if ids.isPrefixOf issued then true else ids.all issued.contains
+
+theorem coveredIds_eq (ids issued : List Nat) :
+    coveredIds ids issued = ids.all issued.contains := by
+  unfold coveredIds
+  split
+  · rename_i h
+    symm
+    simp only [List.all_eq_true,List.contains_iff_mem]
+    exact (List.isPrefixOf_iff_prefix.mp h).subset
+  · rfl
+
 /-- Complete coverage includes zero-width owners: their tokens are not erased.
 Frame wires are the persistent ordered axes, not a new identity for each move. -/
 def stateValid (state : State) : Bool :=
-  unique (state.live.map (·.token)) && freshHistory state.seenTokens && freshHistory state.seenWires &&
-  unique state.frame && unique (state.live.flatMap (·.wires)) &&
-  state.live.all (fun port => port.bits == port.wires.length && port.bits ≤ maxPortBits &&
-    state.seenTokens.contains port.token) &&
-  state.frame.all state.seenWires.contains &&
-  (state.live.flatMap (·.wires)).length == state.frame.length &&
-  (state.live.flatMap (·.wires)).all state.frame.contains
+  let tokens := state.live.map (·.token)
+  let wires := state.live.flatMap (·.wires)
+  freshHistory tokens && freshHistory state.seenTokens && freshHistory state.seenWires &&
+  freshHistory state.frame && freshHistory wires &&
+  (state.live.all (fun port => port.bits == port.wires.length && port.bits ≤ maxPortBits) &&
+    coveredIds tokens state.seenTokens) &&
+  coveredIds state.frame state.seenWires &&
+  wires.length == state.frame.length && coveredIds wires state.frame
 
 def reserve (state : State) (wires : List Nat) : Check State := do
   require (unique wires && wires.all (fun wire => wire ≤ 4294967295 && !state.seenWires.contains wire))

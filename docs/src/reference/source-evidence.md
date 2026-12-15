@@ -3,7 +3,8 @@
 The Source Evidence Checker uses the existing Lean verifier and versioned
 typed request. Stage 1 specifies the obligations and exercises diagnostic
 handoff with a bounded fixture. Stage 2 implements immutable evidence
-transport in the supported routes below. The
+transport in the supported routes below. Stage 3 independently compares
+source judgments in the [finite project fragment](#stage-3-finite-project-fragment). The
 [production boundary](production-boundary.md) governs admission. The later
 stages establish correspondence between original `.qli` and a checked
 artifact under the supported source interpretation.
@@ -258,7 +259,63 @@ The first two rows are exercised by the Rust test modules
 locator decoder tests and the `source_evidence_diagnostics` integration
 suite. All three routes retain the existing native mode's acceptance check.
 
+## Stage 3 finite project fragment
+
+The internal Lean comparison `Protocol.SourceJudgment.check` accepts an
+independent subject and a proposed list of typed rows. The subject binds the
+exact manifest, ordered source paths and UTF-8 text, entry and full QLR1
+request. The kernel first rechecks the finite caller decision, including
+the QLV3 edition, original QLV1, graph, caller view and alias indices.
+The decoded source table must equal the independently supplied table.
+The comparison does not rely on producer AST flags or digest equality.
+
+The initial `finite-project-judgments-v1` profile has these limits.
+
+- One schema-2 qrate with the exact minimal edition 2026 manifest from the
+  [study](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05).
+  Each module has a simple identifier and disables the implicit prelude.
+  The public entry is `observe fn main() -> Bit` in module `main`. Only
+  ordinary `--qirf-native+R_infty` caller requests without a separate QLV1
+  contract request qualify.
+- Functions and public dependency targets reached by imports use the
+  existing generic type checker. Ports retain symbolic owner, ordinary
+  value, tuple and basis trees. Nonrecursive bodies admit literals, moves,
+  grouping, calls, bindings, sequencing, basis preparation and ordinary
+  and static conditionals under the existing rules. Both arms are visited.
+  Whole-catalogue inference checks effect bounds, references and visibility.
+- Static headers admit Nat and `Op<Bit>` with `Applicable`. The existing
+  symbolic call checker transfers the original natural premises in caller
+  scope. This fragment requires nonnegative constant normalized Nat
+  actuals and direct named, nongeneric unitary bit providers. Calls retain
+  their original token slices, scope, resolved target and mixed formal
+  ordinals. Application requirements retain their origins. The comparison
+  excludes Meaning obligations, adjoint and control duties.
+- At most eight modules, 64 functions, 64 imports and 65 expression levels.
+  The sum of UTF-8 path and content sizes plus one per module and one for
+  the project is at most 16,384. Reserve 128 work units per such unit from
+  the native remainder before checking the catalogue and operation duties.
+  The lexical, type, arithmetic and native limits apply independently.
+
+The comparison regenerates the import rows, every declaration signature,
+preorder child paths and byte spans, resolved applications and operation
+premises. A strict ordered omission yields `missing`. Reordering, duplication,
+substitution and an altered port tree yield `invalid`. A stale subject fails
+identity checking. Unsupported profiles cannot issue a judgment.
+
+The complete example lists 31 rows by hand. Omitting its unused declaration
+or its unselected static arm leaves every envelope byte and surviving row
+unchanged. Lean proves that such an omission fails. Tests also change the
+original source to violate a natural premise, scope, visibility or effect.
+The internal result carries the actual parsing and inference evidence.
+It does not issue an execution handle. The judgment excludes the mapping
+from occurrences to emitted intervals, ownership and access evidence,
+mandatory admission and general source preservation.
+
 ## History
+
+The [Stage 3 comparison](https://github.com/MGYamada/Qleisli/issues/630)
+has separate follow-ups for occurrence mapping (#631), ownership and
+access (#632), mandatory admission (#636) and source preservation (#356).
 
 [Stage 1](https://github.com/MGYamada/Qleisli/issues/628) and the
 [nine-stage decision](https://github.com/MGYamada/Qleisli/issues/627) define

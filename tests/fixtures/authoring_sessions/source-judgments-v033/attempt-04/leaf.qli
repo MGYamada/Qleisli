@@ -1,0 +1,5 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#![no_implicit_prelude]
+pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { h(q) }
+
+pub unitary fn spare(d: Q<(Bit, (Bit, Bit))>) -> Q<(Bit, (Bit, Bit))> { d }

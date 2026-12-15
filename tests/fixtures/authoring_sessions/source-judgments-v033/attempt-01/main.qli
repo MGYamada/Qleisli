@@ -1,0 +1,13 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use leaf::flip;
+use std::state::init0;
+
+unitary fn choose[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires Applicable(U) {
+    if static n == 0 { U(q) } else { h(q) }
+}
+
+pub observe fn main() -> Bit {
+    let q = init0();
+    let q = choose[0, flip](q);
+    measure_z(q)
+}

@@ -9,6 +9,25 @@ use qleisli::ir::{CircuitAction, RawOp};
 use qleisli::sim::{SimulationLimits, run_closed};
 use std::sync::Arc;
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn project_judgment_fixture_matches_the_compiler_and_simulation() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05");
+    let program = compile_project(&root).unwrap();
+    let bytes = export(&program, None, Version::V2).unwrap();
+    let original = include_bytes!("fixtures/authoring_sessions/source-judgments-v033/project.qirf");
+    assert_eq!(bytes.as_slice(), original);
+    let result = run_closed(&program, SimulationLimits::default()).unwrap();
+    assert_eq!(result.len(), 2);
+    for bit in [false, true] {
+        assert!((result[&vec![bit]] - 0.5).abs() < 1e-12);
+    }
+}
+
 fn assert_one_bit_outcome(
     distribution: &std::collections::BTreeMap<Vec<bool>, f64>,
     expected: bool,
@@ -56,6 +75,39 @@ fn receipts(operations: &[RawOp]) -> Vec<&Arc<FunctionEvidence>> {
             _ => Vec::new(),
         })
         .collect()
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn repeated_specializations_exhaust_source_work_before_the_instance_count() {
+    // Keep the source padding small so aggregate matrix work is a separate
+    // axis. The small controls below check receipts, execution and storage.
+    for mode in 0..3 {
+        let source = providers(160, 16_000, |i| {
+            if mode == 1 || (mode == 2 && i % 2 == 0) {
+                format!("apply_contract(p{i},specified,q)")
+            } else {
+                format!("apply[p{i}](q)")
+            }
+        });
+        let root = SourceRoot::new(&source);
+        let error = compile_project(&root.0).expect_err("expected the source work ceiling");
+        assert_eq!(error.code, ErrorCode::Limit, "mode {mode}: {error}");
+        assert!(
+            error
+                .message
+                .contains("source expansion exceeds the project-wide work limit of 1000000"),
+            "mode {mode}: {error}"
+        );
+        assert!(
+            error.message.contains("while checking main::main;"),
+            "{error}"
+        );
+        assert!(source[error.span.start..error.span.end].contains("fn main("));
+    }
 }
 
 #[test]

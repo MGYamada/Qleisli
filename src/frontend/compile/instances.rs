@@ -64,6 +64,9 @@ pub(super) struct Context {
     // neither an accepted program nor authority for a provider or typed root.
     pub checked_decreasing: BTreeSet<usize>,
     pub expansion_site: Option<Box<SourceLocation>>,
+    // Top-level declaration whose body is being expanded. Nested instances
+    // update the active owner without replacing this diagnostic context.
+    pub expansion_root: Option<Key>,
     pub owner: Option<Key>,
     pub finite_transform: bool,
     pub project_library_call: Option<(Arc<str>, Span)>,

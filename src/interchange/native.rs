@@ -25,6 +25,7 @@ pub use coefficient::{CheckedCoefficient, CoefficientParadigm};
 pub use qmatch::QmatchChecked;
 pub(crate) use reporting::DecisionLog;
 pub use reporting::NativeDecisionSummary;
+pub(crate) use runtime::exact_limit;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

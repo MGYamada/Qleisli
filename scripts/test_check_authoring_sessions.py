@@ -11,6 +11,31 @@ sys.dont_write_bytecode = True
 from check_authoring_sessions import check_session
 
 
+class JudgmentSubject(unittest.TestCase):
+    def test_checked_caller_retains_the_exact_project_and_all_attempts(self):
+        session = Path(__file__).resolve().parents[1] / "tests/fixtures/authoring_sessions/source-judgments-v033/session.json"
+        self.assertEqual(check_session(session), (5, 5))
+        history = json.loads(session.read_bytes())
+        root = session.parent
+        for attempt in history["attempts"]:
+            event, = attempt["observations"]
+            receipt = json.loads((root / event).read_bytes())
+            self.assertEqual(receipt["initial_result"], receipt["stdout"])
+        packet = bytes.fromhex((root / history["packet"]).read_text())
+        self.assertEqual(hashlib.sha256(packet).hexdigest(),
+                         "398e7a75803fa9499d946357b105be1954c44b38da8e8c7ed871318c82fd0351")
+        original = (root / history["artifact"]).read_bytes()
+        self.assertEqual(packet[:4], b"QLV3")
+        self.assertEqual(int.from_bytes(packet[8:12], "little"), 2)
+        self.assertEqual(packet[28:32], b"QLV1")
+        self.assertEqual(int.from_bytes(packet[32:36], "little"), len(original))
+        self.assertEqual(packet[36:40], bytes(4))
+        self.assertEqual(packet[40:40 + len(original)], original)
+        rows = json.loads(original)["sources"]
+        self.assertEqual(rows, [{"path": name, "text": (root / "attempt-05" / (name + ".qli")).read_text()}
+                                for name in ("leaf", "main")])
+
+
 class AuthoringRecords(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

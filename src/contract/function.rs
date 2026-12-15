@@ -467,7 +467,9 @@ fn same_snapshot(a: &RawProgram, b: &RawProgram) -> Result<bool, ContractError> 
 }
 
 fn native_error(error: crate::interchange::Error) -> ContractError {
-    if error.code == "limit" {
+    if let Some(cause) = crate::interchange::native::exact_limit(&error) {
+        ContractError::Arithmetic(cause)
+    } else if error.code == "limit" {
         ContractError::Limit("native function checking exceeded its bounded profile")
     } else if error.code == "contract" {
         ContractError::EquationMismatch
@@ -1731,7 +1733,9 @@ mod snapshot_tests {
         let sources = Arc::new(vec![("main".into(), "p".repeat(1000))]);
         let mut budget = Budget::new(DEFAULT_EXACT_WORK);
         let before = budget.remaining();
+        let mut costs = Vec::new();
         for _ in 0..2 {
+            let start = budget.remaining();
             FunctionEvidence::check_retained_diagnostic(
                 crate::edition::Edition::E2026,
                 BasisType::Unit,
@@ -1741,8 +1745,32 @@ mod snapshot_tests {
                 &mut budget,
             )
             .unwrap();
+            costs.push(start - budget.remaining());
         }
         assert!(budget.remaining() < before - 2000);
+        // The second receipt shares storage but still needs fresh native work.
+        assert!(costs[1] > 1000);
+        for short in [false, true] {
+            let mut limited = Budget::new(costs[0] + costs[1] - usize::from(short));
+            let mut check = || {
+                FunctionEvidence::check_retained_diagnostic(
+                    crate::edition::Edition::E2026,
+                    BasisType::Unit,
+                    raw(),
+                    raw(),
+                    RetainedIdentity::shared("i".into(), "s".into(), Arc::clone(&sources)),
+                    &mut limited,
+                )
+            };
+            check().unwrap();
+            if short {
+                let refusal = check().unwrap_err();
+                assert!(refusal.error.is_capacity(), "{refusal}");
+            } else {
+                check().unwrap();
+                assert_eq!(limited.remaining(), 0);
+            }
+        }
         let mut exhausted = Budget::new(0);
         assert!(
             FunctionEvidence::check_retained_diagnostic(
