@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-cc0d61c4.js";
+            window.path_to_searchindex_js = "../searchindex-29820f8e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -373,8 +373,11 @@ for an absent or stale artifact, and reports a protocol error for different
 typed request bytes.</p>
 <p>The stage 1 diagnostic test uses an edition-2026 <code>.qli</code> project from
 <code>tests/fixtures/source_evidence_v031/</code>. The current CLI must emit the exact
-retained <code>main.qirf</code>. The Lean fixture reads the original ordinary request
-<code>main.qlr</code>, checks that its caller-scoped payload contains that QIRF, and
+retained <code>main.qirf</code>. For 0.3.2 and 0.3.3, the versioned fixture supplies
+<code>main.qlr</code> and <code>refusal.txt</code> for the same project and QIRF. Only the product
+version in the request and the bound request digest in the reply change.
+The Lean fixture reads the matching ordinary request, checks that its
+caller-scoped payload contains that QIRF, and
 runs native acceptance on the exact request. It then encodes a synthetic
 later-stage Meaning refusal for those bytes. The refusal’s line encoding and
 limits serve this diagnostic experiment.</p>
