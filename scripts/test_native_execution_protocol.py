@@ -20,6 +20,8 @@ FIXTURE = ROOT / 'tests/fixtures/verification_v030/execution-view-binding'
 CONTRACT_VECTORS = ROOT / 'tests/fixtures/rinf_scalar/contract-walker-v2-vectors.json'
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 EXACT_WORK_LIMIT = 20_000_000
+LIMIT_REPLY = b'qleisli.native-result 3\nerror\nlimit\n'
+WORK_REPLY = LIMIT_REPLY + b'exact_work\n'
 
 
 def qdv(value):
@@ -160,15 +162,14 @@ class Probe:
         assert 0 < used <= EXACT_WORK_LIMIT
         # The ordinary no-request graph reports arithmetic exhaustion. A
         # budget above the protocol maximum fails before arithmetic starts.
-        limit = b'qleisli.native-result 3\nerror\nlimit\n'
-        exhausted = limit
+        exhausted = LIMIT_REPLY
         if mode == '--qirf-native':
             assert scope in ('inspection', 'execution') and data[28:32] == b'QLV1'
             assert struct.unpack_from('<I', data, 36)[0] == 0
-            exhausted += b'exact_work\n'
+            exhausted = WORK_REPLY
         # request() already checked the v4 digest for this particular budget.
         for budget, status, expected in ((used, 0, frame), (used - 1, 1, exhausted),
-                                         (EXACT_WORK_LIMIT + 1, 1, limit)):
+                                         (EXACT_WORK_LIMIT + 1, 1, LIMIT_REPLY)):
             result, actual = self.request(mode, data, budget=budget)
             assert (result.returncode, actual) == (status, expected), (mode, budget, result)
 
