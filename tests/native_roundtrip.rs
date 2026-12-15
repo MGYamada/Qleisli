@@ -63,15 +63,13 @@ fn projects(root: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-const CORPUS_SOURCES: [&str; 3] = ["quantum_katas", "qualtran", "pennylane_demos"];
-
 fn compiled_projects(manifest: &Path) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     projects(&manifest.join("examples"), &mut roots);
     // Discover logical provider roots, then select their explicitly recorded
     // current snapshots. Other migration and authoring sources stay historical.
     let mut corpus_roots = Vec::new();
-    for source in CORPUS_SOURCES {
+    for (source, _) in roundtrip::CORPUS_SOURCES {
         projects(&manifest.join("corpus").join(source), &mut corpus_roots);
     }
     roots.extend(current_corpus_projects(&corpus_roots));
@@ -84,7 +82,12 @@ fn compiled_project_discovery_selects_current_sources() {
     let roots = compiled_projects(manifest);
     let selected: BTreeSet<_> = roots.iter().cloned().collect();
     assert_eq!(selected.len(), roots.len(), "duplicate compiled project");
-    assert_eq!(roots.len(), 108, "logical compilation coverage changed");
+    let corpus_count: usize = roundtrip::CORPUS_SOURCES.iter().map(|(_, n)| n).sum();
+    assert_eq!(
+        roots.len(),
+        18 + corpus_count,
+        "logical compilation coverage changed"
+    );
     assert_eq!(
         roots
             .iter()
@@ -98,16 +101,24 @@ fn compiled_project_discovery_selects_current_sources() {
     // project contributes exactly one validated current source selection.
     let corpus = manifest.join("corpus");
     let mut expected = BTreeSet::new();
-    for source in CORPUS_SOURCES {
+    for (source, reviewed) in roundtrip::CORPUS_SOURCES {
         let provider: BTreeSet<_> = std::fs::read_dir(corpus.join(source))
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.join("main.qli").is_file())
             .collect();
-        assert!(!provider.is_empty(), "missing corpus provider {source}");
+        assert_eq!(
+            provider.len(),
+            reviewed,
+            "reviewed project count changed for {source}"
+        );
         expected.extend(provider);
     }
-    assert_eq!(expected.len(), 90, "logical corpus coverage changed");
+    assert_eq!(
+        expected.len(),
+        corpus_count,
+        "logical corpus coverage changed"
+    );
     let logical: Vec<_> = expected.iter().cloned().collect();
     let current = current_corpus_projects(&logical);
     let snapshots: BTreeSet<_> = logical
@@ -186,7 +197,7 @@ fn compiled_examples_reencode_exactly_and_caches_match_implementations() {
         let compiled = qleisli::frontend::compile::compile_project(root).unwrap();
         evidence += assert_roundtrip(&compiled, &kernel, &context);
     }
-    // All 90 corpus round trips run alongside their execution checks in
+    // All corpus round trips run alongside their execution checks in
     // input_corpus, using the same helper and one compilation per project.
     // These examples must still exercise their five existing receipts.
     assert!(

@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Include all ten coherent kernels from #1245 in the native execution
+  and accepted-view tests. Check the reviewed count for each provider
+  alongside the complete manifest and migration inventory.
+
 - Replay the textbook QFT with each 0.3.3 package pair. Compare the
   native requests and all eight outcomes with and without the final
   axis reversal (#1109).

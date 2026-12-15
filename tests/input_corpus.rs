@@ -20,7 +20,7 @@ fn all_reviewed_corpus_projects_compile_verify_and_execute() {
         .expect("set QLEISLI_KERNEL to the matching native checker");
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
     let mut logical = Vec::new();
-    for source in ["quantum_katas", "qualtran", "pennylane_demos"] {
+    for (source, reviewed) in roundtrip::CORPUS_SOURCES {
         let mut count = 0;
         for entry in fs::read_dir(corpus.join(source)).unwrap() {
             let project = entry.unwrap().path();
@@ -30,10 +30,12 @@ fn all_reviewed_corpus_projects_compile_verify_and_execute() {
             logical.push(project);
             count += 1;
         }
-        assert!(count > 0, "missing reviewed source family {source}");
+        assert_eq!(
+            count, reviewed,
+            "reviewed project count changed for {source}"
+        );
     }
     logical.sort();
-    assert_eq!(logical.len(), 90, "logical corpus coverage changed");
     let current = current_corpus_projects(&logical);
     for project in current {
         let checked = compile_project(&project)
