@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -643,10 +643,10 @@ of its profile. An unknown or missing field, an unknown version or another
 profile value is refused (<code>format</code>).</li>
 <li>Each comparison accepts execution scope only. It refuses inspection scope
 and caller scope.</li>
-<li>A report names the selected checker path. The checker identity is unpinned
-under the provenance limitation. A hash identifies the reported bytes. It
-establishes neither the correctness of the native binary nor human
-authority.</li>
+<li>A report names the selected checker path and uses the same
+<a href="production-boundary.html#checker-selection-and-report-compatibility">checker identity values</a>
+as the source checks. A package byte match establishes neither the
+correctness of the native binary nor human authority.</li>
 <li>Serialized CLI output is an inert report. It is never reusable native
 acceptance.</li>
 </ul>
@@ -909,7 +909,7 @@ unclaimed categories. The pure comparison reports instrument bounds as
 unestablished.</li>
 </ul>
 <p>Text and <code>--format=json</code> disclose the complete instrument bound, the digests
-of the actual inputs and the unpinned checker identity. For example:</p>
+of the actual inputs and the checker identity. For example:</p>
 <pre><code class="language-sh">qleisli engineering compare-instrument actual.qirf --edition=2026 --against=comparison.json --lean-kernel=PATH
 </code></pre>
 <blockquote>
@@ -1663,6 +1663,8 @@ certificate. An engineering result is not acceptance and not a guarantee.</p>
 <tr><td>Exact-work budget of the placement check behind <code>--resources</code></td><td>20,000,000</td></tr>
 <tr><td>Contract expansion of the terminal exporter</td><td>1,000,000 steps</td></tr>
 <tr><td>Allocated qubits of the terminal exporter</td><td>12</td></tr>
+<tr><td>Gates of the terminal exporter before the final target passes</td><td>4,096</td></tr>
+<tr><td>OpenQASM terminal import and canonical export</td><td>1 MiB and 65,536 tokens</td></tr>
 </tbody>
 </table>
 </div>
@@ -1708,6 +1710,12 @@ source epsilon annotation.</li>
 rewrites after program verification.</li>
 <li>The exporter explicitly allocates and uncomputes conjunction scratch. It
 rejects output that exceeds its physical qubit capacity (<code>limit</code>).</li>
+<li>Before returning OpenQASM text, including with <code>--resources</code>, the exporter
+applies the importer’s byte and token limits to the final text, including
+declarations, reset and readout. A three-qubit circuit with one output
+needs 34 fixed tokens and 16 more for each <code>ccx</code>. A word of 4,094 such
+gates exceeds the token limit and returns <code>limit</code> without an artifact.
+Re-import requires parsing and a fresh native check.</li>
 <li>For an accepted single-bit certified compute with an all-zero predicate,
 the exporter emits the physical body with the data axes followed by a
 separately reserved clean scratch wire. It reuses that wire after a complete
@@ -1721,6 +1729,13 @@ are outside this projection (<code>unsupported</code>). Typed QIRF transport is 
 separate obligation.</li>
 <li>A nontrivial uncontrolled scalar has no realization in this gate vocabulary
 (<code>unsupported</code>).</li>
+<li>In <code>examples/phase_estimation</code>, <code>adjoint(qft3)</code> starts with a reversal of
+the three phase axes. The exporter recognizes the uncontrolled table
+<code>[0,4,2,6,1,5,3,7]</code> with eight zero phases and emits one <code>swap</code> on the
+first and third mapped axes. The swap leaves the middle axis in place. The rule
+excludes other three-axis monomial tables. The example measures
+the phase bits in increasing weight, then the target bit, giving
+<code>[1,0,0,1]</code> under ideal execution.</li>
 <li>External schema entries stay disabled until their binding gates are
 completed.</li>
 <li>The OpenQASM 3 and QIR adapters are experimental test features. They are
@@ -1729,7 +1744,11 @@ not suitable for real quantum hardware.</li>
 <blockquote>
 <p><strong>Implementation note.</strong> A borrowed cursor expands the actual retained
 function circuits, including nested controls, adjoints and ordered axis
-maps. The exporter then merges adjacent diagonal actions.</p>
+maps. The exporter then merges adjacent diagonal actions within a step
+sequence. A merged Z can complete an emitted <code>H; Z; H</code> window. The
+<a href="production-boundary.html">final target pass</a> precedes the separate fold
+of adjacent emitted phase gates. Four consecutive Raw T gates between
+two H gates therefore emit <code>h</code>, <code>z</code>, <code>h</code>.</p>
 </blockquote>
 <h3 id="code-tests-proof-preservation-and-specification-review"><a class="header" href="#code-tests-proof-preservation-and-specification-review">Code, tests, proof, preservation and specification review</a></h3>
 <p>Code:</p>

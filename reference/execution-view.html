@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -342,6 +342,12 @@ and aliases.</li>
 <p>The native checker answers each request with one reply. A successful reply
 names the claim of the checker and the context in which it checked: the
 edition, the product version, the mode and the scope.</p>
+<p>The Rust host resolves the selected executable before starting it. It sets
+the child’s working directory to the filesystem root and clears the inherited
+environment, then sets <code>LEAN_ABORT_ON_PANIC=1</code>. These settings apply to
+single requests, the stream probe and stream workers. A checker that aborts
+cannot supply a successful process status. A wrapper must locate any files it
+needs independently of the caller’s working directory and environment.</p>
 <p>The compiler sends a version-1 verification request to <code>--verify-request</code>.
 The binary request starts with <code>QLR1</code>, followed by three little-endian 32-bit
 fields for the exact-work budget, product-version byte length and obligation
@@ -358,7 +364,10 @@ See <a href="source-evidence.html">source evidence</a> for the circuit restricti
 20,000,000 and retain their own visit budgets.</p>
 <p>The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
-the payload. A successful reply has these fields.</p>
+the payload. A malformed reply or one bound to a different request is a
+<a href="diagnostics.html#portable-artifact-verification">transport failure</a>, including
+when a stream returns a reply for an earlier request. A successful reply has
+these fields.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -761,6 +770,11 @@ the common checker, never submitted receipts. Finite execution prepares its
 actual graph, dependency caches and root metadata before submission. The
 comparison borrows those exact allocations. Successful binding moves them
 into <code>AcceptedProgram</code> without re-decoding.</p>
+<p>The Rust root metadata walk limits each port to 255 wires. It checks the
+combined width before joining two lists. The walk may copy at most
+1,000,000 wire coordinates across inputs, operations in both branch arms,
+phi outputs and returned ports. Gates that preserve coordinates share the
+original list. Exceeding either bound stops preparation with <code>limit</code>.</p>
 </blockquote>
 <h3 id="embedded-evidence-in-raw-qirf"><a class="header" href="#embedded-evidence-in-raw-qirf">Embedded evidence in raw QIRF</a></h3>
 <p>An embedded circuit specification may reference the same circuit as its

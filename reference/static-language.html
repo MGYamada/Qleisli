@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -1384,6 +1384,8 @@ not quantum resource bounds.</p>
 <tr><td>Emitted source-order steps</td><td>10,000</td><td>Selected-entry route</td></tr>
 <tr><td>Charged storage</td><td>100,000 cells</td><td>Selected-entry route</td></tr>
 <tr><td>Work of finite lowering</td><td>1,000,000 units</td><td>Project route</td></tr>
+<tr><td>Shared depth of expressions and ordinary function expansion</td><td>64 per expansion, with a fresh counter for <a href="functional-boundary.html#recursion-and-finite-elaboration">iterative self-calls</a></td><td>Project route</td></tr>
+<tr><td>Distinct ordinary closed specializations</td><td>256 across the project and bundled modules</td><td>Project route</td></tr>
 </tbody>
 </table>
 </div>
@@ -1404,6 +1406,10 @@ functions.</li>
 <li>On the project route, finite lowering charges its original natural visits
 and its helper work to the project-wide 1,000,000-unit allowance. It does
 not import the counters of the selected-entry route.</li>
+<li>A specialization reached only by checked decreasing direct runtime
+self-calls without operation parameters consumes work and storage but
+no ordinary specialization slot. Its first ordinary use consumes one
+slot, even when a recursive call already used the same complete identity.</li>
 <li>Cache reuse does not remove call accounting.</li>
 <li>A capacity failure introduces no modular arithmetic.</li>
 <li>The parser, the constraint procedure, lowering, native checking and
@@ -1434,6 +1440,9 @@ operation descriptions that they materialize. The table states them.</p>
 <ul>
 <li>The route evaluates symbolic counts and <code>2^e</code> with the complete original
 natural bindings and checked unsigned 32-bit intermediates.</li>
+<li>When checking a closed operation or a direct runtime transform against
+original source, the native checker checks each count before combining
+nested powers. For example, <code>power(power(f,4097),0)</code> exceeds the limit.</li>
 <li>The product guard is specific to direct runtime transforms. An opaque
 operation description keeps its own materialization step and work limits.</li>
 <li>A controlled application uses the checked construction of a controlled

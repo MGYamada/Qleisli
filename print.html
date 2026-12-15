@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c15ffe03.js"></script>
@@ -1198,8 +1198,8 @@ source preservation: not proved
 <tbody>
 <tr><td><code>checked source</code></td><td>The project directory that the command read.</td></tr>
 <tr><td><code>native checks</code></td><td>The checks that the native verifier ran, and the number of functions it checked. One is yours. The others belong to the standard library.</td></tr>
-<tr><td><code>checker</code></td><td>The path of the native verifier, the separate executable that made the decisions. It is the one you named in <code>QLEISLI_KERNEL</code>.</td></tr>
-<tr><td><code>checker identity</code></td><td><code>unpinned</code> means the tool ran that file without comparing it to a known build.</td></tr>
+<tr><td><code>checker</code></td><td>The path of the native verifier that made the decisions. This example uses a development build and <code>QLEISLI_KERNEL</code>.</td></tr>
+<tr><td><code>checker identity</code></td><td><code>unpinned</code> gives no package byte check. A paired CLI reports <code>package-bound-sha256-v1</code> when the sibling verifier matches its embedded size and SHA-256. This does not authenticate the publisher.</td></tr>
 <tr><td><code>native decisions</code></td><td>The number of times the verifier accepted something during this check. Repeated decisions count each time.</td></tr>
 <tr><td><code>entry request checked</code></td><td><code>false</code> means the verifier checked <code>main</code> without a separate request. A request asks the verifier to check one more stated property of an artifact. Without one, the decision covers the checks on the <code>native checks</code> line.</td></tr>
 <tr><td><code>source preservation</code></td><td><code>not proved</code> means the checks cover the program that the compiler handed to the verifier. They do not prove that it matches your source.</td></tr>
@@ -3148,7 +3148,7 @@ envelope, scope, comparison and reply formats.</p>
 <tr><th>Report line</th><th>The limit</th></tr>
 </thead>
 <tbody>
-<tr><td><code>checker identity: unpinned</code></td><td>The host ran the executable you selected. It did not compare that file with a known build.</td></tr>
+<tr><td><code>checker identity</code></td><td><code>unpinned</code> gives no package byte check. With <code>package-bound-sha256-v1</code>, the bundled checker matched the size and SHA-256 embedded in the CLI. Neither value authenticates the issuer.</td></tr>
 <tr><td><code>entry request checked: false</code></td><td>The verifier checked <code>main</code> without a separate request. The decision covers the checks on the <code>native checks</code> line. It establishes no independently requested property of <code>main</code>.</td></tr>
 <tr><td><code>source preservation: not proved</code></td><td>The decision covers the IR. No proof connects that IR to the source text.</td></tr>
 </tbody>
@@ -3361,6 +3361,9 @@ the scalar.</li>
 input such as <code>qleisli doc</code>, and to bundled and project sources. The
 scanner does not repair the text. It preserves the original bytes and
 rejects the scalar, and the author removes the scalar from the source.</li>
+<li>When the native checker reads original source for evidence, it checks
+the same scalars before it skips either kind of comment. A source row
+cannot use a comment to conceal a forbidden character.</li>
 <li>An identifier begins with an ASCII letter or an underscore. ASCII letters,
 digits and underscores follow.</li>
 <li>A comment may contain ordinary Unicode prose that satisfies the same scalar
@@ -3423,6 +3426,10 @@ the tokens of the grammar from them.</p>
 <li>The lexer forms a composite token only from immediately adjacent marks.
 Whitespace and comments never join marks. For example, <code>::</code> is distinct from
 <code>: /* comment */ :</code>.</li>
+<li>The native readers of original source also require adjacent marks in an
+arrow or comparison. For example, <code>n &gt;= 1</code> compares two numbers, whereas
+<code>n &gt; = 1</code> cannot express that comparison. A closing <code>&gt;</code> in a type and a
+separate assignment <code>=</code> retain their own roles.</li>
 <li>The token stream includes the arithmetic and comparison marks. <code>==&gt;</code> is <code>==</code>
 followed by <code>&gt;</code>. It is not an alternative arrow.</li>
 <li>The scanner and the parser never retry another grammar. They never choose a
@@ -3543,12 +3550,15 @@ subtraction.</li>
 <li>Static checks require an expression to be nonnegative, bounded and
 supported.</li>
 <li>A power repetition count has the <code>2^e</code> form, with a compound exponent in
-parentheses. This is not general exponentiation in the natural-expression
-language.</li>
+parentheses. Write <code>2^(n+1)</code>. The parser and the native readers of original
+counts reject <code>2^n+1</code>. The exponent can be a single natural atom, including
+a helper call. Natural expressions have no general exponentiation operator.</li>
 <li>Finite lowering evaluates each original <code>power</code> count under its complete
 static bindings. It computes with checked ordinary-u32 intermediates, and
 it bounds every nested count to 0 through 4096. An outer count of zero
-does not excuse an invalid inner count or the closed contract of a child.</li>
+does not excuse an invalid inner count or the closed contract of a child.
+The native checker also bounds each original count when it reads a closed
+operation description or a direct runtime transform.</li>
 <li>Ordinary Bit expressions and basis Bit expressions recognize the literals
 <code>0</code>/<code>1</code> with one shared recognizer. Other numerals are not Bit values.
 This rule does not change static-Nat literals, and it infers no quantum
@@ -4307,7 +4317,9 @@ is not an external effect justification.</li>
 <h3 id="the-isometry-spelling"><a class="header" href="#the-isometry-spelling">The <code>isometry</code> spelling</a></h3>
 <p>Source spells the Isometry effect <code>isometry</code>. The shorter <code>iso</code> is a retired
 effect prefix. The parser rejects it with a lexical migration error at its
-original token, before native checking. Replace <code>iso fn</code> with <code>isometry fn</code>.</p>
+original token, before native checking. Replace <code>iso fn</code> with <code>isometry fn</code>.
+The native readers of ordinary signatures and generic declarations reject
+the retired prefix in original source rows as well.</p>
 <p>The canonical names are:</p>
 <div class="table-wrapper">
 <table>
@@ -5197,8 +5209,12 @@ failed rule.</p>
 <ul>
 <li>When the callee’s checked public effect exceeds the effect required by a
 call, the project-route <code>effect</code> diagnostic may carry one related note. Its
-<code>location</code> points to the callee’s declaration name. Other project-route
-source diagnostics have an empty <code>related</code> array.</li>
+<code>location</code> points to the callee’s declaration name.</li>
+<li>A project-route <code>limit</code> diagnostic during recursive expansion may carry
+one note with the message <code>recursive expansion started at this call</code>.
+Its <code>location</code> points to the outer call in local source when available.
+The primary diagnostic describes the failed check.</li>
+<li>Other project-route source diagnostics have an empty <code>related</code> array.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
@@ -5222,6 +5238,14 @@ check after decoding, such as an out-of-range dependency or a dependency
 cycle. A failed semantic requirement is <code>contract</code>, including a checked
 workspace restoration failure. The checker reports <code>limit</code> when a size or
 work bound prevents it from completing the check.</p>
+<p>The version-1 JSON diagnostics for both <code>verify-ir</code> and project commands
+use <code>project</code> for a missing or incompatible checker or an unusable reply.
+This includes an incorrect header or request digest, a truncated frame,
+the wrong context, an invalid work count or request flag, and disagreement
+between the reply and the process status. A replayed reply for a different
+stream request also fails the digest check. These failures give no decision
+about the input. A correctly framed refusal bound to the request keeps its
+usual code on each route.</p>
 <p>These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.</p>
@@ -5293,7 +5317,7 @@ class with three spellings merged.</p>
 </thead>
 <tbody>
 <tr><td><code>parse</code></td><td>The source does not match the grammar</td></tr>
-<tr><td><code>project</code></td><td>A missing or incompatible manifest, edition or source file</td></tr>
+<tr><td><code>project</code></td><td>A missing or incompatible manifest, edition or source file, or a native setup or transport failure</td></tr>
 <tr><td><code>invalid_entry</code></td><td>A missing or unsuitable entry function</td></tr>
 <tr><td><code>invalid_ir</code></td><td>IR that fails a structural check, or that the native checker rejects</td></tr>
 <tr><td><code>simulation</code></td><td>The reference simulator refuses the program, for example because it is not closed</td></tr>
@@ -6077,6 +6101,7 @@ each manifest, one to each source file and one to the project as a whole.</p>
 </thead>
 <tbody>
 <tr><td>Manifest</td><td>65,536 bytes</td><td>Each manifest under either supported name</td></tr>
+<tr><td>Manifest nesting</td><td>64 levels</td><td>Each assignment, including unknown keys, under either supported name</td></tr>
 <tr><td>Source file</td><td>1,048,576 bytes, or the value of <code>--source-bytes=N</code></td><td>Each source file</td></tr>
 <tr><td>Project aggregate</td><td>16,777,216 bytes, or the value of <code>--project-bytes=N</code></td><td>The source text and the retained manifest text of one project</td></tr>
 </tbody>
@@ -6093,6 +6118,10 @@ that manifest share its bytes.</li>
 input data, because its manifests count too.</li>
 <li>The explicit Legacy loader, which <code>--legacy-source-limits</code> selects, is
 outside the aggregate byte limit.</li>
+<li>Before parsing TOML, both loaders count one level for each component of
+the current table header, each implicit table formed by a dotted key and
+each enclosing array or inline table. Sibling entries have separate paths.
+Punctuation in quoted strings, quoted keys and comments adds no levels.</li>
 <li>The loader rejects a manifest over its limit with the code <code>project</code>. It
 rejects a source file over its limit, or a project over the aggregate
 limit, with the code <code>limit</code>.</li>
@@ -9193,11 +9222,21 @@ source preservation.</p>
 <tr><td>Built-in <code>qmatch</code> slice</td><td>Six joined bits, 1024 steps</td><td>Finite executable profile</td></tr>
 <tr><td>Operation Meaning bindings</td><td>1024 bindings, 100000 aggregate provider bytes</td><td><code>check_operation_meanings</code></td></tr>
 <tr><td>Shots of <code>sample</code></td><td>1024</td><td>Selected-entry route</td></tr>
+<tr><td>Execution work of a selected hierarchy</td><td>10,000,000 steps for one run or the complete sample batch</td><td>Selected-entry hierarchy CLI</td></tr>
 <tr><td>Requested shots of <code>sample</code></td><td>1,000,000</td><td>Project and interop routes</td></tr>
 <tr><td>Execution work of Raw sampling</td><td>1,000,000 steps per shot and 10,000,000 across all shots in a request</td><td>Project, interop and selected-entry Raw sampling</td></tr>
 </tbody>
 </table>
 </div>
+<p>In hierarchy execution, each exact phase request costs one step against
+<code>ExecutionLimits::max_steps</code> before dispatch. This adds to definition visits,
+amplitude work and any wide adjoint work. For R∞ the most recent checked
+rotation can be reused within the same execution only when the numerator,
+exponent and direction agree. Each change requires another decision from
+the checker that accepted the program. A sequence of four alternating phases
+costs four request steps. Eight fresh shots cost 32 request steps against
+the shared <code>SamplingLimits</code> work budget. The step count bounds the number
+of requests. It does not predict their wall-clock cost.</p>
 <p>The number of shots that can complete depends on the program and the executed
 branches. For example, the README Bell program uses 19 steps per shot and
 fits 526,315 shots in one request. A request that exhausts the shared budget
@@ -11150,6 +11189,8 @@ not quantum resource bounds.</p>
 <tr><td>Emitted source-order steps</td><td>10,000</td><td>Selected-entry route</td></tr>
 <tr><td>Charged storage</td><td>100,000 cells</td><td>Selected-entry route</td></tr>
 <tr><td>Work of finite lowering</td><td>1,000,000 units</td><td>Project route</td></tr>
+<tr><td>Shared depth of expressions and ordinary function expansion</td><td>64 per expansion, with a fresh counter for <a href="#recursion-and-finite-elaboration">iterative self-calls</a></td><td>Project route</td></tr>
+<tr><td>Distinct ordinary closed specializations</td><td>256 across the project and bundled modules</td><td>Project route</td></tr>
 </tbody>
 </table>
 </div>
@@ -11170,6 +11211,10 @@ functions.</li>
 <li>On the project route, finite lowering charges its original natural visits
 and its helper work to the project-wide 1,000,000-unit allowance. It does
 not import the counters of the selected-entry route.</li>
+<li>A specialization reached only by checked decreasing direct runtime
+self-calls without operation parameters consumes work and storage but
+no ordinary specialization slot. Its first ordinary use consumes one
+slot, even when a recursive call already used the same complete identity.</li>
 <li>Cache reuse does not remove call accounting.</li>
 <li>A capacity failure introduces no modular arithmetic.</li>
 <li>The parser, the constraint procedure, lowering, native checking and
@@ -11200,6 +11245,9 @@ operation descriptions that they materialize. The table states them.</p>
 <ul>
 <li>The route evaluates symbolic counts and <code>2^e</code> with the complete original
 natural bindings and checked unsigned 32-bit intermediates.</li>
+<li>When checking a closed operation or a direct runtime transform against
+original source, the native checker checks each count before combining
+nested powers. For example, <code>power(power(f,4097),0)</code> exceeds the limit.</li>
 <li>The product guard is specific to direct runtime transforms. An opaque
 operation description keeps its own materialization step and work limits.</li>
 <li>A controlled application uses the checked construction of a controlled
@@ -11991,6 +12039,24 @@ requirement. At least one must strictly decrease under the checked premises
 decrease are rejected.</li>
 <li>Closed specialization and supported finite folds elaborate under the work
 and storage limits of the implementation.</li>
+<li>In ordinary project lowering, expression nesting and function expansion
+share a depth counter of 64. For a checked, decreasing <code>Nat</code> self-call in
+a quantum body, the compiler can suspend the caller and start a fresh
+expression counter for the callee. This iterative expansion has no
+separate recursion depth limit. It handles direct calls in statements,
+block results, selected <code>if static</code> arms, static fold initializers and
+iteration bodies, call arguments, Boolean operands, runtime conditions,
+tuple and record fields, and field receivers.</li>
+<li>Calls inside runtime branch bodies, marked access, transforms and other
+specialized forms retain their existing nesting checks. The depth-64
+expression counter can reject these forms. The independent depth
+limit of 64 on nested Raw branch transport also applies. Selected entries
+retain the separate producer limits in the capacity table.</li>
+<li>Each suspended call requires a closed substitution, ownership and
+effect checks, and finite body checking. These consume the project-wide
+1,000,000 units of lowering work. The cost depends on the body and the
+sizes of intermediate values and circuits. The <a href="#capacities-1">capacity table</a>
+gives the independent limits, including those of the selected-entry route.</li>
 <li>Zero-count construction does not hide an invalid body or dependency.</li>
 <li>Accepted Core has no general runtime lazy thunk, no bottom primitive and no
 unrestricted recursive execution.</li>
@@ -12968,6 +13034,9 @@ under the
 (<code>effect</code>). Outside the original module of the callee, that effect is the
 public contract. Inside that module, it is the internal inference, which is
 checked independently.</li>
+<li>This requirement also applies to a whole owner passed with <code>excl</code>. Both the
+generic and the concrete native readers check the visible effect even when
+the call returns an owner of exactly the original type.</li>
 <li>An annotation does not override body checking. Inlining or cache reuse
 cannot sharpen an external contract.</li>
 <li>The result of the callee must have exactly the original owner type for one
@@ -15177,10 +15246,10 @@ of its profile. An unknown or missing field, an unknown version or another
 profile value is refused (<code>format</code>).</li>
 <li>Each comparison accepts execution scope only. It refuses inspection scope
 and caller scope.</li>
-<li>A report names the selected checker path. The checker identity is unpinned
-under the provenance limitation. A hash identifies the reported bytes. It
-establishes neither the correctness of the native binary nor human
-authority.</li>
+<li>A report names the selected checker path and uses the same
+<a href="#checker-selection-and-report-compatibility">checker identity values</a>
+as the source checks. A package byte match establishes neither the
+correctness of the native binary nor human authority.</li>
 <li>Serialized CLI output is an inert report. It is never reusable native
 acceptance.</li>
 </ul>
@@ -15443,7 +15512,7 @@ unclaimed categories. The pure comparison reports instrument bounds as
 unestablished.</li>
 </ul>
 <p>Text and <code>--format=json</code> disclose the complete instrument bound, the digests
-of the actual inputs and the unpinned checker identity. For example:</p>
+of the actual inputs and the checker identity. For example:</p>
 <pre><code class="language-sh">qleisli engineering compare-instrument actual.qirf --edition=2026 --against=comparison.json --lean-kernel=PATH
 </code></pre>
 <blockquote>
@@ -16197,6 +16266,8 @@ certificate. An engineering result is not acceptance and not a guarantee.</p>
 <tr><td>Exact-work budget of the placement check behind <code>--resources</code></td><td>20,000,000</td></tr>
 <tr><td>Contract expansion of the terminal exporter</td><td>1,000,000 steps</td></tr>
 <tr><td>Allocated qubits of the terminal exporter</td><td>12</td></tr>
+<tr><td>Gates of the terminal exporter before the final target passes</td><td>4,096</td></tr>
+<tr><td>OpenQASM terminal import and canonical export</td><td>1 MiB and 65,536 tokens</td></tr>
 </tbody>
 </table>
 </div>
@@ -16242,6 +16313,12 @@ source epsilon annotation.</li>
 rewrites after program verification.</li>
 <li>The exporter explicitly allocates and uncomputes conjunction scratch. It
 rejects output that exceeds its physical qubit capacity (<code>limit</code>).</li>
+<li>Before returning OpenQASM text, including with <code>--resources</code>, the exporter
+applies the importer’s byte and token limits to the final text, including
+declarations, reset and readout. A three-qubit circuit with one output
+needs 34 fixed tokens and 16 more for each <code>ccx</code>. A word of 4,094 such
+gates exceeds the token limit and returns <code>limit</code> without an artifact.
+Re-import requires parsing and a fresh native check.</li>
 <li>For an accepted single-bit certified compute with an all-zero predicate,
 the exporter emits the physical body with the data axes followed by a
 separately reserved clean scratch wire. It reuses that wire after a complete
@@ -16255,6 +16332,13 @@ are outside this projection (<code>unsupported</code>). Typed QIRF transport is 
 separate obligation.</li>
 <li>A nontrivial uncontrolled scalar has no realization in this gate vocabulary
 (<code>unsupported</code>).</li>
+<li>In <code>examples/phase_estimation</code>, <code>adjoint(qft3)</code> starts with a reversal of
+the three phase axes. The exporter recognizes the uncontrolled table
+<code>[0,4,2,6,1,5,3,7]</code> with eight zero phases and emits one <code>swap</code> on the
+first and third mapped axes. The swap leaves the middle axis in place. The rule
+excludes other three-axis monomial tables. The example measures
+the phase bits in increasing weight, then the target bit, giving
+<code>[1,0,0,1]</code> under ideal execution.</li>
 <li>External schema entries stay disabled until their binding gates are
 completed.</li>
 <li>The OpenQASM 3 and QIR adapters are experimental test features. They are
@@ -16263,7 +16347,11 @@ not suitable for real quantum hardware.</li>
 <blockquote>
 <p><strong>Implementation note.</strong> A borrowed cursor expands the actual retained
 function circuits, including nested controls, adjoints and ordered axis
-maps. The exporter then merges adjacent diagonal actions.</p>
+maps. The exporter then merges adjacent diagonal actions within a step
+sequence. A merged Z can complete an emitted <code>H; Z; H</code> window. The
+<a href="#current-production-verification-boundary">final target pass</a> precedes the separate fold
+of adjacent emitted phase gates. Four consecutive Raw T gates between
+two H gates therefore emit <code>h</code>, <code>z</code>, <code>h</code>.</p>
 </blockquote>
 <h3 id="code-tests-proof-preservation-and-specification-review-2"><a class="header" href="#code-tests-proof-preservation-and-specification-review-2">Code, tests, proof, preservation and specification review</a></h3>
 <p>Code:</p>
@@ -19106,7 +19194,7 @@ selects. The accepted program records the checked profile, which
 <tbody>
 <tr><td><code>finite-source-qmatch-context-v5</code></td><td>A body with checked selections</td></tr>
 <tr><td><code>finite-source-meaning-context-v5</code></td><td>A standalone Meaning application. The native traversal binds an actual application interval and discharges the original Meaning duties of the selected invocation. Other roots retain their pending positions for separate checks.</td></tr>
-<tr><td><code>finite-source-basis-context-v5</code></td><td>A body with no selection or Meaning context and with an actual checked basis lift or computed interval. The check discharges the original duties of the selected invocation and retains pending positions that belong to other invocations.</td></tr>
+<tr><td><code>finite-source-basis-context-v5</code></td><td>A body with no selection or Meaning context. The checked basis lift or computed interval must occur in the emitted body, a named call or a branch. A transform’s separate forward program cannot earn this scope. The check discharges the selected invocation’s original duties and keeps other invocations’ pending positions.</td></tr>
 <tr><td><code>finite-source-access-context-v5</code></td><td>A standalone original access body. The native replay finds an access receipt in the actual checked steps of the selected invocation, its named calls or its branches.</td></tr>
 </tbody>
 </table>
@@ -19729,6 +19817,14 @@ code exceeds its work allowance. Observing contract reconstruction allows
 at most seven quantum bits in its input, residual output and event
 matrices. It checks every hidden history and the complete applicable
 coefficient equations.</li>
+<li>Each ordinary Raw observation instruction spends one work unit plus
+the counts of issued quantum tokens and wires, before any operation-specific
+charges. The checker indexes classical IDs by their defining scope.
+Leaving an arm hides its local bindings while keeping those IDs unavailable
+for reuse. A lookup checks the active scopes or the designated phi arm.
+A fresh binding extends the history without copying its prefix.
+The checker buffers events in reverse and restores their original order
+for each block. These work units do not specify a time or memory bound.</li>
 <li>The finite JSON reader limits its input to 16 MiB and 1,524,288 values.
 The value limit includes the representation overhead of one maximum-size
 dense matrix in the version 2 sparse coefficient wire.
@@ -19784,7 +19880,7 @@ Its <code>diagnostics</code> array holds only warnings and may be empty.</li>
 </thead>
 <tbody>
 <tr><td><code>checker_paths</code></td><td>The distinct canonical paths of the executables. The report captures them from the actual successful native invocations and does not resolve them again after checking. Several paths can occur if a selected symlink changes between invocations.</td></tr>
-<tr><td><code>checker_identity</code></td><td><code>"unpinned"</code>: the executable was selected and invoked, but its bytes were not checked against a trusted binary identity. A canonical path is not attestation.</td></tr>
+<tr><td><code>checker_identity</code></td><td><code>"package-bound-sha256-v1"</code> for the verified sibling checker of a paired CLI, or <code>"unpinned"</code> when the report establishes no such binding. See the selection rules below.</td></tr>
 <tr><td><code>native_decisions.count</code></td><td>Number of successful native acceptance decisions observed during this source check, including repeated decisions and decisions for partial source contracts.</td></tr>
 <tr><td><code>native_decisions.requests_checked</code></td><td>Number of those decisions with a separate native request payload checked by Lean. This counts decisions, not distinct source declarations or whole-source meanings.</td></tr>
 <tr><td><code>native_decisions.complete</code></td><td>Whether the metadata covers every successful decision and its checker path. If false, the bounded report is incomplete and its path list or counts must not be treated as exhaustive.</td></tr>
@@ -19798,7 +19894,27 @@ Its <code>diagnostics</code> array holds only warnings and may be empty.</li>
 </tbody>
 </table>
 </div>
-<p>Rules for reading the counts:</p>
+<h4 id="checker-selection-and-report-compatibility"><a class="header" href="#checker-selection-and-report-compatibility">Checker selection and report compatibility</a></h4>
+<p>The text and JSON reports use the same identity value. A paired CLI reports
+<code>package-bound-sha256-v1</code> only when the successful decision names the same
+canonical executable as the recorded package check. That check compares the
+regular executable beside the CLI with the byte count and SHA-256 embedded in
+the CLI. The launch guard checks the file identity before spawning the
+checker. A project report requires complete decision metadata with exactly
+one distinct matching path. Rendering the report never resolves a path again.</p>
+<p>In a source build, both an explicit path and a checker selected by
+<code>QLEISLI_KERNEL</code> give <code>unpinned</code>, even if the file has the same name or
+bytes as a packaged checker. In a paired build, failure to verify the sibling
+prevents a successful check. The binding says nothing about the authenticity
+of the CLI itself, a release signature, issuer provenance, the correctness
+of the checker or the file’s contents after the check.</p>
+<p>The <code>qleisli.result</code> version-1 envelope, field names and types are unchanged.
+The <code>v1</code> suffix versions the package binding independently of the envelope.
+The published Qleisli 0.3.2 CLI reports <code>unpinned</code> for both selections.
+Consumers that accept only that literal, including the 0.3.2 Python client,
+need support for <code>package-bound-sha256-v1</code> to read both forms. An unknown
+identity value grants no binding.</p>
+<h4 id="reading-the-counts"><a class="header" href="#reading-the-counts">Reading the counts</a></h4>
 <ul>
 <li>All loaded bundled concrete functions are checked, including unused ones.
 Their decisions and roots therefore contribute to the report.</li>
@@ -19826,7 +19942,7 @@ establish an independent specification of the original source.</li>
 <li>On the <a href="#routes">selected-entry route</a>, <code>check --entry ...</code>
 reports four fields beside its <code>verification</code> scope and <code>request_origin</code>:
 the singular actual <code>checker_path</code> of the selected root,
-<code>checker_identity: "unpinned"</code>, <code>request_checked</code> and
+<code>checker_identity</code> under the same selection rules, <code>request_checked</code> and
 <code>source_preservation_verified: false</code>. These fields describe the receipt of
 the selected root.
 They are not an aggregate of every native decision made while preparing and
@@ -19841,7 +19957,7 @@ report prints it on the line <code>source body checked:</code>.</li>
 request. It does not assert an independent specification of the Meaning of
 the source. <code>source_meaning_verified: false</code> stays explicit.</li>
 <li><code>verify-ir</code> reports the singular actual <code>checker_path</code> of the checked
-artifact, <code>checker_identity: "unpinned"</code> and <code>request_checked</code>. With
+artifact, <code>checker_identity</code> and <code>request_checked</code>. With
 <code>--against</code>, the request result applies to that exact supplied pair of
 artifact and request.</li>
 <li><code>emit-ir</code> reports its output <code>path</code> with the checker and request metadata of
@@ -19892,8 +20008,12 @@ pure Raw operation boundaries. It reads the actual emitted gate definitions
 and operand maps. It uses the same native equation gate, receipt cache and
 export-wide work counter.</li>
 <li>Allocation, singleton preparation, measurement and discard boundaries
-prevent a window from crossing them. No phase folding, commuting or
-source-name lookup creates a window.</li>
+prevent a window from crossing them. Within one lowered step sequence,
+merging adjacent diagonal actions with identical ordered controls and
+indices can emit a single Z. This Z can complete a final target window.
+The later phase fold combines four separate Raw T gates.
+That fold never triggers another window search. Neither pass commutes
+actions or uses source names to find a window.</li>
 <li>The final pass starts only after the gate stream from cursor normalization
 and lowering has satisfied the 4,096-gate cap. Final shortening cannot admit
 an otherwise over-limit emitted stream. Other target limits and original
@@ -20189,6 +20309,10 @@ exact retained typed Raw or QIRF artifact, any execution view, request bytes and
 selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request’s digest identifies its exact
 bytes. A separate derivation establishes the source judgment.</p>
+<p>The ordinary and runtime root checkers validate each <code>identity.sources</code>
+index against the original source table before marking rows as used.
+An out-of-range index at this check yields <code>invalid_ir</code>. A malformed
+request must not trigger a runtime panic, even on a path that rejects it.</p>
 <p>The ordinary root, mixed runtime root and version-5 source context use stage 2 identity
 transport. The view binds the original QIRF and typed request bytes. The
 compared graph includes the exact source table and dependency evidence. The
@@ -20605,6 +20729,12 @@ and aliases.</li>
 <p>The native checker answers each request with one reply. A successful reply
 names the claim of the checker and the context in which it checked: the
 edition, the product version, the mode and the scope.</p>
+<p>The Rust host resolves the selected executable before starting it. It sets
+the child’s working directory to the filesystem root and clears the inherited
+environment, then sets <code>LEAN_ABORT_ON_PANIC=1</code>. These settings apply to
+single requests, the stream probe and stream workers. A checker that aborts
+cannot supply a successful process status. A wrapper must locate any files it
+needs independently of the caller’s working directory and environment.</p>
 <p>The compiler sends a version-1 verification request to <code>--verify-request</code>.
 The binary request starts with <code>QLR1</code>, followed by three little-endian 32-bit
 fields for the exact-work budget, product-version byte length and obligation
@@ -20621,7 +20751,10 @@ See <a href="#source-evidence-obligations">source evidence</a> for the circuit r
 20,000,000 and retain their own visit budgets.</p>
 <p>The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
-the payload. A successful reply has these fields.</p>
+the payload. A malformed reply or one bound to a different request is a
+<a href="#portable-artifact-verification">transport failure</a>, including
+when a stream returns a reply for an earlier request. A successful reply has
+these fields.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -21024,6 +21157,11 @@ the common checker, never submitted receipts. Finite execution prepares its
 actual graph, dependency caches and root metadata before submission. The
 comparison borrows those exact allocations. Successful binding moves them
 into <code>AcceptedProgram</code> without re-decoding.</p>
+<p>The Rust root metadata walk limits each port to 255 wires. It checks the
+combined width before joining two lists. The walk may copy at most
+1,000,000 wire coordinates across inputs, operations in both branch arms,
+phi outputs and returned ports. Gates that preserve coordinates share the
+original list. Exceeding either bound stops preparation with <code>limit</code>.</p>
 </blockquote>
 <h3 id="embedded-evidence-in-raw-qirf"><a class="header" href="#embedded-evidence-in-raw-qirf">Embedded evidence in raw QIRF</a></h3>
 <p>An embedded circuit specification may reference the same circuit as its

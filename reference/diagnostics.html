@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -266,8 +266,12 @@ failed rule.</p>
 <ul>
 <li>When the callee’s checked public effect exceeds the effect required by a
 call, the project-route <code>effect</code> diagnostic may carry one related note. Its
-<code>location</code> points to the callee’s declaration name. Other project-route
-source diagnostics have an empty <code>related</code> array.</li>
+<code>location</code> points to the callee’s declaration name.</li>
+<li>A project-route <code>limit</code> diagnostic during recursive expansion may carry
+one note with the message <code>recursive expansion started at this call</code>.
+Its <code>location</code> points to the outer call in local source when available.
+The primary diagnostic describes the failed check.</li>
+<li>Other project-route source diagnostics have an empty <code>related</code> array.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
@@ -291,6 +295,14 @@ check after decoding, such as an out-of-range dependency or a dependency
 cycle. A failed semantic requirement is <code>contract</code>, including a checked
 workspace restoration failure. The checker reports <code>limit</code> when a size or
 work bound prevents it from completing the check.</p>
+<p>The version-1 JSON diagnostics for both <code>verify-ir</code> and project commands
+use <code>project</code> for a missing or incompatible checker or an unusable reply.
+This includes an incorrect header or request digest, a truncated frame,
+the wrong context, an invalid work count or request flag, and disagreement
+between the reply and the process status. A replayed reply for a different
+stream request also fails the digest check. These failures give no decision
+about the input. A correctly framed refusal bound to the request keeps its
+usual code on each route.</p>
 <p>These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.</p>
@@ -362,7 +374,7 @@ class with three spellings merged.</p>
 </thead>
 <tbody>
 <tr><td><code>parse</code></td><td>The source does not match the grammar</td></tr>
-<tr><td><code>project</code></td><td>A missing or incompatible manifest, edition or source file</td></tr>
+<tr><td><code>project</code></td><td>A missing or incompatible manifest, edition or source file, or a native setup or transport failure</td></tr>
 <tr><td><code>invalid_entry</code></td><td>A missing or unsuitable entry function</td></tr>
 <tr><td><code>invalid_ir</code></td><td>IR that fails a structural check, or that the native checker rejects</td></tr>
 <tr><td><code>simulation</code></td><td>The reference simulator refuses the program, for example because it is not closed</td></tr>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -319,6 +319,9 @@ the scalar.</li>
 input such as <code>qleisli doc</code>, and to bundled and project sources. The
 scanner does not repair the text. It preserves the original bytes and
 rejects the scalar, and the author removes the scalar from the source.</li>
+<li>When the native checker reads original source for evidence, it checks
+the same scalars before it skips either kind of comment. A source row
+cannot use a comment to conceal a forbidden character.</li>
 <li>An identifier begins with an ASCII letter or an underscore. ASCII letters,
 digits and underscores follow.</li>
 <li>A comment may contain ordinary Unicode prose that satisfies the same scalar
@@ -381,6 +384,10 @@ the tokens of the grammar from them.</p>
 <li>The lexer forms a composite token only from immediately adjacent marks.
 Whitespace and comments never join marks. For example, <code>::</code> is distinct from
 <code>: /* comment */ :</code>.</li>
+<li>The native readers of original source also require adjacent marks in an
+arrow or comparison. For example, <code>n &gt;= 1</code> compares two numbers, whereas
+<code>n &gt; = 1</code> cannot express that comparison. A closing <code>&gt;</code> in a type and a
+separate assignment <code>=</code> retain their own roles.</li>
 <li>The token stream includes the arithmetic and comparison marks. <code>==&gt;</code> is <code>==</code>
 followed by <code>&gt;</code>. It is not an alternative arrow.</li>
 <li>The scanner and the parser never retry another grammar. They never choose a
@@ -501,12 +508,15 @@ subtraction.</li>
 <li>Static checks require an expression to be nonnegative, bounded and
 supported.</li>
 <li>A power repetition count has the <code>2^e</code> form, with a compound exponent in
-parentheses. This is not general exponentiation in the natural-expression
-language.</li>
+parentheses. Write <code>2^(n+1)</code>. The parser and the native readers of original
+counts reject <code>2^n+1</code>. The exponent can be a single natural atom, including
+a helper call. Natural expressions have no general exponentiation operator.</li>
 <li>Finite lowering evaluates each original <code>power</code> count under its complete
 static bindings. It computes with checked ordinary-u32 intermediates, and
 it bounds every nested count to 0 through 4096. An outer count of zero
-does not excuse an invalid inner count or the closed contract of a child.</li>
+does not excuse an invalid inner count or the closed contract of a child.
+The native checker also bounds each original count when it reads a closed
+operation description or a direct runtime transform.</li>
 <li>Ordinary Bit expressions and basis Bit expressions recognize the literals
 <code>0</code>/<code>1</code> with one shared recognizer. Other numerals are not Bit values.
 This rule does not change static-Nat literals, and it infers no quantum
@@ -1265,7 +1275,9 @@ is not an external effect justification.</li>
 <h3 id="the-isometry-spelling"><a class="header" href="#the-isometry-spelling">The <code>isometry</code> spelling</a></h3>
 <p>Source spells the Isometry effect <code>isometry</code>. The shorter <code>iso</code> is a retired
 effect prefix. The parser rejects it with a lexical migration error at its
-original token, before native checking. Replace <code>iso fn</code> with <code>isometry fn</code>.</p>
+original token, before native checking. Replace <code>iso fn</code> with <code>isometry fn</code>.
+The native readers of ordinary signatures and generic declarations reject
+the retired prefix in original source rows as well.</p>
 <p>The canonical names are:</p>
 <div class="table-wrapper">
 <table>

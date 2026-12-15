@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -665,6 +665,7 @@ each manifest, one to each source file and one to the project as a whole.</p>
 </thead>
 <tbody>
 <tr><td>Manifest</td><td>65,536 bytes</td><td>Each manifest under either supported name</td></tr>
+<tr><td>Manifest nesting</td><td>64 levels</td><td>Each assignment, including unknown keys, under either supported name</td></tr>
 <tr><td>Source file</td><td>1,048,576 bytes, or the value of <code>--source-bytes=N</code></td><td>Each source file</td></tr>
 <tr><td>Project aggregate</td><td>16,777,216 bytes, or the value of <code>--project-bytes=N</code></td><td>The source text and the retained manifest text of one project</td></tr>
 </tbody>
@@ -681,6 +682,10 @@ that manifest share its bytes.</li>
 input data, because its manifests count too.</li>
 <li>The explicit Legacy loader, which <code>--legacy-source-limits</code> selects, is
 outside the aggregate byte limit.</li>
+<li>Before parsing TOML, both loaders count one level for each component of
+the current table header, each implicit table formed by a dotted key and
+each enclosing array or inline table. Sibling entries have separate paths.
+Punctuation in quoted strings, quoted keys and comments adds no levels.</li>
 <li>The loader rejects a manifest over its limit with the code <code>project</code>. It
 rejects a source file over its limit, or a project over the aggregate
 limit, with the code <code>limit</code>.</li>

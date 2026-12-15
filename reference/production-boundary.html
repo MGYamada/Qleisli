@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -1314,7 +1314,7 @@ selects. The accepted program records the checked profile, which
 <tbody>
 <tr><td><code>finite-source-qmatch-context-v5</code></td><td>A body with checked selections</td></tr>
 <tr><td><code>finite-source-meaning-context-v5</code></td><td>A standalone Meaning application. The native traversal binds an actual application interval and discharges the original Meaning duties of the selected invocation. Other roots retain their pending positions for separate checks.</td></tr>
-<tr><td><code>finite-source-basis-context-v5</code></td><td>A body with no selection or Meaning context and with an actual checked basis lift or computed interval. The check discharges the original duties of the selected invocation and retains pending positions that belong to other invocations.</td></tr>
+<tr><td><code>finite-source-basis-context-v5</code></td><td>A body with no selection or Meaning context. The checked basis lift or computed interval must occur in the emitted body, a named call or a branch. A transform’s separate forward program cannot earn this scope. The check discharges the selected invocation’s original duties and keeps other invocations’ pending positions.</td></tr>
 <tr><td><code>finite-source-access-context-v5</code></td><td>A standalone original access body. The native replay finds an access receipt in the actual checked steps of the selected invocation, its named calls or its branches.</td></tr>
 </tbody>
 </table>
@@ -1937,6 +1937,14 @@ code exceeds its work allowance. Observing contract reconstruction allows
 at most seven quantum bits in its input, residual output and event
 matrices. It checks every hidden history and the complete applicable
 coefficient equations.</li>
+<li>Each ordinary Raw observation instruction spends one work unit plus
+the counts of issued quantum tokens and wires, before any operation-specific
+charges. The checker indexes classical IDs by their defining scope.
+Leaving an arm hides its local bindings while keeping those IDs unavailable
+for reuse. A lookup checks the active scopes or the designated phi arm.
+A fresh binding extends the history without copying its prefix.
+The checker buffers events in reverse and restores their original order
+for each block. These work units do not specify a time or memory bound.</li>
 <li>The finite JSON reader limits its input to 16 MiB and 1,524,288 values.
 The value limit includes the representation overhead of one maximum-size
 dense matrix in the version 2 sparse coefficient wire.
@@ -1992,7 +2000,7 @@ Its <code>diagnostics</code> array holds only warnings and may be empty.</li>
 </thead>
 <tbody>
 <tr><td><code>checker_paths</code></td><td>The distinct canonical paths of the executables. The report captures them from the actual successful native invocations and does not resolve them again after checking. Several paths can occur if a selected symlink changes between invocations.</td></tr>
-<tr><td><code>checker_identity</code></td><td><code>"unpinned"</code>: the executable was selected and invoked, but its bytes were not checked against a trusted binary identity. A canonical path is not attestation.</td></tr>
+<tr><td><code>checker_identity</code></td><td><code>"package-bound-sha256-v1"</code> for the verified sibling checker of a paired CLI, or <code>"unpinned"</code> when the report establishes no such binding. See the selection rules below.</td></tr>
 <tr><td><code>native_decisions.count</code></td><td>Number of successful native acceptance decisions observed during this source check, including repeated decisions and decisions for partial source contracts.</td></tr>
 <tr><td><code>native_decisions.requests_checked</code></td><td>Number of those decisions with a separate native request payload checked by Lean. This counts decisions, not distinct source declarations or whole-source meanings.</td></tr>
 <tr><td><code>native_decisions.complete</code></td><td>Whether the metadata covers every successful decision and its checker path. If false, the bounded report is incomplete and its path list or counts must not be treated as exhaustive.</td></tr>
@@ -2006,7 +2014,27 @@ Its <code>diagnostics</code> array holds only warnings and may be empty.</li>
 </tbody>
 </table>
 </div>
-<p>Rules for reading the counts:</p>
+<h4 id="checker-selection-and-report-compatibility"><a class="header" href="#checker-selection-and-report-compatibility">Checker selection and report compatibility</a></h4>
+<p>The text and JSON reports use the same identity value. A paired CLI reports
+<code>package-bound-sha256-v1</code> only when the successful decision names the same
+canonical executable as the recorded package check. That check compares the
+regular executable beside the CLI with the byte count and SHA-256 embedded in
+the CLI. The launch guard checks the file identity before spawning the
+checker. A project report requires complete decision metadata with exactly
+one distinct matching path. Rendering the report never resolves a path again.</p>
+<p>In a source build, both an explicit path and a checker selected by
+<code>QLEISLI_KERNEL</code> give <code>unpinned</code>, even if the file has the same name or
+bytes as a packaged checker. In a paired build, failure to verify the sibling
+prevents a successful check. The binding says nothing about the authenticity
+of the CLI itself, a release signature, issuer provenance, the correctness
+of the checker or the file’s contents after the check.</p>
+<p>The <code>qleisli.result</code> version-1 envelope, field names and types are unchanged.
+The <code>v1</code> suffix versions the package binding independently of the envelope.
+The published Qleisli 0.3.2 CLI reports <code>unpinned</code> for both selections.
+Consumers that accept only that literal, including the 0.3.2 Python client,
+need support for <code>package-bound-sha256-v1</code> to read both forms. An unknown
+identity value grants no binding.</p>
+<h4 id="reading-the-counts"><a class="header" href="#reading-the-counts">Reading the counts</a></h4>
 <ul>
 <li>All loaded bundled concrete functions are checked, including unused ones.
 Their decisions and roots therefore contribute to the report.</li>
@@ -2034,7 +2062,7 @@ establish an independent specification of the original source.</li>
 <li>On the <a href="diagnostics.html#routes">selected-entry route</a>, <code>check --entry ...</code>
 reports four fields beside its <code>verification</code> scope and <code>request_origin</code>:
 the singular actual <code>checker_path</code> of the selected root,
-<code>checker_identity: "unpinned"</code>, <code>request_checked</code> and
+<code>checker_identity</code> under the same selection rules, <code>request_checked</code> and
 <code>source_preservation_verified: false</code>. These fields describe the receipt of
 the selected root.
 They are not an aggregate of every native decision made while preparing and
@@ -2049,7 +2077,7 @@ report prints it on the line <code>source body checked:</code>.</li>
 request. It does not assert an independent specification of the Meaning of
 the source. <code>source_meaning_verified: false</code> stays explicit.</li>
 <li><code>verify-ir</code> reports the singular actual <code>checker_path</code> of the checked
-artifact, <code>checker_identity: "unpinned"</code> and <code>request_checked</code>. With
+artifact, <code>checker_identity</code> and <code>request_checked</code>. With
 <code>--against</code>, the request result applies to that exact supplied pair of
 artifact and request.</li>
 <li><code>emit-ir</code> reports its output <code>path</code> with the checker and request metadata of
@@ -2100,8 +2128,12 @@ pure Raw operation boundaries. It reads the actual emitted gate definitions
 and operand maps. It uses the same native equation gate, receipt cache and
 export-wide work counter.</li>
 <li>Allocation, singleton preparation, measurement and discard boundaries
-prevent a window from crossing them. No phase folding, commuting or
-source-name lookup creates a window.</li>
+prevent a window from crossing them. Within one lowered step sequence,
+merging adjacent diagonal actions with identical ordered controls and
+indices can emit a single Z. This Z can complete a final target window.
+The later phase fold combines four separate Raw T gates.
+That fold never triggers another window search. Neither pass commutes
+actions or uses source names to find a window.</li>
 <li>The final pass starts only after the gate stream from cursor normalization
 and lowering has satisfied the 4,096-gate cap. Final shortening cannot admit
 an otherwise over-limit emitted stream. Other target limits and original

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -923,6 +923,9 @@ under the
 (<code>effect</code>). Outside the original module of the callee, that effect is the
 public contract. Inside that module, it is the internal inference, which is
 checked independently.</li>
+<li>This requirement also applies to a whole owner passed with <code>excl</code>. Both the
+generic and the concrete native readers check the visible effect even when
+the call returns an owner of exactly the original type.</li>
 <li>An annotation does not override body checking. Inlining or cache reuse
 cannot sharpen an external contract.</li>
 <li>The result of the callee must have exactly the original owner type for one

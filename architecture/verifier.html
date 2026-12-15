@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -240,7 +240,7 @@ envelope, scope, comparison and reply formats.</p>
 <tr><th>Report line</th><th>The limit</th></tr>
 </thead>
 <tbody>
-<tr><td><code>checker identity: unpinned</code></td><td>The host ran the executable you selected. It did not compare that file with a known build.</td></tr>
+<tr><td><code>checker identity</code></td><td><code>unpinned</code> gives no package byte check. With <code>package-bound-sha256-v1</code>, the bundled checker matched the size and SHA-256 embedded in the CLI. Neither value authenticates the issuer.</td></tr>
 <tr><td><code>entry request checked: false</code></td><td>The verifier checked <code>main</code> without a separate request. The decision covers the checks on the <code>native checks</code> line. It establishes no independently requested property of <code>main</code>.</td></tr>
 <tr><td><code>source preservation: not proved</code></td><td>The decision covers the IR. No proof connects that IR to the source text.</td></tr>
 </tbody>

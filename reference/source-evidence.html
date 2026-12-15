@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -195,6 +195,10 @@ exact retained typed Raw or QIRF artifact, any execution view, request bytes and
 selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request’s digest identifies its exact
 bytes. A separate derivation establishes the source judgment.</p>
+<p>The ordinary and runtime root checkers validate each <code>identity.sources</code>
+index against the original source table before marking rows as used.
+An out-of-range index at this check yields <code>invalid_ir</code>. A malformed
+request must not trigger a runtime panic, even on a path that rejects it.</p>
 <p>The ordinary root, mixed runtime root and version-5 source context use stage 2 identity
 transport. The view binds the original QIRF and typed request bytes. The
 compared graph includes the exact source table and dependency evidence. The

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -806,6 +806,24 @@ requirement. At least one must strictly decrease under the checked premises
 decrease are rejected.</li>
 <li>Closed specialization and supported finite folds elaborate under the work
 and storage limits of the implementation.</li>
+<li>In ordinary project lowering, expression nesting and function expansion
+share a depth counter of 64. For a checked, decreasing <code>Nat</code> self-call in
+a quantum body, the compiler can suspend the caller and start a fresh
+expression counter for the callee. This iterative expansion has no
+separate recursion depth limit. It handles direct calls in statements,
+block results, selected <code>if static</code> arms, static fold initializers and
+iteration bodies, call arguments, Boolean operands, runtime conditions,
+tuple and record fields, and field receivers.</li>
+<li>Calls inside runtime branch bodies, marked access, transforms and other
+specialized forms retain their existing nesting checks. The depth-64
+expression counter can reject these forms. The independent depth
+limit of 64 on nested Raw branch transport also applies. Selected entries
+retain the separate producer limits in the capacity table.</li>
+<li>Each suspended call requires a closed substitution, ownership and
+effect checks, and finite body checking. These consume the project-wide
+1,000,000 units of lowering work. The cost depends on the body and the
+sizes of intermediate values and circuits. The <a href="static-language.html#capacities">capacity table</a>
+gives the independent limits, including those of the selected-entry route.</li>
 <li>Zero-count construction does not hide an invalid body or dependency.</li>
 <li>Accepted Core has no general runtime lazy thunk, no bottom primitive and no
 unrestricted recursive execution.</li>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2996e9ff.js";
+            window.path_to_searchindex_js = "../searchindex-075c6392.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -1519,11 +1519,21 @@ source preservation.</p>
 <tr><td>Built-in <code>qmatch</code> slice</td><td>Six joined bits, 1024 steps</td><td>Finite executable profile</td></tr>
 <tr><td>Operation Meaning bindings</td><td>1024 bindings, 100000 aggregate provider bytes</td><td><code>check_operation_meanings</code></td></tr>
 <tr><td>Shots of <code>sample</code></td><td>1024</td><td>Selected-entry route</td></tr>
+<tr><td>Execution work of a selected hierarchy</td><td>10,000,000 steps for one run or the complete sample batch</td><td>Selected-entry hierarchy CLI</td></tr>
 <tr><td>Requested shots of <code>sample</code></td><td>1,000,000</td><td>Project and interop routes</td></tr>
 <tr><td>Execution work of Raw sampling</td><td>1,000,000 steps per shot and 10,000,000 across all shots in a request</td><td>Project, interop and selected-entry Raw sampling</td></tr>
 </tbody>
 </table>
 </div>
+<p>In hierarchy execution, each exact phase request costs one step against
+<code>ExecutionLimits::max_steps</code> before dispatch. This adds to definition visits,
+amplitude work and any wide adjoint work. For R∞ the most recent checked
+rotation can be reused within the same execution only when the numerator,
+exponent and direction agree. Each change requires another decision from
+the checker that accepted the program. A sequence of four alternating phases
+costs four request steps. Eight fresh shots cost 32 request steps against
+the shared <code>SamplingLimits</code> work budget. The step count bounds the number
+of requests. It does not predict their wall-clock cost.</p>
 <p>The number of shots that can complete depends on the program and the executed
 branches. For example, the README Bell program uses 19 steps per shot and
 fits 526,315 shots in one request. A request that exhausts the shared budget
