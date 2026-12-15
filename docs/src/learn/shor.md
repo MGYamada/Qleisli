@@ -190,7 +190,7 @@ Call one application of `multiply_by_two` U.
 | Work input | One qubit set to 1 | Four qubits representing 1 |
 | First control | S | U, one doubling |
 | Second control | S² | `power(multiply_by_two, 2)`, two doublings |
-| Readout | Inverse QFT on two controls | The same `adjoint(qft2)` |
+| Readout | [Inverse QFT on two controls](qft.md#read-the-pattern-back) | The same `adjoint(qft2)` |
 
 One important detail changed. S leaves the target 1 in place up to a
 phase. U sends 1 to 2. The four possible control values are attached

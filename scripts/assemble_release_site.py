@@ -303,7 +303,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def check_release_mount(site, identity, witness, staging, *, retained_v031=None):
+def check_release_mount(site, identity, witness, staging, *, retained_v031=None, retained_native=()):
     # Use a separate HTTP document root to reproduce the project Pages mount.
     http_root = staging / "http"
     mount = http_root / MOUNT.strip("/")
@@ -321,6 +321,13 @@ def check_release_mount(site, identity, witness, staging, *, retained_v031=None)
         require("qft-public" in parse(retained_v031 / deep_link).anchors,
                 "missing retained v0.3.1 QFT declaration link")
         paths[f"{retained_v031.name}/{deep_link}"] = retained_v031 / deep_link
+    # Only mount sites already validated against the independent publication
+    # register. A staged candidate or an unregistered mirror entry is no pin.
+    for previous in retained_native:
+        (mount / previous.name).symlink_to(previous, target_is_directory=True)
+        verify_native_anchors(previous, f"{MOUNT}{previous.name}/")
+        for item in [API_CHAPTER, *(f"{NATIVE_ROOT}/{path}" for path in NATIVE_PATHS)]:
+            paths[f"{previous.name}/{item}"] = previous / item
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         thread = Thread(target=server.serve_forever)
         thread.start()
@@ -442,6 +449,11 @@ def check_retained_release(root, manifest_sha256=None):
     return receipt
 
 
+def other_native_sites(staged, selected, published):
+    return tuple(staged / name for name in sorted(published)
+                 if name != selected and reference_format(name[1:]) == "html")
+
+
 def compose(book, retained, release, output, *, release_manifest_sha256=None):
     """Build the full Pages payload without changing any published input directory."""
     _compose(book, retained, release, output, published_manifests(), release_manifest_sha256)
@@ -501,7 +513,8 @@ def _compose(book, retained, release, output, published, release_manifest_sha256
             require(check_retained_release(target, release_manifest_sha256) == record, "release changed during staging")
             if new_native:
                 check_release_mount(target, record["candidate"], record["witness"], staging,
-                                    retained_v031=staged / "v0.3.1")
+                                    retained_v031=staged / "v0.3.1",
+                                    retained_native=other_native_sites(staged, release.name, published))
         size = sum(path.stat().st_size for path in staged.rglob("*") if path.is_file())
         require(size <= GITHUB_PAGES_MAX_BYTES,
                 f"composed site is {size:,} bytes, above the GitHub Pages limit of {GITHUB_PAGES_MAX_BYTES:,}")
@@ -529,7 +542,8 @@ def rehearse(book, release, manifest_sha256, *, baseline=None):
                 and (published / "index.html").read_bytes() == first_index,
                 "next main Book did not replace the root independently of the release")
         previous = refreshed / "v0.3.1" if reference_format(receipt["candidate"]["product_version"]) == "html" else None
-        check_release_mount(retained, receipt["candidate"], receipt["witness"], work, retained_v031=previous)
+        check_release_mount(retained, receipt["candidate"], receipt["witness"], work,
+                            retained_v031=previous, retained_native=other_native_sites(refreshed, release.name, pins))
 
 
 def main():
