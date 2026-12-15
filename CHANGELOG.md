@@ -17,6 +17,11 @@ development milestones from the scope of their evidence.
   allocating their results and share source rows across receipt keys
   (#1147, #1148). Check protected bit indices before shifting and retain
   the selected checker when explaining a contract refusal (#1168, #1169).
+- Show the command, exit status, output and errors of failed Bernstein–Vazirani
+  and workspace export CLI probes. Make both phase-test inputs explicit and keep the
+  evidence limit test free of Rust 1.85 lint warnings. Match the local
+  compiler build to the nested VM22 test profile so the source checks
+  retain the same binary throughout (#1122).
 - Add standalone `qleisli --version` (#1145). Keep selected-entry context
   on a separate diagnostic line and document the corresponding JSON notes
   (#1170, #1171). Report live qubits at the failing step, provider types

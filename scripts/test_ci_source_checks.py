@@ -280,6 +280,50 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('uses: ./.github/actions/source-check', workflow)
         self.assertIn('scripts/check_constitution.py "${base_args[@]}"', workflow)
 
+    def test_local_source_compiler_matches_nested_cargo_profile(self):
+        # VM22 runs an integration test that can replace target/debug/qleisli.
+        # Exercise the shell build invocation with conflicting ambient values.
+        source = (checks.ROOT / 'scripts/validate_local.sh').read_text()
+        body = source.split('rust() {', 1)[1].split('\n}', 1)[0]
+        script = """
+set -e
+prepare_compiler_gmp() { return 0; }
+group() { return 0; }
+python3() { return 0; }
+cargo() {
+    echo "$*"
+    echo "$CARGO_PROFILE_DEV_DEBUG $CARGO_PROFILE_TEST_DEBUG $CARGO_INCREMENTAL"
+}
+rust() {
+""" + body + "\n}\nrust\n"
+        names = ('CARGO_PROFILE_DEV_DEBUG', 'CARGO_PROFILE_TEST_DEBUG', 'CARGO_INCREMENTAL')
+        env = dict(os.environ, **dict.fromkeys(names, '1'))
+        lines = subprocess.check_output(['bash', '-c', script], text=True, env=env).splitlines()
+        expected = checks.ci_runtime.execution_environment()
+        self.assertEqual(lines, ['+1.99.1 build --locked --bin qleisli',
+                                 ' '.join(expected[key] for key in names)])
+
+    def test_source_semantics_rejects_replaced_compiler_after_successful_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            compiler, output = root / 'qleisli', root / 'out'
+            compiler.write_bytes(b'original')
+
+            def rebuild(*args):
+                compiler.write_bytes(b'rebuilt')
+                return dict(status='passed', commands=[])
+
+            with (patch.object(checks, 'snapshot', return_value=dict(head='a')),
+                  patch.dict(checks.os.environ, {'GITHUB_SHA': 'a'}, clear=True),
+                  patch.object(checks, 'plan', return_value=[['cargo', 'test']]),
+                  patch.object(checks, 'toolchain', return_value={}),
+                  patch.object(checks.ci_runtime, 'run_task', side_effect=rebuild),
+                  contextlib.redirect_stderr(io.StringIO())):
+                self.assertEqual(checks.execute('source-semantics', compiler, output), 1)
+            report = json.loads((output / 'results.json').read_text())
+            self.assertEqual(report['status'], 'failed')
+            self.assertEqual(report['error'], 'compiler changed during checks')
+
     def test_local_validation_rejects_a_changed_checkout_even_without_errexit(self):
         # Run the actual final case arm and success message without the expensive
         # build steps. Bash 3.2 can ignore errexit for a failed [[ ... ]].
