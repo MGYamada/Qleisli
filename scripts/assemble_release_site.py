@@ -303,7 +303,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def check_release_mount(site, identity, witness, staging, *, retained_v031=None, retained_native=()):
+def check_release_mount(site, identity, witness, staging, *, retained_v031=None, retained_native=(), chromium=None):
     # Use a separate HTTP document root to reproduce the project Pages mount.
     http_root = staging / "http"
     mount = http_root / MOUNT.strip("/")
@@ -342,6 +342,12 @@ def check_release_mount(site, identity, witness, staging, *, retained_v031=None,
                             f"wrong response at the project Pages mount: {url}")
                 finally:
                     connection.close()
+            if chromium is not None:
+                require(retained_v031 is not None and reference_format(identity["product_version"]) == "html",
+                        "browser rehearsal requires the retained v0.3.1 and a native API")
+                subprocess.run(["node", ROOT / "scripts/check_stdlib_mount.cjs", chromium,
+                                f"http://127.0.0.1:{server.server_port}", site.name,
+                                *(previous.name for previous in retained_native)], check=True, timeout=120)
         finally:
             server.shutdown()
             thread.join()
@@ -522,7 +528,7 @@ def _compose(book, retained, release, output, published, release_manifest_sha256
         staged.rename(output)
 
 
-def rehearse(book, release, manifest_sha256, *, baseline=None):
+def rehearse(book, release, manifest_sha256, *, baseline=None, chromium=None):
     with tempfile.TemporaryDirectory(prefix="qleisli-pages-rehearsal-") as temporary:
         work = Path(temporary).resolve()
         published = work / "published"
@@ -543,7 +549,8 @@ def rehearse(book, release, manifest_sha256, *, baseline=None):
                 "next main Book did not replace the root independently of the release")
         previous = refreshed / "v0.3.1" if reference_format(receipt["candidate"]["product_version"]) == "html" else None
         check_release_mount(retained, receipt["candidate"], receipt["witness"], work,
-                            retained_v031=previous, retained_native=other_native_sites(refreshed, release.name, pins))
+                            retained_v031=previous, retained_native=other_native_sites(refreshed, release.name, pins),
+                            chromium=chromium)
 
 
 def main():
@@ -575,6 +582,7 @@ def main():
     trial.add_argument("--release", type=Path, required=True)
     trial.add_argument("--release-manifest-sha256", required=True)
     trial.add_argument("--retained", type=Path)
+    trial.add_argument("--chromium", type=Path, help="Exercise the mixed native API with Playwright and this browser")
     args = parser.parse_args()
     try:
         if args.command == "record-qptl":
@@ -584,7 +592,7 @@ def main():
                      dict(page=args.theorem_page, theorem=args.theorem, asset=args.qptl_asset), args.output,
                      support_audit=args.support_audit, support_package=args.support_package, baseline=args.baseline)
         elif args.command == "rehearse":
-            rehearse(args.book, args.release, args.release_manifest_sha256, baseline=args.retained)
+            rehearse(args.book, args.release, args.release_manifest_sha256, baseline=args.retained, chromium=args.chromium)
         else:
             compose(args.book, args.retained, args.release, args.output,
                     release_manifest_sha256=args.release_manifest_sha256)

@@ -63,7 +63,7 @@ class CIActions(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
-                          'unsigned-package-macos-intel.yml'])
+                          'unsigned-package-macos-intel.yml', 'v033-site-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -96,6 +96,24 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_versioned_site_rehearsal_is_manual_read_only_and_bound_to_one_source(self):
+        workflow = (ROOT / '.github/workflows/v033-site-rehearsal.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n', 1)
+        triggers, permissions = header.split('\npermissions:\n', 1)
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', triggers), ['workflow_dispatch'])
+        self.assertEqual(permissions.strip(), 'contents: read')
+        self.assertNotRegex(jobs, r'permissions:|continue-on-error:|actions/deploy-pages|git push|secrets\.')
+        for ref in re.findall(r'(?m)^\s+- uses: (\S+)', jobs):
+            self.assertTrue(ref.startswith('./.github/actions/') or re.fullmatch(r'.+@[0-9a-f]{40}', ref))
+        for step in ('timeout-minutes: 90', 'persist-credentials: false', 'inputs.source_commit',
+                     'test "$GITHUB_SHA" = "$EXPECTED_COMMIT"', 'test "$version" = 0.3.3',
+                     'check_maintained_support.py --commit "$GITHUB_SHA"', '--stage-stdlib',
+                     'build_qptl_docs.sh', '--branch gh-pages', '--baseline "$retained/v0.3.1"',
+                     '--support-audit', '--support-package', 'assemble_release_site.py rehearse',
+                     '--retained "$retained"', '--chromium "$chromium"', 'browser-check.log',
+                     'v0.3.3/release-site.json'):
+            self.assertIn(step, jobs)
 
     def test_dependency_audit_is_read_only_pinned_and_covers_every_lockfile(self):
         workflow = (ROOT / '.github/workflows/audit.yml').read_text()

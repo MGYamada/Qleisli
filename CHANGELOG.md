@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Exercise native stdlib search and Book, source and proof navigation in
+  Chrome on the same versioned mount as the published QFT API (#882).
+
 - Stage all six external Lean test inputs in fresh checker builds and
   bind the relocated copies to the reviewed sources (#497, #858).
 

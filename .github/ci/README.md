@@ -735,6 +735,17 @@ must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
+The read-only [v0.3.3 rehearsal](../workflows/v033-site-rehearsal.yml)
+requires the full commit at the selected ref. It builds the Book, native
+checker, support-linked tools and pinned QPTL reference in the same run.
+It reads the current Pages mirror and compares the retained versions
+with the independent publication register. After simulating a later root
+Book refresh, Chrome follows the legacy deep link and checks native
+search, source and proof links, assets and Book navigation under each
+registered native prefix and the candidate prefix. A failed browser check
+fails the rehearsal. The run retains the receipts and browser result.
+Version promotion still requires the separate protected-main process.
+
 The v0.3.2 QPTL reference contains QPTL's own module pages, navigation and
 search index. Dependency links open the retained v0.3.1 page when the generated
 HTML matches it byte for byte. Other references link to the generated upstream

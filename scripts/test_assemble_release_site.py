@@ -7,6 +7,7 @@ from http.client import HTTPConnection
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tarfile
 import tempfile
 from types import SimpleNamespace
@@ -169,8 +170,20 @@ class VersionedSite(unittest.TestCase):
         retained = mirror / earlier.name
         shutil.copytree(earlier, retained)
         serve(self.root / "with-v032", [earlier.name, candidate.name])
-        with patch("assemble_release_site.published_manifests", return_value=trusted):
-            rehearse(self.first_book, candidate, digest, baseline=mirror)
+        with patch("assemble_release_site.published_manifests", return_value=trusted), \
+                patch("assemble_release_site.subprocess.run") as browser:
+            rehearse(self.first_book, candidate, digest, baseline=mirror, chromium=Path("/test/chromium"))
+            browser.assert_called_once()
+            command, = browser.call_args.args
+            self.assertEqual(command[0], "node")
+            self.assertEqual(command[1].name, "check_stdlib_mount.cjs")
+            self.assertEqual(command[2], Path("/test/chromium"))
+            self.assertRegex(command[3], r"^http://127\.0\.0\.1:[0-9]+$")
+            self.assertEqual(command[4:], ["v0.3.3", "v0.3.2"])
+            self.assertTrue(browser.call_args.kwargs["check"])
+            browser.side_effect = subprocess.CalledProcessError(1, command)
+            with self.assertRaises(subprocess.CalledProcessError):
+                rehearse(self.first_book, candidate, digest, baseline=mirror, chromium=Path("/test/chromium"))
         (retained / NATIVE_ROOT / ASSETS[0]).unlink()
         with self.assertRaisesRegex(PacketError, "differs from its record"):
             serve(self.root / "damaged", [])
