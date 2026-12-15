@@ -1,0 +1,14 @@
+// Upstream authors (repository usernames): mariaschuld. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_variational_classifier/demo.py
+// Selected symbol(s): state_preparation
+
+use kernel::kernel;
+use std::state::init0;
+
+observe fn main() -> (Bit, Bit) {
+    let q = kernel(join(init0(), init0()));
+    let (a, b) = split(q);
+    (measure_z(a), measure_z(b))
+}

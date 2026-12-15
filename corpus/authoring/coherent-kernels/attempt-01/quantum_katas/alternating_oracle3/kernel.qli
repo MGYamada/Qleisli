@@ -1,0 +1,15 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/GroversAlgorithm/ReferenceImplementation.qs
+// Selected symbol(s): Oracle_AlternatingBits_Reference
+
+use std::gate::toffoli;
+use std::gate::x;
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, target) = split(q);
+    let (even, odd) = split(pair);
+    let ((even, odd), target) = toffoli(even, x(odd), target);
+    join(join(even, x(odd)), target)
+}

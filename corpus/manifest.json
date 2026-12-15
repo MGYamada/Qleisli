@@ -1720,6 +1720,172 @@
         0,
         0
       ]
+    },
+    {
+      "id": "quantum_katas/coherent_teleport3",
+      "source": "quantum_katas",
+      "upstream_path": "Teleportation/ReferenceImplementation.qs",
+      "symbol": "Entangle_Reference; MeasurementFreeTeleport_Reference",
+      "license": "MIT",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Prepare the pair on Alice and Bob, then teleport the message with coherent Z followed by X. For initially zero Alice and Bob, Bob receives the input and the two controls retain a joint phase.",
+      "limitations": "The oracle includes the preparation circuit on arbitrary initial pair bits. No readout, feed-forward or reset occurs inside the kernel.",
+      "project": "quantum_katas/coherent_teleport3",
+      "default_input": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/alternating_oracle3",
+      "source": "quantum_katas",
+      "upstream_path": "GroversAlgorithm/ReferenceImplementation.qs",
+      "symbol": "Oracle_AlternatingBits_Reference",
+      "license": "MIT",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "XOR the target with the predicate that the two query axes are respectively one and zero. Restore the odd axis before returning.",
+      "limitations": "Two query bits and an arbitrary target. This is the marking oracle alone, without search iterations.",
+      "project": "quantum_katas/alternating_oracle3",
+      "default_input": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/negated_product3",
+      "source": "quantum_katas",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "Oracle_ProductWithNegationFunction_Reference",
+      "license": "MIT",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "XOR the target with the parity of positions matching the mask (1, 0). Both query bits must return unchanged.",
+      "limitations": "One two-bit mask. There is no promise test or Deutsch–Jozsa readout.",
+      "project": "quantum_katas/negated_product3",
+      "default_input": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "quantum_katas/eigenvalue_bit2",
+      "source": "quantum_katas",
+      "upstream_path": "PhaseEstimation/ReferenceImplementation.qs",
+      "symbol": "SingleBitPE_Reference",
+      "license": "MIT",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Use H for eigenstate preparation and X for the involution. The prepared second bit selects the X eigenvalue sign, which toggles the control exactly for the minus state.",
+      "limitations": "Retain both outputs before readout or reset. The second input labels an eigenstate before H, and the first may be nonzero.",
+      "project": "quantum_katas/eigenvalue_bit2",
+      "default_input": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "qualtran/qft_no_reverse3",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/qft/qft_text_book.py",
+      "symbol": "QFTTextBook",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "With bitsize 3 and with_reverse false, row r of column c is exp(2πi · reverse3(r) · c / 8) / √8. The first returned axis carries the last Fourier bit.",
+      "limitations": "Little-endian integer encoding on the tuple axes. Three exact controlled phases and no final wire permutation.",
+      "project": "qualtran/qft_no_reverse3",
+      "default_input": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/reflection_bell2",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/reflections/reflection_using_prepare.py",
+      "symbol": "ReflectionUsingPrepare",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Apply I − 2|Φ+⟩⟨Φ+| with Φ+ = (|00⟩ + |11⟩)/√2 and global factor +1. This exchanges 00 and 11 with negative coefficients and fixes 01 and 10.",
+      "limitations": "Two axes with a fixed Bell preparation. No outer control or extra workspace.",
+      "project": "qualtran/reflection_bell2",
+      "default_input": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/qrom_nonzero3",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/data_loading/qrom.py",
+      "symbol": "QROM",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "At address lo + 2·hi, XOR the entry of [0, 1, 1, 1] into an arbitrary target. Read the low bit first and return both address axes.",
+      "limitations": "The repeated words permit a Boolean implementation of the table. No general lookup synthesis or extra scratch register.",
+      "project": "qualtran/qrom_nonzero3",
+      "default_input": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pennylane_demos/classifier_loader2",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_variational_classifier/demo.py",
+      "symbol": "state_preparation",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Specialize the two-wire RY loader to angles (π/2, −π/2, π/2, 0, 0). After RY(π/2) on the first wire the second sees identity on branch zero and RY(π) on branch one.",
+      "limitations": "The last two rotations are zero, so their conjugated block cancels. Fixed angles only, without training or a data set.",
+      "project": "pennylane_demos/classifier_loader2",
+      "default_input": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/kernel_crossed2",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_kernel_based_training/demo.py",
+      "symbol": "kernel",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Compose the X-angle embedding of (π/2, 0) with the adjoint embedding of (0, π/2). The first wire rotates by +π/2 and the second by −π/2. The all-zero input has return probability 1/4.",
+      "limitations": "Retain the full unitary before projector measurement. Two angles per vector, with no kernel matrix or training.",
+      "project": "pennylane_demos/kernel_crossed2",
+      "default_input": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/vertex_triangle3",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_qaoa_intro/demo.py",
+      "symbol": "qaoa_layer",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Restrict the vertex-cover cost to the triangle (0,1), (1,2), (2,0). For spin signs z the selected cost is 3·Σedges zi·zj + 5·Σi zi. Apply exp(−iπ·cost/4) with the scalar intact.",
+      "limitations": "This is the diagonal sublayer at γ = π/4. The fourth vertex, its edge, uniform preparation, mixer and optimization are excluded.",
+      "project": "pennylane_demos/vertex_triangle3",
+      "default_input": [
+        1,
+        0,
+        0
+      ]
     }
   ],
   "authoring_sessions": [
@@ -1734,7 +1900,8 @@
     "authoring/v028-small/session.json",
     "authoring/v029-small/session.json",
     "authoring/v031-measurements/session.json",
-    "authoring/qmatch-qrom/session.json"
+    "authoring/qmatch-qrom/session.json",
+    "authoring/coherent-kernels/session.json"
   ],
   "sized_experiments": [
     {
@@ -2013,6 +2180,66 @@
       "reference": "qualtran/qrom2_qmatch",
       "project": "semantic_faults/qrom2_qmatch_arm_phase",
       "reason": "Add exp(i*pi/4) only to the keep arm. Every basis probability agrees, but exact amplitudes and sector coherence differ."
+    },
+    {
+      "id": "teleport_reversed_corrections",
+      "reference": "quantum_katas/coherent_teleport3",
+      "project": "semantic_faults/teleport_reversed_corrections",
+      "reason": "Reverse the two corrections, changing only the phase when both controls are set."
+    },
+    {
+      "id": "alternating_dirty_query",
+      "reference": "quantum_katas/alternating_oracle3",
+      "project": "semantic_faults/alternating_dirty_query",
+      "reason": "Leave the odd query axis complemented after marking."
+    },
+    {
+      "id": "agreement_missing_negation",
+      "reference": "quantum_katas/negated_product3",
+      "project": "semantic_faults/agreement_missing_negation",
+      "reason": "Use ordinary parity instead of parity of agreement."
+    },
+    {
+      "id": "eigenvalue_missing_readout",
+      "reference": "quantum_katas/eigenvalue_bit2",
+      "project": "semantic_faults/eigenvalue_missing_readout",
+      "reason": "Omit the final change of basis on the control."
+    },
+    {
+      "id": "qft_reversed_readout",
+      "reference": "qualtran/qft_no_reverse3",
+      "project": "semantic_faults/qft_reversed_readout",
+      "reason": "Include the final bit reversal even though the selected transform omits it."
+    },
+    {
+      "id": "bell_wrong_reflector",
+      "reference": "qualtran/reflection_bell2",
+      "project": "semantic_faults/bell_wrong_reflector",
+      "reason": "Reflect about the minus Bell vector, losing the signs of the exchanged columns."
+    },
+    {
+      "id": "qrom_complemented_table",
+      "reference": "qualtran/qrom_nonzero3",
+      "project": "semantic_faults/qrom_complemented_table",
+      "reason": "Invert the table output for every address."
+    },
+    {
+      "id": "loader_reversed_rotation",
+      "reference": "pennylane_demos/classifier_loader2",
+      "project": "semantic_faults/loader_reversed_rotation",
+      "reason": "Use a positive rotation in place of the negative middle rotation."
+    },
+    {
+      "id": "overlap_missing_adjoint",
+      "reference": "pennylane_demos/kernel_crossed2",
+      "project": "semantic_faults/overlap_missing_adjoint",
+      "reason": "Rotate both axes forward. The all-zero return probability cannot expose this sign error."
+    },
+    {
+      "id": "triangle_wrong_degree",
+      "reference": "pennylane_demos/vertex_triangle3",
+      "project": "semantic_faults/triangle_wrong_degree",
+      "reason": "Count only one incident edge per vertex in the local field."
     }
   ]
 }

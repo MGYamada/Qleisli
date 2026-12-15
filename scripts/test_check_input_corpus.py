@@ -27,7 +27,7 @@ class IntakeTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
 
     def test_current_intake_passes(self):
-        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 90)
+        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 100)
 
     def test_qmatch_qrom_faults_are_discovered_without_rewriting_historical_manifest(self):
         before = (self.root / "semantic_faults/manifest.json").read_bytes()
@@ -921,6 +921,29 @@ class OracleTests(unittest.TestCase):
                 result = corpus.reference_column(case, x | (target << 2))
                 self.assertEqual(result[x | ((target ^ (x == 0)) << 2)], 1)
 
+    def test_coherent_teleport_retains_control_phase_and_message(self):
+        case = {"id": "quantum_katas/coherent_teleport3", "qubits": 3}
+        for message in (0, 1):
+            column = corpus.reference_column(case, message)
+            start = 4 * message
+            self.assertEqual(column[start:start + 4], [0.5, 0.5, 0.5, -0.5])
+            self.assertEqual(column[:start] + column[start + 4:], [0j] * 4)
+
+    def test_unswapped_fourier_and_crossed_angles_need_phase_probes(self):
+        qft = {"id": "qualtran/qft_no_reverse3", "qubits": 3}
+        column = corpus.reference_column(qft, 1)
+        self.assertAlmostEqual(column[1], -1 / math.sqrt(8))
+        self.assertAlmostEqual(column[4], (1 + 1j) / 4)
+        crossed = {"id": "pennylane_demos/kernel_crossed2", "qubits": 2}
+        amplitudes = corpus.reference_column(crossed, 0)
+        for value, expected in zip(amplitudes, [0.5, -0.5j, 0.5j, 0.5], strict=True):
+            self.assertAlmostEqual(value, expected)
+        forward = corpus.reference_column({"id": "pennylane_demos/kernel_overlap2", "qubits": 2}, 0)
+        corpus.compare(corpus.probabilities(amplitudes), corpus.probabilities(forward), "Z")
+        with self.assertRaises(corpus.SemanticMismatch):
+            corpus.compare(corpus.interference(amplitudes, 2, "y"),
+                           corpus.interference(forward, 2, "y"), "Y")
+
     def test_oracle_columns_are_unitary(self):
         # This guards transcription of the independent mathematical reference,
         # not the QLI implementation. Measurement cases have separate oracles.
@@ -947,7 +970,7 @@ class ReportTests(unittest.TestCase):
             if case["id"] in selected:
                 self.assertTrue(all(0 <= index < 1 << case["qubits"] for index in selected[case["id"]]))
         full = sum(corpus.semantic_probe_count(case, True) for case in cases if case["kind"] == "unitary")
-        self.assertEqual(full, 16376)
+        self.assertEqual(full, 17336)
         self.assertLess((len(cases) + 2 * len(selected)) / full, 0.01)
 
     def test_quick_case_checks_shipped_output_and_both_complex_axes(self):
@@ -976,11 +999,11 @@ class ReportTests(unittest.TestCase):
             with patch.object(corpus, "check_case", side_effect=check), patch.object(corpus, "check_semantic_fault", side_effect=lambda f, *a: dict(id=f["id"])) as faults, patch.object(corpus, "check_negative", side_effect=lambda c, b: dict(id=c["id"])):
                 self.assertEqual(corpus.main([__file__, "--quick", "--report", str(path)]), 0)
             report = json.loads(path.read_text())
-            self.assertEqual(len(report["cases"]), 90)
+            self.assertEqual(len(report["cases"]), 100)
             self.assertEqual(sum(row["semantic_probes"] for row in report["cases"]), 40)
-            self.assertEqual(faults.call_count, 6)
+            self.assertEqual(faults.call_count, 9)
             self.assertEqual(set(report["expected_ids"]["semantic_faults"]), corpus.QUICK_FAULT_IDS)
-            self.assertEqual(len(report["omitted_semantic_fault_ids"]), 59)
+            self.assertEqual(len(report["omitted_semantic_fault_ids"]), 66)
             self.assertEqual(len(report["negative_cases"]), 4)
             self.assertEqual(report["validation_mode"], "quick-representative-v1")
             self.assertFalse(report["exhaustive_unitary_entries"])

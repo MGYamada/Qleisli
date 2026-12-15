@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add ten coherent corpus translations and ten paired semantic faults from
+  the existing three source pins. The representative run now includes
+  reversed teleportation corrections, swapped Fourier order and a missing
+  feature-map adjoint. Each can pass a computational-basis probability check.
+
 - Limit the Linux QIR reader child to 512 MiB of address space or the lower
   inherited limit before loading PyQIR. Document when the existing module
   checks apply on all platforms (#1172).

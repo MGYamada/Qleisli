@@ -1,0 +1,33 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/qft/qft_text_book.py
+// Selected symbol(s): QFTTextBook
+
+use std::structure::{consume_empty, empty};
+use std::transform::phase_gradient;
+
+/// Apply the highest active Hadamard first. Leave the output axes in stage order.
+pub unitary fn unswapped[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
+    qfor static stage in 0..n carry register = q {
+        let (high, rest) = take_bit[n, n - 1 - stage](register);
+        let high = h(high);
+        let (high, rest) = if static stage + 1 < n {
+            controlled(phase_gradient[n - 1, n - 1 - stage])(high, rest)
+        } else {
+            (high, rest)
+        };
+        yield put_bit[n, n - 1 - stage](high, rest);
+    }
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, hi) = split(q);
+    let (lo, mid) = split(pair);
+    let q = put_bit[3, 2](hi, put_bit[2, 1](mid, put_bit[1, 0](lo, empty())));
+    let (hi, rest) = take_bit[3, 2](unswapped[3](q));
+    let (mid, rest) = take_bit[2, 1](rest);
+    let (lo, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(lo, mid), hi)
+}

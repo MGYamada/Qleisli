@@ -1,0 +1,227 @@
+{
+  "format": 1,
+  "status": "passed",
+  "cases": [
+    {
+      "id": "pennylane_demos/classifier_loader2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0
+      }
+    },
+    {
+      "id": "pennylane_demos/kernel_crossed2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0,
+        "kernel_overlap": 0.2500000000000001
+      }
+    },
+    {
+      "id": "pennylane_demos/vertex_triangle3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": -1
+      }
+    },
+    {
+      "id": "qualtran/qft_no_reverse3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "qualtran/qrom_nonzero3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "qualtran/reflection_bell2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/alternating_oracle3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/coherent_teleport3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/eigenvalue_bit2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/negated_product3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    }
+  ],
+  "failures": [],
+  "semantic_faults": [
+    {
+      "id": "agreement_missing_negation",
+      "reference": "quantum_katas/negated_product3",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/negated_product3 column 0: (False, False, False): 1 != 0.0"
+    },
+    {
+      "id": "alternating_dirty_query",
+      "reference": "quantum_katas/alternating_oracle3",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/alternating_oracle3 column 0: (False, True, False): 1 != 0.0"
+    },
+    {
+      "id": "bell_wrong_reflector",
+      "reference": "qualtran/reflection_bell2",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/reflection_bell2 entry 3,0 x: (True, True, True): 0 != 0.9999999999999996"
+    },
+    {
+      "id": "eigenvalue_missing_readout",
+      "reference": "quantum_katas/eigenvalue_bit2",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/eigenvalue_bit2 column 0: (False, True): 0.2500000000000001 != 0.4999999999999999"
+    },
+    {
+      "id": "loader_reversed_rotation",
+      "reference": "pennylane_demos/classifier_loader2",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/classifier_loader2 column 0: (False, True): 0.5000000000000002 != 0.0"
+    },
+    {
+      "id": "overlap_missing_adjoint",
+      "reference": "pennylane_demos/kernel_crossed2",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/kernel_crossed2 entry 3,0 x: (True, True, True): 0.5625000000000002 != 0.062499999999999986"
+    },
+    {
+      "id": "qft_reversed_readout",
+      "reference": "qualtran/qft_no_reverse3",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/qft_no_reverse3 entry 1,1 x: (False, True, False, False): 0.4062500000000003 != 0.10447330470336305"
+    },
+    {
+      "id": "qrom_complemented_table",
+      "reference": "qualtran/qrom_nonzero3",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/qrom_nonzero3 column 0: (False, False, False): 0 != 1.0"
+    },
+    {
+      "id": "teleport_reversed_corrections",
+      "reference": "quantum_katas/coherent_teleport3",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/coherent_teleport3 entry 7,1 x: (False, True, True, True): 0.5625000000000002 != 0.06249999999999997"
+    },
+    {
+      "id": "triangle_wrong_degree",
+      "reference": "pennylane_demos/vertex_triangle3",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/vertex_triangle3 entry 0,0 x: (False, False, False, False): 0.8535533905932742 != 0.9999999999999996"
+    }
+  ],
+  "negative_cases": [],
+  "exhaustive_unitary_entries": true,
+  "tolerance": 1e-11,
+  "upstream_frameworks_executed": false,
+  "checker_sha256": "f7e05da2b8618c7af446bdb9303d89ac142fb7ad96cb76818568e2a49f755bc5",
+  "compiler_sha256": "a24f1395c678bf16a3f362755818628c8e3bdf027081df8f10a27647a6ee0737",
+  "oracle_script_sha256": "d3165d7cc057a2411ff91041c10499a118fcb3e6c0e2d9dd25fb61080be1d2c3",
+  "manifest_sha256": "3342857b1c5ea95003bfcedf9f1dc9b6d984e6a8e61db89cca72a0c5109af1cf",
+  "source_sha256": {
+    "quantum_katas/coherent_teleport3/kernel.qli": "c74a12d4259c186950088ac18dbf7ea75c634c0fb6e1662c61e4a17f6780e34f",
+    "quantum_katas/coherent_teleport3/main.qli": "9f7073ae36c701c26ca3733724eb225d36bb2d55247d43510de2f7e133bfe38d",
+    "quantum_katas/alternating_oracle3/kernel.qli": "b57a35f9e22cb905d138af3e53271d21409b68978fa227dc281f6cd1a9964245",
+    "quantum_katas/alternating_oracle3/main.qli": "931614ca41d9d8195fb6854484ac0f3a5f40faceeaba67d8e9d12f2009f9d4df",
+    "quantum_katas/negated_product3/kernel.qli": "2388dbf075626d0fdf97081023f5e92a2c56fce5a5b876b594ac3f8333d0e34f",
+    "quantum_katas/negated_product3/main.qli": "434e01ac05da6ca458bdf1dbb121950bd83b7ee406afc7cdb4a01b7c23f30c5f",
+    "quantum_katas/eigenvalue_bit2/kernel.qli": "b49adcd04d1a01b960255ff2a02befef804a4727ef827d8c925b3231d43ef46a",
+    "quantum_katas/eigenvalue_bit2/main.qli": "696213531523520bb26958a3842f07d1ca415942be9dce31d253e4e349484e0e",
+    "qualtran/qft_no_reverse3/kernel.qli": "d6173b7de1ba95fcbcb9499a318cf22b383768e4b5bef97cbf99227cd38a5d10",
+    "qualtran/qft_no_reverse3/main.qli": "81b931e4bd4ed3caa11e041f80d953673a85438a1f806e9e97c0e692845756a4",
+    "qualtran/reflection_bell2/kernel.qli": "c072479b3e92aa9f6fd22cd1eba7d2809fd5f8c5380adc7b2d2fcd9c630b13bd",
+    "qualtran/reflection_bell2/main.qli": "042fe0732e1a0b5d680d39818ba1dc7f81f183de026575e58375a70d0301807d",
+    "qualtran/qrom_nonzero3/kernel.qli": "7f48707094443bea6ba6c81be6bf30059f891f5aaaf90a1bc8a3cb8b82d2d026",
+    "qualtran/qrom_nonzero3/main.qli": "7220ab687517dfdd83cc038d2355f670cf2d5eb81bf88d7e1aaff661546edb7c",
+    "pennylane_demos/classifier_loader2/kernel.qli": "fcc067464ca39c2062ff6b65b2ab822e3cc8e7fa573009946b141ab866573b81",
+    "pennylane_demos/classifier_loader2/main.qli": "ea6b157c84a229db50bfe69cf57cbde1e277815757a59003cc953e4e46c044fe",
+    "pennylane_demos/kernel_crossed2/kernel.qli": "22e6cb174b47450814622847f8384a4b067d4bec8d356a3baeb8540dc65dc48d",
+    "pennylane_demos/kernel_crossed2/main.qli": "4f2ded31d2bec379b1b82f341e284fba78baddfe65daeb2f94364d43d0576793",
+    "pennylane_demos/vertex_triangle3/kernel.qli": "8efb4d2a2973d178b05fbd43e9a55a04e44cbfaf81f977e65b664d9d30d7f071",
+    "pennylane_demos/vertex_triangle3/main.qli": "2b5f8e32f90e3130fec8c92ed72a514edb6cd1802447fe34029185c244a0007f",
+    "semantic_faults/teleport_reversed_corrections/kernel.qli": "5f9d88a4e9e6c62ea63aea2377a22f89ce1b44ec5103fb8310adc32b3cebe8bd",
+    "semantic_faults/teleport_reversed_corrections/main.qli": "9f7073ae36c701c26ca3733724eb225d36bb2d55247d43510de2f7e133bfe38d",
+    "semantic_faults/alternating_dirty_query/kernel.qli": "d63b5691df349a6aa20cbceab9f1572ed3d2fe1338df1fd3d7e565d7e2171129",
+    "semantic_faults/alternating_dirty_query/main.qli": "931614ca41d9d8195fb6854484ac0f3a5f40faceeaba67d8e9d12f2009f9d4df",
+    "semantic_faults/agreement_missing_negation/kernel.qli": "239e8060edf2e3ab2c60cfc8f85bade60c3ff2a3ba5178304a5af5c2ee091b6b",
+    "semantic_faults/agreement_missing_negation/main.qli": "434e01ac05da6ca458bdf1dbb121950bd83b7ee406afc7cdb4a01b7c23f30c5f",
+    "semantic_faults/eigenvalue_missing_readout/kernel.qli": "db5d402604c7ed4114455799acd34c80f2f17d066e2a8435b40f5460544df3bd",
+    "semantic_faults/eigenvalue_missing_readout/main.qli": "696213531523520bb26958a3842f07d1ca415942be9dce31d253e4e349484e0e",
+    "semantic_faults/qft_reversed_readout/kernel.qli": "9685df49e0947eb7968cd4516c0eba7852b31f5efa2f2f5d8492b2d348af31ed",
+    "semantic_faults/qft_reversed_readout/main.qli": "81b931e4bd4ed3caa11e041f80d953673a85438a1f806e9e97c0e692845756a4",
+    "semantic_faults/bell_wrong_reflector/kernel.qli": "6a2e85ff8b3872ec8c8249c8477182a65a339223164c282317c9390cdc2a3c44",
+    "semantic_faults/bell_wrong_reflector/main.qli": "042fe0732e1a0b5d680d39818ba1dc7f81f183de026575e58375a70d0301807d",
+    "semantic_faults/qrom_complemented_table/kernel.qli": "a1930eb12b905529246e5a09f3af1dcbfd5187fcb7164a1019d6a59830bd0fb6",
+    "semantic_faults/qrom_complemented_table/main.qli": "7220ab687517dfdd83cc038d2355f670cf2d5eb81bf88d7e1aaff661546edb7c",
+    "semantic_faults/loader_reversed_rotation/kernel.qli": "d2f98d64e5249b7fdef5eaaa44a4912adf16ea5bbfd0ea9e8cb4d23a2c8ea511",
+    "semantic_faults/loader_reversed_rotation/main.qli": "ea6b157c84a229db50bfe69cf57cbde1e277815757a59003cc953e4e46c044fe",
+    "semantic_faults/overlap_missing_adjoint/kernel.qli": "0ccc789a80fbb15b584e481cf429c66593f19c2a86d267e8e1b486989245d0db",
+    "semantic_faults/overlap_missing_adjoint/main.qli": "4f2ded31d2bec379b1b82f341e284fba78baddfe65daeb2f94364d43d0576793",
+    "semantic_faults/triangle_wrong_degree/kernel.qli": "fa1b9a990774f00e11c146a5ea8c23dd506d7be8aad5da41b1f56d1f7e7303d6",
+    "semantic_faults/triangle_wrong_degree/main.qli": "2b5f8e32f90e3130fec8c92ed72a514edb6cd1802447fe34029185c244a0007f"
+  },
+  "source_migration_sha256": {
+    "migrations/predicate-domain-v030/migration.json": "184cacf740cff5d348d5e82930d4606b28b53d08adbe44528f5dd33b53f11099",
+    "migrations/ordinary-type-v030/migration.json": "265e9ae62be9ff93847c6e9cf55300b3cf6e1f55f10aedd011e7897c2629c538",
+    "migrations/semantic-namespace-v030/migration.json": "c54ea7bab2666d92a79ffcae59231757d4229ae2e3e467973f3305fc01dfea9b",
+    "migrations/coherent-basis-v030/migration.json": "e361f862196c8f05e82ae877aa70e112c9bd163844dd7e5de57f97ec0694c0bb",
+    "migrations/classical-functions-v030/migration.json": "b7715a54a7d6c19183b0a05cc5e440d30811701b03e30f0f8e940779a301a0a2",
+    "migrations/operation-application-v030/migration.json": "4de13d10337afcc219c2faab7a2de12bbcc906c70190962a47ac120e8cb8b520",
+    "migrations/capability-naming-v030/migration.json": "097338fc7ac5ec604412175033e2d96a5854402e2ee055f91e9acab213e83de7",
+    "migrations/language-primitives-v030/migration.json": "9db4f3aa9c6999b84e4470bdeba0cc480ad877eebeb343ec735c17a6bffe7711"
+  },
+  "counterexample_source_migration_sha256": {
+    "migrations/classical-functions-v030/counterexamples.json": "594dd565b7dff61d6a874e886e58a4765d0d340ecb3d2b055bf83057c90babac",
+    "migrations/operation-counterexamples-v030/counterexamples.json": "3c87964b123da954eb8ed13d56498acd29a9a2927bc1f0bfa327bdb92841c1c2",
+    "migrations/capability-naming-v030/counterexamples.json": "13ddc9867aee8631f4634f469b0882ce77c109f2042fafefec115a168308f8ac",
+    "migrations/language-primitives-v030/counterexamples.json": "27b79738018a90083935816d0dde030a302672ae984d55c7a7fa99b139ebe3bf"
+  },
+  "semantic_fault_manifest_sha256": "ae1ec1f10ceb3457a82a1e99f11d62608f7cc466e1270e9ec6b4a7d861567c3e",
+  "negative_manifest_sha256": "43869bbf8656055d4e7dd500a8fed9edc5eb49c6d94542d4f4ccea1712426f29",
+  "current_negative_manifest_sha256": "5bc85b9c8a230fc08e1fcc5ee9bb16f2cadf959653c0bc2da532ee4ae21810d4",
+  "semantic_fault_source_sha256": {
+    "semantic_faults/teleport_reversed_corrections/kernel.qli": "5f9d88a4e9e6c62ea63aea2377a22f89ce1b44ec5103fb8310adc32b3cebe8bd",
+    "semantic_faults/teleport_reversed_corrections/main.qli": "9f7073ae36c701c26ca3733724eb225d36bb2d55247d43510de2f7e133bfe38d",
+    "semantic_faults/alternating_dirty_query/kernel.qli": "d63b5691df349a6aa20cbceab9f1572ed3d2fe1338df1fd3d7e565d7e2171129",
+    "semantic_faults/alternating_dirty_query/main.qli": "931614ca41d9d8195fb6854484ac0f3a5f40faceeaba67d8e9d12f2009f9d4df",
+    "semantic_faults/agreement_missing_negation/kernel.qli": "239e8060edf2e3ab2c60cfc8f85bade60c3ff2a3ba5178304a5af5c2ee091b6b",
+    "semantic_faults/agreement_missing_negation/main.qli": "434e01ac05da6ca458bdf1dbb121950bd83b7ee406afc7cdb4a01b7c23f30c5f",
+    "semantic_faults/eigenvalue_missing_readout/kernel.qli": "db5d402604c7ed4114455799acd34c80f2f17d066e2a8435b40f5460544df3bd",
+    "semantic_faults/eigenvalue_missing_readout/main.qli": "696213531523520bb26958a3842f07d1ca415942be9dce31d253e4e349484e0e",
+    "semantic_faults/qft_reversed_readout/kernel.qli": "9685df49e0947eb7968cd4516c0eba7852b31f5efa2f2f5d8492b2d348af31ed",
+    "semantic_faults/qft_reversed_readout/main.qli": "81b931e4bd4ed3caa11e041f80d953673a85438a1f806e9e97c0e692845756a4",
+    "semantic_faults/bell_wrong_reflector/kernel.qli": "6a2e85ff8b3872ec8c8249c8477182a65a339223164c282317c9390cdc2a3c44",
+    "semantic_faults/bell_wrong_reflector/main.qli": "042fe0732e1a0b5d680d39818ba1dc7f81f183de026575e58375a70d0301807d",
+    "semantic_faults/qrom_complemented_table/kernel.qli": "a1930eb12b905529246e5a09f3af1dcbfd5187fcb7164a1019d6a59830bd0fb6",
+    "semantic_faults/qrom_complemented_table/main.qli": "7220ab687517dfdd83cc038d2355f670cf2d5eb81bf88d7e1aaff661546edb7c",
+    "semantic_faults/loader_reversed_rotation/kernel.qli": "d2f98d64e5249b7fdef5eaaa44a4912adf16ea5bbfd0ea9e8cb4d23a2c8ea511",
+    "semantic_faults/loader_reversed_rotation/main.qli": "ea6b157c84a229db50bfe69cf57cbde1e277815757a59003cc953e4e46c044fe",
+    "semantic_faults/overlap_missing_adjoint/kernel.qli": "0ccc789a80fbb15b584e481cf429c66593f19c2a86d267e8e1b486989245d0db",
+    "semantic_faults/overlap_missing_adjoint/main.qli": "4f2ded31d2bec379b1b82f341e284fba78baddfe65daeb2f94364d43d0576793",
+    "semantic_faults/triangle_wrong_degree/kernel.qli": "fa1b9a990774f00e11c146a5ea8c23dd506d7be8aad5da41b1f56d1f7e7303d6",
+    "semantic_faults/triangle_wrong_degree/main.qli": "2b5f8e32f90e3130fec8c92ed72a514edb6cd1802447fe34029185c244a0007f"
+  }
+}

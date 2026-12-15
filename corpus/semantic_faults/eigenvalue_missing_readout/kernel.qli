@@ -1,0 +1,14 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/PhaseEstimation/ReferenceImplementation.qs
+// Selected symbol(s): SingleBitPE_Reference
+// Deliberate fault: Omit the final change of basis on the control.
+
+use std::gate::cnot;
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (control, label) = split(q);
+    let (control, label) = cnot(h(control), h(label));
+    join(control, label)
+}

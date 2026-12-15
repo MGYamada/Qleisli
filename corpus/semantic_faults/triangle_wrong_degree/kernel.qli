@@ -1,0 +1,31 @@
+// Upstream authors (repository usernames): jceroni. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_qaoa_intro/demo.py
+// Selected symbol(s): qaoa_layer
+// Deliberate fault: Count only one incident edge per vertex in the local field.
+
+use std::gate::cnot;
+use std::gate::s;
+
+unitary fn rz(q: Q<Bit>) -> Q<Bit> {
+    adjoint(global_phase_eighth)(s(q))
+}
+
+unitary fn edge(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = cnot(a, b);
+    cnot(a, power(rz, 3)(b))
+}
+
+unitary fn field(q: Q<Bit>) -> Q<Bit> {
+    power(rz, 2)(q)
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, c) = split(q);
+    let (a, b) = split(pair);
+    let (a, b) = edge(a, b);
+    let (b, c) = edge(b, c);
+    let (c, a) = edge(c, a);
+    join(join(field(a), field(b)), field(c))
+}

@@ -1,0 +1,16 @@
+// Upstream authors (repository usernames): mariaschuld. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_variational_classifier/demo.py
+// Selected symbol(s): state_preparation
+// Deliberate fault: Use a positive rotation in place of the negative middle rotation.
+
+use std::gate::cnot;
+use std::gate::z;
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(h(z(a)), b);
+    let (a, b) = cnot(a, h(z(b)));
+    join(a, h(z(b)))
+}
