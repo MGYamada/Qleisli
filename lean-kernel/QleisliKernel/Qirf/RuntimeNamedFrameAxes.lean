@@ -46,11 +46,13 @@ private theorem classicalInputs (ids : List Nat) (state result : Raw.Observation
   | cons id rest ih =>
     simp only [List.foldlM_cons] at ok
     obtain ⟨middle,first,tail⟩ := Finite.except_bind_success _ _ _ ok
-    obtain ⟨_,_,returned⟩ := Finite.except_bind_success _ _ _ first
-    have same : middle = {state with classical := state.classical ++ [(id,state.scope)]} := (Except.ok.inj returned).symm
-    subst middle
+    have added := Raw.Observation.classical_fresh _ _ _ first
     obtain ⟨quantum,table⟩ := ih _ tail
-    exact ⟨quantum,by simpa [List.append_assoc] using table⟩
+    rw [added.2,List.append_assoc] at table
+    obtain ⟨_,_,returned⟩ := Finite.except_bind_success _ _ _ first
+    have same := Except.ok.inj returned
+    subst middle
+    exact ⟨quantum,table⟩
 
 theorem initialized {program state}
     (read : RuntimeInterval.Computed (PureInterval.initial program) state) :

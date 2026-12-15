@@ -200,6 +200,22 @@ theorem verify_ownershipSafe (dependencies : List Dependency) (program : Semanti
   rw [initialQuantum]
   exact inputs
 
+private abbrev ReadOps := State → List Semantics.Observation.Op → WorkM State
+
+private theorem checkOps_induction (dependencies : List Dependency)
+    (step : Nat → ReadOps → ReadOps)
+    (same : ∀ depth state ops, checkOps dependencies (depth+1) state ops =
+      step depth (checkOps dependencies depth) state ops) (fuel : Nat) :
+    checkOps dependencies fuel = Nat.rec (fun _ _ => throw .limit) step fuel := by
+  induction fuel with
+  | zero => rfl
+  | succ depth ih =>
+    change checkOps dependencies (depth+1) =
+      step depth (Nat.rec (fun _ _ => throw .limit) step depth)
+    rw [← ih]
+    funext state ops
+    exact same depth state ops
+
 /-- Expand the executable instruction checks and history charges at every fuel
 and work budget, including failures and their remaining work. -/
 theorem checkOps_projection (dependencies : List Dependency) (fuel : Nat) :
@@ -256,15 +272,19 @@ theorem checkOps_projection (dependencies : List Dependency) (fuel : Nat) :
       pure next) initial
     guard (Raw.stateValid result.quantum && history initial result)
     return result) fuel := by
-  unfold checkOps
-  congr 1
-  funext depth recurse initial operations
+  refine checkOps_induction dependencies _ ?_ fuel
+  intro depth initial operations
+  have keeps := checkOps_keeps dependencies depth
+  refine Eq.trans (restore_history_guard initial _
+    (fun _ _ _ ok => fold_keeps dependencies _ keeps initial _ operations _ _ ok)) ?_
   apply congrArg (fun action : WorkM State => action >>= fun result => do
     guard (Raw.stateValid result.quantum && history initial result)
     pure result)
   apply congrArg (fun step : State → Semantics.Observation.Op → WorkM State => operations.foldlM step initial)
   funext state op
-  cases op <;> simp only [checkStep,checkAction,bind_assoc,pure_bind]
+  unfold checkStep
+  erw [restore_history_guard state _ (checkAction_keeps dependencies _ keeps state · op · · ·)]
+  cases op <;> simp only [checkAction,bind_assoc,pure_bind]
 
 /-- A successful original closed root checker exposes the actual check of a
 selected instruction and the owner derivation of the exact preceding prefix. -/

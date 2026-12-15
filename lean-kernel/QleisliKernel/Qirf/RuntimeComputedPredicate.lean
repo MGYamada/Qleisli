@@ -156,7 +156,7 @@ theorem ProtectedInterval.dispatch {sources caller dependencies program block st
     change ((do
       let next ← [Semantics.Observation.Op.pure checked.operation].foldlM
         (Raw.Observation.checkStep dependencies (Raw.Observation.checkOps dependencies depth)) interval.before
-      guard (Raw.stateValid next.quantum && Raw.Observation.history interval.before next)
+      guard (Raw.stateValid next.quantum && Raw.Observation.quantumHistory interval.before next)
       return next : WorkM RuntimeInterval.State).run work) = (.ok interval.after,left) at read
     obtain ⟨_,_,step,_⟩ := Finite.bind_success _ _ _ _ _ read
     simp only [List.foldlM_cons,List.foldlM_nil,bind_pure] at step

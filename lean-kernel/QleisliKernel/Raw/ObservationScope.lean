@@ -13,25 +13,25 @@ def view (state : State) : Semantics.ClassicalScope.State :=
 
 theorem visible (state : State) (value : Nat) (ok : Observation.visible state value = true) :
     Semantics.ClassicalScope.Visible (view state) value := by
-  simp only [Observation.visible,List.any_eq_true,Bool.and_eq_true,beq_iff_eq,List.contains_iff_mem] at ok
+  simp only [Observation.visible_eq,List.any_eq_true,Bool.and_eq_true,beq_iff_eq,List.contains_iff_mem] at ok
   obtain ⟨⟨actual,scope⟩,member,same,active⟩ := ok
   exact ⟨scope,same ▸ member,active⟩
 
 theorem visibleArm (state : State) (arm value : Nat) (ok : Observation.visibleArm state arm value = true) :
     Semantics.ClassicalScope.ArmVisible (view state) arm value := by
-  simp only [Observation.visibleArm,List.any_eq_true,Bool.and_eq_true,Bool.or_eq_true,
+  simp only [Observation.visibleArm_eq,List.any_eq_true,Bool.and_eq_true,Bool.or_eq_true,
     beq_iff_eq,List.contains_iff_mem] at ok
   obtain ⟨⟨actual,scope⟩,member,same,active⟩ := ok
   exact ⟨scope,same ▸ member,active⟩
 
 theorem insert (state next : State) (value : Nat) (ok : insertClassical state value = .ok next) :
     Semantics.ClassicalScope.Insert (view state) value (view next) := by
-  obtain ⟨_,condition,h⟩ := except_bind_success _ _ _ ok
+  have added := classical_fresh _ _ _ ok
+  obtain ⟨_,_,h⟩ := except_bind_success _ _ _ ok
   have same := Except.ok.inj h
   subst next
-  have valid := Raw.require_success _ condition
-  simp only [Bool.and_eq_true] at valid
-  exact ⟨by simpa [view] using valid.2,rfl⟩
+  refine ⟨added.1,?_⟩
+  simp only [view,added.2]
 
 theorem inserts {A : Type} (items : List A) (value : A → Nat) (state next : State)
     (ok : items.foldlM (fun state item => insertClassical state (value item)) state = .ok next) :

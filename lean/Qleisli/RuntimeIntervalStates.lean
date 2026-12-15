@@ -11,8 +11,8 @@ theorem empty_read (dependencies : List Semantics.Finite.Dependency) (fuel : Nat
     (state : Raw.Observation.State) (valid : Raw.stateValid state.quantum = true) :
     RuntimeInterval.Computed (Raw.Observation.checkOps dependencies (fuel+1) state []) state := by
   refine ⟨0,0,?_⟩
-  have history : Raw.Observation.history state state = true := by
-    simp [Raw.Observation.history_eq,List.all_eq_true]
+  have history : Raw.Observation.quantumHistory state state = true := by
+    simp [Raw.Observation.quantumHistory,Raw.Observation.historySubset_eq,List.all_eq_true]
   simp [Raw.Observation.checkOps,List.foldlM_nil,valid,history,Finite.guard]
   rfl
 

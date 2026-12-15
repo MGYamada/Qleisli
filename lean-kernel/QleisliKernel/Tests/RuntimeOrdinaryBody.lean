@@ -21,8 +21,10 @@ private def gapView := ((do
 
 #guard gapView = some ([7],[0],1,[(2,.input 0),(3,.not (.input 0))])
 
-private def visibility (missing : Bool) : Option (List Nat × Nat) :=
-  let native : Raw.Observation.State := {classical := [(1,0),(2,1),(3,2)],active := [0,2],scope := 2}
+private def visibility (missing : Bool) : Option (List Nat × Nat) := do
+  let first ← (Raw.Observation.insertClassical {} 1).toOption
+  let second ← (Raw.Observation.insertClassical {first with scope := 1} 2).toOption
+  let native ← (Raw.Observation.insertClassical {second with active := [0,2],scope := 2} 3).toOption
   let ordinary : RuntimeOrdinaryBody.State :=
     ⟨if missing then [(1,.input 0)] else [(1,.input 0),(2,.bit true),(3,.not (.input 0))],
       [⟨⟨"main","read",17⟩,[],⟨0,[.bit]⟩,2⟩]⟩
