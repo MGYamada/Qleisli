@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Exercise static GMP relinking on all three 0.3.3 hosts with separate
+  commit and tree checks. Preserve the fixed 0.3.2 replay (#823, #860).
+
 - Replay the source diagnostic with a 0.3.3 request and reject replies
   bound to another release of the same caller project.
 

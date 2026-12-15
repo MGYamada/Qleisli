@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Exercise LGPL relinking at the selected v0.3.2 source without producing release packages.
+"""Exercise LGPL relinking at a pinned source without producing release packages.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 import difflib
 import json
 import os
@@ -20,7 +21,7 @@ import tomllib
 # Use the reviewed controller's checks even with isolated Python imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_paired_native import (SYSTEM_PATH, audit_checker, check_image, defined_gmp_symbols, map_archives,
-                                 run_logged, stage_compiler)
+                                 run_logged, stage_checker, stage_compiler)
 from build_pinned_gmp import (build_environment, check_selection, configure_argv, file_digest, host_facts,
                               host_target, load_baselines, output, parse_check_log, parse_config_log,
                               parse_header, require, target_entry, verify_source)
@@ -31,6 +32,30 @@ CANDIDATE = "c194dfdaf36dbdab44288ec7dcc4bb57a3679150"
 TREE = "0e541ea5c59d1e0e860dfb4170421eeca719354d"
 FIXTURE = "tests/fixtures/interop/clean-reuse.qasm"
 MARKER = b"QL-D12:%s:mpz_init"
+
+
+@dataclass(frozen=True)
+class Candidate:
+    commit: str
+    tree: str
+    version: str
+
+
+def select_candidate(root, commit, tree):
+    if commit is None and tree is None:
+        selected = Candidate(CANDIDATE, TREE, "0.3.2")
+    else:
+        require(all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value)
+                    for value in (commit, tree)), "supply both the v0.3.3 commit and tree")
+        selected = Candidate(commit, tree, "0.3.3")
+    require(git(root, "--no-replace-objects", "rev-parse", "HEAD").decode().strip() == selected.commit
+            and git(root, "--no-replace-objects", "rev-parse", "HEAD^{tree}").decode().strip() == selected.tree
+            and not git(root, "status", "--porcelain"), "wrong or dirty candidate checkout")
+    manifest = git(root, "--no-replace-objects", "show", f"{selected.commit}:Cargo.toml")
+    package = tomllib.loads(manifest.decode())["package"]
+    require(package["name"] == "qleisli" and package["version"] == selected.version
+            and package.get("publish") is False, "unexpected relink product or version")
+    return selected
 
 
 def save(path, record):
@@ -153,13 +178,18 @@ def relink(work, target, floor, lean, rust, library, original, env, results):
                                       modified_response=file_digest(modified), images=images))
     return {name: row["sha256"] for name, row in images.items()}
 
-def prepare_sources(source, work):
+def prepare_sources(source, work, selected):
     compiler = work / "compiler"
-    record = stage_compiler(source, CANDIDATE, compiler)
-    require(record["source_tree"] == TREE and record["product_version"] == "0.3.2", "wrong compiler source tree")
-    files = tracked_files(source, CANDIDATE, paths=("lean-kernel", FIXTURE))
-    require(FIXTURE in files and "lean-kernel/Audit.lean" in files, "missing Lean inputs")
-    extract_checked(files, work / "inputs")
+    record = stage_compiler(source, selected.commit, compiler)
+    require(record["source_tree"] == selected.tree and record["product_version"] == selected.version,
+            "wrong compiler source tree")
+    if selected.version == "0.3.3":
+        stage_checker(source, selected.commit, work / "inputs")
+    else:
+        # The immutable 0.3.2 kernel has just the one external input.
+        files = tracked_files(source, selected.commit, paths=("lean-kernel", FIXTURE))
+        require(FIXTURE in files and "lean-kernel/Audit.lean" in files, "missing Lean inputs")
+        extract_checked(files, work / "inputs")
     locks = tomllib.loads((compiler / "Cargo.lock").read_text())["package"]
     crates = {f"{p['name']}-{p['version']}": p["checksum"] for p in locks if "source" in p}
     vendor = work / "vendor"
@@ -187,7 +217,7 @@ def rehearse(args):
     # Avoid the invoking account's caches, build flags and variables for all subprocesses.
     os.environ.clear()
     os.environ.update(env)
-    source = prepare_sources(args.source, work)
+    source = prepare_sources(args.source, work, args.selected)
     versions = dict(lean=output([lean / "lean", "--version"]).strip(),
                     rust=output([rust / "rustc", "-vV"]).strip(), python=sys.version.split()[0])
     require("4.35.0" in versions["lean"] and "eb6cafb7290e8bd5f2937522d8d804f58f02bafc" in versions["lean"]
@@ -209,14 +239,14 @@ def rehearse(args):
     original = kernel / ".lake/build/bin/qleisli-kernel"
     print("GMP tests and Lean audit passed. Relinking the checker, then the CLI.", flush=True)
     images = relink(work, args.target, floor, lean, rust, library, original, env, results)
-    probes = exercise(work / "pair", original, images, results)
+    probes = exercise(work / "pair", original, images, results, version=args.selected.version)
     require(file_digest(stock) == stock_sha, "installed toolchain library changed")
     require(file_digest(work / "compiler/Cargo.lock") == source["lock_sha256"], "lock changed")
     require(file_digest(library) == json.loads((results / "variant.json").read_bytes())["library"],
             "modified library changed during the test")
     save(results / "exercise.json", probes)
-    save(results / "relink.json", dict(format="qleisli.developer-relink", version=1, candidate=CANDIDATE,
-                                      tree=TREE, target=args.target, network_control_denied=True,
+    save(results / "relink.json", dict(format="qleisli.developer-relink", version=1, candidate=args.selected.commit,
+                                      tree=args.selected.tree, target=args.target, network_control_denied=True,
                                       files={f.name: file_digest(f) for f in sorted(results.iterdir())}))
     print("Development pair verified. A separate named review is required before distribution.")
 
@@ -226,13 +256,13 @@ def main():
     for name in ("work", "source", "lean-bin", "rust-bin"):
         parser.add_argument("--" + name, type=lambda x: Path(x).resolve(strict=True), required=True)
     parser.add_argument("--target", required=True)
+    parser.add_argument("--v033-commit", help="full 0.3.3 commit, requires --v033-tree")
+    parser.add_argument("--v033-tree", help="independently supplied 0.3.3 source tree")
     parser.add_argument("--offline-control", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     require(args.target == host_target(), "use the native target")
     require(not re.search(r'[\s,"]', str(args.work)), "use a work path without quotes, spaces or commas")
-    require(git(args.source, "--no-replace-objects", "rev-parse", "HEAD").decode().strip() == CANDIDATE
-            and git(args.source, "--no-replace-objects", "rev-parse", "HEAD^{tree}").decode().strip() == TREE
-            and not git(args.source, "status", "--porcelain"), "wrong or dirty candidate checkout")
+    args.selected = select_candidate(args.source, args.v033_commit, args.v033_tree)
     if args.offline_control is None:
         offline(Path(__file__).resolve(), sys.argv[1:], args.target.endswith("-darwin"), sys.executable)
     else:

@@ -63,7 +63,8 @@ class CIActions(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
-                          'unsigned-package-macos-intel.yml', 'v033-site-rehearsal.yml'])
+                          'unsigned-package-macos-intel.yml', 'v033-relink-rehearsal.yml',
+                          'v033-site-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)

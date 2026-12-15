@@ -1,4 +1,4 @@
-name: Exercise v0.3.2 GMP relinking
+name: Exercise GMP relinking for a pinned Qleisli pair
 description: Test the recipient's modified GMP with the fixed candidate and retain technical evidence only
 inputs:
   target:
@@ -7,6 +7,10 @@ inputs:
   workflow-commit:
     description: Exact reviewed commit of the manual workflow
     required: true
+  v033-tree:
+    description: Exact v0.3.3 source tree at the workflow commit. Older jobs use the fixed v0.3.2 source.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -14,12 +18,17 @@ runs:
       shell: bash
       env:
         EXPECTED: ${{ inputs.workflow-commit }}
+        V033_TREE: ${{ inputs.v033-tree }}
         TARGET: ${{ inputs.target }}
       run: |
         set -euo pipefail
         test "$EXPECTED" = "$GITHUB_SHA"
         test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
         test "$EXPECTED" = "$(git rev-parse HEAD)"
+        if [[ -n "$V033_TREE" ]]; then
+          [[ "$V033_TREE" =~ ^[0-9a-f]{40}$ ]]
+          test "$V033_TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
+        fi
         test -z "$(git status --porcelain)"
         test "$TARGET" = "$(PYTHONPATH=scripts python3 -B -c 'from build_pinned_gmp import host_target; print(host_target())')"
         work=$(mktemp -d "$RUNNER_TEMP/d12-relink.XXXXXXXX")
@@ -29,8 +38,15 @@ runs:
           "$EXPECTED" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > "$work/context.txt"
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      if: inputs.v033-tree == ''
       with:
         ref: c194dfdaf36dbdab44288ec7dcc4bb57a3679150
+        path: d12-source
+        persist-credentials: false
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      if: inputs.v033-tree != ''
+      with:
+        ref: ${{ github.sha }}
         path: d12-source
         persist-credentials: false
     - uses: ./.github/actions/rust-toolchain
@@ -49,12 +65,18 @@ runs:
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
+        V033_TREE: ${{ inputs.v033-tree }}
       run: |
         set -euo pipefail
+        source_args=()
+        if [[ -n "$V033_TREE" ]]; then
+          source_args=(--v033-commit "$GITHUB_SHA" --v033-tree "$V033_TREE")
+        fi
         python3 -B scripts/build_pinned_gmp.py fetch --work "$D12_WORK"
         rustup run 1.99.1 cargo vendor --locked --versioned-dirs \
           --manifest-path d12-source/Cargo.toml "$D12_WORK/vendor" > "$D12_WORK/vendor.toml"
         python3 -I -B scripts/rehearse_gmp_relink.py --target "$TARGET" \
+          ${source_args[@]+"${source_args[@]}"} \
           --source "$GITHUB_WORKSPACE/d12-source" --work "$D12_WORK" \
           --lean-bin "$(cd lean-kernel && lean --print-prefix)/bin" \
           --rust-bin "$(dirname "$(rustup which --toolchain 1.99.1 cargo)")"

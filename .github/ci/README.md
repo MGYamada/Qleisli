@@ -67,8 +67,21 @@ allowance.
 
 ### D12 recipient relinking
 
+For v0.3.3, run the [three-host exercise](../workflows/v033-relink-rehearsal.yml)
+with the reviewed `source_commit` and `source_tree`. Select the ref that
+points at that commit. The controller verifies both identities before
+checking out the source a second time. The reader checks the product,
+stages the same external Lean inputs as the native build and uses the
+selected version for each request. Keep the Apple Silicon, Intel Mac and
+Ubuntu receipts separate. The job has no signing or publication stage.
+
+```sh
+gh workflow run v033-relink-rehearsal.yml --ref "$ref" \
+  -f source_commit="$candidate" -f source_tree="$tree"
+```
+
 The Intel Mac and Ubuntu workflows above also accept `d12_relink=true`
-for the [static GMP review](../../release/v0.3.2-requirements-review.md#d12-static-gmp-review-packet).
+for the [v0.3.2 static GMP review](../../release/v0.3.2-requirements-review.md#d12-static-gmp-review-packet).
 This selects a separate job. Leave the flag off for the normal package
 rehearsal. Supply the full commit of the reviewed workflow branch as
 `source_commit`. The D12 job checks this controller identity and separately

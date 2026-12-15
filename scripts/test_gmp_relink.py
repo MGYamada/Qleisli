@@ -13,12 +13,57 @@ from unittest.mock import patch
 
 from build_pinned_gmp import BuildError
 from gmp_relink_probe import check_isolation, isolation_command, verify_marker
-from rehearse_gmp_relink import CANDIDATE, MARKER, inspect, patch_init, replace_gmp
+from rehearse_gmp_relink import CANDIDATE, TREE, MARKER, inspect, patch_init, replace_gmp, select_candidate
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class RelinkTests(unittest.TestCase):
+    def test_v033_dispatch_requires_the_selected_tree_for_all_native_targets(self):
+        workflow = (ROOT / ".github/workflows/v033-relink-rehearsal.yml").read_text()
+        self.assertEqual(workflow.split("\non:\n")[1].split("\n")[0], "  workflow_dispatch:")
+        self.assertIn("permissions:\n  contents: read", workflow)
+        for runner, target in (("macos-15", "aarch64-apple-darwin"),
+                               ("macos-15-intel", "x86_64-apple-darwin"),
+                               ("ubuntu-24.04", "x86_64-unknown-linux-gnu")):
+            self.assertIn(f"- runner: {runner}\n            target: {target}\n", workflow)
+        self.assertIn('test "$TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"', workflow)
+        self.assertIn("workflow-commit: " + "$" + "{{ inputs.source_commit }}", workflow)
+        self.assertIn("v033-tree: " + "$" + "{{ inputs.source_tree }}", workflow)
+        self.assertIn("uses: ./.github/actions/d12-relink", workflow)
+        self.assertNotIn("secrets.", workflow)
+        self.assertNotIn("unsigned-package-rehearsal", workflow)
+        action = (ROOT / ".github/actions/d12-relink/action.yml").read_text()
+        for op in ("==", "!="):
+            self.assertIn(f"if: inputs.v033-tree {op} ''", action)
+        self.assertIn('--v033-commit "$GITHUB_SHA" --v033-tree "$V033_TREE"', action)
+
+    @patch("rehearse_gmp_relink.git")
+    def test_explicit_selection_requires_both_ids_a_clean_checkout_and_the_product(self, git):
+        commit, tree = "a" * 40, "b" * 40
+
+        def checkout(head=commit, content=tree, status=b"", version="0.3.3", publish="false"):
+            manifest = f'[package]\nname="qleisli"\nversion="{version}"\npublish={publish}\n'
+            git.side_effect = (head.encode(), content.encode(), status, manifest.encode())
+
+        checkout()
+        selected = select_candidate(ROOT, commit, tree)
+        self.assertEqual((selected.commit, selected.tree, selected.version), (commit, tree, "0.3.3"))
+        for ids in [(commit, None), (None, tree), ("", ""), ("main", tree), (commit, "b" * 39)]:
+            with self.subTest(ids=ids), self.assertRaises(BuildError):
+                select_candidate(ROOT, *ids)
+        for bad in (dict(head="0" * 40), dict(content="0" * 40), dict(status=b" M Cargo.lock"),
+                    dict(version="0.3.2"), dict(publish="true")):
+            checkout(**bad)
+            with self.subTest(bad=bad), self.assertRaises(BuildError):
+                select_candidate(ROOT, commit, tree)
+        checkout()
+        with self.assertRaises(BuildError):
+            select_candidate(ROOT, None, None)
+        checkout(CANDIDATE, TREE, version="0.3.2")
+        legacy = select_candidate(ROOT, None, None)
+        self.assertEqual((legacy.commit, legacy.tree, legacy.version), (CANDIDATE, TREE, "0.3.2"))
+
     def test_controller_and_package_jobs_are_mutually_exclusive_and_manual(self):
         for platform, runner, target in [("macos-intel", "macos-15-intel", "x86_64-apple-darwin"),
                                          ("linux", "ubuntu-24.04", "x86_64-unknown-linux-gnu")]:
