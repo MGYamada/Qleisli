@@ -48,6 +48,9 @@ development milestones from the scope of their evidence.
   Vary phase precision, trace two Grover steps, count marked pairs and
   check two estimated probabilities against direct measurements.
 
+- Update the roadmap from v0.4.0 through v1 and separate later research
+  from the implementation and verification milestones (#936).
+
 - Build up to Shor's algorithm in the book (#1109). Three Beginner
   lessons introduce register access, static loops and phase rotations.
   Intermediate covers a textbook QFT and phase estimation, followed by
