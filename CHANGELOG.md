@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Limit the Linux QIR reader child to 512 MiB of address space or the lower
+  inherited limit before loading PyQIR. Document when the existing module
+  checks apply on all platforms (#1172).
+
 - Index classical IDs and buffer observation events in the ordinary Raw
   checker. Preserve lexical scope, global freshness, event order and the
   existing work limits for classical instruction chains (#1164).

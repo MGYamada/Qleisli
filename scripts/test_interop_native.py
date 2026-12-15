@@ -369,7 +369,7 @@ def main():
             binaries={str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in (BINARY, KERNEL)},
             sources={name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in
                 ("scripts/test_interop_native.py", "src/bin/qleisli/interop.rs",
-                 "python/qleisli/__init__.py", "python/qleisli/__main__.py")},
+                 "python/qleisli/__init__.py", "python/qleisli/__main__.py", "python/qleisli/_qir.py")},
             observations=OBSERVATIONS), indent=2) + "\n")
     return 0 if result.wasSuccessful() else 1
 

@@ -206,6 +206,29 @@ class Connections(unittest.TestCase):
         with self.assertRaises(QleisliError):
             Program(self.client, b"{}", "2026").to_qir()
 
+    def test_qir_reader_gate_and_instruction_boundaries(self):
+        from qleisli import _qir
+        gate = "  call void @__quantum__qis__x__body(ptr null)\n"
+        self.assertEqual(self.qir.count(gate), 1)
+        # Eight non-gate instructions in the independent terminal fixture.
+        for gates, reason in [(4096, None), (4097, "gate limit exceeded"),
+                              (8184, "gate limit exceeded"), (8185, "instruction limit exceeded")]:
+            source = self.qir.replace(gate, gate * gates)
+            module = pyqir.Module.from_ir(pyqir.Context(), source)
+            self.assertIsNone(module.verify())
+            self.assertEqual(sum(len(b.instructions) for f in module.functions
+                                 for b in f.basic_blocks), gates + 8)
+            for encoded in (source.encode(), module.bitcode):
+                with self.subTest(gates=gates, size=len(encoded)):
+                    result = subprocess.run([sys.executable, "-P", _qir.__file__], input=encoded,
+                                            capture_output=True, timeout=60)
+                    self.assertEqual(result.returncode, int(reason is not None), result.stderr)
+                    output = json.loads(result.stdout)
+                    if reason:
+                        self.assertEqual(output, {"code": "qir", "message": reason})
+                    else:
+                        self.assertEqual(output["qasm"].splitlines().count("x q[0];"), 4096)
+
     def test_qir_rejects_profile_cfg_calls_and_resources(self):
         cases = {
             "malformed": b"not llvm", "bad-bitcode": b"BC\xc0\xde\0",

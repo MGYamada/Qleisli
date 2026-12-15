@@ -54,6 +54,15 @@ then pass the native Lean verifier. `QleisliError.diagnostics` retains structure
 diagnostics. Result bit lists keep declared output order; probabilities are
 numerical diagnostics and samples are local simulations, not device results.
 
+The client checks the 1 MiB input limit before starting the reader. On Linux
+the child sets both address-space limits (`RLIMIT_AS`) to at most 512 MiB
+before importing PyQIR, retaining any stricter inherited bound. Failure to
+set the limit stops translation. The budget includes Python, LLVM and mapped
+libraries. It does not change the client's limits. On other platforms the
+reader sets no memory limit. The client timeout applies on all platforms.
+LLVM parses, verifies and formats the module before the reader checks
+structural limits such as 17 functions, 64 blocks and 8,192 instructions.
+
 On POSIX systems the host resolves `ps` through `os.defpath` and invokes its
 absolute path to reclaim its private process session, including native checkers
 in separate process groups. The

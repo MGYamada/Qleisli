@@ -13,6 +13,26 @@ class ReaderError(ValueError):
     pass
 
 
+class ReaderLimit(Exception):
+    pass
+
+
+def limit_reader_memory():
+    """Bound this Linux child's address space before loading PyQIR."""
+    if sys.platform != "linux":
+        return
+    try:
+        import resource
+        inherited = resource.getrlimit(resource.RLIMIT_AS)
+        cap = 512 * 1024 * 1024
+        for limit in inherited:
+            if limit != resource.RLIM_INFINITY:
+                cap = min(cap, limit)
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    except (AttributeError, ImportError, OSError, OverflowError, ValueError) as e:
+        raise ReaderLimit("cannot apply the QIR reader address-space limit") from e
+
+
 def require(condition, message):
     if not condition:
         raise ReaderError(message)
@@ -212,9 +232,14 @@ def translate(data):
 
 def main():
     try:
+        limit_reader_memory()
         data = sys.stdin.buffer.read((1 << 20) + 1)
         output = {"qasm": translate(data)}
         status = 0
+    except ReaderLimit as e:
+        output, status = {"code": "limit", "message": str(e)}, 1
+    except MemoryError:
+        output, status = {"code": "limit", "message": "QIR reader ran out of memory"}, 1
     except (ReaderError, ValueError, RuntimeError, UnicodeError) as e:
         output, status = {"code": "qir", "message": str(e)}, 1
     print(json.dumps(output))
