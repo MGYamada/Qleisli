@@ -210,7 +210,8 @@ the encoding of that same historical root. [Combined Raw and basis review](../le
 The current release verifier runs
 `python3 scripts/check_initial_guarantees.py --verify-lean` after the build
 and audits. It requires [the combined typed review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/SuccessorReview.lean),
-its twelve axiom reports, [the independent basis review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/RecoveredBasisReview.lean),
+[its twelve axiom reports](../tests/fixtures/constitution_v030/initial-guarantees-continuity/successor-transport.stdout.txt),
+[the independent basis review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/RecoveredBasisReview.lean),
 the Raw trace review and the fresh extraction. Missing sources, changed
 commands or outputs and reintroduction of the retired proofs into the current
 source closure fail validation. Saved hashes alone cannot establish a replay.
