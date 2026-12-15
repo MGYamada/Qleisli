@@ -35,6 +35,36 @@ LEGACY_WIDE_FEATURES = PACKAGED_FEATURES | {
 }
 WIDE_CFG = b"qleisli_wide_rinf_gmp"
 GMP_MARKERS = (WIDE_CRATE, GMP_CRATE, 'links = "gmp"', "rinf-gmp/")
+REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def verify_v033_unix_pins(manifest, lock, *, companion=None):
+    """Review the original lock before any local support-library substitution."""
+    unix = manifest.get("target", {}).get("cfg(unix)", {}).get("dependencies", {})
+    rustix = unix.get("rustix")
+    require(isinstance(rustix, dict) and rustix.get("version") == "=1.1.6"
+            and not {"path", "git", "registry", "workspace"} & rustix.keys(),
+            "v0.3.3 needs the exact registry pin rustix =1.1.6")
+    packages = tomllib.loads(lock.decode())["package"]
+
+    def locked(name):
+        rows = [row for row in packages if row["name"] == name]
+        require(len(rows) == 1 and rows[0].get("source") == REGISTRY
+                and re.fullmatch(r"[0-9a-f]{64}", rows[0].get("checksum", "")),
+                f"expected one checksummed registry lock for {name}")
+        return rows[0]["version"]
+
+    require(locked("rustix") == "1.1.6", "v0.3.3 lock must resolve rustix 1.1.6")
+    libc = locked("libc")
+    require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", libc)
+            and tuple(map(int, libc.split("."))) >= (0, 2, 182),
+            "v0.3.3 requires libc 0.2.182 or later")
+    if companion is not None:
+        declared = unix.get("libc")
+        if companion == ".":
+            require(declared == {"workspace": True}, "expected the inherited libc pin")
+            declared = manifest["workspace"]["dependencies"].get("libc")
+        require(declared == "=" + libc, f"{companion}: expected the exact locked libc pin")
 
 
 def dependency_lines(name, dependencies, expected):
@@ -168,6 +198,9 @@ def support_files(root, commit):
     for name in ("Cargo.toml", "Cargo.lock"):
         text = files[name].data.decode()
         require(not any(marker in text for marker in GMP_MARKERS), f"the support crate's {name} names GMP")
+    if version == "0.3.3":
+        verify_v033_unix_pins(manifest, captured["Cargo.lock"].data)
+        verify_v033_unix_pins(tomllib.loads(files["Cargo.toml"].data.decode()), files["Cargo.lock"].data)
     return files, receipt
 
 

@@ -13,16 +13,16 @@ import tomllib
 
 from check_distribution import (DistributionError, File, digest, extract_checked, git, preview_log,
                                 require, tracked_files, verify_extracted_source)
-from stage_qlirgo_support import NAME, ROOT, support_files, verify_package
+from stage_qlirgo_support import NAME, REGISTRY, ROOT, support_files, verify_package, verify_v033_unix_pins
 
 WORKSPACES = ("rust/qlilint", "rust/qlifmt", "rust/qlidoc", ".")
 TOOLS = ("qlirgo", "qlilint", "qlifmt", "qlidoc")
-REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
 def linked_manifest(text, workspace, version, package):
     section = "workspace.dependencies" if workspace == "." else "dependencies"
     expected = tomllib.loads(text)
+    require("patch" not in expected and "replace" not in expected, f"{workspace}: unreviewed Cargo override")
     require(expected["package"]["version"] == version, f"{workspace}: companion and support versions differ")
     deps = expected["workspace"]["dependencies"] if workspace == "." else expected["dependencies"]
     pin = deps["qleisli"]
@@ -102,6 +102,8 @@ def capture_companion(root, commit, package, version, support_lock):
         manifest = (Path(workspace) / "Cargo.toml").as_posix()
         lockfile = (Path(workspace) / "Cargo.lock").as_posix()
         original = files[lockfile].data
+        if version == "0.3.3":
+            verify_v033_unix_pins(tomllib.loads(files[manifest].data.decode()), original, companion=workspace)
         edited, old_package = linked_manifest(files[manifest].data.decode(), workspace, version, package)
         lock = linked_lock(original, old_package, version, support_lock)
         identities[workspace] = dict(original_manifest_sha256=digest(files[manifest].data),

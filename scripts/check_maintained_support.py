@@ -27,9 +27,13 @@ RUST = "1.99.1"
 
 
 def selected_pin(root, version):
-    config = tomllib.loads((root / PIN).read_text(encoding="utf-8"))
+    return support_pin((root / PIN).read_bytes(), version)
+
+
+def support_pin(raw, version):
+    config = tomllib.loads(raw.decode("utf-8"))
     pin = config.get("support-pair", {}).get(version)
-    require(config.get("format") == 1 and isinstance(pin, dict)
+    require(type(config.get("format")) is int and config["format"] == 1 and isinstance(pin, dict)
             and set(pin) == {"version", "commit", "linter", "locks"}
             and pin["version"] == version and pin["linter"] == "qlilint"
             and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"]),
