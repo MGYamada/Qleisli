@@ -91,8 +91,8 @@ classical binding in a reverse log and an ordered map. The index agrees with
 the original chronological list for every ID and scope. The
 [loop projection](QleisliKernel/Raw/ObservationOwnership.lean) proves that
 restoring the classical history guards yields the same computation at every
-fuel and work budget. The [event buffer](QleisliKernel/Raw/ObservationLayer.lean)
-separately agrees with the independent reader on successes and failures,
+fuel and work budget. The event buffer in the checker separately agrees
+with the independent reader on successes and failures,
 including both arms and their final permutations. The instruction loop
 avoids scanning the growing classical history. This statement does not
 bound the cost of every check in a request.

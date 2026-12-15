@@ -1,24 +1,156 @@
-import Std.Data.ExtTreeMap.Lemmas
-import QleisliKernel.Raw.ObservationLayer
+import Std.Data.TreeMap.Raw.Lemmas
+import Std.Data.TreeMap.Raw.WF
+import QleisliKernel.Semantics.Observation
 import QleisliKernel.Raw.Pure
 
 /-! VM-26 ownership, effects, global SSA freshness, lexical branches and phis.
 All nineteen original raw constructors are checked from original operations.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
+/- The executable reader belongs with the Raw checker. The reference
+reader remains independent. The successor equation below retains every
+constructor, branch and phi permutation. -/
+namespace QleisliKernel.Raw.ObservationAgreement
+open QleisliKernel QleisliKernel.Semantics.Finite
+
+abbrev Interface := Semantics.RawTrace.Interface
+abbrev Event := Semantics.Observation.Event
+abbrev Op := Semantics.Observation.Op
+abbrev Result := Interface × List Event
+abbrev Reader := Interface → List Op → Option Result
+
+def readStep (recurse : Reader) (state : Interface) (op : Op) : Option Result :=
+  match op with
+  | .pure operation => do
+    let (next,added) ← Semantics.RawTrace.step state operation
+    pure (next,added.map Semantics.Observation.Event.pure)
+  | .measure input output => do
+    let (port,next) ← Semantics.RawTrace.take state input
+    pure ({next with frame := Semantics.Observation.remaining state port.wires},
+      [.erase state.frame.length (Semantics.RawTrace.axes state port.wires) (some output)])
+  | .discard input => do
+    let (port,next) ← Semantics.RawTrace.take state input
+    pure ({next with frame := Semantics.Observation.remaining state port.wires},
+      [.erase state.frame.length (Semantics.RawTrace.axes state port.wires) none])
+  | .reset input output wire => do
+    let (port,next) ← Semantics.RawTrace.take state input
+    let frame := Semantics.Observation.remaining state port.wires
+    pure ({Semantics.RawTrace.insert next output [wire] with frame := frame ++ [wire]},
+      [.erase state.frame.length (Semantics.RawTrace.axes state port.wires) none,.pure (.init0 frame.length)])
+  | .constant value output => pure (state,[.classical (.constant value) output])
+  | .not input output => pure (state,[.classical (.not input) output])
+  | .xor left right output => pure (state,[.classical (.xor left right) output])
+  | .and left right output => pure (state,[.classical (.and left right) output])
+  | .branch condition thenOps elseOps quantum classical => do
+    let (left,leftEvents) ← recurse state thenOps
+    let (right,rightEvents) ← recurse state elseOps
+    let finish := fun (arm : Interface) (choice : Bool) =>
+      Semantics.Observation.Event.pure (.reorder arm.frame.length
+        (Semantics.RawTrace.axes arm (Semantics.Observation.phiWires arm quantum choice)))
+    pure (Semantics.Observation.phiInterface quantum,
+      [.branch condition (leftEvents ++ [finish left true]) (rightEvents ++ [finish right false]) classical])
+
+def layer (recurse : Reader) (initial : Interface) (operations : List Op) : Option Result :=
+  operations.foldlM (fun (state,events) op => do
+    let (next,added) ← readStep recurse state op
+    pure (next,events ++ added)) (initial,[])
+
+theorem read_succ (fuel : Nat) (initial : Interface) (operations : List Op) :
+    Semantics.Observation.readOps (fuel+1) initial operations =
+      layer (Semantics.Observation.readOps fuel) initial operations := by
+  unfold Semantics.Observation.readOps layer
+  apply congrArg (fun step : Result → Op → Option Result => operations.foldlM step (initial,[]))
+  funext before op
+  rcases before with ⟨state,events⟩
+  cases op <;> first
+  | rfl
+  | simp [readStep,Option.bind_assoc]
+
+/- The executable reader emits the same events without appending to a
+growing prefix on each operation. Each arm still invokes the reader at the
+predecessor fuel and finishes with its own permutation. -/
+private def collect (recurse : Reader) (before : Result) (op : Op) : Option Result := do
+  let (next,added) ← readStep recurse before.1 op
+  return (next,added.reverseAux before.2)
+
+private def chronological (result : Result) : Result :=
+  (result.1,result.2.reverse)
+
+private theorem collect_eq (recurse : Reader) (ops : List Op)
+    (state : Interface) (rev : List Event) :
+    (ops.foldlM (collect recurse) (state,rev)).map chronological =
+      ops.foldlM (fun (before,events) op => do
+        let (next,added) ← readStep recurse before op
+        pure (next,events ++ added)) (state,rev.reverse) := by
+  induction ops generalizing state rev with
+  | nil => rfl
+  | cons op ops ih =>
+    rw [List.foldlM_cons,List.foldlM_cons]
+    cases h : readStep recurse state op with
+    | none => simp [collect,h]
+    | some result =>
+      rcases result with ⟨next,added⟩
+      simpa [collect,h] using ih next (added.reverseAux rev)
+
+private def readEvents (fuel : Nat) : Reader :=
+  Nat.rec (fun _ _ => none) (fun _ recurse initial ops =>
+    (ops.foldlM (collect recurse) (initial,[])).map chronological) fuel
+
+theorem readEvents_eq (fuel : Nat) :
+    readEvents fuel = Semantics.Observation.readOps fuel := by
+  induction fuel with
+  | zero => rfl
+  | succ fuel ih =>
+    funext initial operations
+    rw [read_succ]
+    change (operations.foldlM (collect (readEvents fuel)) (initial,[])).map chronological = _
+    rw [ih,collect_eq]
+    rfl
+
+def readBuffered (program : Semantics.Observation.Program) : Option Semantics.Observation.Prepared := do
+  let initial := Semantics.RawTrace.initial program.inputs
+  let (state,events) ← readEvents 65 initial program.operations
+  let wires := program.outputs.flatMap fun token =>
+    ((state.live.find? (fun port => port.token == token)).map (·.wires)).getD []
+  return ⟨state,events ++ [.pure (.reorder state.frame.length (Semantics.RawTrace.axes state wires))],
+    initial.frame.length⟩
+
+theorem readBuffered_eq (program : Semantics.Observation.Program) :
+    readBuffered program = Semantics.Observation.read program := by
+  unfold readBuffered
+  rw [readEvents_eq]
+  rfl
+
+end QleisliKernel.Raw.ObservationAgreement
+
 namespace QleisliKernel.Raw.Observation
 open Semantics.Raw Semantics.Observation Semantics.Finite Finite
+
+/-- Specification of the chronological insertion order. The checker maintains
+the tree incrementally. It never reconstructs it from the log. -/
+def bindingIndex (newest : List (Nat × Nat)) : Std.TreeMap.Raw Nat Nat :=
+  newest.foldr (fun entry index => index.insert entry.1 entry.2) ∅
+
+private theorem bindingIndex_wf (newest : List (Nat × Nat)) : (bindingIndex newest).WF := by
+  induction newest with
+  | nil => exact Std.TreeMap.Raw.WF.emptyc
+  | cons _ _ ih => exact ih.insert
 
 /-- The verifier owns the index. Only the chronological list is exposed to
 the independent scope semantics. No index or scope comes from a caller. -/
 structure ClassicalHistory where
   newest : List (Nat × Nat)
-  scopes : Std.ExtTreeMap Nat Nat
+  scopes : Std.TreeMap.Raw Nat Nat
+  canonical : scopes = bindingIndex newest
   exactIndex : ∀ id scope, scopes[id]? = some scope ↔ (id,scope) ∈ newest
   deriving Repr
 
 namespace ClassicalHistory
 
-def empty : ClassicalHistory := ⟨[],∅,by simp⟩
+private theorem empty_index :
+    ∀ id scope : Nat, (∅ : Std.TreeMap.Raw Nat Nat)[id]? = some scope ↔
+      (id,scope) ∈ ([] : List (Nat × Nat)) := by simp
+
+def empty : ClassicalHistory := ⟨[],∅,rfl,empty_index⟩
 
 def entries (issued : ClassicalHistory) : List (Nat × Nat) := issued.newest.reverse
 
@@ -30,13 +162,8 @@ theorem lookup (issued : ClassicalHistory) (id scope : Nat) :
 theorem entries_inj {a b : ClassicalHistory} : a.entries = b.entries ↔ a = b := by
   constructor
   · intro same
-    have maps : a.scopes = b.scopes := by
-      apply Std.ExtTreeMap.ext_getElem?
-      intro id
-      apply Option.ext
-      intro scope
-      rw [a.lookup,b.lookup,same]
     have logs : a.newest = b.newest := by simpa [entries] using same
+    have maps : a.scopes = b.scopes := by rw [a.canonical,b.canonical,logs]
     cases a
     cases b
     simp_all
@@ -54,15 +181,23 @@ theorem fresh (issued : ClassicalHistory) (id : Nat) :
     | none => rfl
     | some scope => exact False.elim (missing ⟨(id,scope),(issued.lookup _ _).mp found,rfl⟩)
 
+private theorem insert_index (issued : ClassicalHistory) (id scope : Nat)
+    (absent : issued.scopes[id]? = none) :
+    ∀ value owner, (issued.scopes.insert id scope)[value]? = some owner ↔
+      (value,owner) ∈ (id,scope) :: issued.newest := by
+  have wf : issued.scopes.WF := issued.canonical.symm ▸ bindingIndex_wf issued.newest
+  intro value owner
+  rw [Std.TreeMap.Raw.getElem?_insert wf,List.mem_cons,Prod.mk.injEq,← issued.exactIndex]
+  by_cases same : id = value
+  · subst value
+    simp [absent,eq_comm]
+  · simp [same,Ne.symm same]
+
 private def extend (issued : ClassicalHistory) (id scope : Nat)
     (absent : issued.scopes[id]? = none) : ClassicalHistory :=
-  ⟨(id,scope) :: issued.newest,issued.scopes.insert id scope,by
-    intro value owner
-    rw [Std.ExtTreeMap.getElem?_insert,List.mem_cons,Prod.mk.injEq,← issued.exactIndex]
-    by_cases same : id = value
-    · subst value
-      simp [absent,eq_comm]
-    · simp [same,Ne.symm same]⟩
+  ⟨(id,scope) :: issued.newest,issued.scopes.insert id scope,
+    congrArg (fun index => index.insert id scope) issued.canonical,
+    issued.insert_index id scope absent⟩
 
 def insert (issued : ClassicalHistory) (id scope : Nat) : Raw.Check ClassicalHistory :=
   if id ≤ 4294967295 then

@@ -4,7 +4,7 @@
   "authority": "Lean",
   "external_schemas_enabled": false,
   "groups": [
-    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"50fb58f92018834ce7f615c59f840d8ab4fe6a5aacbdd441a90a312c512f23c6"},
+    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"13f23a9743b92067045a98c1be39d7d67a18f548e0287fd6834c75f85be3294d"},
     {
       "id": "scalar",
       "status": "untrusted-host",

@@ -1,5 +1,5 @@
 import QleisliKernel.Raw.RawTraceAgreement
-import QleisliKernel.Raw.ObservationLayer
+import QleisliKernel.Raw.Observation
 
 /-! Structural invariants for the actual observing reader. Original reference
 agreement and both original branch subtrees remain explicit premises.
