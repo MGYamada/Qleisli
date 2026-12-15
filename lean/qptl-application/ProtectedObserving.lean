@@ -199,7 +199,7 @@ inductive LogicalStep (dependencies : List Semantics.Finite.Dependency) where
   | branch (condition : Nat) (left right : List (LogicalStep dependencies))
       (phis : List Observation.ClassicalPhi)
 
-def LogicalStep.original {dependencies} (step : LogicalStep dependencies) : Observation.Event :=
+noncomputable def LogicalStep.original {dependencies} (step : LogicalStep dependencies) : Observation.Event :=
   match step with
   | .pure event _ => .pure event
   | .retained event _ => event

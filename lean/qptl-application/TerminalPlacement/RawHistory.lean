@@ -131,7 +131,7 @@ inductive TerminalErasure : List Nat → List Event → Type where
 
 /-- Classical assignments incurred by the original terminal events, in their
 execution order, on a given basis row of the current frame. -/
-def TerminalErasure.basisWrites : {frame : List Nat} → {events : List Event} →
+noncomputable def TerminalErasure.basisWrites : {frame : List Nat} → {events : List Event} →
     TerminalErasure frame events → Nat → List (Nat × Bool)
   | _, _, .done, _ => []
   | frame, _, .consume _ wires _ _ output rest, row =>
@@ -213,7 +213,7 @@ open Qleisli.RuntimeOriginalObservation (gather_retained)
 
 /-- List the only classical writes of the terminal trace in execution order.
 A selected measurement has one original logical wire. -/
-def TerminalErasure.measurementWires : {frame : List Nat} → {events : List Event} →
+noncomputable def TerminalErasure.measurementWires : {frame : List Nat} → {events : List Event} →
     TerminalErasure frame events → Option (List (Nat × Nat))
   | _, _, .done => some []
   | _, _, .consume _ wires _ _ output rest =>

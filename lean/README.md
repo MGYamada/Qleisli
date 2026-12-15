@@ -136,6 +136,17 @@ axioms, and project-specific axioms. It checks dependencies of all project
 declarations, including generated declarations and private helpers. Finite
 examples use kernel reduction (`decide`), not `native_decide`.
 
+The separate [QPTL application audit](qptl-application/QleisliApplicationAudit.lean)
+is a default target of `lake build` in `lean/qptl-application`. It checks the
+same axiom allowlist by owning module, along with project axioms, unsafe and
+partial declarations, and compiler replacements. Private and generated
+helpers are included. The three recursive descriptions of logical events,
+terminal writes and measurement wires are proof-only functions. Keeping
+them noncomputable preserves their equations without emitting partial
+recursive implementations. Run `lake env python3 test_audit.py` there to
+compare imported modules with the source inventory and to check rejection
+of a private axiom. The local `proofs` stage does both checks.
+
 From the repository root, `python3 scripts/check_docs.py` also checks local
 Markdown targets and that every `Qleisli/*.lean` module is reachable from
 `Qleisli.lean`, so new proof modules cannot silently miss the audit.

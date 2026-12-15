@@ -97,7 +97,8 @@ proofs() {
    lake env python3 test_audit.py)
   (cd lean/qptl-application
    python3 ../../scripts/fetch_mathlib.py ../Qleisli ../../qptl/QPTL ./*.lean
-   lake build)
+   lake build
+   lake env python3 test_audit.py)
 }
 rust() {
   prepare_compiler_gmp

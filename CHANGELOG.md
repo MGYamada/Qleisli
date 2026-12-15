@@ -57,6 +57,9 @@ development milestones from the scope of their evidence.
 - Check escaped Lean options and reject elaborator hooks in the native
   package. Require fresh replay of the checker and its entry point before
   a bundle or paired build can issue evidence (#753).
+- Audit compiled QPTL application declarations and their transitive
+  axioms. Verify module coverage and reject a private axiom in an
+  isolated test (#1191).
 - Update `serde`, `serde_core` and `serde_derive` from the yanked 1.0.229 to
   1.0.230 in the root and `research/rinf-scalar-gmp` lockfiles. No other
   dependency changes. `rustix` stays at 1.1.3, pinned with the qlirgo
