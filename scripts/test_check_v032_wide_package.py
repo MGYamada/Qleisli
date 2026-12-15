@@ -23,10 +23,10 @@ from check_v032_wide_package import (
 class CoefficientProbeTests(unittest.TestCase):
     kernel = Path("/installed/bin/qleisli-kernel")
 
-    def runner(self, *, word_reader=False, wrong_identity=False):
+    def runner(self, *, word_reader=False, wrong_identity=False, product=VERSION, reply=None):
         def execute(command, *, input):
             self.assertEqual(command, [self.kernel, "--verify-request"])
-            header = b"QLR1" + struct.pack("<3I", 20_000_000, 5, 19) + b"0.3.2--coefficient-check"
+            header = b"QLR1" + struct.pack("<3I", 20_000_000, 5, 19) + product.encode() + b"--coefficient-check"
             self.assertTrue(input.startswith(header))
             packet = input[len(header):]
             self.assertEqual(packet[:4], b"QLV3")
@@ -56,7 +56,7 @@ class CoefficientProbeTests(unittest.TestCase):
                                 "18446744073709551617 66 1 0", "36893488147419103231 66 -1 0",
                                 "1361129467683753853853498429727072845825 136 -1 0"))
             domain = "R_infty" if tag == b"\1" else "R_3"
-            answer = f"coefficient-checked\n2026\n0.3.2\n--coefficient-check\ninspection\n{domain}\nmembership\n"
+            answer = f"coefficient-checked\n2026\n{reply or product}\n--coefficient-check\ninspection\n{domain}\nmembership\n"
             return subprocess.CompletedProcess(command, 0, (prefix + answer).encode(), b"")
 
         return execute
@@ -67,6 +67,17 @@ class CoefficientProbeTests(unittest.TestCase):
         self.assertEqual(results["reflected-65-bit"]["response"]["payload"], ("R_infty", "membership"))
         self.assertEqual(results["word-outside-r3"]["response"]["payload"], ("coefficient_domain",))
         self.assertEqual(results["reflected-r3-word-limit"]["response"]["payload"], ("limit",))
+
+    def test_v033_requests_and_replies_use_the_selected_release(self):
+        version = "0.3.3"
+        results = coefficient_probes(self.kernel, self.runner(product=version), version=version)
+        packet = membership_request(REFLECTED, version)
+        self.assertNotEqual(packet, membership_request(REFLECTED, "0.3.2"))
+        self.assertEqual(results["reflected-65-bit"]["request_sha256"], hashlib.sha256(packet).hexdigest())
+        with self.assertRaisesRegex(ValueError, "packaged coefficient probes failed"):
+            coefficient_probes(self.kernel, self.runner(product=version, reply="0.3.2"), version=version)
+        with self.assertRaisesRegex(ValueError, "unsupported packaged"):
+            check_v032_wide_package.check(None, None, None, version="0.3.4")
 
     def test_word_reader_does_not_qualify_by_passing_the_controls(self):
         with self.assertRaisesRegex(ValueError, "reflected-65-bit: exit 1, error.*limit"):
@@ -178,7 +189,7 @@ class CompatibilityMatrixTests(unittest.TestCase):
                       diagnostics=[diagnostic]) | change.get("report", {})
         for key in change.get("drop", ()):
             del report[key]
-        trace_record = dict(format="qleisli.verification-trace", version=1, product=VERSION,
+        trace_record = dict(format="qleisli.verification-trace", version=1, product=self.readers[self.kernel][0],
                             success=False, requests=[], omitted=0) | change.get("trace", {})
         return subprocess.CompletedProcess(command, change.get("returncode", 1), json.dumps(report).encode(),
                                            json.dumps(trace_record).encode())
@@ -186,6 +197,19 @@ class CompatibilityMatrixTests(unittest.TestCase):
     def probe(self):
         shutil.rmtree(self.work / "mixed", ignore_errors=True)  # Each run assembles its own mixed install.
         return compatibility_probes(self.payload, self.kernel, self.legacy, self.work, self.execute)
+
+    def test_v033_uses_the_selected_reader_and_rejects_old_trace(self):
+        version = "0.3.3"
+        self.readers[self.kernel] = (version, True)
+        report = compatibility_probes(self.payload, self.kernel, self.legacy, self.work, self.execute,
+                                      version=version)
+        self.assertEqual(report["observed_read_profiles"],
+                         {"0.3.1": ["word_u64"], version: ["word_u64", "wide_gmp"]})
+        shutil.rmtree(self.work / "mixed")
+        self.mixed["run"] = dict(trace=dict(product=VERSION))
+        with self.assertRaisesRegex(ValueError, "mixed checker run"):
+            compatibility_probes(self.payload, self.kernel, self.legacy, self.work, self.execute,
+                                 version=version)
 
     def test_reports_both_readers_and_the_refused_mixed_install(self):
         report = self.probe()

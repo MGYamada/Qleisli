@@ -16,7 +16,7 @@ from audit_linux_native import TARGET, file_record, read_policy, sha256
 from audit_linux_runtime import add_network_arguments, network_snapshot
 from check_distribution import DistributionError, clean_candidate, digest, extract_checked, read_archive, require
 from check_ratification_packet import PacketError, json_object, read_file
-from rehearse_linux_package import FIRST_USE_OPERATIONS, REQUEST, WIDE_VERSION, audit_extracted_package, source_metadata
+from rehearse_linux_package import FIRST_USE_OPERATIONS, REQUEST, WIDE_VERSIONS, audit_extracted_package, source_metadata
 
 PUBLIC_ASSETS = "https://github.com/MGYamada/Qleisli/releases/download"
 
@@ -66,11 +66,11 @@ def verify_public_archive(source, download, asset_url, raw_candidate, candidate_
     first_use = candidate.get("first_use")
     require(type(native) is dict and sha256(native.get("baseline_sha256")) and type(first_use) is dict,
             "candidate rehearsal is missing its checked baseline or first-use observation")
-    if version == WIDE_VERSION:
+    if version in WIDE_VERSIONS:
         wide = candidate.get("wide_phase")
         require(type(wide) is dict and wide.get("format") == "qleisli.packaged-wide-phase-preflight"
                 and wide.get("product_version") == version,
-                "candidate rehearsal is missing its v0.3.2 wide-phase observation")
+                f"candidate rehearsal is missing its v{version} wide-phase observation")
     baseline_digest = native["baseline_sha256"]
     read_policy(raw_policy, baseline_digest)
     network_snapshot(online_netns)
@@ -85,7 +85,7 @@ def verify_public_archive(source, download, asset_url, raw_candidate, candidate_
                                                baseline_digest, online_netns, source=source)
         require(observations["native"] == native, "download startup dependencies or installed files differ from the candidate")
         require(observations["first_use"] == first_use, "download first use differs from the candidate")
-        if version == WIDE_VERSION:
+        if version in WIDE_VERSIONS:
             # Native Reply.payload tuples are arrays in the candidate's JSON record.
             require(json.dumps(observations.get("wide_phase"), sort_keys=True, allow_nan=False)
                     == json.dumps(wide, sort_keys=True, allow_nan=False),

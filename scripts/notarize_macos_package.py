@@ -18,7 +18,7 @@ from xml.etree import ElementTree
 from check_paired_checker import smoke as check_checker_selection
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
-from check_v032_wide_package import check as check_wide_phase
+from check_v032_wide_package import WIDE_VERSIONS, check as check_wide_phase
 from legacy_kernel import LegacyError, load_pins
 from rehearse_macos_pkg import CHECKER, CLI, REHEARSAL_ROOT, first_use, inventory, rehearsal_component, run
 from v032_distribution import PREFIX, check_product
@@ -144,10 +144,11 @@ def verify_network_isolation():
     return dict(policy=OFFLINE_PROFILE, control_connection="loopback-tcp", control_denied=True)
 
 
-def verify_offline_first_use(payload, expected, *, legacy=None):
+def verify_offline_first_use(payload, expected, *, version, legacy=None):
     isolation = verify_network_isolation()
     observations = first_use(payload, runner=isolated_process)
-    wide = check_wide_phase(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"], runner=isolated_process)
+    wide = check_wide_phase(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"],
+                            version=version, runner=isolated_process)
     selection = check_checker_selection(payload / CLI, payload / CHECKER, legacy=legacy, runner=isolated_process)
     return dict(isolation=isolation, first_use=observations, wide_phase=wide, checker_selection=selection)
 
@@ -168,6 +169,8 @@ def verify_installation(args):
         verify_gatekeeper(archive)
         product, _ = checked_product(archive, args.target, args.minimum_macos, args.team, root / "expanded")
         identifier = product["component"]["identifier"]
+        version = product["component"]["version"]
+        require(version in WIDE_VERSIONS, "unreviewed wide-phase product version")
         location = product["install_location"]
         installed = Path(location)
         distribution = getattr(args, "install_distribution", False)
@@ -194,9 +197,9 @@ def verify_installation(args):
                 "installed package bytes or modes differ from the verified product")
         observations = first_use(installed)
         payload = product["payload"]
-        wide = check_wide_phase(installed, payload[CLI]["sha256"], payload[CHECKER]["sha256"])
+        wide = check_wide_phase(installed, payload[CLI]["sha256"], payload[CHECKER]["sha256"], version=version)
         selection = check_checker_selection(installed / CLI, installed / CHECKER, legacy=legacy)
-        offline = ({"offline_first_use": verify_offline_first_use(installed, payload, legacy=legacy)}
+        offline = ({"offline_first_use": verify_offline_first_use(installed, payload, version=version, legacy=legacy)}
                    if args.offline_first_use else {})
         require(inventory(installed) == payload, "installed package changed during first use")
         return dict(format="qleisli.native-macos-installation", version=1, route=route(args),

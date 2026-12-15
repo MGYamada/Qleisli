@@ -11,13 +11,15 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import tomllib
 from xml.etree import ElementTree
 import zipfile
 
 from audit_macos_native import version_number
 from build_pinned_gmp import BuildError, load_baselines, verify_receipt
-from check_ratification_packet import PacketError, json_object
-from check_release_ready import COMMIT, SHA, require
+from check_ratification_packet import PacketError, ROOT, json_object
+from check_release_ready import COMMIT, SHA, git, require
+from check_v032_wide_package import WIDE_VERSIONS
 from legacy_kernel import LegacyError, load_pins
 from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, rehearsal_component, run
 from sign_macos_package import identity_of
@@ -121,10 +123,32 @@ def stage_legacy_control(bundle, target, directory):
             "wrong-release control differs from the pinned v0.3.1 checker")
 
 
+def source_product(source):
+    require(type(source) is str and COMMIT.fullmatch(source), "expected an exact unsigned source commit")
+    raw = git(ROOT, "--no-replace-objects", "show", f"{source}:Cargo.toml")
+    package = tomllib.loads(raw.decode())["package"]
+    require(package["name"] == "qleisli" and package["version"] in WIDE_VERSIONS,
+            "unsupported unsigned source package")
+    tree = git(ROOT, "--no-replace-objects", "rev-parse", f"{source}^{{tree}}").decode().strip()
+    require(COMMIT.fullmatch(tree), "expected an exact unsigned source tree")
+    return package["version"], tree
+
+
+def verify_wide_observation(report, version):
+    wide = report["wide_phase"]
+    require(isinstance(wide, dict) and wide.get("format") == "qleisli.packaged-wide-phase-preflight"
+            and type(wide.get("version")) is int and wide["version"] == 1
+            and wide.get("product_version") == version
+            and wide.get("executables") == {Path(path).name: report["payload"][path]["sha256"]
+                                           for path in (CLI, CHECKER)},
+            "wide-phase observation differs from the selected product or payload")
+
+
 def read_component(archive, selection, component, gmp_directory):
     require(identity_of(archive) == selection["artifact"], "downloaded archive differs from the selected artifact")
     source, target = selection["source_commit"], selection["target"]
-    filename = f"qleisli-{VERSION}-{target}-rehearsal.pkg"
+    version, tree = source_product(source)
+    filename = f"qleisli-{version}-{target}-rehearsal.pkg"
     expected_context = (
         f"source_commit={source}\nworkflow_commit={source}\n"
         f"run_id={selection['run_id']}\nrun_attempt={selection['attempt']}\n"
@@ -135,17 +159,18 @@ def read_component(archive, selection, component, gmp_directory):
         source_report = json_object(bundle.read(member(bundle, "evidence/compiler-source.json", 16384)),
                                     "compiler source receipt")
         require(source_report["format"] == "qleisli.cli-source" and source_report["version"] == 1
-                and source_report["source_commit"] == source and source_report["product_version"] == VERSION
-                and COMMIT.fullmatch(source_report["source_tree"]), "compiler source receipt differs")
+                and source_report["source_commit"] == source and source_report["product_version"] == version
+                and source_report["source_tree"] == tree, "compiler source receipt differs")
         report = json_object(bundle.read(member(bundle, "evidence/rehearsal.json", MAX_RECEIPT)),
                              "unsigned macOS rehearsal receipt")
-        identifier, install_location = rehearsal_component(target, VERSION)
+        identifier, install_location = rehearsal_component(target, version)
         require(report["format"] == "qleisli.macos-pkg-rehearsal" and report["version"] == 1
-                and report["target"] == target and report["checkout_version"] == VERSION
+                and report["target"] == target and report["checkout_version"] == version
                 and report["identifier"] == identifier and report["install_location"] == install_location
                 and report["archive"]["filename"] == filename and CLI in report["payload"]
-                and CHECKER in report["payload"] and GMP not in report["payload"]
-                and bool(report["wide_phase"]), "unexpected unsigned package route, contents or first use")
+                and CHECKER in report["payload"] and GMP not in report["payload"],
+                "unexpected unsigned package route or contents")
+        verify_wide_observation(report, version)
         version_number(report["deployment"]["host_macos"])
         floor, gmp = read_gmp(bundle, report, source, target, gmp_directory)
         stage_legacy_control(bundle, target, gmp_directory)
@@ -166,9 +191,10 @@ def stage_input(archive, selection, destination):
         report, tree, floor, gmp = read_component(archive, selection, component, stage)
         expanded = root / "expanded"
         run("/usr/sbin/pkgutil", "--expand-full", component, expanded)
-        payload = readback(expanded, report["payload"], report["identifier"], VERSION, report["install_location"])
+        version = report["checkout_version"]
+        payload = readback(expanded, report["payload"], report["identifier"], version, report["install_location"])
         payload.rename(stage / "payload")
-        verified = selection | dict(source_tree=tree, identifier=report["identifier"], product_version=VERSION,
+        verified = selection | dict(source_tree=tree, identifier=report["identifier"], product_version=version,
                                     install_location=report["install_location"], checker=report["payload"][CHECKER],
                                     minimum_macos=floor, gmp=gmp)
         (stage / "selection.json").write_text(json.dumps(verified, indent=2, sort_keys=True) + "\n")

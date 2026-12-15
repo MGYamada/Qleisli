@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the selected release on wide-phase requests, traces and native
+  replies for the 0.3.3 package. Include Bell and sampling on Linux and
+  bind the Mac rehearsal to its original source tree and executable hashes.
+  Keep the 0.3.2 distribution approvals scoped to that release.
+- Check published stdlib references on the same versioned Pages mount and
+  link the Shor lesson to the textbook QFT (#882, #1109).
+
 - Compare the recovered historical basis and exact table action with the
   fixed QLV1 proof. Check both original-root guarantees and reject weaker
   evidence during qualification. Keep the active continuity replay (#833).

@@ -23,7 +23,7 @@ from audit_linux_runtime import RuntimeAudit, add_network_arguments, network_sna
 from check_distribution import DistributionError, File, clean_candidate, digest, extract_checked, read_archive, require
 from check_ratification_packet import PacketError, json_object, read_file
 from check_v031_first_use import EXECUTION, PROJECT, SOURCE
-from check_v032_wide_package import VERSION as WIDE_VERSION, check as check_wide_phase
+from check_v032_wide_package import WIDE_VERSIONS, check as check_wide_phase
 from maintain_release import PRODUCT_VERSION
 from native_packet import parse_reply, verification_projection, verification_request
 
@@ -130,7 +130,7 @@ def first_use(payload, work, version, captured_request, runner, *, source=ROOT):
         else:
             require(run == EXECUTION, "first-qubit run did not give the expected bit with default coefficients")
         observation = dict(native_requests=native["requests_checked"], observation=run)
-        if version == WIDE_VERSION:
+        if version in WIDE_VERSIONS:
             sample = result("sample", "--shots=4", "--seed=7")
             require(sample.get("coefficient_paradigm") == "R_infty" and sample.get("seed") == "7"
                     and len(sample["shots"]) == 4
@@ -140,7 +140,7 @@ def first_use(payload, work, version, captured_request, runner, *, source=ROOT):
         return observation
 
     observations = exercise(project / "src", "", {(True,)})
-    if version == WIDE_VERSION:
+    if version in WIDE_VERSIONS:
         bell = work / "bell"
         bell.mkdir()
         for name in ("Qlirgo.toml", "main.qli", "bell.qli"):
@@ -181,15 +181,15 @@ def audit_extracted_package(expanded, work, version, captured_request, raw_polic
     runtime = RuntimeAudit(expanded, native, reviewed_policy, work, online_netns)
     observations = first_use(expanded, work / "first-use", version, captured_request, runtime, source=source)
     wide_result = {}
-    if version == WIDE_VERSION or wide_phase:
+    if version in WIDE_VERSIONS or wide_phase:
         def run_wide(command, **options):
             return runtime(f"wide-phase-{len(runtime.operations):02d}", command, **options)
 
         wide_result["wide_phase"] = check_wide_phase(expanded, native["files"][CLI]["sha256"],
-                                                   native["files"][KERNEL]["sha256"], runner=run_wide)
+                                                   native["files"][KERNEL]["sha256"], version=version, runner=run_wide)
     runtime_report = runtime.report()
     checker_launch = dict(path=KERNEL, sha256=native["files"][KERNEL]["sha256"], location="payload")
-    required = FIRST_USE_OPERATIONS if version == WIDE_VERSION else ("check",)
+    required = FIRST_USE_OPERATIONS if version in WIDE_VERSIONS else ("check",)
     for operation in required:
         require(checker_launch in runtime_report["operations"][operation]["executed"],
                 f"observed {operation} must launch the packaged checker")
@@ -266,7 +266,7 @@ def main():
     parser.add_argument("--development-pair", type=Path,
                         help="use this paired build receipt with the runner policy for development only")
     add_network_arguments(parser)
-    parser.add_argument("--wide-phase", action="store_true", help="run wide-phase probes (automatic for v0.3.2)")
+    parser.add_argument("--wide-phase", action="store_true", help="run wide-phase probes (automatic for v0.3.2 and v0.3.3)")
     args = parser.parse_args()
     try:
         report = rehearse(args.source_root, args.payload, args.output_directory, args.policy.read_bytes(),

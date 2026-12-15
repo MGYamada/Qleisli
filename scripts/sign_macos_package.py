@@ -197,7 +197,8 @@ def prepare(args):
         require(report["payload"] == signed and report["install_location"] == location,
                 "signed product changed the staged payload or installation location")
         observations = first_use(readback_payload)
-        wide = check_wide_phase(readback_payload, signed[CLI]["sha256"], signed[CHECKER]["sha256"])
+        wide = check_wide_phase(readback_payload, signed[CLI]["sha256"], signed[CHECKER]["sha256"],
+                                version=version)
         require(inventory(readback_payload) == signed, "first use changed the signed payload")
         os.link(product, output)
         return dict(format="qleisli.signed-macos-product", version=1, input_sha256=args.sha256,
