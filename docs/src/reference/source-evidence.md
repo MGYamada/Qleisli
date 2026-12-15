@@ -294,7 +294,7 @@ The initial `finite-project-judgments-v1` profile has these limits.
   The sum of UTF-8 path and content sizes plus one per module and one for
   the project is at most 16,384. Reserve 128 work units per such unit from
   the native remainder before checking the catalogue and operation duties.
-  Existing lexical, type, arithmetic and native limits still apply.
+  The lexical, type, arithmetic and native limits apply independently.
 
 The comparison regenerates the import rows, every declaration signature,
 preorder child paths and byte spans, resolved applications and operation
@@ -307,11 +307,15 @@ or its unselected static arm leaves every envelope byte and surviving row
 unchanged. Lean proves that such an omission fails. Tests also change the
 original source to violate a natural premise, scope, visibility or effect.
 The internal result carries the actual parsing and inference evidence.
-It does not issue an execution handle. Mapping occurrences to emitted
-intervals (#631), ownership and access evidence (#632), mandatory admission
-(#636) and general source preservation (#356) remain separate.
+It does not issue an execution handle. The judgment excludes the mapping
+from occurrences to emitted intervals, ownership and access evidence,
+mandatory admission and general source preservation.
 
 ## History
+
+The [Stage 3 comparison](https://github.com/MGYamada/Qleisli/issues/630)
+has separate follow-ups for occurrence mapping (#631), ownership and
+access (#632), mandatory admission (#636) and source preservation (#356).
 
 [Stage 1](https://github.com/MGYamada/Qleisli/issues/628) and the
 [nine-stage decision](https://github.com/MGYamada/Qleisli/issues/627) define
