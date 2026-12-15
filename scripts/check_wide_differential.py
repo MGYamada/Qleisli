@@ -19,7 +19,7 @@ from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT
 from check_v032_wide_package import COEFFICIENT_MODE, phase_request
-from check_wide_phase_cross import rotation_wire
+from check_wide_phase_cross import VERSION, rotation_wire
 
 # (j, k, inverse): word keys on both sides of the boundary, wide adjoints, exponent extremes.
 CASES = (
@@ -34,7 +34,7 @@ ROUTE_FIELDS = ("checker_path", "checker_paths", "verification")
 def expected_phase(j, k, inverse):
     wire = rotation_wire(j, k, inverse)
     require(isinstance(wire, bytes), "the phase case exceeds the canonical wire limit")
-    packet = phase_request(numerator=j, exponent=k, inverse=int(inverse), proposal=wire)
+    packet = phase_request(numerator=j, exponent=k, inverse=int(inverse), proposal=wire, product=VERSION)
     return hashlib.sha256(packet).hexdigest()
 
 
@@ -49,7 +49,8 @@ def program(j, k, inverse):
 def phase_checks(trace, digest, label):
     """Check the exact inspection request the execution sent, if any."""
     requests = trace.get("requests")
-    require(trace.get("format") == "qleisli.verification-trace" and trace.get("version") == 1
+    require(trace.get("format") == "qleisli.verification-trace" and type(trace.get("version")) is int
+            and trace["version"] == 1 and trace.get("product") == VERSION
             and trace.get("success") is True and trace.get("omitted") == 0
             and isinstance(requests, list) and all(isinstance(entry, dict) for entry in requests),
             f"{label}: incomplete verification trace")

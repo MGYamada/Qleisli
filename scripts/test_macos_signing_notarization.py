@@ -25,7 +25,9 @@ from notarize_macos_package import (
 )
 from rehearse_macos_pkg import CHECKER, CLI
 from sign_macos_package import checked_copy, identity_of, require_identity, require_native_target
-from stage_github_macos_signing_input import API, read_component, read_gmp, select_artifact, stage_legacy_control
+from stage_github_macos_signing_input import (
+    API, read_component, read_gmp, select_artifact, source_product, stage_legacy_control, verify_wide_observation,
+)
 
 TEAM = "TESTTEAM01"
 ID = "f1cd10c4-a220-4146-8845-eb1fb38d55aa"
@@ -245,6 +247,15 @@ class InstallationTests(unittest.TestCase):
                         verify_installation(self.args)
                     run.assert_not_called()
 
+    def test_v033_rehearsal_selects_the_version_on_the_installed_component(self):
+        self.product["component"]["version"] = "0.3.3"
+        self.product["install_location"] = "/Library/Qleisli-Rehearsal/0.3.3"
+        self.args.offline_first_use = True
+        self.check_installation()
+        self.product["component"]["version"] = "0.3.4"
+        with self.assertRaisesRegex(PacketError, "unreviewed wide-phase"):
+            self.check_installation()
+
     def test_distribution_requires_its_own_prefix_and_both_controls(self):
         self.args.install_rehearsal = False
         self.args.install_distribution = True
@@ -274,7 +285,7 @@ class InstallationTests(unittest.TestCase):
                 self.assertEqual(identity_of(command[4])["sha256"], self.args.sha256)
                 self.assertEqual(command[5:], ("-target", "/"))
             if command[1:2] == ("--pkg-info-plist",):
-                return plistlib.dumps({"pkg-version": "0.3.2", "volume": "/",
+                return plistlib.dumps({"pkg-version": self.product["component"]["version"], "volume": "/",
                                        "install-location": self.product["install_location"]})
             return b""
 
@@ -286,7 +297,8 @@ class InstallationTests(unittest.TestCase):
             commands.append("first-use")
             return observations
 
-        def require_offline(payload, expected, *, legacy):
+        def require_offline(payload, expected, *, version, legacy):
+            self.assertEqual(version, self.product["component"]["version"])
             self.assertEqual(payload, Path(self.product["install_location"]))
             self.assertEqual(expected, self.product["payload"])
             self.assertEqual(legacy, selection.call_args.kwargs["legacy"])
@@ -307,7 +319,7 @@ class InstallationTests(unittest.TestCase):
                 patch("notarize_macos_package.first_use", side_effect=require_first_use), \
                 patch("notarize_macos_package.check_checker_selection", return_value={"refusals": {}}) as selection, \
                 patch("notarize_macos_package.verify_offline_first_use", side_effect=require_offline), \
-                patch("notarize_macos_package.check_wide_phase", return_value={"checked": True}):
+                patch("notarize_macos_package.check_wide_phase", return_value={"checked": True}) as wide:
             result = verify_installation(self.args)
         self.assertEqual(commands, ["/usr/bin/xcrun", "Gatekeeper", "checked-product",
                                     "/usr/sbin/pkgutil", "/usr/bin/sudo", "/usr/sbin/pkgutil",
@@ -323,6 +335,7 @@ class InstallationTests(unittest.TestCase):
         selection.assert_called_once_with(prefix / CLI, prefix / CHECKER, legacy=snapshot)
         self.assertEqual(result["checker_selection"], selection.return_value)
         self.assertTrue(result["wide_phase"]["checked"])
+        self.assertEqual(wide.call_args.kwargs["version"], self.product["component"]["version"])
         if self.args.offline_first_use:
             self.assertTrue(result["offline_first_use"]["isolation"]["control_denied"])
         else:
@@ -337,19 +350,19 @@ class InstallationTests(unittest.TestCase):
                 patch("notarize_macos_package.check_wide_phase") as wide:
             control.side_effect = PacketError("live control did not confirm denial")
             with self.assertRaisesRegex(PacketError, "live control did not confirm denial"):
-                verify_offline_first_use(payload, expected)
+                verify_offline_first_use(payload, expected, version="0.3.3")
             first_use.assert_not_called()
             selection.assert_not_called()
             wide.assert_not_called()
             control.side_effect = None
             control.return_value = {"control_denied": True}
             legacy = (Path("legacy-checker"), "a" * 64)
-            result = verify_offline_first_use(payload, expected, legacy=legacy)
+            result = verify_offline_first_use(payload, expected, version="0.3.3", legacy=legacy)
             selection.assert_called_once_with(payload / CLI, payload / CHECKER, legacy=legacy, runner=isolated_process)
             self.assertEqual(result["checker_selection"], selection.return_value)
             first_use.assert_called_once_with(payload, runner=isolated_process)
             wide.assert_called_once_with(payload, expected[CLI]["sha256"], expected[CHECKER]["sha256"],
-                                         runner=isolated_process)
+                                         version="0.3.3", runner=isolated_process)
             self.assertEqual(result["isolation"], control.return_value)
 
     def test_existing_receipt_and_other_package_routes_refuse_automatic_installation(self):
@@ -574,6 +587,30 @@ class HostedSigningInputTests(unittest.TestCase):
             with self.subTest(workflow=workflow), self.assertRaisesRegex(PacketError, "selected main commit"):
                 metadata["path"] = f".github/workflows/{workflow}"
                 self.select()
+
+    def test_selected_source_determines_the_rehearsal_version_and_tree(self):
+        with patch("stage_github_macos_signing_input.git") as git:
+            for version in ("0.3.2", "0.3.3"):
+                git.side_effect = [f'[package]\nname="qleisli"\nversion="{version}"'.encode(), b"f" * 40]
+                self.assertEqual(source_product(self.source), (version, "f" * 40))
+                self.assertEqual(git.call_args_list[-2].args[-1], f"{self.source}:Cargo.toml")
+                self.assertEqual(git.call_args.args[-1], f"{self.source}^{{tree}}")
+            git.side_effect = [b'[package]\nname="qleisli"\nversion="0.3.4"']
+            with self.assertRaisesRegex(PacketError, "unsupported unsigned"):
+                source_product(self.source)
+            with self.assertRaisesRegex(PacketError, "exact unsigned"):
+                source_product("main")
+
+    def test_unsigned_probes_bind_both_executables_and_product(self):
+        payload = {CLI: dict(sha256="a" * 64), CHECKER: dict(sha256="b" * 64)}
+        executables = {"qleisli": "a" * 64, "qleisli-kernel": "b" * 64}
+        wide = dict(format="qleisli.packaged-wide-phase-preflight", version=1,
+                    product_version="0.3.3", executables=executables)
+        verify_wide_observation(dict(payload=payload, wide_phase=wide), "0.3.3")
+        for mutation in (dict(version=True), dict(product_version="0.3.2"), dict(format="unknown"),
+                         *(dict(executables=executables | {name: "0" * 64}) for name in executables)):
+            with self.subTest(mutation=mutation), self.assertRaisesRegex(PacketError, "wide-phase"):
+                verify_wide_observation(dict(payload=payload, wide_phase=wide | mutation), "0.3.3")
 
     def test_wrong_digest_stops_before_opening_zip_or_writing_component(self):
         selection = self.select()

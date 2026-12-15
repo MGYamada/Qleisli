@@ -32,10 +32,12 @@ import random
 import struct
 import subprocess
 import sys
+import tomllib
 
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
-VERSION = "0.3.2"
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 EDITION = "2026"
 MODE = "--coefficient-check"
 SEED = 823
@@ -43,7 +45,6 @@ HEADER = "rinfty-sparse-v1\n"
 MAX_WIRE_BYTES = 256 * 1024
 CAPACITY = "error capacity"
 STREAM_FRAMES = 256
-ROOT = Path(__file__).resolve().parents[1]
 GOLDENS = "tests/fixtures/rinf_scalar/wide-goldens.txt"
 
 

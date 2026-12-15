@@ -11,7 +11,7 @@ import unittest
 
 from check_ratification_packet import PacketError
 from check_v032_wide_package import phase_request
-from check_wide_differential import CASES, compare, expected_phase
+from check_wide_differential import CASES, VERSION, compare, expected_phase, phase_checks
 
 
 def run_report(amplitudes, *, ok=True, checker="/checker"):
@@ -24,7 +24,8 @@ def trace(digest):
     requests = [] if digest is None else [dict(obligation="--coefficient-check", scope="inspection",
                                                request_sha256=digest, decision="coefficient-checked", diagnostic=None)]
     requests += [dict(obligation="--coefficient-check", scope="admission")]
-    return dict(format="qleisli.verification-trace", version=1, requests=requests, omitted=0, success=True)
+    return dict(format="qleisli.verification-trace", version=1, product=VERSION,
+                requests=requests, omitted=0, success=True)
 
 
 class FakeCLIs:
@@ -55,8 +56,14 @@ class Differential(unittest.TestCase):
         for j, k, inverse, row in [(1, 3, False, b"1 3 1 0\n"), (1, 3, True, b"3 3 -1 0\n"),
                                    (0, 1069, True, b"0 0 1 0\n")]:
             wire = b"rinfty-sparse-v1\n1\n" + row
-            packet = phase_request(j, k, int(inverse), wire)
+            packet = phase_request(j, k, int(inverse), wire, product=VERSION)
             self.assertEqual(expected_phase(j, k, inverse), hashlib.sha256(packet).hexdigest())
+
+    def test_wrong_product_cannot_supply_a_successful_trace(self):
+        trace = dict(format="qleisli.verification-trace", version=1, product="0.3.1",
+                     success=True, requests=[], omitted=0)
+        with self.assertRaisesRegex(PacketError, "incomplete verification trace"):
+            phase_checks(trace, None, "old release")
 
     def test_equal_results_and_exact_phase_requests_pass(self):
         rows = self.run_compare()

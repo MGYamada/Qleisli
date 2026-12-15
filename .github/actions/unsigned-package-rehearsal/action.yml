@@ -157,7 +157,8 @@ runs:
         receipt="$work/evidence/rehearsal.json"
         cli_sha256=$(jq -er '.wide_phase.executables.qleisli' "$receipt")
         checker_sha256=$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")
-        python3 scripts/check_v032_wide_package.py --payload "$work/stage" \
+        version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+        python3 scripts/check_v032_wide_package.py --payload "$work/stage" --product-version "$version" \
           --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
           --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
           > "$work/evidence/legacy-compatibility.json"

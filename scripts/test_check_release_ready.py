@@ -511,6 +511,56 @@ class SyntheticRelease(unittest.TestCase):
                 with self.assertRaisesRegex(PacketError, diagnostic):
                     v032.check(self.root, base, decision, api=lambda _: encoded(comment))
 
+    def test_v033_approval_binds_the_candidate_tree_and_all_companion_locks(self):
+        import check_v033_requirements as v033
+        from check_qlirgo_support import WORKSPACES
+
+        self.write("Cargo.toml", b'[package]\nname="qleisli"\nversion="0.3.3"\npublish=false\n')
+        pins = dict(version="0.3.3", commit="e" * 40, linter="qlilint",
+                    locks={name: checker.digest(name.encode()) for name in WORKSPACES})
+        config = ('format = 1\n[support-pair."0.3.3"]\nversion = "0.3.3"\nlinter = "qlilint"\n'
+                  f'commit = "{pins["commit"]}"\n[support-pair."0.3.3".locks]\n')
+        config += "".join(f'"{name}" = "{sha}"\n' for name, sha in pins["locks"].items())
+        self.write(v033.PIN, config.encode())
+        candidate = self.commit()
+        tree = self.git("rev-parse", "HEAD^{tree}").decode().strip()
+        scope = dict(source_tree=tree, support_pair=pins)
+
+        def review(selected):
+            raw = encoded(dict(format="qleisli.v033-release-requirements", version=1, product_version="0.3.3",
+                               candidate=candidate, lineage="independent-review", scope=selected))
+            self.write(v033.REQUIREMENTS, raw)
+            base = self.commit()
+            approval = dict(next_approval(base, raw), product_version="0.3.3",
+                            record="https://github.com/MGYamada/Qleisli/issues/858#issuecomment-1")
+            self.write(v033.APPROVAL, encoded(approval))
+            decision = self.commit()
+            self.git("checkout", "--quiet", "--detach", candidate)
+            comment = next_owner_comment(approval)
+            comment["issue_url"] = "https://api.github.com/repos/MGYamada/Qleisli/issues/858"
+            return base, decision, comment
+
+        base, decision, comment = review(scope)
+        result = v033.check(self.root, base, decision, api=lambda _: encoded(comment))
+        self.assertEqual(result["candidate"], candidate)
+        self.assertEqual(result["source_tree"], tree)
+        self.assertEqual(result["support_pair"], pins)
+        with self.assertRaisesRegex(PacketError, "does not approve"):
+            other = dict(comment, body=comment["body"].replace("v0.3.3", "v0.3.2"))
+            v033.check(self.root, base, decision, api=lambda _: encoded(other))
+        with self.assertRaisesRegex(PacketError, "different candidate"):
+            v033.check(self.root, base, decision, api=lambda _: encoded(comment), candidate=self.base)
+
+        alternatives = [dict(scope, source_tree="f" * 40),
+                        dict(scope, support_pair=dict(pins, commit="c" * 40))]
+        for workspace in WORKSPACES:
+            locks = pins["locks"] | {workspace: "0" * 64}
+            alternatives.append(dict(scope, support_pair=dict(pins, locks=locks)))
+        for altered in alternatives:
+            base, decision, comment = review(altered)
+            with self.subTest(scope=altered), self.assertRaisesRegex(PacketError, "unreviewed"):
+                v033.check(self.root, base, decision, api=lambda _: encoded(comment))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='qleisli-release-test-')
         self.addCleanup(self.temp.cleanup)

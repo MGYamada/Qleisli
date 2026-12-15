@@ -10,7 +10,7 @@ case "$mode" in
     echo 'Usage: bash scripts/validate_local.sh MODE [EXACT_BASE]'
     echo 'Modes: full release records proofs rust native interop bundle distribution shadow site'
     echo 'full, release and records require an exact comparison commit.'
-    echo 'v0.3.2 release also requires RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
+    echo 'v0.3.2 and v0.3.3 release also require RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
     exit 0 ;;
   *) echo "Unknown validation mode: $mode" >&2; exit 2 ;;
 esac
@@ -30,24 +30,26 @@ import sys
 from stdlib_site import reference_format
 print(reference_format(sys.argv[1]))
 ' "$version")
-if [[ $mode == release && $version != 0.3.1 && $version != 0.3.2 ]]; then
+if [[ $mode == release && $version != 0.3.1 && $version != 0.3.2 && $version != 0.3.3 ]]; then
   echo "No reviewed local release lane for Qleisli $version" >&2
   exit 2
 fi
 approval=
-if [[ $mode == release && $version == 0.3.2 ]]; then
-  : "${RELEASE_VERIFIER_ROOT:?Supply a trusted verifier checkout for v0.3.2}"
-  : "${RELEASE_REQUIREMENTS_BASE:?Supply the independently reviewed v0.3.2 requirements commit}"
-  : "${RELEASE_APPROVAL_COMMIT:?Supply the independently reviewed v0.3.2 approval commit}"
+if [[ $mode == release && ( $version == 0.3.2 || $version == 0.3.3 ) ]]; then
+  profile="v${version//./}"
+  : "${RELEASE_VERIFIER_ROOT:?Supply a trusted verifier checkout for this release}"
+  : "${RELEASE_REQUIREMENTS_BASE:?Supply the independently reviewed requirements commit}"
+  : "${RELEASE_APPROVAL_COMMIT:?Supply the independently reviewed approval commit}"
   verifier=$(cd "$RELEASE_VERIFIER_ROOT" && pwd -P)
   [[ $verifier != "$(pwd -P)" ]] || { echo 'Use a verifier checkout outside the candidate' >&2; exit 2; }
-  approval=$(python3 "$verifier/scripts/check_v032_requirements.py" --root "$PWD" \
+  approval=$(python3 "$verifier/scripts/check_${profile}_requirements.py" --root "$PWD" \
     --base-ref "$RELEASE_REQUIREMENTS_BASE" --approval-commit "$RELEASE_APPROVAL_COMMIT")
+  [[ -n $approval ]] || { echo 'Missing release approval receipt' >&2; exit 2; }
 fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/qleisli-validation.XXXXXXXX")
 out=$(cd "$out" && pwd -P)
 if [[ -n $approval ]]; then
-  printf '%s\n' "$approval" > "$out/v032-requirements-approval.json"
+  printf '%s\n' "$approval" > "$out/${profile}-requirements-approval.json"
 fi
 echo "Local validation of $head in $out"
 unset QLEISLI_KERNEL

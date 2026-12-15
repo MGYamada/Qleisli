@@ -47,7 +47,7 @@ class FakePayload:
             self.phase_digest = hashlib.sha256(packet).hexdigest()
         if self.flaky == claim and sum(call[0] == self.kernel for call in self.calls) > 1:
             return self.reply(packet, ("error", "contract"), 1)
-        return self.reply(packet, ("coefficient-checked", "2026", "0.3.2", limits.COEFFICIENT_MODE,
+        return self.reply(packet, ("coefficient-checked", "2026", limits.VERSION, limits.COEFFICIENT_MODE,
                                    "inspection", "R_infty", claim), 0)
 
     def compiler(self, command, env):
@@ -64,7 +64,8 @@ class FakePayload:
         if "QLEISLI_VERIFICATION_TRACE" in env:
             requests = [dict(obligation=limits.COEFFICIENT_MODE, scope="inspection",
                              decision="coefficient-checked", request_sha256=self.phase_digest)]
-            trace = dict(format="qleisli.verification-trace", version=1, success=True, omitted=0, requests=requests)
+            trace = dict(format="qleisli.verification-trace", version=1, product=limits.VERSION,
+                         success=True, omitted=0, requests=requests)
             if self.edit_trace:
                 self.edit_trace(trace)
             stderr = json.dumps(trace).encode()

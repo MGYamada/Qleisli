@@ -150,10 +150,19 @@ publish, change proof status or issue GitHub producer receipts.
 bash scripts/validate_local.sh full "$BASE_SHA"
 ```
 
-For a v0.3.2 release rehearsal, use a trusted verifier checkout and pass the
+For a v0.3.2 or v0.3.3 release rehearsal, use a trusted verifier checkout and pass the
 independently reviewed criteria and approval commits. The positional commit
 still selects the continuity comparison. The approval check precedes builds
 and records its receipt with the local results.
+
+For v0.3.3, the separately reviewed `release/v0.3.3-requirements.json`
+identifies the exact candidate. Its `scope.source_tree` is the candidate
+Git tree. Its `scope.support_pair` must match the whole `support-pair."0.3.3"`
+table from that commit, including the four lock digests. The owner's
+version-specific decision must bind the criteria commit and file hash in
+`release/v0.3.3-requirements-approval.json`. Keep the reviewed criteria,
+approval and candidate in separate commits. Approval of the criteria does
+not authorize signing, tagging, publication or promotion.
 
 ```sh
 RELEASE_VERIFIER_ROOT="$TRUSTED_VERIFIER" \
@@ -174,10 +183,10 @@ their locked dependencies. Run host-specific validation on each target host.
 | `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, audit QPTL and its application modules with private-axiom regressions |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
-| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2. The v0.3.1 path uses the compiler package and source archive. |
+| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2 and v0.3.3. The v0.3.1 path uses the compiler package and source archive. |
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
-| `release` | Full checks and versioned site rehearsal. v0.3.2 authenticates the approval as shown above and uses the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
+| `release` | Full checks and versioned site rehearsal. v0.3.2 and v0.3.3 authenticate the approval as shown above and use the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
 | `shadow` | Opt-in native driver comparison |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
 

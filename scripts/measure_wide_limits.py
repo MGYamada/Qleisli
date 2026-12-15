@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time the wide R∞ limits of a paired 0.3.2 payload for the profile decision D4 (#823).
+"""Time the wide R∞ limits of the current paired payload for the profile decision D4 (#823).
 
 Each workload sits at a limit of the provisional wide profile, and at one step past it:
 
@@ -36,8 +36,9 @@ import time
 from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT
-from check_v032_wide_package import COEFFICIENT_MODE, EDITION, VERSION, executable_hashes, inverse_options, phase_request
+from check_v032_wide_package import COEFFICIENT_MODE, EDITION, executable_hashes, inverse_options, phase_request
 from check_wide_differential import phase_checks
+from check_wide_phase_cross import VERSION
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
 MAX_WIRE_BYTES = 256 * 1024
@@ -174,7 +175,7 @@ def measure_cli(cli, work, name, action, exponent, expected, repetitions, execut
         process = execute(command, input=None, trace=True)
         cli_decision(name, action, process, expected)
         trace = json_object(process.stderr, f"{name} trace")
-        packet = phase_request(exponent=exponent, proposal=adjoint_wire(exponent))
+        packet = phase_request(exponent=exponent, proposal=adjoint_wire(exponent), product=VERSION)
         digest = hashlib.sha256(packet).hexdigest()
         phase_checks(trace, digest, name)
         entry["checked_phase_request_sha256"] = digest

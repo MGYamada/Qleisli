@@ -293,6 +293,67 @@ class SupportCrateTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaisesRegex(DistributionError, "pairing pin"):
                 verify_locks({".": original["."]}, pinned["locks"])
 
+    def test_v033_unpublished_support_links_all_four_original_locks(self):
+        from check_maintained_support import verify_locks
+        from check_qlirgo_support import NAME, REGISTRY, WORKSPACES, capture_companion, verify_resolution
+        from stage_qlirgo_support import verify_v033_unix_pins
+
+        package = Path("/captured/qleisli-tooling")
+        version = "0.3.3"
+        support = ('version = 4\n\n[[package]]\nname = "qleisli-tooling"\nversion = "0.3.3"\n'
+                   'dependencies = [\n "rustix",\n]\n\n')
+        for dependency, pin in (("libc", "0.2.182"), ("rustix", "1.1.6")):
+            support += (f'[[package]]\nname = "{dependency}"\nversion = "{pin}"\n'
+                        f'source = "{REGISTRY}"\nchecksum = "{"f" * 64}"\n\n')
+        unix = '[target.\'cfg(unix)\'.dependencies]\nrustix = { version = "=1.1.6", features = ["fs"] }\n'
+        verify_v033_unix_pins(tomllib.loads(unix), support.encode())
+        files, locks = {}, {}
+        for workspace in WORKSPACES:
+            name = Path(workspace).name or "qlirgo"
+            manifest = f'[package]\nname = "{name}"\nversion = "0.3.3"\n'
+            if workspace == ".":
+                manifest += ('[dependencies]\nqleisli = { workspace = true }\n'
+                             '[workspace.dependencies]\nlibc = "=0.2.182"\n')
+            else:
+                manifest += '[dependencies]\n'
+            manifest += 'qleisli = { package = "qleisli-tooling", version = "=0.3.3" }\n' + unix
+            manifest += 'libc = { workspace = true }\n' if workspace == "." else 'libc = "=0.2.182"\n'
+            lock = support + (f'[[package]]\nname = "{name}"\nversion = "0.3.3"\n'
+                              'dependencies = [\n "qleisli-tooling",\n "libc",\n "rustix",\n]\n')
+            files[str(Path(workspace) / "Cargo.toml")] = File(manifest.encode())
+            files[str(Path(workspace) / "Cargo.lock")] = File(lock.encode())
+            locks[workspace] = digest(lock.encode())
+
+        def capture(original):
+            with patch("check_qlirgo_support.git", return_value=b"a" * 40), \
+                    patch("check_qlirgo_support.tracked_files", return_value=original.copy()):
+                return capture_companion(ROOT, "a" * 40, package, version, support.encode())
+
+        linked, receipts = capture(files)
+        verify_locks(receipts, locks)
+        for workspace in WORKSPACES:
+            manifest = str(Path(workspace) / "Cargo.toml")
+            lock = str(Path(workspace) / "Cargo.lock")
+            self.assertEqual(files[lock], linked[lock])
+            self.assertIn(f'path = "{package}"'.encode(), linked[manifest].data)
+            for path, before, after in (
+                (manifest, b"=1.1.6", b"=1.1.3"), (manifest, b"=0.2.182", b"0.2.182"),
+                (manifest, b"=0.3.3", b"=0.3.2"), (lock, b"1.1.6", b"1.1.3"),
+                (lock, b"0.2.182", b"0.2.177"), (lock, b'"0.3.3"', b'"0.3.3"\nchecksum = "fake"'),
+            ):
+                changed = File(files[path].data.replace(before, after, 1))
+                with self.subTest(path=path, after=after), self.assertRaises(DistributionError):
+                    capture(files | {path: changed})
+
+        selected = dict(name=NAME, id="local", version=version, source=None,
+                        manifest_path=str(package / "Cargo.toml"), targets=[dict(kind=["lib"])])
+        metadata = dict(packages=[selected], workspace_members=["tool"],
+                        resolve=dict(nodes=[dict(id="tool", deps=[dict(name="qleisli", pkg="local")])]))
+        verify_resolution(metadata, package, version)
+        for change in (dict(source=REGISTRY), dict(manifest_path="/other/Cargo.toml"), dict(version="0.3.2")):
+            with self.subTest(change=change), self.assertRaises(DistributionError):
+                verify_resolution(metadata | dict(packages=[selected | change]), package, version)
+
     def test_support_pin_selection_refuses_mutable_or_incomplete_selectors(self):
         from check_maintained_support import selected_pin
         from check_qleisli_sources import PIN

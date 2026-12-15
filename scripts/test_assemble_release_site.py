@@ -3,6 +3,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
+from http.client import HTTPConnection
 import json
 from pathlib import Path
 import shutil
@@ -126,6 +127,53 @@ class VersionedSite(unittest.TestCase):
         with self.assertRaisesRegex(PacketError, "manifest differs from the approved input"):
             compose(self.first_book, current_mirror, native, self.root / "changed",
                     release_manifest_sha256=new_digest)
+
+    def test_v033_mount_uses_the_publication_register_for_v032(self):
+        mirror = self.root / "registered"
+        self.promote(self.first_book, None, mirror)
+        candidate = self.native_release("0.3.3")
+        digest = file_digest(candidate / RECEIPT)
+        trusted = {self.release.name: self.legacy_digest}
+        observed = set()
+        request = HTTPConnection.request
+
+        def record(connection, method, url, *args, **kwargs):
+            observed.add((connection.port, url))
+            return request(connection, method, url, *args, **kwargs)
+
+        def serve(output, names):
+            observed.clear()
+            with patch("assemble_release_site.published_manifests", return_value=trusted), \
+                    patch.object(HTTPConnection, "request", record):
+                compose(self.first_book, mirror, candidate, output, release_manifest_sha256=digest)
+            self.assertEqual(len({port for port, _ in observed}), 1)
+            urls = {url for _, url in observed}
+            self.assertIn(f"/Qleisli/v0.3.1/{NATIVE_ROOT}/{TRANSFORM}", urls)
+            self.assertEqual(inventory(output / self.release.name), inventory(self.release))
+            for name in names:
+                for item in [STDLIB_ENTRY, API_CHAPTER, *(f"{NATIVE_ROOT}/{path}" for path in
+                             (SEARCH, TRANSFORM, TRANSFORM_SOURCE, EVIDENCE, *ASSETS))]:
+                    self.assertIn(f"/Qleisli/{name}/{item}", urls)
+                self.assertEqual(inventory(output / name), inventory(self.root / name))
+            return urls
+
+        initial = self.root / "without-v032"
+        urls = serve(initial, [candidate.name])
+        self.assertFalse((initial / "v0.3.2").exists())
+        self.assertFalse(any("/v0.3.2/" in url for url in urls))
+
+        earlier = self.native_release("0.3.2")
+        trusted[earlier.name] = file_digest(earlier / RECEIPT)
+        with self.assertRaisesRegex(PacketError, "missing published Pages release"):
+            serve(self.root / "missing", [])
+        retained = mirror / earlier.name
+        shutil.copytree(earlier, retained)
+        serve(self.root / "with-v032", [earlier.name, candidate.name])
+        with patch("assemble_release_site.published_manifests", return_value=trusted):
+            rehearse(self.first_book, candidate, digest, baseline=mirror)
+        (retained / NATIVE_ROOT / ASSETS[0]).unlink()
+        with self.assertRaisesRegex(PacketError, "differs from its record"):
+            serve(self.root / "damaged", [])
 
     def replace_retained_page(self, site):
         self.write(site, "index.html", "<h1>Replacement Book</h1>")

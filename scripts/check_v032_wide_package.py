@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Check selected phase execution and canonical wire admission in a paired 0.3.2 payload.
+"""Check selected phase execution and canonical wire admission in a paired wide-phase payload.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 """
 
 import argparse
 from dataclasses import asdict
+from functools import partial
 import hashlib
 import json
 import math
@@ -24,6 +25,7 @@ from check_v031_first_use import PROJECT, SOURCE as FIRST_QUBIT
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
 VERSION = "0.3.2"
+WIDE_VERSIONS = (VERSION, "0.3.3")
 LEGACY_VERSION = "0.3.1"
 EDITION = "2026"
 COEFFICIENT_MODE = "--coefficient-check"
@@ -64,7 +66,7 @@ def inverse_options(source):
             "--paradigm=R_infty", "--format=json"]
 
 
-def selected_inverse(cli, kernel, work, execute):
+def selected_inverse(cli, kernel, work, execute, *, version=VERSION):
     project = work / "project"
     (project / "src").mkdir(parents=True)
     manifest = project / "Qlirgo.toml"
@@ -96,9 +98,9 @@ def selected_inverse(cli, kernel, work, execute):
         results[action] = result
         if trace:
             runtime_trace = json_object(process.stderr, "packaged exact phase verification trace")
-            phase_identity = hashlib.sha256(phase_request()).hexdigest()
+            phase_identity = hashlib.sha256(phase_request(product=version)).hexdigest()
             require(runtime_trace.get("format") == "qleisli.verification-trace"
-                    and runtime_trace.get("product") == VERSION and runtime_trace.get("success") is True
+                    and runtime_trace.get("product") == version and runtime_trace.get("success") is True
                     and runtime_trace.get("omitted") == 0,
                     "packaged phase trace has the wrong product, status or coverage")
             checked = [entry for entry in runtime_trace["requests"]
@@ -146,7 +148,7 @@ def project_probe(cli, kernel, work, execute):
     return native
 
 
-def coefficient_probes(kernel, execute):
+def coefficient_probes(kernel, execute, *, version=VERSION):
     reflected = f"{2**65 - 1} 66 -1 0"
     beyond_word = f"{2**130 + 1} 136 -1 0"
     cases = [
@@ -165,11 +167,11 @@ def coefficient_probes(kernel, execute):
     failures = []
     for name, tag, row, status, claim, result in cases:
         wire = f"rinfty-sparse-v1\n1\n{row}\n".encode("ascii")
-        packet = membership_request(wire, tag=tag)
+        packet = membership_request(wire, product=version, tag=tag)
         process = execute([kernel, "--verify-request"], input=packet)
         try:
             reply = parse_reply(verification_projection(process.stdout, packet), edition=EDITION,
-                                product=VERSION, mode=COEFFICIENT_MODE, scope="inspection")
+                                product=version, mode=COEFFICIENT_MODE, scope="inspection")
         except ValueError as error:
             failures.append(f"{name}: {error}")
             continue
@@ -184,14 +186,15 @@ def coefficient_probes(kernel, execute):
     return results
 
 
-def phase_probes(kernel, execute):
+def phase_probes(kernel, execute, *, version=VERSION):
+    request = partial(phase_request, product=version)
     cases = (
-        ("exact-adjoint", phase_request(), None),
-        ("changed-numerator", phase_request(numerator=3), "format"),
-        ("changed-direction", phase_request(inverse=0), "format"),
-        ("changed-result", phase_request(proposal=REFLECTED.replace(b"-1 0", b"1 0")), "format"),
-        ("malformed-direction", phase_request(inverse=2), "format"),
-        ("phase-work-capacity", phase_request(budget=1), "limit"),
+        ("exact-adjoint", request(), None),
+        ("changed-numerator", request(numerator=3), "format"),
+        ("changed-direction", request(inverse=0), "format"),
+        ("changed-result", request(proposal=REFLECTED.replace(b"-1 0", b"1 0")), "format"),
+        ("malformed-direction", request(inverse=2), "format"),
+        ("phase-work-capacity", request(budget=1), "limit"),
     )
     results = {}
     requests = []
@@ -199,7 +202,7 @@ def phase_probes(kernel, execute):
     for name, packet, expected_error in cases:
         process = execute([kernel, "--verify-request"], input=packet)
         reply = parse_reply(verification_projection(process.stdout, packet), edition=EDITION,
-                            product=VERSION, mode=COEFFICIENT_MODE, scope="inspection")
+                            product=version, mode=COEFFICIENT_MODE, scope="inspection")
         require(not process.stderr and process.returncode == int(expected_error is not None)
                 and reply.error == expected_error
                 and (expected_error is not None or reply.payload == ("R_infty", "phase-computation")),
@@ -235,7 +238,7 @@ def compatibility_reply(kernel, packet, product, expected, execute):
     return dict(request_sha256=hashlib.sha256(packet).hexdigest(), response=asdict(reply))
 
 
-def mixed_checker_refusals(payload, legacy, work, execute):
+def mixed_checker_refusals(payload, legacy, work, execute, *, version=VERSION):
     mixed = work / "mixed"
     shutil.copytree(payload, mixed, symlinks=True)
     cli = mixed / "bin/qleisli"
@@ -264,18 +267,18 @@ def mixed_checker_refusals(payload, legacy, work, execute):
         trace = json_object(process.stderr, f"mixed checker {action} trace")
         require(trace.get("format") == "qleisli.verification-trace"
                 and type(trace.get("version")) is int and trace["version"] == 1
-                and trace.get("product") == VERSION and trace.get("success") is False
+                and trace.get("product") == version and trace.get("success") is False
                 and trace.get("requests") == [] and trace.get("omitted") == 0,
                 f"mixed checker {action} did not fail before native verification")
         refusals[action] = dict(code="kernel", message=message, native_requests=0)
     return refusals
 
 
-def compatibility_probes(payload, kernel, legacy, work, execute):
+def compatibility_probes(payload, kernel, legacy, work, execute, *, version=VERSION):
     wires = {path.name: path.read_bytes() for path in sorted(LEGACY_WIRES.glob("*.wire"))}
     require(wires, "historical scalar corpus is empty")
     readers = {}
-    for product, reader in ((LEGACY_VERSION, legacy), (VERSION, kernel)):
+    for product, reader in ((LEGACY_VERSION, legacy), (version, kernel)):
         retained = {}
         for name, wire in wires.items():
             admission = compatibility_reply(reader, membership_request(wire, product), product,
@@ -283,24 +286,25 @@ def compatibility_probes(payload, kernel, legacy, work, execute):
             retained[name] = dict(wire_sha256=hashlib.sha256(wire).hexdigest(), **admission)
         outside_r3 = membership_request(b"rinfty-sparse-v1\n1\n1 4 1 0\n", product, tag=0)
         r3_refusal = compatibility_reply(reader, outside_r3, product, ("coefficient_domain",), execute)
-        other = VERSION if product == LEGACY_VERSION else LEGACY_VERSION
+        other = version if product == LEGACY_VERSION else LEGACY_VERSION
         wrong_version = compatibility_reply(reader, phase_request(product=other), other, ("version",), execute)
         expected_wide = ("limit",) if product == LEGACY_VERSION else ("R_infty", "membership")
         wide = compatibility_reply(reader, membership_request(REFLECTED, product), product, expected_wide, execute)
         readers[product] = dict(retained=retained, r3_domain_refusal=r3_refusal, reflected_phase=wide,
                                 wrong_product=wrong_version)
-    # What each reader was seen to admit: every retained word wire, and the wide key only in 0.3.2.
+    # What each reader was seen to admit: every retained word wire, and the wide key only in the selected wide release.
     observed = {product: ["word_u64", *(["wide_gmp"] if reader["reflected_phase"]["response"]["claim"]
                                         == "coefficient-checked" else [])]
                 for product, reader in readers.items()}
-    require(observed == {LEGACY_VERSION: ["word_u64"], VERSION: ["word_u64", "wide_gmp"]},
+    require(observed == {LEGACY_VERSION: ["word_u64"], version: ["word_u64", "wide_gmp"]},
             f"unexpected observed read profiles: {observed}")
     return dict(legacy_kernel_sha256=file_digest(legacy), native_protocol="qleisli.native-result 4",
                 wire_profile="rinfty-sparse-v1", observed_read_profiles=observed, readers=readers,
-                mixed_checker=mixed_checker_refusals(payload, legacy, work, execute))
+                mixed_checker=mixed_checker_refusals(payload, legacy, work, execute, version=version))
 
 
-def check(payload, cli_digest, kernel_digest, *, legacy=None, runner=subprocess.run):
+def check(payload, cli_digest, kernel_digest, *, version=VERSION, legacy=None, runner=subprocess.run):
+    require(version in WIDE_VERSIONS, "unsupported packaged wide-phase version")
     payload = payload.resolve(strict=True)
     expected = {"qleisli": cli_digest, "qleisli-kernel": kernel_digest}
     require(all(re.fullmatch(r"[0-9a-f]{64}", value) for value in expected.values()),
@@ -328,15 +332,15 @@ def check(payload, cli_digest, kernel_digest, *, legacy=None, runner=subprocess.
             return runner(command, cwd=work, env=process_env, capture_output=True, timeout=90, **options)
 
         project = project_probe(cli, kernel, work, execute)
-        inverse = selected_inverse(cli, kernel, work, execute)
-        coefficients = coefficient_probes(kernel, execute)
-        checked_phases, phase_stream = phase_probes(kernel, execute)
+        inverse = selected_inverse(cli, kernel, work, execute, version=version)
+        coefficients = coefficient_probes(kernel, execute, version=version)
+        checked_phases, phase_stream = phase_probes(kernel, execute, version=version)
         if legacy is not None:
-            compatibility = compatibility_probes(payload, kernel, legacy_path, work, execute)
+            compatibility = compatibility_probes(payload, kernel, legacy_path, work, execute, version=version)
             require(compatibility["legacy_kernel_sha256"] == legacy_digest,
                     "v0.3.1 checker changed during the probes")
     require(executable_hashes(payload) == expected, "paired executables changed during the probes")
-    report = dict(format="qleisli.packaged-wide-phase-preflight", version=1, product_version=VERSION,
+    report = dict(format="qleisli.packaged-wide-phase-preflight", version=1, product_version=version,
                   edition=EDITION, executables=expected, project_native_decisions=project,
                   selected_inverse=inverse, coefficients=coefficients,
                   checked_phases=checked_phases, phase_stream=phase_stream)
@@ -347,6 +351,7 @@ def check(payload, cli_digest, kernel_digest, *, legacy=None, runner=subprocess.
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--product-version", choices=WIDE_VERSIONS, default=VERSION)
     parser.add_argument("--payload", type=Path, required=True)
     parser.add_argument("--cli-sha256", required=True)
     parser.add_argument("--kernel-sha256", required=True)
@@ -357,7 +362,8 @@ def main():
         parser.error("--legacy-kernel and --legacy-kernel-sha256 must be supplied together")
     legacy = (args.legacy_kernel, args.legacy_kernel_sha256) if args.legacy_kernel is not None else None
     try:
-        report = check(args.payload, args.cli_sha256, args.kernel_sha256, legacy=legacy)
+        report = check(args.payload, args.cli_sha256, args.kernel_sha256,
+                       version=args.product_version, legacy=legacy)
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"paired wide phase preflight failed: {error}\n")
     print(json.dumps(report, sort_keys=True))

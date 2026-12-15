@@ -151,20 +151,22 @@ class LinuxPackageTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, json.dumps(dict(report, result=result)).encode())
 
         with patch("rehearse_linux_package.probe_kernel", return_value={}):
-            result = first_use(root, root / "work", "0.3.2", b"", invoke)
-            self.assertEqual(actions, ["check", "run", "sample", "bell-check", "bell-run", "bell-sample",
-                                       "missing-kernel"])
-            self.assertEqual(result["bell"]["sample"]["seed"], "7")
-            self.assertEqual(checker.read_bytes(), b"checker")
+            for version in ("0.3.2", "0.3.3"):
+                actions.clear()
+                result = first_use(root, root / version, version, b"", invoke)
+                self.assertEqual(actions, ["check", "run", "sample", "bell-check", "bell-run", "bell-sample",
+                                           "missing-kernel"])
+                self.assertEqual(result["bell"]["sample"]["seed"], "7")
+                self.assertEqual(checker.read_bytes(), b"checker")
             bell_shot[0] = False
             with self.assertRaisesRegex(DistributionError, "bell-sample"):
-                first_use(root, root / "fail", "0.3.2", b"", invoke)
+                first_use(root, root / "fail", "0.3.3", b"", invoke)
             actions.clear()
             historical = first_use(root, root / "previous", "0.3.1", b"", invoke)
             self.assertEqual(actions, ["check", "run", "missing-kernel"])
             self.assertNotIn("sample", historical)
 
-    def test_wide_replay_and_checker_traces_are_mandatory_for_v032(self):
+    def test_wide_replay_and_checker_traces_are_mandatory_for_both_releases(self):
         files = {name: {"sha256": digest(name.encode())} for name in EXECUTABLES}
         kernel = dict(path=EXECUTABLES[1], location="payload", **files[EXECUTABLES[1]])
         operations = {name: {"executed": [kernel]} for name in
@@ -175,14 +177,16 @@ class LinuxPackageTests(unittest.TestCase):
                 patch("rehearse_linux_package.inventory", return_value=(files, set())), \
                 patch("rehearse_linux_package.check_wide_phase", return_value={"checked": True}) as wide:
             runtime.return_value.report.return_value = dict(operations=operations)
-            for network, key in (("net:[1]", "offline_runtime"), (None, "online_runtime")):
-                result = audit_extracted_package(Path("payload"), Path("work"), "0.3.2", b"", b"", "", network)
-                self.assertIn(key, result)
-                self.assertTrue(result["wide_phase"]["checked"])
-            self.assertEqual(wide.call_count, 2)
+            for version in ("0.3.2", "0.3.3"):
+                for network, key in (("net:[1]", "offline_runtime"), (None, "online_runtime")):
+                    result = audit_extracted_package(Path("payload"), Path("work"), version, b"", b"", "", network)
+                    self.assertIn(key, result)
+                    self.assertTrue(result["wide_phase"]["checked"])
+                    self.assertEqual(wide.call_args.kwargs["version"], version)
+            self.assertEqual(wide.call_count, 4)
             operations["bell-sample"]["executed"] = []
             with self.assertRaisesRegex(DistributionError, "bell-sample"):
-                audit_extracted_package(Path("payload"), Path("work"), "0.3.2", b"", b"", "", "net:[1]")
+                audit_extracted_package(Path("payload"), Path("work"), "0.3.3", b"", b"", "", "net:[1]")
 
     def test_requires_pinned_executables_and_the_actual_qleisli_notice(self):
         with tempfile.TemporaryDirectory(prefix="qleisli-payload-input-") as temporary:

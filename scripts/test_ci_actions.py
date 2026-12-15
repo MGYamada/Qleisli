@@ -322,7 +322,7 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}', block)
         script = textwrap.dedent(block.split('      run: |\n')[1])
         # Record each probe's arguments in its report, without launching a native checker.
-        stub = 'python3() { printf "%s\\n" "$@"; }\n'
+        stub = 'python3() { if [[ "$1" == -c ]]; then command python3 "$@"; else printf "%s\\n" "$@"; fi; }\n'
         for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
             with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
                 work = Path(directory) / 'package pair'
@@ -334,9 +334,15 @@ printf 'unreviewed archive' > "$2"
                 cli, checker = 'a' * 64, 'b' * 64
                 receipt = {'wide_phase': {'executables': {'qleisli': cli, 'qleisli-kernel': checker}}}
                 (evidence / 'rehearsal.json').write_text(json.dumps(receipt))
+                (work / 'Cargo.toml').write_text('[package]\nversion = "0.3.3"\n')
                 env = os.environ | dict(REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
                                         LEGACY_KERNEL=str(old), LEGACY_KERNEL_SHA256=reference)
                 subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
+                scalar = (evidence / 'legacy-compatibility.json').read_text().splitlines()
+                self.assertEqual(scalar, ['scripts/check_v032_wide_package.py', '--payload', str(work / 'stage'),
+                                          '--product-version', '0.3.3', '--cli-sha256', cli,
+                                          '--kernel-sha256', checker, '--legacy-kernel', str(old),
+                                          '--legacy-kernel-sha256', reference])
                 readers = ['--reference', str(old), '--reference-sha256', reference, '--candidate',
                            str(work / 'stage/bin/qleisli-kernel'), '--candidate-sha256', checker]
                 self.assertEqual((evidence / 'matrix-wire-cutover.json').read_text().splitlines(),
