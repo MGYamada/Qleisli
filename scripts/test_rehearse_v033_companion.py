@@ -151,6 +151,67 @@ class OfflineCompanion(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(DistributionError):
                 trial.verify_probe(bad, name)
 
+    def test_trial_transcript_requires_both_images_and_every_reviewed_stage(self):
+        source, pair = "1" * 64, "2" * 64
+        rows = [
+            f"0.3.3 {trial.GNU} {stage} {route} three passes reviewed, synthetic only sha256:{image}"
+            for stage, route, image in (("candidate", "candidate", source), ("public", "candidate", source),
+                                        ("pair", "crates_io", pair))
+        ]
+        log = "\n".join(rows) + "\n"
+        trial.verify_trial_log(log, trial.GNU, "crates_io", source, pair)
+        for changed in ("", log + log, "\n".join(rows[:-1]), "\n".join(reversed(rows)),
+                        log.replace(source, pair), log.replace(pair, source), log.replace(trial.GNU, trial.MUSL),
+                        log.replace("crates_io", "prebuilt"), log.replace("0.3.3", "0.3.2")):
+            with self.subTest(changed=changed), self.assertRaises(DistributionError):
+                trial.verify_trial_log(changed, trial.GNU, "crates_io", source, pair)
+
+    def test_trial_routes_select_the_physical_installation_and_native_bundle(self):
+        root = self.args.work
+        self.args.evidence = root / "evidence"
+        self.args.evidence.mkdir()
+        registry = root / "tracked-trial/bin"
+        host = root / "target/debug"
+        bundle = root / "target" / trial.MUSL / "debug"
+        for directory in (host, bundle):
+            (directory / "examples").mkdir(parents=True)
+            (directory / "examples/review_pair_trial").write_bytes(b"reviewer")
+            for tool in trial.TOOLS:
+                (directory / tool).write_bytes(str(directory / tool).encode())
+
+        def execute(argv, **kw):
+            if argv[0] == "cargo":
+                if "install" in argv:
+                    self.assertIn("--locked", argv)
+                    self.assertIn("--offline", argv)
+                    self.assertEqual(argv[argv.index("--root") + 1], registry.parent)
+                    registry.mkdir()
+                    for tool in trial.TOOLS:
+                        (registry / tool).write_bytes(tool.encode())
+                else:
+                    self.assertIn("--frozen", argv)
+                return
+            route = argv[argv.index("--route") + 1]
+            if route == "crates_io":
+                self.assertEqual(argv[argv.index("--registry-bin") + 1], registry)
+                source, target, pair = host, trial.GNU, registry
+            else:
+                self.assertNotIn("--registry-bin", argv)
+                source, target, pair = bundle, trial.MUSL, bundle
+            self.assertEqual(argv[argv.index("--bin-dir") + 1], source)
+            self.assertEqual(argv[argv.index("--target") + 1], target)
+            for stage in ("candidate", "public", "pair"):
+                selected, image = (route, pair) if stage == "pair" else ("candidate", source)
+                first = f"0.3.3 {target} {stage} {selected} three passes reviewed, synthetic only"
+                kw["stdout"].write(f"{first} sha256:{trial.file_digest(image / 'qlirgo')}\n".encode())
+
+        with patch.object(trial.subprocess, "run", side_effect=execute):
+            reports = trial.run_cli_trials(self.args, {"HOME": str(root)}, trial.MUSL)
+        self.assertEqual(reports["crates_io"]["pair_tools"], trial.tool_ids(registry))
+        self.assertEqual(reports["prebuilt"]["pair_tools"], trial.tool_ids(bundle))
+        for route, report in reports.items():
+            self.assertEqual(report["log_sha256"], trial.file_digest(self.args.evidence / f"trial-{route}.log"))
+
     def test_direct_programs_require_the_real_qrate_checker_and_bundled_sources(self):
         kernel = self.args.work / "bin/qleisli-kernel"
         ids = {tool: digest(tool.encode()) for tool in trial.TOOLS}

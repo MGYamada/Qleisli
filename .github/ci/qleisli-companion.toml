@@ -45,7 +45,7 @@ linter = "qlilint"
 # the independently staged qleisli-tooling library from the checked Qleisli tree.
 [support-pair."0.3.3"]
 version = "0.3.3"
-commit = "4f8ac42b5c935f68ee3896875d62514cde1de9d3"
+commit = "d1ab741303eaa1f6543c6c62ae9fb942b30958e0"
 linter = "qlilint"
 
 [support-pair."0.3.3".locks]
