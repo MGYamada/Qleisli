@@ -21,7 +21,7 @@ from check_release_ready import require
 from check_v032_wide_package import WIDE_VERSIONS, check as check_wide_phase
 from legacy_kernel import LegacyError, load_pins
 from rehearse_macos_pkg import CHECKER, CLI, REHEARSAL_ROOT, first_use, inventory, rehearsal_component, run
-from v032_distribution import PREFIX, check_product
+from macos_distribution import PREFIX, check_product
 from sign_macos_package import (
     add_route, checked_copy, checked_product, identity_of, require_native_target, verify_gatekeeper,
 )
@@ -177,7 +177,7 @@ def verify_installation(args):
         if distribution:
             require(not args.install_rehearsal and args.offline_first_use and legacy is not None
                     and args.minimum_macos == "15.0", "distribution verification needs offline and legacy checks")
-            check_product(product, args.target)
+            check_product(product, args.target, getattr(args, "distribution_version", "0.3.2"))
             require(PREFIX.resolve() == PREFIX, "redirected distribution root")
         elif args.install_rehearsal:
             expected = rehearsal_component(args.target, product["component"]["version"])
@@ -215,7 +215,9 @@ def main():
     verify = commands.add_parser("verify-installed", help="verify the package registered on this native Mac")
     install = verify.add_mutually_exclusive_group()
     install.add_argument("--install-distribution", action="store_true",
-                         help="install only the v0.3.2 distribution on a clean native qualification runner")
+                         help="install only the selected distribution on a clean native qualification runner")
+    verify.add_argument("--distribution-version", choices=("0.3.2", "0.3.3"),
+                        help="expected distribution version from the authenticated source selection")
     install.add_argument("--install-rehearsal", action="store_true",
                         help="install the validated native rehearsal into a clean prefix before verifying first use")
     verify.add_argument("--offline-first-use", action="store_true",
@@ -233,6 +235,11 @@ def main():
     staple.add_argument("--output", required=True, type=Path)
     staple.add_argument("--wait-seconds", type=int, default=300)
     args = parser.parse_args()
+    if args.command == "verify-installed":
+        if args.distribution_version is not None and not args.install_distribution:
+            verify.error("--distribution-version requires --install-distribution")
+        if args.install_distribution and args.distribution_version is None:
+            args.distribution_version = "0.3.2"
     try:
         value = {"submit": submit, "finish": finish, "verify-installed": verify_installation}[args.command](args)
     except (PacketError, OSError, ElementTree.ParseError, ValueError, LegacyError, subprocess.SubprocessError) as error:

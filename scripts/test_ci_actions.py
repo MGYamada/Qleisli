@@ -31,6 +31,55 @@ def job(name):
 
 
 class CIActions(unittest.TestCase):
+    def test_unsigned_mac_inputs_use_both_native_hosts_and_retain_only_the_selection(self):
+        workflow = (ROOT / '.github/workflows/v033-macos-inputs.yml').read_text()
+        header, job = workflow.split('\njobs:\n')
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', header), ['workflow_dispatch'])
+        self.assertIn('permissions:\n  actions: read\n  contents: read\n', header)
+        self.assertIn("github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/main' && github.ref_protected", job)
+        self.assertIn('ref: ${{ github.sha }}\n          persist-credentials: false', job)
+        self.assertEqual(job.count('GH_TOKEN:'), 1)
+        self.assertNotRegex(workflow, r'(?:secrets\.|environment:|: write|notarytool|codesign|continue-on-error)')
+        self.assertEqual(job.count('- runner:'), 2)
+        for host, target, arch, key in (
+                ('macos-15', 'aarch64-apple-darwin', 'arm64', 'arm'),
+                ('macos-15-intel', 'x86_64-apple-darwin', 'x86_64', 'intel')):
+            block = job.split('- runner: ' + host + '\n')[1].split('- runner:')[0]
+            self.assertIn('target: ' + target, block)
+            self.assertIn('architecture: ' + arch, block)
+            for name in ('run', 'attempt', 'sha256'):
+                self.assertIn('${{ inputs.' + key + '_' + name + ' }}', block)
+        first, second, third = [textwrap.dedent(block.split('\n      - ')[0]) for block in job.split('run: |\n')[1:]]
+        for script in (first, second, third):
+            subprocess.run(['bash', '-n'], input=script, text=True, check=True)
+        self.assertIn('stage_github_macos_signing_input.py select', second)
+        self.assertIn('--sha256 "$DIGEST"', second)
+        self.assertIn('--max-filesize "$maximum"', second)
+        self.assertIn('stage_github_macos_signing_input.py stage', third)
+        self.assertIn('test -s "$work/staged/legacy-checker"', third)
+        self.assertNotIn('GH_TOKEN', third)
+        self.assertEqual(re.findall(r'(?m)^\s+path: (.+)$', job),
+                         ['${{ runner.temp }}/unsigned-review/staged/selection.json'])
+        self.assertIn('if-no-files-found: error', job)
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / 'Cargo.toml'
+            manifest.write_text('[package]\nversion = "0.3.3"\n')
+            for binary, value in [('uname', 'arm64'), ('sw_vers', '15.0'), ('sysctl', '$TRANSLATED')]:
+                path = Path(tmp) / binary
+                path.write_text('#!/bin/sh\nprintf "%s\\n" "' + value + '"\n')
+                path.chmod(0o755)
+            commit, tree = 'a' * 40, 'b' * 40
+            git = Path(tmp) / 'git'
+            git.write_text(f'#!/bin/sh\ncase "$3" in HEAD) echo {commit};; "HEAD^{{tree}}") echo {tree};; *) exit 1;; esac\n')
+            git.chmod(0o755)
+            env = os.environ | dict(PATH=tmp + os.pathsep + os.environ['PATH'], GITHUB_SHA=commit,
+                                    SOURCE=commit, TREE=tree, ARCHITECTURE='arm64', TRANSLATED='0')
+            for change in ({}, {'TREE': 'other'}, {'SOURCE': 'main'}, {'ARCHITECTURE': 'x86_64'}, {'TRANSLATED': '1'}):
+                result = subprocess.run(['bash', '-c', first], cwd=tmp, env=env | change, capture_output=True)
+                self.assertEqual(result.returncode == 0, not change, result.stderr)
+            manifest.write_text('[package]\nversion = "0.3.2"\n')
+            self.assertNotEqual(subprocess.run(['bash', '-c', first], cwd=tmp, env=env).returncode, 0)
+
     def test_rust_lint_failure_precedes_native_preparation_and_complete_suite(self):
         producer = action('rust-producer')
         name = 'Reject Rust lint failures before native preparation and tests'
@@ -63,7 +112,7 @@ class CIActions(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
-                          'unsigned-package-macos-intel.yml', 'v033-relink-rehearsal.yml',
+                          'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
                           'v033-site-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
@@ -207,9 +256,10 @@ class CIActions(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
         step = workflow.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
         script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
-        stubs = 'jq() { echo "$TARGET"; }\npython3() { printf "%s\\n" "$@"; }\n'
-        for legacy, distribution in ((False, False), (True, False), (True, True)):
-            with self.subTest(legacy=legacy, distribution=distribution), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
+        stubs = 'jq() { if [[ "$2" == .product_version ]]; then echo "$VERSION"; else echo "$TARGET"; fi; }\npython3() { printf "%s\\n" "$@"; }\n'
+        for legacy, version in ((False, None), (True, None), (True, "0.3.2"), (True, "0.3.3")):
+            distribution = version is not None
+            with self.subTest(legacy=legacy, version=version), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
                 work = Path(tmp) / 'macos-signed-rehearsal'
                 (work / 'receipts').mkdir(parents=True)
                 checker = work / 'staged' / 'legacy-checker'
@@ -219,6 +269,7 @@ class CIActions(unittest.TestCase):
                 env = dict(os.environ, RUNNER_TEMP=tmp, TARGET='aarch64-apple-darwin',
                            GITHUB_STEP_SUMMARY=str(Path(tmp) / 'summary'))
                 env['DISTRIBUTION_CANDIDATE'] = str(distribution).lower()
+                env['VERSION'] = version or ""
                 result = subprocess.run(['/bin/bash', '-c', stubs + script], cwd=tmp, env=env,
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -227,8 +278,10 @@ class CIActions(unittest.TestCase):
                 mode = 'distribution' if distribution else 'rehearsal'
                 self.assertIn('--install-' + mode, args)
                 self.assertEqual(args[args.index('--archive') + 1], str(work / f'stapled-{mode}.pkg'))
-                self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')],
-                                 ['--legacy-kernel', str(checker)] if legacy else [])
+                controls = ['--legacy-kernel', str(checker)] if legacy else []
+                if distribution:
+                    controls.extend(['--distribution-version', version])
+                self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')], controls)
 
     def test_pinned_gmp_tries_each_reviewed_origin_and_refuses_unverified_bytes(self):
         fetch = action('pinned-gmp').split('    - name: Fetch the pinned GMP source\n', 1)[1]

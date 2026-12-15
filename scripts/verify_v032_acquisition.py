@@ -43,6 +43,10 @@ def statement(snapshot, revocations):
 
 
 def authenticate(key, signature, message):
+    verify_statement(NAMESPACE, key, signature, message)
+
+
+def verify_statement(namespace, key, signature, message):
     # Only one literal public key, with no signer-file options or extra principals.
     fields = key.split()
     require(len(key.splitlines()) == 1 and len(fields) >= 2 and fields[0] == b"ssh-ed25519"
@@ -52,7 +56,7 @@ def authenticate(key, signature, message):
         allowed.write_bytes(b"qleisli ssh-ed25519 " + fields[1] + b"\n")
         detached.write_bytes(signature)
         result = subprocess.run(["/usr/bin/ssh-keygen", "-Y", "verify", "-f", allowed, "-I", "qleisli",
-                                 "-n", NAMESPACE, "-s", detached], input=message, capture_output=True, timeout=15)
+                                 "-n", namespace, "-s", detached], input=message, capture_output=True, timeout=15)
         require(result.returncode == 0, "acquisition signature verification failed")
 
 
