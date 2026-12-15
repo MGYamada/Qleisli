@@ -272,6 +272,14 @@ class InstallationTests(unittest.TestCase):
             self.product.update(target=self.args.target, minimum_macos="15.0", install_location="/Library/Qleisli/0.3.2")
             self.product["component"]["identifier"] = "io.github.mgyamada.qleisli.x86-64"
             self.check_installation()
+            self.args.distribution_version = "0.3.3"
+            with self.assertRaisesRegex(PacketError, "distribution component"):
+                self.check_installation()
+            self.product["component"]["version"] = "0.3.3"
+            with self.assertRaisesRegex(PacketError, "distribution component"):
+                self.check_installation()
+            self.product["install_location"] = "/Library/Qleisli/0.3.3"
+            self.check_installation()
 
     def check_installation(self):
         commands = []

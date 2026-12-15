@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check both v0.3.3 unsigned macOS packages against the reviewed release
+  criteria before distribution signing. Verify the selected version through
+  installation and encrypted retention. Preserve v0.3.2 selections (#497, #858).
+
 - Check the exact arithmetic work refusal in the native protocol tests
   for both inspection and execution. Distinguish it from an invalid
   above-maximum budget (#278).

@@ -5,9 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       distribution_candidate:
-        description: Build the reviewed v0.3.2 distribution candidate. Requires installation and encrypted retention.
+        description: Build a reviewed distribution candidate. Requires installation and encrypted retention.
         type: boolean
         default: false
+      requirements_approval:
+        description: Exact approval commit for a v0.3.3 distribution candidate. Leave empty for v0.3.2 and rehearsals.
+        type: string
+        required: false
+        default: ''
       source_commit:
         description: Full source commit of the reviewed unsigned main rehearsal
         required: true
@@ -70,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DISTRIBUTION: ${{ inputs.distribution_candidate }}
+          APPROVAL: ${{ inputs.requirements_approval }}
           INSTALL: ${{ inputs.verify_installed }}
           RECIPIENT: ${{ inputs.retention_certificate_sha256 }}
           SOURCE: ${{ inputs.source_commit }}
@@ -87,7 +93,13 @@ jobs:
           if [[ "$DISTRIBUTION" = true ]]; then
             test "$INSTALL" = true
             [[ "$RECIPIENT" =~ ^[0-9a-f]{64}$ ]]
-            python3 scripts/v032_distribution.py --selection "$evidence" >> "$GITHUB_STEP_SUMMARY"
+            if [[ -n "$APPROVAL" ]]; then
+              python3 scripts/macos_distribution.py --selection "$evidence" --approval-commit "$APPROVAL" >> "$GITHUB_STEP_SUMMARY"
+            else
+              python3 scripts/v032_distribution.py --selection "$evidence" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            test -z "$APPROVAL"
           fi
           printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
           printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
@@ -204,6 +216,7 @@ jobs:
           mode=rehearsal
           if [[ "${DISTRIBUTION_CANDIDATE:-false}" = true ]]; then
             mode=distribution
+            set -- "$@" --distribution-version "$(jq -er .product_version "$work/staged/selection.json")"
           fi
           python3 scripts/notarize_macos_package.py verify-installed --install-"$mode" --offline-first-use \
             "$@" \
