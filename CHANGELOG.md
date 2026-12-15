@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the exact arithmetic work refusal in the native protocol tests
+  for both inspection and execution. Distinguish it from an invalid
+  above-maximum budget (#278).
 - Rehearse the pinned source companion and matrix cutover offline
   with each platform's verified package binaries. Exercise the native
   and prebuilt tool routes separately (#458, #700).
