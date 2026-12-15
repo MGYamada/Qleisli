@@ -3,7 +3,9 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+import contextlib
 import copy
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -12,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 import macos_distribution as dist
+import notarize_macos_package as install
 from check_maintained_support import support_pin
 from check_ratification_packet import PacketError, ROOT
 from check_release_ready import digest
@@ -100,6 +103,32 @@ class DistributionInputs(unittest.TestCase):
         self.assertIn("environment: macos-release-signing", after)
         self.assertIn('--distribution-version "$(jq -er .product_version "$work/staged/selection.json")"', after)
         self.assertNotIn("contents: write", workflow)
+
+    def test_real_install_parser_accepts_both_versions_and_keeps_modes_exclusive(self):
+        fixed = ["notarize_macos_package.py", "verify-installed", "--offline-first-use",
+                 "--legacy-kernel", "legacy", "--archive", "stapled-distribution.pkg", "--sha256", "a" * 64,
+                 "--team", "TESTTEAM01", "--target", "aarch64-apple-darwin", "--minimum-macos", "15.0"]
+        for version in (None, "0.3.2", "0.3.3"):
+            argv = fixed + ["--install-distribution"]
+            if version:
+                argv.extend(["--distribution-version", version])
+            with patch("sys.argv", argv), patch.object(install, "verify_installation", return_value={}) as verify, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                install.main()
+            verify.assert_called_once()
+            args = verify.call_args.args[0]
+            self.assertTrue(args.install_distribution and args.offline_first_use)
+            self.assertFalse(args.install_rehearsal)
+            self.assertEqual(args.distribution_version, version or "0.3.2")
+        for extra in (["--install-distribution", "--install-rehearsal"],
+                      ["--distribution-version", "0.3.3"],
+                      ["--install-rehearsal", "--distribution-version", "0.3.3"],
+                      ["--install-distribution", "--distribution-version", "0.4.0"]):
+            with patch("sys.argv", fixed + extra), patch.object(install, "verify_installation") as verify, \
+                 contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failure:
+                install.main()
+            self.assertEqual(failure.exception.code, 2)
+            verify.assert_not_called()
 
 
 class ReviewedInputs(unittest.TestCase):
