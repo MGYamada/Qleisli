@@ -145,13 +145,40 @@ class RustSchedulerTests(unittest.TestCase):
             return row | dict(status='passed', seconds=0.02, log=str(directory / 'absent'))
         rows = [dict(kind='test', name=str(n), status='not-run') for n in range(7)]
         snapshots = []
-        with tempfile.TemporaryDirectory() as directory, patch.object(runner, 'harness', side_effect=run), \
+        with patch.object(sys, 'platform', 'linux'), tempfile.TemporaryDirectory() as directory, \
+                patch.object(runner, 'harness', side_effect=run), \
                 contextlib.redirect_stdout(io.StringIO()):
             results = runner.schedule(rows, 2, Path(directory), lambda rows: snapshots.append(copy.deepcopy(rows)))
         self.assertEqual(maximum, 2)
         self.assertEqual(sorted(seen), [str(n) for n in range(7)])
         self.assertTrue(all(row['status'] == 'passed' for row in results))
         self.assertEqual(snapshots[-1], results)
+
+    def test_macos_keeps_cargo_from_replacing_a_running_harness_cli(self):
+        # A fresh Cargo invocation can replace the CLI with identical bytes.
+        # Simulate that publication on each launch and retain the original inode.
+        names = ['interop', 'isometry_source', 'sized_source', 'source_soundness']
+        rows = [dict(kind='test', name=name, status='not-run') for name in names]
+        with tempfile.TemporaryDirectory() as directory, patch.object(sys, 'platform', 'darwin'):
+            cli = Path(directory) / 'qleisli'
+            for workers in (1, 2, 4):
+                seen = []
+                def run(row, out):
+                    staging = out / row['name']
+                    staging.write_bytes(b'same executable')
+                    staging.replace(cli)
+                    with cli.open('rb') as handle:
+                        seen.append(row['name'])
+                        time.sleep(0.01)
+                        self.assertTrue(os.path.samestat(os.fstat(handle.fileno()), cli.stat()))
+                    return row | dict(status='passed', seconds=0.01, log=str(out / 'absent'))
+                with patch.object(runner, 'harness', side_effect=run), \
+                        patch.object(runner, 'ThreadPoolExecutor', wraps=runner.ThreadPoolExecutor) as pool, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    results = runner.schedule(rows, workers, Path(directory), lambda rows: None)
+                pool.assert_called_once_with(max_workers=1)
+                self.assertEqual(seen, names)
+                self.assertTrue(all(row['status'] == 'passed' for row in results))
 
     def test_failure_retains_unstarted_targets_and_stops_submission(self):
         rows = [dict(kind='test', name=str(n), status='not-run') for n in range(3)]
@@ -238,9 +265,14 @@ class RustSchedulerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, QLEISLI_KERNEL='/missing'), \
                 patch.object(runner.subprocess, 'run') as run, contextlib.redirect_stderr(io.StringIO()):
             record = Path(directory) / 'record.json'
-            self.assertEqual(runner.execute(self.command(), 2, record), 1)
+            with patch.object(sys, 'platform', 'darwin'):
+                self.assertEqual(runner.execute(self.command(), 2, record), 1)
             run.assert_not_called()
-            self.assertEqual(json.loads(record.read_text())['status'], 'failed')
+            report = json.loads(record.read_text())
+            self.assertEqual(report['status'], 'failed')
+            self.assertEqual((report['requested_workers'], report['workers'], report['harness_threads']), (2, 1, 2))
+            with patch.object(sys, 'platform', 'linux'):
+                self.assertEqual(runner.cargo_workers(2), 2)
 
     def test_outer_timeout_kills_worker_native_descendants(self):
         with tempfile.TemporaryDirectory() as directory:

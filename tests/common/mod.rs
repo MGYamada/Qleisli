@@ -29,10 +29,19 @@ pub(super) fn cli_report(output: std::process::Output, expected: i32) -> Result<
 
 /// Run a JSON CLI probe without losing the reason for a failed process.
 pub(super) fn run_cli_report(cmd: &mut Command, expected: i32) -> String {
-    let output = cmd
-        .output()
+    use std::process::Stdio;
+
+    let child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .unwrap_or_else(|error| panic!("{cmd:?} failed to start: {error}"));
-    cli_report(output, expected).unwrap_or_else(|error| panic!("{cmd:?}: {error}"))
+    let pid = child.id();
+    let output = child
+        .wait_with_output()
+        .unwrap_or_else(|error| panic!("{cmd:?} (pid {pid}) failed to collect output: {error}"));
+    cli_report(output, expected).unwrap_or_else(|error| panic!("{cmd:?} (pid {pid}): {error}"))
 }
 
 pub(super) const UNIT_PHASE_SOURCE: &str = "

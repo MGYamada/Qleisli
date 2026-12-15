@@ -30,6 +30,12 @@ def isolated(row):
     return (row['kind'], row['name']) in ISOLATED
 
 
+def cargo_workers(requested):
+    # On macOS a second Cargo test invocation can replace target/debug/qleisli
+    # even for a fresh binary. Keep its path stable while a harness launches it.
+    return 1 if sys.platform == 'darwin' else requested
+
+
 def selection(command, metadata, root=ROOT):
     """Keep the pinned Cargo, positive selectors and complete target conventions."""
     entries = (partition.LATEST, partition.MSRV)
@@ -122,6 +128,7 @@ def harness(row, directory):
 
 def schedule(rows, workers, directory, update):
     """Stop submitting after failure; retain already running and unstarted targets."""
+    workers = cargo_workers(workers)
     results = [row.copy() for row in rows]
     pending = iter((index, row) for index, row in enumerate(rows) if not isolated(row))
     failed = False
@@ -186,7 +193,8 @@ def execute(command, workers, record):
     directory = record.parent / 'rust-harnesses'
     directory.mkdir()
     started = time.monotonic()
-    report = dict(format=1, status='failed', command=command, workers=workers, harness_threads=2,
+    report = dict(format=1, status='failed', command=command, requested_workers=workers,
+                  workers=cargo_workers(workers), harness_threads=2,
                   isolated_harness_threads=1, isolated_harnesses=sorted(ISOLATED), harnesses=[],
                   scope='Complete selected harness execution; no semantic acceptance cache.')
     def retain(rows=None):
@@ -224,9 +232,8 @@ def execute(command, workers, record):
         if observed.returncode or not messages or messages[-1] != dict(reason='build-finished', success=True):
             raise ValueError('Cargo did not finish a successful complete build')
         rows = artifacts(messages, metadata, expected)
-        # Cargo releases its compilation lock before running a harness. The
-        # complete build above prevents competing builds, while Cargo itself
-        # supplies platform-specific library paths and test runtime variables.
+        # Cargo releases its compilation lock before running a harness. Keep
+        # Cargo's platform-specific library paths and test runtime variables.
         for row in rows:
             flag = '--lib' if row['kind'] == 'lib' else '--' + row['kind']
             selector = [flag] if row['kind'] == 'lib' else [flag, row['name']]

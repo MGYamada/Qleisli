@@ -989,9 +989,12 @@ fail; adding a target requires updating the explicit selection. The guard record
 the inventory and exact commands in the existing immutable command log. It does
 not execute tests or replace native validation. `run_rust_tests.py` builds each
 selection once, checks every returned root-package harness against Cargo's
-metadata, and schedules at most two harnesses together. Cargo retains its normal
-runtime environment. Each harness runs every default case with two test threads,
-fixed across hosts rather than derived from CPU count; no test-name filter is added. Exact
+metadata, and schedules at most two harnesses together. On macOS a second
+`cargo test` can replace the CLI while the first harness launches it,
+even when Cargo reports a fresh binary. Run one Cargo invocation at a time
+there. The report records the requested worker limit and the effective count.
+Cargo retains its normal runtime environment. Each ordinary harness runs
+every default case with two test threads and no test-name filter. Exact
 executable hashes, complete logs, elapsed times, failures, running targets and
 unstarted targets remain in the command artifact. A failed harness stops new
 submissions; every selected harness must pass before later checks can run.
