@@ -524,9 +524,12 @@ class SyntheticRelease(unittest.TestCase):
         self.write(v033.PIN, config.encode())
         candidate = self.commit()
         tree = self.git("rev-parse", "HEAD^{tree}").decode().strip()
-        scope = dict(source_tree=tree, support_pair=pins)
+        document = b"Reviewed release stages and issue dispositions\n"
+        scope = dict(source_tree=tree, support_pair=pins,
+                     review=dict(path=v033.REVIEW, sha256=checker.digest(document)))
 
         def review(selected):
+            self.write(v033.REVIEW, document)
             raw = encoded(dict(format="qleisli.v033-release-requirements", version=1, product_version="0.3.3",
                                candidate=candidate, lineage="independent-review", scope=selected))
             self.write(v033.REQUIREMENTS, raw)
@@ -545,6 +548,7 @@ class SyntheticRelease(unittest.TestCase):
         self.assertEqual(result["candidate"], candidate)
         self.assertEqual(result["source_tree"], tree)
         self.assertEqual(result["support_pair"], pins)
+        self.assertEqual(result["review_sha256"], checker.digest(document))
         with self.assertRaisesRegex(PacketError, "does not approve"):
             other = dict(comment, body=comment["body"].replace("v0.3.3", "v0.3.2"))
             v033.check(self.root, base, decision, api=lambda _: encoded(other))
@@ -552,6 +556,9 @@ class SyntheticRelease(unittest.TestCase):
             v033.check(self.root, base, decision, api=lambda _: encoded(comment), candidate=self.base)
 
         alternatives = [dict(scope, source_tree="f" * 40),
+                        dict(source_tree=tree, support_pair=pins),
+                        dict(scope, review=dict(scope["review"], sha256="a" * 64)),
+                        dict(scope, review=dict(scope["review"], path="release/v0.3.2-requirements-review.md")),
                         dict(scope, support_pair=dict(pins, commit="c" * 40))]
         for workspace in WORKSPACES:
             locks = pins["locks"] | {workspace: "0" * 64}
