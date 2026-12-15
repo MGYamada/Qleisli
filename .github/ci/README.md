@@ -65,6 +65,16 @@ limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 
+The 0.3.3 Intel workflow uses two native jobs. The first builds the
+package and runs the native, compatibility, QFT, timing and GMP checks.
+It passes an intermediate ZIP and its independently recorded digest
+to the same run and attempt. The second verifies and expands that
+component on a fresh Intel runner. It tests the pinned companion against
+the extracted binaries, checks the original files again and retains the
+combined rehearsal artifact. The intermediate ZIP cannot be selected
+for signing. On failure, rerun the entire workflow so both jobs and the
+package receipts use one attempt.
+
 For 0.3.3 the same pair also runs the Book's three-qubit QFT project
 and the exercise without the final axis reversal. See
 `evidence/book-qft/report.json` for project and binary digests, the
