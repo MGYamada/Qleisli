@@ -108,6 +108,17 @@ fn run(args: &[std::ffi::OsString], trace: &mut verification_trace::Command) -> 
         return write_stdout(options::ECOSYSTEM_HELP.as_bytes(), "ecosystem introduction");
     }
     if args
+        .first()
+        .is_some_and(|arg| arg == "test" || arg == "profile")
+    {
+        if args[0] == "test" {
+            trace.route = "test";
+            return qleisli::analysis::commands::test(&args[1..]);
+        }
+        trace.route = "profile";
+        return qleisli::analysis::commands::profile(&args[1..]);
+    }
+    if args
         .iter()
         .find(|arg| !arg.as_encoded_bytes().starts_with(b"-"))
         .is_some_and(|arg| arg == "sized")

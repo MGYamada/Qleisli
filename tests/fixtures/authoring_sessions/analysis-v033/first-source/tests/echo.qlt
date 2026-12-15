@@ -1,0 +1,8 @@
+use qli::main::echo;
+use qlt::math::permutation;
+
+#[test]
+fn exact_echo() {
+    let identity = permutation([0, 1]);
+    assert_eq!(denote(echo), identity);
+}

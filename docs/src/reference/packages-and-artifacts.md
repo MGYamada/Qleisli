@@ -149,27 +149,50 @@ supplies the compiler release and checker compatibility decision. Portable
 replay and wire encoding require a versioned protocol that binds both actual
 executable images.
 
+#### Development commands
+
+The development build accepts `qleisli test ROOT` and
+`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]...`.
+[Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)
+provide `qlt ROOT` and `qcp ROOT --entry=MODULE::FUNCTION` with the same
+options. Choose a source directory with the ordinary edition manifest.
+Set `QLEISLI_KERNEL` to the matching native checker or use `--lean-kernel=PATH`.
+Help and version queries run offline. Append `--format=json` for a draft
+observation report. Exit 0 means a successful profile or all assertions passed,
+1 means an unsuccessful analysis, and 2 means invalid command arguments.
+
 ##### QLT discovery and first assertion
 
-The draft suite syntax is a separate UTF-8 `.qlt` language. A file starts
-with `use qli::module::function;` and `use qlt::math::permutation;` imports,
-followed by zero or more `#[test] fn name() { ... }` declarations. A body
-contains any number of immutable `let name = permutation([row, ...]);`
-bindings and at least one `assert_eq!(denote(function), reference);`
-assertion. A reference is a literal permutation expression or an earlier
-binding. Each row and each Nat argument is a decimal integer. A selection
-such as `denote(function[2])` supplies arguments in the order of the ordinary
-function's Nat parameters, using its declared types. Test bindings are local
-to one test and have no effect on source resolution. Other reference
-constructors and parameter cases enter in their planned increments.
+A UTF-8 `.qlt` file imports public `.qli` functions and reference constructors.
+For a function applying X a statically chosen number of times, this test
+checks the exact matrix of three applications.
 
-The planned runner discovers regular files in `tests/**/*.qlt` beneath the
-explicit source tree in ascending UTF-8 relative-path order, then runs tests
-in declaration order. Moving a project preserves the relative coordinates.
-Discovery excludes symlinks and generated output. The proposed initial suite
-limits are 256 files, 64 KiB per file, 1 MiB of test sources, and 256
-assertions. Ordinary source discovery follows its existing edition and module
-rules. The prototype invokes the assertion from a native-gated Rust test.
+```text
+use qli::main::flip;
+use qlt::math::permutation;
+
+#[test]
+fn odd_power() {
+    let expected = permutation([1, 0]);
+    assert_eq!(denote(flip[3]), expected);
+}
+```
+
+Supply decimal Nat arguments in declaration order. Each test contains
+immutable local reference bindings and at least one assertion. References
+can be inline or bound earlier in the same test. Line comments start with
+`//`. Source resolution, argument checking and native verification use the
+retained project. The test language cannot run arbitrary host expressions.
+
+Discovery collects regular files in `tests/**/*.qlt` in ascending UTF-8
+relative-path order. It skips symlinks and `target` directories in the suite.
+Tests and assertions run in declaration order. The limits are 256 files,
+64 KiB per file, 1 MiB total test bytes and 256 assertions. A malformed or
+empty suite fails before execution. The ordinary project and selected-source
+limits apply separately. The case digest binds the relative path, test-file
+digest, test name, profile and assertion ordinal. On successful compilation
+it also includes the instance, artifact and optional native request digest.
+Moving an unchanged project retains the case identities.
 
 The profile `exact-permutation-r3-v1` checks a unary unitary with one matching
 ordered input/output basis of at most six bits. It evaluates the actual
@@ -181,7 +204,60 @@ work units. The report distinguishes a pass, a mismatch with the first exact
 differing entry in column-then-row order, an invalid reference, an unsupported
 profile or exhausted budget, and ordinary compiler/checker failure.
 
+##### Closed-program simulation
+
+`probabilities` evaluates a closed, explicitly prepared and measured
+function. For example, GHZ+ measured in the X basis has even parity.
+
+```text
+use qli::main::ghz;
+use qlt::sim::distribution;
+
+#[test]
+fn even_parity_in_x_basis() {
+    let even = distribution([1, 0, 0, 1, 0, 1, 1, 0], 4);
+    assert_close!(probabilities(ghz), even);
+}
+```
+
+The list gives nonnegative integer numerators in lexicographic order
+(`000` through `111` here), with the first returned bit on the left.
+The sum must equal the positive denominator. The output contains one
+through eight classical bits. The typed native compiler checks the closed
+function before `sim::run_closed` evaluates that same accepted program.
+
+`closed-probabilities-f64-v1` compares every joint probability with absolute
+tolerance `1e-12`. Missing outcomes have weight zero. The analysis retains
+small residues. Negative or nonfinite weights and totals differing from one
+by more than `1e-10` are inconclusive. JSON carries round-trip decimal
+strings, the evaluator, tolerance, ordered probabilities and first mismatch.
+This is deterministic numerical evaluation. It supplies no exact equality
+or sampling guarantee. The profile allows eight live qubits, 256 components
+and 65,536 amplitude cells. Each call reserves 1,000,000 simulator steps from
+a 10,000,000-step suite budget because the evaluator returns no measured
+work total. The [protocol tests](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt)
+also check teleportation with classical feedback.
+
 ##### QCP metrics and QDB handoff
+
+The CLI uses `hierarchy-logical-v1` on the checked pure implementation.
+It summarizes each stored definition once in dependency order. Every child
+reference contributes one definition call per invocation. A repeat scales
+its entire child summary, including nested iterations. At count zero it
+contributes one repeat and no child invocations. Structural nodes and rewires
+cost zero primitive gates. Gate leaves and dyadic phases each count as one.
+A control wrapper adds one control. Direct CNOT and Toffoli leaves carry one
+and two controls respectively. An operation lowered into multiple primitives
+is counted in its emitted form. The logical width is the input axis count.
+
+The report separates stored primitives, expanded counts and direct source
+call sites in the selected entry. Without a target decomposition the target
+T count is unavailable. The 8,192-unit analysis budget charges stored
+definitions, child references, Raw leaf operations, input owners and wires,
+and selected entry steps. Ordinary source, transport and checker work have
+their own limits. Overflow of an expanded unsigned 64-bit count fails.
+No branch, lifetime, timing or routing model is assumed.
+
 
 The `straight-line-logical-v1` profile counts direct H, X, Z, T, CNOT and
 Toffoli nodes in a checked Raw unitary with constant live width and at most
@@ -757,7 +833,8 @@ that the releases fit together. Select one complete release of each product.
 The linter uses the name `qlilint` starting with v0.3.1. Earlier companion
 bundles used `qlinties` or `qlippy` for the linter and `qargo` for the project
 tool. The current Qleisli release inventory comprises the compiler, the
-checker and std. QLT, QDB and QCP have planned implementation scope.
+checker and std. The [development commands](#development-commands) are
+available in source builds. The QDB executable provides help and version output.
 
 A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the
@@ -883,8 +960,8 @@ Scope:
 
 Limits of the implementation:
 
-- QLT, QDB and QCP have their own implementation scope. Listing their roles
-  does not make them available.
+- QLT and QCP support the bounded development profiles above. The QDB
+  executable does not yet connect these observations to Lean obligations.
 - The preferred in-language generator is a typed static and meta layer. The
   [bounded static fragment](static-language.md) does not implement that
   general system.
@@ -916,7 +993,7 @@ Limits of the implementation:
   companion qargo manifest gate uses the same explicit edition rule.
   The final release verification binds these checks to one candidate.
 - Product-version checks, source hashes and this chapter do not replace
-  native checking. They do not implement QLT.
+  native checking. QLT observations require a fresh native check.
 - No resolver selects a Qleisli and qlirgo pairing. Version-topology
   resolution is required before the first independently versioned pairing.
 - Qleisli distributions declare no machine-readable `R_infty` read or write

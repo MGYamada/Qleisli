@@ -28,7 +28,7 @@ fn standalone_help_discovers_native_tools_without_project_or_checker() {
         ] {
             assert!(text.contains(role));
         }
-        assert!(text.contains("These analysis commands are planned for future releases."));
+        assert!(text.contains("Use qleisli test <source-root> and qleisli profile <source-root> --entry=MODULE::FUNCTION. QDB is planned."));
     }
 }
 
@@ -60,7 +60,7 @@ fn standalone_version_uses_package_metadata_without_a_project_or_checker() {
 }
 
 #[test]
-fn ecosystem_help_explains_independent_tools_and_unavailable_analysis() {
+fn ecosystem_help_explains_independent_tools_and_analysis_commands() {
     let output = run(&["help", "ecosystem"]);
     assert!(output.status.success());
     assert!(output.stderr.is_empty());
@@ -81,7 +81,7 @@ fn ecosystem_help_explains_independent_tools_and_unavailable_analysis() {
     assert!(text.contains("Earlier companion releases use qlinties."));
     assert!(text.contains("independent projects"));
     assert!(text.contains("not affiliated with"));
-    assert!(text.contains("These analysis commands are planned for future releases."));
+    assert!(text.contains("Use qleisli test <source-root> and qleisli profile <source-root> --entry=MODULE::FUNCTION. QDB is planned."));
     assert!(text.contains("documentation only"));
 }
 
@@ -141,7 +141,7 @@ fn selected_source_usage_reports_analysis_command_availability() {
     assert_eq!(output.status.code(), Some(2));
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(text.starts_with("error: selected-source commands require --module="));
-    assert!(text.contains("These analysis commands are planned for future releases."));
+    assert!(text.contains("Use qleisli test <source-root> and qleisli profile <source-root> --entry=MODULE::FUNCTION. QDB is planned."));
     let output = run(&["check", "--entry=main::main", "--format=json"]);
     assert_eq!(output.status.code(), Some(2));
     let text = String::from_utf8(output.stdout).unwrap();

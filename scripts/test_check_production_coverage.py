@@ -58,7 +58,9 @@ class ProductionCoverage(unittest.TestCase):
     def test_draft_analysis_must_remain_a_host_observation(self):
         group = 'analysis-observation'
         self.assertEqual({row['path'] for row in self.inventory['sources'] if row['group'] == group},
-                         {'src/analysis.rs', 'qcp/src/logical.rs', 'qlt/src/permutation.rs'})
+                         {'src/analysis.rs', 'src/analysis/commands.rs', 'src/analysis/hierarchy.rs',
+                          'src/analysis/simulation.rs', 'src/analysis/suite.rs',
+                          'qcp/src/logical.rs', 'qlt/src/permutation.rs'})
         row = next(row for row in self.data['groups'] if row['id'] == group)
         self.assertEqual(row['status'], 'untrusted-host')
         row['status'] = 'lean-component'

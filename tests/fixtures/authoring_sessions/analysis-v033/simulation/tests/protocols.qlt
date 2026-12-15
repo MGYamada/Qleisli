@@ -1,0 +1,16 @@
+use qli::main::ghz;
+use qli::main::teleport;
+use qlt::sim::distribution;
+
+// Output order is 000, 001, 010, 011, 100, 101, 110, 111.
+#[test]
+fn even_parity_in_x_basis() {
+    let even = distribution([1, 0, 0, 1, 0, 1, 1, 0], 4);
+    assert_close!(probabilities(ghz), even);
+}
+
+#[test]
+fn receiver_recovers_plus() {
+    let corrected = distribution([1, 0, 1, 0, 1, 0, 1, 0], 4);
+    assert_close!(probabilities(teleport), corrected);
+}

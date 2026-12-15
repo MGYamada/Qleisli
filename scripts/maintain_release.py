@@ -70,6 +70,14 @@ def version_plan(root, version):
         # The root lock carries them once the compiler's wide feature depends on them (#823 D8).
         if 'qleisli-rinf-gmp' in tomllib.loads((root / 'Cargo.toml').read_text()).get('dependencies', {}):
             lock_products['Cargo.lock'] = ('qleisli', *crates)
+    # Older workspaces exposed only help and did not link the compiler.
+    for tool in ('qlt', 'qcp', 'qdb'):
+        manifest = f'{tool}/cli/Cargo.toml'
+        if (root / manifest).is_file():
+            manifests[manifest] = 'package'
+            dependencies = tomllib.loads((root / manifest).read_text()).get('dependencies', {})
+            linked = lock_products['Cargo.lock'] if 'qleisli' in dependencies else ()
+            lock_products[f'{tool}/cli/Cargo.lock'] = (tool, *linked)
     if (root / GMP_PILOT).exists():
         manifests[f'{GMP_PILOT}/Cargo.toml'] = 'package'
         # The pilot path-depends on the crates, so its lock carries their versions too.

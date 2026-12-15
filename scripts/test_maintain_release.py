@@ -76,6 +76,22 @@ class ReleaseMaintenance(unittest.TestCase):
         self.assertEqual(rows[0]['classification'], 'version-only')
         self.assertEqual(data['sources'][0]['sha256'], release.digest(changes['python/qleisli/__init__.py'].encode()))
 
+    def test_analysis_workspace_locks_follow_their_local_packages(self):
+        for tool in ('qlt', 'qcp', 'qdb'):
+            linked = tool != 'qdb'
+            manifest = f'[package]\nname="{tool}"\nversion="0.2.8"\n'
+            lock = f'version=4\n\n[[package]]\nname="{tool}"\nversion="0.2.8"\n'
+            if linked:
+                manifest += '[dependencies]\nqleisli = { path = "../.." }\n'
+                lock += '\n[[package]]\nname="qleisli"\nversion="0.2.8"\n'
+            self.write(f'{tool}/cli/Cargo.toml', manifest)
+            self.write(f'{tool}/cli/Cargo.lock', lock)
+        changes = release.version_plan(self.root, '0.2.9')
+        for tool in ('qlt', 'qcp', 'qdb'):
+            self.assertEqual(tomllib.loads(changes[f'{tool}/cli/Cargo.toml'])['package']['version'], '0.2.9')
+            packages = tomllib.loads(changes[f'{tool}/cli/Cargo.lock'])['package']
+            self.assertEqual({package['version'] for package in packages}, {'0.2.9'})
+
     def test_older_source_layout_has_no_pilot_to_synchronize(self):
         (self.root / self.pilot_lock).unlink()
         with self.assertRaises(FileNotFoundError):

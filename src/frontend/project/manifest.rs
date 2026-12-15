@@ -96,6 +96,7 @@ impl QrateSource {
             policy,
             Some(Arc::clone(&self.manifest)),
             warnings,
+            None,
         )
         .map_err(super::LoadFailure::into_diagnostic)?;
         self.unchanged()
@@ -293,6 +294,7 @@ mod tests {
             selected.path(),
             &selected.directory,
             SourcePolicy::default(),
+            None,
             None,
             None,
         );

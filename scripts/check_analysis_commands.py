@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Compare standalone QLT and QCP with the driver on the same native checker.
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+CASES = ROOT / 'tests/fixtures/authoring_sessions/analysis-v033'
+
+
+def fixture_expectations():
+    # Historical command strings are data only. The live commands below are fixed.
+    history = json.loads((ROOT / 'tests/fixtures/authoring_sessions/analysis-v033/before.json').read_bytes())
+    initial = [(entry['args'][0], entry['exit']) for entry in history]
+    if initial != [('check', 0), ('test', 2), ('profile', 2)]:
+        raise SystemExit(f'Unexpected initial analysis command outcomes: {initial!r}')
+    manifests = [
+        ROOT / 'tests/fixtures/authoring_sessions/analysis-v033/first-source/Qlirgo.toml',
+        ROOT / 'tests/fixtures/authoring_sessions/analysis-v033/simulation/Qlirgo.toml',
+    ]
+    for manifest in manifests:
+        if tomllib.loads(manifest.read_text(encoding='utf-8'))['qrate']['edition'] != '2026':
+            raise SystemExit(f'Unexpected analysis fixture edition: {manifest}')
+    return {
+        'first-source': [
+            ROOT / 'tests/fixtures/authoring_sessions/analysis-v033/first-source/tests/echo.qlt',
+            ROOT / 'tests/fixtures/authoring_sessions/analysis-v033/first-source/tests/nested/static.qlt',
+        ],
+        'simulation': [
+            ROOT / 'tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt',
+        ],
+    }
+
+
+def main():
+    suites = fixture_expectations()
+    if not os.environ.get('QLEISLI_KERNEL'):
+        raise SystemExit('Select the matching checker with QLEISLI_KERNEL')
+    kernel = Path(os.environ['QLEISLI_KERNEL']).resolve(strict=True)
+    driver = Path(os.environ.get('QLEISLI_BIN', ROOT / 'target/debug/qleisli')).resolve(strict=True)
+    cases = [
+        ('qlt', 'test', 'first-source', [], {'passed': 2}),
+        ('qlt', 'test', 'simulation', [], {'passed': 2}),
+        ('qcp', 'profile', 'first-source', ['--entry=main::shared'],
+         {'primitive_operations': 4, 'stored_primitive_operations': 2}),
+        ('qcp', 'profile', 'first-source', ['--entry=main::flip', '--nat=n=0'],
+         {'primitive_operations': 0, 'iterations': 0}),
+    ]
+    with tempfile.TemporaryDirectory() as empty:
+        environment = dict(os.environ, PATH=empty, QLEISLI_KERNEL=str(kernel))
+        for tool, command, folder, options, expected in cases:
+            arguments = [CASES / folder, *options, '--format=json']
+            reports = []
+            for prefix in ([driver, command], [ROOT / 'bin' / tool]):
+                result = subprocess.run([*prefix, *arguments], cwd=empty, env=environment,
+                                        capture_output=True, timeout=60)
+                if result.returncode != 0 or result.stderr:
+                    raise SystemExit(f'Failed analysis command: {result!r}')
+                reports.append(result.stdout)
+            if reports[0] != reports[1]:
+                raise SystemExit(f'Different standalone and driver reports for {tool} {arguments!r}')
+            report = json.loads(reports[0])
+            if (report['tool'] != tool or report['outcome'] != 'ok'
+                    or any(report['result'][k] != v for k, v in expected.items())):
+                raise SystemExit(f'Unexpected {tool} observation: {report!r}')
+            if tool == 'qlt':
+                files = list(dict.fromkeys(case['file'] for case in report['result']['cases']))
+                if files != [p.relative_to(CASES / folder).as_posix() for p in suites[folder]]:
+                    raise SystemExit(f'Unexpected test discovery order: {files!r}')
+            print(tool, folder, *options, "matched the driver")
+
+
+if __name__ == '__main__':
+    main()

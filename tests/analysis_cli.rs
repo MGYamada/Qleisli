@@ -1,0 +1,287 @@
+//! Untrusted CLI observations on freshly checked subjects.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+mod common;
+use common::{SourceRoot, run_cli_report};
+use std::{fs, path::Path, process::Command};
+
+const FIRST: &str = "tests/fixtures/authoring_sessions/analysis-v033/first-source";
+const SOURCE: &str =
+    include_str!("fixtures/authoring_sessions/analysis-v033/first-source/main.qli");
+const PROTOCOLS: &str =
+    include_str!("fixtures/authoring_sessions/analysis-v033/simulation/main.qli");
+const TESTS: &str =
+    include_str!("fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt");
+const IMPORTS: &str = "use qli::main::echo; use qlt::math::permutation;";
+const ASSERT: &str = "assert_eq!(denote(echo),permutation([0,1]));";
+
+fn project(source: &str) -> SourceRoot {
+    let root = SourceRoot::new(source);
+    fs::create_dir(root.0.join("tests")).unwrap();
+    root
+}
+
+fn suite(root: &Path, expected: i32) -> String {
+    run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("test")
+            .arg(root)
+            .arg("--format=json"),
+        expected,
+    )
+}
+
+fn profile(root: &Path, entry: &str, extra: &[&str], expected: i32) -> String {
+    run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("profile")
+            .arg(root)
+            .arg(format!("--entry=main::{entry}"))
+            .args(extra)
+            .arg("--format=json"),
+        expected,
+    )
+}
+
+#[test]
+fn help_is_offline_and_usage_cannot_be_a_pass() {
+    for command in ["test", "profile"] {
+        let help = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .env_remove("QLEISLI_KERNEL")
+            .args([command, "--help"])
+            .output()
+            .unwrap();
+        assert!(help.status.success());
+        let report = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli")).args([command, "--format=json"]),
+            2,
+        );
+        assert!(report.contains("\"code\":\"usage\""));
+    }
+    let invalid = profile(Path::new(FIRST), "flip", &["--nat=n=0", "--nat=n=3"], 2);
+    assert!(invalid.contains("\"code\":\"usage\""));
+}
+
+#[test]
+fn malformed_and_oversized_suites_fail_before_execution() {
+    let root = project(SOURCE);
+    let reject = |code: &str| {
+        let out = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .arg("test")
+                .arg(&root.0)
+                .env_remove("QLEISLI_KERNEL")
+                .arg("--format=json"),
+            1,
+        );
+        assert!(out.contains(code), "{out}");
+        assert!(!out.contains("case_id"));
+    };
+    reject("no_tests");
+    for body in [
+        "#[test] fn empty() {}",
+        "#[test] fn bad() { assert_eq!(denote(unknown), permutation([0,1])); }",
+        "#[test] fn bad() { assert_eq!(denote(echo), later); }",
+        "#[test] fn bad() { assert_eq!(denote(echo[]), permutation([0,1])); }",
+        "#[test] fn bad() { assert_close!(probabilities(echo), permutation([0,1])); }",
+    ] {
+        root.write("tests/bad.qlt", &format!("{IMPORTS}\n{body}"));
+        reject("tests/bad.qlt:2:");
+    }
+    root.write(
+        "tests/bad.qlt",
+        &format!("{IMPORTS} #[test] fn many(){{{}}}", ASSERT.repeat(257)),
+    );
+    reject("work_limit");
+    root.write("tests/bad.qlt", &" ".repeat(65537));
+    reject("work_limit");
+    for i in 0..17 {
+        root.write(&format!("tests/{i}.qlt"), &" ".repeat(65536));
+    }
+    root.write("tests/bad.qlt", "");
+    reject("work_limit");
+    for i in 0..256 {
+        root.write(&format!("tests/{i}.qlt"), "");
+    }
+    reject("256 files");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn stable_discovery_and_closed_nat_arguments() {
+    let original = suite(Path::new(FIRST), 0);
+    assert_eq!(original, suite(Path::new(FIRST), 0));
+    assert!(original.find("exact_echo").unwrap() < original.find("odd_power").unwrap());
+    assert!(original.contains("\"passed\":2"));
+    let copy = project(SOURCE);
+    for name in ["tests/nested", "tests/target"] {
+        fs::create_dir(copy.0.join(name)).unwrap();
+    }
+    for name in ["tests/echo.qlt", "tests/nested/static.qlt"] {
+        fs::copy(Path::new(FIRST).join(name), copy.0.join(name)).unwrap();
+    }
+    copy.write("ignored.qlt", "bad");
+    copy.write("tests/target/generated.qlt", "bad");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(copy.0.join("ignored.qlt"), copy.0.join("tests/link.qlt")).unwrap();
+    assert_eq!(original, suite(&copy.0, 0));
+    copy.write(
+        "tests/echo.qlt",
+        &format!("{IMPORTS} #[test] fn z(){{{ASSERT}{ASSERT}}} #[test] fn a(){{{ASSERT}}}"),
+    );
+    let report = suite(&copy.0, 0);
+    assert!(report.find("\"test\":\"z\"").unwrap() < report.find("\"test\":\"a\"").unwrap());
+    assert_eq!(report.matches("\"case_id\":").count(), 4);
+    let ids = report
+        .split("\"case_id\":\"")
+        .skip(1)
+        .map(|s| &s[..64])
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(ids.len(), 4);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn exact_mismatch_invalid_reference_and_unsupported_are_distinct() {
+    let root = project(&format!(
+        "{SOURCE}\npub unitary fn wide(q: Q<Bits<7>>) -> Q<Bits<7>> {{ q }}"
+    ));
+    root.write(
+        "tests/witness.qlt",
+        &format!(
+            "{IMPORTS} use qli::main::wide;
+        #[test] fn wrong() {{
+            assert_eq!(denote(echo),permutation([1,0]));
+            assert_eq!(denote(echo),permutation([0,0]));
+            assert_eq!(denote(wide),permutation([0,1]));
+            {ASSERT}
+        }}"
+        ),
+    );
+    let result = suite(&root.0, 1);
+    for word in [
+        "\"input_column\":0",
+        "\"output_row\":0",
+        "\"actual\":\"1\"",
+        "\"expected\":\"0\"",
+        "\"outcome\":\"mismatch\"",
+        "\"outcome\":\"invalid_reference\"",
+        "\"outcome\":\"unsupported\"",
+        "\"passed\":1",
+    ] {
+        assert!(result.contains(word), "{word}: {result}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn compact_counts_match_shared_controlled_and_repeated_entries() {
+    let root = Path::new(FIRST);
+    for (entry, args, count, controls, repeats, iterations) in [
+        ("shared", vec![], 4, 0, 0, 0),
+        ("empty", vec![], 0, 0, 0, 0),
+        ("controlled_pair", vec![], 3, 1, 0, 0),
+        ("flip", vec!["--nat=n=0"], 0, 0, 1, 0),
+        ("flip", vec!["--nat=n=3"], 9, 0, 1, 3),
+    ] {
+        let out = profile(root, entry, &args, 0);
+        for (key, value) in [
+            ("primitive_operations", count),
+            ("controls", controls),
+            ("repetitions", repeats),
+            ("iterations", iterations),
+        ] {
+            assert!(out.contains(&format!("\"{key}\":{value},")), "{out}");
+        }
+        assert!(out.contains("\"target_t_count\":null"));
+        if entry == "shared" {
+            assert!(out.contains("\"entry_source_call_sites\":2,"));
+            assert!(out.contains("\"stored_primitive_operations\":2,"));
+        }
+    }
+    let scaled = SourceRoot::new(&format!(
+        "{SOURCE}
+        pub unitary fn medium(q: Q<Bit>) -> Q<Bit> {{ power(echo, 256)(q) }}
+        pub unitary fn huge(q: Q<Bit>) -> Q<Bit> {{ power(medium, 256)(q) }}"
+    ));
+    let report = profile(&scaled.0, "huge", &[], 0);
+    for metric in [
+        "\"primitive_operations\":131072,",
+        "\"repetitions\":257,",
+        "\"iterations\":65792,",
+        "\"stored_primitive_operations\":2,",
+        "\"work_limit\":8192,",
+    ] {
+        assert!(report.contains(metric), "{report}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn simulation_catches_ghz_phase_and_missing_teleportation_correction() {
+    let root = project(PROTOCOLS);
+    root.write("tests/protocols.qlt", TESTS);
+    let original = suite(&root.0, 0);
+    assert_eq!(suite(&root.0, 0), original);
+    assert_eq!(
+        original
+            .matches("\"assurance\":\"numerical_observation\"")
+            .count(),
+        2
+    );
+    assert!(original.contains("\"passed\":2"));
+    for (mutant, key) in [
+        (
+            PROTOCOLS.replace("measure_z(h(a))", "measure_z(h(z(a)))"),
+            "000",
+        ),
+        (
+            PROTOCOLS.replace("    let bob = if phase_bit { z(bob) } else { bob };", ""),
+            "100",
+        ),
+    ] {
+        root.write("main.qli", &mutant);
+        let out = suite(&root.0, 1);
+        assert_eq!(out.matches("\"outcome\":\"mismatch\"").count(), 1, "{out}");
+        assert!(out.contains(&format!("\"bits\":\"{key}\"")), "{out}");
+        assert!(out.contains("\"expected\":\"0.25\""));
+        assert!(out.contains("\"passed\":1"));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn distribution_reference_and_suite_allowance_are_checked() {
+    let root = project("pub observe fn coin() -> Bit { measure_z(h(init0())) }");
+    let input =
+        |body: &str| {
+            root.write("tests/coin.qlt",&format!(
+        "use qli::main::coin; use qlt::sim::distribution; #[test] fn coin_test(){{{body}}}"))
+        };
+    input("assert_close!(probabilities(coin), distribution([1,1],3));");
+    assert!(suite(&root.0, 1).contains("invalid_reference"));
+    input(&"assert_close!(probabilities(coin), distribution([1,1],2));".repeat(11));
+    let result = suite(&root.0, 1);
+    assert!(result.contains("\"passed\":10"), "{result}");
+    assert_eq!(
+        result
+            .matches("\"simulation_steps_reserved\":1000000")
+            .count(),
+        10
+    );
+    assert!(result.contains("\"outcome\":\"work_limit\""));
+}
