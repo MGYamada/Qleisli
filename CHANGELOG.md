@@ -10,6 +10,10 @@ development milestones from the scope of their evidence.
   criteria before distribution signing. Verify the selected version through
   installation and encrypted retention. Preserve v0.3.2 selections (#497, #858).
 
+- Stage both unsigned macOS inputs on their native hosts for review
+  before signing. Require the previous-release checker when expanding
+  each 0.3.3 component (#497).
+
 - Check the exact arithmetic work refusal in the native protocol tests
   for both inspection and execution. Distinguish it from an invalid
   above-maximum budget (#278).
