@@ -210,6 +210,13 @@ version-specific decision must bind the criteria commit and file hash in
 approval and candidate in separate commits. Approval of the criteria does
 not authorize signing, tagging, publication or promotion.
 
+For the v0.3.3 Mac distribution, bind both reviewed unsigned builds at the
+criteria commit in `scope.macos_inputs`. Use `path` set to
+`release/v0.3.3-unsigned-macos.json` and `sha256` set to the digest of its
+exact bytes. See the [distribution checks](../../release/v0.3.3-distribution.md).
+The signing preflight requires this binding and the separate approval commit.
+Unsigned development rehearsals do not require an approval record.
+
 ```sh
 RELEASE_VERIFIER_ROOT="$TRUSTED_VERIFIER" \
 RELEASE_REQUIREMENTS_BASE="$REQUIREMENTS_SHA" \

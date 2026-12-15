@@ -16,7 +16,7 @@ from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
 from notarize_macos_package import finish, submit, write_record
 from rehearse_macos_pkg import CHECKER, CLI, run
-from v032_distribution import check_product, signing_input
+from macos_distribution import check_product, signing_input
 from sign_macos_package import identity_of, prepare, require_native_target, sign_prebuild_image
 
 
@@ -71,7 +71,7 @@ def sign_product(work, selection, records, *, distribution=False):
                                installer_identity=inputs["APPLE_INSTALLER_IDENTITY"])
         result = prepare(args)
     if distribution:
-        check_product(result, selection["target"])
+        check_product(result, selection["target"], selection["product_version"])
     write_record(records / "product-signing.json", result)
 
 
@@ -83,7 +83,7 @@ def notarize(work, selection, records, *, distribution=False):
             "signed product receipt differs from the selected route")
     kind = "distribution" if distribution else "rehearsal"
     if distribution:
-        check_product(product, selection["target"])
+        check_product(product, selection["target"], selection["product_version"])
     with temporary_credentials(inputs, categories=(), notary=True) as keychain:
         args = SimpleNamespace(**route, keychain=keychain, notary_profile=NOTARY_PROFILE, wait_seconds=3600,
                                archive=work / f"signed-{kind}.pkg", sha256=product["archive"]["sha256"],
@@ -91,7 +91,7 @@ def notarize(work, selection, records, *, distribution=False):
         submit(args)
         result = finish(args)
     if distribution:
-        check_product(result, selection["target"])
+        check_product(result, selection["target"], selection["product_version"])
         require(result["payload"] == product["payload"], "stapling changed the distribution payload")
     write_record(records / "stapled-product.json", result)
 

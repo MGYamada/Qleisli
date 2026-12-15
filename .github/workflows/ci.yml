@@ -82,6 +82,7 @@ jobs:
           python3 scripts/test_v033_acquisition.py
           python3 scripts/test_retain_macos_package.py
           python3 scripts/test_v032_distribution.py
+          python3 scripts/test_macos_distribution.py
       - name: Audit Linux runtime files inside an offline network namespace
         run: |
           if ! command -v strace >/dev/null; then

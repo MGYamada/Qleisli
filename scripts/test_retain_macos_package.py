@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from retain_macos_package import openssl, prepare, seal
 
@@ -87,6 +88,33 @@ class RetentionTests(unittest.TestCase):
         result = json.loads((self.records / "encrypted-package.json").read_text())
         self.assertEqual(result["purpose"], "distribution-candidate")
         self.assertEqual(result["filename"], "qleisli-0.3.2-aarch64-apple-darwin.pkg")
+
+    def test_v033_requires_matching_product_and_uses_the_staged_version(self):
+        from test_macos_distribution import encoded, mac_inputs
+        from macos_distribution import signing_input
+
+        prepare(self.work, b64encode(self.der), self.pin)
+        self.pkg.rename(self.work / "stapled-distribution.pkg")
+        records = mac_inputs(self.source, "e" * 40)
+        selected = records[self.target]
+        self.write("source-selection", selected)
+        with patch("macos_distribution.read_file", return_value=encoded(records)):
+            staged = signing_input(selected)
+            self.write("distribution-input", staged)
+            product = dict(component=dict(identifier=staged["identifier"], version="0.3.3"),
+                           target=self.target, minimum_macos="15.0", payload={"bin/qleisli": "test"},
+                           install_location=staged["install_location"])
+            stapled = json.loads((self.records / "stapled-product.json").read_text())
+            self.write("stapled-product", stapled | product)
+            self.write("native-installation", self.install | product | {"install_location": "/Library/Qleisli/0.3.2"})
+            with self.assertRaisesRegex(ValueError, "distribution component"):
+                seal(self.work, self.pin, self.source, self.target, distribution=True)
+            self.assertFalse(self.output.exists())
+            self.write("native-installation", self.install | product)
+            seal(self.work, self.pin, self.source, self.target, distribution=True)
+        result = json.loads((self.records / "encrypted-package.json").read_text())
+        self.assertEqual(result["purpose"], "distribution-candidate")
+        self.assertEqual(result["filename"], "qleisli-0.3.3-aarch64-apple-darwin.pkg")
 
     def test_mismatches_fail_before_output(self):
         with self.assertRaises(ValueError):

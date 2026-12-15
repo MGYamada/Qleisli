@@ -82,10 +82,10 @@ def seal(work, fingerprint, source, target, *, distribution=False):
             stapled["archive"] == installed["archive"] == archive and data,
             "stapled and installed package receipts must agree")
     if distribution:
-        from v032_distribution import check_product, signing_input
+        from macos_distribution import check_product, signing_input
         require(signing_input(selected) == read("distribution-input"), "incorrect distribution input")
         for receipt in (stapled, installed):
-            check_product(receipt, target)
+            check_product(receipt, target, selected["product_version"])
         require(stapled["payload"] == installed["payload"], "installed distribution payload mismatch")
     offline = installed["offline_first_use"]
     require(offline["isolation"]["control_denied"] is True and
@@ -100,7 +100,7 @@ def seal(work, fingerprint, source, target, *, distribution=False):
                   recipient_der_sha256=fingerprint, cms_sha256=sha256(ciphertext).hexdigest())
     if distribution:
         report["purpose"] = "distribution-candidate"
-        report["filename"] = f"qleisli-0.3.2-{target}.pkg"
+        report["filename"] = f"qleisli-{selected['product_version']}-{target}.pkg"
     with (records / "encrypted-package.json").open("x", encoding="utf-8") as stream:
         json.dump(report, stream, indent=2, sort_keys=True)
         stream.write("\n")

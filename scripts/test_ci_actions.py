@@ -207,9 +207,10 @@ class CIActions(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/macos-signing-rehearsal.yml').read_text()
         step = workflow.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
         script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
-        stubs = 'jq() { echo "$TARGET"; }\npython3() { printf "%s\\n" "$@"; }\n'
-        for legacy, distribution in ((False, False), (True, False), (True, True)):
-            with self.subTest(legacy=legacy, distribution=distribution), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
+        stubs = 'jq() { if [[ "$2" == .product_version ]]; then echo "$VERSION"; else echo "$TARGET"; fi; }\npython3() { printf "%s\\n" "$@"; }\n'
+        for legacy, version in ((False, None), (True, None), (True, "0.3.2"), (True, "0.3.3")):
+            distribution = version is not None
+            with self.subTest(legacy=legacy, version=version), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
                 work = Path(tmp) / 'macos-signed-rehearsal'
                 (work / 'receipts').mkdir(parents=True)
                 checker = work / 'staged' / 'legacy-checker'
@@ -219,6 +220,7 @@ class CIActions(unittest.TestCase):
                 env = dict(os.environ, RUNNER_TEMP=tmp, TARGET='aarch64-apple-darwin',
                            GITHUB_STEP_SUMMARY=str(Path(tmp) / 'summary'))
                 env['DISTRIBUTION_CANDIDATE'] = str(distribution).lower()
+                env['VERSION'] = version or ""
                 result = subprocess.run(['/bin/bash', '-c', stubs + script], cwd=tmp, env=env,
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -227,8 +229,10 @@ class CIActions(unittest.TestCase):
                 mode = 'distribution' if distribution else 'rehearsal'
                 self.assertIn('--install-' + mode, args)
                 self.assertEqual(args[args.index('--archive') + 1], str(work / f'stapled-{mode}.pkg'))
-                self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')],
-                                 ['--legacy-kernel', str(checker)] if legacy else [])
+                controls = ['--legacy-kernel', str(checker)] if legacy else []
+                if distribution:
+                    controls.extend(['--distribution-version', version])
+                self.assertEqual(args[args.index('--offline-first-use') + 1:args.index('--archive')], controls)
 
     def test_pinned_gmp_tries_each_reviewed_origin_and_refuses_unverified_bytes(self):
         fetch = action('pinned-gmp').split('    - name: Fetch the pinned GMP source\n', 1)[1]
