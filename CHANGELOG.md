@@ -60,9 +60,10 @@ development milestones from the scope of their evidence.
 - Check published stdlib references on the same versioned Pages mount and
   link the Shor lesson to the textbook QFT (#882, #1109).
 
-- Compare the recovered historical basis and exact table action with the
-  fixed QLV1 proof. Check both original-root guarantees and reject weaker
-  evidence during qualification. Keep the active continuity replay (#833).
+- Require the recovered historical basis, exact requested table action
+  and both properties of the original QLV1 root in the current replay.
+  Preserve the earlier proof and comparison at their reviewed revisions
+  and reject weaker or stale evidence (#833).
 
 - Independently compare source judgments for a bounded finite-project
   fragment in Lean, including unused declarations, static branches, exact

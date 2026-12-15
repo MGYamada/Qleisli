@@ -1,4 +1,4 @@
-import Qleisli
+import Qleisli.HistoricalRawBasisReview
 
 /-! Independent typed qualification of the historical Raw and basis reader.
 Both protected properties apply to the original ordinary QLV1 root.
@@ -12,17 +12,10 @@ example (historical : LegacyArtifact) :
     (Qleisli.HistoricalRawBasisReview.readArtifact (encodeArtifact historical)).isSome = true :=
   Qleisli.HistoricalRawBasisReview.readArtifact_complete historical
 
-example (request : Qirf.Validity.Request) (basis : List Qleisli.FiniteBasisTransport.LegacyAtom)
-    (encoded : Qleisli.FiniteBasisTransport.encodeBasis basis = request.signature) :
-    (Qleisli.HistoricalBasisReview.readLegacyRequestBasis request).isSome = true := by
-  let atoms : Qleisli.HistoricalBasis.HistoricalAtoms :=
-    basis.map fun atom => ⟨Qleisli.FiniteBasisTransport.encodeAtom atom,by cases atom <;> rfl⟩
-  have image : Qleisli.HistoricalBasis.embed atoms = request.signature := by
-    rw [← encoded]
-    simp only [Qleisli.HistoricalBasis.embed,atoms,Qleisli.FiniteBasisTransport.encodeBasis,List.map_map]
-    rfl
-  unfold Qleisli.HistoricalBasisReview.readLegacyRequestBasis
-  rw [Option.isSome_map,← image,Qleisli.HistoricalBasis.recover_embed]
+example (request : Qirf.Validity.Request) (basis : Qleisli.HistoricalBasis.HistoricalAtoms)
+    (encoded : Qleisli.HistoricalBasis.embed basis = request.signature) :
+    (Qleisli.HistoricalBasis.recover request.signature).isSome = true := by
+  rw [← encoded,Qleisli.HistoricalBasis.recover_embed]
   rfl
 
 example (bytes : ByteArray) (hasRequest : Bool) (work left : Nat)
@@ -44,10 +37,10 @@ example (bytes : ByteArray) (work left : Nat)
     ∃ binding : Acceptance bytes true work left,
       ∀ (request : Qirf.Validity.Request) (_ : binding.requirement = some request)
         (historical : { old : LegacyArtifact // encodeArtifact old = binding.artifact })
-        (basis : { old : List Qleisli.FiniteBasisTransport.LegacyAtom //
-          Qleisli.FiniteBasisTransport.encodeBasis old = request.signature }),
+        (basis : { old : Qleisli.HistoricalBasis.HistoricalAtoms //
+          Qleisli.HistoricalBasis.embed old = request.signature }),
         Qleisli.HistoricalRawBasisReview.readArtifact binding.artifact = some historical →
-        Qleisli.HistoricalBasisReview.readLegacyRequestBasis request = some basis →
+        Qleisli.HistoricalBasis.recover request.signature = some basis →
         (readRequest binding.requestBytes).run binding.afterArtifact =
           (.ok (some request),binding.afterRequest) ∧
         ∃ (program : Qleisli.Semantics.RawLegacy.Observation.Program)
@@ -59,9 +52,34 @@ example (bytes : ByteArray) (work left : Nat)
           checked.equation = some equation ∧
           historical.val.rootInterface = some (basis.val,basis.val) ∧
           (request.sources = none ∨ request.sources = some binding.artifact.sources) ∧
-          Qleisli.FiniteBasisTransport.legacyTargetProgram basis.val request.target = some equation.target ∧
+          Qleisli.HistoricalBasis.tableProgram basis.val request.target = some equation.target ∧
           Qleisli.Semantics.Qirf.FiniteContract checked.root.dependencies checked.root.program
-            (Qleisli.FiniteBasisTransport.encodeBasis basis.val) request.target equation.actual := by
+            (Qleisli.HistoricalBasis.embed basis.val) request.target equation.actual := by
   obtain ⟨binding⟩ := check_acceptance bytes true work left ok
   exact ⟨binding,fun request supplied historical basis _ _ =>
     Qleisli.HistoricalRawBasisReview.accepted_original_request binding request supplied historical basis⟩
+
+/- The encoder retains the original dependency implementation and target,
+names, complete source list and both ordered root interfaces. -/
+example (entry : HistoricalEntry) :
+    encodeEntry entry =
+      ⟨Qleisli.HistoricalBasis.embed entry.signature,entry.implementation,entry.target,
+       entry.implementationName,entry.specificationName,entry.sources⟩ := rfl
+
+example (old : LegacyArtifact) :
+    encodeArtifact old =
+      ⟨old.programs.map encodeProgram,old.entries.map encodeEntry,old.sources,old.root,
+       old.rootInterface.map (Prod.map Qleisli.HistoricalBasis.embed Qleisli.HistoricalBasis.embed)⟩ := rfl
+
+#print axioms Qleisli.HistoricalBasis.embed_injective
+#print axioms Qleisli.HistoricalBasis.excludesAtomic
+#print axioms Qleisli.HistoricalBasis.recover_embed
+#print axioms Qleisli.HistoricalBasis.width_embed
+#print axioms Qleisli.HistoricalBasis.table_embed
+#print axioms Qleisli.HistoricalBasis.square_embed
+#print axioms Qleisli.HistoricalBasis.squareInterface_exact
+#print axioms Qleisli.HistoricalBasis.tableProgram_embed
+#print axioms Qleisli.HistoricalBasis.acceptedDenotation
+#print axioms Qleisli.HistoricalRawBasisReview.readArtifact_complete
+#print axioms Qleisli.HistoricalRawBasisReview.accepted_original_root
+#print axioms Qleisli.HistoricalRawBasisReview.accepted_original_request

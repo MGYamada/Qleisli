@@ -128,12 +128,13 @@ FIXED = (
     ("review", "lean", guarantees.REVIEW_ARGV, guarantees.REVIEW_STDOUT),
     ("binding", "lean", guarantees.BINDING_ARGV, guarantees.BINDING_STDOUT),
     ("basis", "lean", continuity.TRANSPORT_ARGV, continuity.TRANSPORT_STDOUT),
+    ("denotation", "lean", continuity.DENOTATION_ARGV, continuity.STDERR_PATH),
     ("raw", "lean", continuity.RAW_REVIEW_ARGV, continuity.RAW_STDOUT),
     ("extract", "lean", continuity.RAW_ARGV, SNAPSHOT),
     ("main", "lean-kernel", guarantees.REPLAY_ARGV, guarantees.REPLAY_STDOUT),
 )
 TIMEOUTS = dict(size=180, fixtures=180, references=180, registry=900, review=180,
-    binding=180, basis=180, raw=180, extract=300, main=900,
+    binding=180, basis=180, denotation=180, raw=180, extract=300, main=900,
     **{"lean-version": 60, "full-tests": 900, "hierarchical-current": 900,
        "schema-source": 180, "initial": 180, "constitution": 180})
 
@@ -215,7 +216,12 @@ def verify_extraction(root, data, stderr, *, profile=continuity.RAW_FORMAT):
     baseline = continuity.baseline(root, archive, lean435=profile == continuity.LEAN435_FORMAT)
     extractor, _ = continuity.raw_extraction(profile)
     for path, digest in ((extractor["path"], extractor["sha256"]),
-                         (continuity.RAW_REVIEW, continuity.RAW_REVIEW_SHA256)):
+                         (continuity.TRANSPORT_SOURCE, continuity.TRANSPORT_SHA256),
+                         (continuity.TRANSPORT_REVIEW, continuity.TRANSPORT_REVIEW_SHA256),
+                         (continuity.TRANSPORT_STDOUT, continuity.TRANSPORT_STDOUT_SHA256),
+                         (continuity.DENOTATION_REVIEW, continuity.DENOTATION_REVIEW_SHA256),
+                         (continuity.RAW_REVIEW, continuity.RAW_REVIEW_SHA256),
+                         *continuity.RAW_SOURCES.items()):
         continuity.checked_file(root, path, digest)
     reviewed = continuity.decompressed(continuity.checked_file(root,
         continuity.REVIEWED_PATH, baseline["expressions"]["sha256"]))
@@ -302,7 +308,8 @@ def proposed(current, ledger, revision, audit_bytes, schema_bytes, results, extr
     fresh["continuity"]["source_revision_sha256"] = revision["sha256"]
     binding["extractor"] = extractor
     binding["command"] = dict(argv=argv, cwd="lean", exit_code=0)
-    fresh["continuity"]["raw_transport"] = continuity.raw_transport_record()
+    binding["transport"] = continuity.basis_transport_record()
+    binding["raw_transport"] = continuity.raw_transport_record()
     snapshot = compress_extraction(extraction)
     require(fresh["continuity"]["stdout"]["path"] == SNAPSHOT and
         fresh["continuity"]["stdout"]["compression"] == "xz", "unexpected current extraction destination")

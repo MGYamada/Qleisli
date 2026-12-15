@@ -121,15 +121,14 @@ with continuity for the protected meanings. A change in semantic representations
 requires checked transport support; a source hash or review marker alone cannot
 establish it.
 
-The explicit atomic-Bits extension uses a fixed checked representation
-transport in `lean/Qleisli/FiniteBasisTransport.lean`, with its fixed type review
-in `tests/fixtures/constitution_v030/initial-guarantees-continuity/BasisTransportReview.lean`.
-Its current-evidence profile preserves the historical baseline, independent
-ownership/scope meanings and original-byte/root binding templates. The live
-check recompiles the review and compares fresh extraction; a recorded source
-hash alone is not a fresh proof check. The legacy full-expression identity
-profile remains available for unchanged representations. This is technical
-preservation of the two existing scopes, not a new guarantee admission.
+The current atomic-Bits profile checks the original decoded root with
+[the recovered basis](../lean/Qleisli/HistoricalBasis.lean),
+[its denotation](../lean/Qleisli/HistoricalDenotation.lean) and
+[the combined transport](../lean/Qleisli/HistoricalRawBasisReview.lean).
+The two admitted scopes, premises, original byte and root bindings and
+historical baseline stay fixed. The typed reviews check the exact basis
+constructors and table action. The legacy full-expression identity profile
+remains available for unchanged representations.
 
 The fixed Raw/Basis profile additionally checks the historical operation
 meanings in `lean/Qleisli/Semantics/RawLegacy/`, the bidirectional embedding in
@@ -140,9 +139,7 @@ mapping and bound-variable display names differ in the historical semantic
 comparison; binder kinds, indices, types, bodies and constructor fields remain
 protected. The historical event constructors are checked in their legacy
 namespace, and the typed review checks that both readers preserve the entire
-event trace under the embedding. Live verification runs both typed transport
-reviews and fresh
-extraction. This profile does not itself enable a new opcode or establish
+event trace under the embedding. Live verification runs all three typed reviews and a fresh extraction. This profile does not itself enable a new opcode or establish
 source, decoder, native compiler or runtime preservation.
 
 The [Lean 4.35.0 dependency basis approval](guarantees/lean435-dependency-basis-approval.json)
@@ -160,16 +157,38 @@ source archive, Lean 4.30.0, the pinned dependency manifests and the fixed
 extractor. Compare the complete output with the admitted extraction under
 the historical replay record. [Historical replay](../tests/fixtures/constitution_v030/initial-guarantees-continuity/README.md)
 
-The candidate recovers each entry signature and both root interface bases
+The reader recovers each entry signature and both root interface bases
 from the exact artifact in the current native acceptance witness. It preserves
-the constructors and their order and rejects atomic `Bits` in the historical
-basis. The same witness supplies ownership and classical scope of its
-original selected root. [Candidate basis proof](../lean/Qleisli/HistoricalBasis.lean)
+constructor order and rejects atomic `Bits` in the historical basis. The
+same witness supplies ownership and classical scope of the selected root.
 
-The side-by-side review compares the candidate to the fixed transport for
-the historical width, basis and root checks, and requested table denotation.
-Build `Qleisli` with the pinned current toolchain to check both.
-[Side-by-side review](../lean/Qleisli/HistoricalBasisReview.lean)
+The [comparison at #1250](https://github.com/MGYamada/Qleisli/pull/1250)
+checked the old and new definitions of width, both shape checks, the square
+interface and requested table action across the full historical domain.
+The [two replays](https://github.com/MGYamada/Qleisli/issues/833#issuecomment-7743331958)
+precede the [conditional cutover decision](https://github.com/MGYamada/Qleisli/issues/833#issuecomment-7747574312).
+That decision requires the separate successor-only review and CI to pass.
+It leaves the QLV1 wire, the admissions and the historical replay unchanged.
+
+To reproduce the comparison, use a clean checkout of
+`afd4c55f4045d9ba4f595a0196f74cc9569eed48` with its pinned manifests and
+Lean 4.35.0. Its tree matches the merge at
+`a2046108d6c10b06fce953707a18d78278c46c92`. Run the following commands
+in that checkout. Its `FiniteBasisTransport.lean`, `HistoricalBasisReview.lean`,
+`BasisTransportReview.lean` and `basis-transport.stdout.txt` belong to the
+comparison. Keep that build separate from the current release checks.
+
+```sh
+base=aba8c36426daae03d6c28e3832c0e60e7d1ee3ca
+out=$(mktemp -d)
+(cd lean-kernel && lake build)
+(cd lean && lake build)
+python3 scripts/check_successor_continuity.py --base-ref "$base" --emit-record > "$out/comparison.json"
+python3 scripts/check_successor_continuity.py --base-ref "$base" --record "$out/comparison.json"
+```
+
+The two records at this comparison commit have SHA-256
+`b212c20decf87b952f35897e8cc5a0c33af3fc70f96525399962872849ec4dd8`.
 
 The [recovered denotation](../lean/Qleisli/HistoricalDenotation.lean)
 uses only the historical constructors recovered from current bytes.
@@ -179,17 +198,6 @@ preserves ownership, classical scope and the current ordered-port check
 even for programs outside the historical basis. For a recovered artifact,
 the actual caller and the root interface determine the same signature.
 The conclusion includes the requested equation with that signature.
-The side-by-side theorems compare both profiles, the square interface and
-the denotation with the fixed transport over the entire historical domain.
-
-The review adapter reconstructs the full legacy artifact from the candidate's
-basis witness. Re-encoding yields the exact decoded artifact, including the
-original programs, dependency entries and source rows. Both protected root
-properties transfer to this reconstruction from the same native acceptance
-witness, for packets with or without a separate request. For a caller request,
-the recovered signature must match both sides of the recovered root interface.
-The historical table denotes the target established by the native check,
-including exact phase and axis order.
 
 The combined review restores the historical Raw programs and bases from that
 same artifact. Every artifact encoded from the historical representation can
@@ -199,32 +207,27 @@ For the original accepted root, it proves the two historical properties and
 exact trace transport. With a caller request, the checked equation concerns
 the encoding of that same historical root. [Combined Raw and basis review](../lean/Qleisli/HistoricalRawBasisReview.lean)
 
-From the repository root, run
-`python3 scripts/check_initial_guarantees.py --verify-lean` to replay the fixed
-continuity evidence. The current release check requires the fixed replay.
+The current release verifier runs
+`python3 scripts/check_initial_guarantees.py --verify-lean` after the build
+and audits. It requires [the combined typed review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/SuccessorReview.lean),
+[its twelve axiom reports](../tests/fixtures/constitution_v030/initial-guarantees-continuity/successor-transport.stdout.txt),
+[the independent basis review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/RecoveredBasisReview.lean),
+the Raw trace review and the fresh extraction. Missing sources, changed
+commands or outputs and reintroduction of the retired proofs into the current
+source closure fail validation. Saved hashes alone cannot establish a replay.
 
-The [prospective review command](../scripts/check_successor_continuity.py)
-binds its record to the selected trusted commit, current ledger, active
-evidence, complete source revision and the fixed typed Lean review. It
-rebuilds and audits the current proofs, checks both original-root scopes and
-the caller equation, then replays the active continuity verifier. A record
-from a different checkout or with missing fields must be regenerated after
-reviewing the source change. Use the exact previously reviewed commit for
-both commands. Version 2 of the review record binds the separate
-[recovered-basis review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/RecoveredBasisReview.lean)
-and its source alongside the combined Raw review. The negative controls
-first prove each altered claim alone. They then require Lean to reject it
-at the fixed specialization. The three substitutions use a different
-program array, compare widths alone or drop classical scope.
+The [independent review command](../scripts/check_successor_continuity.py)
+binds a version 3 record to the reviewed base, current ledger, both scopes,
+proof closure, typed reviews and axiom output. Use the same reviewed commit
+for both commands in the current checkout. The negative tests first compile
+weaker claims on their own, then check rejection at the required types.
 
 ```sh
-python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --emit-record > /tmp/qlv1-successor-review.json
-python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --record /tmp/qlv1-successor-review.json
+out=$(mktemp -d)
+python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --emit-record > "$out/successor.json"
+python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --record "$out/successor.json"
 python3 scripts/test_check_successor_continuity.py --verify-lean
 ```
-
-Record the reviewed cutover and its rejection evidence before changing the
-current release check. [Migration issue #833](https://github.com/MGYamada/Qleisli/issues/833)
 
 Changes to the checker or workflow remain subject to review. This implementation
 does not complete constitutional CI, prove a Fundamental Theorem, or implement
