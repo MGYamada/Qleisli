@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Stage all six external Lean test inputs in fresh checker builds and
+  bind the relocated copies to the reviewed sources (#497, #858).
+
+- Move Qleisli, qleisli-tooling and the four pinned qlirgo workspaces
+  to rustix 1.1.6 and libc 0.2.191. Remove the temporary advisory
+  exception from both audit configurations (#1241, qlirgo #271).
+
 - Verify the pre-publication 0.3.3 support pair against the four original
   qlirgo locks, rustix 1.1.6 and matching libc pins. Bind the independent
   release requirements to the exact tree and companion selection (#858, #1241).

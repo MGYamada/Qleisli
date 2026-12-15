@@ -279,7 +279,7 @@ class SupportCrateTests(unittest.TestCase):
         from check_qlirgo_support import WORKSPACES
 
         root = Path(__file__).resolve().parents[1]
-        for version in ("0.3.1", "0.3.2"):
+        for version in ("0.3.1", "0.3.2", "0.3.3"):
             pinned = selected_pin(root, version)
             self.assertEqual(pinned["version"], version)
             self.assertEqual(set(pinned["locks"]), set(WORKSPACES))
