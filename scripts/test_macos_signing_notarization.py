@@ -209,6 +209,17 @@ class CheckerSelectionTests(unittest.TestCase):
                 stage_legacy_control(bundle, target, destination)
             self.assertEqual((destination / "legacy-checker").read_bytes(), data)
 
+    def test_v033_never_stages_a_package_without_the_previous_checker(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target = "x86_64-apple-darwin"
+        with zipfile.ZipFile(directory / "current.zip", "w") as bundle:
+            bundle.writestr("evidence/legacy-compatibility.json", "{}")
+            with self.assertRaisesRegex(PacketError, "missing"):
+                stage_legacy_control(bundle, target, directory)
+        with zipfile.ZipFile(directory / "no-receipt.zip", "w") as bundle:
+            with self.assertRaisesRegex(PacketError, "missing"):
+                stage_legacy_control(bundle, target, directory, version="0.3.3")
+
 
 class InstallationTests(unittest.TestCase):
     def setUp(self):

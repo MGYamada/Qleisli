@@ -112,9 +112,10 @@ def read_gmp(bundle, report, source, target, directory):
     return floor, binding
 
 
-def stage_legacy_control(bundle, target, directory):
+def stage_legacy_control(bundle, target, directory, *, version=None):
     name = "evidence/v0.3.1-compatibility-checker"
-    if name not in bundle.namelist() and "evidence/legacy-r3-compatibility.json" not in bundle.namelist():
+    markers = {name, "evidence/legacy-r3-compatibility.json", "evidence/legacy-compatibility.json"}
+    if version in (None, "0.3.2") and markers.isdisjoint(bundle.namelist()):
         return  # Earlier runs predate the separate wrong-release control.
     control = directory / "legacy-checker"
     with bundle.open(member(bundle, name, MAX_COMPONENT)) as source, control.open("xb") as output:
@@ -173,7 +174,7 @@ def read_component(archive, selection, component, gmp_directory):
         verify_wide_observation(report, version)
         version_number(report["deployment"]["host_macos"])
         floor, gmp = read_gmp(bundle, report, source, target, gmp_directory)
-        stage_legacy_control(bundle, target, gmp_directory)
+        stage_legacy_control(bundle, target, gmp_directory, version=version)
         with bundle.open(member(bundle, f"output/{filename}", MAX_COMPONENT)) as data, component.open("xb") as output:
             shutil.copyfileobj(data, output)
     require(identity_of(component) == {name: report["archive"][name] for name in ("size", "sha256")},
