@@ -75,6 +75,26 @@ comparison with `std::transform::qft` remains in
 [the native lesson tests](../../tests/qft_hierarchy/book.rs).
 These observations do not establish general source preservation.
 
+The 0.3.3 package job also stages the support crate and fetches the
+source companion pinned by that commit. It verifies all four locks
+before and after local linking. Run the four frozen workspace test
+suites before isolation because their process tests require `ps` on
+macOS. Bind the logs, tool binaries, support archive and native pair
+across that transition. Deny networking and check that a control
+connection fails. Inside the isolated process, run the sparse matrix
+comparison and four opt-in doctor, installation and nonempty qrate
+exercises. On Linux
+the prebuilt route uses musl tools with the GNU verifier. Both Mac
+routes use native hardware. The executable digests must match both
+the paired build and the package extraction. Separately run the actual
+source-built tools with the selected checker on `doctor`, `new`,
+`check` and `doc --test`. Compare each bundled module with the support
+archive and retain the native request counts. This direct source test
+selects the development checker explicitly. Retain
+`evidence/source-companion/receipt.json` and its logs. The exercises
+use fixture authorities and locally built tools. They cannot issue
+the official candidate, public or registry pair records.
+
 ### D12 recipient relinking
 
 For v0.3.3, run the [three-host exercise](../workflows/v033-relink-rehearsal.yml)
@@ -181,7 +201,10 @@ and records its receipt with the local results.
 For v0.3.3, the separately reviewed `release/v0.3.3-requirements.json`
 identifies the exact candidate. Its `scope.source_tree` is the candidate
 Git tree. Its `scope.support_pair` must match the whole `support-pair."0.3.3"`
-table from that commit, including the four lock digests. The owner's
+table from that commit, including the four lock digests. Bind the issue
+dispositions and stage requirements in `scope.review` with `path` set to
+`release/v0.3.3-requirements-review.md` and `sha256` set to the digest
+of that file at the criteria commit. The owner's
 version-specific decision must bind the criteria commit and file hash in
 `release/v0.3.3-requirements-approval.json`. Keep the reviewed criteria,
 approval and candidate in separate commits. Approval of the criteria does

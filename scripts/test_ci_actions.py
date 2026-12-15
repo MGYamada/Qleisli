@@ -319,9 +319,10 @@ printf 'unreviewed archive' > "$2"
                  'scripts/check_v032_wide_package.py',
                  'scripts/check_sparse_matrix_cutover.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
+                 'scripts/rehearse_v033_companion.py', 'test -s "$work/evidence/source-companion/receipt.json"',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
-        self.assertEqual(steps.count("--payload \"$work/stage\""), 3)
+        self.assertEqual(steps.count("--payload \"$work/stage\""), 4)
         self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', steps)
         self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc"', steps)
         self.assertIn('--repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"', steps)
@@ -332,6 +333,59 @@ printf 'unreviewed archive' > "$2"
         self.assertNotIn('always()', package)
         self.assertIn('if: failure()', diagnostics)
         self.assertNotIn('/output/', diagnostics)
+
+    def test_offline_source_rehearsal_uses_extraction_digests_and_the_matching_toolchain(self):
+        block = action('unsigned-package-rehearsal').split(
+            '    - name: Exercise the pinned 0.3.3 companion with the package binaries offline\n')[1]
+        script = textwrap.dedent(block.split('      run: |\n')[1].split('    - name:')[0])
+        stub = r'''
+rustup() {
+  if [[ "$1" == target ]]; then printf '%s\n' "$@" >target-args; else echo "/rust bin/cargo"; fi
+}
+musl-gcc() { return 0; }
+sudo() { return 1; }
+python3() {
+  if [[ "$1" == -c ]]; then command python3 "$@"; return; fi
+  printf '%s\n' "$@" >probe-args
+  mkdir "$QLEISLI_REHEARSAL/evidence/source-companion"
+  if [[ "$OMIT_RECEIPT" == no ]]; then
+    echo ok >"$QLEISLI_REHEARSAL/evidence/source-companion/receipt.json"
+  fi
+}
+'''
+        for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                work = root / 'pair trial'
+                evidence = work / 'evidence'
+                evidence.mkdir(parents=True)
+                receipt = {'wide_phase': {'executables': {'qleisli': 'a' * 64, 'qleisli-kernel': 'b' * 64}}}
+                (evidence / 'rehearsal.json').write_text(json.dumps(receipt))
+                env = os.environ | dict(EXPECTED_COMMIT='d' * 40, GITHUB_WORKSPACE=str(root),
+                                        REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
+                                        LEGACY_KERNEL='previous checker', LEGACY_KERNEL_SHA256='c' * 64,
+                                        OMIT_RECEIPT='yes')
+                manifest = root / 'Cargo.toml'
+                manifest.write_text('[package]\nversion = "0.3.2"\n')
+                command = ['bash', '-c', stub + script]
+                subprocess.run(command, cwd=root, env=env, check=True)
+                self.assertFalse((root / 'probe-args').exists())
+                manifest.write_text('[package]\nversion = "0.3.3"\n')
+                self.assertNotEqual(subprocess.run(command, cwd=root, env=env).returncode, 0)
+                (evidence / 'source-companion').rmdir()
+                subprocess.run(command, cwd=root, env=env | {'OMIT_RECEIPT': 'no'}, check=True)
+                self.assertEqual((root / 'probe-args').read_text().splitlines(), [
+                    '-I', '-B', 'scripts/rehearse_v033_companion.py', '--root', str(root),
+                    '--commit', 'd' * 40, '--target', target, '--pair', str(evidence / 'paired-native-build.json'),
+                    '--payload', str(work / 'stage'), '--cli-sha256', 'a' * 64, '--kernel-sha256', 'b' * 64,
+                    '--legacy-kernel', 'previous checker', '--legacy-kernel-sha256', 'c' * 64,
+                    '--rust-bin', '/rust bin', '--work', str(work / 'source-companion'),
+                    '--evidence', str(evidence / 'source-companion')])
+                if target.endswith('-linux-gnu'):
+                    self.assertEqual((root / 'target-args').read_text().splitlines(),
+                                     ['target', 'add', '--toolchain', '1.99.1', 'x86_64-unknown-linux-musl'])
+                else:
+                    self.assertFalse((root / 'target-args').exists())
 
     def test_manual_compatibility_replays_use_one_pinned_pair_and_keep_the_macos_control(self):
         steps = action('unsigned-package-rehearsal')

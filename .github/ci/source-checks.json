@@ -95,6 +95,10 @@
         ],
         [
           "python3",
+          "scripts/test_rehearse_v033_companion.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_gmp_boundary.py"
         ],
         [

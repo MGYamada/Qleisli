@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Rehearse the pinned source companion and matrix cutover offline
+  with each platform's verified package binaries. Exercise the native
+  and prebuilt tool routes separately (#458, #700).
+
 - Include all ten coherent kernels from #1245 in the native execution
   and accepted-view tests. Check the reviewed count for each provider
   alongside the complete manifest and migration inventory.
