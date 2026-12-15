@@ -167,7 +167,7 @@ A UTF-8 `.qlt` file imports public `.qli` functions and reference constructors.
 For a function applying X a statically chosen number of times, this test
 checks the exact matrix of three applications.
 
-```qlt
+```text
 use qli::main::flip;
 use qlt::math::permutation;
 
@@ -209,7 +209,7 @@ profile or exhausted budget, and ordinary compiler/checker failure.
 `probabilities` evaluates a closed, explicitly prepared and measured
 function. For example, GHZ+ measured in the X basis has even parity.
 
-```qlt
+```text
 use qli::main::ghz;
 use qlt::sim::distribution;
 
@@ -834,7 +834,7 @@ The linter uses the name `qlilint` starting with v0.3.1. Earlier companion
 bundles used `qlinties` or `qlippy` for the linter and `qargo` for the project
 tool. The current Qleisli release inventory comprises the compiler, the
 checker and std. The [development commands](#development-commands) are
-available in source builds. QDB currently provides help and version output.
+available in source builds. The QDB executable provides help and version output.
 
 A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the
@@ -961,7 +961,7 @@ Scope:
 Limits of the implementation:
 
 - QLT and QCP support the bounded development profiles above. The QDB
-  integration remains planned.
+  executable does not yet connect these observations to Lean obligations.
 - The preferred in-language generator is a typed static and meta layer. The
   [bounded static fragment](static-language.md) does not implement that
   general system.
