@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "b715a4db62d579913d1394e6b5d2c3c5292b1d7428f9b6328deaa3634d9e8924",
+    "sha256": "be6cc8bf2515e2fdbff0c0d6e950564735810abfca427712cffbe802a08eec47",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -71,7 +71,8 @@
       "lean/Qleisli/HierarchicalUnitary.lean": "cb8d0ba77e60a75e7e5a68d82306dbecd68cd84ff85ec283511651797b0e87ff",
       "lean/Qleisli/HierarchicalWiring.lean": "0f74dd473c05369e1ef26272f609dfad17490be40a7dca1d2b38a62a20700ed6",
       "lean/Qleisli/HistoricalBasis.lean": "59d0e7c16c5d0a9d03bee464557e6983eb2a94bb30fdd496114e228187486687",
-      "lean/Qleisli/HistoricalBasisReview.lean": "29b9f0814ae0317ccc1444f634fd2a162eb86ba7448f0270701cfa18d4197021",
+      "lean/Qleisli/HistoricalBasisReview.lean": "7ea4e1dffa73e6b0dea11478b9dab4ff440f6fd32005fae42501a19f6822ae99",
+      "lean/Qleisli/HistoricalDenotation.lean": "e58527bf80f34c759c2deaa540012061ac0aa6750c29b1449b09669659f75573",
       "lean/Qleisli/HistoricalRawBasisReview.lean": "261f3a4d34b7451a00858e118be4df9eaada9b5d02ef6b0af6179d60a5386cd5",
       "lean/Qleisli/InstrumentCompleteExamples.lean": "e5a2db0f896412e0fff1fb51b509090fcefc37fe914f25f5e6a63c62fa5bf3b2",
       "lean/Qleisli/InstrumentExamples.lean": "b674e10faab6c9c9e810a70ff92b6979ee23d680dca80d59209129a83ee52e33",
@@ -398,7 +399,7 @@
       "lean/Qleisli/SharedControlCommutation.lean": "58f269b3d02af4836ba93db1669926105e3504601cd534cb3928b6fba06b35fd",
       "lean/Qleisli/StructuralComputedRestoration.lean": "9f60790c72a04f20f9765c6e66ac14ef0931855363100f92de0ea5b794512617",
       "lean/Qleisli/Transition.lean": "e2a6be7d61e3b56b4079ba1ec39feca391a6d0feb3bc7193792993a0d4612b19",
-      "lean/Qleisli.lean": "b1358b8df4c8876682dafebc4304a083be484525b3a007f3bdb97e5991ca5ea7",
+      "lean/Qleisli.lean": "ff73a1fe7969a2ed13fb6b3c7e9dbe24c1d107983d6bc53de5e56625731fbc53",
       "lean/SchemaExport.lean": "51e721b36c2befde9be6c384b96c1248a9a8d677ce592b9653e127e87cd13906",
       "lean/lake-manifest.json": "48acce1c3eeb2ebbc55343d99c685f87c75c1c7aff0074233b976f9b248d503f",
       "lean/lakefile.toml": "55d54a205e96c59a92e1abc56dafa9a2c35c3e4ef3f7b335cb3901311cae458c",

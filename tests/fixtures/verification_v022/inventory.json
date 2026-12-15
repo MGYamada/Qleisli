@@ -2315,7 +2315,7 @@
     {"path":"lean-kernel/QleisliKernel/Uniform.lean","sha256":"644f331214214fa975b16ddb3672759acb5e7c922d4a540bcde8cae2140fa809","group":"hierarchy","surface":null},
     {"path":"lean-kernel/QleisliKernel/WorkLimit.lean","sha256":"d2e27dca03973333a0f880b729e465f406d362bc8a04cb32cd5ada843a929e33","group":"scalar","surface":null},
     {"path":"lean-kernel/Tests.lean","sha256":"7a78cb2241322dd8eba6a7f2a2d725cb47dc01d3d458fb17983519c6a682a665","group":"hierarchy","surface":null},
-    {"path":"lean/Qleisli.lean","sha256":"b1358b8df4c8876682dafebc4304a083be484525b3a007f3bdb97e5991ca5ea7","group":"raw-core","surface":null},
+    {"path":"lean/Qleisli.lean","sha256":"ff73a1fe7969a2ed13fb6b3c7e9dbe24c1d107983d6bc53de5e56625731fbc53","group":"raw-core","surface":null},
     {"path":"lean/Qleisli/CanonicalOpenQasmGates.lean","sha256":"33a87fb22ef4bd251bee119b2b37668997273a2453b8c04b486a7c2819fe3c2a","group":"engineering-openqasm","surface":null},
     {"path":"lean/Qleisli/ControlAccess.lean","sha256":"87308b232bc9fa57e45caa85d1f1e8dde7725a5d387338cec051ca1bc5a70f2a","group":"finite-meaning","surface":null},
     {"path":"lean/Qleisli/EngineeringInstrument.lean","sha256":"1f75498fe668829cde891ae7ce109012fc8f7903c8846e2cfe45e7f8a0223f91","group":"scalar","surface":null},
