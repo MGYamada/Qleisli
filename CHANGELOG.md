@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Replay the textbook QFT with each 0.3.3 package pair. Compare the
+  native requests and all eight outcomes with and without the final
+  axis reversal (#1109).
+
 - Exercise static GMP relinking on all three 0.3.3 hosts with separate
   commit and tree checks. Preserve the fixed 0.3.2 replay (#823, #860).
 

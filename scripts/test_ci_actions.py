@@ -315,12 +315,13 @@ printf 'unreviewed archive' > "$2"
         steps = action('unsigned-package-rehearsal')
         order = ('Verify the Linux archive from its extracted payload offline',
                  'Verify the macOS installer from its extracted payload',
-                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
+                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_packaged_qft.py',
+                 'scripts/check_v032_wide_package.py',
                  'scripts/check_sparse_matrix_cutover.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
-        self.assertEqual(steps.count("--payload \"$work/stage\""), 2)
+        self.assertEqual(steps.count("--payload \"$work/stage\""), 3)
         self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', steps)
         self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc"', steps)
         self.assertIn('--repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"', steps)
@@ -356,7 +357,12 @@ printf 'unreviewed archive' > "$2"
                 (work / 'Cargo.toml').write_text('[package]\nversion = "0.3.3"\n')
                 env = os.environ | dict(REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
                                         LEGACY_KERNEL=str(old), LEGACY_KERNEL_SHA256=reference)
-                subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
+                qft = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True,
+                                     stdout=subprocess.PIPE, text=True)
+                self.assertEqual(qft.stdout.splitlines(),
+                                 ['scripts/check_packaged_qft.py', '--payload', str(work / 'stage'),
+                                  '--cli-sha256', cli, '--kernel-sha256', checker,
+                                  '--evidence', str(evidence / 'book-qft')])
                 scalar = (evidence / 'legacy-compatibility.json').read_text().splitlines()
                 self.assertEqual(scalar, ['scripts/check_v032_wide_package.py', '--payload', str(work / 'stage'),
                                           '--product-version', '0.3.3', '--cli-sha256', cli,
@@ -371,7 +377,8 @@ printf 'unreviewed archive' > "$2"
                 if target.endswith('-apple-darwin'):
                     self.assertEqual(control.read_bytes(), old.read_bytes())
                     old.write_bytes(b'changed')
-                    result = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env)
+                    result = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env,
+                                            stdout=subprocess.PIPE)
                     self.assertNotEqual(result.returncode, 0)
                 else:
                     self.assertFalse(control.exists())
