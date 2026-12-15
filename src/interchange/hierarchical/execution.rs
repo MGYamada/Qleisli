@@ -16,7 +16,10 @@ pub struct ExecutionLimits {
     /// Peak aggregate complex cells owned by execution, including work buffers
     /// and all returned branches. The caller's input slice is excluded.
     pub max_amplitudes: usize,
-    /// Definition visits and coefficient work; repeats spend work per iteration.
+    /// Definition visits and coefficient work. Repeats spend work per iteration.
+    /// Each exact phase request costs one step before dispatch in addition to
+    /// wide adjoint work. Consecutive hits on the last verified rotation
+    /// within one execution issue no request.
     pub max_steps: usize,
 }
 
@@ -46,7 +49,8 @@ pub struct InstrumentBranches {
 pub struct SamplingLimits {
     /// The requested number of shots must be positive and no greater than this.
     pub max_shots: usize,
-    /// Work is shared by all shots, including input/branch normalization.
+    /// Work is shared by all shots, including phase requests and input/branch
+    /// normalization. Each shot starts without a cached phase decision.
     /// Amplitudes include the normalized input, retained shot states, execution
     /// work buffers and one complex-cell allowance per temporary real weight.
     pub execution: ExecutionLimits,
@@ -298,7 +302,9 @@ fn check_exact_phase(work: &mut Work, j: u64, k: usize, inverse: bool) -> Result
     {
         return Ok(());
     }
-    work.charge(2 * wide_adjoint_bits(j, k, inverse))?;
+    // Reserve the request before constructing its wire or contacting Lean.
+    work.charge(1)?;
+    work.charge(product(2, wide_adjoint_bits(j, k, inverse))?)?;
     let scalar_error = |error| match error {
         ScalarError::Capacity => Error::limit("wide execution phase exceeded its capacity"),
         ScalarError::InvalidWire => invalid("wide execution phase failed exact reduction"),
@@ -1124,6 +1130,27 @@ mod tests {
             }
         }
         assert!(work.last_verified_rotation.is_none());
+    }
+
+    #[cfg(qleisli_wide_rinf_gmp)]
+    #[test]
+    fn phase_request_spends_work_before_contacting_the_checker() {
+        let mut work = Work::new(ExecutionLimits {
+            max_steps: 0,
+            ..limits()
+        });
+        work.paradigm = Some(CoefficientParadigm::RInfinity);
+        // There is no checker here. Reaching checker selection would give
+        // a kernel error instead of a budget refusal.
+        assert_eq!(
+            phase_rotation(&mut work, 1, 4, false).unwrap_err().code,
+            "limit"
+        );
+        assert_eq!(work.spent, 0);
+        assert!(work.last_verified_rotation.is_none());
+        work.paradigm = Some(CoefficientParadigm::R3);
+        phase_rotation(&mut work, 1, 3, false).unwrap();
+        assert_eq!(work.spent, 0);
     }
 
     #[cfg(qleisli_wide_rinf_gmp)]

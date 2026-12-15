@@ -363,7 +363,11 @@ canonical encoding. `run_binding` states both charges. The reply fields are
 authority.
 
 The compiler sends tag 3 for each R∞ forward phase and adjoint using the
-checker that accepted the program. v0.3.1 refused every tag-3 request
+checker that accepted the program. Each request spends one execution step
+before dispatch, in addition to any wide adjoint work. Reusing the last
+verified rotation with identical parameters in one execution spends no
+request step. Each fresh shot starts with an empty rotation cache and
+shares the remaining work budget. v0.3.1 refused every tag-3 request
 with `format`, or with `limit` when its original exceeded the work or the
 524,293-byte bound. The new accepted and `limit` outcomes belong to the
 adopted obligation. The ordinary CLI phase checks verify exact tag-3 request

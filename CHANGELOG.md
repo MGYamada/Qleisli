@@ -31,6 +31,8 @@ development milestones from the scope of their evidence.
 - Report the verified sibling checker in paired CLI and Python check
   results. Keep developer selections unpinned and distinguish a matching
   package digest from issuer authentication (#1144).
+- Charge each exact phase request to the hierarchy execution budget before
+  dispatch, including requests in every shot of a sample batch (#1167).
 - Check the primitive catalog and live native dispatch paths (#1151,
   #1193–#1195). Include both manifest names in source fixture checks (#1197).
   Require matching GitHub timestamps for owner decisions (#1152) and fail
