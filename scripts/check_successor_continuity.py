@@ -23,6 +23,10 @@ REVIEW = "tests/fixtures/constitution_v030/initial-guarantees-continuity/Success
 REVIEW_SHA256 = "87f16331294295ebfc2c0a5ada0b0f517d6fe031598cd16c95520ee3283c6e38"
 SUCCESSOR = "lean/Qleisli/HistoricalRawBasisReview.lean"
 REVIEW_ARGV = ["lake", "env", "lean", "-DwarningAsError=true", f"../{REVIEW}"]
+DENOTATION = "lean/Qleisli/HistoricalDenotation.lean"
+DENOTATION_REVIEW = "tests/fixtures/constitution_v030/initial-guarantees-continuity/RecoveredBasisReview.lean"
+DENOTATION_REVIEW_SHA256 = "8b57bbd9d849bb823dad8bf8b27462224a85e044b2b00fa2c69cd8648ab84537"
+DENOTATION_ARGV = [*REVIEW_ARGV[:-1], f"../{DENOTATION_REVIEW}"]
 
 
 def reference(path, data):
@@ -54,9 +58,13 @@ def snapshot(root, base):
     continuity.require(revision["files"].get(SUCCESSOR) == source["sha256"],
                        "successor source is absent from the active closure or stale")
     reviewed = checked_file(root, REVIEW, REVIEW_SHA256)
+    denotation = reference(DENOTATION, read_file(root, DENOTATION))
+    continuity.require(revision["files"].get(DENOTATION) == denotation["sha256"],
+                       "denotation source is absent from the active closure or stale")
+    independent = checked_file(root, DENOTATION_REVIEW, DENOTATION_REVIEW_SHA256)
     return {
         "format": FORMAT,
-        "version": 1,
+        "version": 2,
         "trusted_base": base,
         "guarantee_ids": scopes,
         "ledger": reference(constitution.LEDGER_PATH, ledger_bytes),
@@ -64,12 +72,14 @@ def snapshot(root, base):
         "source_revision_sha256": revision["sha256"],
         "successor": source,
         "typed_review": reference(REVIEW, reviewed),
+        "denotation": denotation,
+        "denotation_review": reference(DENOTATION_REVIEW, independent),
     }
 
 
 def match_record(record, expected):
     exact_keys(record, set(expected), "candidate review record")
-    if type(record["version"]) is not int or record["format"] != FORMAT or record["version"] != 1:
+    if type(record["version"]) is not int or record["format"] != FORMAT or record["version"] != 2:
         raise PacketError("unsupported candidate review record")
     for name, value in expected.items():
         continuity.require(record[name] == value, f"stale or mismatched candidate review field: {name}")
@@ -93,6 +103,7 @@ def qualify(root, *, base_ref, record=None):
     continuity.require(rebuilt["source_revision"] == before["source_revision_sha256"],
                        "source changed during candidate proof build")
     registry.run(REVIEW_ARGV, lean, [])
+    registry.run(DENOTATION_ARGV, lean, [])
     legacy = constitution.check_constitution(root, base_ref=base, verify_lean=True)
     continuity.require(legacy["ledger_sha256"] == before["ledger"]["sha256"]
                        and snapshot(root, base) == before,

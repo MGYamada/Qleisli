@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Compare the recovered historical basis and exact table action with the
+  fixed QLV1 proof. Check both original-root guarantees and reject weaker
+  evidence during qualification. Keep the active continuity replay (#833).
+
 - Independently compare source judgments for a bounded finite-project
   fragment in Lean, including unused declarations, static branches, exact
   port trees and provider bindings. This internal check grants no new
