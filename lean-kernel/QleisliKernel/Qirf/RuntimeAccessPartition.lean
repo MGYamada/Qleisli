@@ -313,7 +313,8 @@ private theorem observationFields_inj {first second : RuntimeInterval.State}
     (same : observationFields first = observationFields second) : first = second := by
   cases first
   cases second
-  simpa [observationFields] using same
+  simpa [observationFields,Raw.Observation.State.classical,
+    Raw.Observation.ClassicalHistory.entries_inj] using same
 
 private def stateFields (state : RuntimeInterval.State) : Nat :=
   state.quantum.live.length+state.quantum.seenTokens.length+state.quantum.seenWires.length+

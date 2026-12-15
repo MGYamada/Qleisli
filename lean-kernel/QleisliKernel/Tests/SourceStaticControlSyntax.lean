@@ -19,7 +19,10 @@ private def read (source : String) := do
 #guard (read "if static n==0{q}else{q}q").toOption.isNone
 #guard (read "if static n==0{q}else{q}").toOption.map (fun checked =>
   (checked.2.parts.condition.map (·.text),checked.2.parts.thenBody.map (·.text),
-    checked.2.parts.elseBody.map (·.text))) = some (["n","=","=","0"],["q"],["q"])
+    checked.2.parts.elseBody.map (·.text))) = some (["n","==","0"],["q"],["q"])
+#guard (read "if static n=/* gap */=0{q}else{q}").toOption.isNone
+#guard (read "if static n! =0{q}else{q}").toOption.isNone
+#guard (read "if static n!=0{q}else{q}").isOk
 
 private def tree := do
   let tokens ← lexLocated "if static n==0{f(q)}else{g(q)}"

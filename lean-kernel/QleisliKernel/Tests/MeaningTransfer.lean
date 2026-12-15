@@ -14,7 +14,7 @@ private def source :=
   "pub unitary fn sign(q:Q<Bit>)->Q<Bit>{phase[1,1](q)} " ++
   "pub unitary fn bits(q:Q<Bits<1>>)->Q<Bits<1>>{q} " ++
   "pub meaning Identity:Bit=reference(keep); " ++
-  "pub meaning BitsIdentity:Bits<1>=reference(bits); " ++
+  "pub meaning BitsIdentity:Bits<1> =reference(bits); " ++
   "pub unitary fn unused[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{q} " ++
   "pub unitary fn wrong_kind[const A:Basis,const U:Op<A,Identity>](q:Q<A>)->Q<A>{q} " ++
   "pub unitary fn sized[const n:Nat,const U:Op<Bits<n>,BitsIdentity>](q:Q<Bits<n>>)->Q<Bits<n>> requires n==1{q} " ++

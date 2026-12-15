@@ -52,13 +52,13 @@ private def parameters (tokens : List String) : Except String (List String) := d
 private structure CompareScan where
   stack : List String := []
   left : List String := []
-  operator : List String := []
+  operator : Option String := none
   right : List String := []
 
 private def predicateToken (s : CompareScan) (token : String) : Except String CompareScan := do
-  if s.stack.isEmpty && ["=","!","<",">"].contains token then
-    if !s.right.isEmpty then throw "multiple helper comparisons"
-    return {s with operator := token :: s.operator}
+  if s.stack.isEmpty && ["==","!=","<","<=",">",">="].contains token then
+    if s.operator.isSome then throw "multiple helper comparisons"
+    return {s with operator := some token}
   let stack ← if token == "(" || token == "[" then
       if s.stack.length ≥ 64 then throw "helper comparison nesting capacity"
       pure ((if token == "(" then ")" else "]") :: s.stack)
@@ -67,16 +67,16 @@ private def predicateToken (s : CompareScan) (token : String) : Except String Co
       if expected != token then throw "mismatched comparison delimiter"
       pure rest
     else pure s.stack
-  return if s.operator.isEmpty then {s with stack,left := token :: s.left}
+  return if s.operator.isNone then {s with stack,left := token :: s.left}
     else {s with stack,right := token :: s.right}
 
 def predicate (tokens : List String) : Except String Predicate := do
   let s ← tokens.foldlM predicateToken {}
   if !s.stack.isEmpty then throw "incomplete helper comparison"
-  let comparison ← match s.operator.reverse with
-    | ["=","="] => pure Comparison.eq | ["!","="] => pure .ne
-    | ["<"] => pure .lt | ["<","="] => pure .le
-    | [">"] => pure .gt | [">","="] => pure .ge
+  let comparison ← match s.operator with
+    | some "==" => pure Comparison.eq | some "!=" => pure .ne
+    | some "<" => pure .lt | some "<=" => pure .le
+    | some ">" => pure .gt | some ">=" => pure .ge
     | _ => throw "invalid helper comparison"
   return ⟨← NaturalSyntax.read s.left.reverse,comparison,← NaturalSyntax.read s.right.reverse⟩
 

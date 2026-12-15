@@ -188,11 +188,11 @@ impl Kernel {
             Mode::Inspect,
             prepared.view(&[]).as_deref(),
         )?;
+        let obligations = validate_leaves(&decoded.value, &response.indices)?;
         let mut budget = Budget::new(DEFAULT_EXACT_WORK);
         let leaves = reconstruct(
             &super::native::Kernel::new(&response.checker, response.context.edition()),
-            &decoded.value,
-            response.indices,
+            obligations,
             &mut budget,
         )?;
         Reconstructed::new(
@@ -536,7 +536,14 @@ impl Kernel {
     }
 }
 
-fn validate_leaves(value: &Value, indices: &[usize]) -> Result<()> {
+// Validate the whole pending report before issuing any finite subrequest.
+// Otherwise a later malformed obligation can be masked by a second exchange.
+struct LeafObligations<'a> {
+    value: &'a Value,
+    indices: &'a [usize],
+}
+
+fn validate_leaves<'a>(value: &'a Value, indices: &'a [usize]) -> Result<LeafObligations<'a>> {
     let proofs = value.field("proofs")?.array()?;
     let mut seen = vec![false; proofs.len()];
     for &index in indices {
@@ -557,30 +564,21 @@ fn validate_leaves(value: &Value, indices: &[usize]) -> Result<()> {
             ));
         }
     }
-    Ok(())
+    Ok(LeafObligations { value, indices })
 }
 
 fn reconstruct(
     kernel: &super::native::Kernel,
-    value: &Value,
-    indices: Vec<usize>,
+    obligations: LeafObligations<'_>,
     budget: &mut Budget,
 ) -> Result<Vec<(usize, CheckedSerializedUnitaryLeaf)>> {
+    let LeafObligations { value, indices } = obligations;
     let proofs = value.field("proofs")?.array()?;
     let definitions = value.field("definitions")?.array()?;
     let meanings = value.field("meanings")?.array()?;
     let mut leaves = Vec::with_capacity(indices.len());
-    let mut seen = vec![false; proofs.len()];
-    for index in indices {
-        let proof = proofs
-            .get(index)
-            .ok_or_else(|| Error::format("runtime returned an invalid proof index"))?;
-        if seen[index] || proof.field("rule")?.field("tag")?.text()? != "finite" {
-            return Err(Error::format(
-                "runtime returned duplicate or non-finite proof index",
-            ));
-        }
-        seen[index] = true;
+    for &index in indices {
+        let proof = &proofs[index];
         let definition = &definitions[bridge::number(proof.field("implementation")?)? as usize];
         let meaning = &meanings[bridge::number(proof.field("meaning")?)? as usize];
         let db = definition.field("body")?;
@@ -597,14 +595,6 @@ fn reconstruct(
         let checked =
             check_serialized_with_kernel(kernel, program, &boundary, description, budget)?;
         leaves.push((index, checked));
-    }
-    // Every proof is checked by the pure pass, not just the root chain.
-    for (index, proof) in proofs.iter().enumerate() {
-        if proof.field("rule")?.field("tag")?.text()? == "finite" && !seen[index] {
-            return Err(Error::format(
-                "runtime omitted a finite reconstruction obligation",
-            ));
-        }
     }
     Ok(leaves)
 }
@@ -646,13 +636,7 @@ impl Kernel {
             mode,
             prepared.view(&[]).as_deref(),
         )?;
-        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
-        let leaves = reconstruct(
-            &super::native::Kernel::new(&response.checker, response.context.edition()),
-            &decoded.actual,
-            response.indices,
-            &mut budget,
-        )?;
+        let obligations = validate_leaves(&decoded.actual, &response.indices)?;
         if let Some(width) = decoded.fourier_width {
             validate_hadamards(&decoded.actual, width, response.pairs)?;
         } else {
@@ -663,6 +647,12 @@ impl Kernel {
                 response.pairs,
             )?;
         }
+        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+        let leaves = reconstruct(
+            &super::native::Kernel::new(&response.checker, response.context.edition()),
+            obligations,
+            &mut budget,
+        )?;
         Ok(CheckedRequest {
             reconstruction: Reconstructed::new(
                 prepared,
@@ -753,18 +743,18 @@ impl Kernel {
             Mode::Instrument,
             prepared.view(&[]).as_deref(),
         )?;
-        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
-        let leaves = reconstruct(
-            &super::native::Kernel::new(&response.checker, response.context.edition()),
-            &decoded.pure.actual,
-            response.indices,
-            &mut budget,
-        )?;
+        let obligations = validate_leaves(&decoded.pure.actual, &response.indices)?;
         validate_pairs(
             &decoded.pure.actual,
             &decoded.pure.request,
             &decoded.pure.pairs,
             response.pairs,
+        )?;
+        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+        let leaves = reconstruct(
+            &super::native::Kernel::new(&response.checker, response.context.edition()),
+            obligations,
+            &mut budget,
         )?;
         Ok(CheckedInstrument {
             reconstruction: Reconstructed::new(
@@ -802,13 +792,7 @@ impl Kernel {
             Mode::QpeInstrument,
             prepared.view(&[]).as_deref(),
         )?;
-        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
-        let leaves = reconstruct(
-            &super::native::Kernel::new(&response.checker, response.context.edition()),
-            &decoded.provider.actual,
-            response.indices,
-            &mut budget,
-        )?;
+        let obligations = validate_leaves(&decoded.provider.actual, &response.indices)?;
         validate_pairs(
             &decoded.provider.actual,
             &decoded.provider.request,
@@ -824,6 +808,12 @@ impl Kernel {
         for index in response.hadamards {
             validate_hadamards(&decoded.provider.actual, 1, vec![index])?;
         }
+        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+        let leaves = reconstruct(
+            &super::native::Kernel::new(&response.checker, response.context.edition()),
+            obligations,
+            &mut budget,
+        )?;
         Ok(CheckedQpeInstrument {
             instrument: CheckedInstrument {
                 reconstruction: Reconstructed::new(

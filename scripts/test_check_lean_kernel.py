@@ -249,6 +249,48 @@ def apostrophe' := true
         self.assertTrue(source_errors('def text := s!"{by sorry}"'))
         self.assertEqual(source_errors('def text := s!"result {1 + 2}"'), [])
 
+    def test_escaped_names_keep_policy_checks_and_locations(self):
+        for part in ['«q"»', '«a--»', '«/-»', '«p.quoted»']:
+            with self.subTest(part=part):
+                declaration = f'def {part} : Nat := 0\n'
+                self.assertEqual(source_errors(declaration), [])
+                self.assertEqual(source_errors(declaration + 'run_cmd ignored\n' + declaration), [
+                    'line 2: forbidden executable-source token run_cmd',
+                ])
+        for option in ['debug.skipKernelTC', '«debug».skipKernelTC',
+                       'debug.«skipKernelTC»', '«debug».«skipKernelTC»', '«debug».other']:
+            with self.subTest(option=option):
+                self.assertEqual(source_errors(f'\nset_option {option} true in\n#check Nat'), [
+                    'line 2: forbidden executable-source token ' + option.replace('«', '').replace('»', ''),
+                ])
+        self.assertEqual(source_errors('set_option pp.«universes» true'), [])
+
+    def test_syntax_constructor_is_data_but_a_command_is_forbidden(self):
+        definition = 'inductive Error where\n  | syntax\n  | other\ndef invalid : Error := .syntax\n'
+        self.assertEqual(source_errors(definition), [])
+        for command in ['syntax "item" : command', 'local syntax (name := item) "item" : term',
+                        'scoped syntax\n  "item" : term']:
+            with self.subTest(command=command):
+                self.assertTrue(source_errors(definition + command))
+
+    def test_elaborator_hooks_are_forbidden_in_runtime_and_transport(self):
+        for snippet in [
+            'by_elab', 'run_tac', 'syntax "unused" : command',
+            '@[command_elab ignored]', '@[term_elab ignored]', '@[tactic ignored]',
+            'attribute [«command_elab» ignored] exampleName', '@[builtin_term_elab ignored]',
+            '@[export ignored]', 'Lean.addDecl', 'sorryAx', 'Lean.ofReduceBool', 'Lean.trustCompiler',
+            'decide (config := {native := true})',
+        ]:
+            with self.subTest(snippet=snippet):
+                self.assertTrue(source_errors(snippet))
+                self.assertEqual(source_errors(f'-- {snippet}\n/- {snippet} -/'), [])
+                for module in ('QleisliKernel/Check.lean', 'Protocol.lean', 'Main.lean'):
+                    original = (self.root / 'lean-kernel' / module).read_text()
+                    self.write(module, original + snippet + '\n')
+                    self.assertTrue(any(module in error for error in self.errors()))
+                    self.write(module, original)
+        self.assertEqual(source_errors('export A (b)\nexample : True := by decide +kernel'), [])
+
     def test_primed_identifier_does_not_start_a_character_literal(self):
         source = '''def keep (n : Nat) (_ : Char) : Nat := n
 def n' : Nat := 0

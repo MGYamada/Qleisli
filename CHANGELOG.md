@@ -6,15 +6,42 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Limit the Linux QIR reader child to 512 MiB of address space or the lower
+  inherited limit before loading PyQIR. Document when the existing module
+  checks apply on all platforms (#1172).
+
+- Index classical IDs and buffer observation events in the ordinary Raw
+  checker. Preserve lexical scope, global freshness, event order and the
+  existing work limits for classical instruction chains (#1164).
 - Bound memory when decoding function evidence. Charge empty circuits before
   allocating their results and share source rows across receipt keys
   (#1147, #1148). Check protected bit indices before shifting and retain
   the selected checker when explaining a contract refusal (#1168, #1169).
+- Show the command, exit status, output and errors of failed Bernstein–Vazirani
+  and workspace export CLI probes. Make both phase-test inputs explicit and keep the
+  evidence limit test free of Rust 1.85 lint warnings. Match the local
+  compiler build to the nested VM22 test profile so the source checks
+  retain the same binary throughout (#1122).
 - Add standalone `qleisli --version` (#1145). Keep selected-entry context
   on a separate diagnostic line and document the corresponding JSON notes
   (#1170, #1171). Report live qubits at the failing step, provider types
   and the selected-entry producer budget (#1201, #1203, #1204).
   Clarify how pure execution uses the compared hierarchy plan (#1224).
+- Bound coordinate storage before native verification and reject deep
+  manifest trees before parsing (#752, #1174). Isolate the checker process
+  and distinguish a bad reply from a refusal (#758, #1206). Check the
+  entire hierarchy response before requesting any finite leaf.
+- Emit an exact swap for a three-bit reversal, bound generated OpenQASM
+  with the import scanner, and document the order of diagonal merging and
+  target simplification (#1202, #1143, #1173).
+- Expand decreasing direct Nat self-calls in ordinary quantum bodies
+  without a separate recursion depth limit. Point to the outer source
+  call when expansion exhausts a budget (#1200).
+- Report the verified sibling checker in paired CLI and Python check
+  results. Keep developer selections unpinned and distinguish a matching
+  package digest from issuer authentication (#1144).
+- Charge each exact phase request to the hierarchy execution budget before
+  dispatch, including requests in every shot of a sample batch (#1167).
 - Check the primitive catalog and live native dispatch paths (#1151,
   #1193–#1195). Include both manifest names in source fixture checks (#1197).
   Require matching GitHub timestamps for owner decisions (#1152) and fail
@@ -22,6 +49,14 @@ development milestones from the scope of their evidence.
   Correct the Lean replay label and the CI descriptions of archives, native
   comparisons, evaluator tests and historical editions (#1176, #1177,
   #1189, #1190, #1198).
+- Reject empty Rust test selections, run the structural phase test in the
+  GMP-free tooling build and check field privacy with complete struct updates
+  (#1178, #1179, #1180).
+- Check each VM29 path's proof scope and gaps, group and boundary
+  statuses and blockers, and the overall classification scope against
+  separate review records (#1196). Include explicit Rust trait impl headers,
+  public fields, re-exports, qualified functions, statics and constants in
+  inventory surface reviews (#1199).
 - Check retained Pages manifests against registered digests and require
   an approved GMP review after digest refreshes. Build GMP and the paired
   tools with explicit inputs. Compare the locked dependency graphs in CI
@@ -31,6 +66,9 @@ development milestones from the scope of their evidence.
 - Extend the Intermediate lessons from Shor to amplitude estimation.
   Vary phase precision, trace two Grover steps, count marked pairs and
   check two estimated probabilities against direct measurements.
+
+- Update the roadmap from v0.4.0 through v1 and separate later research
+  from the implementation and verification milestones (#936).
 
 - Build up to Shor's algorithm in the book (#1109). Three Beginner
   lessons introduce register access, static loops and phase rotations.
@@ -51,6 +89,17 @@ development milestones from the scope of their evidence.
 - Check quoted imports and keep the Lean source audit aligned across
   primed identifiers, raw strings and interpolated expressions
   (#1149, #1150).
+- Check escaped Lean options and reject elaborator hooks in the native
+  package. Require fresh replay of the checker and its entry point before
+  a bundle or paired build can issue evidence (#753).
+- Audit compiled QPTL application declarations and their transitive
+  axioms. Verify module coverage and reject a private axiom in an
+  isolated test (#1191).
+- Validate source indices before writing the usage map (#1155). Require
+  a basis event in the emitted body for the standalone basis scope (#1154).
+  Check whole-owner access effects, exponent grouping, the isometry spelling,
+  adjacent marks, Unicode comments and every nested power count when
+  replaying original source (#1156–#1161).
 - Update `serde`, `serde_core` and `serde_derive` from the yanked 1.0.229 to
   1.0.230 in the root and `research/rinf-scalar-gmp` lockfiles. No other
   dependency changes. `rustix` stays at 1.1.3, pinned with the qlirgo

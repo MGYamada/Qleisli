@@ -171,7 +171,7 @@ their locked dependencies. Run host-specific validation on each target host.
 
 | Mode | Work |
 | --- | --- |
-| `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, check QPTL and applications |
+| `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, audit QPTL and its application modules with private-axiom regressions |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
 | `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2. The v0.3.1 path uses the compiler package and source archive. |
@@ -215,6 +215,20 @@ The shared Rust and MSRV test commands run through `scripts/run_kernel_tests.py`
 which requires an executable selection and rejects conditional native skips or
 an empty test run. Dedicated generated-fixture/Python-oracle tests and deferred
 stress tests retain their separate schedules and explicit ignore reasons.
+
+Every name-filtered Rust invocation must also report a positive libtest pass
+count. The macOS source filter uses `scripts/run_selected_tests.py`. Dedicated
+Fourier, instrument, sized and decoder schedules check their own captured
+output. Native comparisons check each direct Cargo test separately and
+require its count in the command record. A successful exit, ignored tests or
+a previous command's output cannot satisfy an empty selection.
+
+The local `rust` stage of `full` runs `scripts/check_tooling_phase.py` on a
+fresh copy of the exact commit's GMP-free support crate. Cargo selects the
+library harness explicitly and runs the support-only structural phase test
+by its full name. Repository fixtures are available only for that temporary
+build. Published source contents and the root compiler's GMP selection do
+not change.
 
 PRs with **100,000 or more added plus deleted text lines** are forbidden. The
 human-authorized exception is only the existing `MGYamada/Qleisli#307`; it does
@@ -398,10 +412,22 @@ source rows on one line and sorted by path, and both inventory `pinned_files`
 tables sorted by key. Readers refuse any other bytes, more than 16 MiB, links
 and retired `.json.gz`/`.json.xz` siblings; `python3 scripts/current_metadata.py
 --write` rewrites a hand edit canonically. Inventory re-pins of rows at least
-one line apart merge in Git. Each coverage row binds only the public structure
-it reviews (`check_production_coverage.py --rebind ROW`), so an implementation
-edit changes no coverage row, and two changes conflict there only when both
-change the structure of the same row.
+one line apart merge in Git. Each VM29 surface binding covers one group or
+boundary (`check_production_coverage.py --rebind ROW`). Claim review is
+separate from structural review.
+
+For Rust files with an inventoried public function, the group binds named
+public declarations, signatures including `const`, `async`, `unsafe` and
+`extern` qualifiers, explicit trait impl headers, public named and tuple
+fields on public structs and unions, `pub use` trees, public static and
+constant signatures, and the existing `MAX_` and `DEFAULT_` capacity records.
+The scanner records written syntax without resolving imports, evaluating
+configuration or expanding macros. It masks comments and literals, including
+ABI string contents. VM22 alone pins changes confined to function bodies,
+other initializers, restricted fields, attributes and details outside that
+syntax in these files. Constructor and capacity records still apply.
+Files without an inventoried public function also bind their entire source
+digest in VM29.
 Only these two views are text: the other compressed fixtures stay compressed
 under the fixture budget.
 Immutable-Git reference inspection reads the exact selected blob. It refuses
@@ -538,9 +564,13 @@ Expanding a complete symbolic checker for each example is not needed to prove
 those general properties; compiled comparison success is not a kernel proof or
 source/runtime preservation claim.
 
-Full local bundle validation uses a fresh copy, audits every native declaration,
-runs relocated acceptance and rejection tests and freshly replays both roots.
-The manifest records source and file hashes and per-command times.
+Every native bundle lane uses a fresh copy, audits the compiled declarations
+and runs `leanchecker --fresh` on both `QleisliKernel` and `Main` before
+the relocated acceptance and rejection tests. The manifest records the lane,
+source and file hashes, replay results and per-command times. Only the full
+lane qualifies for release archiving. The paired build and GMP relinking
+exercise run the same two replays in the toolchain used to build the checker.
+The unlinked CI compilation job issues no checker or package receipt.
 
 ## Local MSRV tool selection
 
@@ -972,8 +1002,12 @@ commands after a failure. Versions are checked before and after execution;
 missing or mismatched tools fail before checks are run. Build preparation can
 replace its declared native checker, whose bytes are bound before its consumers.
 The common runner retains the native runner's bounded Cargo settings, omits
-ambient compiler overrides, and records the selected environment. A local
-`CARGO_TARGET_DIR` may select a separate build directory for each toolchain.
+ambient compiler overrides, and records the selected environment. The local
+Rust stage builds the source-check CLI with the same debug and incremental
+settings. The nested VM22 integration test can otherwise replace the selected
+binary at `target/debug/qleisli`. The final compiler digest must still match.
+A local `CARGO_TARGET_DIR` may select a separate build directory for each
+toolchain.
 Source checks accept a development working tree and reject changes during the
 run. Their reports are diagnostic evidence, not release receipts.
 Both source checks and native comparisons use `ci_runtime.py` for their fixed

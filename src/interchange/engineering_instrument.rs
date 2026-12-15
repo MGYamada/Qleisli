@@ -131,8 +131,8 @@ struct Decision {
 /// ```
 /// ```compile_fail
 /// use qleisli::interchange::engineering_instrument::EngineeringInstrumentReport;
-/// fn deserialize_success() -> EngineeringInstrumentReport {
-///     EngineeringInstrumentReport { exact_work: 0 }
+/// fn rewrite_work(original: EngineeringInstrumentReport) -> EngineeringInstrumentReport {
+///     EngineeringInstrumentReport { exact_work: 0, ..original }
 /// }
 /// ```
 #[derive(Debug)]

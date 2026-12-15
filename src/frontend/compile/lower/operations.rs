@@ -372,6 +372,45 @@ impl Lowerer<'_, '_> {
         instance: Arc<super::super::instances::ClosedInstance>,
         replay_mixed_control: bool,
     ) -> Result<Value, CompileError> {
+        let result = (|| {
+            let (frame, previous) = self.enter_call_instance(
+                key,
+                site,
+                instance,
+                replay_mixed_control,
+                Expansion::Ordinary,
+            )?;
+            let result = self.call_user(key, args, site);
+            self.bindings = previous;
+            self.compiler.leave_instance(frame);
+            let value = result?;
+            self.compiler.drain_decreasing_calls()?;
+            Ok::<_, CompileError>(value)
+        })();
+        if matches!(&result, Err(error) if error.code == ErrorCode::Limit)
+            && self.compiler.has_direct_recursion(*key)
+        {
+            if let Some(site) = site {
+                self.compiler.record_expansion_site(site.module, site.span);
+            }
+        }
+        result
+    }
+
+    pub(super) fn enter_call_instance(
+        &mut self,
+        key: &Key,
+        site: Option<CallSite<'_>>,
+        instance: Arc<ClosedInstance>,
+        replay_mixed_control: bool,
+        expansion: Expansion,
+    ) -> Result<
+        (
+            super::super::instances::Frame,
+            super::super::operations::Bindings,
+        ),
+        CompileError,
+    > {
         let own_module = self
             .compiler
             .dormant_module(*key, self.compiler.declarations[key].span)?;
@@ -389,13 +428,13 @@ impl Lowerer<'_, '_> {
             module,
             span,
             replay_mixed_control,
+            expansion,
         )?;
         let bindings = instance.operations.clone();
-        let frame = self.compiler.enter_instance(instance, module, span)?;
+        let frame = self
+            .compiler
+            .enter_instance_for(instance, module, span, expansion)?;
         let previous = std::mem::replace(&mut self.bindings, bindings);
-        let result = self.call_user(key, args, site);
-        self.bindings = previous;
-        self.compiler.leave_instance(frame);
-        result
+        Ok((frame, previous))
     }
 }

@@ -512,6 +512,7 @@ each manifest, one to each source file and one to the project as a whole.
 | Limit | Value | Scope |
 | --- | --- | --- |
 | Manifest | 65,536 bytes | Each manifest under either supported name |
+| Manifest nesting | 64 levels | Each assignment, including unknown keys, under either supported name |
 | Source file | 1,048,576 bytes, or the value of `--source-bytes=N` | Each source file |
 | Project aggregate | 16,777,216 bytes, or the value of `--project-bytes=N` | The source text and the retained manifest text of one project |
 
@@ -526,6 +527,10 @@ Rules:
   input data, because its manifests count too.
 - The explicit Legacy loader, which `--legacy-source-limits` selects, is
   outside the aggregate byte limit.
+- Before parsing TOML, both loaders count one level for each component of
+  the current table header, each implicit table formed by a dotted key and
+  each enclosing array or inline table. Sibling entries have separate paths.
+  Punctuation in quoted strings, quoted keys and comments adds no levels.
 - The loader rejects a manifest over its limit with the code `project`. It
   rejects a source file over its limit, or a project over the aggregate
   limit, with the code `limit`.

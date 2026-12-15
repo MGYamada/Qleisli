@@ -666,6 +666,7 @@ fn isometry_cli_incompatible_native_version_never_falls_back() {
     use std::os::unix::fs::PermissionsExt;
     let files = SourceRoot::new("");
     let wrapper = files.0.join("wrong-version-kernel");
+    std::os::unix::fs::symlink(kernel(), files.0.join("real-kernel")).unwrap();
     // Probe the real checker's product guard and return its observed rejection
     // with the original request identity so it reaches the CLI version diagnostic.
     std::fs::write(
@@ -682,7 +683,8 @@ version_size, = struct.unpack_from("<I", request, 8)
 other_version = b"0.0.0"
 incompatible = (request[:8] + struct.pack("<I", len(other_version))
                 + request[12:16] + other_version + request[16 + version_size:])
-result = subprocess.run([os.environ["QLEISLI_TEST_KERNEL"], *sys.argv[1:]],
+kernel = os.path.join(os.path.dirname(__file__), "real-kernel")
+result = subprocess.run([kernel, *sys.argv[1:]],
                         input=incompatible, capture_output=True)
 assert result.returncode == 1
 assert result.stdout.splitlines() == [
@@ -699,7 +701,6 @@ sys.exit(result.returncode)
         for json in [false, true] {
             let output = selected(action, "unit-phase", json)
                 .arg(format!("--lean-kernel={}", wrapper.display()))
-                .env("QLEISLI_TEST_KERNEL", kernel())
                 .output()
                 .unwrap();
             let text = result(output, action, json, false);

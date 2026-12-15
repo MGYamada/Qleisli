@@ -56,16 +56,13 @@ private def count (sources : Sources) (caller : String) (entries : List NaturalH
     (environment : LexicalNatural.Environment entries) (scope : List String)
     (validate : Semantics.SourceNatural.Expr → WorkM Unit)
     (tokens : List LocatedToken) : WorkM Nat := do
-  if (tokens.take 2).map (·.text) == ["2","^"] then
-    let expression ← adapt (StaticBindings.natural (tokens.drop 2))
-    validate expression.expression
-    let exponent ← LexicalNatural.read sources caller entries environment scope expression.expression
-    guard (exponent.result.value ≤ 31) .limit
-    pure (2^exponent.result.value)
-  else
-    let expression ← adapt (StaticBindings.natural tokens)
-    validate expression.expression
-    pure (← LexicalNatural.read sources caller entries environment scope expression.expression).result.value
+  let (powerTwo,expression) ← adapt (NaturalSyntax.repetitionCount (tokens.map (·.text)))
+  validate expression
+  let value := (← LexicalNatural.read sources caller entries environment scope expression).result.value
+  if powerTwo then guard (value ≤ 31) .limit
+  let copies := if powerTwo then 2^value else value
+  guard (copies ≤ 4096) .limit
+  pure copies
 
 def countValue {sources caller callerName original}
     (instantiation : @StaticInstantiation.Checked sources caller callerName original)
@@ -77,9 +74,8 @@ def countValue {sources caller callerName original}
 
 def countRows (sources : Sources) (caller : String) (entries : List NaturalHelpers.Entry)
     (scope : List String) (tokens : List LocatedToken) : WorkM (List (String × String)) := do
-  let texts := if (tokens.take 2).map (·.text) == ["2","^"] then tokens.drop 2 else tokens
-  let expression ← adapt (StaticBindings.natural texts)
-  NaturalRows.expression sources caller entries scope expression.expression
+  let (_,expression) ← adapt (NaturalSyntax.repetitionCount (tokens.map (·.text)))
+  NaturalRows.expression sources caller entries scope expression
 
 structure Count {sources caller callerName original}
     (instantiation : @StaticInstantiation.Checked sources caller callerName original)

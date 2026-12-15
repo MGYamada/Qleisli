@@ -158,7 +158,8 @@ pub struct Diagnostic {
     pub boundary: Option<DiagnosticBoundary>,
 }
 
-/// A project diagnostic with the source location of an associated declaration.
+/// A project diagnostic with a related declaration (public effect) or the
+/// outer call that started recursive expansion (limit).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DiagnosticWithRelated {
     pub diagnostic: Diagnostic,

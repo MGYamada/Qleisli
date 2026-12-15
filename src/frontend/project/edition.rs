@@ -44,6 +44,7 @@ pub(super) struct CapturedManifest {
 }
 
 const MAX_MANIFEST_BYTES: u64 = 65_536;
+const MAX_MANIFEST_NESTING: usize = 64;
 const EDITION_SELECTION: &str = "The edition selects the constitutional regime independently of \
     the compiler release and source grammar.";
 
@@ -219,6 +220,89 @@ fn check_bundled_manifest(path: &Path, source: &str) -> Result<(), LoadFailure> 
     Ok(())
 }
 
+// The TOML parser limits each dotted key and the inline syntax separately.
+// Their combination can still create thousands of implicit tables, including
+// in a partial tree dropped on a parse error. Check the active path first.
+fn excessive_nesting(source: &str) -> Option<usize> {
+    let bytes = source.as_bytes();
+    let mut containers = Vec::new();
+    let (mut header, mut depth, mut dots) = (0, 0, 0);
+    let mut assignment = false;
+    let mut i = 0;
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
+            b'#' => {
+                while bytes.get(i).is_some_and(|&b| b != b'\n') {
+                    i += 1;
+                }
+                continue;
+            }
+            b'"' | b'\'' => {
+                i = after_quoted(bytes, i);
+                continue;
+            }
+            b'.' => dots += 1,
+            // Each absolute table header replaces the previous prefix.
+            b'[' if !assignment => (),
+            b']' if !assignment => {
+                header = dots + 1;
+                depth = header;
+            }
+            b'=' => {
+                assignment = true;
+                depth += dots;
+                dots = 0;
+            }
+            b'[' | b'{' => {
+                depth += 1;
+                containers.push(depth);
+            }
+            b']' | b'}' | b',' => {
+                if byte != b',' {
+                    containers.pop();
+                }
+                depth = containers.last().copied().unwrap_or(header);
+                dots = 0;
+            }
+            b'\n' if containers.is_empty() => {
+                assignment = false;
+                depth = header;
+                dots = 0;
+            }
+            _ => (),
+        }
+        if depth > MAX_MANIFEST_NESTING {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+// Ignore punctuation inside basic and literal strings, including multiline
+// terminators with one or two extra quotes. TOML still decides syntax validity.
+fn after_quoted(bytes: &[u8], start: usize) -> usize {
+    let quote = bytes[start];
+    let multiline = bytes[start..].starts_with(&[quote; 3]);
+    let mut i = start + if multiline { 3 } else { 1 };
+    while let Some(&byte) = bytes.get(i) {
+        if byte == b'\\' && quote == b'"' {
+            i += 2;
+        } else if byte == quote {
+            let first = i;
+            while bytes.get(i) == Some(&quote) {
+                i += 1;
+            }
+            if !multiline || i - first >= 3 {
+                break;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    i
+}
+
 fn parse_manifest(path: &Path, source: &str) -> Result<(toml::Table, Edition), LoadFailure> {
     #[cfg(test)]
     PARSES.with(|count| count.set(count.get() + 1));
@@ -238,6 +322,18 @@ fn parse_manifest(path: &Path, source: &str) -> Result<(toml::Table, Edition), L
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or(CANONICAL);
+    if let Some(start) = excessive_nesting(source) {
+        return Err(located_error(
+            path,
+            source,
+            Span {
+                start,
+                end: start + 1,
+            },
+            "project",
+            format!("{name} exceeds the manifest nesting limit of {MAX_MANIFEST_NESTING}"),
+        ));
+    }
     let manifest = source.parse::<toml::Table>().map_err(|failure| {
         let range = failure.span().unwrap_or(0..source.len());
         located_error(
@@ -278,6 +374,39 @@ fn parse_manifest(path: &Path, source: &str) -> Result<(toml::Table, Edition), L
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_depth_counts_only_active_unquoted_keys_and_containers() {
+        let punctuation = ".{[".repeat(100);
+        let source = format!(
+            r#"schema-version=2
+# {punctuation}
+"{punctuation}" = "escaped \" {punctuation}"
+literal = '{punctuation}'
+multi = """a "" {punctuation}
+b""""
+other = '''a '' {punctuation}
+b'''''
+array = [1.5, # {punctuation}
+    {{a.b=1}}, {{a.b=2}}]
+[qrate]
+edition="2026"
+"#
+        );
+        check_manifest(Path::new(CANONICAL), &source).unwrap_or_else(|e| panic!("{}", e.error));
+
+        let key = "k.".repeat(MAX_MANIFEST_NESTING - 3);
+        let accepted = format!("[[a]]\nx = [{{{key}a=1,{key}b=2}}]\n");
+        assert_eq!(excessive_nesting(&accepted), None);
+        for source in [
+            accepted.replace("[[a]]", "[[a.b]]"),
+            accepted.replace("x =", "x.y ="),
+            accepted.replace("a=1", "a=[1]"),
+            accepted.replace("b=2", "b={c=2}"),
+        ] {
+            assert!(excessive_nesting(&source).is_some());
+        }
+    }
 
     #[test]
     fn retained_manifest_accounting_checks_capacity_and_overflow_before_commit() {

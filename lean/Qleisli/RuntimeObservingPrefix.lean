@@ -100,12 +100,12 @@ private theorem step_reference (dependencies : List Dependency)
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨result,_,body,h⟩ := bind_success _ _ _ _ _ h
-  obtain ⟨_,_,valid,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   have same := (pure_success _ _ _ _ h).1
   subst next
-  have history := (guard_success _ _ _ _ valid).1
-  simp only [Bool.and_eq_true,Raw.Observation.history_eq,List.all_eq_true,List.contains_iff_mem] at history
-  refine ⟨history.2.2,?_⟩
+  have keeps : Raw.Observation.KeepsClassical recurse :=
+    fun _ _ _ _ _ checked => (sound _ _ _ _ _ checked).1
+  refine ⟨Raw.Observation.checkAction_keeps _ _ keeps _ _ _ _ _ body,?_⟩
   cases op with
   | pure operation =>
     obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ body
@@ -323,12 +323,13 @@ theorem verify_reference_with_writes (dependencies : List Dependency) (program :
     (ok : (Raw.Observation.verify dependencies program).run work = (.ok checked,left)) :
     (∀ id ∈ program.classicalInputs, Issued checked.state id) ∧
     WritesWithin checked.prepared.events (Issued checked.state) := by
+  have literal := (Raw.Observation.verify_conditions _ _ _ _ _ ok).2.2
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨quantum,_,opened,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨initial,_,inputRead,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨state,_,walked,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
-  obtain ⟨prepared,_,preparedRead,rest⟩ := bind_success _ _ _ _ _ rest
+  obtain ⟨prepared,_,_,rest⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨_,_,_,rest⟩ := bind_success _ _ _ _ _ rest
   have same := (pure_success _ _ _ _ rest).1
   subst checked
@@ -342,13 +343,7 @@ theorem verify_reference_with_writes (dependencies : List Dependency) (program :
     simp only [List.nil_append] at reference
     exact reference
   rw [start] at original
-  have literal : Semantics.Observation.read program = some prepared := by
-    have read := (lift_success _ _ _ _ preparedRead).1
-    cases result : Semantics.Observation.read program with
-    | none => simp [readOption,result] at read
-    | some actual =>
-      simp only [readOption,result,Except.ok.injEq] at read
-      exact congrArg some read
+  change Semantics.Observation.read program = some prepared at literal
   let finish : Semantics.Raw.Event := .reorder state.quantum.reference.frame.length
     (Semantics.RawTrace.axes state.quantum.reference (program.outputs.flatMap fun token =>
       ((state.quantum.reference.live.find? (fun port => port.token == token)).map (·.wires)).getD []))

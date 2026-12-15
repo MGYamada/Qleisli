@@ -128,7 +128,7 @@ fn openqasm_with_resources(
     let (circuit, alignment) =
         profile::extract_with_alignment(program, Some(&intervals), &mut failed_steps)
             .map_err(|error| export_diagnostic(program, error, failed_steps))?;
-    let text = openqasm::write(&circuit);
+    let text = openqasm::write(&circuit).map_err(locate)?;
     let resources = placement::checked_resources(program, text.as_bytes(), &alignment, &intervals)?;
     Ok((text, resources))
 }
@@ -145,7 +145,7 @@ fn openqasm_text(
     failed_steps: &mut Option<std::ops::Range<usize>>,
 ) -> Result<String, InteropError> {
     profile::check_openqasm_result(program)?;
-    Ok(openqasm::write(&profile::extract(program, failed_steps)?))
+    openqasm::write(&profile::extract(program, failed_steps)?)
 }
 
 /// Export QIR 2.0 Base Profile text with the explicit QIS in the connection spec.

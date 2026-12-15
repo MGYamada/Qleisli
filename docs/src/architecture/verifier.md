@@ -66,7 +66,7 @@ The report states three limits of a decision.
 
 | Report line | The limit |
 | --- | --- |
-| `checker identity: unpinned` | The host ran the executable you selected. It did not compare that file with a known build. |
+| `checker identity` | `unpinned` gives no package byte check. With `package-bound-sha256-v1`, the bundled checker matched the size and SHA-256 embedded in the CLI. Neither value authenticates the issuer. |
 | `entry request checked: false` | The verifier checked `main` without a separate request. The decision covers the checks on the `native checks` line. It establishes no independently requested property of `main`. |
 | `source preservation: not proved` | The decision covers the IR. No proof connects that IR to the source text. |
 

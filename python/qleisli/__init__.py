@@ -79,7 +79,8 @@ def _validate_result(action, result, shots, seed):
     elif action == "check":
         flags = ("request_checked", "ordinary_result_checked", "runtime_result_checked")
         if (not isinstance(result["checker_path"], str) or not result["checker_path"]
-                or result["checker_identity"] != "unpinned" or result["source_preservation_verified"] is not False
+                or result["checker_identity"] not in ("unpinned", "package-bound-sha256-v1")
+                or result["source_preservation_verified"] is not False
                 or any(type(result[key]) is not bool for key in flags)
                 or ("source_body_scope" in result and not isinstance(result["source_body_scope"], str))):
             raise ValueError("invalid checker report")

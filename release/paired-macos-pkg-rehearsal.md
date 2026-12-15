@@ -358,7 +358,12 @@ clean state before recording the receipt. It extracts the checker,
 `Audit.lean`, the imported source fixture and the compiler from that commit.
 The checker builds in fresh staging without the checkout's Lake cache,
 using a disposable copy of the Lean toolchain in which only `lib/libgmp.a`
-is replaced. The runner's own toolchain stays unchanged.
+is replaced. The runner's own toolchain stays unchanged. The builder
+checks the staged sources, audits the compiled declarations and replays
+`QleisliKernel` and `Main` with `leanchecker --fresh` from the same copy.
+Inspect `lean-audit.log`, `lean-replay-QleisliKernel.log` and
+`lean-replay-Main.log` in the evidence directory. A failure stops the
+build before it issues a receipt.
 
 Both `pair` and the signed-checker `cli` command refuse compiler, wrapper,
 flag and linker overrides listed in `REFUSED` and `REFUSED_PATTERN`,

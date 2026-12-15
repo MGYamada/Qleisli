@@ -19,6 +19,7 @@ mod places;
 mod primitives;
 mod quantum_match;
 mod record;
+mod recursive;
 mod runtime;
 mod runtime_transforms;
 mod scope;
@@ -32,7 +33,7 @@ use crate::frontend::diagnostic::static_operand_mismatch;
 use value::{Binding, Env, Register, Slot, Value, env_size};
 
 use super::*;
-use crate::frontend::compile::instances::ClosedInstance;
+use crate::frontend::compile::instances::{ClosedInstance, Expansion};
 use crate::frontend::core::PrimitiveId;
 use crate::frontend::pattern::{self, BindingContext};
 use crate::frontend::raw_state::RawState;
@@ -98,6 +99,44 @@ fn verification_error(
     failure: crate::interchange::Error,
     limit: bool,
 ) -> CompileError {
+    verification_error_in_segment(compiler, sources, 0, module, span, failure, limit)
+}
+
+// The independent root starts at operation zero. Only the leading operation
+// index moves when that root is a subcall of a larger Raw program.
+fn operation_source<'s>(
+    sources: &'s OperationSources,
+    pointer: &str,
+    first: usize,
+) -> Option<&'s OperationSource> {
+    if first != 0 && !pointer.starts_with("/operations/") {
+        return None;
+    }
+    let mut path: Vec<usize> = pointer
+        .split('/')
+        .skip(2)
+        .filter_map(|part| match part {
+            "then_ops" => Some(0),
+            "else_ops" => Some(1),
+            _ => part.parse().ok(),
+        })
+        .collect();
+    let index = path.first_mut()?;
+    *index = index.checked_add(first)?;
+    (1..=path.len())
+        .rev()
+        .find_map(|length| sources.get(&path[..length]))
+}
+
+fn verification_error_in_segment(
+    compiler: &Compiler<'_>,
+    sources: &OperationSources,
+    first: usize,
+    module: &str,
+    span: Span,
+    failure: crate::interchange::Error,
+    limit: bool,
+) -> CompileError {
     // Optional post-rejection explanations retain source locations. They never
     // issue an acceptance decision or replace the native rejection category.
     let original_site = (|| {
@@ -114,21 +153,9 @@ fn verification_error(
     } else {
         failure.to_string()
     };
-    let path: Vec<usize> = failure
-        .json_pointer
-        .split('/')
-        .skip(2)
-        .filter_map(|part| match part {
-            "then_ops" => Some(0),
-            "else_ops" => Some(1),
-            _ => part.parse().ok(),
-        })
-        .collect();
     let (module, span) = original_site.as_ref().map_or_else(
         || {
-            (1..=path.len())
-                .rev()
-                .find_map(|length| sources.get(&path[..length]))
+            operation_source(sources, &failure.json_pointer, first)
                 .map_or((module, span), |source| {
                     (source.site.module.as_str(), source.site.span)
                 })
@@ -157,6 +184,23 @@ fn verification_error(
     );
     error.counterexample = failure.counterexample;
     error
+}
+
+// The private lexical and effect state around an inlined source call.
+// Recursive expansion can suspend these on the heap while lowering the callee.
+struct Caller {
+    origins: Vec<BTreeMap<String, Option<TupleBindingOrigin>>>,
+    updates: Vec<BTreeSet<BinderKey>>,
+    qmatch: Option<quantum_match::nominal::Frame>,
+    depth: usize,
+}
+
+struct ReturnCheck {
+    return_ty: Ty,
+    available: Effect,
+    previous_effect: Effect,
+    previous_contract_effect: Effect,
+    previous_effect_source: Option<(String, Span)>,
 }
 
 // The register store includes quantum values held by pending arguments and
@@ -540,25 +584,39 @@ impl Lowerer<'_, '_> {
             }
             self.compiler.selected_calls += 1;
         }
-        self.depth += 1;
-        // A callee's lexical binders cannot explain the caller's operands.
-        let caller_origins = std::mem::take(&mut self.tuple_binding_origins);
-        let caller_updates = std::mem::take(&mut self.access_updates);
-        let caller_qmatch = self.nominal_qmatch.take();
+        let caller = self.suspend_caller(self.depth + 1);
         let result = (|| {
             self.nominal_qmatch = quantum_match::nominal::Frame::start(self, *key, &args)?;
             let value = self.call_user_inner(key, args, site)?;
-            self.source_context = match self.nominal_qmatch.take() {
-                Some(frame) => frame.finish(self, &value)?,
-                None => None,
-            };
+            self.finish_source_context(&value)?;
             Ok(value)
         })();
-        self.nominal_qmatch = caller_qmatch;
-        self.tuple_binding_origins = caller_origins;
-        self.access_updates = caller_updates;
-        self.depth -= 1;
+        self.restore_caller(caller);
         result
+    }
+
+    fn suspend_caller(&mut self, depth: usize) -> Caller {
+        Caller {
+            origins: std::mem::take(&mut self.tuple_binding_origins),
+            updates: std::mem::take(&mut self.access_updates),
+            qmatch: self.nominal_qmatch.take(),
+            depth: std::mem::replace(&mut self.depth, depth),
+        }
+    }
+
+    fn finish_source_context(&mut self, value: &Value) -> Result<(), CompileError> {
+        self.source_context = match self.nominal_qmatch.take() {
+            Some(frame) => frame.finish(self, value)?,
+            None => None,
+        };
+        Ok(())
+    }
+
+    fn restore_caller(&mut self, caller: Caller) {
+        self.nominal_qmatch = caller.qmatch;
+        self.tuple_binding_origins = caller.origins;
+        self.access_updates = caller.updates;
+        self.depth = caller.depth;
     }
 
     fn call_user_inner(
@@ -567,6 +625,35 @@ impl Lowerer<'_, '_> {
         args: Vec<Value>,
         site: Option<CallSite<'_>>,
     ) -> Result<Value, CompileError> {
+        let (mut env, check) = self.prepare_user(key, args, site)?;
+        let decl = self.compiler.declarations[key];
+        let module = self
+            .compiler
+            .source
+            .resolution
+            .declaration(*key)
+            .name
+            .0
+            .clone();
+        let result = match &decl.body {
+            FnBody::Quantum(body) if self.compiler.has_direct_recursion(*key) => {
+                self.recursive_block(*key, &module, body, &mut env)
+            }
+            FnBody::Quantum(body) => self.block(&module, body, &mut env),
+            FnBody::Basis(body) if decl.kind == FnKind::Classical => {
+                self.classical_expr(&module, body, &mut env)
+            }
+            _ => unreachable!("complete checked callable declaration"),
+        };
+        self.finish_user(key, site, env, check, result)
+    }
+
+    fn prepare_user(
+        &mut self,
+        key: &Key,
+        args: Vec<Value>,
+        site: Option<CallSite<'_>>,
+    ) -> Result<(Env, ReturnCheck), CompileError> {
         let decl = self.compiler.declarations[key];
         let key_name = self
             .compiler
@@ -659,23 +746,53 @@ impl Lowerer<'_, '_> {
             }
             self.bind(&key_name.0, &param.pattern, value, &mut env, &mut names)?;
         }
-        let previous_effect = self.effect;
-        let previous_contract_effect = self.contract_effect;
-        let previous_effect_source = self.effect_source.take();
+        Ok((
+            env,
+            ReturnCheck {
+                return_ty,
+                available,
+                previous_effect: std::mem::replace(&mut self.effect, Effect::Unitary),
+                previous_contract_effect: std::mem::replace(
+                    &mut self.contract_effect,
+                    Effect::Unitary,
+                ),
+                previous_effect_source: self.effect_source.take(),
+            },
+        ))
+    }
+
+    fn finish_user(
+        &mut self,
+        key: &Key,
+        site: Option<CallSite<'_>>,
+        mut env: Env,
+        check: ReturnCheck,
+        result: Result<Value, CompileError>,
+    ) -> Result<Value, CompileError> {
+        let ReturnCheck {
+            return_ty,
+            available,
+            previous_effect,
+            previous_contract_effect,
+            previous_effect_source,
+        } = check;
+        let decl = self.compiler.declarations[key];
+        let key_name = self
+            .compiler
+            .source
+            .resolution
+            .declaration(*key)
+            .name
+            .clone();
+        let declares_access = self.compiler.source.interfaces[key].declares_access;
+        let (caller_module, caller_span) = site.map_or((key_name.0.as_str(), decl.span), |site| {
+            (site.module, site.span)
+        });
         let expanded: Result<_, CompileError> = (|| {
-            self.effect = Effect::Unitary;
-            self.contract_effect = Effect::Unitary;
-            let (value, result_span, body_span) = match &decl.body {
-                FnBody::Quantum(body) => (
-                    self.block(&key_name.0, body, &mut env)?,
-                    body.result.span,
-                    body.span,
-                ),
-                FnBody::Basis(body) if decl.kind == FnKind::Classical => (
-                    self.classical_expr(&key_name.0, body, &mut env)?,
-                    body.span,
-                    body.span,
-                ),
+            let value = result?;
+            let (result_span, body_span) = match &decl.body {
+                FnBody::Quantum(body) => (body.result.span, body.span),
+                FnBody::Basis(body) => (body.span, body.span),
                 _ => unreachable!("complete checked callable declaration"),
             };
             self.compiler
@@ -811,17 +928,25 @@ impl Lowerer<'_, '_> {
     }
 
     fn block(&mut self, module: &str, block: &Block, env: &mut Env) -> Result<Value, CompileError> {
+        self.enter_block();
+        let result = self.block_inner(module, block, env);
+        self.leave_block(result.is_ok());
+        result
+    }
+
+    fn enter_block(&mut self) {
         self.tuple_binding_origins.push(BTreeMap::new());
         self.access_updates.push(BTreeSet::new());
-        let result = self.block_inner(module, block, env);
+    }
+
+    fn leave_block(&mut self, success: bool) {
         self.tuple_binding_origins.pop();
         let updates = self.access_updates.pop().expect("block updates");
-        if result.is_ok() {
+        if success {
             if let Some(parent) = self.access_updates.last_mut() {
                 parent.extend(updates);
             }
         }
-        result
     }
 
     fn block_inner(
@@ -832,7 +957,7 @@ impl Lowerer<'_, '_> {
     ) -> Result<Value, CompileError> {
         self.compiler
             .charge(module, block.span, env_size(env).saturating_mul(2))?;
-        let mut entry = env.clone();
+        let entry = env.clone();
         let mut local = env.clone();
         for stmt in &block.statements {
             self.compiler.tick(module, stmt.span)?;
@@ -867,6 +992,17 @@ impl Lowerer<'_, '_> {
             }
         }
         let result = self.expr(module, &block.result, &mut local)?;
+        *env = self.close_block(module, block, entry, &local)?;
+        Ok(result)
+    }
+
+    fn close_block(
+        &mut self,
+        module: &str,
+        block: &Block,
+        mut entry: Env,
+        local: &Env,
+    ) -> Result<Env, CompileError> {
         if !self
             .access_updates
             .last()
@@ -886,12 +1022,11 @@ impl Lowerer<'_, '_> {
                     .map(Value::nominal_equality_work),
             ),
         )?;
-        scope::close_scope_with_updates(&mut entry, &local, self.access_updates.last().expect("block updates")).map_err(|name| {
+        scope::close_scope_with_updates(&mut entry, local, self.access_updates.last().expect("block updates")).map_err(|name| {
             let span = self.compiler.locals().info(name.id).span;
             self.error(module, span, ErrorCode::Ownership, format!("local quantum ownership `{name}` escapes neither through the result nor an explicit discard"))
         })?;
-        *env = entry;
-        Ok(result)
+        Ok(entry)
     }
 
     fn bind(
@@ -1320,6 +1455,57 @@ impl Lowerer<'_, '_> {
         result
     }
 
+    fn runtime_instance(
+        &mut self,
+        module: &str,
+        source: &Expr,
+        callee: &Ident,
+        static_args: &[StaticOp],
+        args: RuntimeArguments<'_>,
+        key: Key,
+    ) -> Result<Arc<ClosedInstance>, CompileError> {
+        let span = source.span;
+        let declares_access = self.compiler.source.interfaces[&key].declares_access;
+        if declares_access {
+            if !self.uses_qmatch_v5() || self.nominal_qmatch.is_none() {
+                return Err(self.error(
+                    module,
+                    callee.span,
+                    ErrorCode::Unsupported,
+                    "declared access requires the original source-body checker",
+                ));
+            }
+            self.nominal_qmatch
+                .as_mut()
+                .expect("original access context")
+                .require_mixed_access_replay();
+        }
+        let original =
+            self.original_runtime_call(module, source, callee, static_args, args, key)?;
+        self.compiler.charge(
+            module,
+            span,
+            self.compiler.source.static_calls[&original].arguments.len() + 1,
+        )?;
+        let plan = &self.compiler.source.static_calls[&original];
+        let cost = plan.arguments.iter().fold(2usize, |cells, actual| {
+            cells.saturating_add(actual.formal.name.len() + 2)
+        });
+        self.compiler.charge(module, span, cost)?;
+        let plan = &self.compiler.source.static_calls[&original];
+        let actuals = plan.arguments.clone();
+        let environment = Arc::clone(&plan.environment);
+        let instance = self.compiler.bind_runtime_source_instance(
+            key,
+            &actuals,
+            &environment,
+            &self.bindings,
+            module,
+            span,
+        )?;
+        Ok(instance)
+    }
+
     fn runtime_call(
         &mut self,
         module: &str,
@@ -1389,44 +1575,9 @@ impl Lowerer<'_, '_> {
             .unwrap_or_else(|| self.compiler.resolve(module, callee))?
         {
             Callee::User(key) => {
+                let instance =
+                    self.runtime_instance(module, source, callee, static_args, args, key)?;
                 let declares_access = self.compiler.source.interfaces[&key].declares_access;
-                if declares_access {
-                    if !self.uses_qmatch_v5() || self.nominal_qmatch.is_none() {
-                        return Err(self.error(
-                            module,
-                            callee.span,
-                            ErrorCode::Unsupported,
-                            "declared access requires the original source-body checker",
-                        ));
-                    }
-                    self.nominal_qmatch
-                        .as_mut()
-                        .expect("original access context")
-                        .require_mixed_access_replay();
-                }
-                let original =
-                    self.original_runtime_call(module, source, callee, static_args, args, key)?;
-                self.compiler.charge(
-                    module,
-                    span,
-                    self.compiler.source.static_calls[&original].arguments.len() + 1,
-                )?;
-                let plan = &self.compiler.source.static_calls[&original];
-                let cost = plan.arguments.iter().fold(2usize, |cells, actual| {
-                    cells.saturating_add(actual.formal.name.len() + 2)
-                });
-                self.compiler.charge(module, span, cost)?;
-                let plan = &self.compiler.source.static_calls[&original];
-                let actuals = plan.arguments.clone();
-                let environment = Arc::clone(&plan.environment);
-                let instance = self.compiler.bind_runtime_source_instance(
-                    key,
-                    &actuals,
-                    &environment,
-                    &self.bindings,
-                    module,
-                    span,
-                )?;
                 let start = self.raw.operations.len();
                 // The native original-body receipt retains this declared
                 // specialization at the written marked call.
@@ -1482,6 +1633,13 @@ impl Lowerer<'_, '_> {
     }
 
     fn expr(&mut self, module: &str, expr: &Expr, env: &mut Env) -> Result<Value, CompileError> {
+        let first_operation = self.begin_expr(module, expr)?;
+        let result = self.expr_inner(module, expr, env);
+        self.depth -= 1;
+        self.finish_expr(module, expr, first_operation, result?)
+    }
+
+    fn begin_expr(&mut self, module: &str, expr: &Expr) -> Result<usize, CompileError> {
         self.compiler.tick(module, expr.span)?;
         if self.depth >= MAX_DEPTH {
             return Err(self.error(
@@ -1492,10 +1650,16 @@ impl Lowerer<'_, '_> {
             ));
         }
         self.depth += 1;
-        let first_operation = self.raw.operations.len();
-        let result = self.expr_inner(module, expr, env);
-        self.depth -= 1;
-        let value = result?;
+        Ok(self.raw.operations.len())
+    }
+
+    fn finish_expr(
+        &mut self,
+        module: &str,
+        expr: &Expr,
+        first_operation: usize,
+        value: Value,
+    ) -> Result<Value, CompileError> {
         self.record_operation_sources(module, expr.span, first_operation);
         // Values entering an environment are bounded before they can be reused.
         // Constructors combine only previously checked children, so even an

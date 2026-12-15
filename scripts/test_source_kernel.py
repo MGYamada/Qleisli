@@ -132,6 +132,132 @@ sys.exit(result.returncode)
                         self.assertIn('unused_phase', diagnostic['message'])
                 self.assertFalse((tmp/f'{source}-blocked.qirf').exists())
 
+    @unittest.skipUnless(os.name == 'posix', 'Unix stream, signal and working directory')
+    def test_checker_panic_aborts_with_a_fixed_child_environment(self):
+        project = ROOT/'examples/bell'
+        with tempfile.TemporaryDirectory(prefix='qleisli-panic-') as tmp:
+            artifact = Path(tmp)/'bell.qirf'
+            code, _ = self.run_cli('emit-ir', project, KERNEL, f'--output={artifact}')
+            self.assertEqual(code, 0)
+            shim, log = Path(tmp)/'panic', Path(tmp)/'log'
+            shim.write_text(f'#!{sys.executable}\n'
+                            f'kernel, log = {str(KERNEL)!r}, {str(log)!r}\n' + r'''
+import os, resource, struct, subprocess, sys
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+abort = os.environ.get('LEAN_ABORT_ON_PANIC') == '1'
+with open(log, 'a') as f:
+    print(sys.argv[1], os.getcwd(), abort, 'QLEISLI_TEST_PARENT' in os.environ, file=f)
+if sys.argv[1:] == ['--verify-request-stream']:
+    header = sys.stdin.buffer.read(4)
+    if not header:
+        sys.exit(0)
+    request = sys.stdin.buffer.read(struct.unpack('<I', header)[0])
+else:
+    assert sys.argv[1:] == ['--verify-request']
+    request = sys.stdin.buffer.read()
+result = subprocess.run([kernel, '--verify-request'], input=request, capture_output=True, check=True)
+if sys.argv[1:] == ['--verify-request']:
+    # A panic after a complete acceptance must still prevent admission.
+    sys.stdout.buffer.write(result.stdout)
+    sys.stdout.buffer.flush()
+if abort:
+    with open(log, 'a') as f:
+        print('abort', file=f)
+    os.abort()
+''')
+            shim.chmod(0o700)
+            for command, source, flags, calls in [
+                ('check', project, [], ['--verify-request-stream'] * 2),
+                ('verify-ir', artifact, ['--edition=2026'], ['--verify-request']),
+            ]:
+                with self.subTest(command=command):
+                    log.write_text('')
+                    result = subprocess.run(
+                        [BINARY, command, source, '--lean-kernel=./panic', '--format=json', *flags],
+                        cwd=tmp, env=dict(os.environ, LEAN_ABORT_ON_PANIC='0', QLEISLI_TEST_PARENT='1'),
+                        capture_output=True, timeout=90)
+                    self.assertEqual(result.returncode, 1, result)
+                    self.assertEqual(log.read_text().splitlines(),
+                                     [f'{flag} / True False' for flag in calls] + ['abort'])
+                    doc = json.loads(result.stdout)
+                    self.assertIsNone(doc['result'])
+                    self.assertEqual(doc['diagnostics'][0]['code'], 'project')
+
+    @unittest.skipUnless(os.name == 'posix', 'executable checker shim')
+    def test_transport_errors_and_bound_refusals_have_distinct_codes(self):
+        project = ROOT/'examples/bell'
+        with tempfile.TemporaryDirectory(prefix='qleisli-reply-') as tmp:
+            artifact = Path(tmp)/'bell.qirf'
+            code, _ = self.run_cli('emit-ir', project, KERNEL, f'--output={artifact}')
+            self.assertEqual(code, 0)
+            self.assertEqual(self.run_cli('verify-ir', artifact, KERNEL)[0], 0)
+            for fault, message in [
+                ('empty', 'protocol or request identity'),
+                ('header', 'protocol or request identity'),
+                ('digest', 'protocol or request identity'),
+                ('truncate', 'truncated or trailing'),
+                ('edition', 'context disagrees'),
+                ('scope', 'context disagrees'),
+                ('work', 'work bound'),
+                ('work-syntax', 'noncanonical native work'),
+                ('request', 'request coverage'),
+                ('status', 'returned acceptance'),
+                ('format', 'rejected the artifact'),
+                ('contract', 'rejected the artifact'),
+                ('limit', 'rejected the artifact'),
+            ]:
+                shim = Path(tmp)/fault
+                shim.write_text(f'#!{sys.executable}\n'
+                                f'kernel, fault = {str(KERNEL)!r}, {fault!r}\n' + r'''
+import subprocess, sys
+request = sys.stdin.buffer.read()
+if sys.argv[1:] == ['--verify-request-stream']:
+    assert not request
+    print('{"format":"qleisli.kernel-result","version":1,"profile":"phase256-word-v1",'
+          '"accepted":false,"code":"usage","stage":"usage"}')
+    sys.exit(2)
+assert sys.argv[1:] == ['--verify-request']
+result = subprocess.run([kernel, '--verify-request'], input=request, capture_output=True, check=True)
+lines = result.stdout.split(b'\n')
+assert lines[2] == b'accepted' and lines[-1] == b''
+if fault in ('format', 'contract', 'limit'):
+    sys.stdout.buffer.write(b'\n'.join(lines[:2] + [b'error', fault.encode(), b'']))
+    sys.exit(1)
+if fault == 'empty':
+    sys.exit(0)
+if fault == 'header':
+    lines[0] = b'qleisli.native-result 3'
+elif fault == 'digest':
+    lines[1] = b'0' * 64
+elif fault == 'truncate':
+    lines.pop()
+elif fault == 'edition':
+    lines[3] = b'2027'
+elif fault == 'scope' and lines[6] == b'execution':
+    # Leave caller-scope replies intact to reach nested evidence in the project.
+    lines[6] = b'inspection'
+elif fault == 'work':
+    lines[7] = b'99999999'
+elif fault == 'work-syntax':
+    lines[7] = b'00'
+elif fault == 'request':
+    lines[8] = b'1' if lines[8] == b'0' else b'0'
+sys.stdout.buffer.write(b'\n'.join(lines))
+sys.exit(1 if fault == 'status' else 0)
+''')
+                shim.chmod(0o700)
+                for action, source in [('check', project), ('verify-ir', artifact)]:
+                    with self.subTest(fault=fault, action=action):
+                        code, doc = self.run_cli(action, source, shim)
+                        self.assertEqual(code, 1)
+                        self.assertIsNone(doc['result'])
+                        diagnostic, = doc['diagnostics']
+                        expected = 'project'
+                        if fault in ('format', 'contract', 'limit'):
+                            expected = 'invalid_ir' if action == 'check' and fault != 'limit' else fault
+                        self.assertEqual(diagnostic['code'], expected, diagnostic)
+                        self.assertIn(message, diagnostic['message'])
+
     @unittest.skipUnless(os.name == 'posix', 'project request streams use Unix nonblocking pipes')
     def test_project_stream_rolls_over_after_256_requests(self):
         with tempfile.TemporaryDirectory(prefix='qleisli-stream-rollover-') as tmp:
@@ -161,6 +287,9 @@ sys.exit(result.returncode)
             folder = Path(tmp)
             for fault, message in [
                 ('digest', 'request identity differs'),
+                ('replay', 'request identity differs'),
+                ('frame', 'invalid Lean native reply frame'),
+                ('truncate', 'truncated Lean native reply frame'),
                 ('status', 'returned acceptance'),
                 ('close', 'did not close cleanly'),
             ]:
@@ -176,6 +305,7 @@ assert sys.argv[1:] == ['--verify-request-stream']
 header = sys.stdin.buffer.read(4)
 if not header:
     sys.exit(0)
+first = None
 while header:
     size, = struct.unpack('<I', header)
     packet = sys.stdin.buffer.read(size)
@@ -189,6 +319,17 @@ while header:
     if fault == 'status':
         assert status == 0
         status = 1
+    if fault == 'replay':
+        if first is None:
+            first = body
+        else:
+            assert first != body
+            body = first
+    if fault == 'frame':
+        status = 2
+    if fault == 'truncate':
+        sys.stdout.buffer.write(struct.pack('<BI', status, len(body)) + body[:-1])
+        sys.exit(0)
     sys.stdout.buffer.write(struct.pack('<BI', status, len(body)) + body)
     sys.stdout.buffer.flush()
     header = sys.stdin.buffer.read(4)
@@ -196,9 +337,11 @@ sys.exit(2)
 ''')
                     shim.chmod(0o700)
                     output = folder/f'{fault}.qirf'
-                    code, doc = self.run_cli('emit-ir', project, shim, f'--output={output}')
+                    source = ROOT/'examples/bell' if fault == 'replay' else project
+                    code, doc = self.run_cli('emit-ir', source, shim, f'--output={output}')
                     self.assertNotEqual(code, 0)
                     self.assertIsNone(doc['result'])
+                    self.assertEqual(doc['diagnostics'][0]['code'], 'project')
                     self.assertIn(message, doc['diagnostics'][0]['message'])
                     self.assertEqual(calls.read_text().splitlines(), ['--verify-request-stream'] * 2)
                     self.assertFalse(output.exists())

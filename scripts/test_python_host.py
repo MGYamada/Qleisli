@@ -174,7 +174,12 @@ class HostBoundary(unittest.TestCase):
                                 subprocess.CompletedProcess([], 0, data.encode(), b''))
         with response(json.dumps(valid)):
             self.assertEqual(client._call('check', 'qirf', edition="2026"), scope)
+        paired = scope | {"checker_identity": "package-bound-sha256-v1"}
+        with response(json.dumps(valid | {"result": paired})):
+            self.assertEqual(client.from_ir(b"{}").check(), paired)
         malformed = [json.dumps(valid | {'version': version}) for version in (True, 1.0, '1', 0, 2, None)]
+        malformed += [json.dumps(valid | {"result": scope | {"checker_identity": identity}})
+                      for identity in ("package-bound-sha256-v2", "attested", "", None, True, [])]
         malformed += [json.dumps(valid).replace('"version": 1', '"version": 2, "version": 1'),
                       json.dumps(valid).replace('"request_checked": false', '"request_checked": true, "request_checked": false'),
                       json.dumps(valid).replace('"request_checked": false', '"request_checked": NaN'),
@@ -215,6 +220,75 @@ class HostBoundary(unittest.TestCase):
                     error = json.loads(output.getvalue())
                 self.assertEqual((error['outcome'], error['result'], error['diagnostics'][0]['code']),
                                  ('error', None, 'project'))
+
+    def test_qir_reader_limits_before_translation(self):
+        # Model Linux without changing this harness's own resource limits.
+        import contextlib
+        from unittest import mock
+        from qleisli import _qir
+
+        def run(inherited, *, platform="linux", denied=False, exhausted=False):
+            events = []
+            resource = mock.Mock(RLIMIT_AS=9, RLIM_INFINITY=-1)
+            resource.getrlimit.return_value = inherited
+
+            def apply(which, limits):
+                self.assertEqual(which, resource.RLIMIT_AS)
+                events.append(limits)
+                if denied:
+                    raise OSError("cannot apply child limit")
+
+            def translate(data):
+                events.append(data)
+                if exhausted:
+                    raise MemoryError()
+                return "translated"
+
+            resource.setrlimit.side_effect = apply
+            output = io.StringIO()
+            stdin = mock.Mock(buffer=io.BytesIO(b"input"))
+            with (mock.patch.dict(sys.modules, resource=resource),
+                  mock.patch.object(_qir, "sys", mock.Mock(platform=platform, stdin=stdin)),
+                  mock.patch.object(_qir, "translate", translate),
+                  contextlib.redirect_stdout(output)):
+                status = _qir.main()
+            return status, json.loads(output.getvalue()), events
+
+        cap = 512 * 1024 * 1024
+        for inherited, expected in [((-1, -1), cap), ((cap // 2, cap * 2), cap // 2),
+                                    ((0, 0), 0), ((cap * 2, -1), cap)]:
+            with self.subTest(inherited=inherited):
+                status, output, events = run(inherited)
+                self.assertEqual(events, [(expected, expected), b"input"])
+                self.assertEqual((status, output), (0, {"qasm": "translated"}))
+        for failure, expected in [({"denied": True}, [(cap, cap)]),
+                                  ({"exhausted": True}, [(cap, cap), b"input"])]:
+            status, output, events = run((-1, -1), **failure)
+            self.assertEqual(events, expected)
+            self.assertEqual((status, output["code"]), (1, "limit"))
+
+        status, output, events = run((-1, -1), platform="darwin")
+        self.assertEqual((status, output, events), (0, {"qasm": "translated"}, [b"input"]))
+
+        if sys.platform == "linux":
+            # Check the live limit in a disposable child even without PyQIR.
+            import resource
+            before = resource.getrlimit(resource.RLIMIT_AS)
+            target = min([cap] + [n for n in before if n != resource.RLIM_INFINITY])
+            probe = (
+                "import resource\n"
+                "from qleisli import _qir\n"
+                "def observe(data):\n"
+                "    return str(resource.getrlimit(resource.RLIMIT_AS))\n"
+                "_qir.translate = observe\n"
+                "raise SystemExit(_qir.main())\n"
+            )
+            result = subprocess.run([sys.executable, "-P", "-c", probe], input=b"input",
+                                    env=os.environ | {"PYTHONPATH": str(ROOT / "python")},
+                                    capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {"qasm": str((target, target))})
+            self.assertEqual(resource.getrlimit(resource.RLIMIT_AS), before)
 
     def test_reader_is_bound_to_imported_installation(self):
         client = Client(str(ROOT / "target/debug/qleisli"), edition="2026")

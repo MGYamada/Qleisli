@@ -44,6 +44,21 @@ private def zeroPower :=
 #guard ((read zeroPower).map fun checked => checked.events.all fun event => match event with
   | .transform event => event.copies == 0 && event.counts.map (·.checked.value) == [2,0]
   | _ => false) = some true
+#guard (read (zeroPower.replace "f,2" "f,4096")).isSome
+#guard (read (zeroPower.replace "f,2" "f,4097")).isNone
+#guard (read (zeroPower.replace "f,2" "f,2^13")).isNone
+
+private def powered (amount : String) :=
+  (zeroPower.replace "{power" "{static let n=1;power").replace "f,2" ("f," ++ amount)
+
+#guard ((read (powered "2^(n+1)")).map fun checked => checked.events.any fun event => match event with
+  | .transform event => event.counts.map (·.checked.value) == [4,0]
+  | _ => false) = some true
+#guard (read (powered "2^n+1")).isNone
+#guard (read (powered "2^2*3")).isNone
+#guard (read (powered "2^(n)+1")).isNone
+#guard (read (powered "2^(n+1)*2")).isNone
+#guard (read (powered "n+1")).isSome
 #guard (read ("use std::state::reset;" ++
   (zeroPower.replace "unitary fn f" "observe fn f").replace "(h(a),b)" "(reset(a),b)")).isNone
 
@@ -66,8 +81,10 @@ private def arrows :=
 #guard (read "unitary fn f(c:Bit,q:Q<Bit>)->(Bit,Q<Bit>){(c,q)}pub unitary fn route(c:Bit,q:Q<Bit>)->(Bit,Q<Bit>){power(f,0)((c,q))}").isNone
 #guard view "unitary fn f(q:Q<Bits<0>>)->Q<Bits<0>>{global_phase_eighth(q)}pub unitary fn route(q:Q<Bits<0>>)->Q<Bits<0>>{power(f,0)(q)}" =
   some ([1],[0],.unitary)
-#guard (SourceRuntimeTransformPorts.product [4294967295,2,0]).toOption.isNone
-#guard (SourceRuntimeTransformPorts.product [4294967295,0]).toOption = some 0
+#guard (SourceRuntimeTransformPorts.product [4096,4096,4096,0]).toOption.isNone
+#guard (SourceRuntimeTransformPorts.product [4096,4096,0]).toOption = some 0
+#guard (SourceRuntimeTransformPorts.product [4097,0]).toOption.isNone
+#guard (SourceRuntimeTransformPorts.product [0,4097]).toOption.isNone
 
 -- A genuine primitive keeps its contextual unary rule.
 #guard view "pub unitary fn route(q:Q<Bit>)->Q<Bit>{adjoint(h)(q)}" = some ([0],[],.unitary)

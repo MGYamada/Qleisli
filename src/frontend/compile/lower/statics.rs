@@ -38,6 +38,19 @@ fn pattern_storage(pattern: &Pattern) -> usize {
     }
 }
 
+pub(super) struct Fold<'a> {
+    pub initial: &'a Expr,
+    pub body: &'a Block,
+    pub range: std::ops::Range<u32>,
+    span: Span,
+    quantum: bool,
+    index: BinderKey,
+    index_span: Span,
+    carry: &'a Pattern,
+    expected: Ty,
+    checkpoint: Option<(usize, (usize, usize, usize))>,
+}
+
 impl Lowerer<'_, '_> {
     pub(super) fn static_refusal(
         &mut self,
@@ -171,6 +184,18 @@ impl Lowerer<'_, '_> {
         original: &Expr,
         env: &mut Env,
     ) -> Result<Value, CompileError> {
+        let selected = self.select_static_branch(module, original)?;
+        let checkpoint = self.static_checkpoint();
+        let result = self.block(module, selected, env)?;
+        self.finish_static_branch(module, original.span, checkpoint)?;
+        Ok(result)
+    }
+
+    pub(super) fn select_static_branch<'a>(
+        &mut self,
+        module: &str,
+        original: &'a Expr,
+    ) -> Result<&'a Block, CompileError> {
         let (environment, left, comparison, right) = self.static_plan(
             module,
             BodyStaticOriginal::Expression(original),
@@ -216,25 +241,33 @@ impl Lowerer<'_, '_> {
             Compare::Gt => left > right,
             Compare::Ge => left >= right,
         };
-        let selected = if truth { then_branch } else { else_branch };
-        let position_checkpoint = self
-            .nominal_qmatch
+        Ok(if truth { then_branch } else { else_branch })
+    }
+
+    pub(super) fn static_checkpoint(&self) -> Option<(usize, (usize, usize, usize))> {
+        self.nominal_qmatch
             .as_ref()
             .filter(|_| self.uses_qmatch_v5())
-            .map(nominal::Frame::static_checkpoint);
-        let start = self.raw.operations.len();
-        let result = self.block(module, selected, env)?;
-        if let Some(checkpoint) = position_checkpoint {
+            .map(|frame| (self.raw.operations.len(), frame.static_checkpoint()))
+    }
+
+    pub(super) fn finish_static_branch(
+        &mut self,
+        module: &str,
+        span: Span,
+        checkpoint: Option<(usize, (usize, usize, usize))>,
+    ) -> Result<(), CompileError> {
+        if let Some((start, position)) = checkpoint {
             nominal::record_static(
                 self,
                 module,
-                original.span,
+                span,
                 start,
-                checkpoint,
+                position,
                 StaticRegion::Conditional,
             )?;
         }
-        Ok(result)
+        Ok(())
     }
 
     fn carry_type(
@@ -276,6 +309,25 @@ impl Lowerer<'_, '_> {
         original: &Expr,
         env: &mut Env,
     ) -> Result<Value, CompileError> {
+        let mut fold = self.plan_fold(module, original)?;
+        let mut value = self.expr(module, fold.initial, env)?;
+        self.seed_fold(module, &mut fold, &value)?;
+        while let Some(current) = fold.range.next() {
+            let (mut local, frame) = self.enter_iteration(module, &fold, current, env, value)?;
+            let result = self.block(module, fold.body, &mut local);
+            self.compiler.restore_natural_binding(frame);
+            value = result?;
+            self.finish_iteration(module, &fold, &local, &value)?;
+        }
+        self.finish_fold(module, &fold)?;
+        Ok(value)
+    }
+
+    pub(super) fn plan_fold<'a>(
+        &mut self,
+        module: &str,
+        original: &'a Expr,
+    ) -> Result<Fold<'a>, CompileError> {
         let (owner, environment, index, start, end, carry_type) = self.static_plan(
             module,
             BodyStaticOriginal::Expression(original),
@@ -328,7 +380,7 @@ impl Lowerer<'_, '_> {
         }
         let start = self.compiler.evaluate_plan_natural(&start, &environment)?;
         let end = self.compiler.evaluate_plan_natural(&end, &environment)?;
-        let Some(iterations) = end.checked_sub(start) else {
+        if end < start {
             return Err(self.static_refusal(
                 module,
                 original.span,
@@ -339,87 +391,122 @@ impl Lowerer<'_, '_> {
         let expected = self
             .compiler
             .close_body_type(owner, &carry_type, initial.span)?;
-        // The initializer remains an ordinary original expression, evaluated
-        // once even for an empty interval. Its consumed owners stay consumed.
-        let mut value = self.expr(module, initial, env)?;
-        self.carry_type(module, initial.span, &value, &expected)?;
-        if value.owns_quantum() != *quantum {
+        Ok(Fold {
+            initial,
+            body,
+            range: start..end,
+            span: original.span,
+            quantum: *quantum,
+            index,
+            index_span: original_index.span,
+            carry,
+            expected,
+            checkpoint: None,
+        })
+    }
+
+    pub(super) fn seed_fold(
+        &mut self,
+        module: &str,
+        fold: &mut Fold<'_>,
+        value: &Value,
+    ) -> Result<(), CompileError> {
+        // The ordinary initializer runs exactly once, even for an empty range.
+        self.carry_type(module, fold.initial.span, value, &fold.expected)?;
+        if value.owns_quantum() != fold.quantum {
             return Err(self.static_refusal(
                 module,
-                original.span,
+                fold.span,
                 ErrorCode::TypeMismatch,
                 "static fold category differs from its exact carry ownership",
             )?);
         }
-        let iterations = match usize::try_from(iterations) {
-            Ok(iterations) => iterations,
-            Err(_) => {
-                return Err(self.static_refusal(
-                    module,
-                    original.span,
-                    ErrorCode::Limit,
-                    "static fold range exceeds usize",
-                )?);
-            }
-        };
-        self.compiler.charge(module, original.span, iterations)?;
-        // The seed's source events are already in the enclosing sequence.
-        // A fold interval starts with the first iteration, or is empty.
-        let position_checkpoint = self
-            .nominal_qmatch
-            .as_ref()
-            .filter(|_| self.uses_qmatch_v5())
-            .map(nominal::Frame::static_checkpoint);
-        let raw_start = self.raw.operations.len();
-        for current in start..end {
-            // The source frame is never replaced by the iteration's scope.
-            // Mixed products containing any Q owner are hidden as a whole.
-            let frame_storage = env
-                .iter()
-                .fold(env_size(env) + env.len() + 1, |size, (key, _)| {
-                    size.saturating_add(key.name.len())
-                });
-            self.compiler.charge(module, body.span, frame_storage)?;
-            let mut local: Env = env
-                .iter()
-                .map(|(key, binding)| (key.clone(), folded_binding(binding)))
-                .collect();
-            self.compiler.charge(
+        let Ok(iterations) = usize::try_from(fold.range.end - fold.range.start) else {
+            return Err(self.static_refusal(
                 module,
-                carry.span,
-                value
-                    .tree_size()
-                    .nodes
-                    .saturating_mul(2)
-                    .saturating_add(pattern_storage(carry)),
-            )?;
-            self.bind(module, carry, value, &mut local, &mut BTreeSet::new())?;
-            let frame = self
-                .compiler
-                .push_natural_binding(&index, current, original_index.span)?;
-            let result = self.block(module, body, &mut local);
-            self.compiler.restore_natural_binding(frame);
-            value = result?;
-            self.carry_type(module, body.result.span, &value, &expected)?;
-            let local_storage = local
-                .iter()
-                .fold(env_size(&local) + local.len() + 1, |size, (key, _)| {
-                    size.saturating_add(key.name.len())
-                });
-            self.compiler.charge(module, body.span, local_storage)?;
-            self.no_owned_bindings(module, body.result.span, &local, std::iter::empty())?;
-        }
-        if let Some(checkpoint) = position_checkpoint {
+                fold.span,
+                ErrorCode::Limit,
+                "static fold range exceeds usize",
+            )?);
+        };
+        self.compiler.charge(module, fold.span, iterations)?;
+        // Seed events belong to the enclosing sequence.
+        fold.checkpoint = self.static_checkpoint();
+        Ok(())
+    }
+
+    pub(super) fn enter_iteration(
+        &mut self,
+        module: &str,
+        fold: &Fold<'_>,
+        current: u32,
+        env: &Env,
+        value: Value,
+    ) -> Result<(Env, super::super::instances::NaturalFrame), CompileError> {
+        let body = fold.body;
+        let carry = fold.carry;
+        // The source frame is never replaced by the iteration's scope.
+        // Mixed products containing any Q owner are hidden as a whole.
+        let frame_storage = env
+            .iter()
+            .fold(env_size(env) + env.len() + 1, |size, (key, _)| {
+                size.saturating_add(key.name.len())
+            });
+        self.compiler.charge(module, body.span, frame_storage)?;
+        let mut local: Env = env
+            .iter()
+            .map(|(key, binding)| (key.clone(), folded_binding(binding)))
+            .collect();
+        self.compiler.charge(
+            module,
+            carry.span,
+            value
+                .tree_size()
+                .nodes
+                .saturating_mul(2)
+                .saturating_add(pattern_storage(carry)),
+        )?;
+        self.bind(module, carry, value, &mut local, &mut BTreeSet::new())?;
+        let frame = self
+            .compiler
+            .push_natural_binding(&fold.index, current, fold.index_span)?;
+        Ok((local, frame))
+    }
+
+    pub(super) fn finish_iteration(
+        &mut self,
+        module: &str,
+        fold: &Fold<'_>,
+        local: &Env,
+        value: &Value,
+    ) -> Result<(), CompileError> {
+        let body = fold.body;
+        self.carry_type(module, body.result.span, value, &fold.expected)?;
+        let local_storage = local
+            .iter()
+            .fold(env_size(local) + local.len() + 1, |size, (key, _)| {
+                size.saturating_add(key.name.len())
+            });
+        self.compiler.charge(module, body.span, local_storage)?;
+        self.no_owned_bindings(module, body.result.span, local, std::iter::empty())
+    }
+
+    pub(super) fn finish_fold(
+        &mut self,
+        module: &str,
+        fold: &Fold<'_>,
+    ) -> Result<(), CompileError> {
+        if let Some((raw_start, checkpoint)) = fold.checkpoint {
             nominal::record_static(
                 self,
                 module,
-                original.span,
+                fold.span,
                 raw_start,
                 checkpoint,
                 StaticRegion::Fold,
             )?;
         }
-        Ok(value)
+        Ok(())
     }
 }
 

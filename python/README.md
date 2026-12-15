@@ -38,7 +38,13 @@ foreign inputs instead receive the explicit `--edition=2026` selection.
 Missing, floating and unsupported editions reject. `Client.edition` is
 read-only, and every `Program` retains its own immutable edition for subsequent
 fresh checks. Host objects remain untrusted data, not acceptance receipts.
-The existing `qleisli.result` v1 envelope and result fields are unchanged.
+The `qleisli.result` v1 envelope and field types are unchanged. For a paired
+installation, omit `lean_kernel`. The updated `Program.check()` accepts
+`checker_identity` values `unpinned` and `package-bound-sha256-v1`. The latter
+reports that the bundled checker matched the CLI's embedded byte count and
+SHA-256. It does not authenticate the publisher. The client rejects unknown
+identity values. Clients that only understand `unpinned` must be updated
+before using a paired CLI that reports the new value.
 
 `from_qir(text_or_bitcode)` requires the optional `qir` extra
 (PyQIR 0.12.5, MIT, with its LLVM dependency notices). It supports the declared
@@ -47,6 +53,15 @@ reader runs in a separate process and never executes imported code. All inputs
 then pass the native Lean verifier. `QleisliError.diagnostics` retains structured Rust
 diagnostics. Result bit lists keep declared output order; probabilities are
 numerical diagnostics and samples are local simulations, not device results.
+
+The client checks the 1 MiB input limit before starting the reader. On Linux
+the child sets both address-space limits (`RLIMIT_AS`) to at most 512 MiB
+before importing PyQIR, retaining any stricter inherited bound. Failure to
+set the limit stops translation. The budget includes Python, LLVM and mapped
+libraries. It does not change the client's limits. On other platforms the
+reader sets no memory limit. The client timeout applies on all platforms.
+LLVM parses, verifies and formats the module before the reader checks
+structural limits such as 17 functions, 64 blocks and 8,192 instructions.
 
 On POSIX systems the host resolves `ps` through `os.defpath` and invokes its
 absolute path to reclaim its private process session, including native checkers
@@ -69,7 +84,8 @@ or add `--lean-kernel=/path/to/qleisli-kernel` to the Python CLI. Every input pa
 (including QIR text/bitcode) and every subsequent `Program` method then requires
 fresh native acceptance. Missing executables, rejection and malformed responses fail;
 there is no fallback. Output IR is the exact checked artifact, and execution or
-foreign emission uses its reconstructed program. Clients without an explicit path require `QLEISLI_KERNEL`. Cargo and the Python
+foreign emission uses its reconstructed program. A source build without an
+explicit checker path requires `QLEISLI_KERNEL`. Cargo and the Python
 wheel do not install or download the checker. A prebuilt native bundle needs no
 Lean development installation. Missing and incompatible product versions reject.
 

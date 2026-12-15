@@ -138,6 +138,9 @@ Rules:
   input such as `qleisli doc`, and to bundled and project sources. The
   scanner does not repair the text. It preserves the original bytes and
   rejects the scalar, and the author removes the scalar from the source.
+- When the native checker reads original source for evidence, it checks
+  the same scalars before it skips either kind of comment. A source row
+  cannot use a comment to conceal a forbidden character.
 - An identifier begins with an ASCII letter or an underscore. ASCII letters,
   digits and underscores follow.
 - A comment may contain ordinary Unicode prose that satisfies the same scalar
@@ -198,6 +201,10 @@ Rules:
 - The lexer forms a composite token only from immediately adjacent marks.
   Whitespace and comments never join marks. For example, `::` is distinct from
   `: /* comment */ :`.
+- The native readers of original source also require adjacent marks in an
+  arrow or comparison. For example, `n >= 1` compares two numbers, whereas
+  `n > = 1` cannot express that comparison. A closing `>` in a type and a
+  separate assignment `=` retain their own roles.
 - The token stream includes the arithmetic and comparison marks. `==>` is `==`
   followed by `>`. It is not an alternative arrow.
 - The scanner and the parser never retry another grammar. They never choose a
@@ -315,12 +322,15 @@ Rules:
 - Static checks require an expression to be nonnegative, bounded and
   supported.
 - A power repetition count has the `2^e` form, with a compound exponent in
-  parentheses. This is not general exponentiation in the natural-expression
-  language.
+  parentheses. Write `2^(n+1)`. The parser and the native readers of original
+  counts reject `2^n+1`. The exponent can be a single natural atom, including
+  a helper call. Natural expressions have no general exponentiation operator.
 - Finite lowering evaluates each original `power` count under its complete
   static bindings. It computes with checked ordinary-u32 intermediates, and
   it bounds every nested count to 0 through 4096. An outer count of zero
   does not excuse an invalid inner count or the closed contract of a child.
+  The native checker also bounds each original count when it reads a closed
+  operation description or a direct runtime transform.
 - Ordinary Bit expressions and basis Bit expressions recognize the literals
   `0`/`1` with one shared recognizer. Other numerals are not Bit values.
   This rule does not change static-Nat literals, and it infers no quantum
@@ -1170,6 +1180,8 @@ Rules:
 Source spells the Isometry effect `isometry`. The shorter `iso` is a retired
 effect prefix. The parser rejects it with a lexical migration error at its
 original token, before native checking. Replace `iso fn` with `isometry fn`.
+The native readers of ordinary signatures and generic declarations reject
+the retired prefix in original source rows as well.
 
 The canonical names are:
 

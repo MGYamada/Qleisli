@@ -12,12 +12,20 @@ struct Token<'a> {
 }
 
 fn lex(source: &str) -> Result<Vec<Token<'_>>, InteropError> {
+    let mut tokens = Vec::new();
+    scan(source, |token| tokens.push(token))?;
+    Ok(tokens)
+}
+
+// Use the same byte and token accounting on the final emitted text. The
+// exporter needs no token storage and cannot issue an import decision.
+fn scan<'a>(source: &'a str, mut push: impl FnMut(Token<'a>)) -> Result<(), InteropError> {
     if source.len() > MAX_OPENQASM_BYTES {
         return Err(InteropError::limit("OpenQASM input exceeds 1 MiB"));
     }
     let bytes = source.as_bytes();
     let mut i = 0;
-    let mut tokens = Vec::new();
+    let mut count = 0;
     while i < bytes.len() {
         if matches!(bytes[i], b' ' | b'\t' | b'\r' | b'\n') {
             i += 1;
@@ -97,21 +105,22 @@ fn lex(source: &str) -> Result<Vec<Token<'_>>, InteropError> {
                 }));
             }
         }
-        if tokens.len() >= MAX_TOKENS {
+        if count >= MAX_TOKENS {
             return Err(
                 InteropError::limit("at most 65536 OpenQASM tokens").at(Span { start, end: i })
             );
         }
-        tokens.push(Token {
+        count += 1;
+        push(Token {
             text: &source[start..i],
             span: Span { start, end: i },
         });
     }
-    tokens.push(Token {
+    push(Token {
         text: "",
         span: Span { start: i, end: i },
     });
-    Ok(tokens)
+    Ok(())
 }
 
 struct Register {
@@ -553,7 +562,7 @@ pub fn import_openqasm3_with_kernel(
     .lower_with_kernel(kernel)
 }
 
-pub(super) fn write(circuit: &TerminalCircuit) -> String {
+pub(super) fn write(circuit: &TerminalCircuit) -> Result<String, InteropError> {
     let mut out = String::from("OPENQASM 3.0;\ninclude \"stdgates.inc\";\n");
     if circuit.qubits > 0 {
         writeln!(out, "qubit[{}] q;", circuit.qubits).unwrap();
@@ -576,5 +585,55 @@ pub(super) fn write(circuit: &TerminalCircuit) -> String {
     for (i, q) in circuit.measurements.iter().enumerate() {
         writeln!(out, "c[{i}] = measure q[{q}];").unwrap();
     }
-    out
+    scan(&out, |_| {}).map_err(|mut error| {
+        // Positions in generated text are not spans in the input program.
+        error.span = None;
+        error.message = format!(
+            "OpenQASM export must meet the import limits ({})",
+            error.message
+        );
+        error
+    })?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::interop::MAX_GATES;
+
+    #[test]
+    fn canonical_output_counts_declarations_reset_gates_and_readout() {
+        // Fixed overhead is 23 tokens, plus 11 per measurement. Replacing
+        // one CCX with CX removes five tokens without changing gate count.
+        for (gates, cx, outputs, expected) in [
+            (4093, 0, 1, 65_522),
+            (4094, 0, 1, 65_538),
+            (MAX_GATES, 7, 1, 65_535),
+            (MAX_GATES, 9, 2, 65_536),
+            (MAX_GATES, 11, 3, 65_537),
+        ] {
+            let mut circuit = TerminalCircuit {
+                qubits: 3,
+                gates: vec![],
+                measurements: (0..outputs).collect(),
+            };
+            for _ in 0..cx {
+                circuit.push(Gate::Cx, vec![0, 1]).unwrap();
+            }
+            for _ in cx..gates {
+                circuit.push(Gate::Ccx, vec![0, 1, 2]).unwrap();
+            }
+            assert_eq!(expected, 23 + 11 * outputs + 11 * cx + 16 * (gates - cx));
+            if expected <= MAX_TOKENS {
+                let text = write(&circuit).unwrap();
+                assert_eq!(lex(&text).unwrap().len(), expected + 1); // EOF sentinel
+            } else {
+                let error = write(&circuit).unwrap_err();
+                assert_eq!(error.kind, InteropErrorKind::Limit);
+                assert!(error.message.contains("65536 OpenQASM tokens"));
+                assert!(error.span.is_none());
+            }
+        }
+    }
 }

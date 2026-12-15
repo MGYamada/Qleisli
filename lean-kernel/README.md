@@ -86,6 +86,17 @@ complex refinement and CP/TNI/TP. [BranchFunction](QleisliKernel/Raw/BranchFunct
 freshly binds complete closed classical-branch bodies. Verification remains
 exponential and budgeted; production integration is VM-28/29 work.
 
+The [observation checker](QleisliKernel/Raw/Observation.lean) records each
+classical binding in a reverse log and an ordered map. The index agrees with
+the original chronological list for every ID and scope. The
+[loop projection](QleisliKernel/Raw/ObservationOwnership.lean) proves that
+restoring the classical history guards yields the same computation at every
+fuel and work budget. The event buffer in the checker separately agrees
+with the independent reader on successes and failures,
+including both arms and their final permutations. The instruction loop
+avoids scanning the growing classical history. This statement does not
+bound the cost of every check in a request.
+
 The phase-word/shared-DAG profiles prove cyclic actions, typed layouts prove
 permutation/reference round trips, and interference normalization proves its
 local amplitude laws. Internal QFT/QPE matchers have separate complex bridges:
@@ -189,9 +200,13 @@ replacement examples; it does not claim an implemented backend.
 
 There are no Mathlib downloads or external package dependencies. The separate
 [proof package](../lean/README.md) retains its existing Mathlib models.
-The bundled `leanchecker` replays the compiled runtime/transport modules through
-Lean's kernel. It complements the declaration/import audit; neither check proves
-native compiler correctness or sandboxes arbitrary Lean metaprograms.
+The source check reads escaped name components before testing debug options.
+It rejects custom syntax, elaborator hooks and tactic execution hooks in both
+production and transport sources. Every native bundle lane and paired build
+uses the bundled `leanchecker` to replay `QleisliKernel` and `Main` through
+Lean's kernel. The replay complements the declaration and import audit.
+These checks do not prove native compiler correctness or sandbox arbitrary
+Lean metaprograms.
 The development scripts require Python 3.11 or later (standard library only).
 From the repository root:
 

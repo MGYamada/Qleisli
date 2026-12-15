@@ -97,7 +97,8 @@ proofs() {
    lake env python3 test_audit.py)
   (cd lean/qptl-application
    python3 ../../scripts/fetch_mathlib.py ../Qleisli ../../qptl/QPTL ./*.lean
-   lake build)
+   lake build
+   lake env python3 test_audit.py)
 }
 rust() {
   prepare_compiler_gmp
@@ -105,7 +106,11 @@ rust() {
     group "rust-$profile"
     group "rust-$profile-lint-research"
   done
-  cargo +1.99.1 build --locked --bin qleisli
+  python3 scripts/check_tooling_phase.py --commit "$head"
+  # Match ci_runtime.execution_environment(). The VM22 integration test
+  # rebuilds the binary at this same path if its Cargo profile differs.
+  CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
+    cargo +1.99.1 build --locked --bin qleisli
   group source-contracts --compiler target/debug/qleisli
   group source-semantics --compiler target/debug/qleisli
   python3 scripts/check_input_corpus.py target/debug/qleisli --quick --report "$out/corpus.json"

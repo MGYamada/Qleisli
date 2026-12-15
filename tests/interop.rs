@@ -177,31 +177,17 @@ fn terminal_export_realizes_source_clean_and_dirty_workspaces() {
     );
     let round_trip = import_openqasm3(qleisli::edition::Edition::E2026, &emitted).unwrap();
     close(probability(&round_trip, &[true, false]), 1.0);
-    let cli = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
-        .args(["interop", "emit-qasm"])
+    let mut cli = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"));
+    cli.args(["interop", "emit-qasm"])
         .arg(&root.0)
-        .arg("--input=qli")
-        .output()
-        .unwrap();
-    assert!(
-        cli.status.success(),
-        "{}",
-        String::from_utf8_lossy(&cli.stdout)
-    );
+        .arg("--input=qli");
+    let output = common::run_cli_report(&mut cli, 0);
     let expected_text = emitted
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
         .replace('\n', "\\u000a");
-    let output = String::from_utf8(cli.stdout).unwrap();
     assert!(output.contains(&expected_text), "{output}");
-    let checked = std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
-        .args(["interop", "emit-qasm"])
-        .arg(&root.0)
-        .args(["--input=qli", "--resources"])
-        .output()
-        .unwrap();
-    let json = String::from_utf8(checked.stdout).unwrap();
-    assert!(checked.status.success(), "{json}");
+    let json = common::run_cli_report(cli.arg("--resources"), 0);
     assert!(json.contains(&expected_text), "{json}");
     let (text, resources) = qleisli::interop::export_openqasm3_with_resources(&source_program)
         .expect("Lean checks the actual workspace target");
@@ -2259,6 +2245,62 @@ fn ordinary_inlined_hzh_exports_literal_x_across_pure_raw_steps() {
     .unwrap();
     assert!(exact_target_matrix(&text, wrong_phase).is_err());
     assert_eq!(program.raw(), &original);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn final_target_window_sees_merged_diagonals_before_terminal_phase_folding() {
+    let gate = |gate, input| RawOp::Gate {
+        gate,
+        input: TokenId(input),
+        output: TokenId(input + 1),
+    };
+    for exponent in [Some(1), Some(2), None] {
+        let mut operations = vec![
+            RawOp::Init0 {
+                output: TokenId(0),
+                wire: WireId(0),
+            },
+            gate(SingleGate::H, 0),
+        ];
+        let (next, expected) = if let Some(k) = exponent {
+            let diagonal = CircuitStep {
+                controls: vec![],
+                action: CircuitAction::Monomial {
+                    indices: vec![0],
+                    permutation: vec![0, 1],
+                    phases: vec![0, k],
+                },
+            };
+            operations.push(RawOp::ApplyUnitary {
+                input: TokenId(1),
+                output: TokenId(2),
+                steps: vec![diagonal; 4 / usize::from(k)],
+            });
+            (2, "x q[0];")
+        } else {
+            operations.extend((1..=4).map(|input| gate(SingleGate::T, input)));
+            (5, "h q[0];\nz q[0];\nh q[0];")
+        };
+        operations.extend([
+            gate(SingleGate::H, next),
+            RawOp::MeasureZ {
+                input: TokenId(next + 1),
+                output: ClassicalId(0),
+            },
+        ]);
+        let program = raw(operations, vec![ClassicalId(0)]);
+        let text = export_openqasm3(&program).unwrap();
+        assert!(
+            text.ends_with(&format!("reset q;\n{expected}\nc[0] = measure q[0];\n")),
+            "{text}"
+        );
+        let imported = import_openqasm3(qleisli::edition::Edition::E2026, &text).unwrap();
+        close(probability(&imported, &[true]), 1.0);
+    }
 }
 
 #[cfg_attr(

@@ -12,6 +12,7 @@ import textwrap
 import tomllib
 from check_lean_kernel import lean_code
 from check_verification_inventory import INVENTORY, test_names
+from coverage_claims import check_claims
 from current_metadata import COVERAGE, read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -382,8 +383,12 @@ PATHS = {
             'Access::Controlled', 'circuit::flatten(', 'operations::controlled(', 'retained_sources(']),
         ('src/frontend/compile/carriers.rs', ['fn carrier_description(', 'equivalent_by_budgeted(',
             'carrier_description_budgeted(', 'self.work = work;']),
-        ('src/frontend/compile/lower/mod.rs', ['Frame::start(self, *key, &args)?', 'frame.finish(self, &value)?',
-            'self.nominal_qmatch = caller_qmatch;']),
+        ('src/frontend/compile/lower/mod.rs', ['Frame::start(self, *key, &args)?',
+            'self.finish_source_context(&value)?', 'frame.finish(self, value)?',
+            'self.restore_caller(caller);', 'self.nominal_qmatch = caller.qmatch;']),
+        ('src/frontend/compile/lower/recursive.rs', ['Frame::start(self, key, &values)?',
+            'frame.check_recursive_body(', 'self.finish_source_context(&value)?',
+            'self.restore_caller(saved.caller);']),
     ], [('src/interchange/qmatch/v5/tests.rs', 'body_cannot_masquerade_as_old_context_or_claim_an_effect_or_success'),
         ('src/interchange/qmatch/v5/tests.rs', 'unified_body_subject_variants_are_exact_and_old_profiles_refuse'),
         ('src/interchange/qmatch/tests.rs', 'proposed_success_labels_logical_matrices_roots_and_implementations_refuse'),
@@ -2671,9 +2676,11 @@ def surface_bindings(inventory):
 
     A group row binds its VM22 group record, its sources, its constructors and
     the capacities whose source it holds. Each source binds its path and Rust
-    public surface, plus its full digest when the inventory cannot describe
-    its interface with Rust function signatures. A boundary row binds its VM22
-    boundary record.
+    public surface (named declarations, function signatures and qualifiers,
+    explicit trait impl headers, public fields, re-exports, static/constant
+    signatures and capacity constants). Sources without inventoried Rust
+    function signatures also bind their full digest. A boundary row binds
+    its VM22 boundary record.
     """
     groups = {group['id']: dict(group=group, sources=[], constructors=[], capacities=[])
               for group in inventory['groups']}
@@ -2865,6 +2872,7 @@ def check(root, data=None, inventory=None):
     require({g['id'] for g in data['gates']} == GATES and len(data['gates']) == len(GATES), 'missing transfer gate')
     require(all(g['status'] == 'open' and g['acceptance'].strip() for g in data['gates']),
             'gate closure needs proof/specification review, not a metadata edit')
+    check_claims(data)
     return dict(groups=len(rows), public_boundaries=len(entries),
                 public_source_files=sum(bool(s['surface']) for s in inventory['sources']),
                 constructor_variants=sum(len(e['members']) for e in inventory['enums']),
@@ -2883,7 +2891,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.rebind:
-            write_json(ROOT, COVERAGE, bind_rows(read_json(ROOT, COVERAGE), read_json(ROOT, INVENTORY), args.rebind))
+            data = read_json(ROOT, COVERAGE)
+            check_claims(data)
+            write_json(ROOT, COVERAGE, bind_rows(data, read_json(ROOT, INVENTORY), args.rebind))
         print(json.dumps(check(ROOT), indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as error:

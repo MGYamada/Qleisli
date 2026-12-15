@@ -71,6 +71,7 @@ private theorem root_entry_empty {dependencies program}
     (.ok prepared.entry,left) at returned
   change prepared.entry.classical = []
   rw [(pure_success _ _ _ _ returned).1]
+  rfl
 
 /-- The actual pure runner and the prepared Raw block determine the literal
 instruction shape and the empty classical entry. -/

@@ -18,6 +18,11 @@ selector. Evidence binds to the same subject and to each prerequisite
 declaration, provider and Meaning. The request's digest identifies its exact
 bytes. A separate derivation establishes the source judgment.
 
+The ordinary and runtime root checkers validate each `identity.sources`
+index against the original source table before marking rows as used.
+An out-of-range index at this check yields `invalid_ir`. A malformed
+request must not trigger a runtime panic, even on a path that rejects it.
+
 The ordinary root, mixed runtime root and version-5 source context use stage 2 identity
 transport. The view binds the original QIRF and typed request bytes. The
 compared graph includes the exact source table and dependency evidence. The

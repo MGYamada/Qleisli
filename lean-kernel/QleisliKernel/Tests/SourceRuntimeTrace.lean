@@ -21,6 +21,15 @@ private def view (source : String) := (read source).map fun checked =>
 #guard view SourceTraceOriginals.ordinary_spectator = some ([0,1],[],.unitary)
 #guard (read SourceTraceOriginals.hidden_observe_negative).isNone
 
+private def wholeAccess (effect : String) : Bool :=
+  let input := #[("main","use lib::keep;pub observe fn route(q:Q<Bit>)->Q<Bit>{keep(excl q);q}"),
+    ("lib","pub " ++ effect ++ " fn keep(q:Q<Bit>)->Q<Bit>{q}")] ++ SourceTraceOriginals.bundled
+  ((SourceTypes.SourceRuntimeTrace.read input "main" "route").run 2000000000).1.toOption.isSome
+
+#guard wholeAccess "unitary"
+#guard !wholeAccess "observe"
+#guard (read "use std::state::reset;pub observe fn route(q:Q<Bit>)->Q<Bit>{reset(excl q);q}").isNone
+
 private def ordinaryCopy := "fn duplicate(c:Bit)->(Bit,Bit){(c,c)}" ++
   "pub unitary fn route(c:Bit,q:Q<Bit>)->((Bit,Bit),Q<Bit>){(duplicate(c),q)}"
 #guard view ordinaryCopy = some ([0],[],.unitary)

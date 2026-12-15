@@ -81,8 +81,12 @@ Rules:
 
 - When the callee's checked public effect exceeds the effect required by a
   call, the project-route `effect` diagnostic may carry one related note. Its
-  `location` points to the callee's declaration name. Other project-route
-  source diagnostics have an empty `related` array.
+  `location` points to the callee's declaration name.
+- A project-route `limit` diagnostic during recursive expansion may carry
+  one note with the message `recursive expansion started at this call`.
+  Its `location` points to the outer call in local source when available.
+  The primary diagnostic describes the failed check.
+- Other project-route source diagnostics have an empty `related` array.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
@@ -108,6 +112,15 @@ check after decoding, such as an out-of-range dependency or a dependency
 cycle. A failed semantic requirement is `contract`, including a checked
 workspace restoration failure. The checker reports `limit` when a size or
 work bound prevents it from completing the check.
+
+The version-1 JSON diagnostics for both `verify-ir` and project commands
+use `project` for a missing or incompatible checker or an unusable reply.
+This includes an incorrect header or request digest, a truncated frame,
+the wrong context, an invalid work count or request flag, and disagreement
+between the reply and the process status. A replayed reply for a different
+stream request also fails the digest check. These failures give no decision
+about the input. A correctly framed refusal bound to the request keeps its
+usual code on each route.
 
 These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
@@ -170,7 +183,7 @@ The project route also reports these codes outside the common checker:
 | Code | Failure |
 | --- | --- |
 | `parse` | The source does not match the grammar |
-| `project` | A missing or incompatible manifest, edition or source file |
+| `project` | A missing or incompatible manifest, edition or source file, or a native setup or transport failure |
 | `invalid_entry` | A missing or unsuitable entry function |
 | `invalid_ir` | IR that fails a structural check, or that the native checker rejects |
 | `simulation` | The reference simulator refuses the program, for example because it is not closed |

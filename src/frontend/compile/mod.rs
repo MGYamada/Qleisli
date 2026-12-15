@@ -1319,32 +1319,19 @@ fn process_loaded_project_recording(
     // All original classical bodies have been checked. Only finite-table
     // consumers need to enumerate their domains.
     let requests = compiler.kernel.project_requests();
-    compiler.classify_classical_definitions(None)?;
-    compiler.plan_original_tables(None)?;
-    let mut main = None;
-    for ordinal in 0..compiler.source.dependency_order.len() {
-        let key = compiler.source.dependency_order[ordinal];
-        compiler.checking = Some(key);
-        if compiler.declarations[&key].kind == FnKind::Meaning {
-            compiler.compile_meaning(&key)?;
-            continue;
-        }
-        if compiler.declarations[&key].static_params.is_empty()
-            && !matches!(
-                compiler.declarations[&key].kind,
-                FnKind::Classical | FnKind::Meaning
-            )
+    let main = check_project_bodies(&mut compiler, entry).map_err(|mut failure| {
+        if let Some(error) = requests
+            .transport_error()
+            .filter(|_| failure.code != ErrorCode::Project)
         {
-            let program = lower::lower_function(&mut compiler, &key)?;
-            if Some(key) == entry {
-                main = Some(program.clone());
-            }
-            compiler.checked.insert(key, program);
+            failure.code = ErrorCode::Project;
+            failure.message = error.to_string();
         }
-    }
-    compiler.check_dormant_operations()?;
-    compiler.check_dormant_controls()?;
-    compiler.check_dormant_function_contracts()?;
+        if failure.code == ErrorCode::Limit {
+            *related = compiler.concrete_context.expansion_site.take();
+        }
+        failure
+    })?;
     let effects = compiler
         .source
         .effects
@@ -1382,6 +1369,40 @@ fn process_loaded_project_recording(
         concrete_local_roots,
         concrete_bundled_roots,
     })
+}
+
+fn check_project_bodies(
+    compiler: &mut Compiler<'_>,
+    entry: Option<Key>,
+) -> Result<Option<AcceptedProgram>, CompileError> {
+    compiler.classify_classical_definitions(None)?;
+    compiler.plan_original_tables(None)?;
+    let mut main = None;
+    for ordinal in 0..compiler.source.dependency_order.len() {
+        let key = compiler.source.dependency_order[ordinal];
+        compiler.checking = Some(key);
+        if compiler.declarations[&key].kind == FnKind::Meaning {
+            compiler.compile_meaning(&key)?;
+            continue;
+        }
+        if compiler.declarations[&key].static_params.is_empty()
+            && !matches!(
+                compiler.declarations[&key].kind,
+                FnKind::Classical | FnKind::Meaning
+            )
+        {
+            let program = lower::lower_function(compiler, &key)?;
+            if Some(key) == entry {
+                main = Some(program.clone());
+            }
+            compiler.checked.insert(key, program);
+        }
+    }
+    compiler.check_dormant_operations()?;
+    compiler.check_dormant_controls()?;
+    compiler.check_dormant_function_contracts()?;
+    compiler.drain_decreasing_calls()?;
+    Ok(main)
 }
 
 fn source_error<'a>(

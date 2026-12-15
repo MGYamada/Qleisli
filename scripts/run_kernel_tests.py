@@ -13,6 +13,22 @@ SKIP_REASON = 'native-kernel gate: requires QLEISLI_KERNEL'
 SUMMARY = re.compile(r'^test result: ok\. (\d+) passed; \d+ failed; \d+ ignored;')
 
 
+def require_passed(lines, command):
+    """A filtered cargo test can exit successfully without selecting a test."""
+    passed = sum(int(match[1]) for line in lines if (match := SUMMARY.match(line)))
+    if not passed:
+        raise ValueError(f'no Rust tests passed for {command!r}')
+    return passed
+
+
+def run_selected(command, **kwargs):
+    """Keep the caller's environment, output and deadline for a dedicated suite."""
+    result = subprocess.run(command, **kwargs)
+    if result.returncode == 0:
+        require_passed(result.stdout.splitlines(), command)
+    return result
+
+
 def run(command):
     kernel = os.environ.get('QLEISLI_KERNEL', '')
     if not kernel or not Path(kernel).is_file() or not os.access(kernel, os.X_OK):

@@ -38,6 +38,42 @@ private def checked (wrongRole wrongReturn : Bool) : WorkM Nat := do
 #guard (match (checked true false).run 10000000 with | (.error _,_) => true | _ => false)
 #guard (match (checked false true).run 10000000 with | (.error _,_) => true | _ => false)
 
+-- The direct call emits its callee's lift. The adjoint emits an equivalent
+-- permutation and checks the lift only in a separate forward program.
+private def basisBody (transformed : Bool) (phase : Nat := 0) : WorkM Bool := do
+  let call := if transformed then "adjoint(change)(q)" else "change(q)"
+  let original := "#![no_implicit_prelude]\nunitary fn change(q:Q<Bit>)->Q<Bit>{basis q as x {x}} " ++
+    "pub unitary fn main(q:Q<Bit>)->Q<Bit>{" ++ call ++ "}"
+  let forward : Semantics.Observation.Program :=
+    ⟨[⟨0,[0],1⟩],[],[.pure (.liftBasis 0 1 [0] [0,1])],[1],[],.unitary⟩
+  let emitted : Semantics.Observation.Program := {forward with
+    operations := [.pure (.applyUnitary 0 1 [⟨[],.monomial [0] [0,1] [0,phase]⟩])]}
+  let artifact : Qirf.Artifact := ⟨if transformed then #[emitted,forward] else #[forward],#[],
+    #[("main",original)],0,none⟩
+  let signature ← SourceRuntimeContext.readSignature artifact.sources "main" "main" {}
+  let body ← SourceRuntimeTrace.readBodyWithSignature signature
+  let childSignature ← SourceRuntimeContext.readSignature artifact.sources "main" "change" {}
+  let child ← SourceRuntimeTrace.readBodyWithSignature childSignature
+  let [event] := body.checked.events | throw .request
+  let [action] := child.checked.events | throw .request
+  let childContext : RuntimeContextRequest.Context := .mk [⟨action.offset,0,1⟩] [] [] [] []
+  let nested := if transformed then RuntimeContextRequest.Context.mk [] [] [] [] [(.pure 1,childContext)]
+    else childContext
+  let position : SourceSequence.Position := ⟨event.offset,0,1⟩
+  let context : RuntimeContextRequest.Context := .mk [position] [] [(position,nested)] [] []
+  let order := if transformed then #[1,0] else #[0]
+  let plan ← RuntimeBodyOperations.prepare artifact "main" "main" {} context
+  let tree := Semantics.RuntimeType.owner [.bit]
+  let runtime : RuntimeFamily.Request := ⟨.exported,"main","main",[tree],[[.quantum ⟨⟨0,[0],1⟩,[.bit]⟩]],[[]],
+    tree,[.quantum ⟨⟨1,[0],1⟩,[.bit]⟩],.unitary,{}⟩
+  let checked ← RuntimeBodyOperations.read plan order runtime
+  guard (checked.selections.count == 0) .request
+  RuntimeSelectionSteps.readBasisResult checked.checked.result
+
+#guard (basisBody false).run 10000000 |>.1.toOption == some true
+#guard (basisBody true).run 10000000 |>.1.toOption == some false
+#guard (basisBody true 1).run 10000000 |>.1.toOption == none
+
 -- An equal-length, reordered label list cannot have the receipt retained
 -- by a successful Bit selection, even if the proposed matrices are equal.
 example : ¬ Qirf.RuntimePureBody.SelectionLayouts [.bit] [.bit] 1 1 [1,0] := by

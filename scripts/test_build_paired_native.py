@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (CHECKER_BUILD, CHECKER_FIXTURE, COMPILER_INPUTS, SYSTEM_PATH, build_pair,
+from build_paired_native import (CHECKER_BUILD, CHECKER_FIXTURE, COMPILER_INPUTS, SYSTEM_PATH, audit_checker, build_pair,
                                  cli_environment, compare_symbol_sizes, copy_toolchain, link_command, link_search,
                                  link_tokens, map_archives, refuse_ambient, runtime_gmp_imports, stage_checker,
                                  stage_compiler)
@@ -172,6 +172,36 @@ class Environment(unittest.TestCase):
             (library / "libLLVM.dylib").touch()
             self.assertEqual(cli_environment({key: "/other"}, rust, "15.0")[key], str(library))
             self.assertNotIn(key, cli_environment({key: "/other"}, rust, None))
+
+
+class CheckerReplay(unittest.TestCase):
+    def test_replay_uses_the_staged_toolchain_and_stops_at_either_failure(self):
+        kernel, evidence = Path("/stage/lean-kernel"), Path("/stage/evidence")
+        lake, env = Path("/copy/bin/lake"), {"HOME": "/stage"}
+        commands = [
+            (["env", "lean", "-DwarningAsError=true", "Audit.lean"], "lean-audit.log"),
+            (["env", "leanchecker", "--fresh", "QleisliKernel"], "lean-replay-QleisliKernel.log"),
+            (["env", "leanchecker", "--fresh", "Main"], "lean-replay-Main.log"),
+        ]
+        for fail in (None, 0, 1, 2):
+            with self.subTest(fail=fail):
+                seen = []
+
+                def run(command, log, *, cwd, env):
+                    seen.append((command, log, cwd, env))
+                    if fail == len(seen) - 1:
+                        raise BuildError("audit or replay failed")
+
+                with patch("build_paired_native.run_logged", side_effect=run):
+                    if fail is None:
+                        audit_checker(lake, kernel, evidence, env)
+                    else:
+                        with self.assertRaisesRegex(BuildError, "audit or replay failed"):
+                            audit_checker(lake, kernel, evidence, env)
+                stop = len(commands) if fail is None else fail + 1
+                self.assertEqual(seen, [
+                    ([str(lake), *args], evidence / log, kernel, env) for args, log in commands[:stop]
+                ])
 
 
 class CompilerSource(unittest.TestCase):

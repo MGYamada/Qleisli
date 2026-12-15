@@ -111,7 +111,7 @@ fn json_report(report: &EngineeringPureReport) -> Result<String, Error> {
             "\"epsilon\":{{\"numerator\":{},\"denominator_bits\":{}}},",
             "\"identity_algorithm\":\"sha256\",\"actual_artifact_sha256\":{},",
             "\"ideal_artifact_sha256\":{},\"request_sha256\":{},",
-            "\"checker_path\":{},\"checker_identity\":\"unpinned\",\"native_exact_work\":{},",
+            "\"checker_path\":{},\"checker_identity\":\"{}\",\"native_exact_work\":{},",
             "\"native_check_scope\":\"both-original-pure-artifacts-and-engineering-bound\",",
             "\"source_preservation_verified\":false,\"exact_source_correspondence_verified\":false,",
             "\"resource_bound_verified\":false,\"instrument_bound_verified\":false,",
@@ -131,6 +131,7 @@ fn json_report(report: &EngineeringPureReport) -> Result<String, Error> {
         quoted(&super::digest::sha256(report.ideal_artifact())),
         quoted(&super::digest::sha256(report.request_bytes())),
         quoted(checker),
+        super::check_report::checker_identity(report.checker()),
         report.exact_work()
     ))
 }
@@ -186,7 +187,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
             } else {
                 let bound = report.request().epsilon();
                 let text = format!(
-                    "engineering bound checked: {} <= {}/2^{}\nprofile: {}; {}; {}\nactual sha256: {}\nideal sha256: {}\nrequest sha256: {}\nchecker: {} (unpinned); native work: {}\nsource correspondence, instrument bound and target resource bound: not established\nsampling, algorithmic resolution and numerical runtime error: not claimed\n",
+                    "engineering bound checked: {} <= {}/2^{}\nprofile: {}; {}; {}\nactual sha256: {}\nideal sha256: {}\nrequest sha256: {}\nchecker: {} ({}); native work: {}\nsource correspondence, instrument bound and target resource bound: not established\nsampling, algorithmic resolution and numerical runtime error: not claimed\n",
                     report.metric(),
                     bound.numerator(),
                     bound.denominator_bits(),
@@ -197,6 +198,7 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
                     super::digest::sha256(report.ideal_artifact()),
                     super::digest::sha256(report.request_bytes()),
                     checker_text(report.checker()),
+                    super::check_report::checker_identity(report.checker()),
                     report.exact_work()
                 );
                 super::write_stdout(text.as_bytes(), "engineering result")

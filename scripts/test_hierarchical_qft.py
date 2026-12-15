@@ -12,7 +12,7 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
+from run_kernel_tests import run_selected
 import tempfile
 
 from sparse_matrix_fixture import sparse_matrix
@@ -390,7 +390,7 @@ def main():
         env['QLEISLI_HIERARCHY_KERNEL'] = str(kernel)
         env['QLEISLI_QFT_FIXTURES'] = directory
         env['QLEISLI_QFT_CONSTRUCTION'] = args.construction
-        result = subprocess.run(['cargo', 'test', '--test', 'qft_hierarchy', 'inspect_authored_qft_hierarchies', '--', '--ignored', '--nocapture'],
+        result = run_selected(['cargo', 'test', '--test', 'qft_hierarchy', 'inspect_authored_qft_hierarchies', '--', '--ignored', '--nocapture'],
                                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     observed = [line.split('|')[1:] for line in result.stdout.splitlines() if line.startswith('QFT|')]
     assert [int(row[0]) for row in observed] == list(artifacts), result.stdout+result.stderr

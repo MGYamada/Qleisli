@@ -1,7 +1,7 @@
 name = "qleisli_qptl_application"
 defaultTargets = ["RuntimeTapeDirectSum", "ProtectedClean", "ProtectedProgram",
   "StructuralComputedResources", "WorkspaceTargetAction", "RuntimeWorkspaceRestoration",
-  "ControlledWorkspace", "ProtectedObserving", "TerminalPlacement"]
+  "ControlledWorkspace", "ProtectedObserving", "TerminalPlacement", "QleisliApplicationAudit"]
 
 [leanOptions]
 autoImplicit = false
@@ -41,3 +41,6 @@ name = "ProtectedObserving"
 
 [[lean_lib]]
 name = "TerminalPlacement"
+
+[[lean_lib]]
+name = "QleisliApplicationAudit"

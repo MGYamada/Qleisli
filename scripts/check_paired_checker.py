@@ -15,7 +15,7 @@ from check_release_ready import require
 from check_v031_first_use import EXECUTION, PROJECT, SOURCE
 
 
-def smoke(cli, checker, *, legacy=None, runner=subprocess.run):
+def smoke(cli, checker, *, legacy=None, runner=subprocess.run, require_bound_identity=False):
     """Exercise copied executables without changing the registered installation."""
     with tempfile.TemporaryDirectory(prefix="qleisli-paired-checker-") as temporary:
         root = Path(temporary).resolve()
@@ -49,6 +49,12 @@ def smoke(cli, checker, *, legacy=None, runner=subprocess.run):
                     and report["version"] == 1
                     and report.get("command") == operation,
                     f"unexpected paired CLI response: {report}")
+            # CI rehearses the current build. Historical packages also use
+            # this probe and can predate the paired identity value.
+            if require_bound_identity and operation == "check" and process.returncode == 0:
+                result = report.get("result")
+                require(isinstance(result, dict) and result.get("checker_identity") == "package-bound-sha256-v1",
+                        "expected the verified sibling identity in a paired check")
             return process.returncode, report
 
         def refusal(*messages, flags=(), selection=overrides):
@@ -111,5 +117,5 @@ if __name__ == "__main__":
     parser.add_argument("--cli", type=Path, required=True)
     parser.add_argument("--checker", type=Path, required=True)
     args = parser.parse_args()
-    smoke(args.cli.resolve(strict=True), args.checker.resolve(strict=True))
+    smoke(args.cli.resolve(strict=True), args.checker.resolve(strict=True), require_bound_identity=True)
     print("Paired CLI first use and checker refusals passed.")

@@ -156,6 +156,13 @@ The native checker answers each request with one reply. A successful reply
 names the claim of the checker and the context in which it checked: the
 edition, the product version, the mode and the scope.
 
+The Rust host resolves the selected executable before starting it. It sets
+the child's working directory to the filesystem root and clears the inherited
+environment, then sets `LEAN_ABORT_ON_PANIC=1`. These settings apply to
+single requests, the stream probe and stream workers. A checker that aborts
+cannot supply a successful process status. A wrapper must locate any files it
+needs independently of the caller's working directory and environment.
+
 The compiler sends a version-1 verification request to `--verify-request`.
 The binary request starts with `QLR1`, followed by three little-endian 32-bit
 fields for the exact-work budget, product-version byte length and obligation
@@ -174,7 +181,10 @@ See [source evidence](source-evidence.md) for the circuit restrictions.
 
 The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
-the payload. A successful reply has these fields.
+the payload. A malformed reply or one bound to a different request is a
+[transport failure](diagnostics.md#portable-artifact-verification), including
+when a stream returns a reply for an earlier request. A successful reply has
+these fields.
 
 | Line | Content |
 | --- | --- |
@@ -564,6 +574,12 @@ Rules:
 > actual graph, dependency caches and root metadata before submission. The
 > comparison borrows those exact allocations. Successful binding moves them
 > into `AcceptedProgram` without re-decoding.
+>
+> The Rust root metadata walk limits each port to 255 wires. It checks the
+> combined width before joining two lists. The walk may copy at most
+> 1,000,000 wire coordinates across inputs, operations in both branch arms,
+> phi outputs and returned ports. Gates that preserve coordinates share the
+> original list. Exceeding either bound stops preparation with `limit`.
 
 ### Embedded evidence in raw QIRF
 

@@ -24,6 +24,11 @@ private def closed (text : String) : Bool :=
 theorem closed_header_retains_its_original_shape :
     header "pub fn keep(x:Bit)->Bit{x}" = some (none,[["Bit"]],["Bit"],none) := by decide +kernel
 
+#guard closed "pub isometry fn keep(q:Q<Bit>)->Q<Bit>{q}"
+#guard !closed "pub iso fn keep(q:Q<Bit>)->Q<Bit>{q}"
+#guard !closed "pub fn keep(x:Bit)- >Bit{x}"
+#guard !closed "pub fn keep(x:Bit)-/* x */>Bit{x}"
+
 theorem basis_binder_is_not_erased :
     header "pub fn keep[const A:Basis](x:A)->A{x}" =
       some (some ["const","A",":","Basis"],[["A"]],["A"],none) := by decide +kernel
@@ -32,7 +37,7 @@ theorem nat_premises_keep_original_order :
     header "pub unitary fn keep[const n:Nat](q:Q<Bits<n>>)->Q<Bits<n>> requires n>=1,n<=3{q}" =
       some (some ["const","n",":","Nat"],[["Q","<","Bits","<","n",">",">"]],
         ["Q","<","Bits","<","n",">",">"],
-        some ["n",">","=","1",",","n","<","=","3"]) := by decide +kernel
+        some ["n",">=","1",",","n","<=","3"]) := by decide +kernel
 
 theorem operation_arrow_and_access_are_original_tokens :
     header "pub isometry fn keep[const A:Basis,const B:Basis,const U:Op<A -> B>](q:Q<A>)->Q<B> requires Applicable(U){U(q)}" =

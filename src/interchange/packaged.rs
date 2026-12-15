@@ -3,9 +3,10 @@
 
 use super::{Error, Result};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::sync::OnceLock;
 
 const DIGEST: Option<&str> = option_env!("QLEISLI_BUILTIN_KERNEL_SHA256");
+static BINDING: OnceLock<Result<platform::Binding>> = OnceLock::new();
 
 fn bound_digest() -> Option<&'static str> {
     DIGEST.filter(|digest| !digest.is_empty())
@@ -24,7 +25,7 @@ pub(super) fn select(explicit: Option<&Path>) -> Result<Option<PathBuf>> {
     Ok(Some(binding(digest)?.path.clone()))
 }
 
-pub(super) fn prepare_spawn(executable: &Path, command: &mut Command) -> Result<()> {
+pub(super) fn prepare_spawn(executable: &Path) -> Result<()> {
     let Some(digest) = bound_digest() else {
         return Ok(());
     };
@@ -35,19 +36,17 @@ pub(super) fn prepare_spawn(executable: &Path, command: &mut Command) -> Result<
             "this installation can start only its bundled Lean checker",
         ));
     }
-    for (key, _) in std::env::vars_os() {
-        let name = key.as_encoded_bytes();
-        if name.starts_with(b"DYLD_") || name.starts_with(b"LD_") {
-            command.env_remove(key);
-        }
-    }
     binding.recheck()
 }
 
-fn binding(digest: &'static str) -> Result<&'static platform::Binding> {
-    use std::sync::OnceLock;
+/// Diagnostic observation of the successful sibling length and SHA-256
+/// check in this process. Reading this never initiates verification. It
+/// establishes neither the file's current contents nor issuer provenance.
+pub fn verified_package_checker() -> Option<&'static Path> {
+    Some(&BINDING.get()?.as_ref().ok()?.path)
+}
 
-    static BINDING: OnceLock<Result<platform::Binding>> = OnceLock::new();
+fn binding(digest: &'static str) -> Result<&'static platform::Binding> {
     BINDING
         .get_or_init(|| platform::Binding::verify(digest))
         .as_ref()

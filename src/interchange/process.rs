@@ -1,9 +1,12 @@
 //! Host process transport, shared by finite and hierarchical native requests.
 //! Unix invocations own a process group; nonblocking pipes need no IO threads.
 //! This cleans up ordinary descendants, not executables that escape their group.
+use std::cell::RefCell;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::marker::PhantomData;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use super::{Error, Result};
@@ -13,21 +16,95 @@ pub(crate) use limits::TransportLimits;
 
 #[cfg(unix)]
 mod stream;
-#[cfg(unix)]
-pub(crate) use stream::ProjectRequests;
 
-#[cfg(not(unix))]
-pub(crate) struct ProjectRequests;
+thread_local! {
+    static PROJECT: RefCell<Option<Project>> = const { RefCell::new(None) };
+}
 
-#[cfg(not(unix))]
+/// All ordinary and hierarchical calls for the selected checker use this
+/// compilation's session. Checkers explicitly selected elsewhere are separate.
+/// Dropping a failed compilation kills its worker and restores an outer scope.
+pub(crate) struct ProjectRequests {
+    prior: Option<Project>,
+    active: bool,
+    thread: PhantomData<Rc<()>>,
+}
+
 impl ProjectRequests {
-    pub(crate) fn enter(_: &mut std::path::PathBuf) -> Self {
-        Self
+    pub(crate) fn enter(path: &mut PathBuf) -> Self {
+        // All project calls and the handles they produce must keep the same
+        // resolved checker even if the original selection is a symlink.
+        if let Ok(absolute) = std::fs::canonicalize(&*path) {
+            *path = absolute;
+        }
+        let project = Project {
+            executable: path.clone(),
+            #[cfg(unix)]
+            transport: stream::Transport::Unknown,
+            first_error: None,
+        };
+        let prior = PROJECT.with(|scope| scope.replace(Some(project)));
+        Self {
+            prior,
+            active: true,
+            thread: PhantomData,
+        }
     }
 
-    pub(crate) fn finish(self) -> Result<()> {
+    fn leave(&mut self) -> Option<Project> {
+        if !self.active {
+            return None;
+        }
+        self.active = false;
+        PROJECT.with(|scope| scope.replace(self.prior.take()))
+    }
+
+    pub(crate) fn transport_error(&self) -> Option<Error> {
+        PROJECT.with_borrow(|scope| {
+            scope
+                .as_ref()?
+                .first_error
+                .as_ref()
+                .filter(|error| matches!(error.code, "io" | "kernel"))
+                .cloned()
+        })
+    }
+
+    pub(crate) fn finish(mut self) -> Result<()> {
+        let project = self.leave().expect("active compilation");
+        #[cfg(unix)]
+        project.transport.finish()?;
+        #[cfg(not(unix))]
+        drop(project);
         Ok(())
     }
+}
+
+impl Drop for ProjectRequests {
+    fn drop(&mut self) {
+        let _ = self.leave();
+    }
+}
+
+struct Project {
+    executable: PathBuf,
+    #[cfg(unix)]
+    transport: stream::Transport,
+    first_error: Option<Error>,
+}
+
+// Evidence adapters can reduce failures to a public ContractError containing
+// only text. Keep the first typed failure for this compilation and executable.
+// Optional diagnostic requests after a refusal must not replace its category.
+pub(in crate::interchange) fn record_failure(executable: &Path, error: &Error) {
+    PROJECT.with_borrow_mut(|scope| {
+        if let Some(project) = scope
+            .as_mut()
+            .filter(|project| executable == project.executable)
+        {
+            project.first_error.get_or_insert_with(|| error.clone());
+        }
+    });
 }
 
 // A child stays owned until group cleanup has completed. Taking it before
@@ -295,8 +372,20 @@ fn spawn(executable: &Path, arguments: &[&str]) -> Result<(Invocation, ChildStdi
         ));
     }
 
-    let mut command = Command::new(executable);
+    // Resolve relative selections in the caller's directory before fixing the
+    // child's directory. Keep the selected link name and avoid PATH lookup.
+    let executable = std::path::absolute(executable)
+        .map_err(|e| Error::new("io", format!("cannot resolve Lean checker: {e}")))?;
+    let mut command = Command::new(&executable);
     command
+        .current_dir(
+            executable
+                .ancestors()
+                .last()
+                .expect("absolute checker path"),
+        )
+        .env_clear()
+        .env("LEAN_ABORT_ON_PANIC", "1")
         .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -306,7 +395,7 @@ fn spawn(executable: &Path, arguments: &[&str]) -> Result<(Invocation, ChildStdi
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    super::packaged::prepare_spawn(executable, &mut command)?;
+    super::packaged::prepare_spawn(&executable)?;
     let mut child =
         Invocation(Some(command.spawn().map_err(|e| {
             Error::new("io", format!("cannot start Lean native checker: {e}"))
@@ -499,6 +588,25 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
     use std::os::unix::process::CommandExt;
+
+    #[test]
+    fn project_transport_diagnostics_preserve_the_first_failure_and_its_scope() {
+        let mut checker = PathBuf::from("/bin/sh");
+        let transport = Error::new("io", "unusable reply");
+        let outer = ProjectRequests::enter(&mut checker);
+        record_failure(Path::new("/another/checker"), &transport);
+        assert!(outer.transport_error().is_none());
+        {
+            let inner = ProjectRequests::enter(&mut checker);
+            record_failure(&checker, &transport);
+            assert_eq!(inner.transport_error().as_ref(), Some(&transport));
+        }
+        assert!(outer.transport_error().is_none());
+        record_failure(&checker, &Error::format("bound refusal"));
+        record_failure(&checker, &transport);
+        assert!(outer.transport_error().is_none());
+        outer.finish().unwrap();
+    }
 
     #[test]
     fn each_transport_profile_accepts_its_exact_byte_limit_and_rejects_one_more() {

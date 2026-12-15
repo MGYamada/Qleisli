@@ -240,8 +240,8 @@ def readResult {dependencies program block} (result : BlockResult dependencies p
   let held ← SourceTypes.NaturalAffine.witness (read (.steps 0 (Steps.ofList result.steps)))
   return ⟨held.val.1,held.val.2,by with_reducible exact held.property⟩
 
-/-- Locate an actual checked coherent-table interval using the same ordered mixed-body
-tree. Merely supplying a position or a physical lift does not satisfy this. -/
+/-- Locate an actual checked interval in the emitted mixed body. A transform's
+forward program is checked separately and supplies no basis event in this body. -/
 private def hasBasis {dependencies} (item : Item dependencies) : WorkM Bool :=
   WellFounded.fix (smallerWF (dependencies := dependencies))
     (C := fun _ => WorkM Bool)
@@ -254,6 +254,7 @@ private def hasBasis {dependencies} (item : Item dependencies) : WorkM Bool :=
         | .node _ (.workspace ..) | .node _ (.structuralComputed ..) => return true
         | _ => return false
       | .selection .. => return false
+      | .child (.transform ..) _ _ => return false
       | .child _ one smaller => next one smaller
       | .pair _ first _ rest smallerFirst smallerRest =>
         if ← next first smallerFirst then return true else next rest smallerRest) item

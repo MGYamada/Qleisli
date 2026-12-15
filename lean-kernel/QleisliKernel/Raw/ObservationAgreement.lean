@@ -1,4 +1,5 @@
 import QleisliKernel.Raw.RawTraceAgreement
+import QleisliKernel.Raw.Observation
 
 /-! Structural invariants for the actual observing reader. Original reference
 agreement and both original branch subtrees remain explicit premises.
@@ -6,11 +7,6 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.Raw.ObservationAgreement
 open QleisliKernel QleisliKernel.Semantics.Finite
 open QleisliKernel.Raw.DependencyTransport QleisliKernel.Raw.EventTransport QleisliKernel.Raw.RawAgreement
-abbrev Interface := Semantics.RawTrace.Interface
-abbrev Event := Semantics.Observation.Event
-abbrev Op := Semantics.Observation.Op
-abbrev Result := Interface × List Event
-abbrev Reader := Interface → List Op → Option Result
 
 theorem events_nil (left right : List Dependency) (fuel : Nat) :
     EventsAgree left right fuel [] := by
@@ -89,5 +85,10 @@ def OpsAgree (left right : List Dependency) : Nat → List Op → Prop :=
     | .pure original => OpAgrees left right original
     | .branch _ zero one _ _ => recurse zero ∧ recurse one
     | _ => True)
+
+def OneAgrees (left right : List Dependency) (fuel : Nat) : Op → Prop
+  | .pure operation => QleisliKernel.Raw.RawAgreement.OpAgrees left right operation
+  | .branch _ zero one _ _ => OpsAgree left right fuel zero ∧ OpsAgree left right fuel one
+  | _ => True
 
 end QleisliKernel.Raw.ObservationAgreement
