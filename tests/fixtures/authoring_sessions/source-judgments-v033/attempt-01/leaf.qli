@@ -1,0 +1,4 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+pub unitary fn flip(q: Q<Bit>) -> Q<Bit> { x(q) }
+
+pub unitary fn spare(d: Q<(Bit, (Bit, Bit))>) -> Q<(Bit, (Bit, Bit))> { d }

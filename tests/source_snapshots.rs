@@ -9,6 +9,25 @@ use qleisli::ir::{CircuitAction, RawOp};
 use qleisli::sim::{SimulationLimits, run_closed};
 use std::sync::Arc;
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn project_judgment_fixture_matches_the_compiler_and_simulation() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05");
+    let program = compile_project(&root).unwrap();
+    let bytes = export(&program, None, Version::V2).unwrap();
+    let original = include_bytes!("fixtures/authoring_sessions/source-judgments-v033/project.qirf");
+    assert_eq!(bytes.as_slice(), original);
+    let result = run_closed(&program, SimulationLimits::default()).unwrap();
+    assert_eq!(result.len(), 2);
+    for bit in [false, true] {
+        assert!((result[&vec![bit]] - 0.5).abs() < 1e-12);
+    }
+}
+
 fn assert_one_bit_outcome(
     distribution: &std::collections::BTreeMap<Vec<bool>, f64>,
     expected: bool,

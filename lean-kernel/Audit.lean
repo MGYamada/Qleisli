@@ -1,5 +1,6 @@
 import QleisliKernel
 import QleisliKernel.Tests.FiniteRestriction
+import QleisliKernel.Tests.SourceJudgmentFixture
 import QleisliKernel.Tests.RawSector
 import QleisliKernel.Tests.QirfSector
 import QleisliKernel.Tests.HierarchyControl

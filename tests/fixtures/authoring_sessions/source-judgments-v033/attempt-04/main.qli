@@ -1,0 +1,14 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#![no_implicit_prelude]
+use leaf::turn;
+unitary fn forward(q: Q<Bit>) -> Q<Bit> { turn(q) }
+
+unitary fn choose[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires Applicable(U) {
+    if static n == 0 { U(q) } else { q }
+}
+
+pub observe fn main() -> Bit {
+    let q = basis unit(()) as _ { 0 };
+    let next = choose[0, forward](q);
+    measure_z(next)
+}

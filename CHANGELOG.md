@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Independently compare source judgments for a bounded finite-project
+  fragment in Lean, including unused declarations, static branches, exact
+  port trees and provider bindings. This internal check grants no new
+  execution authority or source-preservation claim (#630).
+
 - Check ordinary Raw history coverage with an ordered-prefix fast path,
   retaining the same ownership predicate and work charges. Report the source
   declaration and nested expansion at the project limit, and preserve native
