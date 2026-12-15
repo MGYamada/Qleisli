@@ -16,7 +16,7 @@ import tomllib
 import unittest
 
 from native_packet import envelope, parse_reply, verification_projection, verification_request
-from test_native_execution_protocol import FIXTURE, inner, qdv
+from test_native_execution_protocol import FIXTURE, WORK_REPLY, inner, qdv
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAME_LIMIT = 256
@@ -104,7 +104,12 @@ class NativeRequestStream(unittest.TestCase):
         self.assertEqual(rows[0], rows[-1])
         for item, (_, output), error in zip(
                 packets, rows, [None, "limit", None, "invalid_ir", None], strict=True):
-            reply = parse_reply(verification_projection(output, item), edition="2026",
+            projected = verification_projection(output, item)
+            if error == "limit":
+                self.assertEqual(item, short)
+                self.assertEqual(projected, WORK_REPLY)
+                continue
+            reply = parse_reply(projected, edition="2026",
                                 product=self.product, mode="--qirf-native", scope="inspection")
             self.assertEqual(reply.error, error)
             if error is None:
@@ -121,6 +126,7 @@ class NativeRequestStream(unittest.TestCase):
         self.assertEqual(emitted, [(row.returncode, row.stdout) for row in independent])
         for packet, (_, answer) in zip(packets, emitted, strict=True):
             verification_projection(answer, packet)
+        self.assertEqual(verification_projection(emitted[3][1], packets[3]), WORK_REPLY)
 
     def test_replies_before_eof_between_fragmented_requests(self):
         packet = self.packet()

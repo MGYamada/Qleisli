@@ -23,10 +23,10 @@ from build_pinned_gmp import (BuildError, ROOT, file_digest, host_target, load_b
                               verify_receipt)
 from check_distribution import clean_candidate, digest, extract_checked, git, tracked_files, verify_extracted_source
 from check_lean_kernel import check_kernel
+from package_lean_kernel import CHECKER_FIXTURES
 from stage_qlirgo_support import paired_feature
 
 CHECKER_BUILD = Path(".lake/build/bin/qleisli-kernel")
-CHECKER_FIXTURE = "tests/fixtures/interop/clean-reuse.qasm"
 RUST_TOOLCHAIN = "1.99.1"
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 # Reject explicit compiler, wrapper, flag, target and linker substitutions.
@@ -210,9 +210,10 @@ def prepare(args, baselines, environment):
 
 
 def stage_checker(root, commit, destination):
-    """Include the source fixture read by SourceRuntimeComputed.lean, never the local Lake cache."""
-    files = tracked_files(root, commit, paths=("lean-kernel", CHECKER_FIXTURE))
-    require(CHECKER_FIXTURE in files and "lean-kernel/Audit.lean" in files, "missing Lean inputs")
+    """Include the kernel's external compile-time fixtures from the selected commit."""
+    files = tracked_files(root, commit, paths=("lean-kernel", *CHECKER_FIXTURES))
+    missing = {"lean-kernel/Audit.lean", *CHECKER_FIXTURES} - files.keys()
+    require(not missing, f"missing Lean inputs: {sorted(missing)}")
     require(not any(name.startswith("lean-kernel/.lake/") for name in files), "tracked Lean build cache")
     extract_checked(files, destination)
     return files

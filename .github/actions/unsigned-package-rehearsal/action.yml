@@ -158,6 +158,11 @@ runs:
         cli_sha256=$(jq -er '.wide_phase.executables.qleisli' "$receipt")
         checker_sha256=$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")
         version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+        if [[ "$version" == 0.3.3 ]]; then
+          python3 scripts/check_packaged_qft.py --payload "$work/stage" \
+            --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
+            --evidence "$work/evidence/book-qft"
+        fi
         python3 scripts/check_v032_wide_package.py --payload "$work/stage" --product-version "$version" \
           --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
           --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
@@ -209,6 +214,37 @@ runs:
             --lean "$ac5/phase-reference" --benchmark "$ac5/target/release/examples/benchmark" \
             --repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"
         done
+
+    - name: Exercise the pinned 0.3.3 companion with the package binaries offline
+      shell: bash
+      env:
+        EXPECTED_COMMIT: ${{ inputs.source-commit }}
+        REHEARSAL_TARGET: ${{ inputs.target }}
+        LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}
+        LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}
+      run: |
+        set -euo pipefail
+        work="$QLEISLI_REHEARSAL"
+        version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+        if [[ "$version" == 0.3.3 ]]; then
+          if [[ "$REHEARSAL_TARGET" == x86_64-unknown-linux-gnu ]]; then
+            rustup target add --toolchain 1.99.1 x86_64-unknown-linux-musl
+            if ! command -v musl-gcc >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends musl-tools
+            fi
+          fi
+          receipt="$work/evidence/rehearsal.json"
+          python3 -I -B scripts/rehearse_v033_companion.py \
+            --root "$GITHUB_WORKSPACE" --commit "$EXPECTED_COMMIT" --target "$REHEARSAL_TARGET" \
+            --pair "$work/evidence/paired-native-build.json" --payload "$work/stage" \
+            --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \
+            --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
+            --legacy-kernel "$LEGACY_KERNEL" --legacy-kernel-sha256 "$LEGACY_KERNEL_SHA256" \
+            --rust-bin "$(dirname "$(rustup which --toolchain 1.99.1 cargo)")" \
+            --work "$work/source-companion" --evidence "$work/evidence/source-companion"
+          test -s "$work/evidence/source-companion/receipt.json"
+        fi
 
     - name: Retain the verified package and evidence
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,0 +1,92 @@
+name: Rehearse the v0.3.3 Book and native reference
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact commit at the selected ref
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  mixed-site:
+    if: github.repository == 'MGYamada/Qleisli'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require the exact candidate
+        env:
+          EXPECTED_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          test "$version" = 0.3.3
+      - uses: ./.github/actions/install-mdbook
+      - uses: ./.github/actions/source-check
+        with:
+          group: book
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - uses: ./.github/actions/native-runtime
+      - name: Bind native HTML to the checked std, source package and companion
+        run: |
+          export PATH="$(dirname "$(rustup which --toolchain 1.99.1 rustc)"):$PATH"
+          python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
+            --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
+            --work "$RUNNER_TEMP/maintained-support" --stage-stdlib
+      - name: Build the pinned QPTL reference
+        run: bash scripts/build_qptl_docs.sh
+      - name: Rehearse the current mirror and check all versioned navigation
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/maintained-support"
+          retained="$RUNNER_TEMP/retained"
+          site="$RUNNER_TEMP/v0.3.3"
+          docs="$PWD/qptl/docbuild/.lake/build/doc"
+          git clone --no-tags --depth=1 --branch gh-pages https://github.com/MGYamada/Qleisli.git "$retained"
+          git -C "$retained" rev-parse HEAD > "$RUNNER_TEMP/mirror-commit"
+          python3 scripts/assemble_release_site.py record-qptl --input "$docs" --output "$RUNNER_TEMP/qptl.json"
+          reference="$work/stdlib/reference.json"
+          python3 scripts/assemble_release_site.py assemble \
+            --stdlib "$work/stdlib/html" --stdlib-receipt "$reference" \
+            --stdlib-sha256 "$(sha256sum "$reference" | cut -d' ' -f1)" \
+            --support-audit "$work/report.json" \
+            --support-package "$work/package-target/package/qleisli-tooling-0.3.3.crate" \
+            --baseline "$retained/v0.3.1" --qptl "$docs" --qptl-record "$RUNNER_TEMP/qptl.json" \
+            --theorem-page QPTL/RInfCanonical.html --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
+            --qptl-asset declarations/declaration-data.bmp --output "$site"
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund --save-exact playwright-core@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          chromium=$(command -v google-chrome)
+          python3 scripts/assemble_release_site.py rehearse --book target/mdbook --retained "$retained" \
+            --release "$site" --release-manifest-sha256 "$(sha256sum "$site/release-site.json" | cut -d' ' -f1)" \
+            --chromium "$chromium" | tee "$RUNNER_TEMP/browser-check.log"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+      - name: Retain rehearsal evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mixed-site-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/mirror-commit
+            ${{ runner.temp }}/browser-check.log
+            ${{ runner.temp }}/qptl.json
+            ${{ runner.temp }}/maintained-support/report.json
+            ${{ runner.temp }}/maintained-support/stdlib/reference.json
+            ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-0.3.3.crate
+            ${{ runner.temp }}/v0.3.3/release-site.json
+          if-no-files-found: error

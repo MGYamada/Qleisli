@@ -40,3 +40,16 @@ linter = "qlilint"
 "rust/qlilint" = "a815b1f2b91c781070cdaf8d7bd94bd72841151b384f73f1bc56efd013d1d7ca"
 "rust/qlifmt" = "7d6c6924a1e230760f697fdffd5dd4cf7d978a4c071c991268a070322aee0ec5"
 "rust/qlidoc" = "dd73b4b569d6fabfdd65ea9937af04d1ea15bfde0d2c36f917bc0161fd4a9d62"
+
+# Pre-publication v0.3.3 source. Verify these original lockfiles before linking
+# the independently staged qleisli-tooling library from the checked Qleisli tree.
+[support-pair."0.3.3"]
+version = "0.3.3"
+commit = "4f8ac42b5c935f68ee3896875d62514cde1de9d3"
+linter = "qlilint"
+
+[support-pair."0.3.3".locks]
+"." = "4dfa2e972bb8d8287574b3fb6fc849629917244d5038d03c8ff2e649673882f0"
+"rust/qlilint" = "7059caa453109902be2feb583b9d559b25371957bfbf89c47d4239a4403fe84d"
+"rust/qlifmt" = "f498a2cdb50595a7b27c34eb152ac52fdad5cbf236fc4501a94ced3bd02426b0"
+"rust/qlidoc" = "69b1b0d9ccb7ba804bbc887ccf4651bf3ad453a5d7da744da68215e887d80ffd"

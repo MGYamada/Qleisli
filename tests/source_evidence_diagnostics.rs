@@ -323,16 +323,13 @@ fn the_current_compiler_emits_the_retained_caller_artifact() {
     assert_eq!(std::fs::read(artifact).unwrap(), ARTIFACT);
 }
 
-#[test]
-fn v032_reply_binds_its_own_request_to_the_same_captured_source_and_artifact() {
-    let request = include_bytes!("fixtures/source_evidence_v032/main.qlr");
-    let reply = include_str!("fixtures/source_evidence_v032/refusal.txt");
+fn check_paired_reply(request: &[u8], reply: &str, version: &[u8]) -> Identity {
     let version_start = 16;
     let version_end =
         version_start + u32::from_le_bytes(REQUEST[8..12].try_into().unwrap()) as usize;
     assert_eq!(&request[..version_start], &REQUEST[..version_start]);
     assert_eq!(&REQUEST[version_start..version_end], b"0.3.1");
-    assert_eq!(&request[version_start..version_end], b"0.3.2");
+    assert_eq!(&request[version_start..version_end], version);
     assert_eq!(&request[version_end..], &REQUEST[version_end..]);
 
     let historical = fixture_identity();
@@ -352,6 +349,29 @@ fn v032_reply_binds_its_own_request_to_the_same_captured_source_and_artifact() {
         parse_refusal(reply, &current).unwrap(),
         parse_refusal(REPLY, &historical).unwrap()
     );
+    current
+}
+
+#[test]
+fn versioned_replies_bind_their_own_requests_to_the_same_source_and_artifact() {
+    let reply032 = include_str!("fixtures/source_evidence_v032/refusal.txt");
+    let reply033 = include_str!("fixtures/source_evidence_v033/refusal.txt");
+    let id032 = check_paired_reply(
+        include_bytes!("fixtures/source_evidence_v032/main.qlr"),
+        reply032,
+        b"0.3.2",
+    );
+    let id033 = check_paired_reply(
+        include_bytes!("fixtures/source_evidence_v033/main.qlr"),
+        reply033,
+        b"0.3.3",
+    );
+    for (reply, other) in [(reply032, id033), (reply033, id032)] {
+        assert_eq!(
+            parse_refusal(reply, &other),
+            Err(ProtocolError::MismatchedRequest)
+        );
+    }
 }
 
 #[test]

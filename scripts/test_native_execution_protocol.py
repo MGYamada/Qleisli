@@ -20,6 +20,8 @@ FIXTURE = ROOT / 'tests/fixtures/verification_v030/execution-view-binding'
 CONTRACT_VECTORS = ROOT / 'tests/fixtures/rinf_scalar/contract-walker-v2-vectors.json'
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 EXACT_WORK_LIMIT = 20_000_000
+LIMIT_REPLY = b'qleisli.native-result 3\nerror\nlimit\n'
+WORK_REPLY = LIMIT_REPLY + b'exact_work\n'
 
 
 def qdv(value):
@@ -158,10 +160,18 @@ class Probe:
         reply = parse_reply(frame, edition=self.edition, product=VERSION, mode=mode, scope=scope)
         used = int(reply.payload[0])
         assert 0 < used <= EXACT_WORK_LIMIT
-        for budget, code in ((used, None), (used - 1, 'limit'), (EXACT_WORK_LIMIT + 1, 'limit')):
-            result, frame = self.request(mode, data, budget=budget)
-            reply = parse_reply(frame, edition=self.edition, product=VERSION, mode=mode, scope=scope)
-            assert (result.returncode, reply.error) == (0 if code is None else 1, code), (mode, budget, result)
+        # The ordinary no-request graph reports arithmetic exhaustion. A
+        # budget above the protocol maximum fails before arithmetic starts.
+        exhausted = LIMIT_REPLY
+        if mode == '--qirf-native':
+            assert scope in ('inspection', 'execution') and data[28:32] == b'QLV1'
+            assert struct.unpack_from('<I', data, 36)[0] == 0
+            exhausted = WORK_REPLY
+        # request() already checked the v4 digest for this particular budget.
+        for budget, status, expected in ((used, 0, frame), (used - 1, 1, exhausted),
+                                         (EXACT_WORK_LIMIT + 1, 1, LIMIT_REPLY)):
+            result, actual = self.request(mode, data, budget=budget)
+            assert (result.returncode, actual) == (status, expected), (mode, budget, result)
 
 
 def check_pending_payload(mode, payload):
@@ -194,6 +204,7 @@ def finite(probe):
         probe.check('--qirf-native', original, error='format')
     original = inner(rows[0]['artifact'])
     good = envelope('2026', original, qdv(rows[0]['view']))
+    probe.budget('--qirf-native', envelope('2026', original), 'inspection')
     probe.budget('--qirf-native', good, 'execution')
     for bad in [good + b'x', good[:-1], b'QLV1' + good[4:], b'QLV2' + good[4:],
                 good[:8] + struct.pack('<I', 99) + good[12:],

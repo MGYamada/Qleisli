@@ -6,6 +6,37 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the exact arithmetic work refusal in the native protocol tests
+  for both inspection and execution. Distinguish it from an invalid
+  above-maximum budget (#278).
+- Rehearse the pinned source companion and matrix cutover offline
+  with each platform's verified package binaries. Exercise the native
+  and prebuilt tool routes separately (#458, #700).
+
+- Include all ten coherent kernels from #1245 in the native execution
+  and accepted-view tests. Check the reviewed count for each provider
+  alongside the complete manifest and migration inventory.
+
+- Replay the textbook QFT with each 0.3.3 package pair. Compare the
+  native requests and all eight outcomes with and without the final
+  axis reversal (#1109).
+
+- Exercise static GMP relinking on all three 0.3.3 hosts with separate
+  commit and tree checks. Preserve the fixed 0.3.2 replay (#823, #860).
+
+- Replay the source diagnostic with a 0.3.3 request and reject replies
+  bound to another release of the same caller project.
+
+- Exercise native stdlib search and Book, source and proof navigation in
+  Chrome on the same versioned mount as the published QFT API (#882).
+
+- Stage all six external Lean test inputs in fresh checker builds and
+  bind the relocated copies to the reviewed sources (#497, #858).
+
+- Move Qleisli, qleisli-tooling and the four pinned qlirgo workspaces
+  to rustix 1.1.6 and libc 0.2.191. Remove the temporary advisory
+  exception from both audit configurations (#1241, qlirgo #271).
+
 - Verify the pre-publication 0.3.3 support pair against the four original
   qlirgo locks, rustix 1.1.6 and matching libc pins. Bind the independent
   release requirements to the exact tree and companion selection (#858, #1241).

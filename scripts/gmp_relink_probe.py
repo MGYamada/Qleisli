@@ -1,4 +1,4 @@
-"""Observe a recipient's modified GMP in both v0.3.2 executables.
+"""Observe a recipient's modified GMP in both pinned executables.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -28,7 +28,7 @@ def verify_marker(name, normal, traced):
                 stderr_sha256=hashlib.sha256(traced.stderr).hexdigest())
 
 
-def exercise(directory, original, expected, results):
+def exercise(directory, original, expected, results, *, version):
     """Install only the pair in a fresh directory and exercise it outside the checkout."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -36,8 +36,8 @@ def exercise(directory, original, expected, results):
         shutil.copytree(directory, payload)
         cli, kernel = payload / "bin/qleisli", payload / "bin/qleisli-kernel"
         require(wide.executable_hashes(payload) == expected, "relocation changed the pair")
-        selection = smoke(cli, kernel)
-        phases = wide.check(payload, expected[cli.name], expected[kernel.name])
+        selection = smoke(cli, kernel, require_bound_identity=version == "0.3.3")
+        phases = wide.check(payload, expected[cli.name], expected[kernel.name], version=version)
         require(phases["project_native_decisions"]["requests_checked"] > 0
                 and phases["checked_phases"]["exact-adjoint"]["response"]["claim"] == "coefficient-checked",
                 "missing wide-phase evidence")
@@ -52,11 +52,11 @@ def exercise(directory, original, expected, results):
             return subprocess.run(command, cwd=root, env=env | flags | (overrides or {}),
                                   capture_output=True, timeout=120, **options)
 
-        wide.selected_inverse(cli, kernel, root, execute)
-        mixed = wide.mixed_checker_refusals(payload, original, root, execute)
+        wide.selected_inverse(cli, kernel, root, execute, version=version)
+        mixed = wide.mixed_checker_refusals(payload, original, root, execute, version=version)
         require(all(mixed[op]["native_requests"] == 0 for op in ("run", "check")),
                 "mixed checker received a request")
-        packet = wide.phase_request()
+        packet = wide.phase_request(product=version)
         switch = {"QL_D12_TRACE": "1"}
         control = execute([original, "--verify-request"], input=packet, overrides=switch)
         probe = execute([kernel, "--verify-request"], input=packet, overrides=switch)

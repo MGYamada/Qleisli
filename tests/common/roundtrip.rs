@@ -10,6 +10,13 @@ use qleisli::ir::{CircuitAction, CircuitStep, RawOp, RawProgram};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+/// Reviewed project counts, independent of the manifest and of migration snapshots.
+pub(super) const CORPUS_SOURCES: [(&str, usize); 3] = [
+    ("quantum_katas", 35),
+    ("qualtran", 33),
+    ("pennylane_demos", 32),
+];
+
 /// Every reachable receipt, including both implementation and specification.
 pub(super) fn receipts(program: &RawProgram) -> Vec<Arc<FunctionEvidence>> {
     fn steps(steps: &[CircuitStep], out: &mut Vec<Arc<FunctionEvidence>>) {

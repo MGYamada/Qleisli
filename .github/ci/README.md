@@ -65,10 +65,53 @@ limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 
+For 0.3.3 the same pair also runs the Book's three-qubit QFT project
+and the exercise without the final axis reversal. See
+`evidence/book-qft/report.json` for project and binary digests, the
+native decisions and both distributions. The replay compares the
+accepted requests for `check` and `run` and all eight outcomes with an
+independent discrete Fourier calculation. The exact phase and order
+comparison with `std::transform::qft` remains in
+[the native lesson tests](../../tests/qft_hierarchy/book.rs).
+These observations do not establish general source preservation.
+
+The 0.3.3 package job also stages the support crate and fetches the
+source companion pinned by that commit. It verifies all four locks
+before and after local linking. Run the four frozen workspace test
+suites before isolation because their process tests require `ps` on
+macOS. Bind the logs, tool binaries, support archive and native pair
+across that transition. Deny networking and check that a control
+connection fails. Inside the isolated process, run the sparse matrix
+comparison and four opt-in doctor, installation and nonempty qrate
+exercises. On Linux
+the prebuilt route uses musl tools with the GNU verifier. Both Mac
+routes use native hardware. The executable digests must match both
+the paired build and the package extraction. Separately run the actual
+source-built tools with the selected checker on `doctor`, `new`,
+`check` and `doc --test`. Compare each bundled module with the support
+archive and retain the native request counts. This direct source test
+selects the development checker explicitly. Retain
+`evidence/source-companion/receipt.json` and its logs. The exercises
+use fixture authorities and locally built tools. They cannot issue
+the official candidate, public or registry pair records.
+
 ### D12 recipient relinking
 
+For v0.3.3, run the [three-host exercise](../workflows/v033-relink-rehearsal.yml)
+with the reviewed `source_commit` and `source_tree`. Select the ref that
+points at that commit. The controller verifies both identities before
+checking out the source a second time. The reader checks the product,
+stages the same external Lean inputs as the native build and uses the
+selected version for each request. Keep the Apple Silicon, Intel Mac and
+Ubuntu receipts separate. The job has no signing or publication stage.
+
+```sh
+gh workflow run v033-relink-rehearsal.yml --ref "$ref" \
+  -f source_commit="$candidate" -f source_tree="$tree"
+```
+
 The Intel Mac and Ubuntu workflows above also accept `d12_relink=true`
-for the [static GMP review](../../release/v0.3.2-requirements-review.md#d12-static-gmp-review-packet).
+for the [v0.3.2 static GMP review](../../release/v0.3.2-requirements-review.md#d12-static-gmp-review-packet).
 This selects a separate job. Leave the flag off for the normal package
 rehearsal. Supply the full commit of the reviewed workflow branch as
 `source_commit`. The D12 job checks this controller identity and separately
@@ -158,7 +201,10 @@ and records its receipt with the local results.
 For v0.3.3, the separately reviewed `release/v0.3.3-requirements.json`
 identifies the exact candidate. Its `scope.source_tree` is the candidate
 Git tree. Its `scope.support_pair` must match the whole `support-pair."0.3.3"`
-table from that commit, including the four lock digests. The owner's
+table from that commit, including the four lock digests. Bind the issue
+dispositions and stage requirements in `scope.review` with `path` set to
+`release/v0.3.3-requirements-review.md` and `sha256` set to the digest
+of that file at the criteria commit. The owner's
 version-specific decision must bind the criteria commit and file hash in
 `release/v0.3.3-requirements-approval.json`. Keep the reviewed criteria,
 approval and candidate in separate commits. Approval of the criteria does
@@ -734,6 +780,17 @@ links to the original declaration. Declarations and verification records
 must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+
+The read-only [v0.3.3 rehearsal](../workflows/v033-site-rehearsal.yml)
+requires the full commit at the selected ref. It builds the Book, native
+checker, support-linked tools and pinned QPTL reference in the same run.
+It reads the current Pages mirror and compares the retained versions
+with the independent publication register. After simulating a later root
+Book refresh, Chrome follows the legacy deep link and checks native
+search, source and proof links, assets and Book navigation under each
+registered native prefix and the candidate prefix. A failed browser check
+fails the rehearsal. The run retains the receipts and browser result.
+Version promotion still requires the separate protected-main process.
 
 The v0.3.2 QPTL reference contains QPTL's own module pages, navigation and
 search index. Dependency links open the retained v0.3.1 page when the generated

@@ -18,6 +18,7 @@ from stable_readiness import approved_release_requirements
 
 PRODUCT_VERSION = "0.3.3"
 REQUIREMENTS = "release/v0.3.3-requirements.json"
+REVIEW = "release/v0.3.3-requirements-review.md"
 APPROVAL = "release/v0.3.3-requirements-approval.json"
 
 
@@ -38,8 +39,14 @@ def check(root, base, approval_commit, *, api=None, candidate=None):
             and package.get("publish") is False, "expected the v0.3.3 registry-retired Qleisli CLI")
     pin = support_pin(git(root, "--no-replace-objects", "show", f"{candidate}:{PIN}"), PRODUCT_VERSION)
     require(scope.get("support_pair") == pin, "unreviewed v0.3.3 companion or lock selection")
+    # The issue dispositions and release stages live at the criteria commit,
+    # separate from both the earlier candidate and the later approval record.
+    review = git(root, "--no-replace-objects", "show", f"{base}:{REVIEW}")
+    require(review.strip() and scope.get("review") == dict(path=REVIEW, sha256=digest(review)),
+            "unreviewed v0.3.3 release review document")
     return dict(format="qleisli.v033-requirements-approval-receipt", version=1,
                 product_version=PRODUCT_VERSION, candidate=candidate, source_tree=tree, support_pair=pin,
+                review_sha256=digest(review),
                 requirements_base=base, requirements_sha256=digest(raw), approval_commit=approval_commit,
                 status="requirements-approved")
 

@@ -63,7 +63,8 @@ class CIActions(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
-                          'unsigned-package-macos-intel.yml'])
+                          'unsigned-package-macos-intel.yml', 'v033-relink-rehearsal.yml',
+                          'v033-site-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -96,6 +97,24 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_versioned_site_rehearsal_is_manual_read_only_and_bound_to_one_source(self):
+        workflow = (ROOT / '.github/workflows/v033-site-rehearsal.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n', 1)
+        triggers, permissions = header.split('\npermissions:\n', 1)
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', triggers), ['workflow_dispatch'])
+        self.assertEqual(permissions.strip(), 'contents: read')
+        self.assertNotRegex(jobs, r'permissions:|continue-on-error:|actions/deploy-pages|git push|secrets\.')
+        for ref in re.findall(r'(?m)^\s+- uses: (\S+)', jobs):
+            self.assertTrue(ref.startswith('./.github/actions/') or re.fullmatch(r'.+@[0-9a-f]{40}', ref))
+        for step in ('timeout-minutes: 90', 'persist-credentials: false', 'inputs.source_commit',
+                     'test "$GITHUB_SHA" = "$EXPECTED_COMMIT"', 'test "$version" = 0.3.3',
+                     'check_maintained_support.py --commit "$GITHUB_SHA"', '--stage-stdlib',
+                     'build_qptl_docs.sh', '--branch gh-pages', '--baseline "$retained/v0.3.1"',
+                     '--support-audit', '--support-package', 'assemble_release_site.py rehearse',
+                     '--retained "$retained"', '--chromium "$chromium"', 'browser-check.log',
+                     'v0.3.3/release-site.json'):
+            self.assertIn(step, jobs)
 
     def test_dependency_audit_is_read_only_pinned_and_covers_every_lockfile(self):
         workflow = (ROOT / '.github/workflows/audit.yml').read_text()
@@ -296,12 +315,14 @@ printf 'unreviewed archive' > "$2"
         steps = action('unsigned-package-rehearsal')
         order = ('Verify the Linux archive from its extracted payload offline',
                  'Verify the macOS installer from its extracted payload',
-                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_v032_wide_package.py',
+                 'uses: ./.github/actions/legacy-kernel', 'scripts/check_packaged_qft.py',
+                 'scripts/check_v032_wide_package.py',
                  'scripts/check_sparse_matrix_cutover.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
+                 'scripts/rehearse_v033_companion.py', 'test -s "$work/evidence/source-companion/receipt.json"',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
-        self.assertEqual(steps.count("--payload \"$work/stage\""), 2)
+        self.assertEqual(steps.count("--payload \"$work/stage\""), 4)
         self.assertIn('cmp "$toolchain/lib/libgmp.a" "$work/gmp-install/lib/libgmp.a"', steps)
         self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc"', steps)
         self.assertIn('--repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"', steps)
@@ -312,6 +333,59 @@ printf 'unreviewed archive' > "$2"
         self.assertNotIn('always()', package)
         self.assertIn('if: failure()', diagnostics)
         self.assertNotIn('/output/', diagnostics)
+
+    def test_offline_source_rehearsal_uses_extraction_digests_and_the_matching_toolchain(self):
+        block = action('unsigned-package-rehearsal').split(
+            '    - name: Exercise the pinned 0.3.3 companion with the package binaries offline\n')[1]
+        script = textwrap.dedent(block.split('      run: |\n')[1].split('    - name:')[0])
+        stub = r'''
+rustup() {
+  if [[ "$1" == target ]]; then printf '%s\n' "$@" >target-args; else echo "/rust bin/cargo"; fi
+}
+musl-gcc() { return 0; }
+sudo() { return 1; }
+python3() {
+  if [[ "$1" == -c ]]; then command python3 "$@"; return; fi
+  printf '%s\n' "$@" >probe-args
+  mkdir "$QLEISLI_REHEARSAL/evidence/source-companion"
+  if [[ "$OMIT_RECEIPT" == no ]]; then
+    echo ok >"$QLEISLI_REHEARSAL/evidence/source-companion/receipt.json"
+  fi
+}
+'''
+        for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                work = root / 'pair trial'
+                evidence = work / 'evidence'
+                evidence.mkdir(parents=True)
+                receipt = {'wide_phase': {'executables': {'qleisli': 'a' * 64, 'qleisli-kernel': 'b' * 64}}}
+                (evidence / 'rehearsal.json').write_text(json.dumps(receipt))
+                env = os.environ | dict(EXPECTED_COMMIT='d' * 40, GITHUB_WORKSPACE=str(root),
+                                        REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
+                                        LEGACY_KERNEL='previous checker', LEGACY_KERNEL_SHA256='c' * 64,
+                                        OMIT_RECEIPT='yes')
+                manifest = root / 'Cargo.toml'
+                manifest.write_text('[package]\nversion = "0.3.2"\n')
+                command = ['bash', '-c', stub + script]
+                subprocess.run(command, cwd=root, env=env, check=True)
+                self.assertFalse((root / 'probe-args').exists())
+                manifest.write_text('[package]\nversion = "0.3.3"\n')
+                self.assertNotEqual(subprocess.run(command, cwd=root, env=env).returncode, 0)
+                (evidence / 'source-companion').rmdir()
+                subprocess.run(command, cwd=root, env=env | {'OMIT_RECEIPT': 'no'}, check=True)
+                self.assertEqual((root / 'probe-args').read_text().splitlines(), [
+                    '-I', '-B', 'scripts/rehearse_v033_companion.py', '--root', str(root),
+                    '--commit', 'd' * 40, '--target', target, '--pair', str(evidence / 'paired-native-build.json'),
+                    '--payload', str(work / 'stage'), '--cli-sha256', 'a' * 64, '--kernel-sha256', 'b' * 64,
+                    '--legacy-kernel', 'previous checker', '--legacy-kernel-sha256', 'c' * 64,
+                    '--rust-bin', '/rust bin', '--work', str(work / 'source-companion'),
+                    '--evidence', str(evidence / 'source-companion')])
+                if target.endswith('-linux-gnu'):
+                    self.assertEqual((root / 'target-args').read_text().splitlines(),
+                                     ['target', 'add', '--toolchain', '1.99.1', 'x86_64-unknown-linux-musl'])
+                else:
+                    self.assertFalse((root / 'target-args').exists())
 
     def test_manual_compatibility_replays_use_one_pinned_pair_and_keep_the_macos_control(self):
         steps = action('unsigned-package-rehearsal')
@@ -337,7 +411,12 @@ printf 'unreviewed archive' > "$2"
                 (work / 'Cargo.toml').write_text('[package]\nversion = "0.3.3"\n')
                 env = os.environ | dict(REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
                                         LEGACY_KERNEL=str(old), LEGACY_KERNEL_SHA256=reference)
-                subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True)
+                qft = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True,
+                                     stdout=subprocess.PIPE, text=True)
+                self.assertEqual(qft.stdout.splitlines(),
+                                 ['scripts/check_packaged_qft.py', '--payload', str(work / 'stage'),
+                                  '--cli-sha256', cli, '--kernel-sha256', checker,
+                                  '--evidence', str(evidence / 'book-qft')])
                 scalar = (evidence / 'legacy-compatibility.json').read_text().splitlines()
                 self.assertEqual(scalar, ['scripts/check_v032_wide_package.py', '--payload', str(work / 'stage'),
                                           '--product-version', '0.3.3', '--cli-sha256', cli,
@@ -352,7 +431,8 @@ printf 'unreviewed archive' > "$2"
                 if target.endswith('-apple-darwin'):
                     self.assertEqual(control.read_bytes(), old.read_bytes())
                     old.write_bytes(b'changed')
-                    result = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env)
+                    result = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env,
+                                            stdout=subprocess.PIPE)
                     self.assertNotEqual(result.returncode, 0)
                 else:
                     self.assertFalse(control.exists())

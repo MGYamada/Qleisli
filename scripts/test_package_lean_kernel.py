@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 from package_lean_kernel import (
-    NATIVE_BUILD_SUPPORT, ROOT, kernel_line_counts, library_builds, main, parse_args, validate,
+    CHECKER_FIXTURES, NATIVE_BUILD_SUPPORT, ROOT, kernel_line_counts, library_builds, main, parse_args, validate,
 )
 
 
@@ -121,8 +121,25 @@ class NativeBundleLanes(unittest.TestCase):
                     validate(package, "full")
                 run.assert_not_called()
 
-    def test_relocated_build_stages_shared_openqasm_fixture_and_binds_its_bytes(self):
-        fixture = "tests/fixtures/interop/clean-reuse.qasm"
+    def test_external_kernel_includes_match_the_explicit_packaging_inputs(self):
+        external = set()
+        kernel = ROOT / "lean-kernel"
+        for source in kernel.rglob("*.lean"):
+            if ".lake" in source.parts:
+                continue
+            for relative in re.findall(r'\binclude_str\s+"([^"]+)"', source.read_text()):
+                target = (source.parent / relative).resolve(strict=True)
+                if not target.is_relative_to(kernel):
+                    external.add(target.relative_to(ROOT).as_posix())
+        self.assertEqual(external, set(CHECKER_FIXTURES))
+        self.assertTrue(external <= NATIVE_BUILD_SUPPORT)
+
+    def test_relocated_build_stages_each_external_fixture_and_binds_its_bytes(self):
+        for fixture in CHECKER_FIXTURES:
+            with self.subTest(fixture=fixture):
+                self.check_relocated_fixture(fixture)
+
+    def check_relocated_fixture(self, fixture):
         source = ROOT / fixture
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "source"

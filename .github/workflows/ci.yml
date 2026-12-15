@@ -78,6 +78,7 @@ jobs:
           cargo +1.99.1 package --locked --list > "$RUNNER_TEMP/package-files.txt"
           python3 scripts/test_check_distribution.py
           python3 scripts/test_check_v032_wide_package.py
+          python3 scripts/test_check_packaged_qft.py
           python3 scripts/test_retain_macos_package.py
           python3 scripts/test_v032_distribution.py
       - name: Audit Linux runtime files inside an offline network namespace
@@ -254,11 +255,11 @@ jobs:
           product_version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
           case "$product_version" in
             0.3.1) ;;
-            0.3.2)
+            0.3.2|0.3.3)
               replay=$(mktemp -d)
               trap 'rm -r -- "$replay"' EXIT
               cp "$fixture"/{Qlirgo.toml,main.qli,bridge.qli,leaf.qli,main.qirf} "$replay/"
-              cp ../tests/fixtures/source_evidence_v032/{main.qlr,refusal.txt} "$replay/"
+              cp "../tests/fixtures/source_evidence_v${product_version//./}"/{main.qlr,refusal.txt} "$replay/"
               fixture="$replay"
               ;;
             *) printf 'Missing source-evidence diagnostic fixture for Qleisli %s\n' "$product_version" >&2; exit 1 ;;
