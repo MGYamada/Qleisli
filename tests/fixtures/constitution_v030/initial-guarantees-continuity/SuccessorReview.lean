@@ -1,4 +1,4 @@
-import Qleisli
+import Qleisli.HistoricalRawBasisReview
 
 /-! Independent typed qualification of the historical Raw and basis reader.
 Both protected properties apply to the original ordinary QLV1 root.
@@ -58,3 +58,28 @@ example (bytes : ByteArray) (work left : Nat)
   obtain ⟨binding⟩ := check_acceptance bytes true work left ok
   exact ⟨binding,fun request supplied historical basis _ _ =>
     Qleisli.HistoricalRawBasisReview.accepted_original_request binding request supplied historical basis⟩
+
+/- The encoder retains the original dependency implementation and target,
+names, complete source list and both ordered root interfaces. -/
+example (entry : HistoricalEntry) :
+    encodeEntry entry =
+      ⟨Qleisli.HistoricalBasis.embed entry.signature,entry.implementation,entry.target,
+       entry.implementationName,entry.specificationName,entry.sources⟩ := rfl
+
+example (old : LegacyArtifact) :
+    encodeArtifact old =
+      ⟨old.programs.map encodeProgram,old.entries.map encodeEntry,old.sources,old.root,
+       old.rootInterface.map (Prod.map Qleisli.HistoricalBasis.embed Qleisli.HistoricalBasis.embed)⟩ := rfl
+
+#print axioms Qleisli.HistoricalBasis.embed_injective
+#print axioms Qleisli.HistoricalBasis.excludesAtomic
+#print axioms Qleisli.HistoricalBasis.recover_embed
+#print axioms Qleisli.HistoricalBasis.width_embed
+#print axioms Qleisli.HistoricalBasis.table_embed
+#print axioms Qleisli.HistoricalBasis.square_embed
+#print axioms Qleisli.HistoricalBasis.squareInterface_exact
+#print axioms Qleisli.HistoricalBasis.tableProgram_embed
+#print axioms Qleisli.HistoricalBasis.acceptedDenotation
+#print axioms Qleisli.HistoricalRawBasisReview.readArtifact_complete
+#print axioms Qleisli.HistoricalRawBasisReview.accepted_original_root
+#print axioms Qleisli.HistoricalRawBasisReview.accepted_original_request

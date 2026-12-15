@@ -48,7 +48,7 @@ def encodeRawPrepared (prepared : Qleisli.Semantics.RawLegacy.RawTrace.Prepared)
 theorem rawTrace_preserved (state : RawTrace.Interface) (op : Qleisli.Semantics.RawLegacy.Raw.Op) :
     RawTrace.step state (encodeRawOp op) =
       (Qleisli.Semantics.RawLegacy.RawTrace.step state op).map (Prod.map id (List.map encodeRawEvent)) := by
-  cases op <;> simp [encodeRawOp,RawTrace.step,Qleisli.Semantics.RawLegacy.RawTrace.step,encodeRawEvent,Function.comp_def]
+  cases op <;> simp [encodeRawOp,RawTrace.step,Qleisli.Semantics.RawLegacy.RawTrace.step,encodeRawEvent]
 
 def encodeRawProgram (program : Qleisli.Semantics.RawLegacy.Raw.Program) : Raw.Program :=
   ⟨program.inputs,program.operations.map encodeRawOp,program.outputs,program.effect⟩
@@ -231,7 +231,7 @@ theorem observingTrace_preserved (fuel : Nat) (state : RawTrace.Interface)
     | branch condition left right quantum classical =>
       simp only [encodeOp]
       rw [ih, ih]
-      simp [encodeObservationEvent,encodeRawEvent,Option.bind_map,Function.comp_def]
+      simp [encodeObservationEvent,encodeRawEvent,Option.bind_map]
     | _ =>
       simp [encodeOp,rawTrace_preserved,encodeObservationEvent,encodeRawEvent,
         Option.bind_map,List.map_map,Function.comp_def]
@@ -241,7 +241,7 @@ theorem wholeTrace_preserved (program : Qleisli.Semantics.RawLegacy.Observation.
       (Qleisli.Semantics.RawLegacy.Observation.read program).map encodeObservationPrepared := by
   simp [Observation.read,Qleisli.Semantics.RawLegacy.Observation.read,encodeProgram,
     observingTrace_preserved,encodeObservationPrepared,encodeObservationEvent,encodeRawEvent,
-    Option.bind_map,Function.comp_def]
+    Option.bind_map]
 
 mutual
   theorem ownershipStep_forward {before after : Ownership.State}
