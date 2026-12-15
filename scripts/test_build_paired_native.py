@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (CHECKER_BUILD, CHECKER_FIXTURE, COMPILER_INPUTS, SYSTEM_PATH, audit_checker, build_pair,
+from build_paired_native import (CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, SYSTEM_PATH, audit_checker, build_pair,
                                  cli_environment, compare_symbol_sizes, copy_toolchain, link_command, link_search,
                                  link_tokens, map_archives, refuse_ambient, runtime_gmp_imports, stage_checker,
                                  stage_compiler)
@@ -217,7 +217,9 @@ class CompilerSource(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(manifest if name == "Cargo.toml" else name + "\n")
         (root / "unrelated.txt").write_text("not a compiler input\n")
-        for name in ("lean-kernel/Audit.lean", "lean-kernel/Main.lean", CHECKER_FIXTURE):
+        for name in ("lean-kernel/Audit.lean", "lean-kernel/Main.lean", *CHECKER_FIXTURES):
+            if name in omit:
+                continue
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
@@ -234,7 +236,7 @@ class CompilerSource(unittest.TestCase):
             root = Path(directory) / "repository"
             self.commit(root, self.MANIFEST)
             args = SimpleNamespace(evidence=Path(directory))
-            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", CHECKER_FIXTURE):
+            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", *CHECKER_FIXTURES):
                 with (self.subTest(name=name), patch("build_paired_native.ROOT", root),
                       patch("build_paired_native.build_checker") as build):
                     (root / name).write_text("uncommitted\n")
@@ -253,10 +255,23 @@ class CompilerSource(unittest.TestCase):
             cached.parent.mkdir(parents=True)
             cached.write_text("stale")
             (root / "lean-kernel/Audit.lean").write_text("changed")
+            for name in CHECKER_FIXTURES:
+                (root / name).write_text("local replacement")
             stage_checker(root, commit, staged)
-            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", CHECKER_FIXTURE):
+            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", *CHECKER_FIXTURES):
                 self.assertEqual((staged / name).read_text(), name)
             self.assertFalse((staged / "lean-kernel/.lake").exists())
+
+    def test_missing_external_fixture_in_commit_refuses_even_with_local_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            name = next(f for f in CHECKER_FIXTURES if f.endswith("/project.qirf"))
+            commit = self.commit(root, self.MANIFEST, omit=(name,))
+            (root / name).write_text("not in commit")
+            staged = Path(directory) / "checker-source"
+            with self.assertRaisesRegex(BuildError, r"missing Lean inputs: .*project\.qirf"):
+                stage_checker(root, commit, staged)
+            self.assertFalse(staged.exists())
 
     def test_stages_the_exact_commit_inputs_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

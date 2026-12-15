@@ -21,11 +21,21 @@ from check_lean_kernel import check_kernel, lean_imports
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+# Explicit, shared allowlist of compile-time inputs outside lean-kernel.
+_JUDGMENTS = "tests/fixtures/authoring_sessions/source-judgments-v033"
+CHECKER_FIXTURES = (
+    "tests/fixtures/interop/clean-reuse.qasm",
+    f"{_JUDGMENTS}/attempt-05/leaf.qli",
+    f"{_JUDGMENTS}/attempt-05/main.qli",
+    f"{_JUDGMENTS}/attempt-05/Qlirgo.toml",
+    f"{_JUDGMENTS}/caller.qlv3.hex",
+    f"{_JUDGMENTS}/project.qirf",
+)
 NATIVE_BUILD_SUPPORT = {
     "scripts/check_lean_kernel.py",
     "scripts/native_packet.py",
     "scripts/package_lean_kernel.py",
-    "tests/fixtures/interop/clean-reuse.qasm",
+    *CHECKER_FIXTURES,
 }
 
 
