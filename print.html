@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e3601fb6.js";
+            window.path_to_searchindex_js = "searchindex-cc0d61c4.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c15ffe03.js"></script>
@@ -20360,7 +20360,8 @@ the explicit scope fields. The former unqualified <code>verified: true</code> of
 <p>The Source Evidence Checker uses the existing Lean verifier and versioned
 typed request. Stage 1 specifies the obligations and exercises diagnostic
 handoff with a bounded fixture. Stage 2 implements immutable evidence
-transport in the supported routes below. The
+transport in the supported routes below. Stage 3 independently compares
+source judgments in the <a href="#stage-3-finite-project-fragment">finite project fragment</a>. The
 <a href="#current-production-verification-boundary">production boundary</a> governs admission. The later
 stages establish correspondence between original <code>.qli</code> and a checked
 artifact under the supported source interpretation.</p>
@@ -20607,7 +20608,58 @@ specific boundaries.</p>
 <code>interchange::native::qmatch::tests</code>. The third also uses the production
 locator decoder tests and the <code>source_evidence_diagnostics</code> integration
 suite. All three routes retain the existing native mode’s acceptance check.</p>
+<h2 id="stage-3-finite-project-fragment"><a class="header" href="#stage-3-finite-project-fragment">Stage 3 finite project fragment</a></h2>
+<p>The internal Lean comparison <code>Protocol.SourceJudgment.check</code> accepts an
+independent subject and a proposed list of typed rows. The subject binds the
+exact manifest, ordered source paths and UTF-8 text, entry and full QLR1
+request. The kernel first rechecks the finite caller decision, including
+the QLV3 edition, original QLV1, graph, caller view and alias indices.
+The decoded source table must equal the independently supplied table.
+The comparison does not rely on producer AST flags or digest equality.</p>
+<p>The initial <code>finite-project-judgments-v1</code> profile has these limits.</p>
+<ul>
+<li>One schema-2 qrate with the exact minimal edition 2026 manifest from the
+<a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05">study</a>.
+Each module has a simple identifier and disables the implicit prelude.
+The public entry is <code>observe fn main() -&gt; Bit</code> in module <code>main</code>. Only
+ordinary <code>--qirf-native+R_infty</code> caller requests without a separate QLV1
+contract request qualify.</li>
+<li>Functions and public dependency targets reached by imports use the
+existing generic type checker. Ports retain symbolic owner, ordinary
+value, tuple and basis trees. Nonrecursive bodies admit literals, moves,
+grouping, calls, bindings, sequencing, basis preparation and ordinary
+and static conditionals under the existing rules. Both arms are visited.
+Whole-catalogue inference checks effect bounds, references and visibility.</li>
+<li>Static headers admit Nat and <code>Op&lt;Bit&gt;</code> with <code>Applicable</code>. The existing
+symbolic call checker transfers the original natural premises in caller
+scope. This fragment requires nonnegative constant normalized Nat
+actuals and direct named, nongeneric unitary bit providers. Calls retain
+their original token slices, scope, resolved target and mixed formal
+ordinals. Application requirements retain their origins. The comparison
+excludes Meaning obligations, adjoint and control duties.</li>
+<li>At most eight modules, 64 functions, 64 imports and 65 expression levels.
+The sum of UTF-8 path and content sizes plus one per module and one for
+the project is at most 16,384. Reserve 128 work units per such unit from
+the native remainder before checking the catalogue and operation duties.
+The lexical, type, arithmetic and native limits apply independently.</li>
+</ul>
+<p>The comparison regenerates the import rows, every declaration signature,
+preorder child paths and byte spans, resolved applications and operation
+premises. A strict ordered omission yields <code>missing</code>. Reordering, duplication,
+substitution and an altered port tree yield <code>invalid</code>. A stale subject fails
+identity checking. Unsupported profiles cannot issue a judgment.</p>
+<p>The complete example lists 31 rows by hand. Omitting its unused declaration
+or its unselected static arm leaves every envelope byte and surviving row
+unchanged. Lean proves that such an omission fails. Tests also change the
+original source to violate a natural premise, scope, visibility or effect.
+The internal result carries the actual parsing and inference evidence.
+It does not issue an execution handle. The judgment excludes the mapping
+from occurrences to emitted intervals, ownership and access evidence,
+mandatory admission and general source preservation.</p>
 <h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
+<p>The <a href="https://github.com/MGYamada/Qleisli/issues/630">Stage 3 comparison</a>
+has separate follow-ups for occurrence mapping (#631), ownership and
+access (#632), mandatory admission (#636) and source preservation (#356).</p>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/628">Stage 1</a> and the
 <a href="https://github.com/MGYamada/Qleisli/issues/627">nine-stage decision</a> define
 this contract. The logical-width work is tracked in
@@ -20892,7 +20944,7 @@ extensions are exhaustive. Each field occupies one line.</p>
 <tr><th>Mode</th><th>Code</th><th>Additional fields</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--qmatch-source-v5-check</code></td><td><code>limit</code></td><td><code>exact_work</code> for an exhausted arithmetic work budget or <code>exact_capacity</code> for arithmetic capacity overflow</td></tr>
+<tr><td><code>--qmatch-source-v5-check</code> in execution scope, or <code>--qirf-native</code> in inspection or execution scope with no separate QLV1 request</td><td><code>limit</code></td><td><code>exact_work</code> for an exhausted arithmetic work budget or <code>exact_capacity</code> for arithmetic capacity overflow</td></tr>
 <tr><td><code>--ordinary-root-check</code>, <code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code></td><td><code>decoded_view</code></td><td>An identity locator for a source evidence mismatch</td></tr>
 <tr><td><code>--qmatch-source-v5-check</code></td><td><code>contract</code></td><td>A readout or Meaning locator for the corresponding source refusal</td></tr>
 <tr><td><code>--openqasm-placement-check</code></td><td><code>clean_workspace</code>, <code>dirty_workspace</code></td><td>A located workspace interval as described below</td></tr>
