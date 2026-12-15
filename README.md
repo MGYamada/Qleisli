@@ -78,6 +78,24 @@ The reference simulation returns `00` and `11` with probabilities approximately
 0.5 each. These are simulated results. Measurement consumes its quantum owner;
 reusing that owner is rejected. The standard library is embedded.
 
+## Testing and profiling in development builds
+
+With the matching native checker selected, run the
+[exact suite](tests/fixtures/authoring_sessions/analysis-v033/first-source/tests/echo.qlt),
+[simulated protocols](tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt)
+and a compact circuit profile from this checkout.
+
+```sh
+cases=tests/fixtures/authoring_sessions/analysis-v033
+cargo run --locked --bin qleisli -- test "$cases/first-source"
+cargo run --locked --bin qleisli -- test "$cases/simulation"
+cargo run --locked --bin qleisli -- profile "$cases/first-source" --entry=main::shared
+```
+
+The [standalone commands](qdb/PLAN.md#development-cargo-environments)
+`qlt` and `qcp` run the same [bounded profiles](docs/src/reference/packages-and-artifacts.md#development-commands).
+QPTL provides [exact Lean circuit equations](qptl/README.md#ordered-finite-circuit-equations).
+
 ## Experimental adapters
 
 **The OpenQASM 3 / QIR adapters are experimental test features. They are not

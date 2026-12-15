@@ -25,6 +25,13 @@ v0.4.0 flagship review.
   identities. Give [QDB](../qdb/PLAN.md) the source, IR and expansion links that
   explain where a metric came from.
 
+## Development commands
+
+`qcp ROOT --entry=MODULE::FUNCTION` and `qleisli profile ROOT --entry=MODULE::FUNCTION`
+share the [compact logical profile](../docs/src/reference/packages-and-artifacts.md#qcp-metrics-and-qdb-handoff).
+It counts checked implementation nodes with multiplicity. Direct source call sites
+and target costs have separate fields.
+
 ## Release sequence
 
 The [v0.3.2 profile](../docs/src/reference/packages-and-artifacts.md#qcp-metrics-and-qdb-handoff)

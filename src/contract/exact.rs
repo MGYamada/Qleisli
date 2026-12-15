@@ -353,7 +353,7 @@ impl Exact {
         Ok(Self { coefficients })
     }
 
-    pub(super) fn diagnostic(self) -> String {
+    pub(crate) fn diagnostic(self) -> String {
         let mut output = String::new();
         for (coefficient, basis) in self
             .coefficients

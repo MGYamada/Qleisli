@@ -35,6 +35,11 @@ supplies the v0.3.2 equality and counterexample proofs.
 | v0.3.3 | Implement `unitary_equiv` for the chosen fragment. Construct proofs with audited rewrite rules and exact coefficient normalization. Specify work limits and diagnostics for unsupported goals. | Kernel-check positive identity, composition and tensor examples. Exercise reversed axes, changed phase, unsupported coefficients and exhausted tactic work. |
 | v0.3.4 | Finish symbolic natural-number induction and the QDB handoff. Document the supported terms, exact proposition and dependencies, proof diagnostics and replay procedure. | Kernel-check the arbitrary-`N` Hadamard family and reject a mutated recurrence or goal. Run `lake build`, `lake test` and the QPTL audit. Replay one fixed obligation from a fresh pinned proof environment. |
 
+The [bounded tactic](../qptl/QPTL/UnitaryEquiv.lean) and
+[proof regressions](../qptl/QPTLTests/UnitaryEquiv.lean) implement the
+ordered H/X/Z fragment. See the [invocation and limits](../qptl/README.md#ordered-finite-circuit-equations).
+Artifact-to-goal reconstruction remains a later QDB obligation.
+
 ## Handoff to QDB
 
 Supply a small versioned set of example propositions, the permitted tactic

@@ -1,0 +1,7 @@
+use qli::main::flip;
+use qlt::math::permutation;
+
+#[test]
+fn odd_power() {
+    assert_eq!(denote(flip[3]), permutation([1, 0]));
+}

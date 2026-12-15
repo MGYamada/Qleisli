@@ -1,4 +1,4 @@
-//! Draft, in-process analysis of the ordinarily checked finite Raw subject.
+//! Bounded observations on independently checked Raw and hierarchy artifacts.
 //! Reports carry observations and cannot be used to admit a program.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
@@ -11,6 +11,11 @@ use crate::interchange::{
     self,
     native::{CoefficientParadigm, Kernel},
 };
+
+pub mod commands;
+mod hierarchy;
+mod simulation;
+mod suite;
 
 #[path = "../qcp/src/logical.rs"]
 pub mod qcp;
@@ -83,9 +88,23 @@ impl CheckedSubject {
         }
         let source_error = |error| Error::Source(Box::new(error));
         let source = selection.elaborate().map_err(source_error)?;
-        let proposal = source
-            .lower_raw_with_kernel(kernel, &mut Budget::new(DEFAULT_EXACT_WORK))
-            .map_err(source_error)?;
+        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+        let source = if source.has_function_contracts() {
+            source
+                .check_function_contracts(kernel, &mut budget)
+                .map_err(source_error)?
+        } else {
+            source
+        };
+        let proposal = if source.has_operation_meanings() {
+            source
+                .check_operation_meanings(kernel, &mut budget)
+                .map_err(source_error)?
+                .lower_raw(kernel, &mut budget)
+        } else {
+            source.lower_raw_with_kernel(kernel, &mut budget)
+        }
+        .map_err(source_error)?;
         let program = kernel
             .accept(proposal.proposal())
             .map_err(|error| Error::Native(Box::new(error)))?;
@@ -93,54 +112,13 @@ impl CheckedSubject {
             .validate_source_steps(&program)
             .map_err(source_error)?;
         let entry = source.definitions()[source.root()].path();
-        let parsed = selection.program();
-        let standard = bundled_std().map_err(|error| Error::BundledStd(Box::new(error)))?;
-        let mut stdlib = Identity::new("qleisli.analysis.stdlib.v1");
-        stdlib.add(standard.manifest().as_bytes());
-        let mut standard_modules = standard.modules().collect::<Vec<_>>();
-        standard_modules.sort_unstable_by_key(|(name, _)| *name);
-        for (name, text) in standard_modules {
-            stdlib.add(name.as_bytes());
-            stdlib.add(text.as_bytes());
-        }
-        let stdlib_sha256 = stdlib.finish();
-        let mut sources = Identity::new("qleisli.analysis.explicit-modules.v1");
-        sources.add(parsed.edition().as_str().as_bytes());
-        for name in parsed
-            .module_names()
-            .filter(|name| !name.starts_with("std::"))
-        {
-            sources.add(name.as_bytes());
-            let text = parsed.source(name).expect("captured module");
-            sources.add(text.as_bytes());
-            match parsed.module_manifest(name) {
-                Some(manifest) => {
-                    sources.add(b"manifest");
-                    sources.add(manifest.source().as_bytes());
-                }
-                None => sources.add(b"explicit-edition"),
-            }
-        }
-        let source_sha256 = sources.finish();
-        let mut instance = Identity::new("qleisli.analysis.nat-instance.v1");
-        instance.add(source_sha256.as_bytes());
-        instance.add(stdlib_sha256.as_bytes());
-        instance.add(entry.as_bytes());
-        for (name, value) in selection.naturals() {
-            instance.add(name.as_bytes());
-            instance.add(&value.to_be_bytes());
-        }
-        let identity = SubjectIdentity {
-            edition: parsed.edition(),
-            source_sha256,
-            stdlib_sha256,
-            entry: entry.into(),
-            instance_sha256: instance.finish(),
-            artifact_sha256: sha256(program.artifact()),
-            native_request_sha256: program.request().map(sha256),
-            compiler_release: standard.product_version(),
-            coefficient_paradigm: program.coefficient_paradigm(),
-        };
+        let identity = identify(
+            selection,
+            entry,
+            program.artifact(),
+            program.request(),
+            program.coefficient_paradigm(),
+        )?;
         Ok(Self { identity, program })
     }
 
@@ -174,4 +152,61 @@ impl Identity {
     fn finish(self) -> String {
         sha256(&self.0)
     }
+}
+
+fn identify(
+    selection: &compile::Instantiation,
+    entry: &str,
+    artifact: &[u8],
+    request: Option<&[u8]>,
+    paradigm: Option<CoefficientParadigm>,
+) -> Result<SubjectIdentity, Error> {
+    let parsed = selection.program();
+    let standard = bundled_std().map_err(|error| Error::BundledStd(Box::new(error)))?;
+    let mut stdlib = Identity::new("qleisli.analysis.stdlib.v1");
+    stdlib.add(standard.manifest().as_bytes());
+    let mut standard_modules = standard.modules().collect::<Vec<_>>();
+    standard_modules.sort_unstable_by_key(|(name, _)| *name);
+    for (name, text) in standard_modules {
+        stdlib.add(name.as_bytes());
+        stdlib.add(text.as_bytes());
+    }
+    let stdlib_sha256 = stdlib.finish();
+    let mut sources = Identity::new("qleisli.analysis.explicit-modules.v1");
+    sources.add(parsed.edition().as_str().as_bytes());
+    for name in parsed
+        .module_names()
+        .filter(|name| !name.starts_with("std::"))
+    {
+        sources.add(name.as_bytes());
+        let text = parsed.source(name).expect("captured module");
+        sources.add(text.as_bytes());
+        match parsed.module_manifest(name) {
+            Some(manifest) => {
+                sources.add(b"manifest");
+                sources.add(manifest.source().as_bytes());
+            }
+            None => sources.add(b"explicit-edition"),
+        }
+    }
+    let source_sha256 = sources.finish();
+    let mut instance = Identity::new("qleisli.analysis.nat-instance.v1");
+    instance.add(source_sha256.as_bytes());
+    instance.add(stdlib_sha256.as_bytes());
+    instance.add(entry.as_bytes());
+    for (name, value) in selection.naturals() {
+        instance.add(name.as_bytes());
+        instance.add(&value.to_be_bytes());
+    }
+    Ok(SubjectIdentity {
+        edition: parsed.edition(),
+        source_sha256,
+        stdlib_sha256,
+        entry: entry.into(),
+        instance_sha256: instance.finish(),
+        artifact_sha256: sha256(artifact),
+        native_request_sha256: request.map(sha256),
+        compiler_release: standard.product_version(),
+        coefficient_paradigm: paradigm,
+    })
 }

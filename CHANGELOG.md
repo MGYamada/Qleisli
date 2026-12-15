@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Run bounded `.qlt` suites with `qlt` or `qleisli test`. Check permutations
+  exactly and compare simulated joint probabilities on closed programs.
+  Profile a checked compact logical circuit with `qcp` or `qleisli profile`.
+  The standalone tools share the library and require the matching native checker.
+- Add QPTL's bounded `unitary_equiv` tactic for ordered H, X and Z circuits.
+  Its Lean proofs retain signs, composition order and tensor axes.
+
 - Add ten coherent corpus translations and ten paired semantic faults from
   the existing three source pins. The representative run now includes
   reversed teleportation corrections, swapped Fourier order and a missing

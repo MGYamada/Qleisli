@@ -7,6 +7,7 @@ import QPTL.Tensor
 import QPTL.Dilation
 import QPTL.FiniteMatrix
 import QPTL.OrderedCircuit
+import QPTL.UnitaryEquiv
 import QPTL.Control
 import QPTL.Determinant
 import QPTL.CoefficientDomain

@@ -192,6 +192,38 @@ impl ParsedProgram {
             })
     }
 
+    /// Prepare the selected-source checker from the already captured project bytes.
+    pub(crate) fn from_project(project: &super::project::Project) -> Result<Self> {
+        let mut sources = BTreeMap::new();
+        let mut manifests = BTreeMap::new();
+        Self::supplied_module_count(
+            project
+                .modules
+                .values()
+                .filter(|module| module.origin == super::project::ModuleOrigin::Local)
+                .count(),
+        )?;
+        for (name, module) in &project.modules {
+            if module.origin == super::project::ModuleOrigin::Local {
+                sources.insert(
+                    name.clone(),
+                    (Some(module.path.clone()), module.source.clone()),
+                );
+                if let Some(manifest) = project.module_manifest(name) {
+                    manifests.insert(name.clone(), Arc::new(manifest.clone()));
+                }
+            }
+        }
+        Self::parse_inputs(project.edition(), sources, manifests)
+    }
+
+    pub(crate) fn public_declaration(&self, path: &str) -> Option<&super::ast::Decl> {
+        let id = self.checked.resolution.qualified(path).ok()?;
+        let decl = self.checked.resolution.declaration(id);
+        decl.public
+            .then(|| &self.syntax(&decl.name.0).expect("retained module").decls[decl.ast_index])
+    }
+
     fn parse_inputs(
         edition: crate::edition::Edition,
         sources: BTreeMap<String, (Option<PathBuf>, String)>,

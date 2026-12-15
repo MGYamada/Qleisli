@@ -83,6 +83,28 @@ The [regressions](QPTLTests/OrderedCircuit.lean) also prove that X; Z; X; Z
 differs from identity and that applying X on different axes gives different
 operators.
 
+The [`unitary_equiv` tactic](QPTL/UnitaryEquiv.lean) normalizes an equation
+of two `denote` terms on the same ordered basis. It uses checked rewrite
+lemmas for composition, parallel factors, identity and the exact H/X/Z
+relations. In particular, interchanging Z and X introduces a minus sign.
+Two signs can cancel across a tensor. A single global sign remains visible.
+
+```lean
+import QPTL.UnitaryEquiv
+open QPTL.OrderedCircuit
+
+example : denote (.seq (.seq .h .x) .h) = denote .z := by
+  unitary_equiv
+```
+
+`unitary_equiv (128)` lowers the default 4,096 simplifier steps to 128.
+A larger limit than 4,096 is rejected. The bound counts simplifier steps,
+independently of Lean's other resource limits. An unrelated goal fails at
+the equation rule. A residual goal or simplifier limit leaves the equation
+unproved. [Regressions](QPTLTests/UnitaryEquiv.lean) exercise reversed axes,
+opposite phase, unsupported goals and exhausted work. A proof of this Lean
+equation does not connect a source artifact to the proposition.
+
 ## Symmetric monoidal coherence
 
 Import `QPTL.Coherence` or the full `QPTL` umbrella. In `QPTL.Coherence`,

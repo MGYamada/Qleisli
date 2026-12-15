@@ -594,27 +594,39 @@ impl Project {
         policy: SourcePolicy,
         warnings: &mut Vec<Diagnostic>,
     ) -> Result<Self, Diagnostic> {
-        Self::load_reporting(root, policy, Some(warnings)).map_err(LoadFailure::into_diagnostic)
+        Self::load_reporting(root, policy, Some(warnings), None)
+            .map_err(LoadFailure::into_diagnostic)
     }
 
     pub(crate) fn load_detailed_with_policy(
         root: &Path,
         policy: SourcePolicy,
     ) -> Result<Self, LoadFailure> {
-        Self::load_reporting(root, policy, None)
+        Self::load_reporting(root, policy, None, None)
+    }
+
+    /// Collect test files under the same anchored traversal as the selected source.
+    pub(crate) fn load_with_tests(
+        root: &Path,
+    ) -> Result<(Self, BTreeMap<String, String>), Diagnostic> {
+        let mut tests = BTreeMap::new();
+        let project = Self::load_reporting(root, SourcePolicy::default(), None, Some(&mut tests))
+            .map_err(LoadFailure::into_diagnostic)?;
+        Ok((project, tests))
     }
 
     fn load_reporting(
         root: &Path,
         policy: SourcePolicy,
         warnings: Option<&mut Vec<Diagnostic>>,
+        tests: Option<&mut BTreeMap<String, String>>,
     ) -> Result<Self, LoadFailure> {
         let budget = SourceBudget { policy, used: 0 };
         budget.allowance(root)?;
         let root = fs::canonicalize(root).map_err(|failure| io_error(root, failure))?;
         let directory =
             source_file::open_directory(&root).map_err(|failure| io_error(&root, failure))?;
-        Self::load_anchored_with_manifest(&root, &directory, policy, None, warnings)
+        Self::load_anchored_with_manifest(&root, &directory, policy, None, warnings, tests)
     }
 
     // A qrate has a canonical base and checked relative suffix. Re-resolving
@@ -625,6 +637,7 @@ impl Project {
         policy: SourcePolicy,
         selected: Option<Arc<EditionManifest>>,
         warnings: Option<&mut Vec<Diagnostic>>,
+        tests: Option<&mut BTreeMap<String, String>>,
     ) -> Result<Self, LoadFailure> {
         let mut budget = SourceBudget { policy, used: 0 };
         budget.allowance(root)?;
@@ -653,6 +666,7 @@ impl Project {
             &mut files,
             selected,
             warnings,
+            tests,
         )?;
         files.sort_by(|a, b| a.0.cmp(&b.0));
 
@@ -857,6 +871,7 @@ fn collect_qli_files(
     files: &mut Vec<(PathBuf, String)>,
     selected: Option<Arc<EditionManifest>>,
     mut warnings: Option<&mut Vec<Diagnostic>>,
+    mut tests: Option<&mut BTreeMap<String, String>>,
 ) -> Result<ProjectEdition, LoadFailure> {
     struct Directory {
         path: PathBuf,
@@ -923,6 +938,13 @@ fn collect_qli_files(
             manifest,
         })
     }
+    let mut test_budget = SourceBudget {
+        policy: SourcePolicy::Bounded {
+            source_bytes: 64 << 10,
+            project_bytes: 1 << 20,
+        },
+        used: 0,
+    };
     let mut entries_used = 0;
     if let Some(manifest) = &selected {
         budget.charge_manifest(manifest.path(), manifest.bytes_read())?;
@@ -947,9 +969,15 @@ fn collect_qli_files(
             continue;
         };
         let path = directory.path.join(&name);
+        let relative = path.strip_prefix(root).expect("anchored child");
+        let in_suite = tests.is_some() && relative.starts_with("tests");
+        if in_suite && name == "target" {
+            continue;
+        }
         match source_file::kind(&directory.anchor, &directory.path, &name)
             .map_err(|e| io_error(&path, e))?
         {
+            source_file::Kind::Link if in_suite => continue,
             source_file::Kind::Link => {
                 return Err(error(
                     &path,
@@ -979,6 +1007,18 @@ fn collect_qli_files(
                 files.push((path, source));
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qlt") => {
+                if let Some(tests) = tests.as_deref_mut().filter(|_| in_suite) {
+                    if tests.len() >= 256 {
+                        return Err(SourceBudget::limit(&path, "suite exceeds 256 files"));
+                    }
+                    let name_utf8 = relative
+                        .to_str()
+                        .ok_or_else(|| error(&path, Span::default(), "test path must be UTF-8"))?;
+                    let file = source_file::child(&directory.anchor, &directory.path, &name, false)
+                        .map_err(|e| io_error(&path, e))?;
+                    let text = test_budget.read_open(&path, file)?;
+                    tests.insert(name_utf8.replace(std::path::MAIN_SEPARATOR, "/"), text);
+                }
                 sources.insert(path, Arc::clone(&directory.manifest));
             }
             source_file::Kind::Other

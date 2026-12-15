@@ -896,7 +896,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
         )
         .replace(
             analysis_notice,
-            "  These analysis commands are planned for future releases.\n",
+            "  Use qleisli test <source-root> and qleisli profile <source-root> --entry=MODULE::FUNCTION. QDB is planned.\n",
         )
         .trim_end()
         .to_owned();

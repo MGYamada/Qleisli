@@ -1,0 +1,19 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+// Measure each output in the X basis. Zero denotes the plus eigenstate.
+pub observe fn ghz() -> (Bit, Bit, Bit) {
+    let (a, b) = cnot(h(init0()), init0());
+    let (a, c) = cnot(a, init0());
+    (measure_z(h(a)), measure_z(h(b)), measure_z(h(c)))
+}
+
+// Keep the two classical messages in phase, parity order.
+pub observe fn teleport() -> (Bit, Bit, Bit) {
+    let psi = h(init0());
+    let (alice, bob) = cnot(h(init0()), init0());
+    let (psi, alice) = cnot(psi, alice);
+    let phase_bit = measure_z(h(psi));
+    let parity_bit = measure_z(alice);
+    let bob = if parity_bit { x(bob) } else { bob };
+    let bob = if phase_bit { z(bob) } else { bob };
+    (phase_bit, parity_bit, measure_z(h(bob)))
+}

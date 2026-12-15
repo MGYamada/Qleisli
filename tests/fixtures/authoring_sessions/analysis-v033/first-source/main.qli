@@ -1,0 +1,10 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+pub unitary fn echo(q: Q<Bit>) -> Q<Bit> { h(h(q)) }
+pub unitary fn flip[const n: Nat](q: Q<Bit>) -> Q<Bit> { power(x, n)(q) }
+pub unitary fn shared(q: Q<Bit>) -> Q<Bit> { echo(echo(q)) }
+pub unitary fn empty(q: Q<Bit>) -> Q<Bit> { q }
+pub unitary fn controlled_pair(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(a, b);
+    join(a, b)
+}

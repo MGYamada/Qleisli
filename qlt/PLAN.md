@@ -23,6 +23,13 @@ scope by v0.3.9, before the v0.4.0 flagship review.
   assertions. Export identified failures for [QDB](../qdb/PLAN.md) while retaining
   the original assurance of the observation.
 
+## Development commands
+
+`qlt ROOT` and `qleisli test ROOT` run the same deterministic
+[exact and simulated tests](../docs/src/reference/packages-and-artifacts.md#development-commands).
+The numerical preview uses explicitly authored closed wrappers. The full
+v0.3.5 bridge and QDB handoff retain their separate evidence requirements.
+
 ## Release sequence
 
 The [v0.3.2 draft](../docs/src/reference/packages-and-artifacts.md#v032-analysis-prototypes)

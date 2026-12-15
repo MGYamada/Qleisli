@@ -657,10 +657,13 @@ lockfile that `[pair."0.3.1"]` pins by commit and SHA-256. Its
 official distribution required the published registry dependency and
 supported-host installation.
 
-When executable implementations are available, extract `qlt`, `qdb` and `qcp`
-into the Git-ignored repository-root `bin/` directory and validate them using
-explicit paths. QLT, QDB and QCP remain planned until those implementations and
-their checks are available.
+Build the [standalone analysis commands](../../qdb/PLAN.md#development-cargo-environments)
+with their locked manifests. Copy `qlt` and `qcp` to the Git-ignored repository-root
+`bin/` directory and compare their JSON output with the integrated commands
+on the same source and selected native checker. Use explicit paths with
+the driver absent from `PATH`. Run `python3 scripts/check_analysis_commands.py`
+with `QLEISLI_KERNEL` set. The script uses `QLEISLI_BIN` or `target/debug/qleisli`
+as the reference driver. QDB currently provides help and version discovery.
 
 
 Local distribution checks use the exact package from the checked candidate

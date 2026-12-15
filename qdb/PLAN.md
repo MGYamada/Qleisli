@@ -69,9 +69,11 @@ for their later integration.
 
 [QLT](../qlt/cli/Cargo.toml), [QDB](cli/Cargo.toml), and
 [QCP](../qcp/cli/Cargo.toml) each have a separate Cargo workspace, lockfile,
-toolchain pin and default `target/` directory. The development executables
-are all version `0.3.2` and provide help and version output. Each workspace
-can be copied and built independently with the pinned Rust toolchain.
+toolchain pin and default `target/` directory. QLT and QCP build separately
+against the in-tree Qleisli library. Keep the repository layout for compilation.
+After building, either tool can run with the matching native checker without
+the `qleisli` driver, qlirgo, the other analysis binary or a Lean installation.
+The `qdb` development binary provides help and version output.
 
 Build from the repository root:
 
@@ -87,6 +89,16 @@ and [QCP profiler](../qcp/src/logical.rs) build with the Qleisli library.
 Keeping the development manifests in `cli/` lets Cargo include those sources
 in the parent Qleisli package. Each workspace has `publish = false` while
 its public interface is being developed.
+
+Select the checker with `QLEISLI_KERNEL` or `--lean-kernel=PATH`.
+The following examples use the standalone binaries directly.
+
+```sh
+cases=tests/fixtures/authoring_sessions/analysis-v033
+qlt/cli/target/debug/qlt "$cases/first-source"
+qlt/cli/target/debug/qlt "$cases/simulation" --format=json
+qcp/cli/target/debug/qcp "$cases/first-source" --entry=main::flip --nat=n=3
+```
 
 ## QDB workflow
 
