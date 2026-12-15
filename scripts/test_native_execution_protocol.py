@@ -221,6 +221,46 @@ def frame_errors(kernel):
     return probe.count
 
 
+def typed_source_indices(kernel):
+    # With no receipts, both signatures reach the intentionally mismatched
+    # final view. A bad source index must fail earlier without a runtime panic.
+    unit = dict(tag='unit')
+    program = dict(quantum_inputs=[], classical_inputs=[], operations=[],
+                   quantum_outputs=[], classical_outputs=[], declared_effect='unitary')
+    count = 0
+    for kind in ('ordinary', 'runtime'):
+        mode = f'--{kind}-root-check'
+        request = dict(format=f'qleisli.{kind}-root-request', version=2,
+                       profile=f'finite-{kind}-root-v2', selection='exported',
+                       module='main', declaration='f', parameters=[], input_storage=[],
+                       input_rows=[[]], public_effect='unitary')
+        if kind == 'ordinary':
+            request.update(basis=[unit], storage=unit)
+        else:
+            request.update(static_bases=[], static_naturals=[],
+                           result=[dict(tag='finite', atom=unit)],
+                           storage=[dict(tag='ordinary', basis=[unit], storage=unit)])
+        for index in (None, 1, 7, 0xffffffff):
+            evidence = [] if index is None else [
+                dict(signature=unit, implementation=0, specification=0,
+                     identity=dict(implementation='main::f', specification='main::f',
+                                   sources=[index]))]
+            artifact = dict(format='qleisli.finite-ir', version=1, profile='finite-v0',
+                            root=0, root_interface=None, programs=[program], evidence=evidence,
+                            sources=[dict(path='main', text='pub unitary fn f()->Unit{()}')])
+            data = envelope('2026', inner(artifact, request), qdv([]))
+            packet = verification_request(VERSION, mode, data)
+            result = subprocess.run([kernel, '--verify-request'], input=packet,
+                                    env=dict(os.environ, LEAN_ABORT_ON_PANIC='1'),
+                                    capture_output=True, timeout=60)
+            assert result.returncode == 1 and not result.stderr, (mode, index, result)
+            projected = verification_projection(result.stdout, packet)
+            expected = b'decoded_view' if index is None else b'invalid_ir'
+            assert projected.splitlines()[1:3] == [b'error', expected], (mode, index, projected)
+            count += 1
+    return count
+
+
 def finite_selection(kernel):
     row = json.loads((FIXTURE / 'finite-graph-vectors.json').read_text())[0]
     body = envelope('2026', inner(row['artifact']), qdv(row['view']))
@@ -432,6 +472,7 @@ def main():
     callers(probe)
     qmatch(probe)
     count = probe.count + selected_count + finite_selection(kernel) + scalar_coefficients(kernel) + frame_errors(kernel)
+    count += typed_source_indices(kernel)
     print(f'VerificationRequest v1 finite/contract/caller/qmatch/coefficient checks: {count} passed')
 
 

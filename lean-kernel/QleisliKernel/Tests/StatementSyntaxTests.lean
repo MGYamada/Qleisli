@@ -38,6 +38,21 @@ def shape (source : String) : Option (List String × List String × List String)
 #guard split "h([q));q" == none
 #guard split "h(q)};q" == none
 #guard split "/*λ*/h(q);r" == some (["h","(","q",")"],["r"])
+
+-- Comments accept visible Unicode but cannot hide controls, format
+-- characters, variation selectors or non-ASCII whitespace.
+private def commentsRefuse (scalar : Nat) : Bool :=
+  let mark := String.singleton (Char.ofNat scalar)
+  (lexLocated ("//" ++ mark ++ "\nfn")).toOption.isNone &&
+    (lexLocated ("/* nested /*" ++ mark ++ "*/ */ fn")).toOption.isNone
+
+#guard [0xad,0x34f,0x600,0x61c,0x200b,0x200d,0x2060,0x206f,0xfe0f,0xfeff,0x13430,
+  0xe0001,0xe0100,0xa0,0x1680,0x2007,0x202f,0x205f,0x3000].all commentsRefuse
+#guard (lex "// λ\r\n/* 量子 */ fn").toOption == some ["fn"]
+#guard (lex "-> == != <= >= > =").toOption == some ["-",">","==","!=","<=",">=",">","="]
+#guard (lex "==>").toOption == some ["==",">"]
+#guard ((lexLocated "/*λ*/->").toOption.map fun tokens =>
+  tokens.map fun t => (t.text,t.span.startByte,t.span.endByte)) == some [("-",6,7),(">",7,8)]
 #guard ((lexLocated "/*λ*/h(q);r").toOption.bind fun tokens =>
   (cut ";" tokens).toOption.map fun result =>
     (result.delimiter.span.startByte,result.delimiter.span.endByte)) == some (10,11)

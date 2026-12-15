@@ -1410,6 +1410,9 @@ Limits of the project route:
 
 - The route evaluates symbolic counts and `2^e` with the complete original
   natural bindings and checked unsigned 32-bit intermediates.
+- When checking a closed operation or a direct runtime transform against
+  original source, the native checker checks each count before combining
+  nested powers. For example, `power(power(f,4097),0)` exceeds the limit.
 - The product guard is specific to direct runtime transforms. An opaque
   operation description keeps its own materialization step and work limits.
 - A controlled application uses the checked construction of a controlled

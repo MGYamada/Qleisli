@@ -35,14 +35,25 @@ def identifier (s : String) : Bool :=
       "else","do","pure","with_computed","apply_contract","adjoint","repeat_static",
       "qif","qmatch","qfor","true","false","not","xor","and","Unit","Bit","CBit","Q"].contains s
 
+-- Unicode 17.0.0 Default_Ignorable_Code_Point and General_Category=Cf
+-- (see NOTICE), plus non-ASCII white space. Apply before skipping comments.
+private def forbidden (n : Nat) : Bool :=
+  if n < 0xa0 then (n < 32 && n != 9 && n != 10 && n != 13) || 127 ≤ n
+  else
+    let between := fun a b : Nat => a ≤ n && n ≤ b
+    [0xa0,0xad,0x34f,0x61c,0x6dd,0x70f,0x8e2,0x1680,0x3000,0x3164,0xfeff,
+      0xffa0,0x110bd,0x110cd].contains n ||
+    between 0x600 0x605 || between 0x890 0x891 || between 0x115f 0x1160 ||
+    between 0x17b4 0x17b5 || between 0x180b 0x180f || between 0x2000 0x200f ||
+    between 0x2028 0x202f || between 0x205f 0x206f || between 0xfe00 0xfe0f ||
+    between 0xfff0 0xfffb || between 0x13430 0x1343f || between 0x1bca0 0x1bca3 ||
+    between 0x1d173 0x1d17a || between 0xe0000 0xe0fff
+
 private def characterAt (s : Scan) (pair : Char × Option Char) : Except String Scan := do
   let (c,next) := pair
   let code := c.toNat
   if c == '\r' && next != some '\n' then throw "bare carriage return in source"
-  if code == 0 || (code < 32 && !['\t','\r','\n'].contains c) ||
-      (127 ≤ code && code ≤ 159) ||
-      [0x061c,0x200e,0x200f,0x2028,0x2029,0x202a,0x202b,0x202c,0x202d,0x202e,
-       0x2066,0x2067,0x2068,0x2069].contains code then throw "forbidden source character"
+  if forbidden code then throw "forbidden source character"
   if s.skip then return {s with skip := false}
   if s.line then return {s with line := c != '\n'}
   if s.block > 0 then
@@ -59,7 +70,18 @@ private def characterAt (s : Scan) (pair : Char × Option Char) : Except String 
       numeric := if s.word.isEmpty then c.isDigit else s.numeric}
   let s := flush s
   if [' ','\t','\r','\n'].contains c then return s
-  if c == ':' && next == some ':' then return {s with tokens := ⟨"::",⟨s.byte,s.byte+2⟩⟩ :: s.tokens,skip := true}
+  -- Preserve the two original arrow spans in declaration projections.
+  -- Validate adjacency before any header reader can erase these locations.
+  if c == '>' then
+    if let some previous := s.tokens.head? then
+      if previous.text == "-" then
+        if previous.span.endByte != s.byte then throw "split function arrow"
+        return {s with tokens := ⟨">",⟨s.byte,s.byte+1⟩⟩ :: s.tokens}
+  -- Predicates must distinguish a single comparator from two marks, in
+  -- particular a type's closing angle followed by a separate assignment.
+  if let some d := next then
+    if (c == ':' && d == ':') || (d == '=' && ['=','!','<','>'].contains c) then
+      return {s with tokens := ⟨String.ofList [c,d],⟨s.byte,s.byte+2⟩⟩ :: s.tokens,skip := true}
   if "[]{}(),;:<>+-*=^|!.#".toList.contains c then
     return {s with tokens := ⟨String.singleton c,⟨s.byte,s.byte+1⟩⟩ :: s.tokens}
   throw "unsupported source character"

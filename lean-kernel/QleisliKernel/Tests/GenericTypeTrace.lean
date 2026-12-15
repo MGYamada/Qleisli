@@ -63,6 +63,40 @@ private def mixedIndexedAccess (premises : String) : Sources :=
     ("main","#![no_implicit_prelude] use library::keep;pub observe fn root(q:Q<Bits<1>>)->Q<Bits<1>>{keep(excl q[0]);q}"),
     ("library","#![no_implicit_prelude] pub observe fn keep(q:Q<Bit>)->Q<Bit>{q}") ] = none
 
+private def wholeAccess (effect : String) : Sources := #[
+    ("main","#![no_implicit_prelude] use library::keep;pub observe fn root(q:Q<Bit>)->Q<Bit>{keep(excl q);q}"),
+    ("library","#![no_implicit_prelude] pub " ++ effect ++ " fn keep(q:Q<Bit>)->Q<Bit>{q}") ]
+
+#guard (summary (wholeAccess "unitary")).isSome
+#guard summary (wholeAccess "observe") = none
+
+private def countSource (amount : String) : Sources :=
+  program ("unitary fn keep(q:Q<Bit>)->Q<Bit>{q} " ++
+    "pub unitary fn root[const n:Nat](q:Q<Bit>)->Q<Bit>{power(keep," ++ amount ++ ")(q)}")
+
+private def countRead (amount : String) : Bool :=
+  (summary (countSource amount) {naturals := [("n",1)]}).isSome
+
+#guard countRead "2^(n+1)"
+#guard countRead "2^n"
+#guard countRead "n+1"
+#guard !countRead "2^n+1"
+#guard !countRead "2^2*3"
+
+private def predicateRead (operator : String) : Bool :=
+  let input := program ("pub unitary fn root[const n:Nat](q:Q<Bit>)->Q<Bit> requires n" ++ operator ++ "1{q}")
+  (summary input {naturals := [("n",1)]}).isSome
+
+#guard predicateRead ">="
+#guard predicateRead "<="
+#guard predicateRead "=="
+#guard !predicateRead "> ="
+#guard !predicateRead "< /* gap */ ="
+#guard !predicateRead "= ="
+#guard !predicateRead "! ="
+#guard summary (program "pub iso fn root(q:Q<Bit>)->Q<Bit>{q}") = none
+#guard (summary (program "pub isometry fn root(q:Q<Bit>)->Q<Bit>{q}")).isSome
+
 -- Both original static branches are checked under their own original guards.
 #guard summary (program "pub unitary fn root[const n:Nat](q:Q<Bit>)->Q<Bit>{if static n>0 {phase[n-1,3](q)} else {q}}")
     {naturals := [("n",0)]} = some (.unitary,true,0,0)

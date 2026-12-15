@@ -168,6 +168,16 @@ parentheses group arithmetic or form the mandatory empty runtime call list. -/
 def read (tokens : List String) : Except String Expr := do
   complete (← tokens.foldlM step {})
 
+/-- A power of two takes one atom. A complete group or helper call leaves
+no operators on the outer stack. Binary operators outside it need parentheses. -/
+def repetitionCount (tokens : List String) : Except String (Bool × Expr) := do
+  match tokens with
+  | "2" :: "^" :: exponent =>
+    let state ← exponent.foldlM step {}
+    if !state.operators.isEmpty then throw "compound exponent requires parentheses"
+    return (true,← complete state)
+  | _ => return (false,← read tokens)
+
 /-- Keep scanning a contextual delimiter when it is still a Nat operand or
 part of a helper expression. A complete prefix ends at the first delimiter. -/
 def cut (delimiter : String) (tokens : List LocatedToken) :

@@ -823,6 +823,10 @@ def evalWithReader {sources owner name} (signature : Signature sources owner nam
             Finite.exactWork (Exact.charge (16*((values.map valueFields).sum+1)))
             Finite.guard (arguments.values == values && reservation.issued.nextOrdinal == nextOrdinal) .request
             return (← finishAccess arguments call,context)
+        -- Whole-owner threading has no indexed reservation. It still needs
+        -- the checked effect visible at this call, just like an indexed place.
+        let [child] := call.events | throw .request
+        Finite.guard (child.effect == .unitary) .request
         let outputs ← if values.length == 1 then pure [call.value] else do
           let .tuple count :: fields := call.value | throw .request
           Finite.guard (count == values.length && fields.length == count) .request

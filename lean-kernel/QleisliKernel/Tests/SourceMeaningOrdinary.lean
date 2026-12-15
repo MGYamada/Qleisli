@@ -113,9 +113,10 @@ private def scalar : String :=
 
 private def emptyBits : String :=
   "#![no_implicit_prelude]\nclassical fn keep(b:Bits<0>)->Bits<0>{empty_bits()}" ++
-  "meaning Keep:Bits<0>=permutation_by(keep);"
+  "meaning Keep:Bits<0> =permutation_by(keep);"
 
 #guard view emptyBits "Keep" = some ([0],[Scalar.one],[0])
+#guard (view (emptyBits.replace "> =" ">=") "Keep").isNone
 
 private def constant : String :=
   "#![no_implicit_prelude]\nclassical fn constant(b:Bit)->Bit{0}meaning Bad:Bit=permutation_by(constant);"

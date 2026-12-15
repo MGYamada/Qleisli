@@ -465,12 +465,9 @@ private def combineOperation {sources} (a b : Operation sources) (input output :
 
 private def operationCount {sources : Sources} (state : GenericLexicalNatural.SomeEnvironment sources)
     (scope : List String) (tokens : List LocatedToken) : WorkM (GenericOperation.Count × List (String × String)) := do
-  let texts := tokens.map (·.text)
-  let powerTwo := texts.take 2 == ["2","^"]
-  let tokens := if powerTwo then tokens.drop 2 else tokens
-  let expression ← adapt (StaticBindings.natural tokens)
-  let checked ← GenericLexicalNatural.read state.prepared state.environment scope expression.expression
-  let rows ← NaturalRows.expression sources state.owner state.prepared.helpers scope expression.expression
+  let (powerTwo,expression) ← adapt (NaturalSyntax.repetitionCount (tokens.map (·.text)))
+  let checked ← GenericLexicalNatural.read state.prepared state.environment scope expression
+  let rows ← NaturalRows.expression sources state.owner state.prepared.helpers scope expression
   pure (⟨checked.normalized.form,powerTwo⟩,rows)
 
 private def operationWithModules {sources : Sources} (reader : DefinitionReader sources)
@@ -1368,7 +1365,7 @@ private def evaluator {sources owner name} (definition : Definition sources owne
       let expected := if marked.length == 1 then marked.flatten else .tuple marked.length :: marked.flatten
       let checked ← checkCall written.parsed values {value := [],remaining := environment,rows} written.markedSlots
       GenericValues.expect state checked.value expected
-      let needs := if whole then checked.needs else checked.needs ++ [⟨checked.effect,.unitary,false⟩]
+      let needs := checked.needs ++ [⟨checked.effect,.unitary,false⟩]
       pure {checked with value := [.ordinary [.fixed .unit]],needs})
 
 def checkTree {sources owner name} (definition : Definition sources owner name)
