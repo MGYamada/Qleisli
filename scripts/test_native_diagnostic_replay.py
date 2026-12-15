@@ -65,7 +65,7 @@ def cli_refusal(cli, kernel, artifact, request):
         document['result'], len(document['diagnostics'])
     ) != ('qleisli.result', 1, 'verify-ir', 'error', None, 1):
         raise ValueError(f'unexpected verify-ir JSON result for {artifact.name}')
-    return document['diagnostics'][0]['code']
+    return document['diagnostics'][0]
 
 
 def observe(case, directory, cli, runner, kernel):
@@ -75,11 +75,12 @@ def observe(case, directory, cli, runner, kernel):
     if request is not None:
         command.append(request)
     native = run_decision(command, empty)
+    cli_diagnostic = cli_refusal(cli, kernel, artifact, request)
     diagnostic = dict(index=index, origin=native['origin'], native_code=native['native_code'],
-                      cli_code=cli_refusal(cli, kernel, artifact, request))
+                      cli_code=cli_diagnostic['code'])
     return dict(name=original['name'], artifact_sha256=original['artifact_sha256'],
                 request_sha256=original['request_sha256'], observed=diagnostic,
-                admission_diagnostic_code=native['code'])
+                admission_diagnostic_code=native['code'], cli_message=cli_diagnostic['message'])
 
 
 def infrastructure_controls(pairs, directory, cli, runner):
@@ -97,7 +98,9 @@ def infrastructure_controls(pairs, directory, cli, runner):
     wrong_identity.chmod(0o700)
     controls = [
         ('unavailable-checker', directory / 'unavailable-checker', 'io', 'project'),
-        ('wrong-request-digest', wrong_identity, 'format', 'format'),
+        # The response is unbound. Treat it as a failed exchange, keeping
+        # the input-format code reserved for a *bound* native rejection.
+        ('wrong-request-digest', wrong_identity, 'io', 'project'),
     ]
     return [(name, observe(case, directory, cli, runner, executable), code, cli_code)
             for name, executable, code, cli_code in controls]
@@ -131,6 +134,8 @@ def main():
             failures.append(dict(name=row['name'], expected=want, actual=row))
     for name, row, code, cli_code in controls:
         observed = row['observed']
+        if name == 'wrong-request-digest' and 'request identity differs' not in row['cli_message']:
+            failures.append(dict(name=name, expected='request identity mismatch', actual=row))
         if (observed['origin'], observed['native_code'], row['admission_diagnostic_code'],
                 observed['cli_code']) != ('infrastructure', None, code, cli_code):
             failures.append(dict(name=name, actual=row))

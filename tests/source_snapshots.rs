@@ -58,6 +58,39 @@ fn receipts(operations: &[RawOp]) -> Vec<&Arc<FunctionEvidence>> {
         .collect()
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn repeated_specializations_exhaust_source_work_before_the_instance_count() {
+    // Keep the source padding small so aggregate matrix work is a separate
+    // axis. The small controls below check receipts, execution and storage.
+    for mode in 0..3 {
+        let source = providers(160, 16_000, |i| {
+            if mode == 1 || (mode == 2 && i % 2 == 0) {
+                format!("apply_contract(p{i},specified,q)")
+            } else {
+                format!("apply[p{i}](q)")
+            }
+        });
+        let root = SourceRoot::new(&source);
+        let error = compile_project(&root.0).expect_err("expected the source work ceiling");
+        assert_eq!(error.code, ErrorCode::Limit, "mode {mode}: {error}");
+        assert!(
+            error
+                .message
+                .contains("source expansion exceeds the project-wide work limit of 1000000"),
+            "mode {mode}: {error}"
+        );
+        assert!(
+            error.message.contains("while checking main::main;"),
+            "{error}"
+        );
+        assert!(source[error.span.start..error.span.end].contains("fn main("));
+    }
+}
+
 #[test]
 #[ignore = "#278: historical 256-specialization/100KB stress exceeded aggregate fresh-native work; maximum-size runs await maintainer authorization"]
 fn full_256_specializations_survive_a_100kb_project_and_unrelated_comments() {

@@ -134,6 +134,17 @@ private theorem checked_obligation (request : Request)
 def resultLines (requestBytes : ByteArray) (lines : List String) : List String :=
   "qleisli.native-result 4" :: RequestDigest.sha256 requestBytes :: lines
 
+/-- Function evidence uses an ordinary graph without a separate QLV1 request.
+An unmaterializable view still receives a native inspection of the original
+bytes. Both paths can report an arithmetic refusal. Neither issues a result
+on failure. Offsets 8 and 36 hold QLV3 scope and QLV1 request length. -/
+private def exactDetail (request : Request) (reason : String) : List String :=
+  if request.obligation == .qmatchSourceV5 ||
+      (request.obligation == .ordinary && request.packet.size ≥ 40 &&
+        Packet.u32 request.packet 8 ≤ 1 && Packet.u32 request.packet 36 == 0) then
+    [reason]
+  else []
+
 def reply (bytes : ByteArray) : NativeContext.Reply :=
   match read bytes with
   | .error error =>
@@ -142,10 +153,10 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
     let (result,left) := check request
     match result with
     | .error (.native (.arithmetic .workLimit)) =>
-      let detail := if request.obligation == .qmatchSourceV5 then ["exact_work"] else []
+      let detail := exactDetail request "exact_work"
       ⟨false, resultLines bytes (["error", "limit"] ++ detail)⟩
     | .error (.native (.arithmetic .arithmeticCapacity)) =>
-      let detail := if request.obligation == .qmatchSourceV5 then ["exact_capacity"] else []
+      let detail := exactDetail request "exact_capacity"
       ⟨false, resultLines bytes (["error", "limit"] ++ detail)⟩
     | .error (.sourceEvidenceIdentity locator) =>
       let fields := match request.obligation with

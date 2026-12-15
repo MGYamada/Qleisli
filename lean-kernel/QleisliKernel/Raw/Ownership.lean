@@ -70,8 +70,41 @@ theorem freshHistory_iff (ids : List Nat) : freshHistory ids = true ↔ ids.Nodu
   simp only [Std.TreeMap.Raw.not_mem_emptyc, not_false_eq_true, implies_true, and_true]
   exact or_iff_right_of_imp (fun h => h.imp Nat.ne_of_lt)
 
+theorem freshHistory_eq_unique (ids : List Nat) : freshHistory ids = unique ids := by
+  apply Bool.eq_iff_iff.mpr
+  rw [freshHistory_iff]
+  refine ⟨fun h => ?_,unique_nodup ids⟩
+  have same : ids.eraseDups = ids := by
+    induction ids with
+    | nil => rfl
+    | cons x xs ih =>
+      obtain ⟨absent,rest⟩ := List.nodup_cons.mp h
+      have keep : xs.filter (fun y => !(y == x)) = xs := by
+        apply List.filter_eq_self.mpr
+        intro y present
+        have different : y ≠ x := fun eq => absent (eq ▸ present)
+        simp [different]
+      rw [List.eraseDups_cons,keep,ih rest]
+  simp [unique,same]
+
+/-- Exact equivalence on arbitrary states, including malformed ones. The
+work charged to the caller still counts both histories on every step. -/
+theorem stateValid_eq (state : Raw.State) : Raw.stateValid state =
+    (unique (state.live.map (·.token)) && freshHistory state.seenTokens && freshHistory state.seenWires &&
+    unique state.frame && unique (state.live.flatMap (·.wires)) &&
+    state.live.all (fun port => port.bits == port.wires.length && port.bits ≤ maxPortBits &&
+      state.seenTokens.contains port.token) &&
+    state.frame.all state.seenWires.contains &&
+    (state.live.flatMap (·.wires)).length == state.frame.length &&
+    (state.live.flatMap (·.wires)).all state.frame.contains) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [Raw.stateValid,coveredIds_eq,freshHistory_eq_unique,Bool.and_eq_true,
+    List.all_eq_true,List.mem_map]
+  simp [forall_and]
+
 theorem valid (state : Raw.State) (ok : Raw.stateValid state = true) : Semantics.Ownership.Valid (view state) := by
-  simp only [Raw.stateValid,Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem,beq_iff_eq] at ok
+  rw [stateValid_eq] at ok
+  simp only [Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem,beq_iff_eq] at ok
   rcases ok with ⟨⟨⟨⟨⟨⟨⟨⟨owners,tokens⟩,wires⟩,frame⟩,exclusive⟩,ports⟩,issued⟩,count⟩,covered⟩
   exact ⟨unique_nodup _ owners,(freshHistory_iff _).mp tokens,(freshHistory_iff _).mp wires,
     unique_nodup _ frame,unique_nodup _ exclusive,

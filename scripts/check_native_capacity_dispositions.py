@@ -3,8 +3,8 @@
 
 The ledger records facts only: each historical stress test, its exact ignore
 reason, size witnesses from its body, the active small-size tests that exist
-today, the remaining scope from the cutover README and a disposition that stays
-pending until the maintainer records a decision. This check runs no test. It
+today, the remaining scope from the cutover README and the corresponding
+maintainer-reviewed v0.3.3 disposition. This check runs no test. It
 does not show that small tests are equivalent to the historical cases, it does
 not authorize a maximum-size run and it cannot record a capacity or profile
 decision. It is a bounded source scanner, not a Rust or Lean parser.
@@ -55,9 +55,14 @@ ISSUE_TESTS = (
 # Every ignore in these files, other than the native-kernel gate, needs a row.
 SCANNED = tuple(sorted({name.split('::')[0] for name in ISSUE_TESTS}))
 NATIVE_GATE = 'native-kernel gate: requires QLEISLI_KERNEL'
-# No maintainer decision is recorded for any case. Another status needs a
-# reviewed change here that binds it to the recorded decision.
-STATUSES = frozenset({'pending-maintainer-decision'})
+# In #278 order. These describe the checked boundary under the retained
+# profile, never permission to rerun a stress test or a claim of recovery.
+DISPOSITIONS = dict(zip(ISSUE_TESTS, (
+    'bounded-owner-history', 'controlled-regression', 'bounded-graph-and-expansion',
+    'controlled-regression', 'bounded-source-expansion', 'bounded-flat-work',
+    'bounded-fresh-decisions', 'controlled-regression', 'bounded-source-expansion',
+    'bounded-source-expansion', 'controlled-regression',
+), strict=True))
 TOP_FIELDS = {'format', 'version', 'issue', 'note', 'cases'}
 TEXT_FIELDS = {'historical', 'issue_name', 'readme_case', 'dimensions',
                'ignore_reason', 'remaining_scope', 'disposition'}
@@ -320,8 +325,8 @@ def check_case(root, sources, case, historical, readme):
         raise ValueError('historical test moved to another file')
     if name != case['issue_name'] and issue_function in sources(path):
         raise ValueError('the issue name still exists; map it to itself')
-    if case['disposition'] not in STATUSES:
-        raise ValueError('disposition is not a recorded status')
+    if case['disposition'] != DISPOSITIONS[case['issue_name']]:
+        raise ValueError('disposition is not a recorded status for this case')
     if readme[case['readme_case']] != case['remaining_scope']:
         raise ValueError('remaining scope differs from the README')
     item = one_function(sources, name)
@@ -411,8 +416,8 @@ def main():
         return 1
     print(f'#278 capacity ledger: {len(ISSUE_TESTS)} historical tests keep one recorded '
           'ignore; the listed small-size tests carry no ignore beyond the native-kernel gate '
-          'and no cfg or should_panic in their source files; every disposition is pending '
-          'a maintainer decision.')
+          'and no cfg or should_panic in their source files. Each disposition matches '
+          'the reviewed v0.3.3 profile.')
     return 0
 
 

@@ -14,6 +14,23 @@ use crate::interchange::process::{Rejection, Reply as ProcessReply, TransportLim
 pub(super) const REJECTION_MESSAGE: &str =
     "Lean native checker rejected the artifact/request; no fallback";
 
+const WORK: &str = "native exact matrix work budget exhausted";
+const CAPACITY: &str = "native exact arithmetic exceeded its coefficient capacity";
+
+// Only the two closed diagnostics constructed below carry a specific
+// arithmetic cause. Preserve generic limits and transport failures separately.
+pub(crate) fn exact_limit(error: &Error) -> Option<crate::contract::exact::ExactError> {
+    use crate::contract::exact::ExactError;
+    if error.code != "limit" {
+        return None;
+    }
+    match error.message.as_str() {
+        WORK => Some(ExactError::WorkLimit),
+        CAPACITY => Some(ExactError::ArithmeticCapacity),
+        _ => None,
+    }
+}
+
 pub(super) struct Decision {
     pub(super) context: crate::interchange::native_context::CheckedContext,
     pub(super) exact_work: usize,
@@ -74,16 +91,16 @@ fn response_with_work(
         source_subject,
     } = invocation;
     let exact_limit = match bytes {
-        b"qleisli.native-result 3\nerror\nlimit\nexact_work\n" => {
-            Some("native exact matrix work budget exhausted")
-        }
-        b"qleisli.native-result 3\nerror\nlimit\nexact_capacity\n" => {
-            Some("native exact arithmetic exceeded its coefficient capacity")
-        }
+        b"qleisli.native-result 3\nerror\nlimit\nexact_work\n" => Some(WORK),
+        b"qleisli.native-result 3\nerror\nlimit\nexact_capacity\n" => Some(CAPACITY),
         _ => None,
     };
     if let Some(message) = exact_limit {
-        if mode.base != Mode::QmatchSourceV5 || scope != Scope::Execution || !requested {
+        if !matches!(
+            (mode.base, requested, scope),
+            (Mode::QmatchSourceV5, true, Scope::Execution)
+                | (Mode::Ordinary, false, Scope::Execution | Scope::Inspection)
+        ) {
             return Err(Error::format(
                 "native exact limit disagrees with the invocation",
             ));
@@ -329,6 +346,35 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn ordinary_arithmetic_details_survive_inspection_and_execution() {
+        use crate::contract::exact::ExactError;
+        for (reason, expected) in [
+            ("exact_work", ExactError::WorkLimit),
+            ("exact_capacity", ExactError::ArithmeticCapacity),
+        ] {
+            let reply = format!("qleisli.native-result 3\nerror\nlimit\n{reason}\n");
+            let decode = |requested, scope| {
+                response_bound(
+                    reply.as_bytes(),
+                    requested,
+                    scope,
+                    Edition::E2026,
+                    Mode::Ordinary,
+                )
+            };
+            for scope in [Scope::Inspection, Scope::Execution] {
+                let rejection = decode(false, scope).unwrap().err().unwrap();
+                assert_eq!(rejection.code, "limit");
+                assert_eq!(exact_limit(&rejection.diagnostic), Some(expected.clone()));
+                assert!(decode(true, scope).is_err());
+            }
+            assert!(decode(false, Scope::Caller).is_err());
+        }
+        assert_eq!(exact_limit(&Error::limit(REJECTION_MESSAGE)), None);
+        assert_eq!(exact_limit(&Error::new("io", CAPACITY)), None);
     }
 
     #[test]

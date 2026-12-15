@@ -113,6 +113,15 @@ fn check_identity_trajectories(gates: u32) {
             declared_effect: Effect::Observe,
         })
         .unwrap();
+        let n = gates as usize;
+        assert_eq!(
+            program.native_exact_work(),
+            if compound {
+                2 * n + 37
+            } else {
+                n * n + 9 * n + 27
+            }
+        );
         // Charge preparation, measurement dispatch and the one retained
         // amplitude copied by projection. Compound execution adds a dispatch.
         let required = gates as usize + 3 + usize::from(compound);
@@ -294,9 +303,10 @@ fn native_arithmetic_capacity_is_a_limit_at_the_contract_application() {
     assert!(
         error
             .message
-            .contains("native function checking exceeded its bounded profile"),
+            .contains("exact arithmetic capacity exhausted"),
         "{error}"
     );
+    assert!(error.message.contains("no approximate fallback"), "{error}");
     assert_eq!(
         &source[error.span.start..error.span.end],
         "apply_contract(long,long,init0())"
@@ -304,7 +314,7 @@ fn native_arithmetic_capacity_is_a_limit_at_the_contract_application() {
 }
 
 #[test]
-#[ignore = "#278: historical large expansion hit native time/work bounds before the former Rust diagnostic; diagnostic ordering awaits maintainer review"]
+#[ignore = "#278: controlled diagnostic replay of the 8,192-pair expansion and exact arithmetic limit"]
 fn capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit() {
     let source = common::current_source_text(
         "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/expansion_limit/main.qli",
@@ -316,11 +326,16 @@ fn capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit() {
         error.message.contains("project-wide work limit of 1000000"),
         "{error}"
     );
+    // Standalone dependencies are checked before main. The first failing
+    // expansion is d9, which is inlining d0 at the point of exhaustion.
     assert!(
-        error.message.contains("while checking main::main"),
+        error
+            .message
+            .contains("while checking main::d9; expanding main::d0;"),
         "{error}"
     );
-    assert!(source[error.span.start..error.span.end].contains("fn main"));
+    assert!(source[error.span.start..error.span.end].contains("fn d9("));
+    assert!(error.message.contains("requested at std::gate:"), "{error}");
     let repeat_300 = SourceRoot::new(&common::current_source_text(
         "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/repeat_300/main.qli",
     ));
@@ -345,4 +360,37 @@ fn capacity_diagnostics_identify_the_declaration_and_exact_arithmetic_limit() {
         "{error}"
     );
     assert!(error.message.contains("no approximate fallback"), "{error}");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn source_expansion_limit_identifies_the_body_and_nested_work() {
+    let original = common::current_source_text(
+        "tests/fixtures/frontend_v030/ordinary-type-cutover/current/review_v020/long_trajectory/main.qli",
+    );
+    let start = original.find("unitary fn d0(").unwrap();
+    let end = original.find("unitary fn d9(").unwrap();
+    let source = format!(
+        "use std::state::init0;\nuse std::gate::t;\n{}\
+         observe fn main() -> Bit {{ measure_z(d8(d8(init0()))) }}\n",
+        &original[start..end]
+    );
+    let root = SourceRoot::new(&source);
+    let error = check_project(&root.0).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Limit, "{error}");
+    assert!(
+        error.message.contains("project-wide work limit of 1000000"),
+        "{error}"
+    );
+    assert!(
+        error
+            .message
+            .contains("while checking main::main; expanding "),
+        "{error}"
+    );
+    assert!(source[error.span.start..error.span.end].contains("fn main("));
+    assert!(error.message.contains("requested at "), "{error}");
 }

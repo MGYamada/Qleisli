@@ -243,7 +243,7 @@ extensions are exhaustive. Each field occupies one line.
 
 | Mode | Code | Additional fields |
 | --- | --- | --- |
-| `--qmatch-source-v5-check` | `limit` | `exact_work` for an exhausted arithmetic work budget or `exact_capacity` for arithmetic capacity overflow |
+| `--qmatch-source-v5-check` in execution scope, or `--qirf-native` in inspection or execution scope with no separate QLV1 request | `limit` | `exact_work` for an exhausted arithmetic work budget or `exact_capacity` for arithmetic capacity overflow |
 | `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-v5-check` | `decoded_view` | An identity locator for a source evidence mismatch |
 | `--qmatch-source-v5-check` | `contract` | A readout or Meaning locator for the corresponding source refusal |
 | `--openqasm-placement-check` | `clean_workspace`, `dirty_workspace` | A located workspace interval as described below |

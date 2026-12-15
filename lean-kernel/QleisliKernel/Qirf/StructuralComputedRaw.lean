@@ -154,7 +154,7 @@ theorem Checked.scratchPrivate {packet state} (checked : Checked packet state) :
   rw [checked.sameFrame]
   intro member
   have retained := checked.inputValid
-  simp only [Raw.stateValid, Bool.and_eq_true] at retained
+  simp only [Raw.stateValid, Raw.coveredIds_eq, Bool.and_eq_true] at retained
   have issued := List.all_eq_true.mp retained.1.1.2 packet.scratch member
   exact checked.scratchIssued.1 (List.contains_iff_mem.mp issued)
 

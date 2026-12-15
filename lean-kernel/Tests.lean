@@ -2250,4 +2250,41 @@ private def inspect (body : ByteArray) (work : Nat := 20000000) : Except Finite.
 #guard inspect (artifact 4) 1 == .error (.arithmetic .workLimit)
 #guard ((Qirf.readAll (artifact 17 false 1)).run 20000000).1 matches .error .limit
 
+-- Two uses of a shared child must charge its expanded cost twice. Isolate
+-- this limit from the combined graph depth and the per-decision work budget.
+private def twice (cost : Nat) : Except Finite.Error Nat :=
+  let step : Semantics.Finite.Step := ⟨[], .contract [0] 0 false⟩
+  (([step, step].foldlM (Raw.Function.countStep [cost]) 0).run 100).1
+
+#guard twice 500000 == .ok 1000000
+#guard twice 500001 == .error .limit
+#guard ((Raw.Function.countStep [500001] 500000 ⟨[], .contract [0] 0 false⟩).run 100).1 ==
+    .error .limit
+
+-- Same input at its exact native charge and one unit below, independent of
+-- the separate closed-sampling budget. Neither test builds a quantum state.
+private def fitsExactly (ops : List String) (outputs : String) : Bool :=
+  let body := (r#"{"format":"qleisli.finite-ir","version":2,"profile":"finite-meaning-v1","sources":[],"root":0,"# ++
+    r#""root_interface":null,"evidence":[],"programs":[{"quantum_inputs":[],"classical_inputs":[],"operations":["# ++
+    ",".intercalate ops ++ "]," ++ outputs ++ "}]}").toUTF8
+  let size := ByteArray.mk ((List.range 4).map fun shift => (body.size / 256^shift % 256).toUInt8).toArray
+  let check := Validity.check ("QLV1".toUTF8 ++ size ++ ByteArray.mk #[0,0,0,0] ++ body)
+  let (result, left) := check.run 20000000
+  let used := 20000000 - left
+  match result, check.run used, (check.run (used - 1)).1 with
+  | .ok false, (.ok false, 0), .error (.arithmetic .workLimit) => true
+  | _, _, _ => false
+
+private def allocate (n : Nat) : String :=
+  r#"{"tag":"init0","output":"# ++ toString n ++ r#","wire":"# ++ toString n ++ "}"
+
+#guard fitsExactly ((List.range 8).map allocate)
+  r#""quantum_outputs":[0,1,2,3,4,5,6,7],"classical_outputs":[],"declared_effect":"iso""#
+
+#guard
+  let gates := (List.range 16).map fun n =>
+    r#"{"tag":"gate","gate":"h","input":"# ++ toString n ++ r#","output":"# ++ toString (n+1) ++ "}"
+  fitsExactly ([allocate 0] ++ gates ++ [r#"{"tag":"measure_z","input":16,"output":0}"#])
+    r#""quantum_outputs":[],"classical_outputs":[0],"declared_effect":"observe""#
+
 end QleisliKernel.Tests.QirfGraphLimits
