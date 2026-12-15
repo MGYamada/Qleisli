@@ -207,8 +207,11 @@ typed request bytes.
 
 The stage 1 diagnostic test uses an edition-2026 `.qli` project from
 `tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact
-retained `main.qirf`. The Lean fixture reads the original ordinary request
-`main.qlr`, checks that its caller-scoped payload contains that QIRF, and
+retained `main.qirf`. For 0.3.2 and 0.3.3, the versioned fixture supplies
+`main.qlr` and `refusal.txt` for the same project and QIRF. Only the product
+version in the request and the bound request digest in the reply change.
+The Lean fixture reads the matching ordinary request, checks that its
+caller-scoped payload contains that QIRF, and
 runs native acceptance on the exact request. It then encodes a synthetic
 later-stage Meaning refusal for those bytes. The refusal's line encoding and
 limits serve this diagnostic experiment.

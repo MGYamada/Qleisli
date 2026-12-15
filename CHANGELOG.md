@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Replay the source diagnostic with a 0.3.3 request and reject replies
+  bound to another release of the same caller project.
+
 - Exercise native stdlib search and Book, source and proof navigation in
   Chrome on the same versioned mount as the published QFT API (#882).
 

@@ -254,11 +254,11 @@ jobs:
           product_version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
           case "$product_version" in
             0.3.1) ;;
-            0.3.2)
+            0.3.2|0.3.3)
               replay=$(mktemp -d)
               trap 'rm -r -- "$replay"' EXIT
               cp "$fixture"/{Qlirgo.toml,main.qli,bridge.qli,leaf.qli,main.qirf} "$replay/"
-              cp ../tests/fixtures/source_evidence_v032/{main.qlr,refusal.txt} "$replay/"
+              cp "../tests/fixtures/source_evidence_v${product_version//./}"/{main.qlr,refusal.txt} "$replay/"
               fixture="$replay"
               ;;
             *) printf 'Missing source-evidence diagnostic fixture for Qleisli %s\n' "$product_version" >&2; exit 1 ;;
