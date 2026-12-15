@@ -1,4 +1,4 @@
-"""Prospective Raw/basis review record and replay tests. #833.
+"""Current Raw/basis review record and replay tests. #833.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -28,6 +28,8 @@ class SuccessorEvidence(unittest.TestCase):
         self.write(checker.SUCCESSOR, b"historical Raw and basis proof\n")
         self.write(checker.DENOTATION_REVIEW, (checker.ROOT / checker.DENOTATION_REVIEW).read_bytes())
         self.write(checker.DENOTATION, (checker.ROOT / checker.DENOTATION).read_bytes())
+        self.axioms = (checker.ROOT / checker.continuity.TRANSPORT_STDOUT).read_bytes()
+        self.write(checker.continuity.TRANSPORT_STDOUT, self.axioms)
         self.refresh_active_record()
 
     def write(self, name, content):
@@ -70,10 +72,10 @@ class SuccessorEvidence(unittest.TestCase):
             checker.snapshot(self.root, BASE)
         self.refresh_active_record()
         with patch.object(checker, "resolve_base_commit", return_value=BASE), \
-             patch.object(checker.constitution, "check_constitution") as legacy:
+             patch.object(checker.constitution, "check_constitution") as verifier:
             with self.assertRaisesRegex(PacketError, "stale or mismatched"):
                 checker.qualify(self.root, base_ref=BASE, record=record)
-            legacy.assert_not_called()
+            verifier.assert_not_called()
 
     def test_rehashed_substitute_cannot_replace_the_fixed_typed_review(self):
         record = checker.snapshot(self.root, BASE)
@@ -99,7 +101,7 @@ class SuccessorEvidence(unittest.TestCase):
     def test_refreshed_references_never_waive_the_typed_comparison(self):
         # Lean checks the actual propositions in RecoveredBasisReview.lean.
         # Here the reviewer must propagate its refusal after every current
-        # source, ledger and prospective-record reference has been refreshed.
+        # source, ledger and review-record reference has been refreshed.
         original = (self.root / checker.DENOTATION).read_text(encoding="utf-8")
         for name, altered in altered_proofs(original):
             with self.subTest(replacement=name):
@@ -113,7 +115,7 @@ class SuccessorEvidence(unittest.TestCase):
                      patch.object(checker.registry, "check",
                                   return_value={"source_revision": record["source_revision_sha256"]}), \
                      patch.object(checker.registry, "run",
-                                  side_effect=[version.encode(), b"", PacketError("typed refusal")]) as run:
+                                  side_effect=[version.encode(), self.axioms, PacketError("typed refusal")]) as run:
                     with self.assertRaisesRegex(PacketError, "typed refusal"):
                         checker.qualify(self.root, base_ref=BASE, record=record)
                     self.assertEqual(run.call_args_list[-1], call(checker.DENOTATION_ARGV, self.root / "lean", []))
@@ -124,10 +126,10 @@ class SuccessorEvidence(unittest.TestCase):
         version_line = f"Lean (version 4.35.0, test, commit {checker.continuity.LEAN435_COMMIT}, Release)".encode()
         with patch.object(checker, "resolve_base_commit", return_value=BASE), \
              patch.object(checker.constitution, "check_constitution",
-                          return_value={"ledger_sha256": record["ledger"]["sha256"]}) as legacy, \
+                          return_value={"ledger_sha256": record["ledger"]["sha256"]}) as verifier, \
              patch.object(checker.registry, "check",
                           return_value={"source_revision": record["source_revision_sha256"]}) as build, \
-             patch.object(checker.registry, "run", side_effect=[version_line, b"", b""]) as run:
+             patch.object(checker.registry, "run", side_effect=[version_line, self.axioms, b""]) as run:
             self.assertEqual(checker.qualify(self.root, base_ref=BASE, record=record), record)
             build.assert_called_once_with(self.root)
             self.assertEqual(run.call_args_list, [
@@ -135,10 +137,23 @@ class SuccessorEvidence(unittest.TestCase):
                 call(checker.REVIEW_ARGV, self.root / "lean", []),
                 call(checker.DENOTATION_ARGV, self.root / "lean", []),
             ])
-            self.assertEqual(legacy.call_args_list, [
+            self.assertEqual(verifier.call_args_list, [
                 call(self.root, base_ref=BASE),
                 call(self.root, base_ref=BASE, verify_lean=True),
             ])
+
+    def test_altered_live_review_output_refuses(self):
+        record = checker.snapshot(self.root, BASE)
+        version = f"Lean (version 4.35.0, test, commit {checker.continuity.LEAN435_COMMIT}, Release)".encode()
+        for results in ([version, b""], [version, self.axioms, b"warning"]):
+            with patch.object(checker, "resolve_base_commit", return_value=BASE), \
+                 patch.object(checker.constitution, "check_constitution",
+                              return_value={"ledger_sha256": record["ledger"]["sha256"]}), \
+                 patch.object(checker.registry, "check",
+                              return_value={"source_revision": record["source_revision_sha256"]}), \
+                 patch.object(checker.registry, "run", side_effect=results):
+                with self.assertRaisesRegex(PacketError, "output differs"):
+                    checker.qualify(self.root, base_ref=BASE, record=record)
 
     def test_inputs_changed_during_typed_replay_refuse(self):
         record = checker.snapshot(self.root, BASE)
@@ -147,6 +162,8 @@ class SuccessorEvidence(unittest.TestCase):
             if argv == checker.REVIEW_ARGV:
                 self.write(checker.SUCCESSOR, b"changed during review\n")
                 self.refresh_active_record()
+                return self.axioms
+            if argv == checker.DENOTATION_ARGV:
                 return b""
             return f"Lean (version 4.35.0, test, commit {checker.continuity.LEAN435_COMMIT}, Release)".encode()
 
@@ -189,14 +206,50 @@ def altered_proofs(source):
         yield name, candidate
 
 
+def altered_raw_proofs(source):
+    """Weaken just the caller theorem while preserving every earlier proof."""
+    prefix, marker, request = source.partition("theorem accepted_original_request ")
+    if not marker:
+        raise ValueError("missing accepted request")
+    cases = {
+        "unrelated historical root": (
+            ("historical.val.programs[historical.val.root]? = some program", "#[program][0]? = some program"),
+            ("program,original,current,ownership", "program,_original,current,ownership"),
+            ("equation,original,Option.some.inj", "equation,rfl,Option.some.inj"),
+        ),
+        "missing output basis": (
+            ("historical.val.rootInterface = some (basis.val,basis.val)",
+             "historical.val.rootInterface.map Prod.fst = some basis.val"),
+            ("exact congrArg some (Prod.ext (HistoricalBasis.embed_injective interface.1)\n"
+             "        (HistoricalBasis.embed_injective interface.2))",
+             "exact congrArg some (HistoricalBasis.embed_injective interface.1)"),
+        ),
+    }
+    for name, edits in cases.items():
+        candidate = request
+        for before, after in edits:
+            if candidate.count(before) != 1:
+                raise ValueError(f"missing or repeated mutation point for {name}")
+            candidate = candidate.replace(before, after)
+        yield name, prefix + marker + candidate
+
+
 def verify_lean_refusals():
     """Each substitution must prove its own claim, then fail the fixed type."""
-    source = (checker.ROOT / checker.DENOTATION).read_text(encoding="utf-8")
-    review = checker.checked_file(checker.ROOT, checker.DENOTATION_REVIEW,
-                                  checker.DENOTATION_REVIEW_SHA256).decode("utf-8")
-    header = "import Qleisli.HistoricalDenotation\n"
+    check_mutations(checker.DENOTATION, checker.DENOTATION_REVIEW, checker.DENOTATION_REVIEW_SHA256,
+                    "Qleisli.HistoricalDenotation", altered_proofs,
+                    "acceptedDenotation bytes hasRequest work left ok")
+    check_mutations(checker.SUCCESSOR, checker.REVIEW, checker.REVIEW_SHA256,
+                    "Qleisli.HistoricalRawBasisReview", altered_raw_proofs,
+                    "accepted_original_request binding request supplied historical basis")
+
+
+def check_mutations(proof, fixture, digest, module, variants, expected_application):
+    source = (checker.ROOT / proof).read_text(encoding="utf-8")
+    review = checker.checked_file(checker.ROOT, fixture, digest).decode("utf-8")
+    header = f"import {module}\n"
     if not review.startswith(header):
-        raise ValueError("unexpected recovered basis review import")
+        raise ValueError(f"unexpected review import for {module}")
     # Use source in place of the import, with no changes to the fixed examples.
     examples = review[len(header):]
     with tempfile.TemporaryDirectory() as directory:
@@ -210,15 +263,15 @@ def verify_lean_refusals():
             if refusal:
                 if (outcome.returncode == 1 and not outcome.stderr
                         and "error: Type mismatch" in outcome.stdout
-                        and "acceptedDenotation bytes hasRequest work left ok" in outcome.stdout):
+                        and expected_application in outcome.stdout):
                     return
-            elif outcome.returncode == 0:
+            elif outcome.returncode == 0 and not outcome.stderr:
                 return
             raise ValueError(f"unexpected Lean result {outcome.returncode}: "
                              f"{outcome.stdout[:1400]} {outcome.stderr[:400]}")
 
         compile_source(source + examples)
-        for name, candidate in altered_proofs(source):
+        for name, candidate in variants(source):
             compile_source(candidate)
             compile_source(candidate + examples, refusal=True)
             print(f"{name} accepted alone and rejected by the fixed specialization", flush=True)
