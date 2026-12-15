@@ -500,48 +500,89 @@ def variants(text, name):
     return entries
 
 
-def public_functions(code):
-    """Read signatures through balanced type delimiters, excluding the body.
-
-    In particular, an array's semicolon does not terminate a signature. Braced
-    const expressions nested in types are retained; their operators are not
-    interpreted as generic delimiters. This remains a bounded source scanner.
-    """
-    methods = []
+def surface_end(code, start, terminators):
+    """Find the next top-level delimiter in an already masked Rust type."""
+    stack = []
     pairs = {')': '(', ']': '[', '>': '<', '}': '{'}
-    for match in re.finditer(r'\bpub\s+(?:const\s+)?fn\s+[A-Za-z_]\w*', code):
-        stack = []
-        for i in range(match.end(), len(code)):
-            ch = code[i]
-            if not stack and ch in '{;':
-                methods.append(re.sub(r'\s+', ' ', code[match.start():i]).strip())
-                break
-            if ch in '([{':
-                stack.append(ch)
-            elif ch == '<' and '{' not in stack:
-                stack.append(ch)
-            elif ch == '>' and (code[i-1] == '-' or '{' in stack):
-                continue
-            elif ch in pairs:
-                if not stack or stack.pop() != pairs[ch]:
-                    raise ValueError('unsupported public function signature')
-        else:
-            raise ValueError('unterminated public function signature')
-    return methods
+    for i in range(start, len(code)):
+        ch = code[i]
+        if not stack and ch in terminators:
+            return i
+        if ch in '([{':
+            stack.append(ch)
+        elif ch == '<' and '{' not in stack:
+            stack.append(ch)
+        elif ch == '>' and (code[i-1] == '-' or '{' in stack):
+            continue
+        elif ch in pairs:
+            if not stack or stack.pop() != pairs[ch]:
+                raise ValueError('unsupported public signature or field')
+    raise ValueError('unterminated public signature or field')
+
+
+def public_functions(code):
+    """Bind written qualifiers and signatures through balanced type delimiters."""
+    pattern = r'\bpub\s+(?:(?:const|async|unsafe|extern)\s+)*fn\s+(?:r#)?[A-Za-z_]\w*'
+    return [code[m.start():surface_end(code, m.end(), '{;')] for m in re.finditer(pattern, code)]
+
+
+def public_fields(code):
+    """Keep the owner of each public field and positions in tuple structs."""
+    for decl in re.finditer(r'\bpub\s+(?:struct|union)\s+((?:r#)?[A-Za-z_]\w*)', code):
+        pos = surface_end(code, decl.end(), '({;')
+        # Parentheses after a where clause belong to a bound such as Fn(A).
+        if code[pos] == '(' and re.search(r'\bwhere\b', code[decl.end():pos]):
+            pos = surface_end(code, pos, '{;')
+        if code[pos] == ';':
+            continue
+        close = ')' if code[pos] == '(' else '}'
+        index = 0
+        while code[pos] != close:
+            start = pos + 1
+            pos = surface_end(code, start, ',' + close)
+            field = code[start:pos]
+            # Restricted visibility (including pub(crate)) is internal.
+            visible = re.search(r'(?<!#)\bpub\b(?!\s*\(\s*(?:(?:crate|super|self)\s*\)|in\b))', field)
+            if visible:
+                owner = decl[1] + ('.' + str(index) if close == ')' else '')
+                yield owner + ' ' + field[visible.start():]
+            index += 1
+
+
+def other_public_items(code):
+    """Read explicit source items without resolving names or expanding macros."""
+    yield from public_fields(code)
+    for item in re.finditer(r'\bpub\s+use\b', code):
+        yield code[item.start():surface_end(code, item.end(), ';')]
+    for item in re.finditer(r'\bpub\s+(?:static\s+(?:mut\s+)?|const\s+)(?:r#)?[A-Za-z_]\w*\s*:', code):
+        yield code[item.start():surface_end(code, item.end(), '=;')]
+    # Start at an item boundary or immediately following an attribute. The
+    # "impl Trait" in a parameter or return type is part of the signature.
+    for item in re.finditer(r'(?:\A|(?<=[{};\]]))\s*(?:unsafe\s+)?impl\b', code):
+        header = code[item.start():surface_end(code, item.end(), '{')]
+        if re.search(r"\bfor\b(?!\s*<\s*')", header):
+            yield header
 
 
 def public_surface(text):
-    """Freeze public declaration/signature spelling; private bodies are hashed.
+    """Record explicit declarations, signatures, fields, imports and trait impl headers.
 
-    This bounded source inventory is not a Rust parser. Comments/string examples
-    cannot invent declarations. Unsupported enum syntax fails explicitly.
+    This is a bounded source inventory. Comments and literals are masked,
+    including ABI string contents. Configuration and macros are not expanded.
+    VM22 independently pins the complete source bytes.
     """
+    def normalized(items):
+        return sorted(' '.join(item.split()) for item in items)
+
     code = rust_code(text)
-    declarations = re.findall(r'^\s*pub\s+(?:struct|enum|type|trait|mod)\s+([A-Za-z_]\w*)', code, re.M)
-    methods = public_functions(code)
+    declarations = re.findall(r'\bpub\s+(?:struct|enum|type|trait|mod)\s+((?:r#)?[A-Za-z_]\w*)', code)
     constants = [re.sub(r'\s+', ' ', m[0]).strip() for m in re.finditer(
         r'\b(?:pub(?:\([^)]*\))?\s+)?const\s+(?:MAX_|DEFAULT_)[A-Za-z_]\w*\s*:[^;]+;', code)]
-    return {'declarations': sorted(declarations), 'functions': sorted(methods), 'capacity_constants': sorted(constants)}
+    result = {'declarations': sorted(declarations), 'functions': normalized(public_functions(code)),
+              'capacity_constants': sorted(constants)}
+    if items := normalized(other_public_items(code)):
+        result['items'] = items
+    return result
 
 
 def test_names(path):

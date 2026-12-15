@@ -208,6 +208,42 @@ class InventoryTests(unittest.TestCase):
         self.data['sources'][0]['sha256']='0'*64
         self.bad('frozen source changed')
 
+    def test_public_structure_beyond_plain_signatures(self):
+        cases = [
+            ('impl Default for Handle { fn default() -> Self { todo!() } }', 'impl Default for Handle'),
+            ('impl<T> From<T> for Handle<T> where T: Into<u8> {}', 'impl<T> From<T> for Handle<T> where T: Into<u8>'),
+            ('#[cfg(test)] unsafe impl Send for Handle {}', 'unsafe impl Send for Handle'),
+            ('pub use inner::{Handle, other::Alias as A};', 'pub use inner::{Handle, other::Alias as A}'),
+            ('pub const LEVEL: [u8; 2] = [1, 2];', 'pub const LEVEL: [u8; 2]'),
+            ('pub static mut STATE: u32 = 1;', 'pub static mut STATE: u32'),
+            ('pub struct S<T> { private: T, pub value: Result<T, (u8, u8)> }', 'S pub value: Result<T, (u8, u8)>'),
+            ('pub struct Token(u8, pub (u32, u32));', 'Token.1 pub (u32, u32)'),
+            ('pub struct Call<F> where F: Fn(u8) { #[doc = "example"] pub f: F }', 'Call pub f: F'),
+            ('pub union U { pub raw: u32 }', 'U pub raw: u32'),
+        ]
+        for source, item in cases:
+            with self.subTest(item=item):
+                self.assertEqual(public_surface(source)['items'], [item])
+        for qualifier in ('async', 'unsafe', 'extern', 'const unsafe', 'unsafe extern "C"'):
+            with self.subTest(qualifier=qualifier):
+                source = 'pub ' + qualifier + ' fn call(v: [u8; 2]) -> u8 { v[0] }'
+                expected = source.split(' {')[0].replace(' "C"', '')
+                self.assertEqual(public_surface(source)['functions'], [expected])
+
+    def test_public_structure_ignores_examples_and_internal_bodies(self):
+        source = '''pub struct Token { pub(crate) n: u8, pub(super) x: u8, t: u8 }
+            pub(crate) use inner::Private;
+            impl Token { fn hidden(&self) { } }
+            fn f(x: impl Into<Token>) -> impl Into<Token> { x }
+            // pub unsafe fn hidden() { }
+            const DOC: &str = r#"pub use crate::hidden; pub extern fn f(); impl Default for T {}"#;
+            /* pub static A: u8 = 9; pub struct X(pub u8); */
+            pub fn call() -> u32 { 0 }
+        '''
+        self.assertEqual(public_surface(source), public_surface('pub struct Token {} pub fn call() -> u32 { 1 }'))
+        before = 'impl Default for Token { fn default() -> Self { todo!() } }'
+        self.assertEqual(public_surface(before), public_surface(before.replace('todo!', 'unreachable!')))
+
     def test_array_signature_keeps_later_parameters_and_return_type(self):
         source = '''pub fn execute(&self, input: &[[f64; 2]],
             reference_dimension: usize, limits: Limits) -> Result<State> { todo!() }
