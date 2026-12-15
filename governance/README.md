@@ -171,6 +171,17 @@ the historical width, basis and root checks, and requested table denotation.
 Build `Qleisli` with the pinned current toolchain to check both.
 [Side-by-side review](../lean/Qleisli/HistoricalBasisReview.lean)
 
+The [recovered denotation](../lean/Qleisli/HistoricalDenotation.lean)
+uses only the historical constructors recovered from current bytes.
+It checks the two historical shape profiles and the exact table program.
+The accepted-root theorem starts from the production QLV1 decision. It
+preserves ownership, classical scope and the current ordered-port check
+even for programs outside the historical basis. For a recovered artifact,
+the actual caller and the root interface determine the same signature.
+The conclusion includes the requested equation with that signature.
+The side-by-side theorems compare both profiles, the square interface and
+the denotation with the fixed transport over the entire historical domain.
+
 The review adapter reconstructs the full legacy artifact from the candidate's
 basis witness. Re-encoding yields the exact decoded artifact, including the
 original programs, dependency entries and source rows. Both protected root
@@ -199,11 +210,17 @@ rebuilds and audits the current proofs, checks both original-root scopes and
 the caller equation, then replays the active continuity verifier. A record
 from a different checkout or with missing fields must be regenerated after
 reviewing the source change. Use the exact previously reviewed commit for
-both commands.
+both commands. Version 2 of the review record binds the separate
+[recovered-basis review](../tests/fixtures/constitution_v030/initial-guarantees-continuity/RecoveredBasisReview.lean)
+and its source alongside the combined Raw review. The negative controls
+first prove each altered claim alone. They then require Lean to reject it
+at the fixed specialization. The three substitutions use a different
+program array, compare widths alone or drop classical scope.
 
 ```sh
 python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --emit-record > /tmp/qlv1-successor-review.json
 python3 scripts/check_successor_continuity.py --base-ref REVIEWED_COMMIT --record /tmp/qlv1-successor-review.json
+python3 scripts/test_check_successor_continuity.py --verify-lean
 ```
 
 Record the reviewed cutover and its rejection evidence before changing the

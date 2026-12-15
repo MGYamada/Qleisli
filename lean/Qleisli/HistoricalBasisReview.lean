@@ -1,5 +1,5 @@
 import Qleisli.FiniteBasisTransport
-import Qleisli.HistoricalBasis
+import Qleisli.HistoricalDenotation
 
 /-! Compare the candidate basis witness and the fixed continuity proof in
 the same build. The fixed continuity replay uses its existing evidence.
@@ -41,6 +41,31 @@ example (basis : List FiniteBasisTransport.LegacyAtom) (target : QleisliKernel.Q
     QleisliKernel.Semantics.Qirf.targetProgram (embed (basis.map reviewedAtom)) target =
       FiniteBasisTransport.legacyTargetProgram basis target := by
   rw [embed_reviewed,FiniteBasisTransport.targetProgram_preserved]
+
+/-- Compare the complete historical domain on both profiles, including
+malformed trees, and every requested table, without identifying by width. -/
+theorem compareAll (basis : List FiniteBasisTransport.LegacyAtom) (target : QleisliKernel.Qirf.Target) :
+    (recover (FiniteBasisTransport.encodeBasis basis)).isSome = true ∧
+    bitCount (basis.map reviewedAtom) = FiniteBasisTransport.legacyWidth basis ∧
+    tableBasis (basis.map reviewedAtom) = FiniteBasisTransport.legacyValid basis ∧
+    squareBasis (basis.map reviewedAtom) = FiniteBasisTransport.legacyRootValid basis ∧
+    tableProgram (basis.map reviewedAtom) target = FiniteBasisTransport.legacyTargetProgram basis target := by
+  refine ⟨?_,?_,?_,?_,?_⟩
+  · rw [← embed_reviewed,recover_embed]
+    rfl
+  · rw [← width_embed,embed_reviewed,FiniteBasisTransport.width_preserved]
+  · rw [← table_embed,embed_reviewed,FiniteBasisTransport.basisValid_preserved]
+  · rw [← square_embed,embed_reviewed,FiniteBasisTransport.rootBasis_preserved]
+  · rw [← tableProgram_embed,embed_reviewed,FiniteBasisTransport.targetProgram_preserved]
+
+theorem compareInterface (artifact : FiniteBasisTransport.LegacyArtifact)
+    (basis : ArtifactBasis (FiniteBasisTransport.encodeArtifact artifact))
+    (program : QleisliKernel.Semantics.Observation.Program) :
+    squareInterface basis.rootInterface program = FiniteBasisTransport.legacyInterfaceValid artifact program := by
+  rw [← squareInterface_exact basis,FiniteBasisTransport.interfaceValid_preserved]
+
+#print axioms compareAll
+#print axioms compareInterface
 
 example (bits : Nat) : (recover [.bits bits]).isSome = false := rfl
 
