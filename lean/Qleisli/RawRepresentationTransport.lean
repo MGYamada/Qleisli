@@ -1,6 +1,6 @@
 import Qleisli.Semantics.RawLegacy.Ownership
 import Qleisli.Semantics.RawLegacy.ClassicalScope
-import Qleisli.FiniteBasisTransport
+import Qleisli.HistoricalBasis
 import Mathlib.Data.List.Basic
 
 /-! Checked embedding of the pre-Unit-opcode operation representation.
@@ -483,22 +483,33 @@ theorem scope_preserved (program : Qleisli.Semantics.RawLegacy.Observation.Progr
     exact ⟨initial,final,inputs,scopeRun_backward _ run,outputs⟩
   · exact scope_forward program
 
-/-- Original artifact shape, combining the previous checked basis embedding
-with the pre-Unit operation representation. No accepted handle is a field. -/
+/-- A recovered entry retains every field, with its exact historical
+signature in prefix order. -/
+structure HistoricalEntry where
+  signature : HistoricalBasis.HistoricalAtoms
+  implementation : Nat
+  target : QleisliKernel.Qirf.Target
+  implementationName : String
+  specificationName : String
+  sources : List Nat
+
+def encodeEntry (entry : HistoricalEntry) : QleisliKernel.Qirf.Entry :=
+  ⟨HistoricalBasis.embed entry.signature,entry.implementation,entry.target,
+    entry.implementationName,entry.specificationName,entry.sources⟩
+
+/-- The historical representation combines pre-Unit operations with the
+recovered constructors of each entry and both ordered root interfaces. -/
 structure LegacyArtifact where
   programs : Array Qleisli.Semantics.RawLegacy.Observation.Program
-  entries : Array Qleisli.FiniteBasisTransport.LegacyEntry
+  entries : Array HistoricalEntry
   sources : Array (String × String)
   root : Nat
-  rootInterface : Option (List Qleisli.FiniteBasisTransport.LegacyAtom ×
-    List Qleisli.FiniteBasisTransport.LegacyAtom)
+  rootInterface : Option (HistoricalBasis.HistoricalAtoms × HistoricalBasis.HistoricalAtoms)
 
 def encodeArtifact (artifact : LegacyArtifact) : QleisliKernel.Qirf.Artifact :=
-  ⟨artifact.programs.map encodeProgram,
-    artifact.entries.map Qleisli.FiniteBasisTransport.encodeEntry,
+  ⟨artifact.programs.map encodeProgram,artifact.entries.map encodeEntry,
     artifact.sources,artifact.root,
-    artifact.rootInterface.map fun (input,output) =>
-      (Qleisli.FiniteBasisTransport.encodeBasis input,Qleisli.FiniteBasisTransport.encodeBasis output)⟩
+    artifact.rootInterface.map (Prod.map HistoricalBasis.embed HistoricalBasis.embed)⟩
 
 /-- Preserve selection of the literal original root at the original index.
 This does not infer byte-decoder or native-compiler correspondence. -/
