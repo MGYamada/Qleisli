@@ -39,7 +39,7 @@ class NativeBundleLanes(unittest.TestCase):
                 logs = validate(Path("fresh-package"), lane)
         return logs, run.call_args_list
 
-    def test_routine_and_model_keep_native_build_and_compiled_audit(self):
+    def test_routine_and_model_also_require_fresh_replay_of_both_roots(self):
         for lane in ("tests", "model"):
             with self.subTest(lane=lane):
                 logs, calls = self.run_validation(lane)
@@ -48,6 +48,8 @@ class NativeBundleLanes(unittest.TestCase):
                     ["lake", "build", "QleisliKernel"],
                     ["lake", "build", "qleisli-kernel"],
                     ["lake", "env", "lean", "-DwarningAsError=true", "Audit.lean"],
+                    ["lake", "env", "leanchecker", "--fresh", "QleisliKernel"],
+                    ["lake", "env", "leanchecker", "--fresh", "Main"],
                 ])
                 for call in calls:
                     self.assertEqual(call.kwargs["cwd"], Path("fresh-package"))
@@ -81,8 +83,8 @@ class NativeBundleLanes(unittest.TestCase):
     def test_failed_build_audit_or_replay_never_produces_success(self):
         passed = subprocess.CompletedProcess([], 0, "checked", "")
         failed = subprocess.CompletedProcess([], 1, "", "deliberate rejection")
-        for lane, count in (("tests", 4), ("model", 4), ("full", 6)):
-            for stage in range(count):
+        for lane in ("tests", "model", "full"):
+            for stage in range(6):
                 with self.subTest(lane=lane, stage=stage):
                     with patch("package_lean_kernel.library_builds", return_value=[["lake", "build", "+Protocol.Core"]]), patch("package_lean_kernel.subprocess.run", side_effect=[passed] * stage + [failed]) as run:
                         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "deliberate rejection"):

@@ -30,7 +30,10 @@ FORBIDDEN = {
     "unsafe", "partial", "axiom", "sorry", "admit", "native_decide",
     "noncomputable", "implemented_by", "extern", "csimp", "run_cmd",
     "elab", "elab_rules", "macro", "macro_rules", "initialize",
-    "builtin_initialize", "run_elab", "run_meta",
+    "builtin_initialize", "run_elab", "run_meta", "by_elab", "run_tac",
+    "syntax", "command_elab", "term_elab", "tactic", "builtin_command_elab",
+    "builtin_term_elab", "builtin_tactic", "sorryAx", "ofReduceBool", "trustCompiler",
+    "addDecl", "skipKernelTC",
 }
 TOKEN = re.compile(r"[^\W\d][\w'.]*", re.UNICODE)
 RAW_START = re.compile(r'r(#*)"')
@@ -124,6 +127,12 @@ def lean_code(text: str) -> str:
             # the identifier before looking for a new literal or comment.
             previous = name[0]
             index = name.end()
+            if "«" in previous:
+                # Keep every component together for the option and attribute
+                # checks below. A quoted identifier may itself contain tokens
+                # that would start a string or comment outside the identifier.
+                plain = re.sub(r"«([^»]*)»", r"\1", previous)
+                result[start:index] = (" " + plain).ljust(index - start)
             continue
         elif text[index] == "«":
             raise ValueError("unterminated identifier escape")
@@ -170,13 +179,23 @@ def source_errors(text: str) -> list[str]:
     for attributes in re.finditer(r"@\[([^\]]*)\]|\battribute\s*\[([^\]]*)\]", code):
         if re.search(r"\b(?:builtin_)?init\b", attributes[0]):
             errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden initializer attribute")
+        if re.search(r"\bexport\b", attributes[0]):
+            errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden export attribute")
     for match in TOKEN.finditer(code):
         token = match[0]
-        if token in FORBIDDEN or token.startswith("debug."):
+        if token == "syntax":
+            # Protocol and CLI errors have a nullary constructor named
+            # "syntax". Only its declaration and dot notation are data.
+            if match.start() and code[match.start() - 1] == ".":
+                continue
+            start = code.rfind("\n", 0, match.start()) + 1
+            if code[start:match.start()].strip() == "|" and re.match(r"[ \t]*(?:\n|$)", code[match.end():]):
+                continue
+        if token.rsplit(".", 1)[-1] in FORBIDDEN or token.startswith("debug."):
             line = code.count("\n", 0, match.start()) + 1
             errors.append(f"line {line}: forbidden executable-source token {token}")
     # Native evaluation can also be requested without the native_decide alias.
-    if re.search(r"\bdecide\s*\+\s*native\b", code):
+    if re.search(r"\bdecide\s*(?:\+\s*native\b|\(\s*config\s*:=\s*\{[^}]*\bnative\s*:=\s*true\b)", code):
         errors.append("native proof evaluation is forbidden")
     return errors
 
