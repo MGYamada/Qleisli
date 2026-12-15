@@ -1,4 +1,4 @@
-import Qleisli.HistoricalBasisReview
+import Qleisli.HistoricalDenotation
 import Qleisli.RawRepresentationTransport
 
 /-! Recover the historical operation and basis representations from the same
@@ -114,23 +114,45 @@ private def readPrograms : (programs : List Observation.Program) →
     let tail ← readPrograms programs
     return ⟨head.val :: tail.val,by simp only [List.map_cons,head.property,tail.property]⟩
 
+private def restoreEntry (entry : Qirf.Entry) (basis : HistoricalBasis.HistoricalAtoms) :
+    HistoricalEntry :=
+  ⟨basis,entry.implementation,entry.target,entry.implementationName,
+    entry.specificationName,entry.sources⟩
+
+private theorem restoreEntries_exact (entries : List Qirf.Entry)
+    (signatures : List HistoricalBasis.HistoricalAtoms)
+    (same : signatures.map HistoricalBasis.embed = entries.map (·.signature)) :
+    (List.zipWith restoreEntry entries signatures).map encodeEntry = entries := by
+  induction entries generalizing signatures with
+  | nil => rfl
+  | cons entry entries ih =>
+    cases signatures with
+    | nil => simp at same
+    | cons signature signatures =>
+      obtain ⟨head,tail⟩ := List.cons.inj same
+      have current : encodeEntry (restoreEntry entry signature) = entry := by
+        cases entry
+        simp [restoreEntry,encodeEntry,head]
+      simp only [List.zipWith_cons_cons,List.map_cons,current,ih signatures tail]
+
 /-- Recover all original programs, entries, sources and both interface bases
 from the same decoded artifact. New Raw constructors cannot be dropped or
 mapped to a historical operation. -/
 def readArtifact (artifact : Qirf.Artifact) :
     Option { old : LegacyArtifact // encodeArtifact old = artifact } := do
-  let basis ← HistoricalBasisReview.readLegacyArtifact artifact
+  let basis ← HistoricalBasis.readArtifact artifact
   let programs ← readPrograms artifact.programs.toList
   have encodedPrograms : programs.val.toArray.map encodeProgram = artifact.programs := by
     apply Array.toList_inj.mp
     simpa only [Array.toList_map,List.toList_toArray] using programs.property
+  let entries := (List.zipWith restoreEntry artifact.entries.toList basis.signatures).toArray
+  have encodedEntries : entries.map encodeEntry = artifact.entries := by
+    apply Array.toList_inj.mp
+    simpa only [entries,Array.toList_map,List.toList_toArray] using
+      restoreEntries_exact _ _ basis.signaturesExact
   let old : LegacyArtifact :=
-    ⟨programs.val.toArray,basis.val.entries,basis.val.sources,basis.val.root,basis.val.rootInterface⟩
-  return ⟨old,by
-    calc
-      encodeArtifact old = { (FiniteBasisTransport.encodeArtifact basis.val) with
-        programs := programs.val.toArray.map encodeProgram } := rfl
-      _ = artifact := by rw [encodedPrograms,basis.property]⟩
+    ⟨programs.val.toArray,entries,artifact.sources,artifact.root,basis.rootInterface⟩
+  return ⟨old,by simp only [encodeArtifact,old,encodedPrograms,encodedEntries,basis.rootInterfaceExact]⟩
 
 private theorem readPrograms_complete (programs : List Qleisli.Semantics.RawLegacy.Observation.Program) :
     (readPrograms (programs.map encodeProgram)).isSome = true := by
@@ -146,17 +168,19 @@ private theorem readPrograms_complete (programs : List Qleisli.Semantics.RawLega
 dependency programs and both sides of every literal branch. -/
 theorem readArtifact_complete (old : LegacyArtifact) :
     (readArtifact (encodeArtifact old)).isSome = true := by
-  let basisOnly : FiniteBasisTransport.LegacyArtifact :=
-    ⟨old.programs.map encodeProgram,old.entries,old.sources,old.root,old.rootInterface⟩
-  have basis := HistoricalBasisReview.readLegacyArtifact_complete basisOnly
-  change (HistoricalBasisReview.readLegacyArtifact (encodeArtifact old)).isSome = true at basis
+  have basis : (HistoricalBasis.readArtifact (encodeArtifact old)).isSome = true := by
+    apply HistoricalBasis.readArtifact_complete
+      (artifact := encodeArtifact old)
+      ⟨old.entries.toList.map (·.signature),old.rootInterface,?_,rfl⟩
+    simp only [encodeArtifact,Array.toList_map,List.map_map]
+    rfl
   have programs :
       (readPrograms (encodeArtifact old).programs.toList).isSome = true := by
     change (readPrograms (old.programs.map encodeProgram).toList).isSome = true
     rw [Array.toList_map]
     exact readPrograms_complete old.programs.toList
   unfold readArtifact
-  cases signatures : HistoricalBasisReview.readLegacyArtifact (encodeArtifact old) <;>
+  cases signatures : HistoricalBasis.readArtifact (encodeArtifact old) <;>
     cases selected : readPrograms (encodeArtifact old).programs.toList <;> simp_all
 
 open QleisliKernel.Protocol.Validity in
@@ -190,8 +214,8 @@ theorem accepted_original_request {bytes : ByteArray} {work left : Nat}
     (binding : Acceptance bytes true work left) (request : Qirf.Validity.Request)
     (requested : binding.requirement = some request)
     (historical : { old : LegacyArtifact // encodeArtifact old = binding.artifact })
-    (basis : { old : List FiniteBasisTransport.LegacyAtom //
-      FiniteBasisTransport.encodeBasis old = request.signature }) :
+    (basis : { old : HistoricalBasis.HistoricalAtoms //
+      HistoricalBasis.embed old = request.signature }) :
     (readRequest binding.requestBytes).run binding.afterArtifact =
       (.ok (some request),binding.afterRequest) ∧
     ∃ (program : Qleisli.Semantics.RawLegacy.Observation.Program)
@@ -203,18 +227,33 @@ theorem accepted_original_request {bytes : ByteArray} {work left : Nat}
       checked.equation = some equation ∧
       historical.val.rootInterface = some (basis.val,basis.val) ∧
       (request.sources = none ∨ request.sources = some binding.artifact.sources) ∧
-      FiniteBasisTransport.legacyTargetProgram basis.val request.target = some equation.target ∧
+      HistoricalBasis.tableProgram basis.val request.target = some equation.target ∧
       Qleisli.Semantics.Qirf.FiniteContract checked.root.dependencies checked.root.program
-        (FiniteBasisTransport.encodeBasis basis.val) request.target equation.actual := by
-  let old := historical.val
-  let basisOnly : FiniteBasisTransport.LegacyArtifact :=
-    ⟨old.programs.map encodeProgram,old.entries,old.sources,old.root,old.rootInterface⟩
-  have encoded : FiniteBasisTransport.encodeArtifact basisOnly = binding.artifact := historical.property
+        (HistoricalBasis.embed basis.val) request.target equation.actual := by
   obtain ⟨program,original,current,ownership,scope,_⟩ := accepted_original_root binding historical
-  obtain ⟨decoded,checked,equation,selected,present,interface,sources,target,contract⟩ :=
-    HistoricalBasisReview.accepted_legacy_request_target binding request requested ⟨basisOnly,encoded⟩ basis
-  exact ⟨decoded,program,checked,equation,original,Option.some.inj (selected.symm.trans current),
-    ownership,scope,present,interface,sources,target,contract⟩
+  have decoded := binding.requestBound
+  rw [requested] at decoded
+  obtain ⟨checked,_,meaning⟩ := Qleisli.Qirf.Validity.inspect_sound _ _ _ _ _ binding.accepted
+  have requestMeaning := meaning.requested
+  rw [requested] at requestMeaning
+  obtain ⟨equation,present,verified⟩ := requestMeaning
+  refine ⟨decoded,program,checked,equation,original,Option.some.inj (meaning.root.original.symm.trans current),
+    ownership,scope,present,?_,verified.sources,?_,?_⟩
+  · have interface := congrArg Qirf.Artifact.rootInterface historical.property
+    rw [verified.interface,← basis.property] at interface
+    change historical.val.rootInterface.map (Prod.map HistoricalBasis.embed HistoricalBasis.embed) =
+      some (HistoricalBasis.embed basis.val,HistoricalBasis.embed basis.val) at interface
+    cases original : historical.val.rootInterface with
+    | none => simp [original] at interface
+    | some pair =>
+      rcases pair with ⟨input,output⟩
+      simp only [original,Option.map_some,Prod.map_apply,Option.some.injEq,Prod.mk.injEq] at interface
+      exact congrArg some (Prod.ext (HistoricalBasis.embed_injective interface.1)
+        (HistoricalBasis.embed_injective interface.2))
+  · rw [← HistoricalBasis.tableProgram_embed,basis.property]
+    exact verified.target
+  · rw [basis.property]
+    exact verified.contract
 
 #print axioms readArtifact_complete
 #print axioms accepted_original_root

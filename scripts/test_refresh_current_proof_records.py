@@ -247,6 +247,8 @@ class MaintenanceRefusalTests(unittest.TestCase):
         ledger = json.loads((maintenance.ROOT / maintenance.LEDGER).read_bytes())
         expected_extractor = copy.deepcopy(current["continuity"]["extractor"])
         current["continuity"]["extractor"]["sha256"] = "0" * 64
+        current["continuity"]["transport"] = {"review": "retired"}
+        current["continuity"]["raw_transport"].pop("recovered_basis", None)
         original_current, original_ledger = copy.deepcopy(current), copy.deepcopy(ledger)
         extraction = b"synthetic already-verified extraction\xff\n"
         result = maintenance.proposed(current, ledger, {"sha256": "fresh"}, b"audit", b"schema", {label: {"seconds": 2} for label in ("review", "main", "binding")}, extraction)
@@ -257,6 +259,7 @@ class MaintenanceRefusalTests(unittest.TestCase):
         expected_continuity = copy.deepcopy(current["continuity"])
         expected_continuity["source_revision_sha256"] = "fresh"
         expected_continuity["extractor"] = expected_extractor
+        expected_continuity["transport"] = maintenance.continuity.basis_transport_record()
         expected_continuity["raw_transport"] = maintenance.continuity.raw_transport_record()
         expected_continuity["stdout"]["sha256"] = maintenance.sha(compressed)
         expected_continuity["stdout"]["uncompressed_sha256"] = maintenance.sha(extraction)
@@ -310,7 +313,7 @@ class MaintenanceRefusalTests(unittest.TestCase):
                 registry.command_output_directory(root, base / "alias" / "escape")
 
     def test_fixed_plan_includes_both_transports_original_binding_and_fresh_main(self):
-        self.assertEqual([row[0] for row in maintenance.FIXED], ["review", "binding", "basis", "raw", "extract", "main"])
+        self.assertEqual([row[0] for row in maintenance.FIXED], ["review", "binding", "basis", "denotation", "raw", "extract", "main"])
         self.assertEqual(maintenance.FIXED[-1][2], ["lake", "env", "leanchecker", "--fresh", "Main"])
         self.assertTrue(all("-M" not in arg and "-j" not in arg for row in maintenance.FIXED for arg in row[2]))
 

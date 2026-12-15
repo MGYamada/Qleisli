@@ -276,9 +276,7 @@ import Qleisli.HierarchicalQpeLayout
 import Qleisli.HierarchicalQpeRoot
 import Qleisli.HierarchicalQpeInstrument
 import Qleisli.RoutedControlCommutation
-import Qleisli.FiniteBasisTransport
 import Qleisli.HistoricalDenotation
-import Qleisli.HistoricalBasisReview
 import Qleisli.HistoricalRawBasisReview
 import Qleisli.ControlAccess
 import Qleisli.Semantics.EngineeringPure
