@@ -1,0 +1,146 @@
+{
+  "cli_sha256": "a24f1395c678bf16a3f362755818628c8e3bdf027081df8f10a27647a6ee0737",
+  "checker_sha256": "f7e05da2b8618c7af446bdb9303d89ac142fb7ad96cb76818568e2a49f755bc5",
+  "results": [
+    {
+      "project": "pennylane_demos/classifier_loader2",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/pennylane_demos/classifier_loader2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:02.219792+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/kernel_crossed2",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/pennylane_demos/kernel_crossed2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:03.755731+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":83,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":3,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/vertex_triangle3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/pennylane_demos/vertex_triangle3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:03.924610+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":159,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":5,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/qft_no_reverse3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/qualtran/qft_no_reverse3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:04.160709+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":83,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/qrom_nonzero3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/qualtran/qrom_nonzero3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:04.349866+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":83,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/reflection_bell2",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/qualtran/reflection_bell2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:04.552722+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":84,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/alternating_oracle3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/quantum_katas/alternating_oracle3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:04.732574+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":83,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/coherent_teleport3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/quantum_katas/coherent_teleport3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:04.917970+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":88,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/eigenvalue_bit2",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/quantum_katas/eigenvalue_bit2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:05.097943+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":75,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/negated_product3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/quantum_katas/negated_product3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-15T10:04:05.269184+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  ]
+}

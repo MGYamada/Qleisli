@@ -1,0 +1,32 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/qft/qft_text_book.py
+// Selected symbol(s): QFTTextBook
+// Deliberate fault: Include the final bit reversal even though the selected transform omits it.
+
+use std::structure::{consume_empty, empty, transpose_axes};
+use std::transform::qft;
+
+/// Restore stage order by undoing the standard transform's output permutation.
+/// These axis changes are structural. They introduce no physical SWAP gates.
+pub unitary fn unswapped[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
+    qfor static low in 0..n carry register = qft[n](q) {
+        yield if static low + low + 2 <= n {
+            transpose_axes[n, low, n - 1 - low](register)
+        } else {
+            register
+        };
+    }
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, hi) = split(q);
+    let (lo, mid) = split(pair);
+    let q = put_bit[3, 2](hi, put_bit[2, 1](mid, put_bit[1, 0](lo, empty())));
+    let (hi, rest) = take_bit[3, 2](unswapped[3](q));
+    let (mid, rest) = take_bit[2, 1](rest);
+    let (lo, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(hi, mid), lo)
+}

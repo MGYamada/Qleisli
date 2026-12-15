@@ -1,12 +1,16 @@
 # Deliberate semantic counterexamples
 
-These fifty-four local mutations are **expected to compile and verify** under the
+These local mutations are **expected to compile and verify** under the
 language's type/resource rules, then disagree with the independently stated
 algorithm contract. They are curated semantic tests, not external translations,
 failed first attempts or a fourth input source. Upstream-derived source retains
 its original license and attribution; the QuantumKatas variants are MIT.
 
-The [manifest](manifest.json) states each mutation and its reference case.
+The [original manifest](manifest.json) and the `additional_semantic_faults`
+list in the [intake manifest](../manifest.json) state each mutation and its
+reference case. The [coherent kernels](../authoring/coherent-kernels/README.md)
+add ten cases. Reversing the coherent corrections, swapping Fourier outputs
+and omitting an embedding adjoint are included in the representative run.
 `check_input_corpus.py` requires successful checking, then a numerical semantic
 mismatch. A parse, compiler or harness failure does not count as detection.
 The phase-erasure case has the same ordinary outcome probabilities; controlled

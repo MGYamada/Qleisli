@@ -1,0 +1,32 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/data_loading/qrom.py
+// Selected symbol(s): QROM
+// Deliberate fault: Invert the table output for every address.
+
+use std::gate::x;
+use std::structure::{consume_empty, empty};
+
+unitary fn keep(q: Q<Bit>) -> Q<Bit> { q }
+
+pub unitary fn oracle(query: Q<Bits<2>>, target: Q<Bit>) -> (Q<Bits<2>>, Q<Bit>) {
+    qmatch(query, target) {
+        0 => x,
+        1 => keep,
+        2 => keep,
+        3 => keep
+    }
+}
+
+// The finite interference harness uses the same tuple shape for all three-wire kernels.
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, target) = split(q);
+    let (a, b) = split(pair);
+    let query = put_bit[2, 0](a, put_bit[1, 0](b, empty()));
+    let (query, target) = oracle(query, target);
+    let (a, rest) = take_bit[2, 0](query);
+    let (b, end) = take_bit[1, 0](rest);
+    consume_empty(end);
+    join(join(a, b), target)
+}

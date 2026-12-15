@@ -1,0 +1,28 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/GroversAlgorithm/ReferenceImplementation.qs
+// Selected symbol(s): Oracle_AlternatingBits_Reference
+// Deliberate fault: Leave the odd query axis complemented after marking.
+
+use std::gate::{toffoli, x};
+use std::structure::{consume_empty, empty};
+
+pub unitary fn oracle(query: Q<Bits<2>>, target: Q<Bit>) -> (Q<Bits<2>>, Q<Bit>) {
+    let (even, rest) = take_bit[2, 0](query);
+    let (odd, tail) = take_bit[1, 0](rest);
+    let ((even, odd), target) = toffoli(even, x(odd), target);
+    (put_bit[2, 0](even, put_bit[1, 0](odd, tail)), target)
+}
+
+// The finite interference harness uses the same tuple shape for all three-wire kernels.
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, target) = split(q);
+    let (a, b) = split(pair);
+    let query = put_bit[2, 0](a, put_bit[1, 0](b, empty()));
+    let (query, target) = oracle(query, target);
+    let (a, rest) = take_bit[2, 0](query);
+    let (b, end) = take_bit[1, 0](rest);
+    consume_empty(end);
+    join(join(a, b), target)
+}

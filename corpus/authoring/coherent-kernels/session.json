@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Ten coherent kernels on two and three wires",
+  "baseline_commit": "c842762bbcbbe3b4b609d90623007cec40100d7a",
+  "created_utc": "2026-12-15T10:04:01.776901+00:00",
+  "context": "Informed translations after reading the frozen sources, the existing corpus, std and the checker harness. No upstream framework execution or model benchmark.",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "First complete sources copied before CLI checks.",
+      "sha256": {
+        "pennylane_demos/classifier_loader2/kernel.qli": "fcc067464ca39c2062ff6b65b2ab822e3cc8e7fa573009946b141ab866573b81",
+        "pennylane_demos/classifier_loader2/main.qli": "ea6b157c84a229db50bfe69cf57cbde1e277815757a59003cc953e4e46c044fe",
+        "pennylane_demos/kernel_crossed2/kernel.qli": "22e6cb174b47450814622847f8384a4b067d4bec8d356a3baeb8540dc65dc48d",
+        "pennylane_demos/kernel_crossed2/main.qli": "4f2ded31d2bec379b1b82f341e284fba78baddfe65daeb2f94364d43d0576793",
+        "pennylane_demos/vertex_triangle3/kernel.qli": "8efb4d2a2973d178b05fbd43e9a55a04e44cbfaf81f977e65b664d9d30d7f071",
+        "pennylane_demos/vertex_triangle3/main.qli": "2b5f8e32f90e3130fec8c92ed72a514edb6cd1802447fe34029185c244a0007f",
+        "qualtran/qft_no_reverse3/kernel.qli": "be593c31778e474bfd08ac51179eb59b30b1c18e8916b5d878683f249df8bcbd",
+        "qualtran/qft_no_reverse3/main.qli": "81b931e4bd4ed3caa11e041f80d953673a85438a1f806e9e97c0e692845756a4",
+        "qualtran/qrom_nonzero3/kernel.qli": "b017e564b029b84d61d61d3fcb290fcf60fb81dee52f051592aef2a4e8483bf4",
+        "qualtran/qrom_nonzero3/main.qli": "7220ab687517dfdd83cc038d2355f670cf2d5eb81bf88d7e1aaff661546edb7c",
+        "qualtran/reflection_bell2/kernel.qli": "c072479b3e92aa9f6fd22cd1eba7d2809fd5f8c5380adc7b2d2fcd9c630b13bd",
+        "qualtran/reflection_bell2/main.qli": "042fe0732e1a0b5d680d39818ba1dc7f81f183de026575e58375a70d0301807d",
+        "quantum_katas/alternating_oracle3/kernel.qli": "a251125c02314a546552e9c4befc39f6df7a7772b57ba6417a15e4ebe14c2223",
+        "quantum_katas/alternating_oracle3/main.qli": "931614ca41d9d8195fb6854484ac0f3a5f40faceeaba67d8e9d12f2009f9d4df",
+        "quantum_katas/coherent_teleport3/kernel.qli": "c74a12d4259c186950088ac18dbf7ea75c634c0fb6e1662c61e4a17f6780e34f",
+        "quantum_katas/coherent_teleport3/main.qli": "9f7073ae36c701c26ca3733724eb225d36bb2d55247d43510de2f7e133bfe38d",
+        "quantum_katas/eigenvalue_bit2/kernel.qli": "b49adcd04d1a01b960255ff2a02befef804a4727ef827d8c925b3231d43ef46a",
+        "quantum_katas/eigenvalue_bit2/main.qli": "696213531523520bb26958a3842f07d1ca415942be9dce31d253e4e349484e0e",
+        "quantum_katas/negated_product3/kernel.qli": "845db1d663e6edcdd07e0ac72fad0f8980007ea9000b4a37b3b4bae7a5916f50",
+        "quantum_katas/negated_product3/main.qli": "434e01ac05da6ca458bdf1dbb121950bd83b7ee406afc7cdb4a01b7c23f30c5f"
+      },
+      "observations": [
+        "check-initial.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Use Bits registers at oracle and Fourier boundaries. Keep the finite harness ABI and the six other translations unchanged.",
+      "sha256": {
+        "pennylane_demos/classifier_loader2/kernel.qli": "fcc067464ca39c2062ff6b65b2ab822e3cc8e7fa573009946b141ab866573b81",
+        "pennylane_demos/classifier_loader2/main.qli": "ea6b157c84a229db50bfe69cf57cbde1e277815757a59003cc953e4e46c044fe",
+        "pennylane_demos/kernel_crossed2/kernel.qli": "22e6cb174b47450814622847f8384a4b067d4bec8d356a3baeb8540dc65dc48d",
+        "pennylane_demos/kernel_crossed2/main.qli": "4f2ded31d2bec379b1b82f341e284fba78baddfe65daeb2f94364d43d0576793",
+        "pennylane_demos/vertex_triangle3/kernel.qli": "8efb4d2a2973d178b05fbd43e9a55a04e44cbfaf81f977e65b664d9d30d7f071",
+        "pennylane_demos/vertex_triangle3/main.qli": "2b5f8e32f90e3130fec8c92ed72a514edb6cd1802447fe34029185c244a0007f",
+        "qualtran/qft_no_reverse3/kernel.qli": "01d70e65fa76975470c3ed82c1ea00ea87d7b0642d6b8b251105afd0d2dc2d42",
+        "qualtran/qft_no_reverse3/main.qli": "81b931e4bd4ed3caa11e041f80d953673a85438a1f806e9e97c0e692845756a4",
+        "qualtran/qrom_nonzero3/kernel.qli": "7f48707094443bea6ba6c81be6bf30059f891f5aaaf90a1bc8a3cb8b82d2d026",
+        "qualtran/qrom_nonzero3/main.qli": "7220ab687517dfdd83cc038d2355f670cf2d5eb81bf88d7e1aaff661546edb7c",
+        "qualtran/reflection_bell2/kernel.qli": "c072479b3e92aa9f6fd22cd1eba7d2809fd5f8c5380adc7b2d2fcd9c630b13bd",
+        "qualtran/reflection_bell2/main.qli": "042fe0732e1a0b5d680d39818ba1dc7f81f183de026575e58375a70d0301807d",
+        "quantum_katas/alternating_oracle3/kernel.qli": "b57a35f9e22cb905d138af3e53271d21409b68978fa227dc281f6cd1a9964245",
+        "quantum_katas/alternating_oracle3/main.qli": "931614ca41d9d8195fb6854484ac0f3a5f40faceeaba67d8e9d12f2009f9d4df",
+        "quantum_katas/coherent_teleport3/kernel.qli": "c74a12d4259c186950088ac18dbf7ea75c634c0fb6e1662c61e4a17f6780e34f",
+        "quantum_katas/coherent_teleport3/main.qli": "9f7073ae36c701c26ca3733724eb225d36bb2d55247d43510de2f7e133bfe38d",
+        "quantum_katas/eigenvalue_bit2/kernel.qli": "b49adcd04d1a01b960255ff2a02befef804a4727ef827d8c925b3231d43ef46a",
+        "quantum_katas/eigenvalue_bit2/main.qli": "696213531523520bb26958a3842f07d1ca415942be9dce31d253e4e349484e0e",
+        "quantum_katas/negated_product3/kernel.qli": "2388dbf075626d0fdf97081023f5e92a2c56fce5a5b876b594ac3f8333d0e34f",
+        "quantum_katas/negated_product3/main.qli": "434e01ac05da6ca458bdf1dbb121950bd83b7ee406afc7cdb4a01b7c23f30c5f"
+      },
+      "observations": [
+        "check-registers-02.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Replace the private phase_gradient import rejected at width three with public qft and structural transpose_axes. No change to the standard library.",
+      "sha256": {
+        "pennylane_demos/classifier_loader2/kernel.qli": "fcc067464ca39c2062ff6b65b2ab822e3cc8e7fa573009946b141ab866573b81",
+        "pennylane_demos/classifier_loader2/main.qli": "ea6b157c84a229db50bfe69cf57cbde1e277815757a59003cc953e4e46c044fe",
+        "pennylane_demos/kernel_crossed2/kernel.qli": "22e6cb174b47450814622847f8384a4b067d4bec8d356a3baeb8540dc65dc48d",
+        "pennylane_demos/kernel_crossed2/main.qli": "4f2ded31d2bec379b1b82f341e284fba78baddfe65daeb2f94364d43d0576793",
+        "pennylane_demos/vertex_triangle3/kernel.qli": "8efb4d2a2973d178b05fbd43e9a55a04e44cbfaf81f977e65b664d9d30d7f071",
+        "pennylane_demos/vertex_triangle3/main.qli": "2b5f8e32f90e3130fec8c92ed72a514edb6cd1802447fe34029185c244a0007f",
+        "qualtran/qft_no_reverse3/kernel.qli": "d6173b7de1ba95fcbcb9499a318cf22b383768e4b5bef97cbf99227cd38a5d10",
+        "qualtran/qft_no_reverse3/main.qli": "81b931e4bd4ed3caa11e041f80d953673a85438a1f806e9e97c0e692845756a4",
+        "qualtran/qrom_nonzero3/kernel.qli": "7f48707094443bea6ba6c81be6bf30059f891f5aaaf90a1bc8a3cb8b82d2d026",
+        "qualtran/qrom_nonzero3/main.qli": "7220ab687517dfdd83cc038d2355f670cf2d5eb81bf88d7e1aaff661546edb7c",
+        "qualtran/reflection_bell2/kernel.qli": "c072479b3e92aa9f6fd22cd1eba7d2809fd5f8c5380adc7b2d2fcd9c630b13bd",
+        "qualtran/reflection_bell2/main.qli": "042fe0732e1a0b5d680d39818ba1dc7f81f183de026575e58375a70d0301807d",
+        "quantum_katas/alternating_oracle3/kernel.qli": "b57a35f9e22cb905d138af3e53271d21409b68978fa227dc281f6cd1a9964245",
+        "quantum_katas/alternating_oracle3/main.qli": "931614ca41d9d8195fb6854484ac0f3a5f40faceeaba67d8e9d12f2009f9d4df",
+        "quantum_katas/coherent_teleport3/kernel.qli": "c74a12d4259c186950088ac18dbf7ea75c634c0fb6e1662c61e4a17f6780e34f",
+        "quantum_katas/coherent_teleport3/main.qli": "9f7073ae36c701c26ca3733724eb225d36bb2d55247d43510de2f7e133bfe38d",
+        "quantum_katas/eigenvalue_bit2/kernel.qli": "b49adcd04d1a01b960255ff2a02befef804a4727ef827d8c925b3231d43ef46a",
+        "quantum_katas/eigenvalue_bit2/main.qli": "696213531523520bb26958a3842f07d1ca415942be9dce31d253e4e349484e0e",
+        "quantum_katas/negated_product3/kernel.qli": "2388dbf075626d0fdf97081023f5e92a2c56fce5a5b876b594ac3f8333d0e34f",
+        "quantum_katas/negated_product3/main.qli": "434e01ac05da6ca458bdf1dbb121950bd83b7ee406afc7cdb4a01b7c23f30c5f"
+      },
+      "observations": [
+        "check-registers-03.json"
+      ]
+    }
+  ]
+}

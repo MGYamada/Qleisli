@@ -1,0 +1,15 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/data_loading/qrom.py
+// Selected symbol(s): QROM
+
+use std::gate::toffoli;
+use std::gate::x;
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, target) = split(q);
+    let (lo, hi) = split(pair);
+    let ((lo, hi), target) = toffoli(x(lo), x(hi), x(target));
+    join(join(x(lo), x(hi)), target)
+}

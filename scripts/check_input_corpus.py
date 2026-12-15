@@ -410,6 +410,49 @@ def reference_column(case, column):
     n = case["qubits"]
     dim = 1 << n
     state = [complex(i == column) for i in range(dim)]
+    if name == "coherent_teleport3":
+        message, alice, bob = column & 1, (column >> 1) & 1, column >> 2
+        # For output controls (p, q), the intermediate pair bit was q XOR message.
+        # Bob's output is independent of both controls, but their signs are not.
+        output = [0j] * 8
+        for p in range(2):
+            for q in range(2):
+                pair = q ^ message
+                sign = alice * pair + message * p + p * (bob ^ pair)
+                row = p | (q << 1) | ((bob ^ message) << 2)
+                output[row] = (-1) ** sign / 2
+        return output
+    if name in {"alternating_oracle3", "negated_product3", "qrom_nonzero3"}:
+        # Independent truth tables indexed by the two low bits.
+        table = {"alternating_oracle3": (0, 1, 0, 0),
+                 "negated_product3": (1, 0, 0, 1),
+                 "qrom_nonzero3": (0, 1, 1, 1)}[name]
+        return permute(state, lambda i: i ^ (table[i & 3] << 2))
+    if name == "eigenvalue_bit2":
+        label = column >> 1
+        control = (column & 1) ^ label
+        return [H[row >> 1][label] if row & 1 == control else 0j for row in range(4)]
+    if name == "qft_no_reverse3":
+        return [cmath.exp(2j * math.pi * column * int(f"{row:03b}"[::-1], 2) / 8)
+                / math.sqrt(8) for row in range(8)]
+    if name == "reflection_bell2":
+        # Twice the Bell projector has ones in all four corners.
+        return [amplitude - int(row in (0, 3) and column in (0, 3))
+                for row, amplitude in enumerate(state)]
+    if name == "classifier_loader2":
+        a, b = column & 1, column >> 1
+        # The branch rotations reduce to I and RY(pi).
+        return [RY[u][a] * (-1) ** (u * b) if v == b ^ u else 0j
+                for v in range(2) for u in range(2)]
+    if name == "kernel_crossed2":
+        return [RX[row & 1][column & 1] * RX[row >> 1][column >> 1].conjugate()
+                for row in range(4)]
+    if name == "vertex_triangle3":
+        # k selected vertices leave choose(3-k, 2) uncovered edges.
+        k = column.bit_count()
+        cost = 12 * math.comb(3 - k, 2) + 2 * k - 12
+        state[column] = cmath.exp(-1j * math.pi * cost / 4)
+        return state
     if name == "minus_state1":
         return [(-1) ** (row * (column ^ 1)) / math.sqrt(2) for row in range(2)]
     if name == "phase_negative_eighth1":
@@ -779,7 +822,7 @@ def host_observables(case, values):
         return {}
     z0 = sum((1 - 2 * b[0]) * p for b, p in values.items())
     results = {"Z0": z0}
-    if name == "kernel_overlap2":
+    if name in {"kernel_overlap2", "kernel_crossed2"}:
         results["kernel_overlap"] = values.get((False, False), 0)
     if name == "lcu_projector":
         results["zero_selector_probability"] = sum(p for b, p in values.items() if not b[0])
@@ -1184,7 +1227,8 @@ def semantic_probe_count(case, exhaustive):
 
 
 QUICK_FAULT_IDS = {"rx_missing_scalar", "swapped_bell_labels", "missing_add_two", "incomplete_swap",
-                   "qrom2_qmatch_wrong_arm", "qrom2_qmatch_arm_phase"}
+                   "qrom2_qmatch_wrong_arm", "qrom2_qmatch_arm_phase",
+                   "teleport_reversed_corrections", "qft_reversed_readout", "overlap_missing_adjoint"}
 
 
 def representative_entries(cases):

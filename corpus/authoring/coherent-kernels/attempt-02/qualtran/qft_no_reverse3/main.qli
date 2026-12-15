@@ -1,0 +1,16 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/qft/qft_text_book.py
+// Selected symbol(s): QFTTextBook
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> ((Bit, Bit), Bit) {
+    let q = kernel(join(join(x(init0()), init0()), init0()));
+    let (pair, hi) = split(q);
+    let (lo, mid) = split(pair);
+    ((measure_z(lo), measure_z(mid)), measure_z(hi))
+}

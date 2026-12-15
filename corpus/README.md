@@ -1,5 +1,12 @@
 # Three-source QLI input corpus
 
+The [coherent kernel study](authoring/coherent-kernels/README.md) adds ten
+two- and three-wire translations. Try the [measurement-free teleportation
+circuit](quantum_katas/coherent_teleport3/README.md), the [unswapped
+Fourier transform](qualtran/qft_no_reverse3/README.md), or the [crossed
+feature map](pennylane_demos/kernel_crossed2/README.md). Their paired
+faults change amplitudes while preserving the ordinary Z probabilities.
+
 The [shared sized experiments](sized/README.md) now compile and independently
 inspect Xor, GHZ and QFT source at all selected widths. QFT includes an imported
 adjoint client and shared calls. They reuse existing pinned
@@ -134,9 +141,9 @@ python3 scripts/check_input_corpus.py target/debug/qleisli --quick
 
 The metadata-only command checks the closed source list, permission records,
 attribution, hashes and authoring snapshots without network access. The last
-command runs the same representative checks used by every CI profile, including
-release and manual full validation: all shipped entries, X/Y probes for 20
-deterministic representative entries, four semantic faults and all rejection
+command runs the representative checks used by the local Rust, full and
+release profiles. These cover all shipped entries, X/Y probes for 20
+deterministic representative entries, nine semantic faults and all rejection
 cases. Its report identifies selected entries and omitted faults; it does not
 claim full matrix or instrument coverage. Exhaustive corpus execution is no
 longer a CI or release requirement. The standalone `--exhaustive` option remains
@@ -283,13 +290,14 @@ not passed checks or proved theorems.
 
 | Finite examples | Unitary examples | Observing examples | Semantic faults |
 | --- | --- | --- | --- |
-| 90 | 83 | 7 | 65 |
+| 100 | 93 | 7 | 75 |
 
 <!-- corpus-inventory:end -->
 
-[Current validation](validation-v0.2.8.json) binds its actual commands,
-probe results and source identities. Historical reports remain reproducibility
-observations for their own snapshots: [0.2.4](validation-v0.2.4.json),
+The [coherent kernel report](authoring/coherent-kernels/validation.json)
+covers just the ten additions. Historical reports remain reproducibility
+observations for their own snapshots, including [0.2.8](validation-v0.2.8.json),
+[0.2.4](validation-v0.2.4.json),
 [0.2.3](validation-v0.2.3.json), [0.2.2](validation-v0.2.2.json),
 [0.2.1](validation-v0.2.1.json) and [original intake](validation.json).
 Their numeric totals are not current acceptance constants. Licensing pins,
@@ -304,7 +312,7 @@ cannot adopt semantics or substitute for a new validation run.
   and imaginary entries, including scalar phase and wire order. This is a
   complete finite matrix comparison within numerical tolerance, not merely
   agreement on computational probabilities or an inverse round trip.
-- For both teleportation translations, retain both message bits and perform all
+- For both measured teleportation translations, retain both message bits and perform all
   nine Pauli measurement pairs on a Bell reference and the receiver. Compare each
   classical branch with the ideal identity-channel Choi state. Also run the
   shipped T-phase input example. For `measure_plus`, check six states and the
@@ -320,7 +328,7 @@ cannot adopt semantics or substitute for a new validation run.
 - [Local negative fixtures](negative/manifest.json) reject duplicate ownership,
   post-measurement reuse, measurement adjoints and dirty auxiliary use. They are
   deliberately authored counterexamples, not failed external source translations.
-- Fifty-four [type-correct semantic faults](semantic_faults/README.md) must pass source
+- The [type-correct semantic faults](semantic_faults/README.md) must pass source
   checking and then fail the mathematical oracle. They test majority/parity,
   Bell-label order, carry, equality, LCU unpreparation and erased rotation phase.
   The six 0.2.2 faults additionally test incomplete SWAP, unconditional Fredkin,
