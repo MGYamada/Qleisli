@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-29820f8e.js";
+            window.path_to_searchindex_js = "../searchindex-3b25ecbe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -185,7 +185,8 @@ version. The <code>qleisli</code> CLI reads projects, includes the
 standard library, and runs the reference simulator. The native
 <code>qleisli-kernel</code> verifies each program before execution.</p>
 <p>See the <a href="https://github.com/MGYamada/Qleisli/releases/latest">latest stable release</a>
-and select its version below.</p>
+and select its version below. For v0.3.3, use the
+<a href="#releases-after-v031">matched package for your host</a>.</p>
 <h2 id="install-v030"><a class="header" href="#install-v030">Install v0.3.0</a></h2>
 <ol>
 <li>
@@ -335,13 +336,24 @@ the checker.</p>
 <p>Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and <code>cargo install qleisli</code>
-cannot select a release after v0.3.1. For v0.3.2, follow the
-<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md">installation and verification guide in the release</a>.
-The <a href="https://crates.io/crates/qleisli-tooling"><code>qleisli-tooling</code> Rust library</a>
+cannot select a release after v0.3.1.</p>
+<p>For <a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3">v0.3.3</a>,
+follow the <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/INSTALL.md">v0.3.3 installation and verification guide</a>.
+Choose the signed installer for Apple Silicon or Intel on macOS 15,
+or the GNU archive for Ubuntu 24.04 on x86-64. Obtain the trusted
+selection and verification key independently. Keep the CLI, checker and
+notices together. Run the Bell example in the guide to check the installation.</p>
+<p>To reproduce v0.3.2, follow the
+<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md">v0.3.2 installation guide</a>.</p>
+<p>The <a href="https://crates.io/crates/qleisli-tooling"><code>qleisli-tooling</code> Rust library</a>
 continues to be published on crates.io.</p>
 <p>qlirgo and qleisliup are separate products with their own routes. They
-publish their releases on crates.io, and Cargo installs them. To test an
-unreleased Qleisli checkout, build it from source as described in
+publish their releases on crates.io. For the matching tools, follow the
+<a href="https://github.com/MGYamada/qlirgo/releases/tag/v0.3.3">qlirgo v0.3.3 instructions</a>.
+A tracked Cargo installation needs authenticated records for the exact
+pair before checking a qrate. For the standalone developer bundle, select
+the matching checker as described in those instructions.</p>
+<p>To test an unreleased Qleisli checkout, build it from source as described in
 <a href="#build-from-source">Build from source</a>.</p>
 <h2 id="reproduce-v030-beta"><a class="header" href="#reproduce-v030-beta">Reproduce v0.3.0-beta</a></h2>
 <p>Use this route for examples pinned to the
