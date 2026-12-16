@@ -1,0 +1,227 @@
+{
+  "format": "qleisli.v033-release-requirements",
+  "version": 1,
+  "product_version": "0.3.3",
+  "candidate": "27f99702dfaba6e9940f1823e1e86dd0d363db47",
+  "lineage": "independent-review",
+  "scope": {
+    "source_tree": "c5bfdb62bc47fe244f75d0094d8c55218599715a",
+    "macos_inputs": {
+      "path": "release/v0.3.3-unsigned-macos.json",
+      "sha256": "83a04f1db4053417ae95fb71885ae9980bf01a03a4a511f16eee983ad207520a"
+    },
+    "review": {
+      "path": "release/v0.3.3-requirements-review.md",
+      "sha256": "971c8077c58624d858f2ee964d7f3425ea91d84f0394c75704bd13cd7abb63e3"
+    },
+    "validation": {
+      "hosted_events": [
+        "pull_request",
+        "push:main"
+      ],
+      "required_on_both": [
+        "smoke",
+        "check-qleisli"
+      ],
+      "local_profile": "full",
+      "local_base": "8d10a8dce94bd54dec11b6d557a110705d2c1a97",
+      "local_target": "clean checkout at the exact candidate",
+      "release_profile": "release",
+      "approval": "Separate owner approval of the exact criteria commit and file SHA-256.",
+      "pull_request": 1260,
+      "pull_request_run": 49688653719,
+      "push_run": 49691061216,
+      "qleisli_dependency_audit": 49691180670,
+      "qlirgo_dependency_audit": 49666628436
+    },
+    "support_pair": {
+      "version": "0.3.3",
+      "commit": "d1ab741303eaa1f6543c6c62ae9fb942b30958e0",
+      "linter": "qlilint",
+      "locks": {
+        ".": "4dfa2e972bb8d8287574b3fb6fc849629917244d5038d03c8ff2e649673882f0",
+        "rust/qlilint": "7059caa453109902be2feb583b9d559b25371957bfbf89c47d4239a4403fe84d",
+        "rust/qlifmt": "f498a2cdb50595a7b27c34eb152ac52fdad5cbf236fc4501a94ced3bd02426b0",
+        "rust/qlidoc": "69b1b0d9ccb7ba804bbc887ccf4651bf3ad453a5d7da744da68215e887d80ffd"
+      }
+    },
+    "dependencies": {
+      "rustix": "1.1.6",
+      "libc": "0.2.191",
+      "support": "qleisli-tooling",
+      "support_version": "0.3.3",
+      "exclude_native_dependencies": [
+        "GMP",
+        "MPFR"
+      ],
+      "registry_qualification": "Separate actual published artifacts and checksums"
+    },
+    "finite_matrix": {
+      "format": "qleisli.finite-matrix",
+      "version": 2,
+      "domain": "rinfty-dyadic",
+      "retired": "zeta8-dyadic-v1",
+      "decision_path": "release/r3-matrix-wire-cutover.md",
+      "decision_sha256": "520239c42aaf09935eea73a8b793e0cd18ae9e79f3430d1d39a3d6498b9b0a84"
+    },
+    "wide_phase": {
+      "decision": "Qleisli#823 D4",
+      "max_wide_work_bits": 33554432,
+      "work_definition": "lean-kernel/QleisliKernel/RInfScalar/WidePhase.lean",
+      "conjugation": "reflectionWork",
+      "multiplication": "sum of phaseProductWork over operand pairs",
+      "zero_surcharge": "Both keys fit 64 bits and their aligned sum is below 2^128.",
+      "max_exponent": 1000000,
+      "one_term_adjoint": {
+        "numerator": 1,
+        "max_proposal_bytes": 262144,
+        "last_fitting_exponent": 870718,
+        "first_refused_exponent": 870719,
+        "refusal": "limit"
+      }
+    },
+    "distribution": {
+      "baselines_path": "packaging/baselines.toml",
+      "baselines_sha256": "d2cbf47811c84478140dc18d1f82803de622ae762545d120522979e6752f1295",
+      "required_targets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "gmp_source_sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "gmp_linkage": "static",
+      "d7": "Reviewed boundary inputs",
+      "d12": "Named reviewer and offline relink",
+      "stages": [
+        "candidate",
+        "public",
+        "pair"
+      ],
+      "promotion": "Separate owner decision after replay of public and pair records",
+      "gmp_source_asset": "gmp-6.3.0.tar.xz",
+      "gmp_source_bytes": 2094196,
+      "d12_run": 49691204979,
+      "macos_review_run": 49706870853,
+      "unsigned_rehearsals": {
+        "x86_64-unknown-linux-gnu": {
+          "run_id": 49691159285,
+          "attempt": 1,
+          "artifact_id": 16952838396,
+          "zip_sha256": "0fa637b7e7079eb9895b07112d6d25a32232ae8e8ce2aa723b5edb9e2cade5dc",
+          "package": {
+            "name": "qleisli-0.3.3-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "5854ed574e1b48ee8f2941d1327c19d498874a0da83026396de4d8b0bd4c81d2",
+            "size": 42962539
+          },
+          "executables": {
+            "qleisli": "947fbc53062493a7bb4c5d373e053b50c113baf02409f1152928293f1f124fba",
+            "qleisli-kernel": "940b127e157fd28e790f997720b447b055b399852911bb9d927c086bd05db152"
+          }
+        },
+        "aarch64-apple-darwin": {
+          "run_id": 49691163308,
+          "attempt": 1,
+          "artifact_id": 16952918376,
+          "zip_sha256": "4a42bf3a9778b33d3e7b1571b17436bc8a4c1181836a20bee44116efa12b3b5e",
+          "package": {
+            "filename": "qleisli-0.3.3-aarch64-apple-darwin-rehearsal.pkg",
+            "sha256": "c5402377e6a10f1389b501c68da5dbe5d1e6bdf72dec6e426f6f97b2907adb59",
+            "size": 39014349
+          },
+          "executables": {
+            "qleisli": "7caf986f6743ab67ab3dc4a3570ed5ad0655961b870f4a0370cf50af5ceb93c7",
+            "qleisli-kernel": "1ed43d352f82f99aaf7ee2ef989962392f178dfd2140b49d5f43885514aef480"
+          }
+        },
+        "x86_64-apple-darwin": {
+          "run_id": 49691167137,
+          "attempt": 1,
+          "artifact_id": 16957930003,
+          "zip_sha256": "4441c1d2eba9a40138ba94cf3ab9c3a087943c9ef7c3783a9abc4c9130bdc8d4",
+          "package": {
+            "filename": "qleisli-0.3.3-x86_64-apple-darwin-rehearsal.pkg",
+            "sha256": "c0a32e677eafe7e79426e4aeda25c746d1b1d6a28b9ff1816fe5919405b19773",
+            "size": 41839538
+          },
+          "executables": {
+            "qleisli": "fe8f964e09329001164c97101fe0b0f3897074db3410f926970fe5098a9f4788",
+            "qleisli-kernel": "7f0124fa45a7c8bd1e2d7a87c1f12df5c7f9e486abe5de9673e71581c3768443"
+          }
+        }
+      },
+      "before_exposure": [
+        "Require separate criteria approval and release checks, including tag identity.",
+        "Verify the exact signed and stapled installers and the GNU archive with full native dependency closure.",
+        "Require named D12 review and GMP source, authenticated acquisition, clean online and separate offline first use.",
+        "Qualify the source-pinned companion on every supported host."
+      ],
+      "after_exposure": [
+        "Repeat clean download, digest and first-use checks on the public bytes.",
+        "Require registry, advertised bundle and official pair evidence before promotion."
+      ]
+    },
+    "original_issues": [
+      278,
+      458,
+      497,
+      630,
+      700,
+      833,
+      858,
+      860,
+      882,
+      1109,
+      1122,
+      1241
+    ],
+    "qlirgo_issues": [
+      81,
+      176,
+      271
+    ],
+    "source_audit": {
+      "support_package_sha256": "2e4e7b777dff57b04e3bb2193ba8b0275e7047e76ba5ae54e072a5eadd361edb",
+      "support_lock_sha256": "84de1cf67e30e16c6fa03677b98e41af100c737b55f695ecc5bcf29e098dccc4",
+      "std_content_id": "sha256:fe66835d18c2b96e05062c87189f5879790791714dd0d0e099cb1a64fe5ad901",
+      "maintained_projects": 19,
+      "stdlib_modules": 8,
+      "companion_source_ci": 49666628397,
+      "registry_checksums": "Require independent published package identities."
+    },
+    "pages_evidence": {
+      "rehearsal_run": 49691191962,
+      "retained": [
+        "v0.3.1"
+      ],
+      "mirror_commit": "499b62ccd346896e4ba03a02363bccc04dd8beba",
+      "rehearsal_manifest_sha256": "ac3c98c2eedef9cb5e6d816864b0fce34091e23621119197cab91f36051e453f",
+      "promotion": "Separate authorization for the exact release archive."
+    },
+    "scalar_compatibility": {
+      "wire_profile": "rinfty-sparse-v1",
+      "protocol": "qleisli.native-result 4",
+      "profiles": {
+        "0.3.1": [
+          "word_u64"
+        ],
+        "0.3.3": [
+          "word_u64",
+          "wide_gmp"
+        ]
+      },
+      "legacy_commit": "e36e64bee474b5bef58b7bb258778b3c89c5a2c9",
+      "canonical_word_fixtures": 14,
+      "max_terms": 4096,
+      "max_bytes": 262144,
+      "coefficient_numerator": "i64",
+      "reflected_adjoint": {
+        "phase_numerator": "36893488147419103231",
+        "phase_exponent": 66,
+        "coefficient": -1,
+        "word_reader": "limit",
+        "wide_reader": "R_infty membership"
+      },
+      "mixed_checker_native_requests": 0
+    }
+  }
+}
