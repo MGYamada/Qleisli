@@ -7,6 +7,9 @@ inputs:
   source-commit:
     description: Full commit ID that must match the selected dispatch ref
     required: true
+  intel-handoff:
+    description: Transfer the checked Intel component to a second native job before retaining the final artifact
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -15,6 +18,7 @@ runs:
       env:
         EXPECTED_COMMIT: ${{ inputs.source-commit }}
         REHEARSAL_TARGET: ${{ inputs.target }}
+        INTEL_HANDOFF: ${{ inputs.intel-handoff }}
       run: |
         set -euo pipefail
         test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
@@ -23,6 +27,10 @@ runs:
         test -z "$(git status --porcelain)"
         host=$(PYTHONPATH=scripts python3 -c 'from build_pinned_gmp import host_target; print(host_target())')
         test "$host" = "$REHEARSAL_TARGET"
+        if [[ "$INTEL_HANDOFF" != false ]]; then
+          test "$INTEL_HANDOFF" = true
+          test "$host" = x86_64-apple-darwin
+        fi
         if [[ "$RUNNER_OS" == Linux ]]; then
           . /etc/os-release
           baseline=$(python3 scripts/build_pinned_gmp.py baseline --target "$REHEARSAL_TARGET" os_release)
@@ -216,6 +224,7 @@ runs:
         done
 
     - name: Exercise the pinned 0.3.3 companion with the package binaries offline
+      if: inputs.intel-handoff != 'true'
       shell: bash
       env:
         EXPECTED_COMMIT: ${{ inputs.source-commit }}
@@ -247,6 +256,7 @@ runs:
         fi
 
     - name: Retain the verified package and evidence
+      if: inputs.intel-handoff != 'true'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ env.QLEISLI_REHEARSAL_ARTIFACT }}
