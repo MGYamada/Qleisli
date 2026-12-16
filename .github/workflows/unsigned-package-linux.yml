@@ -7,6 +7,10 @@ on:
         description: Run only the v0.3.2 D12 relink test against c194dfdaf
         type: boolean
         default: false
+      verify_v033_archive:
+        description: Test the exact reviewed Linux archive on two isolated Ubuntu runners
+        type: boolean
+        default: false
       source_commit:
         description: Full commit ID at the selected ref
         type: string
@@ -18,7 +22,14 @@ permissions:
 jobs:
   paired-package-rehearsal:
     if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
-    name: Rehearse unsigned package (x86_64-unknown-linux-gnu)
+    name: Rehearse unsigned package (x86_64-unknown-linux-gnu) / ${{ matrix.route }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ${{ fromJSON(inputs.verify_v033_archive && '["online","offline"]' || '["build"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -26,10 +37,113 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ./.github/actions/unsigned-package-rehearsal
+      - if: ${{ !inputs.verify_v033_archive }}
+        uses: ./.github/actions/unsigned-package-rehearsal
         with:
           target: x86_64-unknown-linux-gnu
           source-commit: ${{ inputs.source_commit }}
+
+      - name: Bind the read-only controller and allocate a fresh work directory
+        if: inputs.verify_v033_archive
+        env:
+          EXPECTED: ${{ inputs.source_commit }}
+          WORKFLOW_COMMIT: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/ci/033-linux-archive-27f99702
+          test "$EXPECTED" = "$GITHUB_SHA"
+          test "$EXPECTED" = "$WORKFLOW_COMMIT"
+          test "$EXPECTED" = "$(git rev-parse HEAD)"
+          test -z "$(git status --porcelain)"
+          work=$(mktemp -d "$RUNNER_TEMP/v033-linux.XXXXXXXX")
+          echo "ARCHIVE_WORK=$work" >> "$GITHUB_ENV"
+
+      - name: Check out the exact v0.3.3 product separately
+        if: inputs.verify_v033_archive
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 27f99702dfaba6e9940f1823e1e86dd0d363db47
+          persist-credentials: false
+          path: product
+
+      - name: Review the selected main run and download only its pinned ZIP
+        if: inputs.verify_v033_archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$ARCHIVE_WORK"
+          repo=repos/MGYamada/Qleisli/actions
+          sha=27f99702dfaba6e9940f1823e1e86dd0d363db47
+          zip=0fa637b7e7079eb9895b07112d6d25a32232ae8e8ce2aa723b5edb9e2cade5dc
+          gh api "$repo/runs/49691159285" | jq -e --arg sha "$sha" '
+            .id == 49691159285 and .head_sha == $sha and .head_branch == "main" and
+            .repository.full_name == "MGYamada/Qleisli" and .event == "workflow_dispatch" and
+            .path == ".github/workflows/unsigned-package-linux.yml" and
+            .run_attempt == 1 and .status == "completed" and .conclusion == "success"' >/dev/null
+          gh api "$repo/artifacts/16952838396" | jq -e --arg sha "$sha" --arg digest "sha256:$zip" '
+            .id == 16952838396 and .workflow_run.id == 49691159285 and .workflow_run.head_sha == $sha and
+            .name == ("development-linux-pair-" + $sha + "-1") and .expired == false and
+            .size_in_bytes == 43429367 and .digest == $digest' >/dev/null
+          gh api "$repo/artifacts/16952838396/zip" > archive.zip
+          echo "$zip  archive.zip" | sha256sum --check --strict
+
+      - name: Prepare operator tools and the independently pinned historical checker
+        if: inputs.verify_v033_archive
+        run: |
+          set -euo pipefail
+          test "$(git -C product rev-parse HEAD)" = 27f99702dfaba6e9940f1823e1e86dd0d363db47
+          test "$(git -C product rev-parse 'HEAD^{tree}')" = c5bfdb62bc47fe244f75d0094d8c55218599715a
+          test -z "$(git -C product status --porcelain)"
+          git -C product ls-files -z -- scripts | while IFS= read -r -d '' item; do
+            cmp "$item" "product/$item"
+          done
+          if ! command -v strace >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends strace
+          fi
+          python3 -B product/scripts/legacy_kernel.py --target x86_64-unknown-linux-gnu \
+            --work "$ARCHIVE_WORK/legacy" > "$ARCHIVE_WORK/reference.json"
+          python3 -B scripts/test_audit_v033_linux_archive.py
+
+      - name: Test first use outside the checkout and compare all installed bytes
+        if: inputs.verify_v033_archive
+        env:
+          MODE: ${{ matrix.route }}
+        run: |
+          set -euo pipefail
+          work="$ARCHIVE_WORK"
+          old=$(jq -er '.checker' "$work/reference.json")
+          test "$(jq -er '.product_version' "$work/reference.json")" = 0.3.1
+          test "$(sha256sum "$old" | cut -d' ' -f1)" = 91e02b43202a653ac302670ab734adc4cc90695b807df743b039845fe913ba5f
+          mkdir -p "$work/home" "$work/tmp"
+          cd "$work"
+          command=(/usr/bin/env -i "HOME=$work/home" "TMPDIR=$work/tmp" LC_ALL=C PATH=/usr/bin:/bin
+            /usr/bin/python3 -B "$GITHUB_WORKSPACE/scripts/audit_v033_linux_archive.py"
+            "$GITHUB_WORKSPACE/product" "$work" "$old")
+          case "$MODE" in
+            online) "${command[@]}" ;;
+            offline)
+              original=$(readlink /proc/self/ns/net)
+              sudo --non-interactive unshare --net -- setpriv \
+                --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+                "${command[@]}" --online-netns "$original" ;;
+            *) exit 2 ;;
+          esac
+          test -s records/verification.json
+          test -z "$(git -C "$GITHUB_WORKSPACE/product" status --porcelain)"
+          jq -n --arg mode "$MODE" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" --arg image "$ImageVersion" \
+            '{mode:$mode,controller:$commit,run:$run,attempt:$attempt,ubuntu_image:$image}' \
+            > records/context.json
+
+      - name: Retain observations only
+        if: inputs.verify_v033_archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-archive-${{ matrix.route }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.ARCHIVE_WORK }}/records/*.json
+          if-no-files-found: error
 
   d12-relink:
     if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
