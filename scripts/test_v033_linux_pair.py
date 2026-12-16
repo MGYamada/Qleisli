@@ -87,6 +87,37 @@ class Fixture(unittest.TestCase):
             with self.assertRaises(ValueError):
                 flow.image_id(exe)
 
+    def test_bound_exec_windows(self):
+        exe = Path("/selected/qlirgo")
+        images = fx.INPUTS["executables"]
+        allowed = {str(exe.with_name(n)): images[n] for n in flow.TOOLS}
+        path = "/proc/109/fd/3"
+        sample = f'execve("{path}", ["{path}", "--version", "--format=json"], 0x123 /* 4 vars */) = 0'
+        lines, events = flow.timed([f"100.0000{i}2 {sample}" for i in range(3)])
+        self.assertEqual(flow.trace_paths(lines), ({path}, set()))
+        captured = [({path: [t - 1, t + 1]}, images[n]) for (t, _, _), n in zip(events, flow.TOOLS)]
+        def match(entries=events, observations=captured, active=True):
+            return flow.match_sealed(entries, observations, exe, allowed, active)
+        self.assertEqual(set(match()), set(flow.TOOLS))
+        self.assertEqual(match([], [], False), {})
+        for changed in [events[1:], events + events[:1], [events[1], events[1], events[2]],
+                        [(t, p, c.replace("--version", "--help")) for t, p, c in events],
+                        [(t, p.replace("109", "12"), c) for t, p, c in events],
+                        [(t, p + "/../9", c) for t, p, c in events]]:
+            with self.assertRaises(ValueError):
+                match(changed)
+        with self.assertRaises(ValueError):
+            match(active=False)
+        for changed in [captured[1:], captured + captured[:1], captured[:2] + captured[1:2],
+                        [({path: [bounds[path][0] + 1, bounds[path][1]]}, ident) for bounds, ident in captured],
+                        [({path: [bounds[path][0], bounds[path][1] - 1]}, ident) for bounds, ident in captured],
+                        [(bounds, ident | {"bytes": 1}) for bounds, ident in captured]]:
+            with self.assertRaises(ValueError):
+                match(observations=changed)
+        for bad in [sample, "100.281 " + sample, "100.0000001 " + sample]:
+            with self.assertRaises(ValueError):
+                flow.timed([bad])
+
     def test_receipt_references(self):
         snap, rev = self.obj["snapshot"], self.obj["revocations"]
         for case in flow.CASES:

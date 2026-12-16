@@ -6,14 +6,18 @@ installer binding or official qualification. Never export the executable files.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
+import contextlib
+import fcntl
 import io
 import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from types import SimpleNamespace
 from zipfile import ZipFile
@@ -166,6 +170,106 @@ def select(args, info):
     put(cert / "binding.json", enc(issuer))
     print("Acquired three pinned inputs with disposable fixture trust", args.case, args.pin)
 
+TOOLS = ("qlilint", "qlifmt", "qlidoc")
+SLOT = re.compile(r"^/proc/[1-9]\d*/fd/[1-9]\d*$")
+SNAPSHOT = "/memfd:qlirgo-tool (deleted)"
+
+
+def sample(tracer_pid, executable, held, stack):
+    """Observe only direct, known qlirgo children of our tracer."""
+    children = Path(f"/proc/{tracer_pid}/task/{tracer_pid}/children")
+    try:
+        roots = children.read_text().split()
+    except (FileNotFoundError, ProcessLookupError):
+        return
+    for pid in roots:
+        proc = Path("/proc") / pid
+        try:
+            if os.readlink(proc / "exe") != str(executable):
+                continue
+            names = list((proc / "fd").iterdir())
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        for slot in names:
+            try:
+                if os.readlink(slot) != SNAPSHOT:
+                    continue
+                st = slot.stat()
+                key = (st.st_dev, st.st_ino)
+                if key not in held:
+                    require(len(held) < 3, "unexpected extra snapshots")
+                    fd = os.open(slot, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+                    stack.callback(os.close, fd)
+                    item = os.fstat(fd)
+                    if (item.st_dev, item.st_ino) != key or os.readlink(f"/proc/self/fd/{fd}") != SNAPSHOT:
+                        continue
+                    held[key] = (fd, {})
+                fd, seen = held[key]
+                seals = fcntl.F_SEAL_SEAL | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_WRITE
+                if fcntl.fcntl(fd, fcntl.F_GET_SEALS) & seals != seals:
+                    continue
+                before = time.time_ns() // 1000
+                current = slot.stat()
+                if (current.st_dev, current.st_ino) == key:
+                    window = seen.setdefault(str(slot), [time.time_ns() // 1000, before])
+                    window[1] = before
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+
+
+def observe(command, area, env, executable):
+    with contextlib.ExitStack() as stack:
+        out, err = [stack.enter_context(tempfile.TemporaryFile(dir=area)) for _ in range(2)]
+        deadline = time.monotonic() + 120
+        held = {}
+        with subprocess.Popen(command, cwd=area, env=env, stdout=out, stderr=err) as tracer:
+            try:
+                while tracer.poll() is None:
+                    require(time.monotonic() < deadline, "trace timeout")
+                    sample(tracer.pid, executable, held, stack)
+                    time.sleep(0.0005)
+            finally:
+                if tracer.poll() is None:
+                    tracer.kill()
+        captures = []
+        for fd, windows in held.values():
+            size = os.fstat(fd).st_size
+            require(windows and 0 < size <= 24 << 20, "unsealed or oversized snapshot")
+            data = os.pread(fd, size, 0)
+            require(len(data) == size and data[:4] == b"\x7fELF", "unexpected snapshot contents")
+            captures.append((windows, measure.identity(data)))
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(command, tracer.returncode, out.read(), err.read()), captures
+
+
+def match_sealed(events, captures, executable, allowed, expected):
+    require(len(events) == len(captures) == (3 if expected else 0),
+            "incomplete sealed tool observations " + str((len(events), len(captures), expected)))
+    matched = {}
+    for name, (stamp, path, call) in zip(TOOLS, sorted(events)):
+        require(SLOT.fullmatch(path) and
+                call.startswith(f'execve("{path}", ["{path}", "--version", "--format=json"], '),
+                "unexpected descriptor launch")
+        identity = allowed[str(executable.with_name(name))]
+        seen = [periods[path] for periods, obj in captures if obj == identity and path in periods]
+        require(len(seen) == 1 and seen[0][0] < stamp < seen[0][1],
+                "missing sealed image across execve: " + str((name, stamp, seen)))
+        matched[name] = dict(image=identity, sealed_from_us=seen[0][0], exec_us=stamp, sealed_until_us=seen[0][1])
+    return matched
+
+
+def timed(lines):
+    output, events = [], []
+    for line in lines:
+        raw, row = line.split(maxsplit=1)
+        require(re.fullmatch(r"[0-9]+\.[0-9]{6}", raw), "missing strace timestamp")
+        if row.startswith('execve("/proc/') and row.endswith(" = 0"):
+            events.append((int(raw.replace(".", "")), row.split('"', 2)[1], row))
+        output.append(row)
+    return output, events
+
+
 def image_id(path):
     row, magic = file_record(path)
     require(magic == b"\x7fELF" and row["mode"] == 0o755 and path.resolve(strict=True) == path,
@@ -176,17 +280,20 @@ def image_id(path):
 def inspect_command(area, label, command, env, allowed, libraries, *, ok=True):
     output = area / ("trace-" + label)
     tracer = Path(shutil.which("strace")).resolve(strict=True)
-    p = subprocess.run([tracer, "--kill-on-exit", "-ff", "-qq", "-yy", "-s", "4096", "-e",
+    p, captures = observe([tracer, "--kill-on-exit", "-ttt", "-ff", "-qq", "-yy", "-s", "4096", "-e",
                         "trace=execve,execveat,mmap,socket,connect", "-o", output, "--", *command],
-                       cwd=area, env=env, capture_output=True, timeout=120)
-    ran, mapped = set(), set()
+                          area, env, command[0])
+    ran, mapped, events = set(), set(), []
     for path in sorted(area.glob(output.name + ".*")):
-        lines = path.read_text(encoding="ascii").splitlines()
+        lines, launches = timed(path.read_text(encoding="ascii").splitlines())
+        events.extend(launches)
         calls = [x for x in lines if x.startswith(("socket(", "connect("))]
         require(all("AF_INET" not in x for x in calls), "unexpected IP socket or connect")
         ex, libs = trace_paths([r for r in lines if not r.startswith(("socket(", "connect("))])
         ran.update(ex)
         mapped.update(libs)
+    sealed = match_sealed(events, captures, command[0], allowed, label == "trial")
+    ran -= {path for _, path, _ in events}
     require(str(command[0]) in ran and ran <= allowed.keys() and mapped and mapped <= libraries.keys(),
             "unexpected executable or mapping: " + str([sorted(ran), sorted(mapped)]))
     for exe in ran:
@@ -204,7 +311,7 @@ def inspect_command(area, label, command, env, allowed, libraries, *, ok=True):
     else:
         require(doc["result"] is None and doc["diagnostics"][0]["id"] == "pair_qualification"
                 and ran == {str(command[0])}, "negative case used a fallback")
-    return doc, dict(executed=sorted(ran), mapped=sorted(mapped), ip_attempts=0)
+    return doc, dict(executed=sorted(ran), mapped=sorted(mapped), sealed=sealed, ip_attempts=0)
 
 
 def result_checks(row, snap):
@@ -212,6 +319,12 @@ def result_checks(row, snap):
     receipt = json.loads(result["receipt"])
     require(acq.trial_subject(snap) == (receipt["subject"]["upstream_id"], receipt["subject"]["companion_id"]),
             "trial subject binding")
+    checks = json.loads(result["doctor"])["checks"]
+    require([r["name"] for r in checks] == [*TOOLS, "native_checker"], "unexpected doctor tool set")
+    for name, item in zip(TOOLS, checks):
+        require(item["status"] == "ready" and item["tool"]["executable_sha256"] ==
+                row["traces"]["trial"]["sealed"][name]["image"]["sha256"] == snap["executables"][name]["sha256"],
+                "running snapshot differs from measured payload")
     calls = {}
     for name in ("doctor", "check"):
         q = json.loads(result[name])["qualification"]
