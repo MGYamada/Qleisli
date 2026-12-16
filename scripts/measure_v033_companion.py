@@ -146,7 +146,7 @@ def linkage(image, target):
     return dict(needed=names, baseline="Ubuntu 24.04, glibc 2.39")
 
 
-def measure(args):
+def measure(args, *, prepare_only=False):
     require(not any(k in {"GH_TOKEN", "GITHUB_TOKEN"} or (k.startswith("CARGO_") and k.endswith("_TOKEN"))
                     for k in os.environ),
             "run without repository or registry credentials")
@@ -194,6 +194,15 @@ def measure(args):
     subprocess.run(reviewer_cmd, cwd=root, env=env, check=True)
     reviewer = tool_identity(binaries / "examples/review_pair_trial")
     require(tools == {name: tool_identity(binaries / name) for name in TOOLS}, "stock tools changed")
+    if prepare_only:
+        # A separate trial host installs and invokes the stock images only after acquisition.
+        verify_extracted_source(package, support)
+        verify_extracted_source(linked, root)
+        require((pin, raw, package) == selection(args.product, args.companion, work / "support.zip"),
+                "inputs changed after preparing the trial")
+        return dict(executables=tools, companion_asset=asset, reviewer=reviewer, locks=locks, graphs=graph,
+                    target=args.target, rustc=rustc, cargo=cargo, support_crate=identity(raw),
+                    command=command, reviewer_command=reviewer_cmd, strip=env["CARGO_PROFILE_RELEASE_STRIP"])
     dest = work / "relocated" / "bin"
     dest.parent.mkdir(mode=0o700)
     reconstruct(archive, tools, asset, dest)

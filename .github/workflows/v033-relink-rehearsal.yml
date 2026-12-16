@@ -1,10 +1,10 @@
-name: Rehearse v0.3.3 static GMP relinking or measure companion tools
+name: Rehearse v0.3.3 static GMP relinking or the Linux pair
 
 on:
   workflow_dispatch:
     inputs:
-      measure_v033_companion:
-        description: Measure the v0.3.3 source companion on two fresh runners per host
+      trial_linux_pair:
+        description: Exercise three Linux passes with synthetic trust and no release authority
         type: boolean
         default: false
       source_commit:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   d12-relink:
-    if: github.repository == 'MGYamada/Qleisli' && !inputs.measure_v033_companion
+    if: github.repository == 'MGYamada/Qleisli' && !inputs.trial_linux_pair
     strategy:
       fail-fast: false
       matrix:
@@ -53,24 +53,14 @@ jobs:
           workflow-commit: ${{ inputs.source_commit }}
           v033-tree: ${{ inputs.source_tree }}
 
-  companion-inputs:
-    name: Measure qlirgo (${{ matrix.host.target }}, native build ${{ matrix.round }})
+  fixture:
     if: >-
       github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' &&
-      github.ref == 'refs/heads/ci/033-companion-inputs-27f99702' && inputs.measure_v033_companion
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        host:
-          - {label: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
-          - {label: macos-15, target: aarch64-apple-darwin}
-          - {label: macos-15-intel, target: x86_64-apple-darwin}
-        round: [1, 2]
-    runs-on: ${{ matrix.host.label }}
-    timeout-minutes: 40
+      github.ref == 'refs/heads/ci/033-linux-pair-27f99702' && inputs.trial_linux_pair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      pin: ${{ steps.seed.outputs.pin }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,65 +79,97 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
           test -z "$(git status --porcelain)"
-          work="$HOME/.qleisli-v033-source-measurement"
-          mkdir -m 700 "$work"
-          echo "MEASURE=$work" >> "$GITHUB_ENV"
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 27f99702dfaba6e9940f1823e1e86dd0d363db47
-          persist-credentials: false
-          path: product
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: MGYamada/qlirgo
-          ref: d1ab741303eaa1f6543c6c62ae9fb942b30958e0
-          persist-credentials: false
-          path: companion
-      - name: Acquire the approved support ZIP from the main push
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/ci/033-linux-pair-27f99702
+      - name: Test and generate one public fixture with an ephemeral signing key
+        id: seed
         run: |
           set -euo pipefail
-          cd "$MEASURE"
-          api=repos/MGYamada/Qleisli/actions
-          sha=27f99702dfaba6e9940f1823e1e86dd0d363db47
-          zip=c8e808e8309da7bb4f5a95d4c4ae2ff8bac86430ceec403053b941f822ae2ed0
-          gh api "$api/runs/49691061216" | jq -e --arg sha "$sha" '
-            .id == 49691061216 and .head_sha == $sha and .head_branch == "main" and
-            .repository.full_name == "MGYamada/Qleisli" and .event == "push" and
-            .path == ".github/workflows/ci.yml" and .run_attempt == 1 and
-            .status == "completed" and .conclusion == "success"' >/dev/null
-          gh api "$api/artifacts/16951922914" | jq -e --arg sha "$sha" --arg digest "sha256:$zip" '
-            .id == 16951922914 and .workflow_run.id == 49691061216 and .workflow_run.head_sha == $sha and
-            .name == ("maintained-support-" + $sha + "-1") and .expired == false and
-            .size_in_bytes == 1307021 and .digest == $digest' >/dev/null
-          gh api "$api/artifacts/16951922914/zip" > support.zip
-          echo "$zip  support.zip" | shasum -a 256 --check
-
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: '1.99.1'
-      - name: Verify both sources and measure four unmodified executables
-        env:
-          TARGET: ${{ matrix.host.target }}
-          BUILD_NUMBER: ${{ matrix.round }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git -C product ls-files -z -- scripts | while IFS= read -r -d '' item; do
-            cmp "$item" "product/$item"
-          done
-          python3 -B scripts/test_measure_v033_companion.py
-          python3 -I -B scripts/measure_v033_companion.py --product product --companion companion \
-            --rust-bin "$(dirname "$(rustup which --toolchain 1.99.1 cargo)")" \
-            --work "$MEASURE" --target "$TARGET"
-          test -s "$MEASURE/measurement.json"
-          cp "$MEASURE/measurement.json" "$RUNNER_TEMP/measurement.json"
-      - name: Retain only the measurement
+          python3 -B scripts/test_v033_linux_pair.py
+          python3 -I -B scripts/v033_pair_fixture.py "$RUNNER_TEMP/seed.json" >> "$GITHUB_OUTPUT"
+      - name: Retain only the test inputs and public verification material
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: source-tools-${{ matrix.host.target }}-${{ matrix.round }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/measurement.json
+          name: test-input-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/seed.json
           if-no-files-found: error
+
+  first-use:
+    needs: fixture
+    if: >-
+      github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' &&
+      github.ref == 'refs/heads/ci/033-linux-pair-27f99702' && inputs.trial_linux_pair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pass: [online, fresh_offline]
+    name: Test first use (${{ matrix.pass }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Bind the controller before reading product inputs
+        env:
+          EXPECTED_COMMIT: ${{ inputs.source_commit }}
+          EXPECTED_TREE: ${{ inputs.source_tree }}
+          WORKFLOW_COMMIT: ${{ github.workflow_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
+          test "$WORKFLOW_COMMIT" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain)"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/ci/033-linux-pair-27f99702
+      - name: Run a separate source and package trial
+        uses: ./.github/actions/v033-linux-pair
+        with:
+          mode: ${{ matrix.pass }}
+          pin: ${{ needs.fixture.outputs.pin }}
+          github-token: ${{ github.token }}
+
+  replay:
+    needs: [fixture, first-use]
+    if: >-
+      github.repository == 'MGYamada/Qleisli' && github.actor == 'MGYamada' &&
+      github.ref == 'refs/heads/ci/033-linux-pair-27f99702' && inputs.trial_linux_pair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    name: Replay in another clean Ubuntu environment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Bind the controller before reading product inputs
+        env:
+          EXPECTED_COMMIT: ${{ inputs.source_commit }}
+          EXPECTED_TREE: ${{ inputs.source_tree }}
+          WORKFLOW_COMMIT: ${{ github.workflow_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
+          test "$WORKFLOW_COMMIT" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain)"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/ci/033-linux-pair-27f99702
+      - name: Run a separate source and package trial
+        uses: ./.github/actions/v033-linux-pair
+        with:
+          mode: replay
+          pin: ${{ needs.fixture.outputs.pin }}
+          github-token: ${{ github.token }}

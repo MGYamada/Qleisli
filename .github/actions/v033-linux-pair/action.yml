@@ -1,0 +1,139 @@
+name: Trial of the GNU source companion
+description: Exercise one Linux pass with disposable trust. Keep only test metadata.
+inputs:
+  mode:
+    required: true
+    description: One trial pass
+  pin:
+    required: true
+    description: Exact fixture packet digest
+  github-token:
+    required: true
+    description: Read-only access to earlier workflow artifacts
+runs:
+  using: composite
+  steps:
+    - name: Reserve an empty private work directory
+      shell: bash
+      run: |
+        set -euo pipefail
+        work="$HOME/.qleisli-v033-source-measurement"
+        mkdir -m 700 "$work"
+        echo "MEASURE=$work" >> "$GITHUB_ENV"
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: 27f99702dfaba6e9940f1823e1e86dd0d363db47
+        persist-credentials: false
+        path: product
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: MGYamada/qlirgo
+        ref: d1ab741303eaa1f6543c6c62ae9fb942b30958e0
+        persist-credentials: false
+        path: companion
+    - name: Verify and download the two exact selected ZIPs
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$MEASURE"
+        api=repos/MGYamada/Qleisli/actions
+        sha=27f99702dfaba6e9940f1823e1e86dd0d363db47
+        zip=c8e808e8309da7bb4f5a95d4c4ae2ff8bac86430ceec403053b941f822ae2ed0
+        gh api "$api/runs/49691061216" | jq -e --arg sha "$sha" '
+          .id == 49691061216 and .head_sha == $sha and .head_branch == "main" and
+          .repository.full_name == "MGYamada/Qleisli" and .event == "push" and
+          .path == ".github/workflows/ci.yml" and .run_attempt == 1 and
+          .status == "completed" and .conclusion == "success"' >/dev/null
+        gh api "$api/artifacts/16951922914" | jq -e --arg sha "$sha" --arg digest "sha256:$zip" '
+          .id == 16951922914 and .workflow_run.id == 49691061216 and .workflow_run.head_sha == $sha and
+          .name == ("maintained-support-" + $sha + "-1") and .expired == false and
+          .size_in_bytes == 1307021 and .digest == $digest' >/dev/null
+        gh api "$api/artifacts/16951922914/zip" > support.zip
+        echo "$zip  support.zip" | sha256sum --check --strict
+        repo=repos/MGYamada/Qleisli/actions
+        sha=27f99702dfaba6e9940f1823e1e86dd0d363db47
+        zip=0fa637b7e7079eb9895b07112d6d25a32232ae8e8ce2aa723b5edb9e2cade5dc
+        gh api "$repo/runs/49691159285" | jq -e --arg sha "$sha" '
+          .id == 49691159285 and .head_sha == $sha and .head_branch == "main" and
+          .repository.full_name == "MGYamada/Qleisli" and .event == "workflow_dispatch" and
+          .path == ".github/workflows/unsigned-package-linux.yml" and
+          .run_attempt == 1 and .status == "completed" and .conclusion == "success"' >/dev/null
+        gh api "$repo/artifacts/16952838396" | jq -e --arg sha "$sha" --arg digest "sha256:$zip" '
+          .id == 16952838396 and .workflow_run.id == 49691159285 and .workflow_run.head_sha == $sha and
+          .name == ("development-linux-pair-" + $sha + "-1") and .expired == false and
+          .size_in_bytes == 43429367 and .digest == $digest' >/dev/null
+        gh api "$repo/artifacts/16952838396/zip" > archive.zip
+        echo "$zip  archive.zip" | sha256sum --check --strict
+
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: '1.99.1'
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: test-input-${{ github.run_id }}-1
+        path: ${{ env.MEASURE }}/input
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      if: inputs.mode == 'replay'
+      with:
+        name: test-linux-online-${{ github.run_id }}-1
+        path: ${{ env.MEASURE }}/incoming/online
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      if: inputs.mode == 'replay'
+      with:
+        name: test-linux-fresh_offline-${{ github.run_id }}-1
+        path: ${{ env.MEASURE }}/incoming/fresh_offline
+
+    - name: Build the stock companion without first use and authenticate the fixture
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        INPUT_PIN: ${{ inputs.pin }}
+      run: |
+        set -euo pipefail
+        git -C product ls-files -z -- scripts | while IFS= read -r -d '' item; do
+          cmp "$item" "product/$item"
+        done
+        if ! command -v strace >/dev/null; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends strace
+        fi
+        python3 -B scripts/test_v033_linux_pair.py
+        python3 -I -B scripts/rehearse_v033_linux_pair.py prepare --work "$MEASURE" \
+          --case "$MODE" --run "$GITHUB_RUN_ID" --controller "$GITHUB_SHA" --image "$ImageVersion" \
+          --pin "$INPUT_PIN" --product product --companion companion \
+          --rust-bin "$(dirname "$(rustup which --toolchain 1.99.1 cargo)")"
+
+    - name: Install outside the checkout, trace native first use and exercise refusals
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        INPUT_PIN: ${{ inputs.pin }}
+      run: |
+        set -euo pipefail
+        cd "$MEASURE"
+        cmd=(/usr/bin/env -i "HOME=$MEASURE/home" "TMPDIR=$MEASURE/tmp" LC_ALL=C PATH=/usr/bin:/bin
+          /usr/bin/python3 -I -B "$GITHUB_WORKSPACE/scripts/rehearse_v033_linux_pair.py" trial
+          --work "$MEASURE" --case "$MODE" --pin "$INPUT_PIN" --run "$GITHUB_RUN_ID"
+          --controller "$GITHUB_SHA" --image "$ImageVersion")
+        case "$MODE" in
+          online) "${cmd[@]}" ;;
+          fresh_offline|replay)
+            original=$(readlink /proc/self/ns/net)
+            sudo --non-interactive unshare --net -- setpriv \
+              --reuid "$(id -u)" --regid "$(id -g)" --init-groups --no-new-privs -- \
+              "${cmd[@]}" --online-netns "$original" ;;
+          *) exit 2 ;;
+        esac
+        test -s observation/result.json
+        test -z "$(git -C "$GITHUB_WORKSPACE/product" status --porcelain)"
+        test -z "$(git -C "$GITHUB_WORKSPACE/companion" status --porcelain)"
+
+    - name: Retain only the test observation
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: test-linux-${{ inputs.mode }}-${{ github.run_id }}-1
+        path: ${{ env.MEASURE }}/observation/result.json
+        if-no-files-found: error
