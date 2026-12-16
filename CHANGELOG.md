@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add experimental Rust `interop::export_llq` and CLI `interop emit-llq`
+  for checked, closed finite QIRF with ordered terminal readout. Emit
+  LLVQM IR 1 directly, including the basis isometry in `examples/bell`.
+  Target lowering and verification of the emitted bytes remain separate
+  (#1116).
+
 - Check both v0.3.3 unsigned macOS packages against the reviewed release
   criteria before distribution signing. Verify the selected version through
   installation and encrypted retention. Preserve v0.3.2 selections (#497, #858).

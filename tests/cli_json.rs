@@ -884,6 +884,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
             concat!(
                 "  qleisli interop <check|run|sample|emit-ir|emit-qasm|emit-qir> <source> --input=qli [--expect-edition=2026] [--shots=N --seed=S] [--lean-kernel=PATH]\n",
                 "  qleisli interop emit-qasm <source> --input=qli --resources [--expect-edition=2026] [--lean-kernel=PATH]\n",
+                "  qleisli interop emit-llq <file|-> --input=qirf --edition=2026 [--output=PATH] [--lean-kernel=PATH]\n",
                 "  interop always returns JSON; qli input takes a project directory.\n",
                 "  --paradigm=R_3|R_infty selects interop coefficients (default: R_infty).\n",
                 "  Raw qirf/qasm interop requires --edition=2026; source projects select it in Qlirgo.toml.\n",

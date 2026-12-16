@@ -1,10 +1,11 @@
-//! Bounded, untrusted OpenQASM 3 / QIR adapters for closed terminal circuits.
+//! Bounded, untrusted OpenQASM 3, QIR and LLVQM adapters for closed terminal circuits.
 //!
 //! See the fixed interoperability contract for the accepted subset, QIS and limits. Imported
 //! ownership is independently verified; translation correctness is not proved
 //! by that check. Export never transfers Qleisli evidence to an external tool.
 
 mod export;
+mod llq;
 mod openqasm;
 mod placement;
 mod profile;
@@ -14,6 +15,7 @@ use crate::AcceptedProgram;
 use crate::frontend::ast::Span;
 use std::fmt;
 
+pub use llq::export_llq;
 pub use openqasm::{import_openqasm3, import_openqasm3_with_kernel};
 
 /// Maximum UTF-8 source size accepted by the initial OpenQASM adapter.

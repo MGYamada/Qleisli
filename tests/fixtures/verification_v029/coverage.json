@@ -111,7 +111,7 @@
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "surface_sha256": "11214824fa8f046e0840f0c536dad80d7a8de0ccb34ae25c0c751b4b4b166003"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"e1ef2e46494a2c1db6ec35b24d8c28614113a45db6b3d3e8b44f3e61c59bba8a"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"fc2cbf39064330a4946184051aa9f1fd955ce317a1bf945ddaece955f206c42a"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"c7ab3935ff347bda72593b70b2b874917edc94151260604fb11ec759bb9027f2"},
     {
       "id": "execution",
@@ -671,7 +671,9 @@
         "CLI interop check/run/sample/emit-ir/emit-qasm/emit-qir --lean-kernel=PATH",
         "Python Client(edition=\"2026\",lean_kernel=PATH), Program methods and python -m qleisli --lean-kernel=PATH",
         "interop::import_openqasm3_with_kernel",
-        "interop::export_openqasm3_with_resources"
+        "interop::export_openqasm3_with_resources",
+        "interop::export_llq",
+        "CLI interop emit-llq --input=qirf --edition=2026 [--output=PATH] [--lean-kernel=PATH]"
       ],
       "status": "mixed-boundary",
       "blocker": "S05 full-profile proof/review and source/export/runtime preservation remain open. Published 0.2.9 validation and current unpublished development are recorded separately.",
@@ -682,7 +684,7 @@
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "paths": ["foreign-export","openqasm-placement","ordinary-acceptance"],
-      "surface_sha256": "9f4e586be82b37ee6e01b038c142e0c4dc687a159120cc886b02fb8de87acc48"
+      "surface_sha256": "458f7eac089365e3113860a5c9921e67cdf3acc44dae56522958f56fbf994b0d"
     },
     {
       "id": "native-components",
@@ -1573,7 +1575,8 @@
       "native_modes": [],
       "source_bindings": [
         {"path":"src/interop/mod.rs","markers":["pub fn export_openqasm3(program: &AcceptedProgram)","pub fn export_qir_base(program: &AcceptedProgram)","program.circuit_specialization_origin(operation, steps)"]},
-        {"path":"src/interop/profile.rs","markers":["pub(super) fn extract(","ExpansionBudget::for_program(program)","super::export::steps(","&mut expansion","let mut normalization_barriers = [false; MAX_GATES + 1];","| RawOp::LiftBasis { .. }","normalization_barriers[circuit.gates.len()] = true;","super::export::finish(&mut circuit, &mut expansion, &normalization_barriers)?;"]},
+        {"path":"src/interop/profile.rs","markers":["pub(super) fn extract(","ExpansionBudget::for_program(program)","super::export::steps(","&mut expansion","(Self::WithBitFanout, &[control], 2, [0, 3])","let mut normalization_barriers = [false; MAX_GATES + 1];","| RawOp::LiftBasis { .. }","normalization_barriers[circuit.gates.len()] = true;","super::export::finish(&mut circuit, &mut expansion, &normalization_barriers)?;"]},
+        {"path":"src/interop/llq.rs","markers":["pub fn export_llq(program: &AcceptedProgram)",".portable_artifact()","profile::extract_llq(program)?","for wire in circuit.measurements"]},
         {"path":"src/interop/export.rs","markers":["pub(super) fn steps(","contracts::Cursor::new(steps, wires.len(), expansion)?","step(circuit, scratch, &merged.step, wires)","positions: Some(merged.positions)","pub(super) fn finish(","let compaction = expansion.normalizations.terminal(circuit, barriers)?;","let phase_boundaries = fold_phases(circuit, &compaction.remap(barriers));","!barriers[*index] && next.wires == op.wires"]},
         {"path":"src/interop/export/contracts.rs","markers":["pub(in crate::interop) struct ExpansionBudget","fn reserve(","evidence.expanded_steps()","budget.reserve(steps)?","body: evidence.circuit().steps()","inverse: frame.inverse ^ *adjoint","crate::contract::invert_steps("]},
         {
@@ -1603,10 +1606,13 @@
           ]
         },
         {"path":"python/qleisli/__init__.py","markers":["def __init__(self, executable=None, *, edition,","edition: str","if selected != self.edition:","f\"--expect-edition={selected}\"","f\"--edition={selected}\"","edition=self.edition"]},
-        {"path":"src/bin/qleisli/interop.rs","markers":["\"--expect-edition=\"","project.edition()","expected_edition"]}
+        {"path":"src/bin/qleisli/interop.rs","markers":["\"--expect-edition=\"","project.edition()","expected_edition","interop::export_llq(program)","super::artifacts::write_new(path, text.as_bytes())"]}
       ],
       "tests": [
         {"path":"scripts/test_interop_native.py","test":"test_all_actions_formats_use_real_native_checker"},
+        {"path":"scripts/test_interop_native.py","test":"test_llq_file_and_stdin_use_the_checked_bell_artifact"},
+        {"path":"scripts/test_interop_native.py","test":"test_llq_rejection_leaves_no_artifact"},
+        {"path":"tests/interop.rs","test":"llq_uses_exact_named_gates_and_control_first_operands"},
         {"path":"tests/interop.rs","test":"ordinary_contract_export_preserves_t_phase_and_nested_adjoint"},
         {"path":"tests/interop.rs","test":"ordinary_contract_export_keeps_reference_axes_and_reordered_owners"},
         {"path":"tests/interop.rs","test":"controlled_ordinary_contract_export_returns_scratch_exactly"},
@@ -1632,7 +1638,7 @@
         {"path":"scripts/test_python_host.py","test":"test_edition_is_required_concrete_and_never_selected_by_process"},
         {"path":"scripts/test_python_host.py","test":"test_source_expectation_and_raw_selection_are_distinct_arguments"}
       ],
-      "entry_path": "interop::{export_openqasm3,export_qir_base}; corresponding CLI/Python exports",
+      "entry_path": "interop::{export_openqasm3,export_qir_base} with CLI and Python exports, plus interop::export_llq and CLI interop emit-llq for QIRF",
       "checked_artifact": "AcceptedProgram input; generated foreign text",
       "checker": "Host profile extraction and emission; upstream native acceptance concerns the input artifact",
       "proof_scope": "Existing round-trip and independent native tests provide bounded validation.",
