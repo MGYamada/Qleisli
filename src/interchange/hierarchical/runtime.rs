@@ -631,7 +631,7 @@ mod checker_path_tests {
     )]
     #[test]
     fn all_native_modes_retain_invoked_canonical_paths_after_alias_and_target_moves() {
-        use std::os::unix::fs::symlink;
+        use std::os::unix::fs::{MetadataExt, symlink};
         static SERIAL: AtomicU64 = AtomicU64::new(0);
         let original = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
         let directory = std::env::temp_dir().join(format!(
@@ -648,9 +648,10 @@ mod checker_path_tests {
         }
         let _cleanup = Cleanup(directory.clone());
         let other = directory.join("other-checker");
-        if std::fs::hard_link(&original, &other).is_err() {
-            std::fs::copy(&original, &other).unwrap();
-        }
+        // Keep the renamed test executable independent of concurrent launches
+        // of the original checker, including during macOS executable checks.
+        std::fs::copy(&original, &other).unwrap();
+        assert_eq!(std::fs::metadata(&other).unwrap().nlink(), 1);
         let other = std::fs::canonicalize(other).unwrap();
         let alias = directory.join("checker-alias");
         symlink(&original, &alias).unwrap();

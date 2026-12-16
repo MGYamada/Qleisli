@@ -315,7 +315,7 @@ mod tests {
         ignore = "native-kernel gate: requires QLEISLI_KERNEL"
     )]
     fn actual_invocation_paths_survive_selection_symlink_changes() {
-        use std::os::unix::fs::symlink;
+        use std::os::unix::fs::{MetadataExt, symlink};
         use std::sync::atomic::{AtomicU64, Ordering};
         static SERIAL: AtomicU64 = AtomicU64::new(0);
         let selected = std::env::var_os("QLEISLI_KERNEL").unwrap();
@@ -335,10 +335,12 @@ mod tests {
         let _cleanup = Cleanup(directory.clone());
         let a = directory.join("checker-a");
         let b = directory.join("checker-b");
+        // A parallel test can launch the original checker at the same time.
+        // Give each selection its own inode: macOS refused concurrent launches
+        // under different hard-link names for the same executable.
         for path in [&a, &b] {
-            if std::fs::hard_link(&selected, path).is_err() {
-                std::fs::copy(&selected, path).unwrap();
-            }
+            std::fs::copy(&selected, path).unwrap();
+            assert_eq!(std::fs::metadata(path).unwrap().nlink(), 1);
         }
         let a = std::fs::canonicalize(a).unwrap();
         let b = std::fs::canonicalize(b).unwrap();
