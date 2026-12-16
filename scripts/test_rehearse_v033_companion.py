@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from check_distribution import DistributionError, File, digest
+import intel_package_handoff as handoff
 import rehearse_v033_companion as trial
 
 
@@ -249,6 +250,90 @@ class OfflineCompanion(unittest.TestCase):
         self.assertNotIn("RUSTFLAGS", env)
         self.assertNotIn("other", env["PATH"])
         self.assertEqual(env["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "musl-gcc")
+
+
+class IntelPackageTransfer(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.original = self.root / "builder"
+        for name in handoff.REQUIRED:
+            path = self.original / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(("original " + name).encode())
+        self.args = Namespace(commit="a" * 40, run_id="13", attempt="2", mode="stage",
+                              archive=self.root / "input.zip", work=self.root / "staged")
+        self.args.sha256 = handoff.pack(self.original, self.args.archive)
+
+    def stub_stage(self, archive, selection, destination):
+        self.assertEqual(archive, self.args.archive)
+        self.assertEqual(selection, dict(source_commit="a" * 40, target="x86_64-apple-darwin",
+                                        run_id="13", attempt="2",
+                                        artifact=dict(size=archive.stat().st_size, sha256=self.args.sha256)))
+        destination.mkdir()
+        (destination / "legacy-checker").write_bytes(b"pinned")
+
+    def test_transfer_checks_all_bytes_again_after_companion_replay(self):
+        with patch.object(handoff, "stage_input", side_effect=self.stub_stage) as stage:
+            handoff.transfer(self.args)
+            stage.assert_called_once()
+        for name in handoff.REQUIRED:
+            self.assertEqual((self.args.work / name).read_bytes(), (self.original / name).read_bytes())
+        self.args.mode = "verify"
+        handoff.transfer(self.args)
+        for name in (handoff.PACKAGE, handoff.CONTROL, "evidence/book-qft/report.json", "gmp-install/lib/libgmp.a"):
+            path = self.args.work / name
+            original = path.read_bytes()
+            path.write_bytes(b"X" * len(original))
+            with self.assertRaisesRegex(ValueError, "different package"):
+                handoff.transfer(self.args)
+            path.write_bytes(original)
+
+    def test_mixed_transfer_refused_before_expansion(self):
+        with patch.object(handoff, "stage_input") as stage:
+            for field, bad in (("sha256", "b" * 64), ("run_id", "13.1"), ("attempt", "0"), ("commit", "main")):
+                with patch.object(self.args, field, bad), self.assertRaises(ValueError):
+                    handoff.transfer(self.args)
+            stage.assert_not_called()
+        with patch("stage_github_macos_signing_input.source_product", return_value=("0.3.3", "a" * 40)):
+            with self.assertRaisesRegex(ValueError, "archive run context"):
+                handoff.transfer(self.args)
+        self.assertFalse((self.args.work / "evidence").exists())
+
+    def test_transfer_inventory_is_bounded_and_preserves_every_control(self):
+        items = [(p, 10) for p in handoff.REQUIRED]
+        for bad in (items[:-1], items + items[:1], items + [("evidence/a", handoff.MAX_COMPONENT + 1)],
+                    items + [("../other", 1)], items + [("evidence/../other", 1)],
+                    items + [("evidence/source-companion/receipt.json", 1)], items + [("/tmp/pkg", 1)]):
+            with self.assertRaises(ValueError):
+                handoff.check_entries(bad)
+        original = self.original / handoff.PACKAGE
+        original.rename(self.root / "other")
+        original.symlink_to(self.root / "other")
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            handoff.pack(self.original, self.root / "second.zip")
+
+    def test_only_completion_can_emit_the_intel_rehearsal_artifact(self):
+        root = Path(__file__).resolve().parents[1] / ".github"
+        action = (root / "actions/unsigned-package-rehearsal/action.yml").read_text()
+        self.assertEqual(action.count("if: inputs.intel-handoff != 'true'"), 2)
+        workflow = (root / "workflows/unsigned-package-macos-intel.yml").read_text()
+        build, completion = workflow.split("\n  paired-package-rehearsal:")
+        completion = completion.split("\n  d12-relink:")[0]
+        self.assertIn("intel-handoff: 'true'", build)
+        self.assertNotIn("development-macos-pair", build)
+        self.assertIn("needs: build-intel-package", completion)
+        for job in (build, completion):
+            self.assertIn("runs-on: macos-15-intel", job)
+            self.assertIn("intermediate-intel-${{ github.run_id }}-${{ github.run_attempt }}", job)
+            self.assertIn("timeout-minutes: 90", job)
+            self.assertNotIn("secrets.", job)
+        order = ("needs.build-intel-package.outputs.sha256", "actions/download-artifact@",
+                 "scripts/intel_package_handoff.py stage", "scripts/rehearse_v033_companion.py",
+                 '--payload "$work/expanded/payload"', 'test -s "$work/evidence/source-companion/receipt.json"',
+                 "scripts/intel_package_handoff.py verify", "development-macos-pair-x86_64-apple-darwin-")
+        self.assertEqual(sorted(order, key=completion.index), list(order))
 
 
 if __name__ == "__main__":

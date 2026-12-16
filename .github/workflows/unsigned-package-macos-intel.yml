@@ -16,11 +16,13 @@ permissions:
   contents: read
 
 jobs:
-  paired-package-rehearsal:
+  build-intel-package:
     if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
-    name: Rehearse unsigned package (x86_64-apple-darwin)
+    name: Build and test the Intel component and GMP
     runs-on: macos-15-intel
     timeout-minutes: 90
+    outputs:
+      sha256: ${{ steps.transfer.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +32,88 @@ jobs:
         with:
           target: x86_64-apple-darwin
           source-commit: ${{ inputs.source_commit }}
+          intel-handoff: 'true'
+      - name: Bind the unsigned component and its original evidence
+        id: transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest="$(python3 scripts/intel_package_handoff.py pack \
+            --work "$QLEISLI_REHEARSAL" --archive "$RUNNER_TEMP/intel-input.zip")"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+      - name: Transfer inputs to the native companion job only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: intermediate-intel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-input.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  paired-package-rehearsal:
+    if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
+    name: Rehearse unsigned package (x86_64-apple-darwin)
+    needs: build-intel-package
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      EXPECTED_COMMIT: ${{ inputs.source_commit }}
+      INPUT_SHA256: ${{ needs.build-intel-package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: intermediate-intel-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-transfer
+      - name: Expand the verified package and exercise the pinned companion offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+          test "$EXPECTED_COMMIT" = "$GITHUB_WORKFLOW_SHA"
+          test "$EXPECTED_COMMIT" = "$(git rev-parse HEAD)"
+          test -z "$(git status --porcelain)"
+          work="$RUNNER_TEMP/intel-rehearsal"
+          transfer=(--archive "$RUNNER_TEMP/intel-transfer/intel-input.zip" --sha256 "$INPUT_SHA256"
+            --work "$work" --commit "$EXPECTED_COMMIT" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT")
+          python3 scripts/intel_package_handoff.py stage "${transfer[@]}"
+          receipt="$work/evidence/rehearsal.json"
+          control="$work/expanded/legacy-checker"
+          python3 -I -B scripts/rehearse_v033_companion.py \
+            --root "$GITHUB_WORKSPACE" --commit "$EXPECTED_COMMIT" --target x86_64-apple-darwin \
+            --pair "$work/evidence/paired-native-build.json" --payload "$work/expanded/payload" \
+            --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \
+            --kernel-sha256 "$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")" \
+            --legacy-kernel "$control" --legacy-kernel-sha256 "$(shasum -a 256 "$control" | cut -d ' ' -f1)" \
+            --rust-bin "$(dirname "$(rustup which --toolchain 1.99.1 cargo)")" \
+            --work "$work/source-companion" --evidence "$work/evidence/source-companion"
+          test -s "$work/evidence/source-companion/receipt.json"
+          python3 scripts/intel_package_handoff.py verify "${transfer[@]}"
+          test -z "$(git status --porcelain)"
+      - name: Retain the verified package and evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-macos-pair-x86_64-apple-darwin-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/intel-rehearsal/evidence/
+            ${{ runner.temp }}/intel-rehearsal/output/
+            ${{ runner.temp }}/intel-rehearsal/gmp-install/include/gmp.h
+            ${{ runner.temp }}/intel-rehearsal/gmp-install/lib/libgmp.a
+          if-no-files-found: error
+      - name: Keep failure diagnostics separate
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-intel-companion-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-rehearsal/evidence/source-companion/
+          if-no-files-found: ignore
 
   d12-relink:
     if: github.repository == 'MGYamada/Qleisli' && inputs.d12_relink
