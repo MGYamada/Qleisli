@@ -6,7 +6,8 @@ standard library, and runs the reference simulator. The native
 `qleisli-kernel` verifies each program before execution.
 
 See the [latest stable release](https://github.com/MGYamada/Qleisli/releases/latest)
-and select its version below.
+and select its version below. For v0.3.3, use the
+[matched package for your host](#releases-after-v031).
 
 ## Install v0.3.0
 
@@ -176,14 +177,29 @@ the checker.
 Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and `cargo install qleisli`
-cannot select a release after v0.3.1. For v0.3.2, follow the
-[installation and verification guide in the release](https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md).
+cannot select a release after v0.3.1.
+
+For [v0.3.3](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3),
+follow the [v0.3.3 installation and verification guide](https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/INSTALL.md).
+Choose the signed installer for Apple Silicon or Intel on macOS 15,
+or the GNU archive for Ubuntu 24.04 on x86-64. Obtain the trusted
+selection and verification key independently. Keep the CLI, checker and
+notices together. Run the Bell example in the guide to check the installation.
+
+To reproduce v0.3.2, follow the
+[v0.3.2 installation guide](https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md).
+
 The [`qleisli-tooling` Rust library](https://crates.io/crates/qleisli-tooling)
 continues to be published on crates.io.
 
 qlirgo and qleisliup are separate products with their own routes. They
-publish their releases on crates.io, and Cargo installs them. To test an
-unreleased Qleisli checkout, build it from source as described in
+publish their releases on crates.io. For the matching tools, follow the
+[qlirgo v0.3.3 instructions](https://github.com/MGYamada/qlirgo/releases/tag/v0.3.3).
+A tracked Cargo installation needs authenticated records for the exact
+pair before checking a qrate. For the standalone developer bundle, select
+the matching checker as described in those instructions.
+
+To test an unreleased Qleisli checkout, build it from source as described in
 [Build from source](#build-from-source).
 
 ## Reproduce v0.3.0-beta
