@@ -214,6 +214,54 @@ def smoke_tools(args, directory, label, stdlib):
     return dict(tools=ids, logs=logs, source_sha256=file_digest(prefix / "first/src/lib.qli"))
 
 
+def verify_trial_log(log, target, route, source, installed):
+    """Check the pinned development harness's complete stage transcript."""
+    require(route in ("crates_io", "prebuilt"), "unknown trial route")
+    expected = [
+        f"{VERSION} {target} {stage} {selected} three passes reviewed, synthetic only sha256:{image}"
+        for stage, selected, image in (("candidate", "candidate", source),
+                                       ("public", "candidate", source), ("pair", route, installed))
+    ]
+    require(log.splitlines() == expected, "incomplete or mismatched verifier trial")
+
+
+def run_cli_trials(args, env, prebuilt):
+    """Use the selected qlirgo to collect evidence and the example only to review it."""
+    repo = args.work / "companion"
+    target = args.work / "target"
+    host = target / "debug"
+    installed = Path(env["HOME"]) / "tracked-trial"
+    installed.mkdir(mode=0o700)
+    subprocess.run(["cargo", "build", "--frozen", "--example", "review_pair_trial"],
+                   cwd=repo, env=env, check=True)
+    # Build a separate tracked installation without replacing the images
+    # captured before isolation. This exercises the route with local source.
+    subprocess.run(["cargo", "install", "--locked", "--offline", "--debug", "--bins", "--path", ".",
+                    "--target-dir", args.work / "tracked-target", "--root", installed],
+                   cwd=repo, env=env, check=True)
+    bundle = target / MUSL / "debug" if args.target == GNU else host
+    reports = {}
+    for route, triple, source, pair in (
+            ("crates_io", args.target, host, installed / "bin"),
+            ("prebuilt", prebuilt, bundle, bundle)):
+        reviewer = source / "examples/review_pair_trial"
+        inputs = dict(source_tools=tool_ids(source), pair_tools=tool_ids(pair),
+                      reviewer_sha256=file_digest(reviewer))
+        command = [sys.executable, "-B", "scripts/rehearse_qualification_trial.py",
+                   "--bin-dir", source, "--target", triple, "--route", route]
+        if route == "crates_io":
+            command.extend(["--registry-bin", pair])
+        path = args.evidence / f"trial-{route}.log"
+        with path.open("xb") as log:
+            subprocess.run(command, cwd=repo, env=env, stdout=log, check=True)
+        verify_trial_log(path.read_text(), triple, route, inputs["source_tools"]["qlirgo"],
+                         inputs["pair_tools"]["qlirgo"])
+        require(inputs["source_tools"] == tool_ids(source) and inputs["pair_tools"] == tool_ids(pair)
+                and inputs["reviewer_sha256"] == file_digest(reviewer), "trial executable changed")
+        reports[route] = dict(target=triple, log_sha256=file_digest(path), **inputs)
+    return reports
+
+
 def run_probes(args, env, stdlib):
     directory = args.work / "companion"
     env = env | dict(QLIRGO_QUALIFICATION_TEST_PAIRED_PREFIX=str(args.payload),
@@ -221,7 +269,7 @@ def run_probes(args, env, stdlib):
     prebuilt = args.target
     if args.target == GNU:
         prebuilt = MUSL
-        subprocess.run(["cargo", "build", "--frozen", "--bins", "--target", MUSL],
+        subprocess.run(["cargo", "build", "--frozen", "--bins", "--example", "review_pair_trial", "--target", MUSL],
                        cwd=directory, env=env, check=True)
     logs = {}
     for name in PROBES:
@@ -238,7 +286,8 @@ def run_probes(args, env, stdlib):
     direct = {args.target: smoke_tools(args, args.work / "target/debug", "host-cli", stdlib)}
     if args.target == GNU:
         direct[MUSL] = smoke_tools(args, binaries / "debug", "musl-cli", stdlib)
-    return dict(prebuilt_target=prebuilt, source_cli=direct, probes=logs)
+    return dict(prebuilt_target=prebuilt, source_cli=direct, probes=logs,
+                cli_trials=run_cli_trials(args, env, prebuilt))
 
 
 def rehearse(args, home):

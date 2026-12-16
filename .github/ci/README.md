@@ -105,6 +105,15 @@ selects the development checker explicitly. Retain
 use fixture authorities and locally built tools. They cannot issue
 the official candidate, public or registry pair records.
 
+The isolated probes also run `qualification-trial` in the selected
+qlirgo executable. Use a fresh tracked installation from the linked
+source for the Cargo route and the native bundle target for the prebuilt
+route. The separate reviewer checks online, fresh-offline and replay
+observations for each simulated stage. Require all three stage results
+in order with the observed executable digests. These are synthetic pass
+roles on one network-isolated host. Actual distribution requires
+separate environments, authenticated acquisitions and independent review.
+
 ### D12 recipient relinking
 
 For v0.3.3, run the [three-host exercise](../workflows/v033-relink-rehearsal.yml)
