@@ -118,6 +118,35 @@ class Fixture(unittest.TestCase):
             with self.assertRaises(ValueError):
                 flow.timed([bad])
 
+    def test_exiting_tracee(self):
+        from unittest.mock import patch
+        exe = Path("/selected/qlirgo")
+        proc = Path("/proc/127")
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            self.assertTrue(flow.exited(p))
+            for state in ["X", "Z", "S", "R", "D", "T"]:
+                (p / "stat").write_text("127 (qlirgo) Z) " + state + " 123")
+                self.assertEqual(flow.exited(p), state in ("X", "Z"))
+        for state in ("Z", "S"):
+            def denied(path):
+                if path == proc / "exe":
+                    return str(exe)
+                self.assertEqual(path, proc / "fd/3")
+                raise PermissionError()
+            with patch.object(Path, "read_text", lambda p: "127" if p.name == "children" else "127 (qlirgo) " + state), \
+                    patch.object(Path, "iterdir", lambda p: [p / f"{n}" for n in range(4)]), \
+                    patch.object(flow.os, "readlink", denied):
+                held = {}
+                if state == "Z":
+                    flow.sample(124, exe, held, None)
+                else:
+                    with self.assertRaises(PermissionError):
+                        flow.sample(124, exe, held, None)
+                self.assertEqual(held, {})
+                with self.assertRaises(ValueError):
+                    flow.match_sealed([], [], exe, {}, True)
+
     def test_receipt_references(self):
         snap, rev = self.obj["snapshot"], self.obj["revocations"]
         for case in flow.CASES:

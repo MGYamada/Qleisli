@@ -175,6 +175,20 @@ SLOT = re.compile(r"^/proc/[1-9]\d*/fd/[1-9]\d*$")
 SNAPSHOT = "/memfd:qlirgo-tool (deleted)"
 
 
+def exited(proc):
+    # The kernel can revoke access to /proc/<pid>/fd before removing the PID.
+    # A live process with inaccessible observations remains an error.
+    for _ in range(5):
+        try:
+            row = (proc / "stat").read_text().rsplit(") ", 1)[-1]
+        except (FileNotFoundError, ProcessLookupError):
+            return True
+        if row.split()[0] in ("X", "Z"):
+            return True
+        time.sleep(0.001)
+    return False
+
+
 def sample(tracer_pid, executable, held, stack):
     """Observe only direct, known qlirgo children of our tracer."""
     children = Path(f"/proc/{tracer_pid}/task/{tracer_pid}/children")
@@ -190,7 +204,13 @@ def sample(tracer_pid, executable, held, stack):
             names = list((proc / "fd").iterdir())
         except (FileNotFoundError, ProcessLookupError):
             continue
+        except PermissionError:
+            if exited(proc):
+                continue
+            raise
         for slot in names:
+            if slot.name in {"0", "1", "2"}:
+                continue
             try:
                 if os.readlink(slot) != SNAPSHOT:
                     continue
@@ -215,6 +235,10 @@ def sample(tracer_pid, executable, held, stack):
                     window[1] = before
             except (FileNotFoundError, ProcessLookupError):
                 continue
+            except PermissionError:
+                if exited(proc):
+                    break
+                raise
 
 
 def observe(command, area, env, executable):
