@@ -184,11 +184,11 @@ qleisli emit-ir examples/bell --output=bell.qirf
 qleisli interop emit-llq bell.qirf --input=qirf --edition=2026 --output=bell.llq
 ```
 
-The second command checks the QIRF bytes with the native Lean verifier.
-It returns the circuit in JSON under `result.text`. The optional `--output`
-also writes those exact UTF-8 bytes to a new file. An existing destination
-is left untouched and the command reports an error. Use `-` as the input
-path to read QIRF from standard input.
+The second command checks the QIRF bytes with the native Lean verifier
+and returns the circuit in JSON under `result.text`. With `--output`, it
+also writes the same UTF-8 bytes to the specified path. If the file already
+exists, the command reports an error and leaves it untouched. Use `-` as
+the input path to read QIRF from standard input.
 
 ```text
 llq 1
