@@ -51,14 +51,52 @@ fn help_is_offline_and_usage_cannot_be_a_pass() {
             .output()
             .unwrap();
         assert!(help.status.success());
+        let usage = String::from_utf8(help.stdout).unwrap();
+        assert!(usage.contains(&format!("qleisli {command} <source-root>")));
+        assert_eq!(
+            usage.contains("--lean-kernel=PATH"),
+            !cfg!(feature = "packaged-kernel"),
+            "{usage}"
+        );
         let report = run_cli_report(
             Command::new(env!("CARGO_BIN_EXE_qleisli")).args([command, "--format=json"]),
             2,
         );
         assert!(report.contains("\"code\":\"usage\""));
+        assert_eq!(
+            report.contains("--lean-kernel=PATH"),
+            !cfg!(feature = "packaged-kernel"),
+            "{report}"
+        );
     }
     let invalid = profile(Path::new(FIRST), "flip", &["--nat=n=0", "--nat=n=3"], 2);
     assert!(invalid.contains("\"code\":\"usage\""));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn analysis_checker_override_respects_the_build() {
+    let kernel = std::env::var("QLEISLI_KERNEL").unwrap();
+    let paired = cfg!(feature = "packaged-kernel");
+    for command in ["test", "profile"] {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        cli.env_remove("QLEISLI_KERNEL")
+            .args([command, FIRST, "--format=json"])
+            .arg(format!("--lean-kernel={kernel}"));
+        if command == "profile" {
+            cli.arg("--entry=main::shared");
+        }
+        let report = run_cli_report(&mut cli, i32::from(paired));
+        if paired {
+            assert!(report.contains("\"code\":\"checker_error\""), "{report}");
+            assert!(report.contains("bundled Lean checker"), "{report}");
+        } else {
+            assert!(report.contains("\"outcome\":\"ok\""), "{report}");
+        }
+    }
 }
 
 #[test]
@@ -284,4 +322,56 @@ fn distribution_reference_and_suite_allowance_are_checked() {
         10
     );
     assert!(result.contains("\"outcome\":\"work_limit\""));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn probabilities_checks_the_named_transform_before_comparing_outcomes() {
+    let root = project("");
+    let reference = |weights: &str| {
+        root.write(
+            "tests/flip.qlt",
+            &format!(
+                "use qli::main::main; use qlt::sim::distribution;
+                 #[test] fn flipped() {{
+                     assert_close!(probabilities(main), distribution([{weights}], 1));
+                 }}"
+            ),
+        );
+    };
+    for (expression, bit) in [
+        ("flip(init0())", 1),
+        ("power(flip, 3)(init0())", 1),
+        ("power(flip, 2)(init0())", 0),
+        ("power(flip, 0)(x(init0()))", 1),
+        ("adjoint(flip)(init0())", 1),
+    ] {
+        root.write(
+            "main.qli",
+            &format!(
+                "unitary fn flip(q: Q<Bit>) -> Q<Bit> {{ x(q) }}
+                 pub observe fn main() -> Bit {{ measure_z({expression}) }}"
+            ),
+        );
+        let out = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .arg("run")
+                .arg(&root.0),
+            0,
+        );
+        assert_eq!(out, format!("{bit}: 1.000000000000e0\n"), "{expression}");
+        reference(if bit == 1 { "0, 1" } else { "1, 0" });
+        assert!(suite(&root.0, 0).contains("\"outcome\":\"passed\""));
+
+        reference(if bit == 1 { "1, 0" } else { "0, 1" });
+        let wrong = suite(&root.0, 1);
+        assert!(
+            wrong.contains("\"outcome\":\"mismatch\""),
+            "{expression}: {wrong}"
+        );
+        assert!(wrong.contains("\"bits\":\"0\""), "{wrong}");
+    }
 }

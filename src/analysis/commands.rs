@@ -44,14 +44,23 @@ impl Tool {
         }
     }
 
-    fn usage(self) -> &'static str {
+    fn usage(self) -> String {
+        let checker = if cfg!(feature = "packaged-kernel") {
+            ""
+        } else {
+            " [--lean-kernel=PATH]"
+        };
         match self {
-            Self::Test => {
-                "Usage: qlt <source-root> [--format=json] [--lean-kernel=PATH]\n       qleisli test <source-root> [options]\nRun exact permutation and numerical probability assertions under tests/**/*.qlt."
-            }
-            Self::Profile => {
-                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--format=json] [--lean-kernel=PATH]\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy."
-            }
+            Tool::Test => [
+                "Usage: qlt <source-root> [--format=json]",
+                checker,
+                "\n       qleisli test <source-root> [options]\nRun exact permutation and numerical probability assertions under tests/**/*.qlt.",
+            ].concat(),
+            Tool::Profile => [
+                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--format=json]",
+                checker,
+                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy.",
+            ].concat(),
         }
     }
 }
@@ -138,7 +147,7 @@ pub(super) fn identity(id: &SubjectIdentity) -> Value {
 }
 
 fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
-    let usage = || Failure("usage", tool.usage().to_owned());
+    let usage = || Failure("usage", tool.usage());
     let mut root = None;
     let mut checker = None;
     let mut entry = None;

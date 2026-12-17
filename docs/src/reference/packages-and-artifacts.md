@@ -156,7 +156,9 @@ The development build accepts `qleisli test ROOT` and
 [Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)
 provide `qlt ROOT` and `qcp ROOT --entry=MODULE::FUNCTION` with the same
 options. Choose a source directory with the ordinary edition manifest.
-Set `QLEISLI_KERNEL` to the matching native checker or use `--lean-kernel=PATH`.
+For source builds, set `QLEISLI_KERNEL` to the matching native checker or use
+`--lean-kernel=PATH`. Packaged builds use their bundled checker and reject
+`--lean-kernel` even when the path points to that checker.
 Help and version queries run offline. Append `--format=json` for a draft
 observation report. Exit 0 means a successful profile or all assertions passed,
 1 means an unsuccessful analysis, and 2 means invalid command arguments.
