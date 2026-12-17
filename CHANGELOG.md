@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Show `--lean-kernel` in `test` and `profile` usage only for builds
+  that accept a checker override (#1266).
+
+- Check named unary functions before evaluating direct powers and adjoints
+  in QLT `probabilities` assertions (#1267).
+
+- Show how to return an updated register from both branches when a runtime
+  `if` with an `excl` or `ctrl` argument lacks `else` (#1291).
+
 - Add experimental Rust `interop::export_llq` and CLI `interop emit-llq`
   for checked, closed finite QIRF with ordered terminal readout. Emit
   LLVQM IR 1 directly, including the basis isometry in `examples/bell`.

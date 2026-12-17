@@ -153,6 +153,83 @@ fn missing_else_points_at_its_if_including_static_nested_and_eof_cases() {
 }
 
 #[test]
+fn missing_else_shows_how_to_return_a_register_after_a_place_update() {
+    let example = "let reg = if s { x(excl reg[1]); reg } else { reg };";
+    for body in [
+        "x(excl reg[1]);",
+        "gate(ctrl data[0..2]);",
+        "cnot(ctrl flag, excl data[i]);",
+        "cnot(ctrl data[0], excl target);",
+        "let u = gate(excl reg[1]); ()",
+        "if t { x(excl reg[1]); reg } else { reg }",
+    ] {
+        let source = format!("// 日本語\r\nfn f()->Unit {{ if s {{ {body} }} }}");
+        let start = source.find("if s").unwrap();
+        refusal(&source, "parse", Span::new(start, start + 2), example);
+        let error = parse_module(&source).unwrap_err();
+        assert!(!error.message.contains("else { () }"), "{error}");
+    }
+    let root = SourceRoot::new("fn f()->Unit { if s { x(excl reg[1]); } }");
+    for json in [false, true] {
+        let message = check_refusal(&root, json);
+        assert!(message.contains(example), "{message}");
+    }
+}
+
+#[test]
+fn missing_else_only_uses_access_places_in_the_runtime_then_block() {
+    for body in [
+        "if s { /* x(excl reg[1]); */ () }",
+        "if s { f(excl, ctrl, excl(0), ctrl(1)); }",
+        "x(excl reg[1]); if s { () }",
+        "if check(ctrl reg[0]) { () }",
+        "if static 1 == 1 { x(excl reg[1]); }",
+        "if s { x(excl reg[0]); if t { () } }",
+    ] {
+        let source = format!("fn f()->Unit {{ {body} }}");
+        let error = parse_module(&source).unwrap_err();
+        assert!(error.message.contains("else { () }"), "{error}");
+        assert!(!error.message.contains("let reg = if"), "{error}");
+    }
+    for body in ["x(excl q);", "z(ctrl q);"] {
+        let source = format!("fn f()->Unit {{ if s {{ {body} }} }}");
+        let error = parse_module(&source).unwrap_err();
+        assert!(error.message.contains("let q = if s"), "{error}");
+        assert!(error.message.contains("else { () }"), "{error}");
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn suggested_register_update_preserves_the_measured_condition() {
+    let source = "use std::gate::x;
+        use std::structure::{consume_empty, empty};
+        observe fn main() -> (Bit, Bit) {
+            let reg = put_bit[2, 1](init0(), put_bit[1, 0](init0(), empty()));
+            let s = measure_z(h(init0()));
+            let reg = if s { x(excl reg[1]); reg } else { reg };
+            let (b, reg) = take_bit[2, 1](reg);
+            let (a, reg) = take_bit[1, 0](reg);
+            consume_empty(reg);
+            let _ = measure_z(a);
+            (s, measure_z(b))
+        }";
+    let root = SourceRoot::new(source);
+    let program = compile_project(&root.0).unwrap();
+    let outcomes = qleisli::sim::run_closed(&program, Default::default()).unwrap();
+    for a in [false, true] {
+        for b in [false, true] {
+            let p = outcomes.get(&vec![a, b]).copied().unwrap_or(0.0);
+            let expected = if a == b { 0.5 } else { 0.0 };
+            assert!((p - expected).abs() < 1e-12, "{outcomes:?}");
+        }
+    }
+}
+
+#[test]
 fn qualified_refusals_keep_the_original_target_and_retired_path_guidance() {
     // Preserve the first source's actual earlier import refusal separately.
     let start = QUALIFIED.find("init0").unwrap();

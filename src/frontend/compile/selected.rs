@@ -372,6 +372,26 @@ fn prepare_evidence_dependencies(
                 // the original provider body even without a named Meaning.
                 // The existing finite provider gate still checks its evidence.
                 check::ObligationKind::Provider { provider, .. } => pending.push(provider),
+                // Direct powers and adjoints of closed unary functions use
+                // target_meaning. Grouped and specialized calls check their
+                // instances separately, as does controlled application.
+                check::ObligationKind::RuntimeGroupProvider { provider } => {
+                    let check::plans::EvidenceSubject::Call {
+                        requested: Access::Apply | Access::Adjoint,
+                        ..
+                    } = obligation.plan.subject
+                    else {
+                        continue;
+                    };
+                    let iface = compiler.source.interface(provider);
+                    if iface.statics.is_empty()
+                        && iface.params.len() == 1
+                        && iface.params[0].is_quantum_owner()
+                        && iface.result.is_quantum_owner()
+                    {
+                        pending.push(provider);
+                    }
+                }
                 _ => {}
             }
         }

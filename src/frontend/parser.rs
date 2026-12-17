@@ -174,6 +174,45 @@ struct Parser<'a> {
     import_prefix: &'a mut ImportPrefixBudget,
 }
 
+fn access_marker(tokens: &[Token]) -> Option<QuantumAccess> {
+    match (&tokens.first()?.kind, &tokens.get(1)?.kind) {
+        (TokenKind::Ident(marker), TokenKind::Ident(_)) if marker == "excl" => {
+            Some(QuantumAccess::Excl)
+        }
+        (TokenKind::Ident(marker), TokenKind::Ident(_)) if marker == "ctrl" => {
+            Some(QuantumAccess::Ctrl)
+        }
+        _ => None,
+    }
+}
+
+const UNIT_HINT: &str = "`if` without `else` is unsupported; add an explicit `else` branch (for a Unit result, use `else { () }`)";
+const WHOLE_HINT: &str = "`if` without `else` is unsupported. Return the owner from both branches, \
+    for example `let q = if s { x(excl q); q } else { q };`. For a Unit result, \
+    end both blocks with `()`, including `else { () }`.";
+const REGISTER_HINT: &str = "`if` without `else` is unsupported. For an in-place update, \
+    return the whole register from both branches, for example \
+    `let reg = if s { x(excl reg[1]); reg } else { reg };`.";
+
+// Only inspect the already parsed runtime branch when the required else is missing.
+fn missing_else_hint(then_tokens: &[Token]) -> &'static str {
+    let mut hint = UNIT_HINT;
+    for tokens in then_tokens.windows(4) {
+        let (TokenKind::LParen | TokenKind::Comma) = tokens[0].kind else {
+            continue;
+        };
+        if access_marker(&tokens[1..]).is_none() {
+            continue;
+        }
+        match tokens[3].kind {
+            TokenKind::LBracket => return REGISTER_HINT,
+            TokenKind::Comma | TokenKind::RParen => hint = WHOLE_HINT,
+            _ => {}
+        }
+    }
+    hint
+}
+
 fn misplaced_yield(span: Span) -> ParseError {
     ParseError {
         message: "`yield` must be the final statement of a static fold body. Use the final expression to return a value from a nested block.".into(),
@@ -2186,7 +2225,7 @@ impl Parser<'_> {
         if self.consume(&TokenKind::Static).is_some() {
             let predicate = self.predicate()?;
             let then_branch = self.block()?;
-            self.required_else(if_token.span)?;
+            self.required_else(if_token.span, None)?;
             let else_branch = self.block()?;
             return Ok(Expr {
                 span: Span::new(if_token.span.start, else_branch.span.end),
@@ -2198,8 +2237,9 @@ impl Parser<'_> {
             });
         }
         let condition = self.expr_mode(false)?;
+        let then_start = self.pos;
         let then_branch = self.block()?;
-        self.required_else(if_token.span)?;
+        self.required_else(if_token.span, Some(then_start))?;
         let else_branch = self.block()?;
         let span = Span::new(if_token.span.start, else_branch.span.end);
         Ok(Expr {
@@ -2212,10 +2252,18 @@ impl Parser<'_> {
         })
     }
 
-    fn required_else(&mut self, if_span: Span) -> Result<(), ParseError> {
+    fn required_else(
+        &mut self,
+        if_span: Span,
+        runtime_then_start: Option<usize>,
+    ) -> Result<(), ParseError> {
         if self.consume(&TokenKind::Else).is_none() {
             return Err(ParseError {
-                message: "`if` without `else` is unsupported; add an explicit `else` branch (for a Unit result, use `else { () }`)".into(),
+                message: runtime_then_start
+                    .map_or(UNIT_HINT, |start| {
+                        missing_else_hint(&self.tokens[start..self.pos])
+                    })
+                    .into(),
                 span: if_span,
             });
         }
@@ -2560,18 +2608,7 @@ impl Parser<'_> {
     }
 
     fn peek_access_marker(&self) -> Option<QuantumAccess> {
-        match (
-            &self.current().kind,
-            self.tokens.get(self.pos + 1).map(|token| &token.kind),
-        ) {
-            (TokenKind::Ident(marker), Some(TokenKind::Ident(_))) if marker == "excl" => {
-                Some(QuantumAccess::Excl)
-            }
-            (TokenKind::Ident(marker), Some(TokenKind::Ident(_))) if marker == "ctrl" => {
-                Some(QuantumAccess::Ctrl)
-            }
-            _ => None,
-        }
+        access_marker(&self.tokens[self.pos..])
     }
 
     fn marked_call_arg(&mut self, mode: QuantumAccess) -> Result<AccessArgument, ParseError> {

@@ -863,6 +863,17 @@ observe fn main() -> Bit {
 }
 ```
 
+In a finite project, suppose `s` is a measured bit and `reg` owns a
+two-bit register. To flip its second bit only when `s` is one, return the
+whole register from both branches of the runtime `if`.
+
+```qli
+let reg = if s { x(excl reg[1]); reg } else { reg };
+```
+
+The first branch returns the updated register. The second returns it
+unchanged. The following statement can use `reg` in either case.
+
 ### Whole-owner coherent control
 
 A program marks a place with `ctrl` when the call uses that owner as a
