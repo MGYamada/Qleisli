@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3b25ecbe.js";
+            window.path_to_searchindex_js = "../searchindex-b9931bd0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -305,6 +305,29 @@ experimental test features and are not suitable for real quantum hardware.</p>
 <p>The command prints a JSON result. Its <code>text</code> field holds an OpenQASM 3
 program with a reset, an <code>h</code> gate and a measurement. <code>qleisli --help</code> lists
 every command and option.</p>
+<h3 id="export-a-qirf-file-to-llvqm"><a class="header" href="#export-a-qirf-file-to-llvqm">Export a QIRF file to LLVQM</a></h3>
+<p>The experimental Rust exporter reads finite QIRF and writes LLVQM IR 1
+directly. From a Qleisli checkout, try the Bell pair with two fresh paths.</p>
+<pre><code class="language-sh">qleisli emit-ir examples/bell --output=bell.qirf
+qleisli interop emit-llq bell.qirf --input=qirf --edition=2026 --output=bell.llq
+</code></pre>
+<p>The second command checks the QIRF bytes with the native Lean verifier
+and returns the circuit in JSON under <code>result.text</code>. With <code>--output</code>, it
+also writes the same UTF-8 bytes to the specified path. If the file already
+exists, the command reports an error and leaves it untouched. Use <code>-</code> as
+the input path to read QIRF from standard input.</p>
+<pre><code class="language-text">llq 1
+qubit q0
+qubit q1
+gate h q0
+gate cx q0 q1
+measure q0
+measure q1
+</code></pre>
+<p>With a separate <a href="https://github.com/llvqm/llvqm">LLVQM</a> installation,
+run <code>llvqm verify bell.llq</code> to check the file and <code>llvqm to-qasm bell.llq</code>
+to print OpenQASM. See the <a href="../reference/realization.html#experimental-llvqm-ir-1-export">export limits</a>
+before trying other circuits.</p>
 <h2 id="what-did-the-check-establish"><a class="header" href="#what-did-the-check-establish">What did the check establish?</a></h2>
 <p>You have seen the same few lines after every command.</p>
 <ul>
