@@ -174,6 +174,37 @@ The command prints a JSON result. Its `text` field holds an OpenQASM 3
 program with a reset, an `h` gate and a measurement. `qleisli --help` lists
 every command and option.
 
+### Export a QIRF file to LLVQM
+
+The experimental Rust exporter reads finite QIRF and writes LLVQM IR 1
+directly. From a Qleisli checkout, try the Bell pair with two fresh paths.
+
+```sh
+qleisli emit-ir examples/bell --output=bell.qirf
+qleisli interop emit-llq bell.qirf --input=qirf --edition=2026 --output=bell.llq
+```
+
+The second command checks the QIRF bytes with the native Lean verifier
+and returns the circuit in JSON under `result.text`. With `--output`, it
+also writes the same UTF-8 bytes to the specified path. If the file already
+exists, the command reports an error and leaves it untouched. Use `-` as
+the input path to read QIRF from standard input.
+
+```text
+llq 1
+qubit q0
+qubit q1
+gate h q0
+gate cx q0 q1
+measure q0
+measure q1
+```
+
+With a separate [LLVQM](https://github.com/llvqm/llvqm) installation,
+run `llvqm verify bell.llq` to check the file and `llvqm to-qasm bell.llq`
+to print OpenQASM. See the [export limits](../reference/realization.md#experimental-llvqm-ir-1-export)
+before trying other circuits.
+
 ## What did the check establish?
 
 You have seen the same few lines after every command.

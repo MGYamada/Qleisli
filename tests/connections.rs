@@ -102,6 +102,11 @@ fn malformed_options_are_usage_errors_before_reading_input() {
         vec!["run", "-", "--input=qasm", "--seed=0"],
         vec!["check", "-", "--input=qli"],
         vec!["check", "-", "--input=qasm", "--input=qasm"],
+        vec!["emit-llq", "-", "--input=qasm"],
+        vec!["emit-llq", "-", "--input=qirf", "--resources"],
+        vec!["emit-llq", "-", "--input=qirf", "--output="],
+        vec!["emit-llq", "-", "--input=qirf", "--output=a", "--output=b"],
+        vec!["emit-qir", "-", "--input=qirf", "--output=a"],
     ] {
         let result = call(&args, b"");
         assert_eq!(result.status.code(), Some(2), "{args:?}");

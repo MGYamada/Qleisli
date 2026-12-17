@@ -325,6 +325,53 @@ pub(super) fn extract_with_alignment(
     intervals: Option<&[crate::interchange::qmatch::WorkspaceInterval]>,
     failed_steps: &mut Option<std::ops::Range<usize>>,
 ) -> Result<(TerminalCircuit, super::placement::Alignment), InteropError> {
+    extract_inner(program, intervals, failed_steps, BasisLifts::Standard)
+}
+
+enum BasisLifts {
+    Standard,
+    WithBitFanout,
+}
+
+impl BasisLifts {
+    fn lower(
+        &self,
+        circuit: &mut TerminalCircuit,
+        wires: &[usize],
+        width: usize,
+        table: &[u16],
+    ) -> Result<Vec<usize>, InteropError> {
+        // Raw lifts have coefficient +1. Match both widths and the full table.
+        match (self, wires, width, table) {
+            (_, [], 1, [0]) => Ok(vec![circuit.allocate_zero()?]),
+            (Self::WithBitFanout, &[control], 2, [0, 3]) => {
+                // CX on |x⟩|0⟩ gives |xx⟩ on both basis columns.
+                let target = circuit.allocate_zero()?;
+                circuit.push(Gate::Cx, vec![control, target])?;
+                Ok(vec![control, target])
+            }
+            (Self::WithBitFanout, ..) if wires.len() != width => Err(InteropError::unsupported(
+                "LLQ only supports width-changing LiftBasis for |0⟩ preparation and |x⟩ to |xx⟩",
+            )),
+            _ => {
+                let axes = super::export::axis_permutation(table, wires.len(), width)?;
+                Ok(axes.into_iter().map(|axis| wires[axis]).collect())
+            }
+        }
+    }
+}
+
+pub(super) fn extract_llq(program: &AcceptedProgram) -> Result<TerminalCircuit, InteropError> {
+    let (circuit, _) = extract_inner(program, None, &mut None, BasisLifts::WithBitFanout)?;
+    Ok(circuit)
+}
+
+fn extract_inner(
+    program: &AcceptedProgram,
+    intervals: Option<&[crate::interchange::qmatch::WorkspaceInterval]>,
+    failed_steps: &mut Option<std::ops::Range<usize>>,
+    lifts: BasisLifts,
+) -> Result<(TerminalCircuit, super::placement::Alignment), InteropError> {
     let raw = program.raw();
     if program.has_source_parameters()
         || !raw.quantum_inputs.is_empty()
@@ -597,21 +644,8 @@ pub(super) fn extract_with_alignment(
                     table,
                 } => {
                     let wires = owners.remove(input).expect("verified owner");
-                    // The accepted Raw lift has exact coefficient +1. Only
-                    // its singleton zero-wire -> |0> shape prepares a
-                    // new target qubit; no source name or general table rule
-                    // supplies this case. Other owners and their axes remain live.
                     let output_axes =
-                        if wires.is_empty() && output_wires.len() == 1 && table.as_slice() == [0] {
-                            vec![circuit.allocate_zero()?]
-                        } else {
-                            let axes = super::export::axis_permutation(
-                                table,
-                                wires.len(),
-                                output_wires.len(),
-                            )?;
-                            axes.into_iter().map(|axis| wires[axis]).collect()
-                        };
+                        lifts.lower(&mut circuit, &wires, output_wires.len(), table)?;
                     owners.insert(*output, output_axes);
                 }
                 RawOp::MeasureZ { input, output } => {

@@ -29,6 +29,7 @@ BINARY = ROOT / "target/debug/qleisli"
 KERNEL = ROOT / "lean-kernel/.lake/build/bin/qleisli-kernel"
 VERSION = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 ACTIONS = ("check", "run", "sample", "emit-ir", "emit-qasm", "emit-qir")
+QIRF_ACTIONS = (*ACTIONS, "emit-llq")
 OBSERVATIONS = []
 ENV = os.environ | {"PYTHONPATH": str(ROOT / "python")}
 
@@ -97,7 +98,7 @@ class PublicNative(unittest.TestCase):
 
     def test_all_actions_formats_use_real_native_checker(self):
         for format, path in self.inputs:
-            for action in ACTIONS:
+            for action in QIRF_ACTIONS if format == "qirf" else ACTIONS:
                 with self.subTest(format=format, action=action):
                     base = self.cli(action, format, path)
                     checked = self.cli(action, format, path, kernel=KERNEL)
@@ -111,6 +112,38 @@ class PublicNative(unittest.TestCase):
             source = (FIXTURES / f"{name}.qasm").read_bytes()
             self.assertEqual(self.cli("run", "qasm", data=source),
                              self.cli("run", "qasm", data=source, kernel=KERNEL))
+
+    def test_llq_file_and_stdin_use_the_checked_bell_artifact(self):
+        source = self.cli("emit-ir", "qli", ROOT / "examples/bell")["result"]["text"]
+        path = self.directory / "basis-bell.qirf"
+        path.write_bytes(source.encode())
+        output = self.directory / "basis-bell.llq"
+        flags = (f"--output={output}",)
+        result = self.cli("emit-llq", "qirf", path, extra=flags)
+        expected = "llq 1\nqubit q0\nqubit q1\ngate h q0\ngate cx q0 q1\nmeasure q0\nmeasure q1\n"
+        self.assertEqual(result["result"], {"text": expected})
+        self.assertEqual(output.read_bytes(), expected.encode())
+        self.assertEqual(self.cli("emit-llq", "qirf", data=source.encode()), result)
+
+        output.write_bytes(b"keep")
+        self.cli("emit-llq", "qirf", path, extra=flags, expected=1)
+        self.assertEqual(output.read_bytes(), b"keep")
+
+    def test_llq_rejection_leaves_no_artifact(self):
+        output = self.directory / "rejected.llq"
+        flags = (f"--output={output}",)
+        self.cli("emit-llq", "qirf", data=b"{}", extra=flags, expected=1)
+        self.assertFalse(output.exists())
+        # A different valid isometry of the same width must not become CX.
+        bell = json.loads(self.cli("emit-ir", "qli", ROOT / "examples/bell")["result"]["text"])
+        ops = bell["programs"][bell["root"]]["operations"]
+        lift, = [op for op in ops if op["tag"] == "lift_basis" and op["table"] == [0, 3]]
+        lift["table"] = [0, 2]
+        data = json.dumps(bell).encode()
+        self.cli("check", "qirf", data=data)
+        refused = self.cli("emit-llq", "qirf", data=data, extra=flags, expected=1)
+        self.assertEqual(refused["diagnostics"][0]["code"], "unsupported")
+        self.assertFalse(output.exists())
 
     def test_three_bit_phase_estimation_export(self):
         project = ROOT / "examples/phase_estimation"
@@ -161,7 +194,7 @@ class PublicNative(unittest.TestCase):
                    self.fake_kernel("malformed", f"qleisli.native-result 3\naccepted\n2026\n{VERSION}\n--qirf-native\nexecution\n0\n0\ntrailing\n")]
         for kernel in kernels:
             for format, path in self.inputs:
-                for action in ACTIONS:
+                for action in QIRF_ACTIONS if format == "qirf" else ACTIONS:
                     with self.subTest(kernel=kernel.name, format=format, action=action):
                         self.cli(action, format, path, kernel=kernel, expected=1)
 
@@ -169,7 +202,7 @@ class PublicNative(unittest.TestCase):
         invalid = json.loads(self.artifact)
         invalid["root"] = 4294967295
         data = json.dumps(invalid).encode()
-        for action in ACTIONS:
+        for action in QIRF_ACTIONS:
             with self.subTest(action=action):
                 base = self.cli(action, "qirf", data=data, expected=1)
                 selected = self.cli(action, "qirf", data=data, kernel=KERNEL, expected=1)

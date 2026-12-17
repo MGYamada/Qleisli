@@ -919,7 +919,9 @@ PATHS = {
         ('src/interop/mod.rs', ['pub fn export_openqasm3(program: &AcceptedProgram)', 'pub fn export_qir_base(program: &AcceptedProgram)',
          'program.circuit_specialization_origin(operation, steps)']),
         ('src/interop/profile.rs', ['pub(super) fn extract(', 'ExpansionBudget::for_program(program)',
-         'super::export::steps(', '&mut expansion']),
+         'super::export::steps(', '&mut expansion', '(Self::WithBitFanout, &[control], 2, [0, 3])']),
+        ('src/interop/llq.rs', ['pub fn export_llq(program: &AcceptedProgram)', '.portable_artifact()',
+         'profile::extract_llq(program)?', 'for wire in circuit.measurements']),
         ('src/interop/export.rs', ['pub(super) fn steps(',
          'contracts::Cursor::new(steps, wires.len(), expansion)?', 'step(circuit, scratch, &merged.step, wires)',
          'positions: Some(merged.positions)']),
@@ -932,6 +934,9 @@ PATHS = {
          'work: Budget::new(DEFAULT_EXACT_WORK),', 'const MAX_LOCAL_EQUATIONS: usize = 7;',
          'fn candidate(', 'first.controls != middle.controls', 'phases != &[0, 4]']),
     ], [('scripts/test_interop_native.py', 'test_all_actions_formats_use_real_native_checker'),
+        ('scripts/test_interop_native.py', 'test_llq_file_and_stdin_use_the_checked_bell_artifact'),
+        ('scripts/test_interop_native.py', 'test_llq_rejection_leaves_no_artifact'),
+        ('tests/interop.rs', 'llq_uses_exact_named_gates_and_control_first_operands'),
         ('tests/interop.rs', 'ordinary_contract_export_preserves_t_phase_and_nested_adjoint'),
         ('tests/interop.rs', 'ordinary_contract_export_keeps_reference_axes_and_reordered_owners'),
         ('tests/interop.rs', 'controlled_ordinary_contract_export_returns_scratch_exactly'),
@@ -2239,7 +2244,8 @@ PATHS['foreign-export']['source_bindings'].extend([
         'if selected != self.edition:', 'f"--expect-edition={selected}"',
         'f"--edition={selected}"', 'edition=self.edition']),
     dict(path='src/bin/qleisli/interop.rs', markers=[
-        '"--expect-edition="', 'project.edition()', 'expected_edition']),
+        '"--expect-edition="', 'project.edition()', 'expected_edition',
+        'interop::export_llq(program)', 'super::artifacts::write_new(path, text.as_bytes())']),
 ])
 PATHS['foreign-export']['tests'].extend([
     dict(path='scripts/test_interop_native.py', test='test_source_edition_expectation_never_overrides_the_manifest'),

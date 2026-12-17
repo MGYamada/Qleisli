@@ -131,6 +131,7 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
     *root = PathBuf::from(&args[1]);
     let (mut format, mut shots, mut seed, mut json) = (None, None, None, false);
     let mut resources = false;
+    let mut output = None;
     let mut checker = None;
     let mut paradigm = None;
     let mut edition: Option<qleisli::edition::Edition> = None;
@@ -153,6 +154,9 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
                 )?);
             }
             Some(s) if s.starts_with("--input=") && format.is_none() => format = Some(&s[8..]),
+            Some(s) if s.starts_with("--output=") && output.is_none() && s.len() > 9 => {
+                output = Some(Path::new(&s[9..]));
+            }
             Some(s) if s.starts_with("--lean-kernel=") && checker.is_none() && s.len() > 14 => {
                 checker = Some(PathBuf::from(&s[14..]));
             }
@@ -167,7 +171,7 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
     }
     if !matches!(
         action,
-        "check" | "run" | "sample" | "emit-ir" | "emit-qasm" | "emit-qir"
+        "check" | "run" | "sample" | "emit-ir" | "emit-qasm" | "emit-qir" | "emit-llq"
     ) || if action == "sample" {
         !shots.is_some_and(|n| (1..=1_000_000).contains(&n)) || seed.is_none()
     } else {
@@ -176,6 +180,9 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         return Err(usage());
     }
     let format = format.ok_or_else(usage)?;
+    if (action == "emit-llq" && format != "qirf") || (action != "emit-llq" && output.is_some()) {
+        return Err(usage());
+    }
     if resources && (action != "emit-qasm" || format != "qli") {
         return Err(usage());
     }
@@ -275,6 +282,18 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         "emit-qir" => interop::export_qir_for_cli(program).map_err(|error| {
             export_failure(error, "QIR 2.0 Base Profile", source_project.as_ref())
         })?,
+        "emit-llq" => {
+            let text = interop::export_llq(program).map_err(|error| adapter(error, None))?;
+            if let Some(path) = output {
+                super::artifacts::write_new(path, text.as_bytes()).map_err(
+                    |error| match error {
+                        super::artifacts::Failure::Source(error) => Failure::from(error.diagnostic),
+                        super::artifacts::Failure::Artifact(error) => artifact(error),
+                    },
+                )?;
+            }
+            text
+        }
         _ => unreachable!(),
     };
     Ok(format!("{{\"text\":{}}}", quoted(&text)))

@@ -2,7 +2,8 @@ mod common;
 use common::accept;
 use qleisli::AcceptedProgram;
 use qleisli::interop::{
-    InteropErrorKind, MAX_OPENQASM_BYTES, export_openqasm3, export_qir_base, import_openqasm3,
+    InteropErrorKind, MAX_OPENQASM_BYTES, export_llq, export_openqasm3, export_qir_base,
+    import_openqasm3,
 };
 use qleisli::ir::*;
 use qleisli::sim::{SimulationLimits, run_closed};
@@ -94,6 +95,10 @@ fn terminal_export_emits_the_checked_clean_body_and_reuses_its_wire() {
     );
     let emitted = export_openqasm3(&program).unwrap();
     assert_eq!(emitted, include_str!("fixtures/interop/clean-reuse.qasm"));
+    assert_eq!(
+        export_llq(&program).unwrap(),
+        "llq 1\nqubit q0\nqubit q1\ngate h q1\ngate h q0\ngate h q1\ngate h q1\ngate h q0\ngate h q1\nmeasure q0\n"
+    );
     let round_trip = import_openqasm3(qleisli::edition::Edition::E2026, &emitted).unwrap();
     close(probability(&round_trip, &[false]), 1.0);
 }
@@ -709,11 +714,38 @@ fn independent_bell_and_gate_fixtures_are_verified() {
 fn control_axes_and_classical_order_do_not_follow_measurement_order() {
     let p = import_openqasm3(qleisli::edition::Edition::E2026, &source("qubit[3] q; bit a; bit[2] b; reset q; x q[2]; cx q[2], q[0]; b[1] = measure q[0]; a = measure q[1]; b[0] = measure q[2];")).unwrap();
     close(probability(&p, &[false, true, true]), 1.0);
+    assert_eq!(
+        export_llq(&p).unwrap(),
+        "llq 1\nqubit q0\nqubit q1\nqubit q2\ngate x q2\ngate cx q2 q0\nmeasure q1\nmeasure q2\nmeasure q0\n"
+    );
     let exported = export_openqasm3(&p).unwrap();
     assert!(exported.contains("c[0] = measure q[1];\nc[1] = measure q[2];\nc[2] = measure q[0];"));
     let qir = export_qir_base(&p).unwrap();
     assert!(qir.contains("@__quantum__qis__mz__body(ptr inttoptr (i64 1 to ptr), ptr null)"));
     assert!(qir.contains("@__quantum__qis__mz__body(ptr null, ptr inttoptr (i64 2 to ptr))"));
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn llq_uses_exact_named_gates_and_control_first_operands() {
+    let gates = source(
+        "qubit[3] q; reset q;
+         h q[0]; x q[1]; y q[2]; z q[0]; s q[1]; sdg q[2]; t q[0]; tdg q[1];
+         cx q[2], q[0]; cz q[0], q[1]; swap q[2], q[1]; ccx q[2], q[1], q[0];",
+    );
+    let program = import_openqasm3(qleisli::edition::Edition::E2026, &gates).unwrap();
+    assert_eq!(
+        export_llq(&program).unwrap(),
+        concat!(
+            "llq 1\nqubit q0\nqubit q1\nqubit q2\n",
+            "gate h q0\ngate x q1\ngate y q2\ngate z q0\n",
+            "gate s q1\ngate sdg q2\ngate t q0\ngate tdg q1\n",
+            "gate cx q2 q0\ngate cz q0 q1\ngate swap q2 q1\ngate ccx q2 q1 q0\n"
+        )
+    );
 }
 
 #[cfg_attr(
@@ -758,6 +790,7 @@ fn exact_phase_interference_and_hidden_terminal_results() {
     );
     let p = import_openqasm3(qleisli::edition::Edition::E2026, "OPENQASM 3.0;").unwrap();
     close(probability(&p, &[]), 1.0);
+    assert_eq!(export_llq(&p).unwrap(), "llq 1\n");
     assert!(
         export_qir_base(&p)
             .unwrap()
@@ -891,12 +924,10 @@ fn valid_ir_can_still_be_unrepresentable_in_the_target() {
     duplicated
         .classical_outputs
         .push(duplicated.classical_outputs[0]);
-    assert_eq!(
-        export_openqasm3(&accept(duplicated).unwrap())
-            .unwrap_err()
-            .kind,
-        InteropErrorKind::Unsupported
-    );
+    let duplicated = accept(duplicated).unwrap();
+    for result in [export_openqasm3(&duplicated), export_llq(&duplicated)] {
+        assert_eq!(result.unwrap_err().kind, InteropErrorKind::Unsupported);
+    }
     let scalar = raw(
         vec![
             RawOp::Init0 {
@@ -919,7 +950,11 @@ fn valid_ir_can_still_be_unrepresentable_in_the_target() {
         ],
         vec![],
     );
-    for result in [export_openqasm3(&scalar), export_qir_base(&scalar)] {
+    for result in [
+        export_openqasm3(&scalar),
+        export_qir_base(&scalar),
+        export_llq(&scalar),
+    ] {
         let err = result.unwrap_err();
         assert_eq!(err.operation, Some(1));
         assert_eq!(err.kind, InteropErrorKind::Unsupported);
@@ -938,6 +973,7 @@ fn valid_ir_can_still_be_unrepresentable_in_the_target() {
     })
     .unwrap();
     assert!(export_qir_base(&open).is_err());
+    assert!(export_llq(&open).is_err());
     let observed = raw(
         vec![
             RawOp::Init0 {
@@ -957,8 +993,14 @@ fn valid_ir_can_still_be_unrepresentable_in_the_target() {
         vec![ClassicalId(0)],
     );
     assert_eq!(export_qir_base(&observed).unwrap_err().operation, Some(2));
+    assert_eq!(export_llq(&observed).unwrap_err().operation, Some(2));
     let p =
         qleisli::frontend::compile::compile_project(std::path::Path::new("examples/bell")).unwrap();
+    assert_eq!(
+        export_llq(&p).unwrap(),
+        "llq 1\nqubit q0\nqubit q1\ngate h q0\ngate cx q0 q1\nmeasure q0\nmeasure q1\n"
+    );
+    assert!(export_qir_base(&p).is_err());
     assert!(
         export_openqasm3(&p).is_err(),
         "arbitrary lifts are not silently rewritten"
@@ -1136,7 +1178,11 @@ fn terminal_export_width_limit_is_independent_of_native_raw_width() {
     );
 
     let wide = allocate_then_discard(13);
-    for decline in [export_openqasm3(&wide), export_qir_base(&wide)] {
+    for decline in [
+        export_openqasm3(&wide),
+        export_qir_base(&wide),
+        export_llq(&wide),
+    ] {
         let error = decline.unwrap_err();
         assert_eq!(error.kind, InteropErrorKind::Limit);
         assert!(error.message.contains("at most 12 allocated qubits"));

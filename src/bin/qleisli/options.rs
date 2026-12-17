@@ -45,6 +45,7 @@ pub(super) const USAGE: &str = "usage:
   qleisli interop <check|run|sample|emit-ir|emit-qasm|emit-qir> <file|-> --input=<qasm|qirf> --edition=2026 [--shots=N --seed=S] [--lean-kernel=PATH]
   qleisli interop <check|run|sample|emit-ir|emit-qasm|emit-qir> <source> --input=qli [--expect-edition=2026] [--shots=N --seed=S] [--lean-kernel=PATH]
   qleisli interop emit-qasm <source> --input=qli --resources [--expect-edition=2026] [--lean-kernel=PATH]
+  qleisli interop emit-llq <file|-> --input=qirf --edition=2026 [--output=PATH] [--lean-kernel=PATH]
   interop always returns JSON; qli input takes a project directory.
   --paradigm=R_3|R_infty selects interop coefficients (default: R_infty).
   Raw qirf/qasm interop requires --edition=2026; source projects select it in Qlirgo.toml.
