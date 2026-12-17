@@ -40,6 +40,9 @@ use crate::ir::{Effect, RawProgram};
 const MAX_OBJECTS: usize = 65_536;
 const MAX_NODES: usize = 1_000_000;
 const MAX_SOURCE_BYTES: usize = 1 << 20;
+/// One decoded graph retains at most this many bytes in its snapshot keys.
+/// A key repeats the encoded programs of every dependency of its receipt.
+const MAX_SNAPSHOT_KEY_BYTES: usize = 64 << 20;
 
 /// A transport/verification failure, with an RFC 6901 pointer when available.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -838,6 +841,12 @@ impl FunctionSnapshotKey {
             + self.sources.len().saturating_sub(1)
             + self.sources.iter().map(|row| row.len()).sum::<usize>()
     }
+
+    // The bytes this key alone keeps alive. Its source rows are interned for
+    // the import, whose aggregate identity limit covers their text once.
+    fn retained(&self) -> usize {
+        self.graph.len() + std::mem::size_of_val(self.sources.as_slice())
+    }
 }
 
 /// Intern exact canonical source rows within a single immutable import.
@@ -1243,6 +1252,7 @@ fn decode_subject_with_runtime(
     let mut snapshots = Snapshots::new();
     let mut snapshot_sources = SnapshotSources::default();
     let mut view_remaining = execution_view::MAX_BYTES;
+    let mut key_remaining = MAX_SNAPSHOT_KEY_BYTES;
     for node in schedule.order {
         let decoder = Decoder {
             evidence: &receipts,
@@ -1287,39 +1297,34 @@ fn decode_subject_with_runtime(
                     .ok_or_else(|| {
                         Error::limit("canonical execution view exceeds byte capacity")
                     })?;
-                if entry_tag(entry, version)? == "circuit" {
-                    let specification = checked
-                        [index(entry.field("specification")?, programs.len())?]
-                    .as_ref()
-                    .expect("topological specification")
-                    .clone();
-                    Ok(Arc::new(
-                        FunctionEvidence::decode_subject(
-                            subject,
-                            signature,
-                            implementation,
-                            specification,
-                            identity,
-                            &mut snapshot_sources,
-                            budget,
-                        )
-                        .map_err(|diagnostic| contract_error(diagnostic.error))?,
-                    ))
+                let specification = if entry_tag(entry, version)? == "circuit" {
+                    checked[index(entry.field("specification")?, programs.len())?]
+                        .as_ref()
+                        .expect("topological specification")
+                        .clone()
                 } else {
-                    let target = meaning(entry.field("meaning")?, signature.clone())?;
-                    Ok(Arc::new(
-                        FunctionEvidence::decode_subject(
-                            subject,
-                            signature,
-                            implementation,
-                            target.target_ir().map_err(contract_error)?,
-                            identity,
-                            &mut snapshot_sources,
-                            budget,
-                        )
-                        .map_err(|diagnostic| contract_error(diagnostic.error))?,
-                    ))
-                }
+                    meaning(entry.field("meaning")?, signature.clone())?
+                        .target_ir()
+                        .map_err(contract_error)?
+                };
+                let receipt = FunctionEvidence::decode_subject(
+                    subject,
+                    signature,
+                    implementation,
+                    specification,
+                    identity,
+                    &mut snapshot_sources,
+                    budget,
+                )
+                .map_err(|diagnostic| contract_error(diagnostic.error))?;
+                // Each key encodes the programs of its receipt's complete
+                // dependency closure again. Charge those bytes for the whole
+                // graph before keeping the receipt, so that receipts sharing
+                // a dependency cannot multiply its retained encoding.
+                key_remaining = key_remaining
+                    .checked_sub(receipt.snapshot_key().retained())
+                    .ok_or_else(|| Error::limit("function snapshot keys exceed byte capacity"))?;
+                Ok(Arc::new(receipt))
             };
             receipts[i] = Some(make_receipt().map_err(|e| e.at(pointer))?);
         }
