@@ -1714,6 +1714,11 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   64 MiB execution view. A circuit with no steps charges one work unit per
   output cell before materializing its identity matrix or vacuum column.
   Snapshot keys share exact canonical source rows within the decoded graph.
+- Each snapshot key encodes the programs of every function evidence its
+  receipt depends on. Apart from the shared source rows, the keys of one
+  decoded graph hold at most 64 MiB in total. The receipt whose key exceeds
+  that total ends Rust decoding with `limit`. A rejection by the native
+  checker takes precedence over this diagnostic.
 - When rebuilding a protected operation, the host checks each protected bit
   index against the corresponding source or ancilla width before shifting.
   The native checker independently validates the original operation.

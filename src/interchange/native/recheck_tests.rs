@@ -858,6 +858,94 @@ fn identity_evidence_shares_exact_source_bytes_across_snapshot_keys() {
     assert_ne!(first, changed.decoded.evidence[0].snapshot_key());
 }
 
+// Evidence 0 uses a one-bit helper with the maximum number of steps. Each of
+// the `count` later entries uses one program that applies evidence 0 once.
+fn shared_dependency_subject(count: usize) -> Arc<Subject> {
+    let contract = |evidence: usize| {
+        format!(
+            r#"{{"action":{{"adjoint":false,"evidence":{evidence},"indices":[0],"tag":"contract"}},"controls":[]}}"#
+        )
+    };
+    let program = |steps: &str| {
+        format!(
+            r#"{{"classical_inputs":[],"classical_outputs":[],"declared_effect":"unitary",
+            "operations":[{{"input":0,"output":1,"steps":[{steps}],"tag":"apply_unitary"}}],
+            "quantum_inputs":[{{"shape":{{"bits":1}},"token":0,"wires":[0]}}],"quantum_outputs":[1]}}"#
+        )
+    };
+    let entry = |implementation: usize| {
+        format!(
+            r#"{{"identity":{{"implementation":"m::a","sources":[],"specification":"m::b"}},
+            "implementation":{implementation},"signature":{{"tag":"bit"}},
+            "specification":{implementation},"tag":"circuit"}}"#
+        )
+    };
+    let helper = vec![r#"{"action":{"tag":"hadamard","target":0},"controls":[]}"#; 1024].join(",");
+    let calls = (1..=count).map(contract).collect::<Vec<_>>().join(",");
+    let evidence = std::iter::once(entry(1))
+        .chain(std::iter::repeat_n(entry(2), count))
+        .collect::<Vec<_>>()
+        .join(",");
+    let artifact = format!(
+        r#"{{
+        "format":"qleisli.finite-ir","version":2,"profile":"finite-meaning-v1",
+        "root":0,"root_interface":null,"evidence":[{evidence}],"sources":[],
+        "programs":[
+            {{"classical_inputs":[],"classical_outputs":[],"declared_effect":"observe",
+              "operations":[{{"output":0,"tag":"pack_unit"}},
+                {{"input":0,"output":1,"output_wires":[0],"table":[0],"tag":"lift_basis"}},
+                {{"input":1,"output":2,"steps":[{calls}],"tag":"apply_unitary"}},
+                {{"input":2,"tag":"discard"}}],"quantum_inputs":[],"quantum_outputs":[]}},
+            {helper},{caller}
+        ]}}"#,
+        helper = program(&helper),
+        caller = program(&contract(0)),
+    );
+    let mut subject = repeated_identity_subject(1, 1, None);
+    Arc::get_mut(&mut subject).unwrap().artifact = artifact.into_bytes().into();
+    subject
+}
+
+#[test]
+fn receipts_sharing_a_dependency_charge_each_snapshot_key_to_one_graph_allowance() {
+    use crate::contract::{DEFAULT_EXACT_WORK, exact::Budget};
+    use crate::interchange::{MAX_SNAPSHOT_KEY_BYTES, decode_subject};
+    let decode = |count| {
+        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+        decode_subject(&shared_dependency_subject(count), &mut budget)
+    };
+    let small = decode(2).unwrap();
+    let [dependency, first, second] = small.evidence.as_slice() else {
+        panic!("three receipts required")
+    };
+    let helper = dependency.snapshot_key().retained();
+    let each = first.snapshot_key().retained();
+    // A dependent key encodes the helper again, as implementation and as
+    // specification of the shared dependency, although its own program is tiny.
+    assert!(helper > 2 * 1024 * 50);
+    assert!(each > helper);
+    assert_eq!(each, second.snapshot_key().retained());
+    assert_eq!(first.snapshot_key().sources.len(), 0);
+    assert_eq!(each, first.snapshot_key().len());
+
+    // The allowance counts every key of the graph. The largest graph that
+    // fits retains exactly its keys, and one more receipt ends decoding
+    // instead of adding another copy of the helper.
+    let fit = (MAX_SNAPSHOT_KEY_BYTES - helper) / each;
+    let full = decode(fit).unwrap();
+    let total = full
+        .evidence
+        .iter()
+        .map(|receipt| receipt.snapshot_key().retained())
+        .sum::<usize>();
+    assert_eq!(total, helper + fit * each);
+    assert!(MAX_SNAPSHOT_KEY_BYTES - total < each);
+    let error = decode(fit + 1).unwrap_err();
+    assert_eq!(error.code, "limit");
+    assert!(error.message.contains("snapshot keys"), "{error}");
+    assert!(error.json_pointer.starts_with("/evidence/"), "{error}");
+}
+
 #[test]
 #[cfg_attr(
     not(qleisli_native_tests),

@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Bound the memory of snapshot keys when decoding function evidence. Charge
+  the encoded programs that each key repeats for its receipt's dependencies
+  to one 64 MiB allowance per decoded graph. End decoding with `limit` at
+  the receipt that exceeds it (#1268).
+
 - Show `--lean-kernel` in `test` and `profile` usage only for builds
   that accept a checker override (#1266).
 
