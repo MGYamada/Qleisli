@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b9931bd0.js";
+            window.path_to_searchindex_js = "searchindex-fbe55739.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c15ffe03.js"></script>
@@ -5802,7 +5802,9 @@ executable images.</p>
 <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments">Standalone builds</a>
 provide <code>qlt ROOT</code> and <code>qcp ROOT --entry=MODULE::FUNCTION</code> with the same
 options. Choose a source directory with the ordinary edition manifest.
-Set <code>QLEISLI_KERNEL</code> to the matching native checker or use <code>--lean-kernel=PATH</code>.
+For source builds, set <code>QLEISLI_KERNEL</code> to the matching native checker or use
+<code>--lean-kernel=PATH</code>. Packaged builds use their bundled checker and reject
+<code>--lean-kernel</code> even when the path points to that checker.
 Help and version queries run offline. Append <code>--format=json</code> for a draft
 observation report. Exit 0 means a successful profile or all assertions passed,
 1 means an unsuccessful analysis, and 2 means invalid command arguments.</p>
@@ -13195,6 +13197,13 @@ observe fn main() -&gt; Bit {
     measure_z(q)
 }
 </code></pre>
+<p>In a finite project, suppose <code>s</code> is a measured bit and <code>reg</code> owns a
+two-bit register. To flip its second bit only when <code>s</code> is one, return the
+whole register from both branches of the runtime <code>if</code>.</p>
+<pre><code class="language-qli">let reg = if s { x(excl reg[1]); reg } else { reg };
+</code></pre>
+<p>The first branch returns the updated register. The second returns it
+unchanged. The following statement can use <code>reg</code> in either case.</p>
 <h3 id="whole-owner-coherent-control"><a class="header" href="#whole-owner-coherent-control">Whole-owner coherent control</a></h3>
 <p>A program marks a place with <code>ctrl</code> when the call uses that owner as a
 coherent control. <code>cnot(ctrl c, excl t)</code> marks <code>c</code> as a control place. A
