@@ -1,11 +1,16 @@
-    ______________
-  .'              '.     |  Documentation: https://mgyamada.github.io/Qleisli/
- /    __________    \    |
-|   .'          '.   |   |  Enter .qli code to check and simulate.
-|   |            |   |   |
-|   |            '.  |   |  Qleisli v0.4.0  (edition 2026)
-|   |       _____  '.|   |  https://github.com/MGYamada/Qleisli
-|   |       '.   '.      |
-|   '.______  '.   '.    |  CLI help: qleisli --help
- \        .'  .'   .'    |
-  '.____.'  .'___.'      |
+        ____________________
+     .─'                    '─.      │           _          _         _   _
+    ╱                          ╲     │    __ _  | |   ___  (_)  ___  | | (_)
+   ╱      ╭──────────────╮      ╲    │   / _` | | |  / _ \ | | / __| | | | |
+  ⎛      ╱                ╲      ⎞   │  | (_| | | | |  __/ | | \__ \ | | | |
+  │     ⎛                  ⎞     │   │   \__, | |_|  \___| |_| |___/ |_| |_|
+  │     │                  │     │   │      |_|
+  │     │                  ＼    │   │
+  │     │                    ＼  │   │  Documentation
+  │     │           ________   ＼│   │  https://mgyamada.github.io/Qleisli/
+  │     │           ＼      ＼       │
+  │     ⎝             ＼      ＼     │  Enter .qli code to check and simulate.
+  ⎝      ╰──────────    ＼      ＼   │  CLI help: qleisli --help
+   ╲              ／    ／      ／   │
+    ╲           ／    ／      ／     │  Version 0.4.0 (edition 2026)
+     '─.______／    ／______／       │  https://github.com/MGYamada/Qleisli

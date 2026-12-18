@@ -1,3 +1,7 @@
+<a class="qleisli-logo" href="https://github.com/MGYamada/Qleisli" aria-label="Qleisli on GitHub">
+{{#include ../../assets/lockup/qleisli-horizontal.svg}}
+</a>
+
 # Qleisli Programming Language
 
 Qleisli is an experimental language for structured quantum algorithms. A
